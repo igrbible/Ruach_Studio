@@ -12,6 +12,7 @@ A client's config (Claude Desktop: claude_desktop_config.json; Claude Code: .mcp
 RUACH_API_TOKEN goes along as a Bearer token when the studio asks one of callers not on its machine."""
 import base64, json, os, time, urllib.parse, urllib.request
 from pathlib import Path
+from typing import Literal
 
 try:                                                 # the SDK's v2 name, then v1's
     from mcp.server.mcpserver import MCPServer as Server
@@ -84,6 +85,17 @@ def generate_song(style: str, lyrics: str = "", title: str = "", mode: str = "",
                 st["score"] = score
             return st
     return {"job": job["job"], "status": "still running after 30 minutes: ask job_status"}
+
+
+@mcp.tool()
+def score_from_midi(midi_b64: str, key: str = "", ins: Literal["auto", "keep", "none"] = "auto") -> dict:
+    """Preview a Standard MIDI file as Ruach ABC without starting a song.
+
+    midi_b64 is the file encoded as base64. Leave key empty to let Studio choose it. For the
+    instrumental line, ins=auto uses Studio's usual rules, ins=keep includes it when present,
+    and ins=none omits it. Returns the ABC, key, tempo, and note counts.
+    """
+    return call("/score/from-midi", {"midi_b64": midi_b64, "key": key, "ins": ins})
 
 
 @mcp.tool()
