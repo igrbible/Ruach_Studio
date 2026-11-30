@@ -23,12 +23,12 @@ TOKEN = os.environ.get("RUACH_API_TOKEN", "")
 mcp = Server("ruach-studio")
 
 
-def call(path, body=None, timeout=60):
+def call(path, body=None, timeout=60, *, prefix="/api/v1"):
     data = json.dumps(body).encode() if body is not None else None
     headers = {"Content-Type": "application/json"} if data is not None else {}
     if TOKEN:
         headers["Authorization"] = "Bearer " + TOKEN
-    req = urllib.request.Request(URL + "/api/v1" + path, data=data, headers=headers, method="POST" if data is not None else "GET")
+    req = urllib.request.Request(URL + prefix + path, data=data, headers=headers, method="POST" if data is not None else "GET")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode() or "{}")
@@ -116,6 +116,57 @@ def get_take(name: str) -> dict:
     if "audio" in out:
         out["listen"] = URL + out["audio"]
     return out
+
+
+def take_for_preview(name):
+    if not name or name.startswith(".") or "/" in name or "\\" in name:
+        return {"error": "Use a saved take name from list_takes."}
+    return call(f"/takes/{urllib.parse.quote(name, safe='')}")
+
+
+@mcp.tool()
+def take_timing(name: str) -> dict:
+    """Read a take's saved lyrics and score, cached lyric timings, and section edit markers.
+
+    Cached timings may be absent. This tool does not start a timing or audio job.
+    """
+    take = take_for_preview(name)
+    if "error" in take:
+        return take
+    query = urllib.parse.urlencode({"name": name, "cached": "1"})
+    timing = call(f"/timing?{query}", prefix="/lab")
+    section = call(f"/section/mark?{urllib.parse.urlencode({'name': name})}", prefix="/lab")
+    req = take.get("request", {})
+    return {"name": name, "seconds": take.get("seconds"), "lyrics": req.get("lyrics"), "abc": req.get("abc"),
+            "timing_cached": "rows" in timing, "timing": timing or None, "section_edit": section or None}
+
+
+@mcp.tool()
+def plan_arrangement(name: str, spans: list[tuple[float, float]]) -> dict:
+    """Preview an arrangement of a saved take using source start and end times in seconds.
+
+    Supply spans in playback order. Spans can be repeated. Returns their positions before
+    crossfades. This tool does not edit the take or write audio.
+    """
+    if not 1 <= len(spans) <= 64:
+        return {"error": "Supply one to sixty-four source spans."}
+    take = take_for_preview(name)
+    if "error" in take:
+        return take
+    duration = take.get("seconds")
+    if not isinstance(duration, (int, float)) or duration <= 0:
+        return {"error": "The take has no known duration."}
+    cursor = 0.0
+    timeline = []
+    for start, end in spans:
+        if not 0 <= start < end <= duration or end - start < 0.5:
+            return {"error": "Each span must be within the take and at least half a second long."}
+        next_cursor = cursor + (end - start)
+        timeline.append({"source": [start, end], "output": [round(cursor, 3), round(next_cursor, 3)]})
+        cursor = next_cursor
+    if cursor < 1.0:
+        return {"error": "The arrangement must be at least one second before crossfades."}
+    return {"name": name, "timeline": timeline, "seconds_before_crossfades": round(cursor, 3)}
 
 
 @mcp.tool()
