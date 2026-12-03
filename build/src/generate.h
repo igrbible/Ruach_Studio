@@ -30,6 +30,13 @@ struct Yue2Generation {
     bool             context_cut = false;
 };
 
+// HERESY 3121: the rows a stage's sets fill at most: the longest prefix, every step of the budget (a sequence that ends early stays in the
+// batch as a passive row to the last step) and the end token, within the context; the budget is already cut to what the context holds
+static long long yue2_stage_rows(size_t longest, int max_tokens, int context) {
+    const long long need = (long long) longest + (max_tokens > 0 ? max_tokens : 0) + 1;
+    return need < context ? need : context;
+}
+
 // Prefill set s with a prefix, or copy the set of an equal prefix already
 // prefilled below it. The logits are the LM head rows [row0, row0 + rows).
 // HERESY 2090: false when the forward refused (g_qw3lm_error says why)
@@ -94,11 +101,13 @@ static bool yue2_generate(Qwen3LM *                             lm,
     // into the cut is marked truncated, as at any budget). Only a prefix with no room left fails.
     Yue2Sampling s   = s_in;
     bool         cut = false;   // HERESY 2831
+    size_t       longest_all = 0;   // HERESY 3121: the longest prefix of every set, the cache's rows counted from it
     for (int i = 0; i < B; i++) {
         size_t longest = guided && negatives[i].size() > prefixes[i].size() ? negatives[i].size() : prefixes[i].size();
         if (split && (*lyricless)[i].size() > longest) {
             longest = (*lyricless)[i].size();
         }
+        longest_all = longest > longest_all ? longest : longest_all;
         int    room    = context - (int) longest - 1;
         if (room < 1) {
             fprintf(stderr, "[AR] FATAL: prefix %zu leaves no room in context %d\n", longest, context);
@@ -120,7 +129,8 @@ static bool yue2_generate(Qwen3LM *                             lm,
     }
 
     const int N = split ? 3 * B : guided ? 2 * B : B;
-    if (!qw3lm_kv_sets(kv, N)) {
+    // HERESY 3121: the sets of this stage, each of the rows it can fill (yue2_stage_rows), not the whole context
+    if (!qw3lm_kv_reserve(kv, N, yue2_stage_rows(longest_all, s.max_tokens, context))) {
         return false;
     }
 

@@ -1,0 +1,57 @@
+"""DAW Ф4 · 06, stage A (2.2.0, In the Making; a step of the next release, listed only to a page with Engine → Defaults → «DAW: next features» on):
+the Refiner's «Plugin (VST3, LV2)», a plugin of others over one sound. The user's own plugin (the Studio ships none), found where lab/vst_host.py
+looks, audited before it loads (lab/vst_audit.py: one that fails is never loaded), run in a process of its own with no network (lab/vst_sandbox.py).
+As a step on a file it is a link of the DAW's chain on a lane, a bus or the master (3122); its sound, the same length and rate, the lane's version.
+A plugin that crashes takes only its own process: said in words, nothing made, the lab goes on.
+
+    python vst.py AUDIO OUTDIR PARAMS.json
+PARAMS: plugin (its name as /lab/vst/plugins gives it), state (JSON: {"values": {knob: value}, "raw": "z:…"}, the raw state set first, the knobs
+over it; empty: the plugin's own defaults)."""
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+LAB = HERE.parents[1]
+sys.path.insert(0, str(LAB))
+import vst_host  # noqa: E402
+
+
+def main():
+    t0 = time.time()
+    audio, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+    p = json.load(open(pfile, encoding="utf-8"))
+    name = str(p.get("plugin") or "").strip()
+    if not name:
+        raise SystemExit("choose a plugin: none is chosen for this step")
+    text = str(p.get("state") or "").strip()
+    state = {}
+    if text:
+        try:
+            state = json.loads(text)
+        except ValueError:
+            raise SystemExit("the plugin's knobs did not come whole (their state is not JSON): set them again") from None
+        if not isinstance(state, dict):
+            raise SystemExit("the plugin's knobs are not a JSON object")
+    values = state.get("values") if isinstance(state.get("values"), dict) else {}
+    out = outdir / ("plugin-" + (re.sub(r"[^a-z0-9]+", "-", Path(name.split("#")[-1]).stem.lower()).strip("-")[:40] or "out") + ".flac")
+    try:
+        r = vst_host.render(name, audio, out, values, str(state.get("raw") or ""))
+    except (ValueError, RuntimeError) as e:
+        raise SystemExit(str(e)) from None
+    fmt = r.get("format", "vst3").upper()
+    said = " · ".join(f"{k} {v}" for k, v in list((r.get("set") or {}).items())[:6])
+    title = f"{r.get('name') or Path(name).stem} ({fmt})"
+    print(json.dumps({"files": [{"name": title + (f": {said}" if said else ""), "file": out.name, "seconds": r.get("seconds")}],
+                      "measure": {"plugin": name, "format": fmt.lower(), "set": r.get("set") or {}, "held_db": r.get("held_db", 0.0),
+                                  "peak_in": r.get("peak_in"), "peak_out": r.get("peak_out"), "raw_chars": len(r.get("raw") or ""),
+                                  "sandbox": r.get("sandbox") or {"seccomp": 2}, "took": r.get("took")},
+                      "summary": f"{title}, in its own process with no network" + (f": {said}" if said else ": its own defaults") +
+                                 (f"; {r['held_db']:.1f} dB down to stay under full scale" if r.get("held_db") else ""),
+                      "took": round(time.time() - t0, 1)}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

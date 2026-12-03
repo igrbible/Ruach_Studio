@@ -272,7 +272,17 @@ static struct ggml_tensor * nar_build_attn(struct ggml_context * ctx,
     struct ggml_tensor *q, *k, *v;
     int                 q_dim  = Nh * D;
     int                 kv_dim = Nkv * D;
-    if (ly->qkv) {
+    // After ServeurpersoCom/yue2.cpp 7df78e9 (MIT): the heads of the fused projection read in place, the norms and the cast
+    // write fresh tensors; the runtime LoRA and the sub-Ampere clamp keep the contiguous copies, byte for byte
+    // never in place with the clamp while our ggml is at 210138933: its SYCL CLAMP walks flat memory whatever the view
+    const bool in_place = ly->qkv && !clamp_fp16 && !lora_rt_active(lora_rt);
+    if (in_place) {
+        struct ggml_tensor * qkv = qwen3_linear(ctx, ly->qkv, x);
+        size_t               es  = ggml_element_size(qkv);
+        q                        = ggml_view_4d(ctx, qkv, D, Nh, N, M, D * es, qkv->nb[1], qkv->nb[2], 0);
+        k = ggml_view_4d(ctx, qkv, D, Nkv, N, M, D * es, qkv->nb[1], qkv->nb[2], (size_t) q_dim * es);
+        v = ggml_view_4d(ctx, qkv, D, Nkv, N, M, D * es, qkv->nb[1], qkv->nb[2], (size_t) (q_dim + kv_dim) * es);
+    } else if (ly->qkv) {
         struct ggml_tensor * qkv = qwen3_linear(ctx, ly->qkv, x);
         q                        = ggml_cont(ctx, ggml_view_3d(ctx, qkv, q_dim, N, M, qkv->nb[1], qkv->nb[2], 0));
         k = ggml_cont(ctx, ggml_view_3d(ctx, qkv, kv_dim, N, M, qkv->nb[1], qkv->nb[2], (size_t) q_dim * qkv->nb[0]));
@@ -289,9 +299,11 @@ static struct ggml_tensor * nar_build_attn(struct ggml_context * ctx,
         v = lora_rt_apply(ctx, lora_rt, layer, LRT_V, x, v);
     }
 
-    q = ggml_reshape_4d(ctx, q, D, Nh, N, M);
-    k = ggml_reshape_4d(ctx, k, D, Nkv, N, M);
-    v = ggml_reshape_4d(ctx, v, D, Nkv, N, M);
+    if (!in_place) {
+        q = ggml_reshape_4d(ctx, q, D, Nh, N, M);
+        k = ggml_reshape_4d(ctx, k, D, Nkv, N, M);
+        v = ggml_reshape_4d(ctx, v, D, Nkv, N, M);
+    }
 
     q = ggml_rms_norm(ctx, q, c.rms_norm_eps);
     q = ggml_mul(ctx, q, qwen3_f32(ctx, ly->q_norm));
@@ -301,9 +313,18 @@ static struct ggml_tensor * nar_build_attn(struct ggml_context * ctx,
     q = ggml_rope_ext(ctx, q, positions, NULL, D, 2, 0, c.rope_theta, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f);
     k = ggml_rope_ext(ctx, k, positions, NULL, D, 2, 0, c.rope_theta, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f);
 
-    q = ggml_cont(ctx, ggml_permute(ctx, q, 0, 2, 1, 3));  // [D, N, Nh, M]
-    k = ggml_cont(ctx, ggml_permute(ctx, k, 0, 2, 1, 3));  // [D, N, Nkv, M]
-    v = ggml_cont(ctx, ggml_permute(ctx, v, 0, 2, 1, 3));
+    // in place: flash attention reads the permuted Q as it is, the f32 path multiplies it so it needs it contiguous
+    q = ggml_permute(ctx, q, 0, 2, 1, 3);  // [D, N, Nh, M]
+    if (!in_place || !use_flash_attn) {
+        q = ggml_cont(ctx, q);
+    }
+    k = ggml_permute(ctx, k, 0, 2, 1, 3);  // [D, N, Nkv, M]
+    v = ggml_permute(ctx, v, 0, 2, 1, 3);
+    // in place without the CUDA padding: the F16 cast below is the copy into the [D, N, Nkv, M] layout
+    if (!in_place || kv_pad > 0) {
+        k = ggml_cont(ctx, k);
+        v = ggml_cont(ctx, v);
+    }
 
     // Local addition: the masked zero rows of nar_kv_pad() after the block's own keys
     if (kv_pad > 0) {
@@ -388,6 +409,12 @@ static bool nar_build_graph(Yue2NAR * n, const Qw3lmKvCache * kv, int T_lat, int
     if (ar_len < 1 || ar_len + N > kv->cfg.max_seq_len) {
         fprintf(stderr, "[NAR] FATAL: prefix %d plus latent block %d exceeds the context %d\n", ar_len, N,
                 kv->cfg.max_seq_len);
+        return false;
+    }
+    // HERESY 3121: the sound half reads rows [0, ar_len) of the set and writes none (its latent block's keys are its own, joined in the
+    // graph): a set that does not hold them is refused, never read past its rows
+    if (!kv->buf || kv_set < 0 || kv_set >= kv->n_sets || ar_len > kv->rows) {
+        fprintf(stderr, "[NAR] FATAL: prefix %d of set %d, the cache holds %d sets of %d rows\n", ar_len, kv_set, kv->n_sets, kv->rows);
         return false;
     }
     // Rewinding the arena rebuilds every node at the address it already had,

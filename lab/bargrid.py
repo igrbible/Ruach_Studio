@@ -190,6 +190,19 @@ def score_marks(abc):
     return bars, chords, keys, meter, ""
 
 
+def score_notes(abc):
+    """{voice: [(start, pitch, length)] in quarter notes, ties joined}: the score's notes as the lab's checker reads them (DAW Ф1 · 01: the
+    notes lane); {} when there is no score or it cannot be read (score_marks says why)."""
+    if not abc:
+        return {}
+    import abc_tools
+    try:
+        sc = abc_tools.parse_abc(abc)
+    except (ValueError, KeyError, IndexError):
+        return {}
+    return {name: [(Fraction(a), int(p), Fraction(n)) for a, p, n in v.notes] for name, v in sc.voices.items()}
+
+
 def _time_at(beats, idx):
     """The time of a (fractional) beat index on the extended beats, carried on at the edges' pace."""
     n = len(beats)
@@ -236,7 +249,7 @@ def derive(heard, prior, settings=None, score=None, changes=None, seconds=None):
     out = {"v": VERSION, "how": "heard", "num": num, "den": den, "prior": {"bpm": round(bpm0, 2), "from": src or "none"},
            "settings": {k: settings[k] for k in ("factor", "downbeat", "num") if settings.get(k) is not None}, "seconds": round(seconds, 3)}
     if len(hb) < 8:
-        out.update({"how": "none", "beats": [], "bars": [], "chords": [], "keys": [], "bpm": None, "level": 1.0, "phase": 0,
+        out.update({"how": "none", "beats": [], "bars": [], "chords": [], "keys": [], "notes": {}, "bpm": None, "level": 1.0, "phase": 0,
                     "said": "too few beats heard in the take's sound to lay a grid on"})
         return out
     auto = level_auto(hb, prior_beats)
@@ -259,7 +272,7 @@ def derive(heard, prior, settings=None, score=None, changes=None, seconds=None):
         phase, how_phase = best["phase"], "heard"
     first = _first(ext, phase, num, ibi)
     bars, numbers = [], []
-    chords, keys = [], []
+    chords, keys, notes = [], [], {}
     if sbars:                                         # the score's bars, laid on the beats from bar 1
         def tq(q):
             return round(_time_at(ext, first + float(q) * per_q), 3)
@@ -293,6 +306,17 @@ def derive(heard, prior, settings=None, score=None, changes=None, seconds=None):
             t0 = tq(q)
             if t0 < seconds and not (keys and keys[-1][1] == kname):
                 keys.append([max(0.0, t0), kname])
+        for vname, vnotes in score_notes(abc).items():   # DAW Ф1 · 01: each voice's notes [start, end, MIDI pitch] on the heard beats
+            row = []
+            for q, pitch, n in vnotes:
+                t0 = tq(q)
+                if t0 >= seconds:
+                    break
+                t1 = min(round(seconds, 3), tq(q + n))
+                if t1 > 0 and t1 > t0:
+                    row.append([round(max(0.0, t0), 3), t1, pitch])
+            if row:
+                notes[vname] = row
     else:
         for n, i in enumerate(range(first, len(ext), num), 1):
             if ext[i] > seconds + 0.01:
@@ -312,7 +336,7 @@ def derive(heard, prior, settings=None, score=None, changes=None, seconds=None):
     said += (f"; {num}/{den}, bar 1 at {bars[0]:.2f} s ({how_phase}" + ("" if sure or how_phase != "heard" else ", unsure: set it by hand") + ")") if bars else ""
     if why:
         said += f"; the score could not be read ({why})"
-    out.update({"beats": grid_beats, "bars": bars, "bar_numbers": numbers, "chords": chords, "keys": keys, "bpm": bpm, "level": level,
+    out.update({"beats": grid_beats, "bars": bars, "bar_numbers": numbers, "chords": chords, "keys": keys, "notes": notes, "bpm": bpm, "level": level,
                 "level_auto": auto, "phase": phase, "phase_how": how_phase, "phase_sure": bool(sure), "phases": scores, "score": bool(sbars), "said": said})
     return out
 

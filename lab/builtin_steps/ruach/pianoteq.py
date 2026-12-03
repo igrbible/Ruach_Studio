@@ -10,6 +10,8 @@ them all, the sustain pedal is held through each phrase; then Pianoteq plays the
 Plug-N-Play: the Studio ships nothing of Pianoteq. It drives the copy the user installed and activated: user/pianoteq.json {"path": …}
 first, then models/refiner/instruments/pianoteq*/ (the tarball unpacked there), then ~/pianoteq*/, then a `pianoteq` on the PATH. Without one the
 step says where to put it. Modartt's licence (§1.2 f): Pianoteq's sound may not train a neural network; the branch says so in its measure.
+HERESY 3040: on Windows and macOS the program Modartt's installer put in Program Files\\Modartt\\ or /Applications/ is found too, and the preferences
+are read from the platform's own folder (lab/modartt_places.py says where; unverified on a real Windows and a real Mac, as it says).
 
     python pianoteq.py SET_DIR OUTDIR PARAMS.json
 """
@@ -27,15 +29,16 @@ LAB = HERE.parents[1]
 KIT = LAB.parent
 sys.path.insert(0, str(LAB))
 import paths  # noqa: E402   HERESY 2330: where the weights live
+import modartt_places  # noqa: E402   HERESY 3040: where Modartt's programs and preferences are, on each platform
 
 # HERESY 2036: one script for Modartt's three; organteq.py and airteq.py set PRODUCT and call main(). Each its program's name, the stems it
 # plays first, its keyboard (notes beyond it moved by octaves) and whether a sustain pedal means anything to it
 PRODUCT = "pianoteq"
-KINDS = {"pianoteq": {"name": "Pianoteq", "exe": "Pianoteq *", "first": ("piano", "other", "instrumental", "guitar"), "keys": (21, 108), "pedal": True,
+KINDS = {"pianoteq": {"name": "Pianoteq", "first": ("piano", "other", "instrumental", "guitar"), "keys": (21, 108), "pedal": True,
                       "preset": "NY Steinway D Classical", "what": "a piano"},
-         "organteq": {"name": "Organteq", "exe": "Organteq *", "first": ("piano", "other", "instrumental", "guitar"), "keys": (36, 96), "pedal": False,
+         "organteq": {"name": "Organteq", "first": ("piano", "other", "instrumental", "guitar"), "keys": (36, 96), "pedal": False,
                       "preset": "Romantic Cathedral", "what": "an organ"},
-         "airteq": {"name": "Airteq", "exe": "Airteq", "first": ("winds", "other", "vocals", "instrumental", "piano"), "keys": (24, 108), "pedal": False,
+         "airteq": {"name": "Airteq", "first": ("winds", "other", "vocals", "instrumental", "piano"), "keys": (24, 108), "pedal": False,
                     "preset": "Classical Flute", "what": "Airteq"}}
 FIRST = KINDS["pianoteq"]["first"]   # the stem asked when the set has none of that name (stem_file reads the product's own)
 
@@ -53,34 +56,16 @@ def find_pianoteq(kit):
 
 
 def find_modartt(kit, slug):
-    """HERESY 2036: the program of this Modartt product installed here (user/<slug>.json, models/refiner/instruments/<slug>*/, ~, the PATH), or None."""
-    k = KINDS[slug]
-    cfg = Path(kit) / "user" / f"{slug}.json"
-    if cfg.is_file():
-        try:
-            p = Path(os.path.expanduser(str(json.load(open(cfg, encoding="utf-8")).get("path") or "")))
-            if p.is_file() and os.access(p, os.X_OK):
-                return p
-        except (OSError, ValueError):
-            pass
-    roots = sorted(paths.at(paths.REFINER_INSTRUMENTS, kit).glob(f"{slug}*")) + sorted(Path.home().glob(f"{slug}*")) + sorted(Path.home().glob(f"{k['name']}*"))
-    for root in roots:
-        for arch in ("x86-64bit", "arm-64bit"):
-            for b in sorted(root.glob(f"**/{arch}/{k['exe']}"), reverse=True):   # the newest version first; its .lv2 and .vst3 are folders, its .so a plugin
-                if b.is_file() and b.suffix not in (".so", ".lv2", ".vst3") and os.access(b, os.X_OK):
-                    return b
-    for name in (slug, k["name"]):
-        w = shutil.which(name)
-        if w:
-            return Path(w)
-    return None
+    """HERESY 2036: the program of this Modartt product installed here, or None. HERESY 3040: the rule lives in lab/modartt_places.py (user/<slug>.json,
+    models/refiner/instruments/<slug>*/, then Linux's ~ and its tarball's layout, Windows' Program Files\\Modartt, macOS's Applications, the PATH)."""
+    return modartt_places.find(kit, slug)
 
 
 def own_prefs(work):
     """A copy of Pianoteq's own preferences for one render, in a folder of its own (0600): a bought Pianoteq keeps its activation there, and
     with a file of its own it plays silence (−91 dB, 31.10.2026), while --no-prefs rewrites the user's file as it quits. The copy goes with
     the render; the user's file is never written."""
-    srcs = sorted(Path.home().glob(f".config/Modartt/{KINDS[PRODUCT]['name']}*.prefs"), key=lambda q: q.stat().st_mtime, reverse=True)
+    srcs = modartt_places.prefs_files(KINDS[PRODUCT]["name"])   # HERESY 3040: the newest of them, in the platform's own folder
     dst = Path(tempfile.mkdtemp(prefix=f"{PRODUCT}-", dir=str(work))) / "prefs"
     if srcs:
         shutil.copyfile(srcs[0], dst)
@@ -124,6 +109,8 @@ def main(set_dir, outdir, params_file):
     K = KINDS[PRODUCT]
     N = K["name"]
     binary = find_modartt(KIT, PRODUCT)
+    if binary is None and modartt_places.system() != "linux":   # HERESY 3040: where Windows' and macOS's installers put it
+        raise SystemExit(f"no {N} here: " + modartt_places.install_hint(PRODUCT))
     if binary is None:
         raise SystemExit(f"no {N} here: unpack the one you bought (or its trial) from modartt.com into {paths.REFINER_INSTRUMENTS}/{PRODUCT}/, activate it there, "
                          f"or name its program in user/{PRODUCT}.json {{\"path\": …}} (the guide: {N})")

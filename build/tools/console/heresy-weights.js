@@ -74,7 +74,12 @@
   function running() { var j = job(); return !!(j && j.status === "running"); }
   function parts() { return (S.data && S.data.last && S.data.last.parts) || []; }
   // HERESY 1296: «differs» is a copy of one's own, kept (the Forge's voices: the published tensors, their readers' names still in the header)
-  function whole(p) { return p.rows.every(function (r) { return r.state === "here" || r.state === "fetched" || r.state === "differs"; }); }
+  // HERESY 3215 (the 2.1.0 Windows soak, round 7: «Our decoders: 0 here, 1 not» beside the default v1, here and in use; fetch-heresy since 3207 lists v2 as a
+  // row «… not here, optional: …», state missing so the part keeps its Fetch): such a row is no gap: the part is whole without it (no «Fetch what is
+  // missing» for it), its line says «1 here · 1 optional», the row «optional» with its reason in the page's language, and the part's Fetch stays
+  var OPTIONAL = ": not here, optional: ";
+  function optionalRow(r) { return r.state === "missing" && String(r.text || "").indexOf(OPTIONAL) >= 0; }
+  function whole(p) { return p.rows.every(function (r) { return r.state === "here" || r.state === "fetched" || r.state === "differs" || optionalRow(r); }); }
 
   // HERESY 2955 (a tester's Windows report of 23.11.2026: in the Musician's Cover or Remix, From a Recording's file picker did nothing, and the line
   // under it told him to start the server with --transcriber): a control the page turns off because a model is not in this Studio says which one in
@@ -154,6 +159,7 @@
 
   function load() {
     clearTimeout(S.timer);
+    if (!SUMS.at || Date.now() - SUMS.at > 60000) sumsLoad();   // HERESY 3096: the installed weights, at most once a minute
     return lab("/weights").then(take).catch(function (e) {
       $("wtLine").textContent = tr("The lab does not answer:") + " " + e.message;
     }).then(schedule);
@@ -173,6 +179,11 @@
     });
     return said.slice(-3).map(function (l) { return tr(l.trim().replace(/:$/, ".")); }).join(" ");
   }
+  // HERESY 3217 (the 2.1.0 Windows soak, round 7; the lab's half 3206: a fetch ended from outside, the lab's job «stopped»): said as stopped, in the page's
+  // words, in the line and its toast, neither red nor a count of failures; what came stays, and Fetch goes on from it
+  function stoppedSays(j) {
+    return tr("{0}: stopped after {1} fetched; what came stays, and Fetch goes on from it.").replace("{0}", cap(tr(j.what))).replace("{1}", (j.counts && j.counts.fetched) || 0);
+  }
   // a run's end, seen once: what came, the LoRA list asked again, and the restart said where the engine needs one
   function take(d) {
     var j = d.job, was = S.was;
@@ -181,7 +192,8 @@
     if (j && j.status !== "running" && was === "running:" + j.started && j.kind === "check" && refused(j)) toast((tr("The check did not run.") + " " + reason(j)).trim(), "bad");   // HERESY 2955
     if (j && j.status !== "running" && was === "running:" + j.started && j.kind === "fetch") {
       var c = j.counts || {};
-      if (refused(j)) toast((tr("{0}: not fetched.").replace("{0}", cap(tr(j.what))) + " " + reason(j)).trim(), "bad");   // HERESY 2955
+      if (j.stopped) toast(stoppedSays(j), "");                           // HERESY 3217
+      else if (refused(j)) toast((tr("{0}: not fetched.").replace("{0}", cap(tr(j.what))) + " " + reason(j)).trim(), "bad");   // HERESY 2955
       else toast(tr("{0}: {1} fetched, {2} failed").replace("{0}", cap(tr(j.what))).replace("{1}", c.fetched || 0).replace("{2}", c.failed || 0), c.failed || j.status === "failed" ? "bad" : "good");
       if (S.hooks.props) S.hooks.props();
       health();                                      // HERESY 2955: Whisper may be here now
@@ -204,16 +216,20 @@
     paintLine(d);
     $("wtParts").innerHTML = shownParts().map(function (p) {   // HERESY 2955: a part asked for first, where the last check has none
       var bad = p.rows.filter(function (r) { return r.state !== "here"; }), ok = !p.asked && whole(p), want = !!(S.want && S.want.part === p.part);
-      var here = p.rows.length - bad.length, own = p.rows.filter(function (r) { return r.state === "differs"; }).length;
-      var sum = (p.asked ? tr("not in the last check here: Fetch brings it") : ok ? tr("all here") : tr("{0} here, {1} not").replace("{0}", here).replace("{1}", bad.filter(function (r) { return r.state !== "fetched" && r.state !== "differs"; }).length)) +
+      var here = p.rows.length - bad.length, own = p.rows.filter(function (r) { return r.state === "differs"; }).length, opt = bad.filter(optionalRow).length;
+      var sum = (p.asked ? tr("not in the last check here: Fetch brings it") : ok ? (opt ? tr("{0} here · {1} optional").replace("{0}", here).replace("{1}", opt) : tr("all here"))
+        : tr("{0} here, {1} not").replace("{0}", here).replace("{1}", bad.filter(function (r) { return r.state !== "fetched" && r.state !== "differs" && !optionalRow(r); }).length)) +
         (own ? " · " + tr("own copies kept: " + own) : "");
       var now = going({ part: p.part });             // HERESY 1302: its fetch under way, here
       return '<div class="wt-part' + (ok ? " is-whole" : "") + (now ? " is-going" : "") + (want ? " is-asked" : "") + '" data-part="' + esc(p.part) + '">' +
         '<div class="wt-head"><b>' + esc(tr(p.label)) + '</b><span class="wt-size">' + esc(p.size) + '</span><span class="wt-sum">' + esc(sum) + "</span>" +
-        (ok && !now ? "" : '<button type="button" class="btn ghost small' + (now ? "" : " btn-icon") + '" data-wt-part="' + esc(p.part) + '"' + (busy ? " disabled" : "") + (now ? "" : ' data-tip="' + esc(tr("Fetch") + " · " + p.size) + '"') + ">" +
+        (ok && !opt && !now ? "" : '<button type="button" class="btn ghost small' + (now ? "" : " btn-icon") + '" data-wt-part="' + esc(p.part) + '"' + (busy ? " disabled" : "") + (now ? "" : ' data-tip="' + esc(tr("Fetch") + " · " + p.size) + '"') + ">" +
           (now ? (window.HeresyWait ? window.HeresyWait.wave() : "") + esc(tr("Fetching…")) : wtIco("download", tr("Fetch"))) + "</button>") + "</div>" +   // HERESY 2528: an icon, its word kept for a reader
         (now ? progress() : "") +
         (bad.length ? '<ul class="wt-rows">' + bad.map(function (r) {
+          var cut = optionalRow(r) ? r.text.indexOf(OPTIONAL) : -1;   // HERESY 3215: the file in code, the why in words
+          if (cut >= 0) return '<li class="wt-row"><span class="wt-st is-optional">' + esc(tr("optional")) + '</span><code translate="no">' + esc(r.text.slice(0, cut)) +
+            '</code><span class="wt-why">' + esc(tr(r.text.slice(cut + OPTIONAL.length))) + "</span></li>";
           return '<li class="wt-row"><span class="wt-st is-' + esc(r.state) + '">' + esc(tr(r.state)) + '</span><code translate="no">' + esc(r.text) + "</code></li>";
         }).join("") + "</ul>" : "") + (want && ok && S.want.engine ? '<div class="wt-asked-note">' + esc(tr(ENGINE_NEXT)) + "</div>" : "") + "</div>";
     }).join("");
@@ -277,6 +293,8 @@
       var phase = j.kind === "check" ? tr("checking") : j.checking ? tr("checking what is here after it") : tr("fetching");
       txt = cap(tr(j.what)) + ": " + phase + "… " + dur(d.now - j.started) +
         (j.written >= 1048576 ? " · " + tr("the disk has {0} less free than when it began").replace("{0}", gb(j.written)) : "");
+    } else if (j && j.kind === "fetch" && j.stopped) {   // HERESY 3217: stopped from outside
+      txt = stoppedSays(j);
     } else if (j && refused(j)) {                    // HERESY 2955: a refused run says so and why, never «0 fetched, 0 failed»
       txt = (j.kind === "fetch" ? tr("{0}: not fetched.").replace("{0}", cap(tr(j.what))) : tr("The check did not run.")) + " " + reason(j);
       cls = "is-bad";
@@ -492,8 +510,64 @@
       });
   }
 
+  // HERESY 3096 (Viktor 28.11.2026: «регистратуру с SHA-256 суммами на каждый чекпоинт, который использует наш код… Нужна проверка и оверлей попап с
+  // "больше не показывать это уведомление", и чексамами по установленным весам — в Движке, с метками цветами, что наше, а что якобы наше»; «именно в
+  // нашу Студию если попадёт переквант, его вылавливать»): Installed weights, every weight file under models/ and loras/ against the registry of our
+  // sums (lab/weights_sums.py over heresy/weights-registry.tsv), each group under its colour: ours, named as ours but not ours, not read yet, not in
+  // the registry. GET /weights/sums opens no file (names and sizes, and every sum read before): a file named as ours at none of our sizes is caught
+  // there at once, since a requant never has our bytes' count; Check sums reads the rest once, in the lab's worker at the lowest priority, never at
+  // start. The page asks once, 25 s after it starts, and a file named as ours but not ours opens the Studio's window, with «Don't show this notice
+  // again» for those files (yue2.sumsQuiet: a file by its path, size and sum; another file, or this one changed, is said again)
+  var SUMS = { d: null, timer: 0, at: 0 }, QUIET = "yue2.sumsQuiet";
+  var MARKS = [["pretend", "Named as ours, not ours"], ["ours", "Ours"], ["unread", "Ours by name and size, its sum not read yet"], ["unknown", "Not in the registry"]];
+  function sumsKey(f) { return f.path + "|" + f.bytes + "|" + (f.sha || ""); }
+  function quiet() { try { return JSON.parse(localStorage.getItem(QUIET) || "[]") || []; } catch (e) { return []; } }
+  function sumsLoad() {
+    clearTimeout(SUMS.timer);
+    SUMS.at = Date.now();
+    return lab("/weights/sums").then(function (d) { SUMS.d = d; sumsPaint(); sumsWatch(); return d; },
+      function () { SUMS.d = null; sumsPaint(); return null; });          // no lab, or one before this: the section stays empty
+  }
+  function sumsWatch() { clearTimeout(SUMS.timer); if (SUMS.d && SUMS.d.running) SUMS.timer = setTimeout(sumsLoad, 2000); }
+  function sumsPaint() {
+    var box = $("wtSums"), line = $("wtSumsLine"), d = SUMS.d;
+    if (!box || !line) return;
+    if (!d) { line.textContent = ""; box.innerHTML = ""; return; }
+    var p = d.progress || {}, c = d.counts || {};
+    line.textContent = d.running ? tr("Reading the sums: {0} of {1} files, {2} of {3}").replace("{0}", p.done || 0).replace("{1}", p.total || 0)
+      .replace("{2}", dgb(p.bytes || 0)).replace("{3}", dgb(p.bytes_total || 0)) : p.error ? tr("The sums stopped: {0}").replace("{0}", p.error)
+      : c.unread ? tr("Names and sizes only for {0} files: Check sums reads each once").replace("{0}", c.unread) : tr("Every sum read");
+    line.classList.toggle("is-warn", !!(p.error || c.pretend));
+    box.innerHTML = MARKS.map(function (m) {
+      var list = (d.files || []).filter(function (f) { return f.mark === m[0]; });
+      if (!list.length) return "";
+      return '<details class="wt-sums-g is-' + m[0] + '"' + (m[0] === "pretend" ? " open" : "") + '><summary><span class="wt-dot"></span><span>' + esc(tr(m[1])) +
+        '</span> <span class="mono">' + list.length + "</span></summary><ul>" + list.map(function (f) {
+          var tail = f.mark === "pretend" ? " · " + esc(tr("the original: {0}").replace("{0}", f.source)) : f.mark === "ours" && f.source ? ' · <span translate="no">' + esc(f.source) + "</span>" : "";
+          return '<li><span class="mono" translate="no">' + esc(f.path) + "</span> · " + esc(dgb(f.bytes)) + tail + "</li>";
+        }).join("") + "</ul></details>";
+    }).join("");
+    if ($("wtSumsRun")) $("wtSumsRun").disabled = !!d.running;
+  }
+  function sumsRun() {
+    lab("/weights/sums", { run: true }).then(function () { toast(tr("Reading the sums in the background, at the lowest priority")); sumsLoad(); },
+      function (e) { toast(tr("The sums were not read:") + " " + tr(e.message), "bad"); });
+  }
+  function sumsWarn(d) {
+    var q = quiet(), fresh = ((d && d.files) || []).filter(function (f) { return f.mark === "pretend" && q.indexOf(sumsKey(f)) < 0; });
+    if (!fresh.length || !window.HeresyDialog) return Promise.resolve();
+    var list = fresh.slice(0, 8).map(function (f) { return "· " + f.path + " · " + tr("the original: {0}").replace("{0}", f.source); }).join("\n") +
+      (fresh.length > 8 ? "\n" + tr("and {0} more").replace("{0}", fresh.length - 8) : "");
+    return window.HeresyDialog.confirm(tr("Files named as ours that are not ours") + "\n\n" + tr("Their names are those of our models, their contents are not the ones we published: a requant or a copy made elsewhere. We do not answer for them; the originals come from our own repositories, each with its SHA-256.") +
+      "\n\n" + list, { ok: "Show them", cancel: "Close", alt: "Don't show this notice again" }).then(function (a) {
+      if (a === "alt") { try { localStorage.setItem(QUIET, JSON.stringify(q.concat(fresh.map(sumsKey)).slice(-500))); } catch (e) { /* a private window */ } }
+      else if (a === true && window.ruachOpenEngineAt) { window.ruachOpenEngineAt("models"); sumsLoad().then(function () { if ($("wtSums")) $("wtSums").scrollIntoView({ block: "center" }); }); }
+    });
+  }
   function init(hooks) {
     S.hooks = hooks || {};
+    if ($("wtSumsRun")) $("wtSumsRun").addEventListener("click", sumsRun);                       // HERESY 3096
+    if (!(S.hooks.sumsDelay < 0)) setTimeout(function () { sumsLoad().then(sumsWarn); }, S.hooks.sumsDelay == null ? 25000 : S.hooks.sumsDelay);
     var card = $("modelsCard");
     if (!card) return;
     card.addEventListener("click", function (e) {
@@ -517,5 +591,6 @@
   }
   window.HeresyWeights = { init: init, load: load, fetchExtra: fetchExtra, fetchTier: fetchTier,   // HERESY 1347: for the Artist's own list; 1984
     openAt: openAt, packButton: packButton, packSay: packSay, has: has, health: health,   // HERESY 2955
+    sums: { load: sumsLoad, warn: sumsWarn, state: function () { return SUMS.d; } },   // HERESY 3096: for the checks
     state: function () { return { data: S.data, running: running(), pick: S.pick }; } };
 })();

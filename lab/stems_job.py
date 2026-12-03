@@ -10,10 +10,29 @@
            vocals.flac stays beside them, the whole voice) and the winds out of the rest by UVR's 17_HP-Wind_Inst (models/refiner/separation/vr): + winds.flac
   Each stem keeps a plain file name and carries a proper title (Lead Vocal, Backing Vocals, Drums…) for the tree and the DAW.
 
+HERESY 3085 (Viktor 28.11.2026: «давай заберём все сепараторы, которых у нас нет, в ноду стеммера Огранщика»; «чтобы в ноде Огранщика стеммера юзер
+смог выбрать подходящий для него движок»): the fourth argument picks the engine of each stage where there is a choice; left out, each is the one above, the same
+commands and the same files as before:
+  voice    ep317   BS-Roformer ep317 (viperx): the voice, and the instrumental beside it
+           leapxe  BS-Roformer-Leap Xe (pcunwa): two models over the take, the voice from the vocal one and the instrumental from the
+                   instrumental one, each its own prediction (neither is the mix less the other), as HOT-Step's front door runs them
+  band     sw      (six, eight) BS-Roformer-SW (jarredou) on the instrumental
+           6s      (six, eight) HTDemucs 6s (Meta, MIT) on the instrumental: drums, bass, guitar, piano, other (its voice unused)
+  lead     becruily  (eight) becruily's karaoke Mel-Roformer on the voice
+           aufr33    (eight) the karaoke Mel-Band Roformer of aufr33 and viperx (SDR 10.20) on the voice
+  drums    none    no drum kit
+           kit     (four, six, eight) MDX23C DrumSep (aufr33, jarredou) on drums.flac: kick, snare, toms, hihat, ride, crash beside it;
+                   drums.flac stays, titled Drums (whole), as the voice stays beside its lead and backing
+The weights audio-separator's own list does not hold (Leap Xe) are read by it all the same, from their own config (OWN below). Every weight a
+split needs is looked for before the first model loads: nothing is downloaded here.
+
+    stems_job.py AUDIO OUTDIR vocals|four|six|eight [voice=ep317|leapxe,band=sw|6s,lead=becruily|aufr33,drums=none|kit]
+
+(lab/stem_engines.py holds the list; a stage the mode does not run is not read.)
+
 FLAC 24-bit at the take's own 48 kHz, into OUTDIR. The weights are used where they lie;
 nothing is downloaded. Prints one line of JSON: the stems, their models and the time.
 
-    stems_job.py AUDIO OUTDIR vocals|four|six|eight
 """
 import json, math, os, shutil, sys, time
 from pathlib import Path
@@ -22,6 +41,13 @@ audio, outdir, mode = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT / "lab"))
 import paths  # noqa: E402   HERESY 2330: where the weights live
+import stem_engines  # noqa: E402   HERESY 3085: the engines of each stage, one list with the lab's
+# HERESY 3085: each stage's engine, the first of each where none is said; a word not known stops the split before anything is read
+try:
+    said = stem_engines.parse(sys.argv[4] if len(sys.argv) > 4 else "", mode)
+except ValueError as e:
+    raise SystemExit(str(e))
+eng = dict({k: v[0] for k, v in stem_engines.ENGINES.items()}, **said)
 # the weights live in the Kit (hard links to Maestro Studio's and UVR's copies, no download)
 ROFORMER_DIR = os.environ.get("LAB_ROFORMER_DIR", str(paths.at(paths.REFINER_SEPARATION, KIT) / "roformer"))
 ROFORMER = "model_bs_roformer_ep_317_sdr_12.9755.ckpt"
@@ -31,8 +57,21 @@ SIX = "BS-Roformer-SW.ckpt"                         # HERESY 1462: bass, drums, 
 KARAOKE = "mel_band_roformer_karaoke_becruily.ckpt"   # HERESY 1463: Vocals (the lead) and Instrumental (on a vocal stem: the backing)
 VR_DIR = os.environ.get("LAB_VR_DIR", str(paths.at(paths.REFINER_SEPARATION, KIT) / "vr"))
 WIND = "17_HP-Wind_Inst-UVR.pth"                    # HERESY 1463: Woodwinds and No Woodwinds
+# HERESY 3085: the other engines of the node, each where its kind lies (models/refiner/separation/<kind>)
+LEAP_DIR = os.environ.get("LAB_LEAP_DIR", str(Path(ROFORMER_DIR) / "Xe"))   # pcunwa/BS-Roformer-Leap's Xe/, as its author lays it out
+LEAP_VOC, LEAP_INST = "bs_leap_xe_voc.ckpt", "bs_leap_xe_inst.ckpt"   # target vocals; target other (the instrumental)
+KARAOKE_AUFR33 = "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt"   # Vocals (the lead) and Instrumental (on a vocal stem: the backing)
+DEMUCS6 = "htdemucs_6s.yaml"                        # drums, bass, other, vocals, guitar, piano
+MDXC_DIR = os.environ.get("LAB_MDXC_DIR", str(paths.at(paths.REFINER_SEPARATION, KIT) / "mdxc"))
+DRUMSEP = "MDX23C-DrumSep-aufr33-jarredou.ckpt"      # kick, snare, toms, hh, ride, crash
+KIT_PIECES = (("kick", "kick", "Kick"), ("snare", "snare", "Snare"), ("toms", "toms", "Toms"), ("hh", "hihat", "Hi-Hat"), ("ride", "ride", "Ride"),
+              ("crash", "crash", "Crash"))           # the model's word, the file's name, its title
+# weights audio-separator's list does not hold, read by it as MDXC Roformers from their own config beside them
+OWN = {LEAP_VOC: ("leap_xe_config_voc.yaml", "BS-Roformer-Leap Xe (vocals) by pcunwa"),
+       LEAP_INST: ("leap_xe_config_inst.yaml", "BS-Roformer-Leap Xe (instrumental) by pcunwa")}
 TITLES = {"vocals": "Vocals", "instrumental": "Instrumental", "drums": "Drums", "bass": "Bass", "other": "Other", "guitar": "Guitar",
           "piano": "Piano", "lead_vocal": "Lead Vocal", "backing_vocals": "Backing Vocals", "winds": "Winds"}
+TITLES.update({f: t for _w, f, t in KIT_PIECES})
 
 import soundfile as sf
 from audio_separator.separator import Separator
@@ -44,6 +83,34 @@ NO_FFMPEG = shutil.which("ffmpeg") is None
 if NO_FFMPEG:
     Separator.check_ffmpeg_installed = lambda self: None
 WRITER = {"output_format": "WAV", "use_soundfile": True} if NO_FFMPEG else {"output_format": "FLAC"}
+
+
+class OwnSeparator(Separator):
+    """HERESY 3085: audio-separator as it is, but for OWN's weights, which its list does not name: they lie here with their config, and are
+    loaded through its own MDXC Roformer path (torch.load reads weights only on this torch, as for every Roformer of the list)"""
+    def download_model_files(self, model_filename):
+        if model_filename not in OWN:
+            return super().download_model_files(model_filename)
+        config, friendly = OWN[model_filename]
+        self.model_is_uvr_vip = False
+        self.model_friendly_name = friendly
+        return model_filename, "MDXC", friendly, os.path.join(self.model_file_dir, model_filename), config
+
+
+# the weights this split reads, by their folder: every one looked for before the first loads (the list's would else be downloaded mid-split)
+NEED = [(ROFORMER_DIR, ROFORMER)] if eng["voice"] == "ep317" else [(LEAP_DIR, LEAP_VOC), (LEAP_DIR, OWN[LEAP_VOC][0]),
+                                                                    (LEAP_DIR, LEAP_INST), (LEAP_DIR, OWN[LEAP_INST][0])]
+if mode == "four":
+    NEED.append((DEMUCS_DIR, DEMUCS))
+if mode in ("six", "eight"):
+    NEED += [(ROFORMER_DIR, SIX)] if eng["band"] == "sw" else [(DEMUCS_DIR, DEMUCS6), (DEMUCS_DIR, "5c90dfd2-34c22ccb.th")]
+if mode == "eight":
+    NEED += [(ROFORMER_DIR, KARAOKE if eng["lead"] == "becruily" else KARAOKE_AUFR33), (VR_DIR, WIND)]
+if mode != "vocals" and eng["drums"] == "kit":
+    NEED.append((MDXC_DIR, DRUMSEP))
+for d_, f_ in NEED:
+    if not (Path(d_) / f_).is_file():
+        raise SystemExit(f"the model {f_} is not in {d_}")
 
 t0 = time.time()
 outdir.mkdir(parents=True, exist_ok=True)
@@ -61,7 +128,7 @@ OVERLAP = int(os.environ.get("LAB_SPLIT_OVERLAP") or 0)
 
 def run(model_dir, model, source, sr=None):        # HERESY 1463: sr, a model's own rate (UVR's VR models: 44.1 kHz)
     more = {"mdxc_params": {"segment_size": 256, "override_model_segment_size": False, "batch_size": None, "overlap": OVERLAP, "pitch_shift": 0}} if OVERLAP else {}
-    sep = Separator(model_file_dir=model_dir, output_dir=str(work), sample_rate=sr or rate, log_level=30, **WRITER, **more)
+    sep = OwnSeparator(model_file_dir=model_dir, output_dir=str(work), sample_rate=sr or rate, log_level=30, **WRITER, **more)
     sep.load_model(model_filename=model)
     return [Path(work / Path(f).name) if not Path(f).is_absolute() else Path(f) for f in sep.separate(str(source))]
 
@@ -71,6 +138,17 @@ def pick(files, word):
         if "(" + word.lower() + ")" in f.name.lower():
             return f
     raise RuntimeError(f"no {word} stem among {[f.name for f in files]}")
+
+
+def band(stems, models):
+    """the instrumental in drums, bass, guitar, piano and other: BS-Roformer-SW, or HTDemucs 6s (HERESY 3085); the voice either hears is unused"""
+    if eng["band"] == "sw":
+        second, used = run(ROFORMER_DIR, SIX, outdir / "instrumental.flac"), SIX
+    else:
+        second, used = run(DEMUCS_DIR, DEMUCS6, outdir / "instrumental.flac"), DEMUCS6
+    models.append(used)
+    for word in ("Drums", "Bass", "Guitar", "Piano", "Other"):
+        stems.append(keep(pick(second, word), word.lower()))
 
 
 def keep(src, name):
@@ -86,41 +164,47 @@ def keep(src, name):
     return {"name": name, "title": TITLES.get(name, name.replace("_", " ").title()), "file": f"{name}.flac", "seconds": round(len(data) / sr, 2), "rate": sr}
 
 
-stems, models = [], [ROFORMER]
-first = run(ROFORMER_DIR, ROFORMER, audio)
-stems.append(keep(pick(first, "Vocals"), "vocals"))
-stems.append(keep(pick(first, "Instrumental"), "instrumental"))
+if eng["voice"] == "ep317":
+    stems, models = [], [ROFORMER]
+    first = run(ROFORMER_DIR, ROFORMER, audio)
+    stems.append(keep(pick(first, "Vocals"), "vocals"))
+    stems.append(keep(pick(first, "Instrumental"), "instrumental"))
+else:                                                # HERESY 3085: Leap Xe, each side its own model's prediction over the take
+    stems, models = [], [LEAP_VOC, LEAP_INST]
+    stems.append(keep(pick(run(LEAP_DIR, LEAP_VOC, audio), "Vocals"), "vocals"))
+    stems.append(keep(pick(run(LEAP_DIR, LEAP_INST, audio), "Other"), "instrumental"))
 if mode == "four":
     second = run(DEMUCS_DIR, DEMUCS, outdir / "instrumental.flac")
     models.append(DEMUCS)
     for word in ("Drums", "Bass", "Other"):
         stems.append(keep(pick(second, word), word.lower()))
 if mode == "eight":
-    for d_, f_ in ((ROFORMER_DIR, KARAOKE), (ROFORMER_DIR, SIX), (VR_DIR, WIND)):
-        if not (Path(d_) / f_).is_file():
-            raise SystemExit(f"the model {f_} is not in {d_}")
-    lead = run(ROFORMER_DIR, KARAOKE, outdir / "vocals.flac")
-    models.append(KARAOKE)
+    lead_model = KARAOKE if eng["lead"] == "becruily" else KARAOKE_AUFR33   # HERESY 3085
+    lead = run(ROFORMER_DIR, lead_model, outdir / "vocals.flac")
+    models.append(lead_model)
     stems.append(keep(pick(lead, "Vocals"), "lead_vocal"))
     stems.append(keep(pick(lead, "Instrumental"), "backing_vocals"))
     for s in stems:                                  # HERESY 1477: the whole voice stays beside its two parts (the Remaster and
         if s["name"] == "vocals":                    # the DAW take the parts and leave it out; a cleaning can take it whole)
             s["title"] = "Vocals (whole)"
-    second = run(ROFORMER_DIR, SIX, outdir / "instrumental.flac")
-    models.append(SIX)
-    for word in ("Drums", "Bass", "Guitar", "Piano", "Other"):
-        stems.append(keep(pick(second, word), word.lower()))
+    band(stems, models)
     third = run(VR_DIR, WIND, outdir / "other.flac", sr=44100)
     models.append(WIND)
     winds = keep(pick(third, "Woodwinds"), "winds")
     rest = keep(pick(third, "No Woodwinds"), "other")   # the rest without them, in other.flac's place
     stems = [s for s in stems if s["name"] != "other"] + [winds, rest]
 if mode == "six":
-    if not (Path(ROFORMER_DIR) / SIX).is_file():
-        raise SystemExit(f"the six-stem model {SIX} is not in {ROFORMER_DIR}")
-    second = run(ROFORMER_DIR, SIX, outdir / "instrumental.flac")
-    models.append(SIX)
-    for word in ("Drums", "Bass", "Guitar", "Piano", "Other"):
-        stems.append(keep(pick(second, word), word.lower()))
+    band(stems, models)
+if mode != "vocals" and eng["drums"] == "kit":     # HERESY 3085: the kit out of the drums, each piece beside them, the whole drums kept
+    kit = run(MDXC_DIR, DRUMSEP, outdir / "drums.flac")
+    models.append(DRUMSEP)
+    for s in stems:
+        if s["name"] == "drums":
+            s["title"] = "Drums (whole)"
+    for word, name, _title in KIT_PIECES:
+        stems.append(keep(pick(kit, word), name))
 shutil.rmtree(work, ignore_errors=True)
-print(json.dumps({"stems": stems, "models": models, "mode": mode, "took": round(time.time() - t0, 1)}))
+out = {"stems": stems, "models": models, "mode": mode, "took": round(time.time() - t0, 1)}
+if said:                                             # HERESY 3085: the engines away from the old ones (none said: the line as before)
+    out["engines"] = said
+print(json.dumps(out))

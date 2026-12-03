@@ -115,6 +115,31 @@ func (l *Log) Tail(n int) string {
 	return strings.Join(out, "\n")
 }
 
+// Last is the process's newest line since the launcher last started it ("" when it has said nothing since), a progress bar's carriage
+// returns kept to their last state: what the start waits on now (HERESY 3179: lab/venv_check.py's line while it puts packages back).
+func (l *Log) Last() string {
+	l.mu.Lock()
+	b := append([]byte(nil), l.ring...)
+	l.mu.Unlock()
+	lines := strings.Split(strings.TrimRight(string(bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))), "\n"), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		s := lines[i]
+		if k := strings.LastIndexByte(s, '\r'); k >= 0 {
+			s = s[k+1:]
+		}
+		if strings.HasPrefix(s, "── ") { // the launcher's own marks: its start ends the look, the others are passed
+			if strings.Contains(s, "started by the launcher") {
+				return ""
+			}
+			continue
+		}
+		if strings.TrimSpace(s) != "" {
+			return s
+		}
+	}
+	return ""
+}
+
 func (l *Log) Close() {
 	l.mu.Lock()
 	defer l.mu.Unlock()

@@ -15,7 +15,7 @@
     var opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
     return fetch("/lab" + path, opt).then(function (r) {
       return r.json().catch(function () { var x = new Error(tr("The lab does not answer: {0}").replace("{0}", "HTTP " + r.status)); x.status = r.status; throw x; })   // HERESY 2265: a door's 502 page is no JSON
-        .then(function (b) { if (!r.ok && r.status !== 202) { var e = new Error(b.error || r.status); e.status = r.status; throw e; } b.__status = r.status; return b; });   // 2346: its status kept, a 404 is «not here»
+        .then(function (b) { if (!r.ok && r.status !== 202) { var e = new Error(b.error || r.status); e.status = r.status; e.busy = b.busy; throw e; } b.__status = r.status; return b; });   // 2346: its status kept, a 404 is «not here»; HERESY 3020: the lab's offer when the cards are busy
     });
   }
   // HERESY 2590 (UIX audit №82: no take, or a take without a plan, left a black field at 1920 and 2560 without a word): said in the room's middle
@@ -831,7 +831,7 @@
         return '<label class="vdl-s" data-tip="' + esc(tr(x[2])) + '"><span>' + esc(tr(x[1])) + '</span><input type="range" min="-100" max="100" step="5" class="vdl-prim" data-prim="' + x[0] +
           '" value="' + Math.round(v * 100) + '" /><b class="vdl-fv mono">' + Math.round(v * 100) + "</b></label>"; }).join("") +
       '<button type="button" class="btn ghost small vdl-x" data-vdl="close" aria-label="' + esc(tr("Close")) + '" data-tip="' + esc(tr("Close")) + '">×</button></div>' +
-      '<div class="vdl-grid" role="listbox"><p class="vdl-wait">' + (window.HeresyWait ? window.HeresyWait.wave() : "") + esc(tr("Reading the looks…")) + "</p></div>" +
+      '<div class="vdl-grid" role="listbox">' + (window.HeresyWait ? window.HeresyWait.panel(tr("Reading the looks…")) : '<p class="vdl-wait">' + esc(tr("Reading the looks…")) + "</p>") + "</div>" +   // HERESY 3105
       '<div class="vdl-foot"><span class="vdl-about row-hint"></span><span class="vdl-fetch"></span></div></div>';
     document.body.appendChild(back);
     back.addEventListener("click", function (e) {
@@ -1877,17 +1877,32 @@
       el.classList.toggle("is-shooting", !!j && (j.state === "queued" || j.state === "running"));
     });
   }
-  function shoot(list, mode) {
+  function shoot(list, mode, hw) {
     var t = state.take;
     if (!t || !list.length) return;
     var prompts = {};
     list.forEach(function (i) { prompts[i] = promptOf(i); });
-    settled().then(function () { return api("/video/shoot", { name: t.name, shots: list, prompts: prompts, mode: mode }); })
-      .then(function (b) { say(tr("{0} shot(s) to MiniMax H3 ({1})").replace("{0}", (b.queued || []).length).replace("{1}", tr(mode))); h3Load(); })
+    settled().then(function () { return api("/video/shoot", { name: t.name, shots: list, prompts: prompts, mode: mode, hw: hw || "" }); })
+      .then(function (b) {
+        if (hw === "wait") { say(tr("MiniMax H3 waits for a card: the bar says why, with its Stop")); return; }   // HERESY 3020 (the review)
+        say(tr("{0} shot(s) to MiniMax H3 ({1})").replace("{0}", (b.queued || []).length).replace("{1}", tr(mode))); h3Load();
+      })
       .catch(function (e) {
-        say(/is not here/.test(e.message) ? tr("MiniMax H3 is not here: {0}").replace("{0}", e.message) : e.message, true);
-        if (/is not here/.test(e.message) && window.HeresyWeights && window.HeresyWeights.packButton && $("vdStatus")) $("vdStatus").insertAdjacentHTML("beforeend", " " + window.HeresyWeights.packButton("h3"));   // HERESY 2955
+        // HERESY 3020 (the review: «no card free for MiniMax H3 now» and nothing else): who holds the cards, and a wait for one or Cancel
+        if (e.busy && window.HeresyDialog && window.HeresyDialog.cardsBusy) {
+          say(e.message, true);
+          return window.HeresyDialog.cardsBusy(e.busy).then(function (c) { if (c === "wait" && state.take === t) shoot(list, mode, "wait"); });
+        }
+        var gone = notHere(e.message);                   // HERESY 3157: once, in the page's words, the button the way to fetch it
+        say(gone !== null ? tr("MiniMax H3 is not here: {0}").replace("{0}", gone) : e.message, true);
+        if (gone !== null && window.HeresyWeights && window.HeresyWeights.packButton && $("vdStatus")) $("vdStatus").insertAdjacentHTML("beforeend", " " + window.HeresyWeights.packButton("h3"));   // HERESY 2955
       });
+  }
+  // HERESY 3157: the lab's «MiniMax H3 is not here: FILES (Engine → Models and LoRAs fetches them)» (SeedVR2's the same) came as «MiniMax H3 is not
+  // here: MiniMax H3 is not here: …»: the files alone after the catalog's own words, the way to fetch them the button beside it; null: not that refusal
+  function notHere(msg) {
+    var m = String(msg || "").match(/ is not here: (.*?)(?: \(Engine \u2192 Models and LoRAs fetches them\))?$/);
+    return m ? m[1] : null;
   }
   function shootMenu(i, anchor) {
     var s = state.plan && state.plan.shots[i], r = anchor.getBoundingClientRect();
@@ -1908,15 +1923,23 @@
   }
   // HERESY 1876b (Viktor 29.10.2026: «если апскейлер на финал прикрутишь, то с ним сможем вытянуть клип и в 2-4K»): a shot's video made larger by SeedVR2,
   // the shots dealt among the free cards; a chip on each while it goes, its resolution beside it once made; the clip takes the upscale
-  function upscale(list, model, res) {
+  function upscale(list, model, res, hw) {
     var t = state.take;
     if (!t || !list.length) return;
-    settled().then(function () { return api("/video/upscale", { name: t.name, shots: list, model: model, res: res }); })
+    settled().then(function () { return api("/video/upscale", { name: t.name, shots: list, model: model, res: res, hw: hw || "" }); })
       .then(function (b) {
+        if (hw === "wait") { say(tr("SeedVR2 waits for a card: the bar says why, with its Stop")); return; }   // HERESY 3020 (the review)
         var n = (b.jobs || []).reduce(function (k, j) { return k + j.shots.length; }, 0), up = $("vdClipUp");
         if (up && up.value !== "seedvr2") { up.value = "seedvr2"; sideKeep("yue2.vdClipUp", "seedvr2"); }   // HERESY 2356: asked for, so the clip takes them
         say(tr("{0} shot(s) to SeedVR2 on {1} card(s)").replace("{0}", n).replace("{1}", (b.jobs || []).length) + " · " + tr("the clip takes SeedVR2's upscales")); srLoad();
-      }).catch(function (e) { say(e.message, true); });
+      }).catch(function (e) {
+        var gone = notHere(e.message);                   // HERESY 3157: as MiniMax H3's; Engine → Models fetches 3B and 7B sharp (not the fp8)
+        say(gone !== null ? tr("SeedVR2 is not here: {0}").replace("{0}", gone) : e.message, true);
+        if (gone !== null && (model === "3b" || model === "7b") && window.HeresyWeights && window.HeresyWeights.packButton && $("vdStatus"))
+          $("vdStatus").insertAdjacentHTML("beforeend", " " + window.HeresyWeights.packButton("upscaler", model));
+        // HERESY 3020 (the review: «no card free for SeedVR2 now» and nothing else): who holds the cards, and a wait for one or Cancel
+        if (e.busy && window.HeresyDialog && window.HeresyDialog.cardsBusy) window.HeresyDialog.cardsBusy(e.busy).then(function (c) { if (c === "wait" && state.take === t) upscale(list, model, res, "wait"); });
+      });
   }
   function upscaleAll() {
     var p = state.plan;

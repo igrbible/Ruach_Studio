@@ -16,12 +16,12 @@ tmp/fetch-heresy.list, so lab/weights.py reads both alike. Where bash runs anoth
     programs       HERESY 2989: FFmpeg and FluidSynth from their pinned archives into runtime/ (launcher/win_tools.py), as the Windows package
                    carries them; llama-server, llama-mtmd-cli, ruach-muscriptor, audio.cpp's server: said here or not, with why (the Windows
                    build carries none of them yet), never built here
-    .venv-art      HERESY 2989: the Artist's and the Videographer's Python, and .venv-read, Higgs's, made by the install's uv (launcher/venvs_win.py)
+    .venv-art      HERESY 2989: the Artist's and the Videographer's Python, made by the install's uv (launcher/venvs_win.py)
 
 A path Windows cannot open while its long paths are off (260 characters) is refused before the download, with what to do; what the downloader
 writes on the way is reached through \\\\?\\ (tools/hf_guard.py, here too). Linux and macOS keep fetch-heresy.sh: the lab runs this where it finds no bash.
 
-    python launcher/fetch_heresy.py [--check | --replace] [--only PARTS] [--backbone Q8_0 | --tw 2.0x0.75-Q8_0 | …] [--yes]
+    python launcher/fetch_heresy.py [--check | --replace] [--only PARTS] [--backbone Q8_0 | --tw 2.0x0.75-Q8_0 | --ftw Q8_0 | …] [--yes]
     python launcher/fetch_heresy.py --plan ARGS…     the steps those arguments take as JSON; nothing is checked or fetched
 Exit 0 when nothing failed, 1 when something did, 2 for arguments it does not take.
 """
@@ -51,8 +51,9 @@ for _d in (ROOT / "lab", ROOT / "launcher"):
 import paths  # noqa: E402
 import fetch_models as fm  # noqa: E402  (its pins' reader, the downloader's environment, the sizes said, the ticker; the console in UTF-8, 2935)
 import setup_win  # noqa: E402  (HERESY 2986: UniverSR's Python packages and the uv the install brought)
-import venvs_win  # noqa: E402  (HERESY 2989: .venv-art and .venv-read made by that uv)
+import venvs_win  # noqa: E402  (HERESY 2989: .venv-art made by that uv)
 import win_tools  # noqa: E402  (HERESY 2989: the programs the Windows package brings, pinned)
+import stem_engines  # noqa: E402  (HERESY 3085: the stemmer node's other engines, each file with its size, SHA-256 and address)
 
 ON_WIN = os.name == "nt"
 V2, FT, IRA_REPO = "goldhub/Ruach_Studio_Models_v2", "goldhub/YuE2-RS-Finetunes", "goldhub/YuE2-3B-Ruach_Studio-IRA-Merge"
@@ -60,6 +61,9 @@ WORK = ["*.safetensors", "*.bin", "*.json", "*.yaml", "*.py", "*.txt"]
 QUANTS3 = ("BF16", "Q8_0", "Q6_K")
 FW_MERGES = ("0.7x0.75", "1.5x0.75", "2.4x0.75", "3.4x0.7", "3.4x0.75", "4.0x0.65", "4.0x0.7")
 TW_MERGES = ("2.0x0.75", "2.0x0.9")
+# HERESY 3140: YuE2-RS-FTW-4.6B, the Studio's default from 2.1.0, from its own repo (its GGUFs at the root) into models/engine/yue2/; the files' sizes
+FTW_REPO = "goldhub/YuE2-RS-FTW-4.6B"
+FTW_SIZES = {"Q8_0": "4.9 GB", "Q6_K": "3.8 GB", "BF16": "9.2 GB"}
 IRAE_SETS = ("IRAE", "IRAEv2", "IRAEv3", "IRAE-IR", "IRAE-IRv2")
 VERDICTS = ("here", "unknown", "differs", "fetched", "missing", "failed")
 STREAK = 200   # HERESY 2984: how many cut connections in a row a direct download takes up again, each having brought bytes
@@ -196,7 +200,7 @@ def gate(q, steps, otherwise=(), ask_always=False):
 
 def tool(what, where, here_words, miss_words, make=None):
     """a program or an environment a room needs: here or missing with why (here_words None: nothing said when it is here, as bash says nothing);
-    HERESY 2989: MAKE names a Python launcher/venvs_win.py makes on Windows («art», «read»), made by a fetch where it is missing"""
+    HERESY 2989: MAKE names a Python launcher/venvs_win.py makes on Windows («art»), made by a fetch where it is missing"""
     s = {"op": "tool", "what": what, "where": list(where), "here": here_words, "miss": miss_words}
     if make:
         s["make"] = make
@@ -224,8 +228,8 @@ def art_env():
 
 def parse(argv):
     a = {"mode": "fetch", "yes": False, "only": None, "artwork": False}
-    takes = {"--listener": "", "--trainer": "", "--backbone": "", "--ira": "", "--irae": "", "--fw": "", "--tw": "", "--writer": "",
-             "--muscriptor": "", "--h3": "int8", "--upscaler": "7b", "--flashsr": "all", "--narrator": "Q4_K", "--higgs": "bf16", "--refined": "F16",
+    takes = {"--listener": "", "--trainer": "", "--backbone": "", "--ira": "", "--irae": "", "--fw": "", "--tw": "", "--ftw": "", "--writer": "",
+             "--muscriptor": "", "--h3": "int8", "--upscaler": "7b", "--flashsr": "all", "--narrator": "Q4_K", "--refined": "F16",
              "--qwen": "", "--qwen-fine": "", "--art-loras": "all", "--only": ""}
     i = 0
     while i < len(argv):
@@ -238,15 +242,17 @@ def parse(argv):
             a["yes"] = True
         elif x in ("--artwork", "--artwork-q8"):
             a["artwork"] = True
+        elif x == "--higgs":                          # HERESY 3094 (Viktor 28.11.2026): the part is gone, said so
+            raise Usage("--higgs: Higgs TTS 3 was taken out of the Studio on 28.11.2026; the Narrator reads with Drama 3 (--narrator)")
         elif x in takes:
             v = argv[i + 1] if i + 1 < len(argv) else ""
             i += 1
             a[x[2:]] = v or takes[x]
         else:
             raise Usage(f"{x}: --check, --replace, --only PARTS, --yes, --h3 int8|all|bf16, --upscaler 3b|7b|all, --muscriptor small|medium|large, "
-                        "--flashsr all, --narrator Q4_K|Q6_K|Q8_0, --higgs bf16, --refined F16, --writer quality|compact, --listener Q8_0|Q5_K_M|Q4_K_M|bf16, "
+                        "--flashsr all, --narrator Q4_K|Q6_K|Q8_0, --refined F16, --writer quality|compact, --listener Q8_0|Q5_K_M|Q4_K_M|bf16, "
                         "--trainer bf16|int8, --backbone BF16|Q8_0|Q6_K|Q5_K_M, --ira BF16|Q8_0|Q6_K, --irae IRAE…-BF16|Q8_0|Q6_K, --fw 2.4x0.75-Q8_0…, "
-                        "--tw 2.0x0.75-Q8_0…, --artwork, --qwen 2512-q4|2512-q6|2.1, --qwen-fine …, --art-loras all")
+                        "--tw 2.0x0.75-Q8_0…, --ftw Q8_0|Q6_K|BF16, --artwork, --qwen 2512-q4|2512-q6|2.1, --qwen-fine …, --art-loras all")
         i += 1
     if isinstance(a["only"], str):                  # --only given: those parts alone (none of them for «none» or «»), and no list kept
         a["only"] = {p for p in a["only"].split(",") if p}
@@ -264,9 +270,13 @@ def plan(argv, root=ROOT):
     if ON_WIN and want("programs"):                 # HERESY 2989: what the Windows package brings beside the Studio, for an install without it
         S += [head("part", "programs", win_tools.TITLE)] + [{"op": "runtime", "name": n} for n in win_tools.PINS]
     if want("extras"):
+        # HERESY 3207 (the 2.1.0 Windows soak, round 7: «Our decoders: 0 here, 1 not» beside the default v1, here and in use): every install brings v1
+        # alone, and the check held v1 and v2 as one row; v1 a row of its own, what the install promises; v2 its own, fetched with the part as before,
+        # and in a check said as optional: listed, not counted missing (fetch-heresy.sh's OPTIONAL)
         S += [head("part", "extras", "Our decoders: YuE2-VAE-RS x3 v1, the Studio's default, and v2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"),
-              into(f"{R.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf and _v2 (our decoders)", FT,
-                   ["VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf", "VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"])]
+              into(f"{R.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our default decoder)", FT, ["VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf"]),
+              dict(into(f"{R.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our second decoder)", FT, ["VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"]),
+                   optional="the Studio sings with v1, its default; this part's Fetch brings v2")]
     # the transcriber as an install brings it where there is no bash (launcher/fetch_models.py, HERESY 2952, 2981): the F32 pair and its Refined mode
     f32 = into(f"{R.MISC}/SheetSage2-F32.gguf and MERT-v2-FullSong-F32.gguf", V2, ["models/SheetSage2-F32.gguf", "models/MERT-v2-FullSong-F32.gguf"])   # paths: repo
     rrev = _pin_line(root / "heresy" / "hf-revisions.txt", V2 + "#refined")
@@ -295,6 +305,33 @@ def plan(argv, root=ROOT):
               into(f"{R.REFINER_SEPARATION}/demucs (htdemucs_ft)", V2, ["separation/demucs/*"]),   # paths: repo
               {"op": "seplist", "dir": f"{R.REFINER_SEPARATION}/demucs", "list": SEP_LIST},
               {"op": "ffmpeg"}]
+    if want("stemmers"):                                # HERESY 3085: as fetch-heresy.sh's part, every file held to its size and SHA-256
+        def files(kind, value, sub):
+            return [{"name": rel[len(sub) + 1:], "size": size, "sha": sha, "urls": urls} for rel, size, sha, urls, _lic in stem_engines.WEIGHTS[(kind, value)]
+                    if rel.startswith(sub + "/")]
+        srev = _pin_line(root / "heresy" / "hf-revisions.txt", V2 + "#stemmers")   # HTDemucs 6s from our models repo once it holds it at its own pin
+        S += [head("part", "stemmers", "Stemmer engines: six and eight stems (BS-Roformer-SW, becruily's karaoke, the winds) and the Refiner's other separators, BS-Roformer-Leap Xe, the aufr33 karaoke, MDX23C DrumSep and HTDemucs 6s (4.6 GB)"),
+              {"op": "direct", "what": f"{R.REFINER_SEPARATION}/roformer/Xe", "dir": f"{R.REFINER_SEPARATION}/roformer/Xe", "files": files("voice", "leapxe", "roformer/Xe"),
+               "list": SEP_LIST, "words": "(pcunwa's BS-Roformer-Leap Xe at its pin, held to its SHA-256; no licence stated: never mirrored)"},
+              {"op": "direct", "what": f"{R.REFINER_SEPARATION}/roformer (the aufr33 karaoke)", "dir": f"{R.REFINER_SEPARATION}/roformer", "files": files("lead", "aufr33", "roformer"),
+               "list": SEP_LIST, "words": "(the karaoke Mel-Band Roformer of aufr33 and viperx from audio-separator's list, held to its SHA-256)"},
+              {"op": "direct", "what": f"{R.REFINER_SEPARATION}/mdxc (MDX23C DrumSep)", "dir": f"{R.REFINER_SEPARATION}/mdxc", "files": files("drums", "kit", "mdxc"),
+               "list": SEP_LIST, "words": "(MDX23C DrumSep of aufr33 and jarredou from audio-separator's list, held to its SHA-256)"},
+              into(f"{R.REFINER_SEPARATION}/demucs (HTDemucs 6s, Meta, MIT)", V2, ["separation/demucs/5c90dfd2-34c22ccb.th", "separation/demucs/htdemucs_6s.yaml"], srev)   # paths: repo
+              if srev else
+              {"op": "direct", "what": f"{R.REFINER_SEPARATION}/demucs (HTDemucs 6s)", "dir": f"{R.REFINER_SEPARATION}/demucs", "files": files("band", "6s", "demucs"),
+               "list": SEP_LIST, "words": "(HTDemucs 6s, Meta, MIT, from Meta's release, held to its SHA-256)"}]
+        # HERESY 3091: six and eight's own; HERESY 3093: in this opt-in part, never at start (BS-Roformer-SW, becruily's karaoke from his own repo at its pin, UVR's 17_HP-Wind_Inst), each held to its
+        # size and SHA-256 (lab/stem_engines.py's BASE), with the VR models' data audio-separator reads beside the winds
+        def base(kind, value, sub):
+            return [{"name": rel[len(sub) + 1:], "size": size, "sha": sha, "urls": urls} for rel, size, sha, urls, _lic in stem_engines.BASE[(kind, value)]]
+        S += [{"op": "direct", "what": f"{R.REFINER_SEPARATION}/roformer (BS-Roformer-SW)", "dir": f"{R.REFINER_SEPARATION}/roformer", "files": base("band", "sw", "roformer"),
+               "list": SEP_LIST, "words": "(BS-Roformer-SW from audio-separator's list, held to its SHA-256)"},
+              {"op": "direct", "what": f"{R.REFINER_SEPARATION}/roformer (becruily's karaoke)", "dir": f"{R.REFINER_SEPARATION}/roformer", "files": base("lead", "becruily", "roformer"),
+               "list": SEP_LIST, "words": "(becruily's karaoke Mel-Roformer from his own repo at its pin, held to its SHA-256)"},
+              {"op": "direct", "what": f"{R.REFINER_SEPARATION}/vr (17_HP-Wind_Inst)", "dir": f"{R.REFINER_SEPARATION}/vr", "files": base("winds", "wind", "vr"),
+               "list": SEP_LIST, "words": "(UVR's 17_HP-Wind_Inst from UVR's release, held to its SHA-256)"}]
+        S += [{"op": "seplist", "dir": f"{R.REFINER_SEPARATION}/vr", "list": x} for x in stem_engines.VR_DATA]
     if want("upscale"):
         S += [head("part", "upscale", "Upscale: UniverSR"),
               {"op": "snap"},
@@ -365,22 +402,6 @@ def plan(argv, root=ROOT):
                    [f"{be}/forms.sqlite", f"{be}/NOTICE", f"{be}/LICENSE"], berev),
               tool("audio.cpp's server", beside_engine("audiocpp_server") if ON_WIN else [], BESIDE if ON_WIN else "", NO_NATIVE + ")"   # HERESY 2992
                    if ON_WIN else "→ bash tools/narrator-setup.sh builds it from build/audio.cpp")]
-
-    if a.get("higgs"):
-        if a["higgs"] != "bf16":
-            raise Usage("--higgs takes bf16")
-        hd, td = f"{R.NARRATOR}/higgs-tts-3-4b", f"{R.NARRATOR}/higgs-audio-v2-tokenizer"
-        S += [head("asked", "higgs", "The Narrator's second engine: Boson AI's Higgs TTS 3 (bf16) from Boson's own repos, under the Boson Higgs TTS 3 Research and "
-                   "Non-Commercial License (your own published works carry «This audio was created with Boson AI's Higgs Audio»)"),
-              into_at("narrator/higgs-tts-3-4b (Boson AI's Higgs TTS 3 and its LICENSE)", "bosonai/higgs-tts-3-4b", hd,
-                      ["model.safetensors", "model.safetensors.index.json", "tokenizer.json", "tokenizer_config.json", "chat_template.jinja", "LICENSE", "README.md", "PROMPTING.md"]),
-              into_at("narrator/higgs-tts-3-4b (its transformers loader, from multimodalart's port)", "multimodalart/higgs-audio-v3-tts-4b-transformers", hd,
-                      ["config.json", "configuration_higgs_multimodal_qwen3.py", "modeling_higgs_multimodal_qwen3.py"]),
-              into_at("narrator/higgs-audio-v2-tokenizer (Boson AI's audio tokenizer and its LICENSE)", "bosonai/higgs-audio-v2-tokenizer", td,
-                      ["config.json", "model.safetensors", "preprocessor_config.json", "LICENSE", "README.md"])]
-        if ON_WIN:                                  # HERESY 2989: its Python made here as tools/narrator-higgs-setup.sh --python makes it on Linux
-            S.append(tool(".venv-read", [".venv-read/Scripts/python.exe"], None,
-                          "(Higgs reads in its own environment: made here by the install's uv, launcher/venvs_win.py read)", make="read"))
 
     if a.get("muscriptor"):
         m = a["muscriptor"]
@@ -544,6 +565,17 @@ def plan(argv, root=ROOT):
               gate(f"Download {size}? The Studio's Engine (Compute) chooses it beside m-a-p's backbones after its next start.",
                    [into_at(f"{R.ENGINE_FINETUNES}/RS-{wave}-{m}/YuE2-3B-RS-{wave}-{v}.gguf (Ruach Studio's RS-{wave} {v} merge)", FT,
                             f"{R.ENGINE_FINETUNES}/RS-{wave}-{m}", [f"YuE2-3B-RS-{wave}-{v}.gguf"])])]
+    if a.get("ftw"):                                # HERESY 3140: the 4.6B at a quant, from its own repo at its pin, asked (fetch-heresy.sh --ftw)
+        q = a["ftw"]
+        if q not in FTW_SIZES:
+            raise Usage("--ftw takes Q8_0, Q6_K or BF16")
+        S.append(head("asked", "ftw", f"YuE2-RS-FTW-4.6B {q} (the Studio's default model, m-a-p's YuE2-3B grown to 38 layers: {FTW_REPO})"))
+        f = f"{R.ENGINE_YUE2}/YuE2-RS-FTW-4.6B-{q}.gguf"
+        if pin(FTW_REPO, root) == "main":
+            S.append({"op": "fail", "what": f, "words": f"({FTW_REPO} is not pinned in heresy/hf-revisions.txt: a repo of ours is fetched only at a pin)"})
+        else:
+            S.append(gate(f"Download {FTW_SIZES[q]}? The Studio's Engine (Compute) chooses it beside the other backbones after its next start.",
+                          [into_at(f"{f} (YuE2-RS-FTW-4.6B {q})", FTW_REPO, R.ENGINE_YUE2, [f"YuE2-RS-FTW-4.6B-{q}.gguf"])]))
     if want("loras"):
         S += [head("part", "loras", "LoRAs: the Kit's library and Ruach Studio's own"), {"op": "loras_kit"}, {"op": "loras_own"}]
     return a, S
@@ -746,6 +778,9 @@ class Fetch:
             return self.say("unknown", s["what"], f"{tag} — the pinned file list could not be read (offline?)")
         lines = out.splitlines()
         wrong = [m.group(1) for m in (re.match(r"^\s*(.*): [0-9]* bytes, expected [0-9]* \(incomplete or wrong\)$", ln) for ln in lines) if m]
+        if self.mode == "check" and s.get("optional"):     # HERESY 3207: not here and not promised: listed (its part's Fetch brings it), not counted
+            self.p(f"{'optional':<10}{s['what']} {tag}: not here, optional: {s['optional']}")
+            return self.note("missing", s["what"], f"{tag}: not here, optional: {s['optional']}")
         if self.mode == "check":
             return self.say("missing", s["what"], f"{tag}: " + re.sub(r"^[^:]*: ", "", lines[0] if lines else "", count=1))
         if wrong and self.mode != "replace":
@@ -1028,7 +1063,7 @@ class Fetch:
             self.say("missing", s["what"], s["miss"])
 
     def venv(self, s):
-        """HERESY 2989: a Python of the Studio's own (.venv-art, .venv-read) made on Windows by the install's uv, as Linux makes it; here only
+        """HERESY 2989: a Python of the Studio's own (.venv-art) made on Windows by the install's uv, as Linux makes it; here only
         when it went in whole (launcher/venvs_win.py)"""
         if venvs_win.here(s["make"], self.root):
             if s["here"] is not None:
@@ -1086,23 +1121,46 @@ class Fetch:
                    "the models are fetched all the same, the split itself waits for ffmpeg")
 
     def fwpart(self):
-        """the part «fw»: RS-TW 2.0x0.75 at the backbone's quant, RS-FW 2.4x0.75 where the pinned repo has no RS-TW yet (fetch-heresy.sh's own choice)"""
+        """the part «fw»: RS-TW 2.0x0.75 at the backbone's quant, RS-FW 2.4x0.75 where the pinned repo has no RS-TW yet (fetch-heresy.sh's own choice).
+        HERESY 3140: the Studio's default model first, YuE2-RS-FTW-4.6B at Q8_0 (Q6_K for a Q6_K backbone), once heresy/hf-revisions.txt pins its repo
+        and its pinned list holds it; RS-TW as before until then, said"""
         def has(n):
             f = paths.engine_gguf(n, self.root)
             return f.is_file() and f.stat().st_size > 0
         q = next((x for x in QUANTS3 if has(f"YuE2-3B-{x}.gguf")), "") or \
             next((x for x in QUANTS3 for m in ("RS-TW-2.0x0.75", "RS-FW-2.4x0.75") if has(f"YuE2-3B-{m}-{x}.gguf")), "")
+        fq = {"BF16": "Q8_0", "Q8_0": "Q8_0", "Q6_K": "Q6_K"}.get(q, "")
+        if not q:                                    # HERESY 3182: a 4.6B asked for by --ftw is the default all the same (DEFAULTS' order)
+            fq = next((x for x in ("Q8_0", "Q6_K", "BF16") if has(f"YuE2-RS-FTW-4.6B-{x}.gguf")), "")
+        frev = pin(FTW_REPO, self.root)
+        if fq and frev != "main" and (has(f"YuE2-RS-FTW-4.6B-{fq}.gguf") or "no files matched" not in
+                                      self.expect(FTW_REPO, frev, self.root / paths.ENGINE_YUE2, ["--include", f"YuE2-RS-FTW-4.6B-{fq}.gguf"])[1]):
+            self.head({"op": "part", "id": "fw", "title": f"The Studio's default model: YuE2-RS-FTW-4.6B {fq}"})
+            self.hf(into_at(f"{paths.ENGINE_YUE2}/YuE2-RS-FTW-4.6B-{fq}.gguf (YuE2-RS-FTW-4.6B, the Studio's default)", FTW_REPO, paths.ENGINE_YUE2,
+                            [f"YuE2-RS-FTW-4.6B-{fq}.gguf"]))
+            return
+        if not q:
+            # HERESY 3182 (the 2.1.0 Windows soak, round 1: a CPU VM titled this part RS-TW 2.0x0.75, the Studio's default, all here with no row):
+            # a Q5_K_M machine (the processor, a card under 4.5 GB) has no 4.6B or fine-tune below Q6_K (3140): its default is m-a-p's YuE2-3B
+            # Q5_K_M, the install's own, said as such with its row; with no backbone at all, the row says so (fetch-heresy.sh's own words)
+            b5 = paths.engine_gguf("YuE2-3B-Q5_K_M.gguf", self.root)
+            if b5.is_file() and b5.stat().st_size > 0:
+                self.head({"op": "part", "id": "fw", "title": "The Studio's default model: m-a-p's YuE2-3B Q5_K_M (no YuE2-RS-FTW-4.6B or fine-tune below Q6_K)"})
+                self.say("here", f"{b5.relative_to(self.root).as_posix()} (m-a-p's YuE2-3B, the Studio's default here)", "(the install's, at this machine's quant)")
+            else:
+                self.head({"op": "part", "id": "fw", "title": "The Studio's default model: m-a-p's YuE2-3B (not here yet: the install brings it)"})
+                self.say("missing", f"{paths.ENGINE_YUE2} (m-a-p's YuE2-3B)", "(no backbone here: the install brings the one this machine takes)")
+            return
         m = "RS-TW-2.0x0.75"
         d = f"{paths.ENGINE_FINETUNES}/{m}"
         if q and not has(f"YuE2-3B-{m}-{q}.gguf"):
             if "no files matched" in self.expect(FT, pin(FT, self.root), self.root / d, ["--include", f"YuE2-3B-{m}-{q}.gguf"])[1]:
                 m, d = "RS-FW-2.4x0.75", f"{paths.ENGINE_FINETUNES}/RS-FW-2.4x0.75"
         self.head({"op": "part", "id": "fw", "title": f"Ruach Studio's own fine-tune: {m[:5]} {m[6:]}, the Studio's default"})
+        if fq:
+            self.p("          YuE2-RS-FTW-4.6B is not pinned in this Studio's heresy/hf-revisions.txt yet, or not in its repo at the pin: RS-TW 2.0x0.75, as before")
         if m != "RS-TW-2.0x0.75":
             self.p(f"          RS-TW 2.0x0.75 is not in {FT} at its pin yet: RS-FW 2.4x0.75, as before")
-        if not q:
-            self.p("          no BF16, Q8_0 or Q6_K backbone here: m-a-p's alone (there is no Q5_K_M of the fine-tune)")
-            return
         self.hf(into_at(f"{d}/YuE2-3B-{m}-{q}.gguf (Ruach Studio's own fine-tune, the default)", FT, d, [f"YuE2-3B-{m}-{q}.gguf"]))
 
     def loras_kit(self):

@@ -202,7 +202,9 @@ except RuntimeError as e:
     check("no card can take this now" in str(e), "busy cards: refused aloud, as before (never quietly on the processor)")
 for fname, need in (("stems_async", "8000"), ("upscale_async", "11000")):
     body = ast.get_source_segment(src, next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == fname))
-    check(f"card_or_processor({need})" in body and "free_gpu(" not in body and 'CUDA_VISIBLE_DEVICES="" if gpu is None else str(gpu)' in body
+    # HERESY 3020: through card_turn (its card from card_or_processor, the user's choice when the cards are busy)
+    turn_body = ast.get_source_segment(src, next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "card_turn"))
+    check(f"card_turn(job, {need}," in body and "card_or_processor(need)" in turn_body and "free_gpu(" not in body and 'CUDA_VISIBLE_DEVICES="" if gpu is None else str(gpu)' in body
           and '"gpu": "processor" if gpu is None' in body, f"{fname}: a card, or the processor with no card visible to it, said in its manifest")   # 2986: or where torch ran
 up = (KIT / "lab" / "upscale_job.py").read_text(encoding="utf-8")
 check('DEVICE = "cuda" if torch.cuda.is_available() else "cpu"' in up and 'device=DEVICE)' in up and 'device="cuda")' not in up,   # 2986: named DEVICE

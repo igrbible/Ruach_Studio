@@ -10,7 +10,7 @@
 // the button stands aside while it does
 // HeresyDialog.choose(text, items, {cancel, more, filter}) -> Promise<value|null> (HERESY 1167): a list to pick from, one
 // click picks; items [{value, label, depth, current, note}]; more [{label, value}]: buttons under the list; a filter
-// field above the list when it is long
+// field above the list when it is long; an item's cls and opts.boxCls (HERESY 3131): classes of its own on its row and on the box
 // The first paragraph of the text is the title, the rest the explanation. Enter answers yes (or
 // gives the field), Esc answers no; a click beside the box is no as well. One dialog at a time.
 (function () {
@@ -252,14 +252,14 @@
         return '<span class="hd-item-em' + (it.em ? "" : " is-faint") + (it.emSec ? " is-sec" : "") + '" aria-hidden="true">' + (it.em ? esc(it.em) : HE && HE.faint ? HE.faint(!!it.emSec) : "") + "</span>";
       };
       back.className = "hd-back";
-      back.innerHTML = '<div class="hd-box hd-choose" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+      back.innerHTML = '<div class="hd-box hd-choose' + (opts.boxCls ? " " + esc(opts.boxCls) : "") + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +   // HERESY 3131: boxCls
         // HERESY 2872 (opts.closeTop: Viktor 19.11.2026, about 23:20): the close ✕ in the title row, right, and no footer when nothing else is in it
         (opts.closeTop ? '<div class="hd-title hd-title-x"><span>' + esc(title) + '</span><button type="button" class="hd-x hd-no" aria-label="' + esc(opts.cancel || "Cancel") + '" data-tip="' + esc(opts.cancel || "Cancel") + '">\u2715</button></div>'
           : '<div class="hd-title">' + esc(title) + "</div>") + (body ? '<div class="hd-body">' + esc(body) + "</div>" : "") +
         waveHtml(opts) + (long ? '<input type="search" class="hd-input hd-filter" placeholder="' + esc(opts.filter || "Filter") + '" />' : "") +
         '<div class="hd-list" role="listbox">' + items.map(function (it, i) {
           if (it.head) return '<div class="hd-head" role="presentation">' + esc(it.head) + "</div>";   // HERESY 2956
-          return '<button type="button" role="option" class="hd-item' + (it.current ? " is-current" : "") + (petals && (it.depth || 0) > 0 ? " is-kid" : "") + (it.muted ? " is-muted" : "") + (emCol ? " has-em" : "") + '" data-i="' + i +
+          return '<button type="button" role="option" class="hd-item' + (it.current ? " is-current" : "") + (petals && (it.depth || 0) > 0 ? " is-kid" : "") + (it.muted ? " is-muted" : "") + (emCol ? " has-em" : "") + (it.cls ? " " + esc(it.cls) : "") + '" data-i="' + i +   // HERESY 3131: cls
             '" data-q="' + esc((String(it.label || "") + " " + (it.note == null ? "" : String(it.note)) + " " + (it.em || "")).toLowerCase()) +   // HERESY 2956: its emoji found too (2919b)
             '" style="--depth:' + (it.depth || 0) + '"' + tipAttrs(it, opts) + (it.current ? ' aria-selected="true"' : "") + (it.muted ? ' aria-disabled="true"' : "") + '>' + emCell(it) + (it.path ? '<span class="hd-item-path" translate="no">' + esc(it.path) + " \u203a </span>" : "") + '<span class="hd-item-label"' + (it.words ? "" : ' translate="no"') + '>' +   // HERESY 1853: the parents before the name   // HERESY 1379b: words: true, a word to translate, not a name
             esc(it.label) + "</span>" + (it.marks ? '<span class="hd-item-marks" aria-hidden="true">' + esc(it.marks) + "</span>" : "") + (it.note != null && it.note !== "" ? '<span class="hd-item-note">' + esc(it.note) + "</span>" : "") +
@@ -458,7 +458,89 @@
     return p;
   }
 
+  // HERESY 3020 (Viktor 26.11.2026: «И вот ситуация с занятыми картами — здесь нужен сторож в таких случаях, а не вечное ожидание и не тихий фейл.
+  // Дополнительный диалог с возможным решением и выбором железа для данной задачи, или отмене»): the lab's offer when the cards are busy (a refused
+  // job's busy, or GET /lab/cards/ask): who holds them, and what this job can do instead, one click, as choose() draws a list.
+  // HeresyDialog.cardsBusy(busy, {what}) -> Promise<"cpu"|"arc"|"wait"|null>; null: Cancel
+  function tr(s) { return window.RuachI18n ? window.RuachI18n.t(s) : s; }
+  var BUSY_WHAT = { stems: "The stems (BS-Roformer, htdemucs)", midiexport: "The stems for the MIDI export", upscale: "The upscale (UniverSR)",
+    "video-upscale": "SeedVR2", "video-shoot": "MiniMax H3", train: "The training", plugin: "This step", reader: "Narrator", chain: "The way's card step" };   // HERESY 3020 (the review)
+  // HERESY 3020 (the review: «здесь около 52 min»): the time in the language's own units, as the catalogs write them ({#0} h {#1} min, {#0} min, {#0} s)
+  function spanOf(s) {
+    s = Math.max(1, Math.round(+s || 0));
+    if (s >= 3600) return tr(Math.floor(s / 3600) + " h " + Math.round(s % 3600 / 60) + " min");
+    return tr(s >= 60 ? Math.round(s / 60) + " min" : s + " s");
+  }
+  function heldBy(h) {
+    var who = h.kind === "training" ? (h.who ? tr("the training \u201c{0}\u201d").replace("{0}", h.who) : tr("a training"))
+      : h.kind === "engine" ? tr("the Studio's engine")
+      : h.kind === "job" ? (h.who ? tr("the lab's job \u201c{0}\u201d").replace("{0}", h.who) : tr("a job of the lab"))
+      : tr("the process {0}").replace("{0}", h.who || "?");
+    return "\u00b7 " + who + " \u2014 " + (h.gpus || []).map(function (g) { return "GPU" + g; }).join(", ") + " (" + tr(((+h.mb || 0) / 1024).toFixed(1) + " GB") + ")";   // HERESY 3020 (the review): ГБ, ГБ, GB…
+  }
+  function cardsBusy(busy, opts) {
+    busy = busy || {}; opts = opts || {};
+    var held = (busy.holders || []).map(heldBy);
+    var text = tr("The cards are busy") + "\n\n" + tr("{0} needs {1} GB of a card, and none has it now.").replace("{0}", tr(opts.what || BUSY_WHAT[busy.kind] || "This job"))
+      .replace("{1}", (Math.round((+busy.need || 0) / 102.4) / 10).toString()) + (held.length ? "\n" + tr("They are held by:") + "\n" + held.join("\n") : "");
+    if (opts.more) text += "\n\n" + opts.more;           // HERESY 3074: what the choice goes for (a batch: the take refused and those after it)
+    var items = (busy.choices || []).map(function (c) {
+      var q = c.quant ? c.quant + " \u00b7 " : "";        // HERESY 3073: the Reader's tier there, by its quant
+      if (c.way === "cpu") {
+        var note = c.seconds && c.slower ? tr("about {0} here, {1}\u00d7 slower than a card (this machine's {2} past runs)").replace("{0}", spanOf(c.seconds)).replace("{1}", c.slower).replace("{2}", c.runs)
+          : c.seconds ? tr("about {0} here (this machine's {1} past readings on the processor)").replace("{0}", spanOf(c.seconds)).replace("{1}", c.runs)   // HERESY 3073: no card measured
+          : tr("slower than a card; how much is not measured here yet");
+        return { value: "cpu", label: tr("On the processor"), note: q + note + (c.behind ? " \u00b7 " + tr("behind the training, slower still") : ""), words: true };
+      }
+      // HERESY 3073: the Reader's Arc tier, as it goes there (the Studio's song on it ends first, the Studio's models leave the card, one process there);
+      // the review: a song started meanwhile gets the card back at once (lab/reader.py yield_arc), and the reading goes on after it from the piece it had not finished (HERESY 3101), said here
+      if (c.way === "arc") {
+        var an = c.seconds ? tr("about {0} here (this machine's {1} past readings on the Arc)").replace("{0}", spanOf(c.seconds)).replace("{1}", c.runs)
+          : c.note || tr("how long it takes on the Arc is not measured here yet");
+        return { value: "arc", label: tr("On the Arc"), note: q + an + (c.studio ? " \u00b7 " + tr("the Studio's own card: the song it is making ends first, then its models leave the card for this; a song started meanwhile takes the card back, and the reading goes on after it from the piece it had not finished") : ""), words: true };
+      }
+      if (c.way === "wait") return { value: "wait", label: tr("Wait for a card"), note: tr("said in the bar with a Stop; it starts by itself when a card frees"), words: true };
+      return null;
+    }).filter(Boolean);
+    if (!items.length) text += "\n\n" + tr("It can run only on a card: try again when the cards are free.");   // HERESY 3020 (the review): the Trainer's start
+    return queued("choose", text, items, { cancel: tr(opts.cancel || "Cancel") });
+  }
+  // HERESY 3020 (the review, 26.11.2026: the Artist, the Reader and a step that waits for a card said «waits for a card» and offered no choice): a lab
+  // job that waits in the queue for a card the user did not choose to wait for (the bar's activity carries its offer: who holds the cards, a wait) is
+  // asked once in this browser: Wait for a card leaves it waiting, Cancel takes it off the queue. A job waiting only behind the lab's own jobs is not
+  // asked: it waits its turn, as it always did.
+  var ASKED = {};
+  try { ASKED = JSON.parse(localStorage.getItem("yue2.cardsAsked") || "{}") || {}; } catch (e) { ASKED = {}; }
+  function cardsWatch(running) {
+    (running || []).forEach(function (r) {
+      var mark = r.key + "@" + (r.since || 0), held = (r.busy && r.busy.holders) || [];
+      if (r.status !== "queued" || !r.busy || ASKED[mark] || !held.some(function (h) { return h.kind !== "job"; })) return;
+      ASKED[mark] = Date.now();
+      var keys = Object.keys(ASKED).sort(function (a, b) { return ASKED[b] - ASKED[a]; });
+      keys.slice(40).forEach(function (k) { delete ASKED[k]; });
+      try { localStorage.setItem("yue2.cardsAsked", JSON.stringify(ASKED)); } catch (e) { /* asked again after a reload, no more */ }
+      var what = tr(BUSY_WHAT[r.busy.kind] || r.what || "This job");
+      cardsBusy(r.busy, { what: what.charAt(0).toUpperCase() + what.slice(1) }).then(function (choice) {
+        if ((choice === "cpu" || choice === "arc") && r.busy.move) return moveTo(r, choice);   // HERESY 3073: the Reader's other tier: the run moved there
+        if (choice) return;                              // it waits already, said in the bar with its Stop
+        fetch("/lab/jobs/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: r.key }) })
+          .then(function (x) { return x.json().then(function (b) { if (!x.ok) throw new Error(b.error || x.status); }); })
+          .catch(function (e) { if (window.HeresyToast) window.HeresyToast(String(e.message || e), true); });
+      });
+    });
+  }
+  // HERESY 3073: a waiting job the lab can move (the Reader's run: busy.move, POST /lab/reader/place {key, way}) moved to the tier chosen
+  function moveTo(r, way) {
+    return fetch("/lab" + r.busy.move, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: r.key, way: way }) })
+      .then(function (x) { return x.json().then(function (b) { if (!x.ok) throw new Error(b.error || x.status); return b; }); })
+      .then(function () { if (window.HeresyToast) window.HeresyToast(tr(way === "cpu" ? "The reading goes to the processor" : "The reading goes to the Arc")); })
+      .catch(function (e) { if (window.HeresyToast) window.HeresyToast(String(e.message || e), true); });
+  }
+  if (window.addEventListener) window.addEventListener("heresy-activity", function (e) { cardsWatch(e.detail && e.detail.running); });   // (lab/test_names_2462 reads this file in node, with no window of its own)
+
   window.HeresyDialog = {
+    cardsBusy: cardsBusy,                                 // HERESY 3020
+    cardsWatch: cardsWatch,                               // HERESY 3020 (the review): for the checks
     confirm: function (text, opts) { return queued("confirm", text, null, opts); },
     prompt: function (text, value, opts) { return queued("prompt", text, value, opts); },
     alert: function (text, opts) { return queued("alert", text, null, opts); },

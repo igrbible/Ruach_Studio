@@ -7,7 +7,7 @@ download cut short going on from where it stopped, a second try after half a min
     POST /weights/check         fetch-heresy.sh --check: what is here and what is missing; nothing is downloaded
     POST /weights/fetch {…}     one run at a time, on the user's word (the page has said the size): {"part": "missing"}
                                 everything the install brings that is not here, {"part": "loras"} one part of it, or one
-                                extra: {"backbone": "BF16"}, {"ira": "Q8_0"} (1490), {"irae": "IRAEv2-Q8_0"} (1689), {"fw": "2.4x0.75-Q8_0"} (1794), {"tw": "2.0x0.9-Q8_0"} (2074), {"listener": "Q8_0"}, {"artwork": "q4"}, {"trainer": "int8"}
+                                extra: {"backbone": "BF16"}, {"ira": "Q8_0"} (1490), {"irae": "IRAEv2-Q8_0"} (1689), {"fw": "2.4x0.75-Q8_0"} (1794), {"tw": "2.0x0.9-Q8_0"} (2074), {"ftw": "Q8_0"} (3140), {"listener": "Q8_0"}, {"artwork": "q4"}, {"trainer": "int8"}
                                 HERESY 1984: or a tier, {"tier": "artist"}: a room's models at the variants this machine's card takes,
                                 fetched item by item, and only when the disk has room for what is not here and 2 GB to spare
 
@@ -42,6 +42,10 @@ PARTS["transcriber"] = "1.0 GB"
 # HERESY 2994: the Refiner's Amp (NAM, 2987): ten captures by their authors (MIT) with captures.json and README.md, from v2 under nam/ at its
 # own pin into models/refiner/nam/ (2 961 589 bytes); small enough to come with every install, so the step has captures out of the box
 PARTS["nam"] = "3.0 MB"
+# HERESY 3085: the stemmer node's other engines (Leap Xe 535.6 MB, the aufr33 karaoke 913.1 MB, DrumSep 437.7 MB, HTDemucs 6s 55.0 MB: 1 941 MB);
+# HERESY 3093: with six and eight's own of 3091 (BS-Roformer-SW 699.4 MB, becruily's karaoke 1 719.1 MB, the winds 223.7 MB), which left «stems»
+# (ep317 and htdemucs_ft, 1.0 GB, as before) so that no install pulls them at its start: 4 583 MB, fetched only when asked
+PARTS["stemmers"] = "4.6 GB"
 # HERESY 2981: what launcher/fetch_models.py --transcriber-only brings where there is no bash (the 2.1.0-rc2 Windows soak: SheetSage2-F32
 # 229 MB, MERT-v2-FullSong-F32 2.53 GB, SheetSage2-Refined-F16 156 MB and its LICENSE and NOTICE: 2.91 GB)
 TRANSCRIBER_PY_SIZE = "2.9 GB"
@@ -62,7 +66,23 @@ FW_SAFEST = "2.4x0.75"   # HERESY 2074: the First Wave's safest, no longer the d
 FW_SIZES = {"BF16": "7.2 GB", "Q8_0": "3.8 GB", "Q6_K": "2.9 GB"}
 # HERESY 2074: RS-TW, the second wave over RS-FW 2.4x0.75 (2071), at epoch 2.0 and two strengths, from the same repo and at the same three quants
 TW_MERGES = ["2.0x0.75", "2.0x0.9"]
-TW_DEFAULT = "2.0x0.75"
+TW_DEFAULT = "2.0x0.75"   # the Studio's default from 2.0.6 until 2.1.0 (3140)
+# HERESY 3140 (Viktor 01.12.2026: «включать нашу 4.6B модель + x3 v1 декодер основными по дефолту»; «модель 4.6B тянем из её собственного репо»):
+# YuE2-RS-FTW-4.6B, the Studio's default from 2.1.0, from its own repo into models/engine/yue2/ (fetch-heresy.sh --ftw): Q8_0 the default, Q6_K
+# and BF16 beside it (the files' sizes, 01.12.2026). The part «fw» brings it at the card's quant once heresy/hf-revisions.txt pins its repo
+# (lab/default_model.py's ftw_quant: Q8_0 for a BF16 or Q8_0 backbone, Q6_K for Q6_K); RS-TW 2.0x0.75 before, as in 2.0.6 to 2.1.0-rc3
+FTW_SIZES = {"Q8_0": "4.9 GB", "Q6_K": "3.8 GB", "BF16": "9.2 GB"}
+FTW_DEFAULT = "Q8_0"
+FTW_REPO = "goldhub/YuE2-RS-FTW-4.6B"
+
+
+def ftw_pinned(kit):
+    """whether heresy/hf-revisions.txt pins the 4.6B's repo: a repo of ours is fetched only at a pin our manifest holds (tools/hf_guard.py)"""
+    try:
+        lines = (Path(kit) / "heresy" / "hf-revisions.txt").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    return any(line.split()[:1] == [FTW_REPO] for line in lines)
 
 
 def fw_quant(kit):
@@ -75,7 +95,8 @@ def fw_quant(kit):
 def parts_of(kit, nt=None):   # (not «parts»: _last_run keeps a list of that name)
     """the parts the install brings and their sizes, the fine-tune's at its quant (none on a Q5_K_M install); on Windows its programs too"""
     q = fw_quant(kit)
-    d = dict(PARTS, fw=FW_SIZES[q]) if q else dict(PARTS)
+    fq = {"BF16": "Q8_0", "Q8_0": "Q8_0", "Q6_K": "Q6_K"}.get(q, "")   # HERESY 3140: the part brings the 4.6B once its repo is pinned here
+    d = dict(PARTS, fw=FTW_SIZES[fq] if fq and ftw_pinned(kit) else FW_SIZES[q]) if q else dict(PARTS)
     if _bash() is None:                             # HERESY 2981: Windows without Git for Windows fetches the transcriber through
         d["transcriber"] = TRANSCRIBER_PY_SIZE      # launcher/fetch_models.py (2952): the F32 pair and the Refined mode, not the Q8_0 pair
     if os.name == "nt" if nt is None else nt:       # HERESY 2989: FFmpeg and FluidSynth, as the Windows package brings them
@@ -116,6 +137,11 @@ ART_LORAS = [
 ]
 # the extras, each only when asked for, with fetch-heresy.sh's own sizes and notes; a variant is here when all its files are
 EXTRAS = [
+    # HERESY 3140: the Studio's default model from 2.1.0, each of its three files from its own repo (fetch-heresy.sh --ftw), Q8_0 said the default
+    {"name": "ftw", "label": "YuE2-RS-FTW-4.6B", "restart": True,
+     "what": "m-a-p's YuE2-3B grown by Ruach Studio from 28 to 38 layers and trained further (4.6 B parameters): the Studio's default model from 2.1.0. Q8_0 is the default, Q6_K for a smaller card, BF16 the whole; from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0). Compute chooses it beside the other backbones",
+     "variants": [dict({"id": q, "size": s, "files": [paths.ENGINE_YUE2 + f"/YuE2-RS-FTW-4.6B-{q}.gguf"]}, **({"note": "the Studio's default"} if q == FTW_DEFAULT else {}))
+                  for q, s in FTW_SIZES.items()]},
     {"name": "backbone", "label": "Backbone", "restart": True,
      "what": "M-A-P's YuE2 as GGUF (Serveurperso's, from goldhub/Ruach_Studio_Models_v2): Compute chooses between those here",
      "variants": [
@@ -156,10 +182,11 @@ EXTRAS = [
      "variants": [{"id": f"{v}-{q}", "size": size, "files": [f"{paths.ENGINE_FINETUNES}/RS-FW-{v}/YuE2-3B-RS-FW-{v}-{q}.gguf"]} for v in FW_MERGES for q, size in FW_SIZES.items()]},
     # HERESY 2074 (Viktor 05.11.2026: «Давай, быстрецом гоним всё до и для среза 2.0.6»): RS-TW beside RS-FW, its two merges at three quants each
     # (models/engine/finetunes/RS-TW-<merge>/YuE2-3B-RS-TW-<merge>-<quant>.gguf, fetch-heresy.sh --tw); 2.0x0.75's three said the Studio's default, as the page's scan says it (2065)
+    # HERESY 3140: no longer: the 4.6B is (the extra «ftw» above)
     # HERESY 2113: named the Tsunami Wave, as the First Wave's row names its wave
     {"name": "tw", "label": "RS-TW merge", "restart": True,
-     "what": "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the Studio's default, the safe balance; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published",
-     "variants": [dict({"id": f"{v}-{q}", "size": size, "files": [f"{paths.ENGINE_FINETUNES}/RS-TW-{v}/YuE2-3B-RS-TW-{v}-{q}.gguf"]}, **({"note": "the Studio's default"} if v == TW_DEFAULT else {}))
+     "what": "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the safe balance, the Studio's default from 2.0.6 until 2.1.0; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published",
+     "variants": [{"id": f"{v}-{q}", "size": size, "files": [f"{paths.ENGINE_FINETUNES}/RS-TW-{v}/YuE2-3B-RS-TW-{v}-{q}.gguf"]}
                   for v in TW_MERGES for q, size in FW_SIZES.items()]},
     # HERESY 1811 (Viktor 28.10.2026: «прикручивай как Local Studio LLM… дай выбор юзеру выбрать либо мой качественный квант, либо более сжатый»)
     {"name": "writer", "label": "Studio writer",
@@ -263,20 +290,6 @@ EXTRAS = [
           "files": [paths.NARRATOR + "/drama-3-gguf/drama-3-Q8_0.gguf", paths.NARRATOR + "/drama-3-gguf/LICENSE",
                     paths.NARRATOR + "/drama-3-gguf/NOTICE", paths.NARRATOR + "/dicts/uk/forms.sqlite",
                     paths.NARRATOR + "/dicts/ru/forms.sqlite", paths.NARRATOR + "/dicts/be/forms.sqlite"]}]},
-    # night 11→12.11.2026 (Viktor 11.11: «оба движка дал бы в паблик… дальше ответственность и пальцедвижения пользователя»; Higgs v3 in the 2.0.8
-    # cut): the Narrator's second engine, Boson AI's Higgs TTS 3 (Higgs Audio v3), fetched by the user's own hand from Boson's own repos at their pins,
-    # never mirrored by us; the transformers loader's three small files from multimodalart's port (the weights there are Boson's, byte for byte)
-    {"name": "higgs", "label": "Narrator · Higgs TTS 3 (Boson AI)",
-     "what": "Boson AI's Higgs TTS 3 (Higgs Audio v3, 4B on Qwen3) and its audio tokenizer, from Boson's own repos on Hugging Face (bosonai/higgs-tts-3-4b, bosonai/higgs-audio-v2-tokenizer), never from ours: we do not mirror it. Its licence is research and non-commercial: your own creative work may be published and even monetized on your own channels with «This audio was created with Boson AI's Higgs Audio» beside it; hosting it for others, a paid product, or training any model on what it makes needs Boson's written licence; no real person's voice without their explicit, verifiable consent",
-     "licence": {"name": "Boson Higgs TTS 3 Research and Non-Commercial License", "url": "https://huggingface.co/bosonai/higgs-tts-3-4b/blob/239f63fb7b02b1aa085f98d9efae5e35cc5523e8/LICENSE",
-                 "terms": "research and non-commercial; your own published works with Boson's acknowledgment; no hosting for others, no training on its output",
-                 "also": {"name": "Boson Higgs Audio 2 Community License (the tokenizer)", "url": "https://huggingface.co/bosonai/higgs-audio-v2-tokenizer/blob/815a03f1b57dcb5ae918db415f22cd0c8a6f0f54/LICENSE"}},
-     "access": [["bosonai/higgs-tts-3-4b", "LICENSE"], ["bosonai/higgs-audio-v2-tokenizer", "LICENSE"], ["multimodalart/higgs-audio-v3-tts-4b-transformers", "config.json"]],
-     "variants": [
-         {"id": "bf16", "label": "BF16", "size": "10.2 GB", "note": "as Boson made it: about 11 GB of a card; its tokenizer in FP32",
-          "files": [paths.NARRATOR + "/higgs-tts-3-4b/model.safetensors", paths.NARRATOR + "/higgs-tts-3-4b/tokenizer.json", paths.NARRATOR + "/higgs-tts-3-4b/LICENSE",
-                    paths.NARRATOR + "/higgs-tts-3-4b/modeling_higgs_multimodal_qwen3.py", paths.NARRATOR + "/higgs-audio-v2-tokenizer/model.safetensors",
-                    paths.NARRATOR + "/higgs-audio-v2-tokenizer/LICENSE"]}]},
     # HERESY 1303: MERT-v2-FullSong comes with the base (2.5 GB): the set's latent cache needs it; 1445: all three from v2, unchanged
     {"name": "trainer", "label": "LoRA trainer's base",
      "what": "Comfy-Org's YuE2 for the Trainer, with Mothersuperior's tokenizer head and m-a-p's MERT-v2-FullSong (the set's latent cache hears with it), from goldhub/Ruach_Studio_Models_v2 (CC BY-NC 4.0)",
@@ -438,10 +451,43 @@ def _job_view(kit):
     return j
 
 
+# HERESY 3095 (Viktor 28.11.2026: «в попапе апдейтов подумай уведомление по дополнительным моделям, их скачиваниям и т.п., чтобы чел был уведомлён, что
+# апдейт принёс более широкий функционал»): the opt-in parts (Engine → Models and LoRAs, never fetched at start) by the release that first brought
+# each, and what each unlocks. The one place the page's window after an update reads (GET /weights → optional): a part the release before this one
+# did not have, not here yet, is said once in a few words with its size and the way to Engine → Models. A new opt-in part is a line here, no text per release
+OPTIONAL = {
+    "stemmers": {"since": "2.1.0-rc4", "label": "Stemmer engines", "unlocks": "six and eight stems, and a separator of your choice for each stage in the Refiner's Stems node"},
+}
+
+
+def _optional_here(kit, part):
+    """every file of an opt-in part here at its size (only the parts whose files the lab lists; any other: not known, so said not here)"""
+    if part == "stemmers":
+        import stem_engines
+        root = paths.at(paths.REFINER_SEPARATION, kit)
+        for files in list(stem_engines.WEIGHTS.values()) + list(stem_engines.BASE.values()):
+            for rel, size, *_rest in files:
+                try:
+                    if (root / rel).stat().st_size != size:
+                        return False
+                except OSError:
+                    return False
+        return True
+    return False
+
+
+def optional_parts(kit):
+    """HERESY 3095: [{part, label, size, since, unlocks, here}] for the page's window after an update"""
+    sizes = parts_of(kit)
+    return [{"part": k, "label": o["label"], "size": sizes.get(k, ""), "since": o["since"], "unlocks": o["unlocks"], "here": _optional_here(kit, k)}
+            for k, o in OPTIONAL.items()]
+
+
 def listing(kit):
     script = kit / "heresy" / "fetch-heresy.sh"
     return {"script": script.is_file(), "last": _last_run(kit), "extras": _extras(kit), "parts": parts_of(kit),   # HERESY 1794
             "tiers": tiers(kit), "free": _free(kit), "spare": SPARE,      # HERESY 1984
+            "optional": optional_parts(kit),                           # HERESY 3095: the update's window
             "job": _job_view(kit), "now": int(time.time())}
 
 
@@ -463,7 +509,7 @@ TIERS = [
     {"id": "artist", "label": "Artist", "what": "the covers' helpers and the Qwen-Image 2512 painter with Lightning's 8 steps"},
     {"id": "videographer", "label": "Videographer", "what": "MiniMax H3 for the moving shots and SeedVR2 7B sharp to upscale them; the shots' pictures are the Artist's"},
     {"id": "trainer", "label": "LoRA Trainer", "what": "the trainer's base and the style listener that tags a set's songs"},
-    {"id": "merges", "label": "Sound engines", "what": "every merge beside the default: IRA, the five IRAE, the seven RS-FW and RS-TW 2.0x0.9, at the quant of the backbone here"},   # HERESY 2074
+    {"id": "merges", "label": "Sound engines", "what": "every merge beside the default (YuE2-RS-FTW-4.6B from 2.1.0): IRA, the five IRAE, the seven RS-FW and both RS-TW, at the quant of the backbone here"},   # HERESY 2074; 3140
 ]
 
 
@@ -492,9 +538,9 @@ def _picks(kit, tid):
         return [("narrator", "Q8_0" if v >= 23000 else "Q4_K")], ""
     q = fw_quant(kit) or "Q6_K"                      # merges: none at Q5_K_M, the nearest above it
     # HERESY 2074 (Viktor 05.11.2026: «Давай, быстрецом гоним всё до и для среза 2.0.6»): the install brings RS-TW 2.0x0.75 now (2065), not RS-FW 2.4x0.75:
-    # the room takes all seven RS-FW and RS-TW's other merge, 2.0x0.9
+    # the room takes all seven RS-FW and RS-TW's other merge, 2.0x0.9. HERESY 3140: the 4.6B is the default now, so both RS-TW merges
     return ([("ira", q)] + [("irae", f"{n}-{q}") for n in IRAE_SETS] + [("fw", f"{m}-{q}") for m in FW_MERGES]
-            + [("tw", f"{m}-{q}") for m in TW_MERGES if m != TW_DEFAULT]), ""
+            + [("tw", f"{m}-{q}") for m in TW_MERGES]), ""
 
 
 def tiers(kit):
@@ -530,8 +576,9 @@ def _fetch_tier(kit, tid, token=None):
 
 
 NAMES = {"extras": "our decoders", "whisper": "Whisper", "stems": "the stems' models", "upscale": "UniverSR",
-         "loras": "the LoRAs", "fw": "Ruach Studio's own fine-tune", "transcriber": "the transcriber",
-         "programs": "the Windows programs (FFmpeg, FluidSynth)", "nam": "the NAM amps"}   # HERESY 1794; 08.11.2026; 2989; 2994
+         "loras": "the LoRAs", "fw": "the Studio's default model", "transcriber": "the transcriber",
+         "programs": "the Windows programs (FFmpeg, FluidSynth)", "nam": "the NAM amps",
+         "stemmers": "the stemmer engines and six and eight's own"}   # HERESY 1794; 08.11.2026; 2989; 2994; 3085; 3093
 
 
 def _args(body):
@@ -552,11 +599,13 @@ def _args(body):
             raise ValueError(f"{name} takes {', '.join(ids)}")
         x = (e or ARTWORK_BIG)["variants"]
         label = (e or ARTWORK_BIG)["label"]
-        what = "the " + (label if label[:2].isupper() else label[0].lower() + label[1:]) + " " + next((y.get("label") or y["id"] for y in x if y["id"] == v), v)   # 1490: «the IRA merge»
+        what = "the " + (label if label[:2].isupper() or label.startswith("YuE") else label[0].lower() + label[1:]) + " " + next((y.get("label") or y["id"] for y in x if y["id"] == v), v)   # 1490: «the IRA merge»; 3140: «the YuE2-RS-FTW-4.6B Q8_0»
         if name == "artwork":
             return ["--only", "none", "--artwork-q8" if v == "q8" else "--artwork", "--yes"], what
         return ["--only", "none", "--" + name, v, "--yes"], what
-    raise ValueError("say what to fetch: a part (missing, " + ", ".join(list(PARTS) + ["fw"]) + "), an extra (backbone, ira, irae, fw, tw, writer, muscriptor, refined, flashsr, listener, artwork, qwen, qwen-fine, art-loras, trainer, h3, upscaler, narrator, higgs) or a tier (" + ", ".join(x["id"] for x in TIERS) + ")")
+    if body.get("higgs") is not None:                # HERESY 3094 (Viktor 28.11.2026): the part is gone; a saved fetch of it said so, not «say what»
+        raise ValueError("Higgs TTS 3 was taken out of the Studio on 28.11.2026: the Narrator reads with Fish Audio Drama 3 (Engine → Models → Narrator · Fish Audio Drama 3)")
+    raise ValueError("say what to fetch: a part (missing, " + ", ".join(list(PARTS) + ["fw"]) + "), an extra (ftw, backbone, ira, irae, fw, tw, writer, muscriptor, refined, flashsr, listener, artwork, qwen, qwen-fine, art-loras, trainer, h3, upscaler, narrator) or a tier (" + ", ".join(x["id"] for x in TIERS) + ")")
 
 
 def _bytes(size):
@@ -712,21 +761,36 @@ def _say(kit, args, token=None):
     return p.wait()
 
 
+def _signed(rc):
+    """HERESY 3206 (the 2.1.0 Windows soak, round 7: a fetch ended from outside showed «failed», rc 4294967295): Windows keeps an exit status
+    unsigned, so a process ended by Stop-Process or TerminateProcess(-1) reads 4294967295; the -1 it was."""
+    return rc - (1 << 32) if isinstance(rc, int) and rc >= 1 << 31 else rc
+
+
 def _run(kit, args, then_check, token=None):
     try:
         runs = args if args and isinstance(args[0], list) else [args]   # HERESY 1984: a tier is a run an item, their counts summed
-        rc, total = 0, {}
+        rc, total, stopped = 0, {}, None
         for n, a in enumerate(runs):
             if len(runs) > 1:
                 with LOCK:
                     JOB["lines"].append(("\n" if n else "") + f"— {n + 1} of {len(runs)} —")
                     JOB["counts"] = None
-            rc = _say(kit, a, token) or rc
+            one = _signed(_say(kit, a, token))
+            rc = one or rc
             with LOCK:
                 for k, c in (JOB["counts"] or {}).items():
                     total[k] = total.get(k, 0) + c
+            if isinstance(one, int) and one < 0:        # HERESY 3206: ended from outside (-1 on Windows, a signal elsewhere): said, and nothing more run
+                stopped = "exit -1" if one == -1 else f"signal {-one}"
+                break
         with LOCK:
             JOB["rc"] = rc
+            if stopped:
+                JOB["stopped"] = True
+                JOB["lines"].append(f"stopped: the download was ended from outside ({stopped}), not a failure of its own; what came stays, and "
+                                    "pressing again goes on from it")
+                then_check = False
             if len(runs) > 1:
                 JOB["counts"] = total
         if then_check and _bash() is None and all(_base_only(a) for a in runs):

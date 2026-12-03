@@ -54,8 +54,8 @@ static bool yue2_sampling_valid(const Yue2Sampling & s, const char * stage) {
 // ABC 0.7 / 0.9 / 30 and semantic 1.0 / 0.95 / 100 / 1.2 / window 50.
 // HERESY 1088 (Viktor, 02.10.2026): floors as fuses. A score may not end before 200 tokens (the broken ones
 // ended at 40 to 54), the music not before 750 (30 s; a shorter requested length lowers it to that length).
-static const Yue2Sampling YUE2_ABC_SAMPLING      = { 0.95f, 0.95f, 50, 1.005f, 100, 200, 6144 };
-static const Yue2Sampling YUE2_SEMANTIC_SAMPLING = { 0.9f, 0.95f, 100, 1.3f, 100, 750, 12000 };
+static const Yue2Sampling YUE2_ABC_SAMPLING      = { 0.98f, 0.95f, 50, 1.005f, 100, 200, 6144 };
+static const Yue2Sampling YUE2_SEMANTIC_SAMPLING = { 0.92f, 0.95f, 100, 1.3f, 100, 750, 12000 };
 
 struct Yue2Candidate {
     int   id;

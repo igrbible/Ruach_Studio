@@ -37,6 +37,7 @@ first, the room's choice); a named tier waits for its card. The worker gets its 
 card say which tier read it and how fast.
 
     GET  /reader/tier?engine=&ask=&card=&chars=   the tier a run would take now, its expected speed and time
+    POST /reader/place {key, way: cpu|arc}        HERESY 3073: a run waiting for a card moved where the busy dialog offered it
 
 HERESY 2287 (Viktor 09.11.2026: «Среднюю ступень с Q4/Q6 замеришь, конечно, и выставишь как положено по просчётам»): the manifest's "auto"
 gives the order Auto tries the card tiers in, speed first and quality first (Drama 3: Q4_K or Q6_K with all 40 expert banks in RAM and
@@ -189,7 +190,8 @@ SKEL = {"б": "b", "в": "v", "г": "g", "ґ": "g", "д": "d", "ж": "z", "з": 
 
 
 def setup(**parts):
-    """kit, jobs, lock, wait_card, turn, free_gpu, say, outputs, config_dir, collection, slug, gpus_state, studio_now, engine_url, cancelled"""
+    """kit, jobs, lock, wait_card, turn, free_gpu, say, outputs, config_dir, collection, slug, gpus_state, studio_now, engine_url, cancelled;
+    HERESY 3073 (the review): arc_lock (the Arc's one door), yield_writer (the Studio's writer off the Intel card), arc_resetting (the watchdog)"""
     H.update(parts)
     for d in (runs_home(), voices_home()):
         d.mkdir(parents=True, exist_ok=True)
@@ -405,7 +407,7 @@ def _missing(needs, tiers):
         if not isinstance(n, dict) or not ID_RE.match(str(n.get("id") or "")) or n.get("device"):
             continue
         anyof, allof = [str(x) for x in n.get("any") or []][:8], [str(x) for x in n.get("all") or []][:8]
-        # HERESY 3007: a manifest's ENV/bin/python is ENV\\Scripts\\python.exe on Windows (winx.native, 2934): Higgs's .venv-read was «not set up» there
+        # HERESY 3007: a manifest's ENV/bin/python is ENV\\Scripts\\python.exe on Windows (winx.native, 2934): an engine's own venv was «not set up» there
         ok = (not anyof or any((kit() / winx.native(x)).is_file() for x in anyof)) and all((kit() / winx.native(x)).is_file() for x in allof)
         if not ok:
             out.append({"id": n["id"], "say": str((NT and n.get("say_nt")) or n.get("say") or n["id"])[:160]})   # HERESY 2992
@@ -485,6 +487,18 @@ def engines_public():
                         for e in engines()]}
 
 
+# HERESY 3094 (Viktor 28.11.2026: «Higgs снимай из Студии полностью, и с дисков на Големе. Украинский и русский отстойные там, и это многократно
+# было услышано»): an engine the Studio took out, named by a form kept in a browser, a run read again, a script or a chain, is read by Drama 3 and
+# said so in plain words, never refused, never a quiet change; its own tags (<|emotion:…|>, <|pause|>) are taken out of the text and the style first
+RETIRED = {"higgs": "Higgs TTS 3"}
+RETIRED_TO = "drama3"
+RETIRED_TAG = re.compile(r"<\|[a-z_]+(?::[a-z_]+)?\|>")
+
+
+def retired_say(eid):
+    return f"{RETIRED.get(eid, eid)} was taken out of the Studio on 28.11.2026: Drama 3 reads it instead"
+
+
 def _engine(eid):
     es = engines()
     if not es:
@@ -492,6 +506,10 @@ def _engine(eid):
     for e in es:
         if e["id"] == eid:
             return e
+    if eid in RETIRED:                                   # HERESY 3094: read by Drama 3, said
+        for e in es:
+            if e["id"] == RETIRED_TO:
+                return e
     if eid:
         raise ValueError(f"no engine {eid} here")
     return es[0]
@@ -640,7 +658,9 @@ def voices():
 
 
 def measure(wav):
-    """Pitch by pYIN (librosa) over the voiced frames, and the brightness (the spectral centroid's median), from a voice's clip."""
+    """Pitch by pYIN (librosa) over the voiced frames, and the brightness (the spectral centroid's median), from a voice's clip. HERESY 3090:
+    a pitch above the line checked an octave down (octave_below); when it was pYIN's octave, the low pitch is the voice's and the high one
+    is kept beside it (f0_octave)."""
     import librosa
     import numpy as np
     y, sr = librosa.load(str(wav), sr=16000, mono=True)
@@ -650,7 +670,41 @@ def measure(wav):
         return None
     med = float(np.median(f))
     bright = float(np.median(librosa.feature.spectral_centroid(y=y, sr=sr)[0]))
-    return {"f0": round(med, 1), "gender": "male" if med < 160.0 else "female", "bright": round(bright), "f0_by": "pyin", "seconds": round(len(y) / sr, 2)}
+    out = {"f0": round(med, 1), "gender": "male" if med < 160.0 else "female", "bright": round(bright), "f0_by": "pyin", "seconds": round(len(y) / sr, 2)}
+    low = octave_below(y, sr, voiced, med) if med >= 160.0 else None
+    if low:
+        out.update(f0=round(low, 1), gender="male" if low < 160.0 else "female", f0_octave=round(med, 1))
+    return out
+
+
+def octave_below(y, sr, voiced, med):
+    """HERESY 3090 (the donors' probe of 28.11.2026, day-2026-11-28/drama-clone): a donor's clip, a lecture recorded with its low end thin and
+    a room's noise over it, gave pYIN 14 % of its frames voiced and those at 227.8 Hz; the harmonic product spectrum over the same frames
+    (five harmonics, which hears a fundamental the recording lost) said 78 Hz, pYIN held under 180 Hz said 75 Hz, and every take Drama 3
+    read in his voice sat at 77-82 Hz by all three. The Narrator called him a woman, and the drift guard read each of his true pieces again
+    twice. The low pitch, when both the spectrum and pYIN under 180 Hz agree on it (within 15 %) and it lies 1.7 times or more below pYIN's
+    median; else None. Checked on the Studio's 51 voices and every reader of datasets/raw (pitch-check.json): no woman moved."""
+    import librosa
+    import numpy as np
+    S = np.abs(librosa.stft(y, n_fft=4096, hop_length=256, win_length=1024))
+    freqs = np.fft.rfftfreq(4096, 1.0 / sr)
+    lo, hi, top = int(np.searchsorted(freqs, 60.0)), int(np.searchsorted(freqs, 420.0)), S.shape[0] // 5
+    v = np.asarray(voiced[:S.shape[1]], dtype=bool)
+    if v.sum() < 10:
+        return None
+    L = np.log(S[:, :len(v)][:, v] + 1e-9)
+    h = L[:top].copy()
+    for k in range(2, 6):
+        h += L[::k][:top]
+    hps = float(np.median(freqs[lo + np.argmax(h[lo:hi], axis=0)]))
+    if hps * 1.7 > med:
+        return None
+    f0, vl, _p = librosa.pyin(y, fmin=60.0, fmax=180.0, sr=sr, frame_length=1024)
+    fl = f0[vl & ~np.isnan(f0)] if f0 is not None else np.array([])
+    if len(fl) < 10:
+        return None
+    low = float(np.median(fl))
+    return low if abs(low - hps) <= 0.15 * hps else None
 
 
 MEASURE_LOCK = threading.Lock()
@@ -1107,6 +1161,21 @@ def pieces(text, mode, split, eng, tags_on, gap, turn_gap, para_gap, carry=True,
     return out
 
 
+def piece_ref(run, p, spk, vid, vs, anchors, akey, voice_ref=None):
+    """HERESY 3089 (Viktor 28.11.2026: «В Drama 3 мы так и не решили проёбы с клонированием голоса. Займись этим дотошно»): the reference a piece
+    is read in, as (hold, ref, keep). A voice cast with a clip (one's own, a made or a stock voice) reads EVERY piece from its own clip and
+    words. Before, a narration held its voice by its first piece of 2.5 s or more: the clip was heard by that piece alone, and every piece
+    after it was read from that piece's sound, a clone of the clone (measured 28.11 on the processor, day-2026-11-28/drama-clone). The anchor
+    stays where there is no clip to go back to: a narration with no voice cast, and a dialog's speaker with none (the engine's own voice, held
+    by its first long piece). A scene's piece (HERESY 2699) holds nothing and carries its voices in its options. keep: the piece read becomes
+    the anchor akey."""
+    cast = bool(vid) and vid in vs
+    hold = not cast and not p.get("speakers") and (run.get("mode") == "narration" or not vid)
+    if hold and anchors.get(spk):
+        return hold, {"key": akey}, False
+    return hold, ((voice_ref or _voice_ref)(vid, vs) if cast else None), hold
+
+
 def drifted(target, f0):
     """A piece read in another gender than its voice (pYIN's medians): a man's voice (under 160 Hz) read above 190 Hz and above 1.7 times itself,
     or a woman's read under 140 Hz and under itself / 1.6. The ten-voice probe of 07.11 read its second man (97 Hz by pYIN) at 246 Hz in two turns
@@ -1135,6 +1204,7 @@ class Worker:
                                    "--kit", str(kit())], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                   encoding="utf-8", bufsize=1, env=env, cwd=str(kit()), **winx.group_kwargs())   # HERESY 2934
         self.q, self.err, self.n, self.busy, self.used = queue.Queue(), collections.deque(maxlen=400), 0, True, time.time()
+        self.load_s = 0.0                                # HERESY 3073 (the review): its load as the engine said it, set when it is ready
         threading.Thread(target=self._out, daemon=True).start()
         threading.Thread(target=self._errs, daemon=True).start()
 
@@ -1197,9 +1267,14 @@ W = {"w": None}
 W_LOCK = threading.Lock()
 
 
-def _worker(eng, device, card, tier=None):
-    """The worker for this engine on this device (and tier), the kept one when it matches, else a new one (the old let go first)."""
+def _worker(eng, device, card, tier=None, gate=None):
+    """The worker for this engine on this device (and tier), the kept one when it matches, else a new one (the old let go first). HERESY 3073 (the
+    review): gate(), asked under W_LOCK before a worker starts, why it may not start now (the Intel card given away meanwhile: ArcGave), else None;
+    yield_arc() looks for the worker under the same lock, so a worker either is there to be ended or never starts."""
     with W_LOCK:
+        why = gate() if gate else None
+        if why:
+            raise ArcGave(why)
         w = W["w"]
         if w and w.alive() and w.key == (eng["id"], device, card, (tier or {}).get("id", "")):
             w.busy = True
@@ -1217,6 +1292,10 @@ def _worker(eng, device, card, tier=None):
                 W["w"] = None
         w.close()
         raise
+    try:                                                 # HERESY 3073 (the review): its load as measured, for the busy dialog's estimate
+        w.load_s = float(m.get("load_s") or 0)
+    except (TypeError, ValueError):
+        w.load_s = 0.0
     _say(f"{eng['label']} loaded on " + ("GPU " + str(card) if device == "cuda" else "the Intel card" if device == "xpu" else "the processor") +
          (f" ({tier['quant']})" if tier else "") + f" in {m.get('load_s')} s")
     return w, True
@@ -2023,6 +2102,8 @@ def route_post(path, data, q):
         return 200, glyphs_get()
     if path == "/reader/fix-gaps":                        # HERESY 2334: the pauses shaped by hand, in place or in a copy
         return 200, fix_gaps(data)
+    if path == "/reader/place":                           # HERESY 3073: a run waiting for a card moved where the busy dialog offered
+        return 200, place(data)
     if path == "/reader/check":                           # HERESY 2434: a take heard by Whisper afterwards, its audio untouched
         return 202, check(data)
     if path == "/reader/design":                          # HERESY 2455: a voice described in words, its candidates read
@@ -2125,7 +2206,74 @@ def tier_pick(eng, ask, card):
     if cpus:                                             # why the processor: a card had room for a tier, the memory did not
         why = "no-ram" if any(not ram_ok(t) and _fits(t, card) is not None for t in tried) else "no-card"
         return {"tier": cpus[0], "card": "cpu", "wait": False, "reason": why, "ram_gb": ram}
-    raise ValueError(f"{eng['label']}: no job card has room for it now and the processor wants more memory; {mem}")
+    never = _never_card(tried, card)                     # HERESY 3073 (the review): what no wait here can bring, refused at once as before 3073
+    if never:
+        raise ValueError(f"{eng['label']}: {never}, and the processor wants more memory; {mem}")
+    raise NoRoom(f"{eng['label']}: no job card has room for it now and the processor wants more memory; {mem}")
+
+
+def _ram_total_gb():
+    """The machine's memory in all, GiB; None when it cannot be read."""
+    import winx
+    if not winx.PROC:
+        try:
+            return winx.meminfo_mb()[1] / 1024
+        except (ImportError, OSError, ValueError, IndexError):
+            return None
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) / 2 ** 20
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def _never_card(tried, card):
+    """HERESY 3073 (the review: Auto's refusal for lack of room waited three hours for what this machine can never give: no CUDA card at all, as on
+    Windows or macOS without NVIDIA, or no card tier ready): why no card tier of this engine could ever read here, or None when one could once its
+    card frees (a job card, or the card named, as large as the tier's need with the CUDA runtime's share, as wait_card's HERESY 1331 measures, and
+    the machine's memory in all as large as its banks). Cards that cannot be read now are not taken for none: None, the run waits as 3073 made it."""
+    if not tried:
+        return "Auto has no tier of it to try on a card here"
+    try:
+        s = H["gpus_state"]()
+    except Exception:                                    # noqa: BLE001  unread: unknown, never taken for none
+        return None
+    cs = s.get("cards") if isinstance(s, dict) else None
+    if isinstance(cs, dict) and cs.get("error"):         # nvidia-smi said there is no NVIDIA card or driver here
+        return "this machine has no NVIDIA card (" + str(cs["error"])[:120] + ")"
+    if not isinstance(cs, list):
+        return None
+    jobs = (s.get("roles") or {}).get("jobs") or []
+    lim = {g.get("index"): g.get("limit_mb") for g in s.get("guard") or [] if isinstance(g, dict)} if isinstance(s.get("guard"), list) else {}
+    sizes = []
+    for c in cs:
+        if not isinstance(c, dict) or c.get("total_mb") is None:
+            return None                                  # a card whose size is not known: never taken for too small
+        if (card == "auto" and (not jobs or c.get("index") in jobs)) or c.get("index") == card:
+            sizes.append(min(c["total_mb"], lim[c["index"]]) if lim.get(c.get("index")) else c["total_mb"])
+    if not sizes:
+        return "no card here is given to the lab's jobs" if card == "auto" else f"no GPU {card} here"
+    try:
+        import gpu_guard
+        spare = gpu_guard.SPARE_MB
+    except ImportError:
+        spare = 512
+    total = _ram_total_gb()
+    if any(t["need_mb"] <= max(sizes) - spare and (total is None or t["ram_gb"] <= total) for t in tried):
+        return None
+    least = min(tried, key=lambda t: t["need_mb"])
+    return (f"no card here can take it even when free (its least tier on a card, {least['quant']}, needs {least['need_mb']} MB; the largest card "
+            f"holds {max(sizes)} MiB, {spare} of them the CUDA runtime's)" if least["need_mb"] > max(sizes) - spare else
+            f"its card tiers want more of the machine's memory in all than it has ({min(t['ram_gb'] for t in tried):.0f} GB for their banks; "
+            f"{total:.0f} GB in all)")
+
+
+class NoRoom(ValueError):
+    """HERESY 3073: Auto's refusal for lack of room now (no job card has it, the processor wants more memory than is free): a ValueError, as it was,
+    so the preview and every caller still read it; a run waits on it with the busy dialog's offer instead of failing at once."""
 
 
 def _picks(eng, ask):
@@ -2172,12 +2320,27 @@ def tier_preview(q):
             "expect_s": round(load + speech * t["rtf"]), "load_s": load}
 
 
-def _tier_for(run, eng):
+def _tier_for(run, eng, job=None):
     """The tier this run reads in now (None for an engine without tiers); asked again each time it waits, so a card that filled meanwhile
-    gives the next tier down."""
+    gives the next tier down. HERESY 3073: where the busy dialog moved it (job["place"]) when it did."""
     if not eng.get("tiers"):
         return None
-    return tier_pick(eng, run.get("tier_ask") or "auto-quality", run["card"])["tier"]
+    card = _card(run, job)
+    return tier_pick(eng, _ask_at(eng, run, card), card)["tier"]
+
+
+def _card(run, job=None):
+    """HERESY 3073: where this run reads: its form's card, or the processor or the Intel card the busy dialog moved it to (job["place"])."""
+    return job["place"] if job is not None and job.get("place") is not None else run["card"]
+
+
+def _ask_at(eng, run, card):
+    """HERESY 3073: the tier asked, for the place it reads in: a tier named for another device (Q8_0 by name on a card, moved to the Intel card) gives
+    way to quality first there, as the form's own select would (the processor takes its largest quant the memory holds, tier_pick's own rule)."""
+    ask = run.get("tier_ask") or "auto-quality"
+    named = next((t for t in eng.get("tiers") or [] if t["id"] == ask), None)
+    dev = "xpu" if isinstance(card, int) and card >= ARC_BASE else "cpu" if card == "cpu" else "cuda"
+    return "auto-quality" if named and dev == "xpu" and named["device"] != "xpu" else ask
 
 
 # ---------------------------------------------------------------- a run
@@ -2241,8 +2404,8 @@ def said_of(rid, run, p, codes, hist, words):
 
 def bridge_default(body, eng, mode):
     """HERESY 2695: whether a run reads each piece with the one before it (2474). A run that says true or false has it so; else the engine's
-    manifest decides ("bridge": "narration" for Higgs v3, by Viktor's ear on the long-text blind set of 13.11.2026: alone, a foreign
-    voice broke in at high emotion; with the piece before, the same voice), off for every other engine and every dialog."""
+    manifest decides ("bridge": "narration": an engine whose narration holds its voice only with the piece before; Higgs v3 had it, by Viktor's
+    ear on the long-text blind set of 13.11.2026, until HERESY 3094 took Higgs out), off for every other engine and every dialog."""
     if isinstance(body.get("bridge"), bool):
         return body["bridge"]
     return eng.get("bridge") == "narration" and mode == "narration"
@@ -2257,7 +2420,15 @@ def say(body, design=None):
         raise ValueError("write the text to read first")
     if len(text) > TEXT_MAX:
         raise ValueError(f"the text is too long: {TEXT_MAX} characters at most")
-    eng = _engine(str(body.get("engine") or ""))
+    asked = str(body.get("engine") or "")
+    eng = _engine(asked)
+    retired = asked in RETIRED and eng["id"] != asked     # HERESY 3094: a run that names an engine taken out: Drama 3 reads it, its tags out
+    if retired:
+        text = re.sub(r"(?m)^[ \t]+|[ \t]+$", "", re.sub(r"[ \t]{2,}", " ", RETIRED_TAG.sub("", text))).strip()
+        if not text:
+            raise ValueError("write the text to read first")
+        body = dict(body, style="" if RETIRED_TAG.search(str(body.get("style") or "")) else body.get("style"))
+        _say(retired_say(asked))
     if body.get("greek") in ("polytonic", "monotonic", "h"):   # HERESY 2696: the Greek as written (the default) or monotonic; h a probe's
         eng = dict(eng, el_greek=body["greek"])
     read_text, glyphs = _glyphs(text) if body.get("glyphs") is True else (text, None)    # HERESY 2270: LCV's letters by the map
@@ -2269,7 +2440,7 @@ def say(body, design=None):
     # codes, kept beside it since 2419), as upstream reads a long text; the first piece is the reference already (the anchor), so it is
     # never sent twice. piece_chars: a narration's pieces gathered up to this many characters (80–1200) instead of the engine's own,
     # where the length probes of 10–11.11 heard Drama 3 hold (1200 characters in one call, CER 4 %)
-    bridge = bridge_default(body, eng, mode)            # HERESY 2695: Higgs's narration with it unless the run says no
+    bridge = bridge_default(body, eng, mode)            # HERESY 2695: an engine's narration with it when its manifest says so, unless the run says no
     pc = body.get("piece_chars")
     pc = max(80, min(int(pc), 1200)) if isinstance(pc, int) and not isinstance(pc, bool) else None
     scene = body.get("scene") is True and mode == "dialog"   # HERESY 2699: a dialog a scene a pass
@@ -2425,7 +2596,10 @@ def say(body, design=None):
         H["jobs"]["reader:" + rid] = job
     threading.Thread(target=_work, args=(d, run, job), daemon=True, name="reader-" + rid).start()
     _say(f"{rid} · queued: {len(ps)} pieces, {mode}, {eng['label']}")
-    return {"id": rid, "of": len(ps), "status": "queued", "title": title}   # HERESY 2869: the title an untitled reading got, for its Writer document
+    out = {"id": rid, "of": len(ps), "status": "queued", "title": title}   # HERESY 2869: the title an untitled reading got, for its Writer document
+    if retired:
+        out["note"] = retired_say(asked)                 # HERESY 3094: said to the caller too
+    return out
 
 
 def _style(eng, s):
@@ -2541,33 +2715,196 @@ def stress_preview(body):
     return dict(rep, text=out, glyphs=glyphs, furtive=moved, numbers=nrep["numbers"], numbers_said=nrep["said"])
 
 
-def _place(run, job, eng, tier=None):
+def _place(run, job, eng, tier=None, chars=0):
     """Waits for where it reads: (device, card). Auto and a named CUDA card through the guard; an Intel card and the processor at once. A tier
-    picked by the room free now (HERESY 2263) does not wait: it fitted a moment ago, and the turn asks the guard again."""
-    card, need, what = run["card"], (tier or {}).get("need_mb") or eng["need_mb"], f"the Reader · {run['id']}"
+    picked by the room free now (HERESY 2263) does not wait: it fitted a moment ago, and the turn asks the guard again. HERESY 3073: a run moved
+    by the busy dialog while it waited returns None (the caller picks its tier again, for the new place)."""
+    card, need, what = _card(run, job), (tier or {}).get("need_mb") or eng["need_mb"], f"the Reader · {run['id']}"
     if card == "cpu" or (tier and tier["device"] == "cpu"):
         return "cpu", None
     if isinstance(card, int) and card >= ARC_BASE:
         return "xpu", card
     if card == "auto":
         if not (tier and _picks(eng, run.get("tier_ask"))):
-            H["wait_card"](job, need, what, held=_held)
+            H["wait_card"](job, need, what, held=_held, offer=lambda e: busy_offer(run, job, eng, need, e.holders, chars),
+                           until=lambda: job.get("place") is not None)
+            if job.get("place") is not None:
+                return None
         return "cuda", None
     t0, said = time.time(), False
     while True:
         if job.get("cancel"):
             raise H["cancelled"]("taken off the queue")
+        if job.get("place") is not None:                 # HERESY 3073: moved by the dialog to the processor or the Intel card
+            job.pop("busy", None)
+            return None
         try:
             H["free_gpu"](need, why=what, only=card, claim=False, held=_held())
+            job.pop("busy", None)
             return "cuda", card
         except RuntimeError as e:
             if time.time() - t0 > WAIT_S:
                 raise RuntimeError(f"GPU {card} did not come free in {WAIT_S // 3600} hours: {e}")
             job["waiting"] = str(e)
+            if getattr(e, "holders", None) is not None:   # HERESY 3020 (the review): who holds the card; 3073: and the Reader's other tiers that can take it
+                job["busy"] = busy_offer(run, job, eng, need, e.holders, chars)
             if not said:
                 _say(f"{run['id']} · waits for GPU {card}: {e}")
                 said = True
-            time.sleep(10)
+            time.sleep(PLACE_LOOK_S)
+
+
+# HERESY 3073 (the busy dialog offered a Reader run waiting for a card only Wait or Cancel, though the Reader's own form already picks the processor,
+# the Arc or a card before a run): the run's offer names the Reader's other tiers that can take it now, each with this machine's own measure of it,
+# and POST /reader/place moves the waiting run there. The Arc only as the Reader's Arc tier goes since the review (_arc_wait, _arc_claim: the
+# Studio's song on it finished first, the Arc's one door taken, the writer and the Studio's models out of the card and seen out, a song that comes
+# meanwhile given the card back at once), never beside another of ours.
+PLACE_LOOK_S = 10                   # how often a run waiting for a card asks again
+PACE_S = 600                        # this machine's past readings read again after ten minutes
+_PACES = {"at": 0.0, "v": None, "load": {}}
+
+
+def _median(xs):
+    xs = sorted(xs)
+    if not xs:
+        return None
+    k = len(xs) // 2
+    return xs[k] if len(xs) % 2 else (xs[k - 1] + xs[k]) / 2
+
+
+def paces():
+    """This machine's past readings, from their runs: {(engine, device, quant, heard): [seconds of reading a character]}; device cuda, xpu or cpu
+    by where each read, quant its tier's ("" for an engine without tiers), heard whether Whisper heard it (its pass is part of the time)."""
+    now = time.time()
+    if _PACES["v"] is not None and now - _PACES["at"] < PACE_S:
+        return _PACES["v"]
+    v, load = {}, {}
+    home = runs_home()
+    for f in home.glob("*/run.json") if home.is_dir() else []:
+        r = _json(f)
+        if not isinstance(r, dict) or r.get("status") != "done" or r.get("design"):
+            continue
+        where = str(r.get("where") or "")
+        dev = "cpu" if where == "the processor" else "xpu" if where == "the Intel card" else "cuda" if where.startswith("GPU ") else ""
+        chars = sum(len(str(x.get("plain") or "")) for x in r.get("pieces") or [] if isinstance(x, dict))
+        try:
+            took, loaded = float(r.get("read_s") or 0), float(r.get("load_s") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not dev or chars <= 0 or took <= 0:
+            continue
+        quant = str((r.get("tier") or {}).get("quant") or "")
+        v.setdefault((str(r.get("engine") or ""), dev, quant, r.get("hear") is not False), []).append(took / chars)
+        if loaded > 0:                                   # HERESY 3073 (the review): its worker's load as measured (runs since the review keep it)
+            load.setdefault((str(r.get("engine") or ""), dev, quant), []).append(loaded)
+    _PACES.update(at=now, v=v, load=load)
+    return v
+
+
+def estimate(eng, dev, tier, chars, heard):
+    """How long this run would read there, from this machine's own past readings of the same engine, in the same quant and with the same ear:
+    {seconds, runs, load_s} (and slower: how many times a card's own readings of this engine in that quant), {} when none was measured here, never a
+    guess. HERESY 3073 (the review): a reading's time is measured from its loaded worker, and the processor and the Intel card keep none between
+    runs, so the load is added: the median of its measured loads there (runs since the review keep it), else the tier's own load_s from its
+    manifest; slower compares the same quant on a card, never one quant against another's."""
+    pc = paces()
+    quant = (tier or {}).get("quant") or ""
+    rates = pc.get((eng["id"], dev, quant, heard)) or []
+    if not rates or chars <= 0:
+        return {}
+    rate = _median(rates)
+    load = _median(_PACES.get("load", {}).get((eng["id"], dev, quant)) or [])
+    if load is None:
+        load = float((tier or {}).get("load_s") or 0)
+    out = {"seconds": max(1, round(rate * chars + load)), "runs": len(rates), "load_s": round(load)}
+    card = _median([x for (e, d, q, h), xs in pc.items() if e == eng["id"] and d == "cuda" and q == quant and h == heard for x in xs])
+    if dev != "cuda" and card:
+        out["slower"] = round(rate / card, 1)
+    return out
+
+
+def busy_offer(run, job, eng, need, holders, chars=0):
+    """The busy dialog's offer for a Reader run waiting for a card: who holds the cards, the Reader's other tiers that can take it now (the processor
+    where its engine reads there and the memory holds a tier; the Intel card where it reads there, as its Arc tier goes), a wait, Cancel; "move"
+    is where the page sends the choice (POST /reader/place)."""
+    choices, at = [], _card(run, job)
+    heard = run.get("hear") is not False
+    ready = {d: ok for d, ok in (eng.get("ready") or {}).items()} if not eng.get("missing") else {}
+    if at != "cpu" and "cpu" in eng.get("devices", ()) and ready.get("cpu"):
+        try:
+            t = tier_pick(eng, _ask_at(eng, run, "cpu"), "cpu")["tier"] if eng.get("tiers") else None
+            choices.append(dict(estimate(eng, "cpu", t, chars, heard), way="cpu", quant=(t or {}).get("quant") or ""))
+        except ValueError:                               # its memory cannot hold a tier now: the processor not offered
+            pass
+    if "xpu" in eng.get("devices", ()) and ready.get("xpu") and not (isinstance(at, int) and at >= ARC_BASE):
+        for a in cards()["arc"][:1]:
+            try:
+                t = tier_pick(eng, _ask_at(eng, run, a["index"]), a["index"])["tier"] if eng.get("tiers") else None
+            except ValueError:                           # no tier for the Intel card here, or too little memory for its banks
+                continue
+            choices.append(dict(estimate(eng, "xpu", t, chars, heard), way="arc", card=a["index"], studio=bool(a.get("studio")),
+                                quant=(t or {}).get("quant") or ""))
+    choices.append({"way": "wait"})
+    return {"kind": "reader", "need": need, "holders": holders, "choices": choices, "move": "/reader/place"}
+
+
+def _room_wait(run, job, eng, e, chars):
+    """HERESY 3073: Auto refused for lack of room now (NoRoom: no job card has it, the processor wants more memory): the run waits, asking again every
+    PLACE_LOOK_S, with the dialog's offer (the Intel card where it reads there, a wait), until a tier fits, the dialog moves it, or it is taken off."""
+    import cards_busy
+    need = min([t["need_mb"] for t in eng.get("tiers") or [] if t["device"] == "cuda" and t["ready"]] or [eng["need_mb"]])
+    t0, said = time.time(), False
+    while True:
+        if job.get("cancel"):
+            raise H["cancelled"]("taken off the queue")
+        if job.get("place") is not None:
+            job.pop("busy", None)
+            return
+        try:
+            tier_pick(eng, _ask_at(eng, run, _card(run, job)), _card(run, job))
+            job.pop("busy", None)
+            return
+        except NoRoom as x:
+            e = x
+        if time.time() - t0 > WAIT_S:
+            raise RuntimeError(f"nothing came free in {WAIT_S // 3600} hours: {e}")
+        job["waiting"] = str(e)
+        job["busy"] = busy_offer(run, job, eng, need, cards_busy.holders(), chars)
+        if not said:
+            _say(f"{run['id']} · waits: {e}")
+            said = True
+        time.sleep(PLACE_LOOK_S)
+
+
+def place(body):
+    """POST /reader/place {key, way: cpu|arc}: a reading (or a piece read again) waiting for a card moved where the busy dialog offered it; refused
+    when it no longer waits or that way is not offered now."""
+    key, way = str(body.get("key") or ""), str(body.get("way") or "")
+    if not key.startswith("reader:") or way not in ("cpu", "arc"):
+        raise ValueError("a reading's key and a way: cpu or arc")
+    with H["lock"]:
+        job = H["jobs"].get(key)
+        if not job or job.get("status") != "queued":
+            raise ValueError("this reading no longer waits for a card")
+        c = next((c for c in (job.get("busy") or {}).get("choices") or [] if c.get("way") == way), None)
+        if c is None:
+            raise ValueError(("the processor" if way == "cpu" else "the Intel card") + " is not offered for this reading now")
+        job["place"] = "cpu" if way == "cpu" else int(c["card"])
+        job.pop("busy", None)
+    _say(f"{key[7:]} · moved to " + ("the processor" if way == "cpu" else "the Intel card") + " while it waited for a card")
+    return {"ok": True, "key": key, "place": job["place"]}
+
+
+def _unplace(rid, run, job, e):
+    """HERESY 3073 (the review): a reading the dialog moved whose new place no longer holds a tier of it at its turn (the memory changed since the
+    offer, asked again every PLACE_LOOK_S): back to waiting for its own card, as it did before the move, said; False when it was not moved (the
+    refusal is the reading's own)."""
+    if job.get("place") is None:
+        return False
+    was = job.pop("place")
+    run.pop("placed", None)
+    _say(f"{rid} · {'the processor' if was == 'cpu' else 'the Intel card'} cannot take it now ({e}): it waits for its card again")
+    return True
 
 
 def _studio_on(card):
@@ -2583,6 +2920,326 @@ def _studio_busy():
         return bool(json.load(urllib.request.urlopen(H["engine_url"] + "/hardware", timeout=5)).get("busy"))
     except (OSError, ValueError):
         return False
+
+
+# HERESY 3073 (the review, 27.11.2026: «the claim 'never a second process on the Arc' is false»): the Reader's worker on the Intel card took no lock,
+# nothing stopped the Studio's next song from loading its models onto the card while it read (19.11: a second engine beside a render, «oops xe», the
+# card dead until a power cycle), and the result of the engine's unload was not read. Now a reading goes to the Intel card through the Arc's one
+# door, as the Studio's writer does (2463): it waits for the card outside the lab's heavy turn (_arc_wait: the Studio's song there done, the Arc's
+# watchdog quiet), then in its turn (_arc_claim) the writer leaves the card, the Arc's lock (ARC_LOCK, the one the writer, our probes and the
+# nightly songs take) is taken, the Studio's idle models are let go and the engine is SEEN idle with less than 256 MB held, or it goes back to
+# waiting; while it holds the card a watch looks every ARC_WATCH_S at the Studio's engine and the watchdog, and the page's Generate asks first
+# (POST /lab/llm/yield): a song gets the card back at once (yield_arc: its worker ended, the lock let go), and the reading waits for the song to end
+# and reads again from its start. A song sent to the engine by neither door is seen within ARC_WATCH_S, as the writer's watch sees it.
+ARC = {"hold": None}                # the reading on the Intel card now: {"fd", "card", "rid", "job", "why"}
+ARC_T = threading.Lock()
+ARC_WATCH_S = 2                     # how often a reading on the Intel card looks at the Studio's engine (the writer's watch, 2463)
+ARC_HANDBACK_S = 1.5                # the driver hands the card's memory back after the worker ends (as engine_unload waits)
+ARC_ENGINE_MB = 256                 # the Studio's engine holding less than this on its card holds no models (engine_unload's own line)
+
+
+class ArcGave(RuntimeError):
+    """HERESY 3073 (the review): the Intel card was given to a song (or the watchdog) before this reading's worker started."""
+
+
+def _arc_lock_path():
+    import winx
+    return H.get("arc_lock") or os.path.join(winx.TMP, "claude-arc.lock")
+
+
+def _studio_hw():
+    """The Studio's engine's /hardware ({busy, loaded_bytes, …}), None when it does not answer."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(H["engine_url"] + "/hardware", timeout=5) as r:
+            v = json.load(r)
+        return v if isinstance(v, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _arc_why(card):
+    """Why the Intel card is not a reading's to take now, looked at without its lock (a reading waits for these outside the heavy turn), or None."""
+    if H.get("arc_resetting"):
+        try:
+            if H["arc_resetting"]():
+                return "the Arc's watchdog is resetting the card"
+        except Exception:                                # noqa: BLE001  its flag unread: the claim and the watch look again
+            pass
+    if _studio_on(card) and _studio_busy():
+        return "the Studio sings on it"
+    return None
+
+
+def _arc_wait(rid, job, card, gave=None):
+    """A reading going to the Intel card waits for it outside the lab's heavy turn (the other jobs go on meanwhile), its job queued with why, said
+    once a reason; gave: why its last try or its last reading there did not keep the card (one look waited first). Off the queue, it stops; after
+    WAIT_S it fails, saying why."""
+    t0, said, why = time.time(), None, gave
+    while True:
+        if job.get("cancel"):
+            raise H["cancelled"]("taken off the queue")
+        if why is None:
+            why = _arc_why(card)
+            if why is None:
+                return
+        if time.time() - t0 > WAIT_S:
+            raise RuntimeError(f"the Intel card did not come free in {WAIT_S // 3600} hours: {why}")
+        job["status"], job["waiting"] = "queued", "waits for the Intel card: " + why
+        if why != said:
+            _say(f"{rid} · waits for the Intel card: {why}")
+            said = why
+        time.sleep(PLACE_LOOK_S)
+        why = None
+
+
+def _arc_claim(rid, job, card):
+    """In the reading's heavy turn: the Intel card made its own, or why not. The Studio's writer leaves the card first (2463), the Arc's lock is
+    taken (held until _arc_let_go), and where the Studio's engine is on that card its idle models are let go and the engine is seen idle with less
+    than ARC_ENGINE_MB held (engine_unload's result is not taken on trust: a song may have come between its looks); then the watch starts.
+    Returns the hold (a dict) or a str why not (the lock let go again)."""
+    from winx import fcntl
+    why = _arc_why(card)
+    if why:
+        return why
+    if H.get("yield_writer"):
+        H["yield_writer"]("a reading of the Narrator")
+    path = _arc_lock_path()
+    try:
+        fd = open(path, "a", encoding="utf-8")
+    except OSError as e:
+        return f"its lock {path} cannot be opened ({e})"
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fd.close()
+        return "another job of the Studio is on it (its lock " + path + ")"
+    if _studio_on(card):
+        H["unload_engine"]("a reading of the Narrator")
+        hw = _studio_hw()
+        why = None if hw is None else "the Studio sings on it" if hw.get("busy") else \
+            (f"the Studio's engine still holds {int(hw.get('loaded_bytes') or 0) / 2 ** 30:.1f} GB of it"
+             if (hw.get("loaded_bytes") or 0) >= ARC_ENGINE_MB * 2 ** 20 else None)
+        if hw is None:
+            _say(f"{rid} · the Studio's engine does not answer on its card: nothing of it is taken to be there")
+        if why:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            fd.close()
+            return why
+    h = {"fd": fd, "card": card, "rid": rid, "job": job, "why": None}
+    with ARC_T:
+        ARC["hold"] = h
+    threading.Thread(target=_arc_watch, args=(h,), daemon=True, name="reader-arc-watch").start()
+    return h
+
+
+def _arc_let_go(h):
+    """The hold's lock let go (once; the watch ends with it)."""
+    if h is None:
+        return
+    with ARC_T:
+        if ARC["hold"] is h:
+            ARC["hold"] = None
+        fd, h["fd"] = h.get("fd"), None
+    if fd is not None:
+        from winx import fcntl
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            fd.close()
+        except (OSError, ValueError):
+            pass
+
+
+def _arc_watch(h):
+    """While a reading holds the Intel card: every ARC_WATCH_S the Arc's watchdog and the Studio's engine on that card; the first that comes, the
+    card is given back (yield_arc)."""
+    while ARC["hold"] is h:
+        time.sleep(ARC_WATCH_S)
+        if ARC["hold"] is not h:
+            return
+        try:
+            if H.get("arc_resetting") and H["arc_resetting"]():
+                yield_arc("the Arc's watchdog", studio=False)
+                return
+        except Exception:                                # noqa: BLE001
+            pass
+        if _studio_on(h["card"]) and _studio_busy():
+            yield_arc("the Studio's song")
+            return
+
+
+def yield_arc(why, studio=True):
+    """The reading on the Intel card gives it back now: its worker (and what it started) ended, the Arc's lock let go, the driver given its moment;
+    the run waits to read again. studio: only where the Studio's engine is on that card (a song on a CUDA card needs nothing of the Arc). The page's
+    Generate asks it through POST /lab/llm/yield before a song, the Section editor before its step, the watch when a song or the watchdog comes.
+    True when a reading was there."""
+    h = ARC["hold"]
+    if h is None or (studio and not _studio_on(h["card"])):
+        return False
+    with ARC_T:
+        if ARC["hold"] is not h or h.get("why"):
+            return False
+        h["why"] = why
+    with W_LOCK:                                         # a worker that started is ended; one that has not will not start (_worker's gate)
+        w = W["w"] if W["w"] is not None and W["w"].device == "xpu" else None
+        if w is not None:
+            try:
+                winx.kill_group(w.p.pid, 9)              # its own session: the worker and the engine's server it started, nothing else
+            except OSError:
+                pass
+    if w is not None:
+        try:
+            w.p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+    _arc_let_go(h)
+    _say(f"{h['rid']} · gave the Intel card to {why}")
+    time.sleep(ARC_HANDBACK_S)
+    return True
+
+
+# HERESY 3101 (PLAN «Чтение на Арке продолжает с последнего куска, когда песня забирала карту», Viktor's «да» of 27.11.2026): a reading that gave the
+# Intel card to a song read again from its first piece (3073's review). Now each piece the reading finished on the card is marked as it ends (_mark:
+# its file whole by its own header against the seconds its worker said, the sha1 of its sound and of its codes, the piece and what the run and the
+# loop held after it); when the card comes back the reading goes on from the first piece not finished (_resume_at): the pieces before it kept byte
+# for byte if their files are still what was marked (a piece the ear's pass had swapped for a re-read put back as it was read, the re-reads'
+# leftovers taken away), the run, the anchors, the bridge and the window's history set as an unbroken reading had them there, the anchor given to the
+# new worker from the anchor piece's own sound and words (the worker that held it ended with the card), the pieces kept handed to the ear first; the
+# piece the song cut, and every one after it, read again. The place (device, card, tier), a voice's clip, words or pitch, or the text and settings
+# changed since: it reads again from its start, saying why (resume_refused). The run says kept_pieces, read_again_pieces and resumed_from.
+RESUME_RUN_KEYS = ("anchors", "stalls", "bridge_missing", "limits")   # what the reading loop writes on the run as it reads
+RESUME_SETTINGS = ("engine", "mode", "lang", "tags", "carry", "style", "temperature", "top_k", "top_p", "seed", "bridge", "window", "scene", "hear",
+                   "voices", "design", "piece_chars")
+
+
+def _file_print(path):
+    """A file's sha1 and size ("sha1:size"), None when it is not there or cannot be read."""
+    import hashlib
+    try:
+        b = Path(path).read_bytes()
+    except OSError:
+        return None
+    return hashlib.sha1(b).hexdigest() + ":" + str(len(b))
+
+
+def _piece_print(d, i, wav=None):
+    """A piece as read: its sound's print and its codes' print (None where the engine keeps none)."""
+    return {"wav": _file_print(wav or _piece_path(d, i)), "codes": _file_print(d / f"piece-{i:03d}.codes.npz")}
+
+
+def _resume_sig(run, dev, card, tier, vs):
+    """What a reading's pieces were read with: its place (device, card, tier), its cast voices (their clip's sha1, words, pitch), its text and settings."""
+    import hashlib
+    voices = {}
+    for v in sorted({x for x in (run.get("voices") or {}).values() if x}):
+        row = vs.get(v) or {}
+        voices[v] = [(_file_print(voices_home() / (v + ".wav")) or "").split(":")[0] or None, row.get("text"), row.get("f0")]
+    said = [[p.get("i"), p.get("speaker"), p.get("speakers"), p.get("text"), p.get("said"), p.get("plain"), p.get("seed")] for p in run["pieces"]]
+    sets = json.dumps([{k: run.get(k) for k in RESUME_SETTINGS}, said], sort_keys=True, ensure_ascii=False, default=str)
+    return {"place": [dev, card, (tier or {}).get("id")], "voices": voices, "text": hashlib.sha1(sets.encode("utf-8")).hexdigest()}
+
+
+def _resume_differs(old, new):
+    """Why a reading's kept pieces cannot be joined to what it reads now, or None."""
+    if not old or not new:
+        return "what its pieces were read with is not known"
+    if old["place"] != new["place"]:
+        name = lambda p: (f"GPU {p[1]}" if p[0] == "cuda" else "the Intel card" if p[0] == "xpu" else "the processor") + (f" in {p[2]}" if p[2] else "")
+        return f"its pieces were read on {name(old['place'])}, it reads on {name(new['place'])} now"
+    if old["voices"] != new["voices"]:
+        return "a voice changed since its pieces were read: " + ", ".join(v for v in sorted(set(old["voices"]) | set(new["voices"]))
+                                                                         if old["voices"].get(v) != new["voices"].get(v))
+    if old["text"] != new["text"]:
+        return "its text or settings changed since its pieces were read"
+    return None
+
+
+def _mark(d, p, run, m, req, anchors, last, hist, drifts, gen, said_s, t):
+    """A piece the reading finished on the Intel card, marked: None when its file is not whole (its header's length is not the seconds its
+    worker said), so a reading that gives the card back reads it again."""
+    path = _piece_path(d, p["i"])
+    try:
+        import soundfile as sf
+        info = sf.info(str(path))
+        whole = info.frames > 0 and abs(info.frames / float(info.samplerate) - float(m.get("seconds") or 0)) < 0.0015
+    except Exception:                                    # noqa: BLE001  unreadable: not whole
+        whole = False
+    if not whole:
+        return None
+    return {"print": _piece_print(d, p["i"]), "p": json.loads(json.dumps(p)), "req": req, "t": t, "drifts": drifts, "gen": gen, "said_s": said_s,
+            "run": {k: json.loads(json.dumps(run[k])) for k in RESUME_RUN_KEYS if k in run}, "anchors": dict(anchors), "last": dict(last),
+            "hist": {s: len(v) for s, v in hist.items()}}
+
+
+def _kept_prefix(d, marks, of):
+    """How many pieces from the first are still as they were read (their marks' prints), each piece the ear's pass had swapped for a re-read put
+    back as read (piece-NNN.first.wav); every re-read's leftovers taken away (a reading before its ear's pass has none), so the pass runs again on
+    the pieces as read, as in an unbroken reading. Returns (the count, why the first piece not kept is not, or None)."""
+    k, why = 0, None
+    for i in range(of):
+        mk = marks.get(i)
+        if mk is None:
+            why = None if i == 0 else f"piece {i + 1} was not finished when the card went"
+            break
+        first = d / f"piece-{i:03d}.first.wav"
+        if _piece_print(d, i) != mk["print"] and first.is_file() and _piece_print(d, i, first) == mk["print"]:
+            os.replace(first, _piece_path(d, i))
+        if _piece_print(d, i) != mk["print"]:
+            why = f"piece {i + 1} is not as it was read"
+            break
+        k += 1
+    for f in list(d.glob("piece-*.retry*")) + list(d.glob("piece-*.first.wav")):
+        f.unlink(missing_ok=True)
+    return k, why
+
+
+def _anchor_ref(ref, src):
+    """A bare anchor reference ({"key": akey}) given its piece's sound and words, so a new worker makes it as the worker that held it had."""
+    if isinstance(ref, dict) and set(ref) == {"key"} and ref["key"] in src:
+        return dict(ref, **src[ref["key"]])
+    return ref
+
+
+def _resume_at(d, run, resume, sig, hearer):
+    """The reading going on after it gave the Intel card back: the pieces kept and the run as an unbroken reading had them there, said.
+    Returns {"start", "marks", "anchors" (akey → its piece's sound and words), "why" (why it starts over, or None)}."""
+    rid, of = run["id"], run["of"]
+    why = _resume_differs(resume.get("sig"), sig)
+    start, cut = (0, None) if why else _kept_prefix(d, resume.get("marks") or {}, of)
+    marks, src = {}, {}
+    if why:
+        for f in list(d.glob("piece-*.retry*")) + list(d.glob("piece-*.first.wav")):
+            f.unlink(missing_ok=True)
+        run["resume_refused"] = why
+        _say(f"{rid} · reads again from its start: {why}")
+    if start:
+        ms = resume["marks"]
+        for i in range(start):
+            run["pieces"][i] = json.loads(json.dumps(ms[i]["p"]))
+        for k in RESUME_RUN_KEYS:
+            if k in ms[start - 1]["run"]:
+                run[k] = json.loads(json.dumps(ms[start - 1]["run"][k]))
+            else:
+                run.pop(k, None)
+        for spk, i in (run.get("anchors") or {}).items():
+            if isinstance(i, int) and i < start:
+                p = run["pieces"][i]
+                src[f"anchor:{rid}:{spk}"] = {"wav": str(_piece_path(d, i)), "text": str(p.get("plain") or p.get("said") or p.get("text") or "")}
+        for i in range(start):
+            marks[i] = dict(ms[i], req=dict(ms[i]["req"], ref=_anchor_ref(ms[i]["req"].get("ref"), src)))
+            p = run["pieces"][i]
+            if hearer:
+                hearer.put(i, _piece_path(d, i), p["plain"] if p.get("speakers") else (p.get("said") or p["text"]))
+    run["done"] = start
+    run.update(kept_pieces=start, read_again_pieces=of - start)
+    if 0 < start < of:
+        run["resumed_from"] = start + 1
+    else:
+        run.pop("resumed_from", None)
+    if not why:
+        _say(f"{rid} · " + (f"keeps the {start} of {of} pieces read whole" + (f" and reads on from piece {start + 1}" if start < of else ", its ear's pass again")
+                            if start else "nothing of it was read whole when the card went: it reads from its start") + (f" ({cut})" if cut and start else ""))
+    return {"start": start, "marks": marks, "anchors": src, "why": why}
 
 
 def _trim(x, sr, lead=False):
@@ -2627,16 +3284,34 @@ def _level(x, sr, target=-20.0):
 
 def _work(d, run, job):
     rid, key = run["id"], "reader:" + run["id"]
-    w, dev, keep, hearer = None, None, False, None
+    w, dev, keep, hearer, arc = None, None, False, None, None
     try:
         eng = _engine(run["engine"])
         vs = {r["id"]: r for r in _voice_rows()}
         chars = sum(len(p["plain"]) for p in run["pieces"])
+        base, label = json.loads(json.dumps(run)), job.get("label")   # HERESY 3073 (the review): the run before it read, to read again from
+        gave, arc = None, None                           # HERESY 3073 (the review): why it did not keep the Intel card; its hold there
+        resume, marks, hist = None, None, {}             # HERESY 3101: what a reading that gave the card back keeps; this try's pieces read whole
         while True:
-            tier = _tier_for(run, eng)
-            dev, card = _place(run, job, eng, tier)
+            try:
+                tier = _tier_for(run, eng, job)
+            except NoRoom as e:                          # HERESY 3073: no room now: it waits with the dialog's offer, never fails at once
+                _room_wait(run, job, eng, e, chars)
+                continue
+            except ValueError as e:                      # HERESY 3073 (the review): where the dialog moved it holds no tier of it now
+                if not _unplace(rid, run, job, e):
+                    raise
+                continue
+            placed = _place(run, job, eng, tier, chars)
+            if placed is None:                           # HERESY 3073: moved by the dialog: its tier picked again there
+                run["placed"] = job["place"]
+                continue
+            dev, card = placed
             if tier and run.get("window"):                # HERESY 2698: its server starts with the window; a worker of its own
                 tier = dict(tier, id=tier["id"] + "+window", window=True)
+            if dev == "xpu":                             # HERESY 3073 (the review): the Intel card waited for outside the heavy turn
+                _arc_wait(rid, job, card, gave)
+                gave = None
             with H["turn"](job):
                 if dev == "cuda":
                     try:
@@ -2646,118 +3321,165 @@ def _work(d, run, job):
                         if tier and _picks(eng, run.get("tier_ask")):
                             time.sleep(5)                # the card filled since the pick: the next look picks again
                         continue
-                elif dev == "xpu" and _studio_on(card):
-                    t0, said = time.time(), False
-                    while _studio_busy():                # the Studio renders on that card: it keeps it until the song is done
-                        if job.get("cancel") or time.time() - t0 > WAIT_S:
-                            raise H["cancelled"]("taken off the queue") if job.get("cancel") else RuntimeError("the Studio kept the Intel card for 3 hours")
-                        if not said:
-                            _say(f"{rid} · waits for the Studio's song on the Intel card")
-                            said = True
-                        time.sleep(10)
-                    H["unload_engine"]("a reading of the Narrator")
-                where = f"GPU {card}" if dev == "cuda" else "the Intel card" if dev == "xpu" else "the processor"
-                job.update(status="running", gpu=card if dev == "cuda" else "arc" if dev == "xpu" else "cpu", since=time.time())
-                job.pop("waiting", None)
-                job["expect"] = 40 + chars * 0.12 * (2.2 if dev == "xpu" else 1.0)
-                if tier:                                 # HERESY 2263: its load, then the tier's measured speed
-                    job["expect"] = round(tier["load_s"] + chars / SPEECH_CPS * tier["rtf"])
-                    job["tier"] = tier["quant"]
-                    run["tier"] = _tier_public(tier)
-                run.update(status="running", began=time.time(), where=where)
-                _write(d / "run.json", run)
-                _say(f"{rid} · reading {run['of']} pieces on {where}" + (f" in {tier['quant']} (RTF {tier['rtf']} measured on a 3090)" if tier else ""))
-                w, fresh = _worker(eng, dev, card, tier)
-                t1, anchors, said_s, gen, drifts, reqs = time.time(), {}, 0.0, 0.0, 0, {}
-                last = {}                                # HERESY 2474: a speaker's piece before: (its index, its words as sent, its codes)
-                hist = {}                                # HERESY 2698: a speaker's pieces read so far: (index, words, codes, frames)
-                # HERESY 2266: heard while the next piece is read; twice the threads when the engine leaves the processor free (a card, few banks in RAM)
-                ear_threads = HEAR_THREADS * 2 if tier and tier["device"] == "cuda" and tier.get("cel", 40) <= 16 else HEAR_THREADS
-                hearer = Hearer(run["lang"], eng["tag_re"], ear_threads) if run.get("hear") else None
-                for p in run["pieces"]:
-                    if job.get("cancel"):
-                        raise H["cancelled"]("stopped")
-                    spk, vid = p["speaker"], run["voices"].get(p["speaker"]) or ""
-                    hold = run["mode"] == "narration" or not vid      # the voice held by its first long piece
-                    if run.get("window") and vid in vs:          # HERESY 2698: in the window each piece hears its voice's own sample
-                        hold = False
-                    if p.get("speakers"):                     # HERESY 2699: a scene: its voices' samples, one window for the scene
-                        hold, vid, spk = False, "", "\u0000scene"
-                    akey = f"anchor:{rid}:{spk}"
-                    ref = None
-                    if hold and anchors.get(spk):
-                        ref = {"key": akey}
-                    elif vid and vid in vs:
-                        ref = _voice_ref(vid, vs)          # HERESY 2885
-                    req = {"op": "say", "text": p.get("said") or p["text"], "plain": p["plain"], "ref": ref, "out": str(d / f"piece-{p['i']:03d}.wav"),
-                           "opts": {"temperature": run["temperature"], "top_k": run["top_k"], "top_p": run.get("top_p"),   # HERESY 2912
-                                    "seed": p["seed"] if p.get("seed") is not None else run["seed"] + p["i"]}}   # HERESY 2455: a candidate's own
-                    if p.get("speakers"):                     # HERESY 2699
-                        sv = [run["voices"].get(s) or run["voices"].get("") or "" for s in p["speakers"]]
-                        req["opts"]["references"] = [{"text": f"<|speaker:{k}|> " + str((vs.get(v) or {}).get("text") or ""),
-                                                      "audio_path": str(voices_home() / (v + ".wav"))} for k, v in enumerate(sv) if v in vs]
-                        if len(req["opts"]["references"]) != len(sv):
-                            raise RuntimeError(f"piece {p['i'] + 1}: a voice of the scene is not here ({', '.join(s for s, v in zip(p['speakers'], sv) if v not in vs)})")
-                    if hold and not anchors.get(spk):
-                        req["keep"] = akey
-                    if run.get("window"):                      # HERESY 2698: the first piece and the latest the window holds
-                        refs_of = [vid] if not p.get("speakers") else [run["voices"].get(s) or "" for s in p["speakers"]]   # HERESY 2699: a scene's every sample
-                        rows = sum(int(float((vs.get(v) or {}).get("seconds") or 15.0) * 21.5) + (len((vs.get(v) or {}).get("text") or "") + 1) // 2 for v in refs_of)
-                        hx = window_history(hist.get(spk) or [], run["window"], rows, len(req["text"]))
-                        if hx:
-                            req["opts"]["previous"] = [{"text": x[1], "codes": str(x[2])} for x in hx]
-                            p["window"] = [x[0] for x in hx]
-                    pv = last.get(spk) if run.get("bridge") else None
-                    if pv and pv[0] != (run.get("anchors") or {}).get(spk):   # HERESY 2474: the anchor is the reference already
-                        if pv[2].is_file():
-                            req["opts"]["previous"] = [{"text": pv[1], "codes": str(pv[2])}]
-                        else:                            # an engine that keeps no codes: said, never a bridge that silently is not
-                            run["bridge_missing"] = run.get("bridge_missing", 0) + 1
-                            _say(f"{rid} · piece {p['i'] + 1}: no codes kept for the piece before it, read without the bridge")
-                    held = anchors.get(spk)
-                    target = held if hold and isinstance(held, float) else (vs.get(vid) or {}).get("f0") if vid else None
-                    if p.get("speakers"):                     # HERESY 2699: several voices in one pass: no single pitch to hold it to
-                        target = None
-                    req["pitch"] = True
-                    for k in range(RETRIES + 1):         # a voice that drifted across the line of gender read again with another seed
-                        m = _ask_again(w, req, rid, p, run)   # HERESY 2422
-                        hole = _stalled(d / f"piece-{p['i']:03d}.wav")   # HERESY 2700: an engine that stalled inside the piece
-                        if k == RETRIES or not (drifted(target, m.get("f0")) or hole):
-                            break
-                        if hole:
-                            run["stalls"] = run.get("stalls", 0) + 1
-                            _say(f"{rid} · piece {p['i'] + 1}: {hole:.1f} s of silence inside it (the engine stalled), read again with another seed")
-                        else:
-                            drifts += 1
-                            _say(f"{rid} · piece {p['i'] + 1} read at {m['f0']:.0f} Hz, its voice is {target:.0f} Hz: read again with another seed")
-                        req["opts"]["seed"] += 1000
-                    p["f0"], p["tries"] = m.get("f0"), k + 1
-                    if req.get("keep") and m.get("seconds", 0) >= ANCHOR_MIN_S:
-                        anchors[spk] = float(m["f0"]) if m.get("f0") else True
-                        run.setdefault("anchors", {})[spk] = p["i"]
-                    p["seconds"], p["gen_s"] = m.get("seconds"), m.get("gen_s")
-                    said_s, gen = said_s + float(m.get("seconds") or 0), gen + float(m.get("gen_s") or 0)
-                    reqs[p["i"]] = req
-                    last[spk] = (p["i"], req["text"], d / f"piece-{p['i']:03d}.codes.npz")   # HERESY 2474
-                    said_of(rid, run, p, d / f"piece-{p['i']:03d}.codes.npz", hist.setdefault(spk, []), req["text"])   # HERESY 2698
-                    if hearer:
-                        hearer.put(p["i"], d / f"piece-{p['i']:03d}.wav", p["plain"] if p.get("speakers") else (p.get("said") or p["text"]))   # HERESY 2699: a scene heard by its words
-                    run["done"] = p["i"] + 1
-                    el = time.time() - job["since"]
-                    job["expect"] = round(el / run["done"] * run["of"] + 2, 1)
-                    job["label"] = f"{run['title'][:48]} · {run['done']}/{run['of']}"
-                    if run["done"] % 4 == 0 or run["done"] == run["of"]:
+                elif dev == "xpu":                           # HERESY 3073 (the review): the Arc's door; the writer and the Studio's models out, seen out
+                    arc = _arc_claim(rid, job, card)
+                    if isinstance(arc, str):
+                        job["status"], gave, arc = "queued", arc, None
+                        continue
+                marks, sig = None, None                  # HERESY 3101: set once this try reads (a resume pending stays until then)
+                try:
+                    if run.get("arc_gave"):              # HERESY 3101: after the card went, the voices as they are now
+                        vs = {r["id"]: r for r in _voice_rows()}
+                    if dev == "xpu" or resume is not None:
+                        sig = _resume_sig(run, dev, card, tier, vs)
+                    where = f"GPU {card}" if dev == "cuda" else "the Intel card" if dev == "xpu" else "the processor"
+                    job.update(status="running", gpu=card if dev == "cuda" else "arc" if dev == "xpu" else "cpu", since=time.time())
+                    job.pop("waiting", None)
+                    job["expect"] = 40 + chars * 0.12 * (2.2 if dev == "xpu" else 1.0)
+                    if tier:                                 # HERESY 2263: its load, then the tier's measured speed
+                        job["expect"] = round(tier["load_s"] + chars / SPEECH_CPS * tier["rtf"])
+                        job["tier"] = tier["quant"]
+                        run["tier"] = _tier_public(tier)
+                    run.update(status="running", began=time.time(), where=where)
+                    _write(d / "run.json", run)
+                    _say(f"{rid} · reading {run['of']} pieces on {where}" + (f" in {tier['quant']} (RTF {tier['rtf']} measured on a 3090)" if tier else ""))
+                    w, fresh = _worker(eng, dev, card, tier, gate=(lambda h=arc: h.get("why")) if arc else None)
+                    run["load_s"] = round(w.load_s, 1) if fresh else 0.0   # HERESY 3073 (the review): its load, measured
+                    t1, anchors, said_s, gen, drifts, reqs = time.time(), {}, 0.0, 0.0, 0, {}
+                    last = {}                                # HERESY 2474: a speaker's piece before: (its index, its words as sent, its codes)
+                    hist = {}                                # HERESY 2698: a speaker's pieces read so far: (index, words, codes, frames)
+                    # HERESY 2266: heard while the next piece is read; twice the threads when the engine leaves the processor free (a card, few banks in RAM)
+                    ear_threads = HEAR_THREADS * 2 if tier and tier["device"] == "cuda" and tier.get("cel", 40) <= 16 else HEAR_THREADS
+                    hearer = Hearer(run["lang"], eng["tag_re"], ear_threads) if run.get("hear") else None
+                    start, marks, t_kept, asrc = 0, {}, 0.0, {}   # HERESY 3101: the pieces kept from before the card went, if any
+                    if resume is not None:
+                        got = _resume_at(d, run, resume, sig, hearer)
+                        start, marks, asrc = got["start"], got["marks"], got["anchors"]
+                        if start:
+                            m0 = marks[start - 1]
+                            anchors, last, drifts, gen, said_s, t_kept = dict(m0["anchors"]), dict(m0["last"]), m0["drifts"], m0["gen"], m0["said_s"], m0["t"]
+                            hist = {s: list(resume["hist"].get(s) or [])[:n] for s, n in m0["hist"].items()}
+                            reqs = {i: marks[i]["req"] for i in range(start)}
+                        resume = None
                         _write(d / "run.json", run)
-                if hearer:                               # HERESY 2266: before the anchors go, a piece read again keeps its voice
-                    try:
-                        _hear_pass(d, run, eng, w, hearer, reqs, job)
-                    finally:
+                    for p in run["pieces"][start:]:
+                        if job.get("cancel"):
+                            raise H["cancelled"]("stopped")
+                        spk, vid = p["speaker"], run["voices"].get(p["speaker"]) or ""
+                        if p.get("speakers"):                     # HERESY 2699: a scene: its voices' samples, one window for the scene
+                            vid, spk = "", "\u0000scene"
+                        akey = f"anchor:{rid}:{spk}"
+                        hold, ref, keep = piece_ref(run, p, spk, vid, vs, anchors, akey)   # HERESY 3089: a cast clip reads every piece
+                        if asrc:                                  # HERESY 3101: the anchor held by the worker that ended, given to the new one
+                            ref = _anchor_ref(ref, asrc)
+                        req = {"op": "say", "text": p.get("said") or p["text"], "plain": p["plain"], "ref": ref, "out": str(d / f"piece-{p['i']:03d}.wav"),
+                               "opts": {"temperature": run["temperature"], "top_k": run["top_k"], "top_p": run.get("top_p"),   # HERESY 2912
+                                        "seed": p["seed"] if p.get("seed") is not None else run["seed"] + p["i"]}}   # HERESY 2455: a candidate's own
+                        if p.get("speakers"):                     # HERESY 2699
+                            sv = [run["voices"].get(s) or run["voices"].get("") or "" for s in p["speakers"]]
+                            req["opts"]["references"] = [{"text": f"<|speaker:{k}|> " + str((vs.get(v) or {}).get("text") or ""),
+                                                          "audio_path": str(voices_home() / (v + ".wav"))} for k, v in enumerate(sv) if v in vs]
+                            if len(req["opts"]["references"]) != len(sv):
+                                raise RuntimeError(f"piece {p['i'] + 1}: a voice of the scene is not here ({', '.join(s for s, v in zip(p['speakers'], sv) if v not in vs)})")
+                        if keep:
+                            req["keep"] = akey
+                        if run.get("window"):                      # HERESY 2698: the first piece and the latest the window holds
+                            refs_of = [vid] if not p.get("speakers") else [run["voices"].get(s) or "" for s in p["speakers"]]   # HERESY 2699: a scene's every sample
+                            rows = sum(int(float((vs.get(v) or {}).get("seconds") or 15.0) * 21.5) + (len((vs.get(v) or {}).get("text") or "") + 1) // 2 for v in refs_of)
+                            hx = window_history(hist.get(spk) or [], run["window"], rows, len(req["text"]))
+                            if hx:
+                                req["opts"]["previous"] = [{"text": x[1], "codes": str(x[2])} for x in hx]
+                                p["window"] = [x[0] for x in hx]
+                        pv = last.get(spk) if run.get("bridge") else None
+                        if pv and pv[0] != (run.get("anchors") or {}).get(spk):   # HERESY 2474: the anchor is the reference already
+                            if pv[2].is_file():
+                                req["opts"]["previous"] = [{"text": pv[1], "codes": str(pv[2])}]
+                            else:                            # an engine that keeps no codes: said, never a bridge that silently is not
+                                run["bridge_missing"] = run.get("bridge_missing", 0) + 1
+                                _say(f"{rid} · piece {p['i'] + 1}: no codes kept for the piece before it, read without the bridge")
+                        held = anchors.get(spk)
+                        target = held if hold and isinstance(held, float) else (vs.get(vid) or {}).get("f0") if vid else None
+                        if p.get("speakers"):                     # HERESY 2699: several voices in one pass: no single pitch to hold it to
+                            target = None
+                        req["pitch"] = True
+                        for k in range(RETRIES + 1):         # a voice that drifted across the line of gender read again with another seed
+                            m = _ask_again(w, req, rid, p, run)   # HERESY 2422
+                            hole = _stalled(d / f"piece-{p['i']:03d}.wav")   # HERESY 2700: an engine that stalled inside the piece
+                            if k == RETRIES or not (drifted(target, m.get("f0")) or hole):
+                                break
+                            if hole:
+                                run["stalls"] = run.get("stalls", 0) + 1
+                                _say(f"{rid} · piece {p['i'] + 1}: {hole:.1f} s of silence inside it (the engine stalled), read again with another seed")
+                            else:
+                                drifts += 1
+                                _say(f"{rid} · piece {p['i'] + 1} read at {m['f0']:.0f} Hz, its voice is {target:.0f} Hz: read again with another seed")
+                            req["opts"]["seed"] += 1000
+                        p["f0"], p["tries"] = m.get("f0"), k + 1
+                        if req.get("keep") and m.get("seconds", 0) >= ANCHOR_MIN_S:
+                            anchors[spk] = float(m["f0"]) if m.get("f0") else True
+                            run.setdefault("anchors", {})[spk] = p["i"]
+                        p["seconds"], p["gen_s"] = m.get("seconds"), m.get("gen_s")
+                        said_s, gen = said_s + float(m.get("seconds") or 0), gen + float(m.get("gen_s") or 0)
+                        reqs[p["i"]] = req
+                        last[spk] = (p["i"], req["text"], d / f"piece-{p['i']:03d}.codes.npz")   # HERESY 2474
+                        said_of(rid, run, p, d / f"piece-{p['i']:03d}.codes.npz", hist.setdefault(spk, []), req["text"])   # HERESY 2698
+                        if hearer:
+                            hearer.put(p["i"], d / f"piece-{p['i']:03d}.wav", p["plain"] if p.get("speakers") else (p.get("said") or p["text"]))   # HERESY 2699: a scene heard by its words
+                        run["done"] = p["i"] + 1
+                        if arc is not None:                  # HERESY 3101: finished on the Intel card: kept if the card goes before the end
+                            mk = _mark(d, p, run, m, req, anchors, last, hist, drifts, gen, said_s, time.time() - t1 + t_kept)
+                            if mk is not None:
+                                marks[p["i"]] = mk
+                        el = time.time() - job["since"]
+                        job["expect"] = round(el / (run["done"] - start) * (run["of"] - start) + 2, 1)   # HERESY 3101: the pieces read in this try
+                        job["label"] = f"{run['title'][:48]} · {run['done']}/{run['of']}"
+                        if run["done"] % 4 == 0 or run["done"] == run["of"]:
+                            _write(d / "run.json", run)
+                    if hearer:                               # HERESY 2266: before the anchors go, a piece read again keeps its voice
+                        try:
+                            _hear_pass(d, run, eng, w, hearer, reqs, job)
+                        finally:
+                            hearer.close()
+                        _tail_pass(d, run, hearer)           # HERESY 2335: each piece as kept: its tail, a tone, its level
+                    if arc is None:                          # an Intel card's worker ends right below: nothing of it to forget
+                        for k in anchors:
+                            w.ask({"op": "forget", "key": f"anchor:{rid}:{k}"}, timeout=30)
+                except Exception:                            # noqa: BLE001  HERESY 3073 (the review): the card given back meanwhile, or its own failure
+                    if arc is None or not arc.get("why"):
+                        raise
+                    gave, done = arc["why"], run.get("done", 0)
+                    if marks is not None:                    # HERESY 3101: what this try read whole, kept for the next (a try that never read keeps the one before)
+                        resume = {"marks": marks, "sig": sig, "hist": hist}
+                    kept = 0
+                    while resume is not None and kept in resume["marks"]:
+                        kept += 1
+                    if hearer is not None:
                         hearer.close()
-                    _tail_pass(d, run, hearer)           # HERESY 2335: each piece as kept: its tail, a tone, its level
-                for k in anchors:
-                    w.ask({"op": "forget", "key": f"anchor:{rid}:{k}"}, timeout=30)
+                        hearer = None
+                    if w is not None:
+                        _release(w, False)
+                        w = None
+                    _arc_let_go(arc)
+                    arc, n, was = None, run.get("arc_gave", 0) + 1, run.get("placed")
+                    run.clear()
+                    run.update(json.loads(json.dumps(base)), arc_gave=n)   # what this reading set goes; HERESY 3101: its pieces read whole come back when it reads on
+                    if was is not None:
+                        run["placed"] = was
+                    _write(d / "run.json", run)
+                    job["status"] = "queued"
+                    if label is not None:
+                        job["label"] = label
+                    _say(f"{rid} · gave the Intel card back after {done} of {run['of']} pieces: " +
+                         (f"it keeps the {kept} read whole and reads on from there when the card is free" if kept else
+                          "it reads again from its start when the card is free"))
+                    continue
+                if arc is not None:                          # the engine's part done: the Intel card let go before the take is joined
+                    _release(w, False)
+                    w = None
+                    _arc_let_go(arc)
+                    arc = None
                 keep = dev == "cuda"
-                run["gen_s"], run["read_s"], run["drifts"] = round(gen, 1), round(time.time() - t1, 1), drifts
+                run["gen_s"], run["read_s"], run["drifts"] = round(gen, 1), round(time.time() - t1 + t_kept, 1), drifts   # HERESY 3101: with the pieces kept
                 take = (rdz.land(d, run, eng) if run.get("design") else   # HERESY 2455: the builder's candidates, no take
                         _land_book(d, run, eng) if run.get("book") else _land(d, run, eng))   # HERESY 2344: a book lands part by part
                 if take.get("parts"):
@@ -2781,6 +3503,8 @@ def _work(d, run, job):
             hearer.close()
         if w is not None:
             _release(w, keep and run.get("status") == "done")
+        if isinstance(arc, dict):                        # HERESY 3073 (the review): the Arc's lock after its worker, never before
+            _arc_let_go(arc)
         with H["lock"]:
             if H["jobs"].get(key) is job:
                 if run.get("status") == "failed":
@@ -3237,6 +3961,8 @@ def again(name, same_seed=False):
     name, rid = _reader_take(name)
     _, r = _run_of(rid)
     f = form_of(r)
+    if f["missing"]["engine"] in RETIRED:                # HERESY 3094: a take of an engine taken out is read again by Drama 3 (say() says it)
+        f["missing"]["engine"], f["style"], f["tier"] = "", "", None
     if f["missing"]["engine"] or f["missing"]["voices"] or f["missing"]["tier"]:
         m = f["missing"]
         raise ValueError("cannot read it again as it was: " + "; ".join(
@@ -3324,16 +4050,31 @@ def _ref_for(d, run, p, vs):
 
 
 def _fix_work(d, rid, i, text, plain, words, seed, job):
-    key, w, dev, keep = "reader:" + rid + "~fix", None, None, False
+    key, w, dev, keep, arc = "reader:" + rid + "~fix", None, None, False, None
     try:
         run = _json(d / "run.json")
         eng = _engine(run["engine"])
         vs = {x["id"]: x for x in _voice_rows()}
+        gave = None                                      # HERESY 3073 (the review): why it did not keep the Intel card
         while True:
-            tier = _tier_for(run, eng)
-            dev, card = _place(run, job, eng, tier)
+            try:
+                tier = _tier_for(run, eng, job)
+            except NoRoom as e:                          # HERESY 3073: as a run: it waits with the dialog's offer
+                _room_wait(run, job, eng, e, len(plain))
+                continue
+            except ValueError as e:                      # HERESY 3073 (the review): where the dialog moved it holds no tier of it now
+                if not _unplace(rid, run, job, e):
+                    raise
+                continue
+            placed = _place(run, job, eng, tier, len(plain))
+            if placed is None:                           # HERESY 3073: moved by the dialog: its tier picked again there
+                continue
+            dev, card = placed
             if tier and run.get("window"):                # HERESY 2698: its server starts with the window; a worker of its own
                 tier = dict(tier, id=tier["id"] + "+window", window=True)
+            if dev == "xpu":                             # HERESY 3073 (the review): as a run: the Intel card waited for outside the heavy turn
+                _arc_wait(rid, job, card, gave)          # (a piece read again while the Studio sang there failed at once before)
+                gave = None
             with H["turn"](job):
                 if dev == "cuda":
                     try:
@@ -3343,23 +4084,42 @@ def _fix_work(d, rid, i, text, plain, words, seed, job):
                         if tier and _picks(eng, run.get("tier_ask")):
                             time.sleep(5)
                         continue
-                elif dev == "xpu" and _studio_on(card):
-                    if _studio_busy():
-                        raise RuntimeError("the Studio renders on the Intel card: fix the piece when its song is done")
-                    H["unload_engine"]("a reading of the Narrator")
+                elif dev == "xpu":                       # HERESY 3073 (the review): the Arc's door, as a run
+                    arc = _arc_claim(rid, job, card)
+                    if isinstance(arc, str):
+                        job["status"], gave, arc = "queued", arc, None
+                        continue
                 job.update(status="running", since=time.time(), expect=30 + len(plain) * 0.12, gpu=card if dev == "cuda" else "arc" if dev == "xpu" else "cpu")
                 job.pop("waiting", None)
                 if tier:
                     job["expect"], job["tier"] = round(tier["load_s"] + len(plain) / SPEECH_CPS * tier["rtf"]), tier["quant"]
-                w, _fresh = _worker(eng, dev, card, tier)
-                p = run["pieces"][i]
-                vers = p.setdefault("versions", [{"v": 0, "text": p["text"], "said": p.get("said") or p["text"], "seconds": p.get("seconds"), "at": run.get("ended")}])
-                v = max(e["v"] for e in vers) + 1
-                ref = _ref_for(d, run, p, vs)
-                m = w.ask({"op": "say", "text": words, "plain": plain, "ref": ref, "out": str(_piece_path(d, i, v)),
-                           "opts": {"temperature": run["temperature"], "top_k": run["top_k"], "top_p": run.get("top_p"), "seed": seed}})   # HERESY 2912
-                if ref and ref["key"].startswith("fix:"):
-                    w.ask({"op": "forget", "key": ref["key"]}, timeout=30)
+                try:
+                    w, _fresh = _worker(eng, dev, card, tier, gate=(lambda h=arc: h.get("why")) if arc else None)
+                    p = run["pieces"][i]
+                    vers = p.setdefault("versions", [{"v": 0, "text": p["text"], "said": p.get("said") or p["text"], "seconds": p.get("seconds"), "at": run.get("ended")}])
+                    v = max(e["v"] for e in vers) + 1
+                    ref = _ref_for(d, run, p, vs)
+                    m = w.ask({"op": "say", "text": words, "plain": plain, "ref": ref, "out": str(_piece_path(d, i, v)),
+                               "opts": {"temperature": run["temperature"], "top_k": run["top_k"], "top_p": run.get("top_p"), "seed": seed}})   # HERESY 2912
+                    if ref and ref["key"].startswith("fix:") and arc is None:
+                        w.ask({"op": "forget", "key": ref["key"]}, timeout=30)
+                except Exception:                        # noqa: BLE001  HERESY 3073 (the review): the card given back meanwhile, or its own failure
+                    if arc is None or not arc.get("why"):
+                        raise
+                    gave = arc["why"]
+                    if w is not None:
+                        _release(w, False)
+                        w = None
+                    _arc_let_go(arc)
+                    arc = None
+                    job["status"] = "queued"
+                    _say(f"{rid} · piece {i + 1}: gave the Intel card back before it was read again: it is read when the card is free")
+                    continue
+                if arc is not None:                      # the engine's part done: the Intel card let go before the take is joined
+                    _release(w, False)
+                    w = None
+                    _arc_let_go(arc)
+                    arc = None
                 if not m.get("ok"):
                     raise RuntimeError(f"piece {i + 1}: {m.get('error')}")
                 keep = dev == "cuda"
@@ -3390,6 +4150,8 @@ def _fix_work(d, rid, i, text, plain, words, seed, job):
     finally:
         if w is not None:
             _release(w, keep)
+        if isinstance(arc, dict):                        # HERESY 3073 (the review): the Arc's lock after its worker
+            _arc_let_go(arc)
         with H["lock"]:
             if H["jobs"].get(key) is job:
                 H["jobs"].pop(key, None)

@@ -271,6 +271,20 @@ def proc_ppid(pid):
     return int(_ps(pid, lambda p: p.ppid()))
 
 
+def proc_unit(pid):
+    """HERESY 3020: the systemd unit pid runs in (its last «….service» in /proc/PID/cgroup: "ruach-train-…", "ruach-studio", "heresy-lab"), "" when there
+    is none to read (Windows and macOS have no cgroups: the caller names the process instead)."""
+    if not PROC:
+        return ""
+    try:
+        with open(f"/proc/{int(pid)}/cgroup", encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except (OSError, ValueError):
+        return ""
+    units = re.findall(r"([^/\s]+)\.service", text)
+    return units[-1] if units else ""
+
+
 def listener_pid(port):
     """The process listening on TCP port, by psutil's sockets; None when none does, or the system will not say (no psutil, or macOS keeping
     another process's sockets from this user)."""

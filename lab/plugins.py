@@ -112,7 +112,21 @@ def _step(raw, folder):
             "final": bool(raw.get("final", False)),     # HERESY 1997: it ends a way (MIDI, a render kept): the canvas's last column
             "canvas": raw.get("canvas", True) is not False,   # HERESY 2006: a step another room runs (the DAW's Layer), not a node
             "stem": str(raw.get("stem")) if ID.match(str(raw.get("stem") or "")) else "",   # HERESY 1572: the one stem it mends
-            "realm": raw.get("realm") if raw.get("realm") in REALMS else ""}   # HERESY 2312: a step for one realm's takes (the Reader's), "" for all
+            "lane": _lane(raw.get("lane")),             # HERESY 3122: a step on stems that works on one lane alone (the DAW's insert)
+            "realm": raw.get("realm") if raw.get("realm") in REALMS else "",   # HERESY 2312: a step for one realm's takes (the Reader's), "" for all
+            "next": raw.get("next") is True}            # HERESY 3176: a step of the next release, listed only to a page that asks (public(…, nxt))
+
+
+def _lane(v):
+    """HERESY 3122 (DAW Ф1 · 05): a step on a set of stems that can work on one lane alone, as a link of the DAW's insert: true for any lane, or the
+    stems it can take by name ("lane": ["bass"]); it then reads the file the lab gives as «_lane» {name, title, file, source} among its params and
+    gives back one file whose source is _lane's. False for every other step."""
+    if v is True:
+        return True
+    if isinstance(v, list):
+        names = [str(w) for w in v if ID.match(str(w))][:16]
+        return names or False
+    return False
 
 
 def _midi(raw, folder):
@@ -199,10 +213,12 @@ def load(root, builtin=False):
     return out, errors
 
 
-def public(plugins):
-    """What the page sees: names, words and fields, not the paths."""
+def public(plugins, nxt=False):
+    """What the page sees: names, words and fields, not the paths. HERESY 3176: a step that says "next": true (a feature of the next release,
+    dark until then) is listed only when nxt (the page's «DAW: next features» on asks /plugins?next=1); it runs when asked either way."""
     return [{"id": p["id"], "name": p["name"], "builtin": p.get("builtin", False),
-             "steps": [{k: s[k] for k in ("id", "label", "say", "tip", "gpu", "params", "input", "prefer", "group", "after", "hardware", "stem", "realm")} for s in p["steps"]],   # 2312: realm
+             "steps": [{k: s[k] for k in ("id", "label", "say", "tip", "gpu", "params", "input", "prefer", "group", "after", "hardware", "stem", "realm", "lane")} for s in p["steps"]
+                       if nxt or not s.get("next")],   # 2312: realm; 3122: lane
              "midi": [{k: m[k] for k in ("id", "name", "ports", "tip")} for m in p.get("midi") or []],   # HERESY 1589
              "page": bool(p.get("page"))}                                                        # HERESY 2261
             for p in plugins]

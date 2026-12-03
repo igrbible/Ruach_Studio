@@ -71,7 +71,7 @@ try:
     check(refused(rd.start, {"describe": "x", "lang": "ru", "n": 2, "seeds": "1x"}, has="whole number"), "a seed not a number refused")
     check(refused(rd.start, {"describe": "x", "lang": "de", "n": 2}, has="does not read"), "a language the engine does not read refused")
     check(refused(rd.start, {"describe": "x", "lang": "ru", "n": 2, "text": "Имя: слово"}, has="speaker"), "words that start like a speaker refused")
-    ENG2 = dict(ENG, style=None, label="Higgs")
+    ENG2 = dict(ENG, style=None, label="Other")
     r._engine = lambda eid: ENG2
     check(refused(rd.start, {"describe": "x", "lang": "ru"}, has="no description"), "an engine without a bracket refused")
 finally:

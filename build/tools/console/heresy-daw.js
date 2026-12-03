@@ -3,6 +3,11 @@
 // happens outside the Studio. Bitwig first (DAWproject), REAPER second (HERESY 1478: Waveform out); others by pull request. The lab says which DAWs the
 // studio's own machine has (GET /lab/daw); a DAW on another computer cannot be seen from there, so the user names
 // theirs, and the choice is kept with the page.
+// 2.2.0, experimental, behind Engine → Defaults → «DAW: next features» (off, 2.1.0's rule above holds; the lab refuses the way back in words):
+// DAW Ф5 · 07 (Viktor 28.11.2026: «полную плагиновую коннективити между Bitwig/REAPER DAW и нашим DAW»): a stem worked on there, of its lane's length
+// (±0.05 s) and rate, comes back as a version of that lane (the lane's menu «Bring a stem back…», the REAPER action «Send stem to the Studio», POST
+// /api/v1/takes/NAME/version), and the projects carry the DAW's mix as it plays (levels, pans, mutes, solos, automation; what has no counterpart named
+// in their notes).
 (function () {
   "use strict";
 
@@ -54,6 +59,7 @@
     }).join("") + "</div>";
     html += '<p class="row-hint dw-now">Now: the <b>REAPER</b> project (the mix, every stem, the score as MIDI; the lyrics and sections once the take is timed in the Refiner’s lyrics check), and <b>DAWproject</b> (the mix, every stem, the score as notes, the sections as markers: Bitwig, Studio One, Cubase); both also in a take’s menu → Download.</p>' +
       // HERESY 1469: Chrome holds back a file type it does not know until it is allowed
+      (window.ruachDawNext && window.ruachDawNext() ? '<p class="row-hint dw-mix">' + esc(tr("With the take open in the DAW, both projects carry its mix as it plays: each lane the version it plays, its level, pan, mute, solo and automation; the Studio's EQ, compressor, sends and buses have no counterpart there and the project's notes name them. A stem worked on there comes back as a version of its lane: the lane's menu, Bring a stem back…")) + "</p>" : "") +   // DAW Ф5 · 07
       '<p class="row-hint dw-chrome">' + esc(tr("Chrome may hold back a .dawproject or .rpp download as an unusual file: open Downloads (Ctrl+J) and choose Keep.")) + "</p></section>";
     state.el.querySelector(".dw-box").innerHTML = html;
   }

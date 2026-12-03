@@ -274,11 +274,12 @@ func (s *Studio) Start(ctx context.Context) error {
 		v.markExternal(false)
 		v.Start()
 	}
-	s.UI.Status("starting the Studio (the first model load takes a minute or more)")
-	if err := s.wait(ctx, engine, s.Cfg.EngineWait); err != nil {
+	const starting = "starting the Studio (the first model load takes a minute or more)"
+	s.UI.Status(starting)
+	if err := s.wait(ctx, engine, s.Cfg.EngineWait, starting); err != nil {
 		return err
 	}
-	if err := s.wait(ctx, lab, s.Cfg.LabWait); err != nil {
+	if err := s.wait(ctx, lab, s.Cfg.LabWait, ""); err != nil {
 		s.UI.Status("the Studio runs, but its lab does not answer: the tray's Logs and Tester's report show why")
 		s.UI.Error("Ruach Studio", "The page opens, but the Studio's lab does not answer (the library, the rooms' jobs and the settings live there). "+err.Error())
 		return nil
@@ -287,11 +288,30 @@ func (s *Studio) Start(ctx context.Context) error {
 	return nil
 }
 
-func (s *Studio) wait(ctx context.Context, v *Service, limit time.Duration) error {
-	deadline := time.Now().Add(limit)
+// VenvCheck begins each line of lab/venv_check.py, which launcher/start.py runs before the engine (HERESY 3021).
+const VenvCheck = "venv check · "
+
+// wait: until v answers, within limit. HERESY 3179 (the 2.1.0 Windows soak, round 1: the first start after the update stood 2 min 46 s on
+// «starting the Studio» while the venv check put a package back, unsaid): while the service's newest line is the venv check's («putting back
+// …», «waiting for its other check …»), that line is the status, with starting in place of nothing, and the limit counts from when it ends
+// (it is the model load's, not the packages'); starting comes back after it. starting "" leaves the status alone (the lab's wait).
+func (s *Studio) wait(ctx context.Context, v *Service, limit time.Duration, starting string) error {
+	deadline, shown := time.Now().Add(limit), ""
 	for {
 		if s.answers(ctx, v.Health) {
 			return nil
+		}
+		if starting != "" {
+			if line := strings.TrimSpace(v.Out().Last()); strings.HasPrefix(line, VenvCheck) {
+				deadline = time.Now().Add(limit)
+				if line != shown {
+					s.UI.Status("starting the Studio · its Python packages: " + strings.TrimPrefix(line, VenvCheck))
+					shown = line
+				}
+			} else if shown != "" {
+				s.UI.Status(starting)
+				shown = ""
+			}
 		}
 		if v.GaveUp() {
 			return fmt.Errorf("the %s ended %d times right after its start, and the launcher stopped trying. The last lines of logs\\%s.log:\n\n%s",

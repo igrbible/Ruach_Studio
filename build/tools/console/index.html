@@ -388,6 +388,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
     <button type="button" role="tab" class="engine-tab" data-etab="refiner" aria-selected="false" tabindex="-1">Refiner Room</button>
     <button type="button" role="tab" class="engine-tab" data-etab="pianoteq" aria-selected="false" tabindex="-1">Pianoteq</button>   <!-- HERESY 1986 -->
     <button type="button" role="tab" class="engine-tab" data-etab="places" aria-selected="false" tabindex="-1">Folders and Security</button>
+    <button type="button" role="tab" class="engine-tab" data-etab="disk" aria-selected="false" tabindex="-1">Disk space</button>   <!-- HERESY 3166 · 3167 -->
     <button type="button" role="tab" class="engine-tab" data-etab="look" aria-selected="false" tabindex="-1">Appearance</button>
     <button type="button" role="tab" class="engine-tab" data-etab="defaults" aria-selected="false" tabindex="-1">Defaults</button>   <!-- HERESY 1818 -->
     <button type="button" role="tab" class="engine-tab" data-etab="debug" aria-selected="false" tabindex="-1">Debugging</button>   <!-- HERESY 2054 -->
@@ -611,9 +612,26 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <label class="check"><input type="checkbox" data-def-check="yue2.tailGuard" data-def-on="on" /> <span>New takes have their end checked (tail guards)</span></label>   <!-- HERESY 2056 -->
           <label class="check" data-tip="Only in the installed app (a window of its own, not a browser tab): a 12 Hz tone at -60 dBFS, far under hearing, that Chrome counts as sound, so it does not freeze or discard the Studio while it is in the background and the card and the player are as you left them. It starts with your first click or key. Off: the browser may put the app to sleep"><input type="checkbox" data-def-check="yue2.pwaPulse" data-def-off="off" /> <span>Keep the installed app awake</span></label>   <!-- HERESY 2901 -->
           <label class="check"><input type="checkbox" data-def-check="yue2.dblPlay" data-def-off="off" /> <span>A double-click on a card plays or stops it</span></label>
+          <label class="check" data-tip="The Musician's Sampling in full: the wide ranges of every number and the knobs a preset leaves alone (Top-k, the repetition penalty and its window, the tokens under their locks, Also render with, the sound decode, long songs). The same switch stands at the Sampling's foot"><input type="checkbox" data-def-check="yue2.samplingExpert" data-def-on="1" /> <span>Expert sampling in the Musician</span></label>   <!-- HERESY 3124 -->
+          <label class="check def-x" data-tip="Expert: the DAW's features made after 2.1.0 and still being tried, before they come for everyone: Re-sing a stretch, a stem back from your DAW, note lanes and plugins in a lane's chain, each as it lands. Off, the DAW is as 2.1.0 has it"><input type="checkbox" data-def-check="yue2.daw.next" data-def-on="1" /> <span>DAW: next features (2.1.1, experimental)</span></label>   <!-- HERESY 3172; shown with Expert sampling on (the 2.1.0 cut, 02.12.2026); 3214: its tip names what it holds now -->
+          <label class="check def-x" data-tip="Expert: a WAV or FLAC you download or export carries its take's card inside (the passport and the recipe: title, style, lyrics, the score, the seeds, the model, the decoder, the sampling, the preset, the adapters by name), and a WAV or FLAC with such a card, imported, becomes a take with its card whole, ready to be sung again. Nothing of your folders goes in, and an unpublished voice goes by a neutral name. Off, downloads, exports and imports are as 2.1.0 has them"><input type="checkbox" data-def-check="yue2.takeCards" data-def-on="1" /> <span>Take cards in WAV and FLAC (2.2.0, experimental)</span></label>   <!-- HERESY 3186 (2.2.0): shown with Expert sampling on, beside 3172's -->
           <label class="check"><input type="checkbox" data-def-check="yue2.reactMark" data-def-on="on" /> <span>A take's reaction faint in its card's background</span></label>   <!-- HERESY 1877 -->
           <label class="check" data-tip="A live spectrum of what plays, faint behind the player's buttons: the lows on the left (25 Hz), the highs on the right (20 kHz), rising from the player's foot; drawn from the take's own spectrum in step with the playhead, it never touches the sound; it rests when nothing plays"><input type="checkbox" data-def-check="yue2.liveSpectrum" data-def-off="off" /> <span>Live spectrum behind the player</span></label>   <!-- HERESY 2354 -->
         </div>
+        <!-- HERESY 3168 (Viktor, late November 2026: Chrome's Memory Saver put the installed Studio to sleep in the middle of a long render, the live queue
+             lost): what the Studio does about it, and the Studio's address on the sites Chrome always keeps active (heresy-pulse.js fills the address and copies) -->
+        <div class="field awake-tip" id="awakeTip" data-no-icon><span class="label" data-awake-for="chrome">When Chrome puts the Studio to sleep</span><span class="label" data-awake-for="edge" hidden>When Edge puts the Studio to sleep</span>
+          <!-- HERESY 3212 (the 2.1.0 Windows soak, round 7): the Studio's window on Windows is Edge's, and these words sent it to chrome://; Edge's own words and
+               address beside Chrome's, the browser's pair shown (heresy-pulse.js) -->
+          <p class="row-hint" data-awake-for="edge" hidden>Edge's sleeping tabs and efficiency mode put pages they think idle to sleep, in the middle of a long render too: the render goes on in the Studio, but the page loses its live view of the queue until you come back to it. While something renders, the Studio asks Edge to keep this page awake (it holds a Web Lock), and the installed app keeps itself awake with the switch above. To be sure, put the Studio's address on the sites Edge always keeps active:</p>
+          <p class="row-hint" data-awake-for="chrome">Chrome's Memory Saver and Energy Saver put pages they think idle to sleep, in the middle of a long render too: the render goes on in the Studio, but the page loses its live view of the queue until you come back to it. While something renders, the Studio asks Chrome to keep this page awake (it holds a Web Lock, and Chrome does not freeze a page that holds one), and the installed app keeps itself awake with the switch above. To be sure, put the Studio's address on the sites Chrome always keeps active:</p>
+          <ol class="awake-steps">
+            <li data-awake-for="edge" hidden><span>Open Edge's system and performance settings: paste this address into a new tab's address bar (a page cannot open Edge's own pages for you)</span><br /><span class="awake-copy"><code translate="no">edge://settings/system</code><button type="button" class="btn ghost small icon-btn" data-awake-copy="edge://settings/system" data-ui="copy" aria-label="Copy" data-tip="Copy the address">Copy</button></span></li>
+            <li data-awake-for="edge" hidden><span>There open Performance and, beside «Always keep these sites active» (in an older Edge «Never put these sites to sleep»), press Add</span></li>
+            <li data-awake-for="chrome"><span>Open Chrome's performance settings: paste this address into a new tab's address bar (a page cannot open Chrome's own pages for you)</span><br /><span class="awake-copy"><code translate="no">chrome://settings/performance</code><button type="button" class="btn ghost small icon-btn" data-awake-copy="chrome://settings/performance" data-ui="copy" aria-label="Copy" data-tip="Copy the address">Copy</button></span></li>
+            <li data-awake-for="chrome"><span>Under Memory, beside «Always keep these sites active», press Add</span></li>
+            <li><span>Paste the Studio's address there and press Add</span><br /><span class="awake-copy"><code id="awakeOrigin" translate="no"></code><button type="button" class="btn ghost small icon-btn" data-awake-copy="origin" data-ui="copy" aria-label="Copy" data-tip="Copy the address">Copy</button></span></li>
+          </ol></div>
         <!-- HERESY 2912: the history of plays and downloads, opened and cleared from here too -->
         <div class="field hist-defs" data-no-icon><span class="label">History and downloads</span>
           <div class="hist-defs-row">
@@ -627,6 +645,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
         <h4 class="mini">Library</h4>
         <div class="look-checks">
           <label class="check"><input type="checkbox" data-def-check="yue2.showDisliked" data-def-on="1" /> <span>Show disliked takes in the lists</span></label>
+          <label class="check"><input type="checkbox" data-def-check="yue2.filterNoTrain" data-def-on="1" /> <span>Offer “never for training” in the Library's filter</span></label>   <!-- HERESY 3119b: off by default -->
           <label class="check" data-tip="On: switching 🔥 or 💎 on likes the take too, and 👎 takes off the like, 🔥 and 💎 together, wherever those buttons are (the cards, the Library, the compare window, the player). The reaction faces are never touched. Off: each button stands alone"><input type="checkbox" data-def-check="yue2.reactLink" data-def-off="off" /> <span>🔥 and 💎 like the take; 👎 takes them off</span></label>   <!-- HERESY 2902 -->
         </div>
         <!-- HERESY 1996: the trash emptying itself, the same as the Librarian's own choice in its trash -->
@@ -800,12 +819,14 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       <div class="ptq-guide">
         <details open><summary>What it is</summary><p>Pianoteq, by Modartt, is a physically modelled instrument: it keeps no recordings of notes but computes the strings, the hammers, the soundboard and the room as you play, so a piano can be changed down to its hammers and its unisons. The Studio does not ship it: you buy it at modartt.com, and the Refiner's Pianoteq step plays a stem of a take again with it, from the stem's MIDI.</p></details>
         <details><summary>Editions and packs</summary><p>It comes in editions, Stage, Standard and Pro, which differ in how deep you may change an instrument: Stage keeps its physics, Pro opens all of it. Instruments come in packs, each bought on its own, and Pianoteq brings free collections of historical instruments besides. The Studio's own Pianoteq, for example: Stage with four packs, Steinway D (its New York and Hamburg models), Bösendorfer 280VC, C. Bechstein DG and the Classical Guitar, and the free collections (KIViR's historical instruments, Champagne, the bells and more): 194 of its 889 presets play in full, the rest as demos with some keys silent.</p></details>
-        <details><summary>How to install</summary><p>Download the Linux build of your edition from your Modartt user area and unpack it into the Studio's models/refiner/instruments/pianoteq/ folder, or name its program in user/pianoteq.json as {"path": "…"}. Start it once on the Studio's machine and close it: it makes its preferences, where its activation lives.</p></details>
+        <details><summary>How to install on Linux</summary><p>Download the Linux build of your edition from your Modartt user area and unpack it into the Studio's models/refiner/instruments/pianoteq/ folder, or name its program in user/pianoteq.json as {"path": "…"}. Start it once on the Studio's machine and close it: it makes its preferences, where its activation lives.</p></details>
+        <details><summary>How to install on Windows</summary><p>Run Modartt's own installer for Windows: the one from your user area for a bought Pianoteq, Organteq or Airteq, or the free trial from the product's page at modartt.com. Keep the folder it offers: the Studio finds the program in Program Files\Modartt\ (or in AppData\Local\Programs\Modartt\ if it was installed for you alone) and reads its preferences, where its activation lives, from AppData\Roaming\Modartt\ in your user folder. Start the program once and close it, then activate it above or in its own window. To update, run the newer installer: the Studio takes the newest version it finds and reads its presets again. If you installed it into a folder of your own, name its program in user/pianoteq.json (organteq.json, airteq.json) as {"path": "…"}.</p></details>   <!-- HERESY 3040 -->
+        <details><summary>How to install on macOS</summary><p>Open the disk image from Modartt (your user area for a bought one, the product's page at modartt.com for its free trial) and run the installer in it: it puts the program into Applications, in a folder of its own such as Applications/Pianoteq 9/. The Studio finds it there or in the Applications folder of your home folder, and reads its preferences from Library/Preferences/ in your home folder. Start the program once and close it, then activate it above or in its own window. To update, run the newer installer: the Studio takes the newest version it finds and reads its presets again. If you installed it elsewhere, name its program in user/pianoteq.json (organteq.json, airteq.json) as {"path": "…/Pianoteq 9.app/Contents/MacOS/Pianoteq 9"}.</p></details>   <!-- HERESY 3040 -->
         <details><summary>How to activate</summary><p>Paste the serial from your user area above, or use Pianoteq's own window. A licence activates three computers. After you buy a pack, activate again with the same serial: the pack joins what plays in full.</p></details>
-        <details><summary>How to update</summary><p>Download the newer build from your user area and unpack it over the old folder, or beside it with user/pianoteq.json pointing to it. Its activation and your own presets stay where Pianoteq keeps them in your home folder; the Studio sees the new version and reads its presets again.</p></details>
+        <details><summary>How to update on Linux</summary><p>Download the newer build from your user area and unpack it over the old folder, or beside it with user/pianoteq.json pointing to it. Its activation and your own presets stay where Pianoteq keeps them in your home folder; the Studio sees the new version and reads its presets again.</p></details>
         <details><summary>How to deactivate</summary><p>Pianoteq has no command for it, so the Studio has no button. It is done in your Modartt user area, under Manage activations. Modartt's FAQ warns that a computer deactivated there cannot be activated again with that serial, and that reinstalling the system on the same computer needs no deactivation: ask Modartt first.</p></details>
         <details><summary>Its licence</summary><p>What you play with it may go out in your music, not as a library of its sounds. Its licence does not let it teach a neural network, so the Studio keeps Pianoteq's renders out of every training set.</p></details>
-        <details><summary>Organteq and Airteq</summary><p>Modartt's pipe organs (Organteq) and air-driven instruments (Airteq: flutes, reeds, horns, bowed and blown pads, drones) go the same way, each with a Refiner step of its own and the same window. Their free trials play in the Studio as Modartt lets them: download one at modartt.com and unpack it into models/refiner/instruments/organteq/ or models/refiner/instruments/airteq/. Choose it above to see what is here.</p></details>   <!-- HERESY 2036 -->
+        <details><summary>Organteq and Airteq</summary><p>Modartt's pipe organs (Organteq) and air-driven instruments (Airteq: flutes, reeds, horns, bowed and blown pads, drones) go the same way, each with a Refiner step of its own and the same window. Their free trials play in the Studio as Modartt lets them: download one at modartt.com and, on Linux, unpack it into models/refiner/instruments/organteq/ or models/refiner/instruments/airteq/; on Windows and macOS, run its installer as told above. Choose it above to see what is here.</p></details>   <!-- HERESY 2036, 3040 -->
       </div>
     </div>
 
@@ -858,6 +879,12 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       <div class="wt-tiers" id="wtTiers"></div>
       <h4 class="lora-sub">More models</h4>
       <div class="wt-extras" id="wtExtras"></div>
+      <!-- HERESY 3096 (Viktor 28.11.2026: «чексамами по установленным весам — в Движке, с метками цветами, что наше, а что якобы наше»): each weight
+           file here against heresy/weights-registry.tsv (lab/weights_sums.py) -->
+      <h4 class="lora-sub">Installed weights <span class="info" tabindex="-1" role="img" aria-label="Installed weights" data-tip="Each model file here against the registry of our SHA-256 sums: ours, named as ours but not ours (a requant or a copy made elsewhere), or not in the registry. Check sums reads each file once, in the background at the lowest priority, and remembers its sum until the file changes."></span></h4>
+      <p class="wt-free wt-sums-line" id="wtSumsLine"></p>
+      <div class="wt-sums" id="wtSums"></div>
+      <div class="wt-sums-acts"><button type="button" class="btn ghost small" id="wtSumsRun" data-tip="Read the SHA-256 of every file not read yet; nothing is downloaded or changed">Check sums</button></div>
       <pre class="wt-log" id="wtLog" hidden translate="no"></pre>
       <div class="card-actions">
         <button type="button" class="btn ghost small" id="wtRestart" hidden data-tip="The engine reads its backbones and decoders when it starts">Restart the engine</button>
@@ -926,6 +953,44 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       <div class="card-actions"><button type="button" class="btn primary small" id="bkNow">Back up now</button></div>
     </div>
 
+    <!-- HERESY 3166 (Viktor, late November 2026: the outputs folder fattens silently): the outputs' watchdog, its two lines and the ways to free space the
+         Studio already has; it deletes nothing itself (heresy-storage.js over the lab's storage.py) -->
+    <div class="card eg-storage" id="storageCard">
+      <h3>Outputs watch <span class="info" tabindex="-1" role="img" aria-label="About the outputs watch" data-tip="The outputs folder grows with every take, stem, probe and mix, and nothing says so. Watched, it is measured every few minutes against two lines: its size, and the free room left on its disk. A line crossed puts a mark in the player's bar, in every room, and says so once; the Studio itself never deletes anything."></span></h3>
+      <p class="st-line" id="stLine">Asking the lab…</p>
+      <div class="st-meter" id="stMeter" role="img" aria-label="The disk of the outputs"></div>
+      <div class="st-form">
+        <label class="check" data-tip="Watched: a mark in the player's bar and a toast once when a line is crossed. Not watched: nothing is said"><input type="checkbox" id="stOn" /> <span>Watch the outputs</span></label>
+        <label class="field field-inline" data-tip="Warn once the outputs pass this size, in GB (1 to 1 000 000). Empty: once they grow past the room still free on their disk"><span class="label">warn past</span><input type="number" id="stCap" min="1" max="1000000" step="1" inputmode="numeric" /><span class="unit">GB</span></label>
+        <label class="field field-inline" data-tip="Warn when the disk of the outputs keeps less free room than this, in GB (1 to 100 000; 20 at first)"><span class="label">or when their disk keeps less than</span><input type="number" id="stFloor" min="1" max="100000" step="1" inputmode="numeric" /><span class="unit">GB free</span></label>
+      </div>
+      <p class="hint st-say" id="stSay"></p>
+      <h4 class="mini">Ways to free space</h4>
+      <div class="st-ways" id="stWays"></div>
+      <p class="row-hint">The Studio never deletes anything by itself: each way opens where you decide, and each deletion there asks first.</p>
+    </div>
+
+    <!-- HERESY 3167 (the same ask): the Studio's folder in three rings, measured by the lab in the background at the lowest priority, cached; drawn by
+         heresy-storage.js in SVG -->
+    <div class="card eg-sunburst" id="sunCard">
+      <div class="pane-head">
+        <h3>The Studio's folder <span class="info" tabindex="-1" role="img" aria-label="About the Studio's folder" data-tip="What the Studio's folder holds, ring by ring: the models by family, the outputs by realm and workspace, your data, the caches (uv, pip, Hugging Face, SYCL and others, outside the folder too), the trash and the rest. Measured by the lab in the background at the lowest priority, at most once an hour unless you ask; each file counted once, by the room it takes on its disk. A click on a part zooms in, the middle zooms out."></span></h3>
+        <span class="sun-when" id="sunWhen"></span>
+        <div class="spacer"></div>
+        <button type="button" class="btn ghost small icon-btn" id="sunScan" data-ui="refresh-cw" aria-label="Measure again" data-tip="Measure the Studio's folder again now, in the background at the lowest priority (a few minutes on a big disk)">Measure again</button>
+      </div>
+      <div class="sun-body" id="sunBody">
+        <svg class="sun-svg" id="sunSvg" viewBox="-200 -200 400 400" role="img" aria-label="The Studio's folder"></svg>
+        <div class="sun-side">
+          <nav class="sun-crumbs" id="sunCrumbs" aria-label="The way to this ring"></nav>
+          <div class="sun-read" id="sunRead" aria-live="polite">Asking the lab…</div>
+          <ol class="sun-legend" id="sunLegend"></ol>
+        </div>
+        <div class="sun-tip" id="sunTip" hidden></div>
+      </div>
+      <p class="hint sun-note" id="sunNote"></p>
+    </div>
+
     <!-- HERESY 1489 (Viktor 16.10.2026: «Подпись C2PA поддерживаю»; «для паблика нужен выключатель, и в настройках Engine нужные поля
          для ввода своей инфы»): Content Credentials on the downloads, signed by the lab (c2pa_sign.py) -->
     <div class="card wide eg-c2pa" id="c2paCard">
@@ -971,9 +1036,11 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             <!-- HERESY 2140 (Viktor 06.11.2026: «Меняй адрес в коде и готов замены в карточки репозиториев. Старый URL станет редиректом 301.»): the card at its own domain; the old address answers 301 -->
             <li><a href="https://ruachstudio.art" target="_blank" rel="noopener noreferrer">The website</a><span class="about-where" translate="no">ruachstudio.art</span></li>
             <li><a href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2" target="_blank" rel="noopener noreferrer">Model weights</a><span class="about-where" translate="no">hugging face · goldhub/Ruach_Studio_Models_v2</span></li>
+            <!-- HERESY 3154: the Studio's default model from 2.1.0, its page and its weights -->
+            <li><a href="https://ftw.ruachstudio.art" target="_blank" rel="noopener noreferrer">YuE2-RS-FTW-4.6B, the default model</a><span class="about-where" translate="no">ftw.ruachstudio.art</span></li>
+            <li><a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B" target="_blank" rel="noopener noreferrer">YuE2-RS-FTW-4.6B weights</a><span class="about-where" translate="no">hugging face · goldhub/YuE2-RS-FTW-4.6B</span></li>
             <li><a href="https://huggingface.co/goldhub/Ruach_Studio_LoRAs" target="_blank" rel="noopener noreferrer">LoRAs</a><span class="about-where" translate="no">hugging face · goldhub/Ruach_Studio_LoRAs</span></li>
             <li><a href="https://huggingface.co/buckets/goldhub/Ruach_Studio_Instruments_Probe_WS" target="_blank" rel="noopener noreferrer">Probes, styles and voices</a><span class="about-where" translate="no">hugging face · goldhub/Ruach_Studio_Instruments_Probe_WS</span></li>
-            <li><a href="https://buy.stripe.com/cNi4gz39t2R77bT6ey67S02" target="_blank" rel="noopener noreferrer">☕ 24/7 coffee for Viktor and Claude</a><span class="about-where" translate="no">stripe</span></li>
           </ul>
           <h5 class="about-cap">Models in the Studio</h5><ul class="about-links">
             <li><a href="https://huggingface.co/Qwen/Qwen-Image-2512" target="_blank" rel="noopener noreferrer">Artwork: Qwen-Image 2512, by Qwen</a><span class="about-where" translate="no">huggingface · Apache-2.0</span></li>
@@ -1186,30 +1253,67 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             <textarea id="lyrics" rows="16" data-max-rows="26" spellcheck="true" maxlength="10000" placeholder="[Verse]&#10;&#10;[Chorus]"></textarea>
           </label>
           <div class="lyr-meter" id="lyricsMeter"></div>
-          <!-- HERESY 1043: a whole text made ready to read, by a profile (edited in Write) -->
-          <div class="lib-row" id="tpRow">
-            <span class="label">Text profile</span>
-            <select id="tpPick" aria-label="Text profile" data-tip="Paste a whole text into Lyrics, pick a profile, Apply: its rules (cleanup, phonetics) and its shape ([Intro], [Verse] at blank lines, [Interlude] after long paragraphs) make it ready to read. Profiles are edited in the Write tab."></select>
-            <button type="button" class="btn ghost small" id="tpApply">Apply</button>
-            <button type="button" class="btn ghost small icon-btn mu-ico" id="tpUndo" data-ui="undo-2" aria-label="Undo" data-tip="Undo" disabled></button>   <!-- HERESY 2543: an icon, as Apply beside it -->
-            <span class="row-hint mono" id="tpNote"></span>
-          </div>
         </section>
+      </div>
+
+      <!-- how many takes and the two actions (one size) together on the right; a note under them only when it matters -->
+      <div class="submit-bar">
+        <div class="submit-actions">
+          <!-- HERESY 1169 (Viktor 07.10.2026: «Takes с полем ввода. Нет дефолта и нет сторожа. Я ввёл 100 и прокатило»; «вынести sound
+               variations… бок о бок к Takes… ползунками целочисленными»; names his: «Переименовываем Takes в Probes (Пробы)», «пусть будет
+               Variations (Вариации)»): what Generate makes, said as it is: Probes (other music, a
+               music seed each; the engine writes max-batch of them at a time) times Variations (each probe's sound again, a sound seed
+               each, all at once: what fills the card), and how many takes that is -->
+          <!-- HERESY 3124 (Viktor 29.11.2026, the mockup: «полнейшее безумие, если только чел не фермер»): Probes 1–2, the batch the music half writes side by side
+               (a cache set each: the memory), times Variations 1–4, the sound again from each probe's one music; segments, a click each; 1 × 1 by default, 8 at most -->
+          <div class="versions count-slider rb-count" role="group" aria-label="Probes">
+            <span class="rb-name"><span class="rb-lbl">Probes <span class="info" tabindex="-1" role="img" aria-label="About probes" data-tip-ref="tip-versions"></span></span><span class="rb-sub" id="versionsSub">batch · VRAM</span></span>
+            <span class="rb-seg" id="versionsSeg"><button type="button" data-n="1" aria-pressed="true">1</button><button type="button" data-n="2" aria-pressed="false">2</button></span>
+            <input type="number" id="versions" min="1" max="2" step="1" value="1" hidden /><output class="cs-val" id="versionsOut" for="versions" hidden>1</output></div>
+          <span class="rb-times" aria-hidden="true">×</span>
+          <div class="count-slider rb-count" role="group" aria-label="Variations">
+            <span class="rb-name"><span class="rb-lbl">Variations <span class="info" tabindex="-1" role="img" aria-label="About variations" data-tip-ref="tip-variations"></span></span><span class="rb-sub">the sound again</span></span>
+            <span class="rb-seg" id="variationsSeg"><button type="button" data-n="1" aria-pressed="true">1</button><button type="button" data-n="2" aria-pressed="false">2</button><button type="button" data-n="3" aria-pressed="false">3</button><button type="button" data-n="4" aria-pressed="false">4</button></span>
+            <input type="number" id="variations" min="1" max="4" step="1" value="1" hidden /><output class="cs-val" id="variationsOut" for="variations" hidden>1</output></div>
+          <span class="cs-total" aria-live="polite">= <span id="takesMul" translate="no"></span><span id="takesTotal">1 take</span></span>
+          <button type="submit" class="btn primary" id="generateBtn" data-tip="Make the song from this form; what it makes lands in Takes">
+            <span class="btn-glyph" data-ui="play" aria-hidden="true"></span> Generate song
+          </button>
+        </div>
+        <p class="submit-note" id="submitNote"></p>
+      </div>
+    </form>
+  </section>
+
+  <!-- take / run --------------------------------------------------------- -->
+  <!-- HERESY 3127 (Viktor 29.11.2026 on the Compose room's mockup, phase 2: «блоки под лирикой — вкладками в порядке работы», the third column a canvas of two
+       levels of tabs; «остаётся на Генерации, пока не щёлкнешь»; Takes a fourth tab on a 2K screen): Setup (Plan · Score · Sampling, each tab saying its state in
+       a word), Generation (the run: it opens by itself when a run starts or is queued and stays after it), Passport (the take chosen, at its informative minimum;
+       Full passport lifts it over the room with every button). The take column below is the one that showed the run or a take; it follows the tab -->
+  <section class="col cv-col" id="canvas" data-cv="setup">
+    <div class="cv-tabs" role="tablist" aria-label="The canvas">
+      <button type="button" role="tab" class="cv-tab" data-cv="setup" aria-selected="true"><span class="cv-ico" data-ui="sliders" aria-hidden="true"></span><span class="cv-name">Setup</span></button>
+      <button type="button" role="tab" class="cv-tab" data-cv="run" aria-selected="false"><span class="cv-ico" data-ui="activity" aria-hidden="true"></span><span class="cv-name">Generation</span><span class="cv-live mono" id="cvClock" translate="no"></span></button>
+      <button type="button" role="tab" class="cv-tab" data-cv="pass" aria-selected="false"><span class="cv-ico" data-ui="file-text" aria-hidden="true"></span><span class="cv-name">Passport</span><span class="cv-say" id="cvPassSay" translate="no"></span></button>
+    </div>
+    <div class="cv-setup" id="cvSetup">
+      <div class="cv-subs" role="tablist" aria-label="Setup">
+        <button type="button" role="tab" class="cv-sub-tab" data-cvs="plan" aria-selected="true"><b aria-hidden="true">1</b><span class="cv-sn">Plan</span><span class="cv-ss" id="cvsPlan"></span></button>
+        <button type="button" role="tab" class="cv-sub-tab" data-cvs="score" aria-selected="false"><b aria-hidden="true">2</b><span class="cv-sn">Score</span><span class="cv-ss" id="cvsScore"></span></button>
+        <button type="button" role="tab" class="cv-sub-tab" data-cvs="smp" aria-selected="false"><b aria-hidden="true">3</b><span class="cv-sn">Sampling</span><span class="cv-ss" id="cvsSmp" translate="no"></span></button>
+      </div>
+      <div class="cv-sub is-on" data-cvs="plan">
         <section class="k-card k-plan">
-          <!-- HERESY 1032: profiles: every knob but the texts. Music 8:00 and Speech 15:00 are built in -->
-          <div class="lib-row" id="setupLibRow">
-            <span class="label">Profile</span>
-            <select id="setupLib" aria-label="Profiles" data-tip="A profile sets the mode, length, sampling, guidance, steps, VAE, LoRAs and output; the texts and seeds stay"></select>
-            <button type="button" class="btn ghost small" id="setupApply">Apply</button>
-            <button type="button" class="btn ghost small" id="setupSave" data-tip="Keep every knob of the form under a name, on Forge">Save</button>
-            <button type="button" class="btn ghost small" id="setupDel" disabled>Delete</button>
-          </div>
           <fieldset class="field plan-field">
             <!-- HERESY 1169 (Viktor 08.10.2026: «Instrumental… перенести в ту же строку, что и Planning Mode заголовок с подсказкой, -
                  выключка вправо… Planning Mode строку и само название секции - красиво в общем стиле с паддингами»): its words in its tip -->
             <div class="plan-head"><span class="label">Planning mode<span class="info" tabindex="-1" role="img" aria-label="About Planning mode" data-tip-ref="tip-modes"></span></span>
+              <!-- HERESY 3030: All modes, the one choice beside Instrumental (one score, three takes: Full, Melody, Minus); the two never both -->
+              <span class="plan-checks">
+              <label class="check instrumental-check all-modes-check"><input type="checkbox" id="allModes" /> <span><strong>All modes</strong></span>
+                <span class="info" tabindex="-1" role="img" aria-label="About All modes" data-tip-ref="tip-allmodes"></span></label>
               <label class="check instrumental-check"><input type="checkbox" id="instrumental" /> <span><strong>Instrumental</strong></span>
-                <span class="info" tabindex="-1" role="img" aria-label="About instrumental songs" data-tip-ref="tip-instrumental"></span></label></div>
+                <span class="info" tabindex="-1" role="img" aria-label="About instrumental songs" data-tip-ref="tip-instrumental"></span></label></span></div>
             <!-- HERESY 2264 (Viktor 09.11.2026: «Подсказки из кнопок с выбором режима унести в тултип с (i) SVG иконкой, и сами эти кнопочки
                  сделать такими же выразительными…»): an icon, the name and a tick on the one chosen; the words go to
                  the (i) beside Planning mode (tip-modes), which a mode reached by the keyboard shows too; a phone keeps them under the names -->
@@ -1249,6 +1353,18 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
               <button type="button" class="chip harmony-follow" id="followSections" aria-pressed="false" data-tip="Off unless you turn it on. For short songs, up to about 4 minutes: there it is worth it. On, the planned score writes the lyrics' own sections in their order (Intro, Verse, Pre-Chorus, Chorus, Bridge, Interlude, Outro, as the planner names them): none dropped, none made up, and the song does not end before its last section has begun. It helps when the planner drops a Bridge or an Outro you wrote. It costs length: each section followed is a stretch of the plan, so many sections and breaks make a long plan; past about 4:00 Generate asks first (long plans have fallen apart: 26 sections with 7 breaks planned 6:30 to 8:24, past the 8:00 cap). Its line beside it says what these lyrics would plan. Only when the model writes the score (Full or Melody, no score of yours)">Follow my sections</button>
               <span class="follow-say" id="followSay" aria-live="polite"></span>
             </div>
+            <!-- HERESY 3041 (Viktor 26.11.2026 of «Конец плана минус 10 с»: «если считаешь геморным костылём, переведи в опцию, отключенную по дефолту»): the
+                 floor at the plan's end, off by default; its (i) says what it does and what 3017 measured -->
+            <div class="plan-end-row" id="planEndRow">
+              <label class="check plan-end-check"><input type="checkbox" id="planEndFloor" /> <span><strong>Floor at the plan's end</strong></span>
+                <span class="info" tabindex="-1" role="img" aria-label="About the floor at the plan's end" data-tip-ref="tip-planend"></span></label>
+            </div>
+            <!-- HERESY 3108 (PLAN «Перепланировать битую партитуру», Viktor 27.11.2026: a switch, on by default, two retries on seeds derived from the
+                 song's own, the retries spent shown as 1087 shows a broken score): its (i) says what it does -->
+            <div class="plan-end-row plan-retry-row" id="planRetryRow">
+              <label class="check plan-retry-check"><input type="checkbox" id="planRetry" checked /> <span><strong>Plan a broken score again</strong></span>
+                <span class="info" tabindex="-1" role="img" aria-label="About planning a broken score again" data-tip-ref="tip-planretry"></span></label>
+            </div>
             <!-- HERESY 1607 (Viktor 20.10.2026 on timoncool's fork: «Всё забирай»): the engine's harmony (1606) for the score the model plans -->
             <div class="harmony-row" id="harmonyRow" role="group" aria-label="Chords" data-tip="How far the planned chords may wander. The planner tends to loop one progression through the whole song: Gentle, Varied and Bold make a chord heard among the recent changes come back later, and keep a section's opening chords apart from the one before; Bold also lets a chord step outside the key now and then. Only when the model writes the score (Full or Melody, no score of yours). After Yeufonic, through timoncool's yue2.cpp">
               <span class="label">Chords</span>
@@ -1273,12 +1389,53 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             <div class="toggles" id="decoders"></div>
           </fieldset>
         </section>
-        <section class="k-card k-more">
-          <details class="drawer" id="coverDrawer">
+        <!-- HERESY 3128 (the mockup: «Поверх минусовки» is no source of a score but a way to sing): Vocal over My Backing, a card beside the modes; chosen, its part under it -->
+        <section class="k-card k-back" id="backCard">
+          <button type="button" class="back-card" id="backMode" aria-pressed="false"><span class="bk-ico" data-ui="mic" aria-hidden="true"></span><span class="bk-body"><strong>Over my backing</strong><small>your instrumental, the model's melody, your words</small></span></button>
+          <section class="cover-part" id="backPart">
+            <h4 class="mini">Vocal over My Backing <span class="info" tabindex="-1" role="img" aria-label="About a vocal over your backing"
+                data-tip="Bring an instrumental of your own, or take one from the Library (a take or its instrumental stem), and write your lyrics and style in the form. Read the backing: a guide vocal on it is split off when one is heard (BS-Roformer), and SheetSage2 writes its key, tempo, bars, chords and sections. Sing over it: the model writes its own melody over those chords and bars and sings your lyrics in a full take; its voice is then split off, stretched bar by bar onto your backing's beats and mixed over it as a new take, both stems kept for the Refiner's DAW. Your backing itself is never changed." data-tip-head="your instrumental, the model's melody, your words"></span></h4>
+            <label class="field"><span class="label">Backing</span>
+              <input type="file" id="backFile" accept=".wav,.flac,.ogg,.opus,.mp3,.m4a,.aac" /></label>
+            <label class="field"><span class="label">or from the Library</span>
+              <select data-hc-pick="1" id="backTake"></select></label>
+            <label class="field" id="backPartRow" hidden style="display:none"><span class="label">Its part</span>
+              <select data-hc-pick="1" id="backPick"></select></label>
+            <label class="check"><input type="checkbox" id="backSplit" checked />
+              <span>Split off a guide vocal when one is heard</span></label>
+            <p class="row-hint">The melody is the model's own. Its voice is stretched bar by bar onto your backing's beats, at most 15&nbsp;% a bar, and said where it needed more. A guide vocal split off leaves a faint trace of itself.</p>
+            <div class="cover-act">
+              <button type="button" class="btn ghost" id="backRead"><span class="cl-ico" data-ui="scan" aria-hidden="true"></span><span>Read the backing</span></button>
+              <button type="button" class="btn ghost" id="backSing"><span class="cl-ico" data-ui="mic" aria-hidden="true"></span><span>Sing over it</span></button>
+              <p class="cover-status" id="backStatus"></p>
+            </div>
+            <p class="row-hint" id="backFound" hidden></p>
+          </section>
+        </section>
+        <button type="button" class="btn ghost small cv-next" data-cvs-go="score">Next: Score →</button>
+      </div>
+      <div class="cv-sub" data-cvs="score">
+        <!-- HERESY 3128 (Viktor 29.11.2026 on the mockup: «Своя партитура больше не вводит в заблуждение»; «Несколько партитур» and «Создать партитуру ABC» live under
+             «Пишет модель»): where the score comes from, then what that source needs, then one editor for all four -->
+        <div class="src-switch" id="scoreSrc" role="radiogroup" aria-label="Where the score comes from">
+          <button type="button" role="radio" data-src-go="model" aria-checked="true">The model writes it</button>
+          <button type="button" role="radio" data-src-go="rec" aria-checked="false">From a recording</button>
+          <button type="button" role="radio" data-src-go="take" aria-checked="false">From your take</button>
+          <button type="button" role="radio" data-src-go="own" aria-checked="false">Your own (MIDI, ABC)</button>
+        </div>
+        <section class="k-card src-part src-model" data-src="model">
+          <p class="row-hint">The model writes the score when you press Generate song; or now, in seconds:</p>
+          <div class="src-acts">
+            <button type="button" class="btn ghost" id="planBtn" data-tip="Write only the score (seconds, no audio). Check its sections, then Generate renders exactly that score."><span class="btn-glyph" data-ui="music-4" aria-hidden="true"></span> Create ABC Score</button>
+            <button type="button" class="btn ghost" id="scoresBtn" data-tip="Several scores before any sound: 2 to 4 plans of this form at once (as many as Probes, 3 when it is 1), each on a score seed of its own, side by side in the take column with their bars, sections and instrumental breaks; the longest that sings every section is offered, and one goes into the form with its seed"><span class="btn-glyph" data-ui="layers" aria-hidden="true"></span> Several scores</button>
+          </div>
+        </section>
+        <section class="k-card k-more k-score">
+          <details class="drawer src-drawer" id="coverDrawer" open>
             <summary><span class="chev" aria-hidden="true"></span><span class="sum-head"><span class="sum-name">Cover or Remix</span><span class="sum-say">Reuse a melody and change the style.</span></span></summary>
             <div class="drawer-body cover-body">
               <!-- two ways in, the same shape: a heading with its short note, one control per line, the button on the left -->
-              <section class="cover-part">
+              <section class="cover-part src-part" data-src="rec">
                 <h4 class="mini">From a Recording <span class="info" tabindex="-1" role="img" aria-label="About transcription" data-tip-ref="tip-transcribe" data-tip-head="its tune only, not the words or the singer"></span></h4>
                 <label class="field"><span class="label">Recording</span>
                   <input type="file" id="coverFile" accept=".wav,.flac,.ogg,.opus,.mp3,.m4a,.aac" /></label>
@@ -1307,7 +1464,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
                   <p class="cover-status" id="coverAudioStatus"></p>
                 </div>
               </section>
-              <section class="cover-part">
+              <section class="cover-part src-part" data-src="take">
                 <h4 class="mini">From One of Your Takes <span class="info" tabindex="-1" role="img" aria-label="About covers from a take"
                     data-tip="Take the melody from a song you already made and render it somewhere else entirely: a ballad as a techno track, a German song in English. The run switches to Melody only." data-tip-head="its melody, in a new style"></span></h4>
                 <label class="field"><span class="label">Melody from</span>
@@ -1321,41 +1478,38 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
               </section>
               <!-- HERESY 2677 (Viktor 18.11.2026: «Голос поверх своей минусовки … строй основательно»): a vocal over your own backing; the lyrics
                    and the style are the form's, the engine's settings too -->
-              <section class="cover-part" id="backPart">
-                <h4 class="mini">Vocal over My Backing <span class="info" tabindex="-1" role="img" aria-label="About a vocal over your backing"
-                    data-tip="Bring an instrumental of your own, or take one from the Library (a take or its instrumental stem), and write your lyrics and style in the form. Read the backing: a guide vocal on it is split off when one is heard (BS-Roformer), and SheetSage2 writes its key, tempo, bars, chords and sections. Sing over it: the model writes its own melody over those chords and bars and sings your lyrics in a full take; its voice is then split off, stretched bar by bar onto your backing's beats and mixed over it as a new take, both stems kept for the Refiner's DAW. Your backing itself is never changed." data-tip-head="your instrumental, the model's melody, your words"></span></h4>
-                <label class="field"><span class="label">Backing</span>
-                  <input type="file" id="backFile" accept=".wav,.flac,.ogg,.opus,.mp3,.m4a,.aac" /></label>
-                <label class="field"><span class="label">or from the Library</span>
-                  <select data-hc-pick="1" id="backTake"></select></label>
-                <label class="field" id="backPartRow" hidden style="display:none"><span class="label">Its part</span>
-                  <select data-hc-pick="1" id="backPick"></select></label>
-                <label class="check"><input type="checkbox" id="backSplit" checked />
-                  <span>Split off a guide vocal when one is heard</span></label>
-                <p class="row-hint">The melody is the model's own. Its voice is stretched bar by bar onto your backing's beats, at most 15&nbsp;% a bar, and said where it needed more. A guide vocal split off leaves a faint trace of itself.</p>
-                <div class="cover-act">
-                  <button type="button" class="btn ghost" id="backRead"><span class="cl-ico" data-ui="scan" aria-hidden="true"></span><span>Read the backing</span></button>
-                  <button type="button" class="btn ghost" id="backSing"><span class="cl-ico" data-ui="mic" aria-hidden="true"></span><span>Sing over it</span></button>
-                  <p class="cover-status" id="backStatus"></p>
-                </div>
-                <p class="row-hint" id="backFound" hidden></p>
-              </section>
             </div>
           </details>
 
-          <details class="drawer" id="scoreDrawer">
+          <details class="drawer src-drawer" id="scoreDrawer" open>
             <summary><span class="chev" aria-hidden="true"></span><span class="sum-head"><span class="sum-name">Supply Your Own Score</span><span class="sum-say">Bring an ABC score, for covers and edits.</span></span></summary>
             <div class="drawer-body score-body">
               <label class="field">
                 <span class="label" data-head="ABC notation, followed in Full plan and Melody only">Score</span>
                 <textarea id="abc" rows="8" spellcheck="false" class="mono" placeholder="X:1&#10;L:1/8&#10;M:4/4&#10;K:C"></textarea>
               </label>
+              <!-- HERESY 3032 (Viktor 26.11.2026: «…чтобы можно было сразу прочитать, сохранить в PDF или отправить на принтер»): the score in the box as notation, the passport's own -->
+              <div class="transpose-row sheet-row" id="sheetRow">
+                <span class="label">Notation</span>
+                <button type="button" class="btn ghost small" id="sheetRead" data-tip="The score in the box, as it is now, drawn as notes over the whole window as a take's Score draws its own: the key, the meter, the tempo, Vocal and Ins with their chords; its paper, Save as PDF and Print beside it. A score that cannot be read as notes is said so in words">Read as notation</button>
+                <button type="button" class="btn ghost small" id="sheetPdf" data-tip="The score as notation, paged as a take's Score prints it (a page never breaks inside a system), on the paper last chosen beside a staff (Letter or A4, upright or on its side); in the print dialog choose Save as PDF">Save as PDF</button>
+                <button type="button" class="btn ghost small" id="sheetPrint" data-tip="The score as notation to the printer, paged as a take's Score prints it (a page never breaks inside a system), on the paper last chosen beside a staff (Letter or A4, upright or on its side)">Print</button>
+              </div>
               <p class="row-hint score-guard" id="scoreGuard" hidden></p>
               <p class="row-hint chord-guard" id="chordGuard" hidden></p>   <!-- HERESY 2959: the chord guard's word on the plan in the form -->
               <!-- HERESY 1609: the engine's abc_continue (1608) -->
               <label class="check opening-check" data-tip="The score in the box is only an opening: a few bars you played on the roll or a MIDI keyboard, hummed and written from the sound, or typed. The model plans the rest of the song on from it, in its key and meter, and the whole score, your opening first, is sung. Full plan or Melody only. After Mothersuperior's hum-to-song, through timoncool's yue2.cpp"><input type="checkbox" id="abcOpening" /> <span><strong>Only the opening</strong>: the model writes the rest of the song on from it</span></label>
+              <!-- HERESY 3031: the edit guard's level, kept under yue2.editGuard -->
+              <div class="transpose-row edit-guard-row" id="editGuardRow">
+                <span class="label">Edit guard</span>
+                <select id="editGuard" aria-label="Edit guard" data-tip="Before Generate sings a score you edited here (typed, or on the piano roll), the guard compares it with the score as it was before your edit, outside the bars you edited. Pitch: the notes, chords, bars and tempo there stand; the spelling may change. Exact: nothing there changes, not even the spelling or the key line. Free: no check. An edit that moved something asks first, saying what moved and in which bars; you can still sing it.">
+                  <option value="pitch">Pitch: the music outside the edit stands</option>
+                  <option value="exact">Exact: nothing outside the edit changes</option>
+                  <option value="free">Free: not checked</option>
+                </select>
+              </div>
               <!-- HERESY 1704: a chord bed (after timoncool's YuE2-Studio, MIT, and gary4juce's yuey scaffold) -->
-              <div class="transpose-row bed-row" id="bedRow">
+              <div class="transpose-row bed-row src-part" id="bedRow" data-src="own">
                 <span class="label">Chord bed</span>
                 <select id="bedKey" aria-label="Key" data-tip="The key the bed's chords are in; taken from the style when it names one («Bb major», «F#m»)"><option translate="no" value="C">C</option><option translate="no" value="Db">Db</option><option translate="no" value="D">D</option><option translate="no" value="Eb">Eb</option><option translate="no" value="E">E</option><option translate="no" value="F">F</option><option translate="no" value="F#">F#</option><option translate="no" value="G">G</option><option translate="no" value="Ab">Ab</option><option translate="no" value="A">A</option><option translate="no" value="Bb">Bb</option><option translate="no" value="B">B</option><option translate="no" value="Cm">Cm</option><option translate="no" value="C#m">C#m</option><option translate="no" value="Dm">Dm</option><option translate="no" value="Ebm">Ebm</option><option translate="no" value="Em">Em</option><option translate="no" value="Fm">Fm</option><option translate="no" value="F#m">F#m</option><option translate="no" value="Gm">Gm</option><option translate="no" value="G#m">G#m</option><option translate="no" value="Am">Am</option><option translate="no" value="Bbm">Bbm</option><option translate="no" value="Bm">Bm</option></select>
                 <select id="bedMeter" aria-label="Meter" data-tip="The meter of the bed's bars: 4/4, 3/4, 6/8 or 2/4"><option translate="no" value="4/4">4/4</option><option translate="no" value="3/4">3/4</option><option translate="no" value="6/8">6/8</option><option translate="no" value="2/4">2/4</option></select>
@@ -1400,7 +1554,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
                 <button type="button" class="btn ghost small" id="reciteBtn" data-tip="The narrator of the Studio's promo, for your words: each line of the lyrics on the bars of this score, a syllable an eighth on a tone of each bar's chord, a breath after a comma and a full stop, the line's last syllable a quarter lower; each section of the lyrics starts on a two-bar phrase after a bar's rest. The instruments, chords, key and tempo stay. For spoken word, readings and rap over a bed: make the bed, write its score from the sound, then this. Asks first; Ctrl+Z in each box brings the old text back.">Lay the lyrics on this score…</button>
                 <label class="check" data-tip="Between the sections a vocalise an octave up, written into the lyrics as «(Ooh, aah)», instead of a bar's rest"><input type="checkbox" id="reciteVocalise" /> <span>Vocalise between sections</span></label>
               </div>
-              <div class="field">
+              <div class="field src-part" data-src="own">
                 <span class="label">Load an example</span>
                 <div class="chiprow">
                   <button type="button" class="chip" data-abc="melody">Melody only</button>
@@ -1416,15 +1570,43 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             </div>
           </details>
 
+        </section>
+        <button type="button" class="btn ghost small cv-next" data-cvs-go="smp">Next: Sampling →</button>
+      </div>
+      <div class="cv-sub" data-cvs="smp">
+        <section class="k-card k-more k-smp">
           <details class="drawer" id="advDrawer">
             <summary><span class="chev" aria-hidden="true"></span><span class="sum-head"><span class="sum-name">Sampling and Denoising</span><span class="sum-say" id="outSummary">WAV 24-bit</span></span></summary>
-            <div class="drawer-body">
-              <!-- HERESY 1169 (Viktor 08.10.2026: «Блок с обеими SEEDs настаиваю перенести в блок Sampling and Denoising»): the
-                   seeds are the sampling's own: the first thing in its drawer -->
-              <div class="out-sub seed-sub"><h4><span class="dot dim"></span> Seeds</h4>
-          <div class="field-row seedrow">
-            <label class="field seedfield">
-              <span class="label">Music seed <span class="info" tabindex="-1" role="img" aria-label="About the two seeds" data-tip-ref="tip-seeds"></span></span>
+            <div class="drawer-body smp-body" id="smpBody">
+              <!-- HERESY 3124 (Viktor 29.11.2026 on the Compose room's mockup: «Ахуй дизайнерский. Просто супер. Жги.»; «Да, всё так как ты описал»; «Всё, кроме LoRA»):
+                   the three sliders gone; the preset at the Sampling's head (the profiles of 1032, built in and saved), the raw numbers under it by the stage
+                   they act on, in the model's order, each on a narrow road with its light; the wide ranges and the other knobs behind Expert -->
+              <div class="smp-preset" id="setupLibRow">
+                <span class="label">Preset</span>
+                <button type="button" class="smp-pick" id="presetPick" aria-haspopup="listbox" aria-expanded="false" aria-label="Preset" data-tip="A preset sets everything a profile did but the LoRAs: the mode, the length, both stages' sampling, the two guidances, the steps and the solver; the texts, the seeds and the adapters stay"><span class="smp-pick-name" id="presetName"></span><span class="smp-pick-mod" id="presetMod" hidden><span aria-hidden="true">· </span><span>changed</span></span><span class="smp-pick-nums mono" id="presetNums"></span><span class="smp-pick-caret" data-ui="chevron-down" aria-hidden="true"></span></button>
+                <button type="button" class="btn ghost small icon-btn smp-back" id="presetBack" data-ui="rotate-ccw" aria-label="Back to the preset" data-tip="Back to the preset: every number it sets as it sets it" hidden></button>
+                <button type="button" class="btn ghost small icon-btn" id="setupSave" data-ui="floppy" aria-label="Save preset…" data-tip="Keep every knob of the form under a name, on Forge"></button>
+                <button type="button" class="btn ghost small icon-btn danger" id="setupDel" data-ui="trash" aria-label="Delete" data-tip="Delete the saved preset" disabled></button>
+                <select id="setupLib" aria-label="Presets" data-tip="The presets: their list opens from the pick beside it" hidden></select>
+              </div>
+              <section class="smp-stage" id="smpScore">
+                <h4><span class="dot patina"></span> Score <span class="smp-sub">· the planner</span></h4>
+            <!-- HERESY 3169 (Viktor 29.11.2026 on the mockup: the score gets its own seed): the plan drawn on it, the music on the music seed below -->
+            <label class="field seedfield smp-seed">
+              <span class="label">Score seed <span class="info" tabindex="-1" role="img" aria-label="About the seeds" data-tip-ref="tip-seeds"></span></span>
+              <div class="seed-wrap">
+                <input type="text" id="abcSeed" placeholder="random" inputmode="numeric" autocomplete="off" spellcheck="false" />
+                <button type="button" class="dice" id="rollAbcSeed" aria-label="Put in a random score seed">
+                  <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="2.5" y="2.5" width="15" height="15" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="7" cy="7" r="1.5" fill="currentColor"/><circle cx="13" cy="13" r="1.5" fill="currentColor"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/></svg>
+                </button>
+              </div>
+            </label>
+                <div class="knobs" data-group="abc"></div>
+              </section>
+              <section class="smp-stage" id="smpMusic">
+                <h4><span class="dot amber"></span> Music <span class="smp-sub">· the music tokens</span></h4>
+            <label class="field seedfield smp-seed">
+              <span class="label">Music seed <span class="info" tabindex="-1" role="img" aria-label="About the seeds" data-tip-ref="tip-seeds"></span></span>
               <div class="seed-wrap">
                 <input type="text" id="lmSeed" placeholder="random" inputmode="numeric" autocomplete="off" spellcheck="false" />
                 <button type="button" class="dice" id="rollLmSeed" aria-label="Put in a random music seed">
@@ -1432,8 +1614,30 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
                 </button>
               </div>
             </label>
-            <label class="field seedfield">
-              <span class="label">Sound seed</span>
+                <div class="smp-grid">
+                <div class="knobs" data-group="semantic"></div>
+              <div class="field-row cfg-rows">   <!-- HERESY 1412: a row each, their fields at the right edge -->
+                <!-- HERESY 1167 (Viktor: «Guidance (CFG) выстрой в одну строку с полем ввода») -->
+                <!-- HERESY 1419 (Viktor 13.10.2026: «Может ползунками сделаем как с LoRA адаптерами? Места в горизонтали хватает»): a road before each field;
+                     1421 (Viktor: «CFG у Творца сделай с десятичными, не с сотыми»): both in tenths -->
+                <label class="field field-inline cfg-slide" for="cfg">
+                  <span class="label">Guidance (CFG)</span>
+                  <input type="range" class="cfg-range smp-road" id="cfgRange" min="0" max="6" step="0.1" aria-label="Guidance (CFG)" />
+                  <input type="number" id="cfg" step="0.1" placeholder="default" /><span class="cfg-light" id="cfgLight" tabindex="-1" role="img"></span>
+                </label>
+                <!-- HERESY 1397 (Viktor 12.10.2026: «На музыку один CFG, а на лирику - другой… лирику нужно держать ниже 2.6, тогда как музыка до 4 стабильна») -->
+                <label class="field field-inline cfg-slide" for="cfgLyrics" data-tip="The lyrics' own guidance in the music stage: how hard the words are followed, apart from the style's pull, which Guidance keeps. Empty: the same as Guidance, as before. Viktor's measure: the lyrics below 2.6, while the music holds up to 4. A scale of its own adds a third branch, the prompt without its lyrics: one cache set more of memory, about the same time on a graphics card, the music about 40 % slower on the processor">
+                  <span class="label">Lyrics guidance</span>
+                  <input type="range" class="cfg-range smp-road" id="cfgLyricsRange" min="0" max="6" step="0.1" aria-label="Lyrics guidance" />
+                  <input type="number" id="cfgLyrics" step="0.1" placeholder="as Guidance" value="1.6" /><span class="cfg-light" id="cfgLyricsLight" tabindex="-1" role="img"></span>
+                </label>
+              </div>
+                </div>
+              </section>
+              <section class="smp-stage out-sub" id="smpSound">
+                <h4><span class="dot dim"></span> Sound <span class="smp-sub">· the decoder</span></h4>
+            <label class="field seedfield smp-seed">
+              <span class="label">Sound seed <span class="info" tabindex="-1" role="img" aria-label="About the seeds" data-tip-ref="tip-seeds"></span></span>
               <div class="seed-wrap">
                 <input type="text" id="soundSeed" placeholder="random" inputmode="numeric" autocomplete="off" spellcheck="false" />
                 <button type="button" class="dice" id="rollSoundSeed" aria-label="Put in a random sound seed">
@@ -1441,56 +1645,8 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
                 </button>
               </div>
             </label>
-          </div>
-              </div>
-              <div class="shape" id="shape">
-                <label class="shape-row"><span class="shape-name" data-head="familiar ↔ unexpected melody and chords">Composition</span>
-                  <input type="range" id="shapeComposition" min="0" max="4" step="1" value="2" /><output id="shapeCompositionOut">default</output></label>
-                <label class="shape-row"><span class="shape-name" data-head="controlled ↔ adventurous delivery">Performance</span>
-                  <input type="range" id="shapePerformance" min="0" max="4" step="1" value="2" /><output id="shapePerformanceOut">default</output></label>
-                <label class="shape-row"><span class="shape-name" data-head="loose ↔ focused on your style and lyrics">Style influence</span>
-                  <input type="range" id="shapeStyle" min="0" max="4" step="1" value="2" /><output id="shapeStyleOut">default</output></label>
-                <div class="shape-foot"><span class="row-hint">Shortcuts that set the knobs below; the middle is the tuned default.
-                  Composition does nothing in Direct mode or with a supplied score.</span>
-                  <button type="button" class="btn ghost small" id="shapeReset">Reset sliders</button></div>
-              </div>
-              <div class="sampler-grid">
-                <div class="sampler">
-                  <h4><span class="dot patina"></span> Score Planner</h4>
-                  <div class="knobs" data-group="abc"></div>
-                </div>
-                <div class="sampler">
-                  <h4><span class="dot amber"></span> Music Tokens</h4>
-                  <div class="knobs" data-group="semantic"></div>
-                </div>
-              </div>
-              <div class="field-row cfg-rows">   <!-- HERESY 1412: a row each, their fields at the right edge -->
-                <!-- HERESY 1167 (Viktor: «Guidance (CFG) выстрой в одну строку с полем ввода») -->
-                <!-- HERESY 1419 (Viktor 13.10.2026: «Может ползунками сделаем как с LoRA адаптерами? Места в горизонтали хватает»): a road before each field;
-                     1421 (Viktor: «CFG у Творца сделай с десятичными, не с сотыми»): both in tenths -->
-                <label class="field field-inline cfg-slide" for="cfg">
-                  <span class="label">Guidance (CFG)</span>
-                  <input type="range" class="cfg-range" id="cfgRange" min="0" max="6" step="0.1" aria-label="Guidance (CFG)" />
-                  <input type="number" id="cfg" step="0.1" placeholder="default" /><span class="cfg-light" id="cfgLight" tabindex="-1" role="img"></span>
-                </label>
-                <!-- HERESY 1397 (Viktor 12.10.2026: «На музыку один CFG, а на лирику - другой… лирику нужно держать ниже 2.6, тогда как музыка до 4 стабильна») -->
-                <label class="field field-inline cfg-slide" for="cfgLyrics" data-tip="The lyrics' own guidance in the music stage: how hard the words are followed, apart from the style's pull, which Guidance keeps. Empty: the same as Guidance, as before. Viktor's measure: the lyrics below 2.6, while the music holds up to 4. A scale of its own adds a third branch, the prompt without its lyrics: a little more memory, about the same time">
-                  <span class="label">Lyrics guidance</span>
-                  <input type="range" class="cfg-range" id="cfgLyricsRange" min="0" max="6" step="0.1" aria-label="Lyrics guidance" />
-                  <input type="number" id="cfgLyrics" step="0.1" placeholder="as Guidance" value="2.2" /><span class="cfg-light" id="cfgLyricsLight" tabindex="-1" role="img"></span>
-                </label>
-              </div>
-              <!-- HERESY 1402 (Viktor 12.10.2026: «Перенеси кнопку Reset sampling на новую строку с выключкой вправо. Она вылазит за границу даже при 100% скейле»): a row of its own -->
-              <div class="field-row reset-row">
-                <div class="field grow reset-cell">
-                  <button type="button" class="btn ghost small reset-btn" id="resetSampling">Reset sampling</button>
-                </div>
-              </div>
-              <!-- HERESY 1169 (Viktor 07.10.2026: «блок Sound and uotput, оставшиеся в нём регуляторы/селекторы перенести нижним
-                   разделом в блок Sampling (переименовать в Sampling and Denoising)… Зачем носить монеты в разных карманах»): the
-                   sound half's denoising and the output under the sampling, one drawer; Sound variations went to Generate's row -->
-              <div class="out-sub">
-                <h4><span class="dot dim"></span> Sound and Output</h4>
+                <div class="field smp-vae"><span class="label">Decoder (VAE) <span class="info" tabindex="-1" role="img" aria-label="About the VAE" data-tip-ref="tip-vae"></span></span>
+                  <div class="smp-seg" id="vaeSeg" role="radiogroup" aria-label="Decoder (VAE)"></div></div>
                 <div class="out-grid">
                   <!-- HERESY 1498 (Viktor 16.10.2026: «Замени поле ввода шагов семплинга в Выводе на ползунок с 8-160 границами. Шаг 8. Дефолт 32»):
                        nine stops, 8 apart to 32, then 16, then 32; the number field stays as the value's holder for the rest of the page -->
@@ -1507,7 +1663,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
                     </select></label>
                   <!-- HERESY 1498 (Viktor 16.10.2026: «что если сделать опцию для генерации семплов сразу по паре или тройке семпплеров? Например выбрал
                        2 вариации + 3 семплера с их шагом. В итоге получил 6 семплов»): each take of the run rendered again by the solvers ticked here -->
-                  <div class="field also-field"><span class="label" data-head="the same music, the same sound seed">Also render with</span>
+                  <div class="field smp-x also-field"><span class="label" data-head="the same music, the same sound seed">Also render with</span>
                     <div class="also-list" id="alsoSolvers"></div></div>
                   <label class="field"><span class="label" data-head="seconds">Max length</span>
                     <input type="number" id="maxLength" step="10" /></label>
@@ -1526,13 +1682,13 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
                   <!-- HERESY 2007 (Viktor 01.11.2026: «убираем это говно из кода Студии»): no Peak clip; the engine cuts no peaks -->
                   <!-- HERESY 1768 (Viktor 24.10.2026: «Делай это опцией Sampling блоке Творца… А этот в тултипе подсказки пометь как экспериментальный и
                        отличающийся выхлопом»): the decode ladder, the Creator's own; after Peak clip, so the rows above stay as they were -->
-                  <label class="field"><span class="label" data-head="sound half">Sound decode</span>
+                  <label class="field smp-x"><span class="label" data-head="sound half">Sound decode</span>
                     <select id="narDecode" data-tip="Experimental: what comes out differs from the standard decode. How the sound half turns the music codes into sound. Whole song, the standard (and the only way everywhere else in the Studio): one solve over the whole song, stable and predictable. Ladder: the song in even pieces of about 20 s, each solved hearing 2 s of the music past both its edges, the neighbours crossfaded over the 2 s round each joint (the best of the probes by Viktor's ear, 24.10.2026). On the same codes and seeds it comes out close to the whole-song decode, not the same, and further from it on a fine-tuned checkpoint; for now it takes the same time. A song under 20 s is one piece. Only the Musician's runs and their «Also render with» go this way; a section or a window sung anew, a new sound, a trim, an end or a fade-in in the player decode the standard way.">
                       <option value="standard" selected>Whole song · standard</option>
                       <option value="ladder">Ladder · experimental</option>
                     </select></label>
                   <!-- HERESY 2509 (Viktor 12.11.2026: «И кусковая генерация песен по рецепту из репо Тимона, я бы её сделал опцией для реально длинных песен, и то, экспериментальной, а не дефолтной как сейчас»): whole by default, held to one window of the sound half; 2352's pieces a choice -->
-                  <label class="field"><span class="label" data-head="past one window">Long songs</span>
+                  <label class="field smp-x"><span class="label" data-head="past one window">Long songs</span>
                     <select id="narLong" data-tip="Whole, the default: the sound half hears a song through one window of 24,576 rows (the style, the lyrics and the score first, then two rows for every frame of music), so the song is held to what that window holds and is never joined. With the whole context that is about 6 to 7¾ minutes, by the length of the lyrics and the score; fewer Context rows in the Engine's settings (a card with less memory) make it shorter, and Max length is the other cap. Pieces, experimental, for really long songs: the music goes on past the window, and the sound half solves it in two or more windows that hear 6 s past each joint and crossfade over 4 s there; a joint can still be heard, about 1 dB quieter for a few seconds (measured 07.11.2026). The Ladder above solves in pieces of its own. A take already longer than one window goes on in pieces when sung anew from a moment, as it was made.">
                       <option value="whole" selected>Whole · up to one window</option>
                       <option value="pieces">Pieces · experimental</option>
@@ -1540,7 +1696,19 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
                 </div>
                 <div class="field-row">
                   <p class="row-hint grow" id="outHint"></p>
-                  <button type="button" class="btn ghost small reset-btn" id="resetOutput">Reset output</button>
+                  <button type="button" class="btn ghost small reset-btn is-hidden" id="resetOutput">Reset output</button>
+                </div>
+              </section>
+              <div class="smp-expert">
+                <button type="button" role="switch" class="smp-switch" id="expertSwitch" aria-checked="false" aria-labelledby="expertName"></button>
+                <b id="expertName">Expert</b>
+                <span class="row-hint" id="expertSay">the wide ranges and every knob: Top-k, the repetition penalty and its window, the tokens under their locks, Also render with, the sound decode, long songs</span>
+                <button type="button" class="btn ghost small" id="presetReset" data-tip="Back to the preset: every number it sets as it sets it">Back to the preset</button>
+              </div>
+              <!-- HERESY 1402 (Viktor 12.10.2026: «Перенеси кнопку Reset sampling на новую строку с выключкой вправо. Она вылазит за границу даже при 100% скейле»): a row of its own -->
+              <div class="field-row reset-row is-hidden">
+                <div class="field grow reset-cell">
+                  <button type="button" class="btn ghost small reset-btn" id="resetSampling">Reset sampling</button>
                 </div>
               </div>
             </div>
@@ -1548,38 +1716,8 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 
         </section>
       </div>
-
-      <!-- how many takes and the two actions (one size) together on the right; a note under them only when it matters -->
-      <div class="submit-bar">
-        <div class="submit-actions">
-          <!-- HERESY 1169 (Viktor 07.10.2026: «Takes с полем ввода. Нет дефолта и нет сторожа. Я ввёл 100 и прокатило»; «вынести sound
-               variations… бок о бок к Takes… ползунками целочисленными»; names his: «Переименовываем Takes в Probes (Пробы)», «пусть будет
-               Variations (Вариации)»): what Generate makes, said as it is: Probes (other music, a
-               music seed each; the engine writes max-batch of them at a time) times Variations (each probe's sound again, a sound seed
-               each, all at once: what fills the card), and how many takes that is -->
-          <label class="versions count-slider">
-            <span>Probes <span class="info" tabindex="-1" role="img" aria-label="About probes" data-tip-ref="tip-versions"></span></span>
-            <input type="range" id="versions" min="1" max="10" step="1" value="1" /><output class="cs-val" id="versionsOut" for="versions">1</output></label>
-          <label class="count-slider">
-            <span>Variations <span class="info" tabindex="-1" role="img" aria-label="About variations" data-tip-ref="tip-variations"></span></span>
-            <input type="range" id="variations" min="1" max="9" step="1" value="1" /><output class="cs-val" id="variationsOut" for="variations">1</output></label>
-          <span class="cs-total" aria-live="polite">= <span id="takesTotal">1 take</span></span>
-          <!-- HERESY 2543 (the UIX audit of 13.11.2026, №31): the score an icon beside the room's one action in words; that one says what it does in its tip, its ▸ drawn -->
-          <!-- HERESY 2691: several scores before any sound, on seeds of their own, side by side in the take column (heresy-scores.js) -->
-          <button type="button" class="btn ghost icon-btn mu-ico plan-ico" id="scoresBtn" data-ui="layers" aria-label="Several scores"
-            data-tip="Several scores before any sound: 2 to 4 plans of this form at once (as many as Probes, 3 when it is 1), each on a music seed of its own, side by side in the take column with their bars, sections and instrumental breaks; the longest that sings every section is offered, and one goes into the form with its seed"></button>
-          <button type="button" class="btn ghost icon-btn mu-ico plan-ico" id="planBtn" data-ui="music-4" aria-label="Create ABC Score"
-            data-tip="Write only the score (seconds, no audio). Check its sections, then Generate renders exactly that score."></button>
-          <button type="submit" class="btn primary" id="generateBtn" data-tip="Make the song from this form; what it makes lands in Takes">
-            <span class="btn-glyph" data-ui="play" aria-hidden="true"></span> Generate song
-          </button>
-        </div>
-        <p class="submit-note" id="submitNote"></p>
-      </div>
-    </form>
-  </section>
-
-  <!-- take / run --------------------------------------------------------- -->
+    </div>
+    <p class="cv-empty" id="cvPassEmpty" hidden>No take chosen yet: pick one in Takes, or make one with Generate song.</p>
   <section class="col take-col" id="view-take">
     <div class="col-head">
       <h2 id="takeTitle">Smithery Is Idle</h2>
@@ -1731,6 +1869,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       </details>
 
     </div>
+  </section>
   </section>
 
   <!-- HERESY 1014: the Write tab — the writing room with the song in the form beside it -->
@@ -2012,7 +2151,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       <summary><span class="chev" aria-hidden="true"></span><span class="sum-head"><span class="sum-name">Import a Track</span><span class="sum-say">WAV, FLAC, MP3… from anywhere: it becomes a take in the library (48 kHz 24-bit), marked imported, ready for stems, remaster and the rest.</span></span></summary>
       <div class="drawer-body imp-body">
         <div class="rm-grid">
-          <label class="field" data-tip="The sound to bring in: WAV, FLAC, OGG, MP3 or a phone's voice note (M4A, AAC, 3GP, AMR), up to 200 MB; it becomes a take of its own (48 kHz 24-bit), marked imported"><span class="label">File</span><input type="file" id="impFile" accept=".wav,.flac,.ogg,.opus,.mp3,.m4a,.aac,.3gp,.amr" /></label>
+          <label class="field" data-tip="The sound to bring in: WAV, FLAC, OGG, MP3 or a phone's voice note (M4A, AAC, 3GP, AMR), up to 200 MB; it becomes a take of its own (48 kHz 24-bit), marked imported. A MIDI file becomes a take too: its parts played by the General MIDI bank, each a lane of its own in the DAW"><span class="label">File</span><input type="file" id="impFile" accept=".wav,.flac,.ogg,.opus,.mp3,.m4a,.aac,.3gp,.amr,.mid,.midi" /></label>
           <label class="field" data-tip="The take's name in the Library; left blank, the file's name"><span class="label">Title <em>blank: the file's name</em></span><input type="text" id="impTitle" autocomplete="off" /></label>
         </div>
         <label class="field" data-tip="Its words, if you have them, with section tags: the lyrics check matches what Whisper hears against them"><span class="label">Lyrics <em>optional: the lyrics check matches against them</em></span>
@@ -2042,6 +2181,20 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             <span class="row-hint mono" id="derivedState"></span>
             <!-- HERESY 1169: where the stems are made, the way out with them -->
             <button type="button" class="btn ghost small dv-daw" data-daw-open="stems" data-tip="The take with every stem split here, into your DAW: a REAPER project or a DAWproject">Export to DAW</button>
+            <!-- HERESY 3085 (Viktor 28.11.2026: «Сепаратор наш не всегда хорошо стемит… чтобы в ноде Огранщика стеммера юзер смог выбрать подходящий для него
+                 движок»): the engine of each stage where there is a choice; the first of each is the split as it always was. Shown once the lab says which
+                 are here (heresy-derived.js); an engine not here is offered with where to fetch it -->
+            <div class="dv-engines" id="stEngines" hidden>
+              <label class="field" data-tip="What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model&#39;s, so neither is the mix less the other; two passes, about twice the time"><span class="label">Voice and instrumental</span>
+                <select id="stEngVoice" data-hc-pick="1" data-eng="voice"><option value="ep317" translate="no">BS-Roformer ep317 (viperx)</option><option value="leapxe" translate="no">BS-Roformer-Leap Xe (pcunwa)</option></select></label>
+              <label class="field" data-tip="What splits the instrumental into drums, bass, guitar, piano and the rest, in six and eight stems"><span class="label">Instruments <em>six, eight</em></span>
+                <select id="stEngBand" data-hc-pick="1" data-eng="band"><option value="sw" translate="no">BS-Roformer-SW (jarredou)</option><option value="6s" translate="no">HTDemucs 6s (Meta)</option></select></label>
+              <label class="field" data-tip="What splits the voice into its lead and its backing, in eight stems"><span class="label">Lead and backing <em>eight</em></span>
+                <select id="stEngLead" data-hc-pick="1" data-eng="lead"><option value="becruily" translate="no">Karaoke Mel-Roformer (becruily)</option><option value="aufr33" translate="no">Karaoke Mel-Band Roformer (aufr33, viperx)</option></select></label>
+              <label class="field" data-tip="The drums split once more into the kit by MDX23C DrumSep (aufr33, jarredou): kick, snare, toms, hi-hat, ride and crash beside the whole drums, which the Remaster and the DAW still mix; in four, six and eight stems"><span class="label">Drum kit <em>four, six, eight</em></span>
+                <select id="stEngDrums" data-hc-pick="1" data-eng="drums"><option value="none">Off: the drums whole</option><option value="kit" translate="no">MDX23C DrumSep (aufr33, jarredou)</option></select></label>
+              <p class="row-hint dv-eng-say" id="stEngSay" hidden></p>
+            </div>
           </div>
         </div>
       </details>
@@ -2996,6 +3149,8 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
     </div>
     <button type="button" class="status-pill" id="statusPill" data-s="idle" data-tip="Nothing is being made or played"><span class="status-dot" aria-hidden="true"></span><span id="statusText" aria-live="polite">Idle</span></button>
     <!-- HERESY 2522 (the UIX audit 13.11.2026, №2): the server log folded lives here, not over a room; its lamp, its training percent -->
+    <!-- HERESY 3166: the outputs' watchdog's mark, only while a line is crossed; a click opens Engine → Disk space -->
+    <button type="button" class="store-mark" id="storeMark" hidden aria-label="Disk space" data-ui="hard-drive"></button>
     <button type="button" class="pb-log" id="pbLog" aria-expanded="false" aria-label="Server log" data-tip="The server log, in every room: click to unfold or fold"><span class="lamp" id="pbLogLamp"></span><span data-ui="scroll-text"></span><span class="pb-log-pct mono" id="pbLogPct" hidden></span></button>
   </div>
   </div>
@@ -3063,8 +3218,29 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
     <li>The song renders from that score with only the section tags as lyrics, and <i translate="no">Instrumental,</i> added to your style.</li>
     <li>Full mode when the score has chords, Melody mode when it has none (a melody transcription).</li>
   </ul>
-  With a score already under <i>Supply your own score</i> (planned, pasted or transcribed from a recording), that score is converted instead.
+  With a score already under <i>Setup → Score</i> (planned, pasted or transcribed from a recording), that score is converted instead.
   Your style and lyrics fields stay as you wrote them.
+</template>
+<!-- HERESY 3030: All modes, one score sung three ways -->
+<template id="tip-allmodes">
+  <b>All modes</b>: one score, three takes of it.
+  <ul>
+    <li>The score is planned once in Full plan (or the one under <i>Setup → Score</i> is taken as it is).</li>
+    <li><b>Full</b>: the song with its voice, sung first.</li>
+    <li><b>Melody</b>: the same score with the voice part played by an instrument, as Instrumental makes it.</li>
+    <li><b>Minus</b>: the same score with the voice part as rests: the accompaniment alone, to sing over.</li>
+  </ul>
+  Melody and Minus follow the song on its seeds and stand under it in its family tree, which names each. Each probe is a family of its own: 3 probes make three songs, each with its own Melody and Minus. Full plan only.
+</template>
+<!-- HERESY 3041: the floor at the plan's end, what it does and what 3017 measured -->
+<template id="tip-planend">
+  <p><b>Floor at the plan's end</b>, off unless you tick it: the music may not end until 10 s before the end of the score it follows (of several probes sung in one pass, the shortest score's; the Studio's own floor is 0:30). Only where the score writes its tempo (its Q: line): Full or Melody, not Direct, not Free tempo.</p>
+  <p>Measured on 26.11.2026 (HERESY 3017): where it held a take, the take was the usual one up to its own end, then a quiet bed until the floor; no Outro was gained.</p>
+</template>
+<!-- HERESY 3108: a broken planned score planned again, what it does and what the take keeps of it -->
+<template id="tip-planretry">
+  <p><b>Plan a broken score again</b>, on unless you untick it: a score the model plans that the score guard refuses (no key, no meter, colons in its runs, a chord that swallowed its notes) is planned again, up to 2 times, each time on a score seed derived from the song's own (seed + 1, seed + 2), so the same request plans the same way again. Only when the model writes the score: Full or Melody with no score of yours, and the plans made first for a key, an instrumental, All modes and Only the opening.</p>
+  <p>The take says which seed's plan it sang and why each plan before it was broken (its card and its Score Planner). When every plan is broken, the run stops as before, in the Babel window. Off: a broken score stops the run at once, as before.</p>
 </template>
 <!-- HERESY 2264: the planning modes' words, once under each name, behind the (i) beside Planning mode -->
 <template id="tip-modes">
@@ -3072,6 +3248,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
     <dt>Full plan</dt><dd>Melody and chords written first, then rendered. Best for new songs.</dd>
     <dt>Melody only</dt><dd>Melody plan, free accompaniment. Recommended for covers.</dd>
     <dt>Direct</dt><dd>Straight from lyrics and style, no editable score.</dd>
+    <dt>All modes</dt><dd>The box beside Instrumental: one score sung as Full, Melody and Minus, each probe a family of its own in the family tree.</dd>   <!-- HERESY 3042 -->
   </dl>
 </template>
 <template id="tip-loras">
@@ -3135,17 +3312,18 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
     <dt>Refined</dt><dd><code>anime-song/SheetSage2-Refined</code><br />the same ear, a retrained writer: odd meters, slash and tension chords, keys with modes</dd>
   </dl>
   <p>Both run inside the server from one converted file, in its queue like a song. The score loads
-    into "Supply your own score" and the song model follows it. WAV and MP3 go up as they are;
+    into "Setup → Score" and the song model follows it. WAV and MP3 go up as they are;
     other formats are converted in the browser first.</p>
 </template>
 <template id="tip-seeds">
-  <span class="tip-kind">Two seeds</span>
+  <!-- HERESY 3169: three seeds, the score's its own -->
+  <span class="tip-kind">Three seeds</span>
   <dl>
-    <dt>Music</dt><dd>the token draw: the score, the melody and the length come from this one</dd>
+    <dt>Score</dt><dd>the score's draw: its key, meter, chords, sections and melody come from this one</dd>
+    <dt>Music</dt><dd>the music's draw on that score: the voice, its delivery and the length come from this one</dd>
     <dt>Sound</dt><dd>the acoustic noise: the same music played through a different grain</dd>
   </dl>
-  <p>Blank rolls a random one. Every take keeps both, so it can be replayed exactly, or given a
-    new sound in seconds without writing the music again.</p>
+  <p>Blank rolls a random one. Every take keeps all three, so it can be replayed exactly; keep the score's seed and draw the music again, keep the music's and ask for a new score, or give a take a new sound in seconds without writing the music again.</p>
 </template>
 <template id="tip-output">
   <span class="tip-kind">Output</span>
@@ -3167,6 +3345,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
   <p>How many probes Generate makes from this prompt: each one is the music written anew, with its own music seed (seed, seed&nbsp;+&nbsp;1&hellip;).
     The server writes up to <strong data-fill="max-batch">1</strong> side by side in one pass; more wait as further passes, so
     a larger number only takes longer.</p>
+  <p>With All modes each probe is a family of its own: its Full, with its Melody and Minus under it in the family tree.</p>   <!-- HERESY 3042 -->
 </template>
 <template id="tip-variations">
   <span class="tip-kind">Variations</span>
@@ -3187,6 +3366,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-updates.js"></script>
 <script src="heresy-places.js"></script>
 <script src="heresy-backups.js"></script>   <!-- HERESY 2083: Engine → Folders and Security → Backups of your data -->
+<script src="heresy-storage.js"></script>   <!-- HERESY 3166 · 3167: Engine → Disk space (the outputs' watchdog, the folder's sunburst) -->
 <script src="heresy-weights.js"></script>
 <script src="heresy-gpulive.js"></script>
 <script src="heresy-settings.js"></script>
@@ -3208,6 +3388,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script>RuachI18n.start();</script>
 <script src="examples.js"></script>
 <script src="instrumental.js"></script>
+<script src="heresy-invariants.js"></script>   <!-- HERESY 3031: the edit guard (EXACT / PITCH / FREE) -->
 <script src="help.js"></script>
 <script src="loras.js"></script>
 <script src="vaes.js"></script>
@@ -3262,6 +3443,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-mixdsp.js"></script>   <!-- HERESY 1531: the mixer's compressor and meters (worklet or script processor) -->
 <script src="heresy-mixer.js"></script>   <!-- HERESY 1471: the Refiner's DAW -->
 <script src="heresy-console.js"></script>   <!-- HERESY 1531: the DAW's console and devices -->
+<script src="heresy-notelane.js"></script>   <!-- DAW Ф3 · 08: the note lane's editor (dark until «DAW: next features») -->
 <script src="heresy-artist.js"></script>
 <script src="heresy-canvas.js"></script>   <!-- HERESY 1346: the Artist's canvas -->
 <script src="heresy-zoom.js"></script>

@@ -31,6 +31,7 @@
   var TOP_GAP = 5;                    // px left clear between the curve's highest reach and the wave above it
   var SIDE_GAP = 12;                  // px left clear of the take's group and of the times and switches (2354)
   var REACH = 100;                    // HERESY 2357: px further into each side group than that, under its things, the fade at the new ends
+  var WIDE = 600;                     // HERESY 3082: px, the curve's width in the player and in the compare window's head alike
   var STEP = 3;                       // px between the curve's points
   // the level at the foot and at full height, after the tilt (measured on the takes of 01.11 as this file computes them: the highest point of a
   // frame at 0.76–0.81 of the height in the median, 0.87–0.91 at the 95th percentile, never clipped; the 6–20 kHz third at 0.26–0.43)
@@ -151,9 +152,12 @@
     };
     var H = window.HeresySpectrum;
     if (s.name && H && typeof H.labData === "function") {
-      H.labData({ name: s.name, url: s.url }).then(function (d) {
+      H.labData({ name: s.name, url: s.url }, null, true).then(function (d) {   // HERESY 3193: as the live spectrum, let go with its take
         got({ sr: d.sr || 48000, hop: d.spec.hop, frames: d.spec.frames, bins: d.spec.bins, db: d.spec.db, q: null }, "lab");
-      }, function (e) { if (token === D.token) here("no lab spectrum (" + (e && e.message || e) + ")"); });
+      }, function (e) {
+        if (e && e.name === "AbortError") { if (token === D.token) { D.key = ""; D.why = "let go"; } return; }   // HERESY 3193: the player left it; asked anew if heard
+        if (token === D.token) here("no lab spectrum (" + (e && e.message || e) + ")");
+      });
     } else here("no lab name");
   }
   // the take's magnitudes over the last WIN seconds before t, each frame weighted by how much of the window it covers (a frame spans half a hop
@@ -211,8 +215,11 @@
       else if (e.l >= cr.right - 1) R = Math.min(R, e.l);
     });
     var ox = br.left + bar.clientLeft, oy = br.top + bar.clientTop;
-    // HERESY 2357: REACH further into each side group than 2354's clearance, never past the bar's own box
-    var x0 = Math.max(0, Math.round(L + SIDE_GAP - REACH - ox)), x1 = Math.min(bar.clientWidth, Math.round(R - SIDE_GAP + REACH - ox)), y0 = Math.round(wr.bottom - oy), y1 = bar.clientHeight;
+    // HERESY 3082 (Viktor 27.11.2026: «Сделай фиксированную тут и там на 600 пикселов»): WIDE px centred on the transport, whatever the side groups
+    // leave (it lies under them, takes no pointer), never past the bar's own box; 2357's REACH and 2354's clearance are the room's old bounds
+    var mid = (cr.left + cr.right) / 2 - ox;
+    var x0 = Math.max(0, Math.round(mid - WIDE / 2)), x1 = Math.min(bar.clientWidth, Math.round(mid + WIDE / 2)), y0 = Math.round(wr.bottom - oy), y1 = bar.clientHeight;
+    void L; void R;
     if (x1 - x0 < cr.width || y1 - y0 < 20) return null;
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }

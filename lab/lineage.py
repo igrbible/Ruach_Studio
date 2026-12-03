@@ -25,6 +25,14 @@ WHAT = {"trim": "trimmed to the text", "crop": "cropped", "cut": "a section remo
 
 
 EDITED = {"crop": "cropped", "remove": "a section removed", "cut": "a section removed", "arrange": "arranged", "speed": "its speed changed"}
+# HERESY 3042 (PLAN «ALL MODES», its «Дальше»: «слова в родословной, по семье на версию»): All modes' two instrumentals said for what they are. The
+# page writes each as an instrumental (request.json «instrumental»: true) titled «… · melody» or «… · minus» and names its Full's take its parent
+# (app.js, allModesRest and allModesFollow); the engine keeps the three in the take's request.json. Their Full says it too, where it has no word of
+# its own. Each probe's Full is the root of its own family (one plan, its Full, its two): a run again of the same song makes new Fulls with their own
+# two, never under an older Full, since nothing of a new run names an older take its parent.
+ALLMODES = {"melody": "All modes: its Melody, the voice part played by an instrument",
+            "minus": "All modes: its Minus, the accompaniment alone (the voice part as rests)"}
+ALLMODES_FULL = "All modes: Full, the song with its voice (its Melody and Minus under it)"
 
 
 def _sig(out):
@@ -72,8 +80,17 @@ def _index(kit):
             if p and p != e.name:
                 parent[e.name] = p
                 kids.setdefault(p, []).append(e.name)
+            own = str(r.get("title") or "")                  # HERESY 3042: the title the page gave it (a rename moves meta's, never this)
+            am = next((k for k in ALLMODES if own.endswith(" \u00b7 " + k)), "") if r.get("parent") and r.get("instrumental") is True else ""
             info[e.name] = {"title": str(m.get("title") or r.get("title") or e.name), "created": m.get("created") or 0,
-                            "what": str(r.get("what") or ""), "import": m.get("model") == "import"}
+                            "what": str(r.get("what") or ""), "import": m.get("model") == "import", "allmodes": am,
+                            "instrumental": r.get("instrumental") is True}
+        # HERESY 3042 (the review): their Full sings its voice. The page's renders of a Melody or a Minus (New sound, Trim to the text, End at, Fade
+        # in, a VAE version: replayTake) copy its request, instrumental and title with it, and name the Melody or the Minus their parent: an
+        # instrumental parent makes no All modes child (a parent gone says nothing, and the take keeps its word)
+        for n, i in info.items():
+            if i["allmodes"] and info.get(parent.get(n, ""), {}).get("instrumental"):
+                i["allmodes"] = ""
         for k in kids.values():
             k.sort(key=lambda n: (info.get(n, {}).get("created") or 0, n))
         _IDX.update(sig=sig, parent=parent, kids=kids, info=info)
@@ -84,6 +101,8 @@ def _what(name, parent, i):
     """What a take is of its parent: its own word, else the word its name ends with (…-trim), else nothing."""
     if i.get("what"):
         return i["what"]
+    if i.get("allmodes"):                                # HERESY 3042: All modes' Melody or Minus
+        return ALLMODES[i["allmodes"]]
     tail = name.rsplit("-", 1)[-1].lower() if "-" in name else ""
     if tail in WHAT:
         return WHAT[tail]
@@ -150,6 +169,8 @@ def tree(kit, name, regen=None):
         i = i or {"title": n, "created": 0, "what": "", "import": False}
         kid = [k for k in kids.get(n, []) if k != n]
         what = "made again with a new seed" if n in again else _what(n, parent.get(n, ""), i)
+        if not what and any(info.get(k, {}).get("allmodes") for k in kid):   # HERESY 3042: a Full whose two stand under it
+            what = ALLMODES_FULL
         return {"name": n, "title": i["title"], "created": i["created"], "here": here, "what": what,
                 "derived": _derived(kit, n, info) if here else [],
                 "children": [node(k, depth + 1) for k in kid] if depth < 40 and count[0] < 400 else []}

@@ -15,6 +15,7 @@
      lyricTags(abc)         -> "[Intro]\n\n[Verse]\n"   the only lyrics an instrumental takes
      style(text)            -> "Instrumental, ..."   (HERESY 2845: nothing appended, no «no vocals…» words)
      mode(abc)              -> "full" when the score carries chords, else "melody"
+     rests(text)            -> the score with its Vocal notes made rests of their length (HERESY 3030: All modes' minus)
      planningLyrics         -> section skeleton used when the form has no lyrics */
 (function (root) {
   "use strict";
@@ -492,8 +493,25 @@
 
   function mode(abc) { return parse(abc).voices.Vocal.chords.length ? "full" : "melody"; }
 
+  // HERESY 3030 (PLAN «Музыкант»: «"ALL MODES": один запрос через full, melody и off… Один план, три дубля одного захода»): the minus of a score,
+  // as the probe of 20.11.2026 made it (day-2026-11-20/aside): in the Vocal lines alone every note becomes a rest of its own length (a tie
+  // dropped), the chords ("…"), the key changes ([K:]) and the rests left as they are; convert() of the result then keeps the instrument's own
+  // notes and checks bars, tempo and harmony unchanged, and nothing of the voice is left to sound
+  var REST_TOKEN = /"([^"\n]*)"|\[K:([^\]\n]+)\]|(\^\^|__|\^|_|=)?([A-Ga-gz])([,']*)([0-9]*\/?[0-9]*)(-?)/g;
+  function rests(text) {
+    var voice = null;
+    return String(text || "").split(/\r\n|\n|\r/).map(function (line) {
+      var v = line.match(/^V:\s*(\S+)/);
+      if (v) { voice = v[1]; return line; }
+      if (voice !== "Vocal" || /^[A-Za-z]:/.test(line) || line.indexOf("%") === 0) return line;
+      return line.replace(REST_TOKEN, function (m, chord, key, acc, letter, oct, len) {
+        return chord !== undefined || key !== undefined || letter === "z" ? m : "z" + (len || "");
+      });
+    }).join("\n");
+  }
+
   root.YueInstrumental = {
-    parse: parse, convert: convert, compileEvents: compileEvents, lyricTags: lyricTags, style: style, mode: mode,
+    parse: parse, convert: convert, compileEvents: compileEvents, lyricTags: lyricTags, style: style, mode: mode, rests: rests,
     planningLyrics: "[Intro]\n\n[Verse]\n\n[Chorus]\n\n[Outro]\n", AbcError: AbcError
   };
 })(typeof window !== "undefined" ? window : globalThis);

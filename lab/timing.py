@@ -186,3 +186,84 @@ def srt(rows):
         end = r["end"] if r["end"] > r["start"] else r["start"] + 2
         out.append(f"{k}\n{clock_srt(r['start'])} --> {clock_srt(end)}\n{r['text']}\n")
     return "\n".join(out)
+
+
+# ---- DAW Ф1 · 01's tail (the DAW vision of 28.11.2026: «Слова (строки и слоги по таймингу Whisper)… страница говорит, где тайминг угадан»; the
+# gap map's critic of 02.12.2026: «snap guessed lines to section bounds and rests»): where Whisper's VAD is deaf on singing, a run of lines it did
+# not hear is placed by the take's sections and the voice's rests instead of an even share between its heard neighbours. Asked by the DAW alone
+# (POST /timing/sections); the karaoke's timing, its LRC and SRT are align()'s as before.
+REST = 0.25                                          # seconds of quiet the voice takes a breath in, at least
+VOICED_MIN = 0.15                                    # a voiced stretch shorter than this is a click or a breath, not a phrase
+
+
+def voiced(path, hop=0.02):
+    """[[on, off]] where the voice sounds in a vocal stem: its level every hop seconds over max(−45 dBFS, its loud end − 35 dB), gaps under REST
+    closed, stretches under VOICED_MIN dropped."""
+    import numpy as np
+    import soundfile as sf
+    x, sr = sf.read(str(path), dtype="float32", always_2d=True)
+    x = x.mean(axis=1)
+    h = max(1, int(sr * hop))
+    n = len(x) // h
+    if n == 0:
+        return []
+    rms = np.sqrt(np.mean(x[:n * h].reshape(n, h) ** 2, axis=1) + 1e-12)
+    db = 20 * np.log10(rms)
+    on = db > max(-45.0, float(np.percentile(db, 95)) - 35.0)
+    out, start = [], None
+    for i, v in enumerate(on):
+        if v and start is None:
+            start = i
+        elif not v and start is not None:
+            out.append([start * hop, i * hop])
+            start = None
+    if start is not None:
+        out.append([start * hop, n * hop])
+    merged = []
+    for a, b in out:
+        if merged and a - merged[-1][1] < REST:
+            merged[-1][1] = b
+        else:
+            merged.append([a, b])
+    return [[round(a, 3), round(b, 3)] for a, b in merged if b - a >= VOICED_MIN]
+
+
+def by_sections(rows, sections, stretches, duration):
+    """The timing rows with each run of guessed lines placed inside the sections that span its hole (a section counts when a second of it lies
+    in the hole), each line starting where the voice comes back after a rest (the onset of a voiced stretch nearest its share of the span by its
+    words, never before the line before it), ending where the next starts or the voice last falls quiet in the span; such a line keeps its
+    "guessed" and says "placed": "sections". A heard line is never moved; a hole with no rest of the voice in it keeps its even share."""
+    import copy
+    out = copy.deepcopy(rows)
+    secs = sorted([float(s[0]), float(s[1])] for s in sections or [] if len(s) >= 2 and float(s[1]) > float(s[0]))
+    i = 0
+    while i < len(out):
+        if not out[i].get("guessed"):
+            i += 1
+            continue
+        j = i
+        while j < len(out) and out[j].get("guessed"):
+            j += 1
+        a = out[i - 1]["end"] if i > 0 and out[i - 1].get("end") is not None else 0.0
+        b = out[j]["start"] if j < len(out) and out[j].get("start") is not None else duration
+        span = [s for s in secs if min(s[1], b) - max(s[0], a) >= 1.0]
+        lo, hi = (max(a, span[0][0]), min(b, span[-1][1])) if span else (a, b)
+        ons = [st[0] for st in stretches if lo - 0.05 <= st[0] < hi - 0.3]
+        if hi - lo < 0.5 or not ons:
+            i = j
+            continue
+        words = [max(1, len(r.get("tt") or []) or len(str(r.get("text", "")).split())) for r in out[i:j]]
+        total, cum, prev, starts = sum(words), 0, lo - 1.0, []
+        for w in words:
+            want = lo + (hi - lo) * cum / total
+            cand = [t for t in ons if t >= prev + 0.3]
+            t = min(cand, key=lambda t: abs(t - want)) if cand else max(prev + 0.3, want)
+            starts.append(round(min(t, hi - 0.1), 2))
+            prev = starts[-1]
+            cum += w
+        quiet = max([st[1] for st in stretches if lo < st[1] <= hi + 0.05] or [hi])
+        for k, r in enumerate(out[i:j]):
+            end = starts[k + 1] if k + 1 < len(starts) else min(hi, max(quiet, starts[k] + 0.25))
+            r.update(start=starts[k], end=round(max(end, starts[k] + 0.1), 2), placed="sections")
+        i = j
+    return out

@@ -57,30 +57,16 @@
       "and section comments (% verse). In Full or Melody mode the song follows it in time and pitch.\n" +
       "Create ABC Score writes one here to check or edit; a transcription or an older take can fill it too. " +
       "For a cover, use Melody only with a score that has no chord symbols.",
-    versions: "Renders this prompt several times, each extra version with a fresh seed. " +
-      "Picking the best of several is the most reliable way to a better song: the model card's own benchmark compared best-of-2 and best-of-8 picks.",
     // HERESY 1167: Viktor's own measure (05.10.2026, Direct mode, FOSFORIDA), the field kept within 1–4
-    cfg: "Classifier-free guidance, for the music stage only (the score planner never uses it). " +
-      "Default 1.6 in every mode: Viktor's stable set (01.10.2026). The release had 1.0 in Full and Melody mode and 1.01 in Direct.\n" +
-      "Above 1 the music follows the style prompt more strongly; in Full and Melody mode the score is kept either way. " +
-      "Any value other than 1.0 runs two passes per step: half the speed and twice the memory for the music stage. " +
-      "1.0 switches guidance off: one pass, the release's sound.\n" +
-      "✓ 1.4–1.6: the verified stable range. 2.0: dynamic, closer to SUNO. Up to 2.4 it still holds.\n" +
-      "⚠ From 2.6 the music gets cut short and the lyrics suffer (the same illness as SUNO's): the higher the guidance, the clearer " +
-      "the instruments come in and the more the words pay for it; how soon depends on how complex the style and the lyrics are " +
-      "(Viktor's test in Direct mode, 05.10.2026). The field takes 1.0–4.0; the engine itself sets no ceiling. The memory is the " +
-      "cache: guidance keeps a second, unconditioned pass beside every version, 2.8 GB more each at the full context.",
-    shapeComposition: "Moves the score planner's temperature, top-p and top-k together. Left: familiar, safe melodies and chord changes; " +
-      "right: surprising ones. The middle is the default (0.95 · 0.95 · 50); \"lowest\" is the release (0.7 · 0.9 · 30). No effect in Direct mode or with a supplied score (nothing is planned).\n" +
-      "⚠ \"highest\" (1.15 · 0.97 · 80) can break bars.",
-    shapePerformance: "Moves the music stage's temperature, top-p and top-k together. Left: a steadier delivery that sticks to the prompt; " +
-      "right: looser and more adventurous, with more garbled words. The middle is the default (0.9 · 0.95 · 100); \"high\" is the release (1.0 · 0.95 · 100).\n" +
-      "✓ \"low\" (0.85 · 0.93 · 80) for songs where the words matter most.\n" +
-      "⚠ \"highest\" (1.1 · 0.97 · 140): measured glossolalia on a 7-minute song.",
-    shapeStyle: "Sets Guidance (CFG): 1.2 · 1.4 · 1.6 (the middle, the default) · 1.8 · 2.0. Higher follows the style prompt " +
-      "more strongly. 1.4–1.6 is the verified stable range; 2.0 is dynamic, closer to SUNO. Every position runs the music stage's " +
-      "two passes (half the speed, twice the memory).\n⚠ Past 2.0 only by hand in Guidance: up to 2.4 it holds, from 2.6 the music " +
-      "gets cut short and the lyrics suffer.",
+    cfg: "Classifier-free guidance, for the music stage only (the score planner never uses it). Its default, the same in every mode, is the " +
+      "number the field starts at, beside the Lyrics guidance: Viktor's pair (29.11.2026). A request that leaves it out (the API, a " +
+      "prompt file) is sung at the engine's 1.6, his stable set of 01.10.2026; the release had 1.0, and 1.01 in Direct.\nAbove 1 the " +
+      "music follows the style prompt more strongly; in Full and Melody mode the score is kept either way. Any value other than 1.0 runs " +
+      "two passes per step: half the speed and twice the memory for the music stage. 1.0 switches guidance off: one pass, the release's " +
+      "sound.\n✓ Viktor's range for the music: 1.0–4.0, 4.0 the brightest, 3.0 just as bright.\n⚠ The words pay for a high guidance, and " +
+      "past 2.6 they burn: give the lyrics their own Lyrics guidance, 0.4 to 1.0 below. The engine itself sets no ceiling. The memory is " +
+      "the cache: guidance keeps a second, unconditioned pass beside every version, 2.8 GB more each at the full context, and the " +
+      "lyrics' own scale a third.",
     odeSteps: ODE,
     odeSolver: "How the sound stage walks from noise to audio (HERESY 1004). Measured on one song against a 160-step " +
       "reference, error at the same cost of 64 network calls: Midpoint 32 steps 3.8e-3 (the release), Multistep 64 steps " +
@@ -102,8 +88,6 @@
     maxLength: "A ceiling on the song's length in seconds (480 by default; 0:10–16:00): the music stage stops at 25 tokens per second " +
       "of this (Sampling shows it as the music's Max length). " +
       "The length itself comes from the lyrics and the score; this only cuts a runaway song short (it is then marked truncated).",
-    variations: "Renders the same music up to 9 times with different sound seeds (seed, seed + 1, …) in one pass. " +
-      "The music is written once, so this is a cheap way to pick the best-sounding render of a song you like.",
     outFormat: "WAV 24-bit: full quality; download it as FLAC or MP3 later from the song page.\n" +
       "WAV 16-bit: CD quality, smaller. WAV 32-bit float: the raw output, not normalised, can exceed full scale.\n" +
       "MP3: small, lossy; nothing better can be made from it later.",
@@ -225,11 +209,11 @@
         "(measured on a 7-minute song: 1.1 lost 16 of 109 lines). Below 0.8 the delivery flattens and starts to loop. 0 is greedy and loops.",
       top_p: "Keeps only the most likely next music tokens, up to this share of the total chance. Default 0.95.\n" +
         "✓ 0.9–0.95.\n" +
-        "⚠ 0.97 and up, together with a high temperature, is the glossolalia recipe: the \"high\" Performance card " +
-        "(1.1 · 0.97 · 140) garbled words on the same measured song.",
+        "⚠ 0.97 and up, together with a high temperature, is the glossolalia recipe: 1.1 · 0.97 · 140 " +
+        "garbled words on the same measured song.",
       top_k: "Keeps only this many of the most likely next music tokens. Default 100.\n" +
         "✓ 50–100.\n" +
-        "⚠ Above about 150 rare tokens come through as garbled syllables; 200 is the \"highest\" Performance card.",
+        "⚠ Above about 150 rare tokens come through as garbled syllables.",
       repetition_penalty: "Makes music tokens used in the recent window less likely. Default 1.3 with the window at 100 " +
         "(Viktor's stable set; the release had 1.2 over 50).\n" +
         "✓ 1.2–1.3. The music needs about this much to stay out of loops.\n" +
@@ -261,7 +245,6 @@
   // Where the (i) goes: into the control's label text, before its grey hint.
   function place(el, text, name) {
     var host = el.closest("label.knob") ? el.closest("label.knob").querySelector("span") :
-      el.closest("label.shape-row") ? el.closest("label.shape-row").querySelector(".shape-name") :
       el.closest("label.check") ? el.closest("label.check") :
       el.closest("label.versions") ? el.closest("label.versions").querySelector("span") :
       el.closest(".field") ? el.closest(".field").querySelector(".label") : null;
@@ -287,7 +270,7 @@
 
   function labelName(el) {
     var field = el.closest(".field, label");
-    var label = field && field.querySelector(".label, span, .shape-name");
+    var label = field && field.querySelector(".label, span");
     // HERESY 1524: a control with no label text by its own name for the ear (aria-label), then its placeholder, its id only last
     return ((label && label.firstChild && label.firstChild.textContent) || "").trim() || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.id;
   }
@@ -309,7 +292,7 @@
   function hasHelp(el) {
     if (el.dataset.tip || el.dataset.tipRef) return true;
     if (el.closest("label[data-tip]")) return true;           // HERESY 1145: a tip on the control's own label (a file button's)
-    var scope = el.closest("label.knob, label.shape-row, label.check, label.versions, .field, fieldset") || el.parentNode;
+    var scope = el.closest("label.knob, label.check, .versions, .field, fieldset") || el.parentNode;
     if (scope && scope.querySelector(".info")) return true;
     if (el.nextElementSibling && el.nextElementSibling.classList.contains("info")) return true;
     var row = el.closest(".check-row");

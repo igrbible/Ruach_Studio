@@ -209,15 +209,19 @@ struct Job {
     std::atomic<bool>        started{ false };  // false while it waits in the queue
     int                      made         = 0;      // HERESY 2011 (P2): the tracks it made, beside takes (those of them in the library)
     std::string              score_warning;         // HERESY 2433: a song of it sung by a score without a key line (said, not refused)
+    std::vector<Yue2PlanTry> plan_retried;          // HERESY 3108: the first song of it planned again (or refused after its plans): each broken plan
+    int64_t                  plan_seed    = -1;     // HERESY 3108: the seed of the plan it sang, when not its own
     double                   window_held  = 0.0;    // HERESY 2509: a song of it held whole to one window of the sound half (its seconds)
     double                   floor_lowered_from = 0.0, floor_lowered_to = 0.0, floor_plan = 0.0;   // HERESY 2830: its music's floor lowered to the plan's end
     double                   floor_bound = 0.0, floor_bound_cap = 0.0;   // HERESY 2831: a song of it never let end before a cap it did not ask
     std::string              floor_bound_by;
+    std::string              kv_fit;                // HERESY 3121: what the music cache's fit check changed in its takes (the cache in 8 bits, two streams)
     std::string              library_error;         // HERESY 2132: the first track the library could not keep, and why (the job is done all the same)
     bool                     result_freed = false;  // its result_body let go, its takes in the library (under mtx_results)
     int                      tracks       = 0;      // HERESY 2674: the tracks a song's job makes (versions × variations), for the queue's limit
     int64_t                  lm_seed = -1;      // resolved seeds of a synth job
     int64_t                  seed    = -1;
+    int64_t                  abc_seed = -1;     // HERESY 3156: the seed its score is drawn on (its own, else the music's)
 
     // memory ordering contract: result_body and result_mime are written
     // before status is stored (seq_cst). the client loads status (seq_cst)
@@ -1155,6 +1159,13 @@ static std::string library_save(const Yue2Request & replay,
     if (song.plan_seconds > 0.0) {   // HERESY 2830: the length of its score at the score's own tempo, for the take's card
         yyjson_mut_obj_add_real(doc, root, "plan_seconds", std::round(song.plan_seconds * 10.0) / 10.0);
     }
+    if (!song.kv_fit.empty()) {   // HERESY 3121: the music cache's fit check changed this take: what it did, the cache and the streams it ran
+        yyjson_mut_val * kf = yyjson_mut_obj(doc);
+        yyjson_mut_obj_add_strncpy(doc, kf, "said", song.kv_fit.c_str(), song.kv_fit.size());
+        yyjson_mut_obj_add_strncpy(doc, kf, "cache", song.kv_fit_cache.c_str(), song.kv_fit_cache.size());
+        yyjson_mut_obj_add_int(doc, kf, "streams", song.kv_fit_streams);
+        yyjson_mut_obj_add_val(doc, root, "kv_fit", kf);
+    }
     yyjson_mut_obj_add_real(doc, root, "render_seconds", render_seconds);
     yyjson_mut_obj_add_int(doc, root, "song", song_index);
     yyjson_mut_obj_add_int(doc, root, "variation", variation);
@@ -1605,6 +1616,24 @@ static std::string id3_tag(const std::string & title, const std::string & lyrics
     return std::string("ID3\x04\x00\x00", 6) + id3_synchsafe(frames.size()) + frames;
 }
 
+// HERESY 3108: the plans a song's score was planned again for, each its seed and its fault, and the seed of the plan it sang (-1: not said)
+static void plan_retried_json(yyjson_mut_doc * doc, yyjson_mut_val * root, const std::vector<Yue2PlanTry> & tries, int64_t plan_seed) {
+    if (tries.empty()) {
+        return;
+    }
+    yyjson_mut_val * list = yyjson_mut_arr(doc);
+    for (const Yue2PlanTry & t : tries) {
+        yyjson_mut_val * item = yyjson_mut_obj(doc);
+        yyjson_mut_obj_add_sint(doc, item, "seed", t.seed);
+        yyjson_mut_obj_add_strncpy(doc, item, "why", t.why.c_str(), t.why.size());
+        yyjson_mut_arr_append(list, item);
+    }
+    yyjson_mut_obj_add_val(doc, root, "plan_retried", list);
+    if (plan_seed >= 0) {
+        yyjson_mut_obj_add_sint(doc, root, "plan_seed", plan_seed);
+    }
+}
+
 static std::string job_status_json(const Job & job) {
     JobStatus        status = job.status.load();
     yyjson_mut_doc * doc    = yyjson_mut_doc_new(NULL);
@@ -1615,6 +1644,7 @@ static std::string job_status_json(const Job & job) {
     if (job.lm_seed >= 0) {
         yyjson_mut_obj_add_sint(doc, root, "lm_seed", job.lm_seed);
         yyjson_mut_obj_add_sint(doc, root, "seed", job.seed);
+        yyjson_mut_obj_add_sint(doc, root, "abc_seed", job.abc_seed);   // HERESY 3156
     }
     if (status == JobStatus::DONE) {
         yyjson_mut_val * list = yyjson_mut_arr(doc);
@@ -1636,14 +1666,19 @@ static std::string job_status_json(const Job & job) {
         if (!job.score_warning.empty()) {   // HERESY 2433
             yyjson_mut_obj_add_strncpy(doc, root, "score_warning", job.score_warning.c_str(), job.score_warning.size());
         }
+        plan_retried_json(doc, root, job.plan_retried, job.plan_seed);   // HERESY 3108
         if (job.window_held > 0.0) {   // HERESY 2509
             yyjson_mut_obj_add_real(doc, root, "window_held", std::round(job.window_held * 10.0) / 10.0);
         }
         floor_said_json(doc, root, job.floor_lowered_from, job.floor_lowered_to, job.floor_plan, job.floor_bound, job.floor_bound_cap,
                         job.floor_bound_by);   // HERESY 2830, 2831
+        if (!job.kv_fit.empty()) {   // HERESY 3121
+            yyjson_mut_obj_add_strncpy(doc, root, "kv_fit", job.kv_fit.c_str(), job.kv_fit.size());
+        }
     }
     if (status == JobStatus::FAILED && !job.error.empty()) {
         yyjson_mut_obj_add_strncpy(doc, root, "error", job.error.c_str(), job.error.size());
+        plan_retried_json(doc, root, job.plan_retried, -1);   // HERESY 3108: a refusal after its plans says each of them
         if (!job.abc.empty()) {
             yyjson_mut_obj_add_strncpy(doc, root, "abc", job.abc.c_str(), job.abc.size());
         }
@@ -2405,6 +2440,11 @@ static bool validate(const std::string & json, httplib::Response & res, Yue2Requ
         res.set_content(json_string("error", "synth_batch_size must be between 1 and 9"), "application/json");
         return false;
     }
+    if (r->plan_retries < 0 || r->plan_retries > 8) {   // HERESY 3108
+        res.status = 400;
+        res.set_content(json_string("error", "plan_retries must be between 0 and 8"), "application/json");
+        return false;
+    }
     if (!yue2_sampling_valid(r->abc_sampling, "abc") || !yue2_sampling_valid(r->semantic_sampling, "semantic")) {
         res.status = 400;
         res.set_content(json_string("error", "sampling preset outside the protocol bounds"), "application/json");
@@ -2829,6 +2869,10 @@ static void run_job(std::shared_ptr<Job> job, Yue2Request request) {
         if (ok && !song.score_warning.empty() && job->score_warning.empty()) {
             job->score_warning = song.score_warning;
         }
+        if (ok && !song.plan_retried.empty() && job->plan_retried.empty()) {   // HERESY 3108
+            job->plan_retried = song.plan_retried;
+            job->plan_seed    = song.plan_seed;
+        }
         if (ok && song.window_held > 0.0 && job->window_held == 0.0) {   // HERESY 2509
             job->window_held = song.window_held;
         }
@@ -2842,11 +2886,15 @@ static void run_job(std::shared_ptr<Job> job, Yue2Request request) {
             job->floor_bound_cap = song.floor_bound_cap;
             job->floor_bound_by  = song.floor_bound_by;
         }
+        if (ok && !song.kv_fit.empty() && job->kv_fit.empty()) {   // HERESY 3121
+            job->kv_fit = song.kv_fit;
+        }
     }
     if (!ok) {
         active_job_set(nullptr);
         job->error = g_pipeline.last_error.empty() ? "generation failed; the server log has the reason" : g_pipeline.last_error;
         job->abc   = g_pipeline.broken_score;      // HERESY 1087: what the AR wrote, for the page to show
+        job->plan_retried = g_pipeline.broken_tries;   // HERESY 3108: and each plan tried before it, when it was planned again
         job->status.store(job->cancel.load() ? JobStatus::CANCELLED : JobStatus::FAILED);
         return;
     }
@@ -2897,6 +2945,17 @@ static void run_job(std::shared_ptr<Job> job, Yue2Request request) {
         }
         Yue2Request replay = request_replay(request, song.score.empty() ? request.abc : song.score,
                                             pipeline_format_tokens(song.tokens), (int) t / M, (int) t % M);
+        if (song.planned_here) {   // HERESY 3108: a score planned in this run: what its plan cost, never a record the request brought along
+            replay.plan_retried = song.plan_retried;
+            replay.plan_seed    = song.plan_seed;
+            replay.abc_seed     = request_score_seed(request) + (int64_t) ((int) t / M);   // HERESY 3156: the seed its score was drawn on (song i: + i)
+        } else if (replay.abc.empty()) {   // no score sung: no plan to speak of
+            replay.plan_retried.clear();
+            replay.plan_seed = -1;
+            replay.abc_seed  = YUE2_SCORE_SEED_MUSIC;   // HERESY 3156: nor a score seed
+        } else if (!request.score_planned) {   // HERESY 3156: a score of the caller's own: no seed drew it (a page's plan brings its own, kept)
+            replay.abc_seed = YUE2_SCORE_SEED_MUSIC;
+        }
         request_parts.push_back(request_to_json(&replay));
         // Local addition: every track lands in the library as it is encoded
         if (!g_outputs_dir.empty()) {
@@ -3465,6 +3524,7 @@ int main(int argc, char ** argv) {
         auto job     = job_create();
         job->lm_seed = request.lm_seed;
         job->seed    = request.seed;
+        job->abc_seed = request_score_seed(request);   // HERESY 3156
         job->tracks  = tracks;
         work_push([job, request] { run_job(job, request); });
         res.set_content(json_string("id", job->id), "application/json");

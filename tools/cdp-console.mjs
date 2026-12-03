@@ -14,7 +14,7 @@ import { B, C, D, G, R, ROOT, TMP, X, Y, ensurePage, finish, guard, launchChrome
 
 const OUT = TMP + "/shots/console";
 const t0 = Date.now();
-guard(2400);   // HERESY 2923: 2100 outgrown on 21.11.2026 (2150 checks ran to 2100 s under three trainings); HERESY 1296–1299: 550 checks outgrew 240 s; 2.0.0-rc5: 652 checks in 326 s outgrew 330 (a clean clone ran out at 648); 1544: 940 outgrew 600; 23.10.2026: 1213 in 897 s under the first wave's load outgrew 900; 01.11.2026: 1409 under a training's load outgrew 1200; 06.11.2026: 1717 with 2126–2138's sections under the trainers' load outgrew 1500
+guard(3600);   // HERESY 3022: 2400 outgrown on 26.11.2026 (2309 checks in 2360 s on a quiet Forge; under load it ran out at 1985 and at 2296); HERESY 2923: 2100 outgrown on 21.11.2026 (2150 checks ran to 2100 s under three trainings); HERESY 1296–1299: 550 checks outgrew 240 s; 2.0.0-rc5: 652 checks in 326 s outgrew 330 (a clean clone ran out at 648); 1544: 940 outgrew 600; 23.10.2026: 1213 in 897 s under the first wave's load outgrew 900; 01.11.2026: 1409 under a training's load outgrew 1200; 06.11.2026: 1717 with 2126–2138's sections under the trainers' load outgrew 1500
 mkdirSync(OUT, { recursive: true });
 
 // ---------------------------------------------------------------- preflight
@@ -71,7 +71,7 @@ let lastHover = { x: 0, y: 0 };
 const tipOn = `(() => { const t = document.querySelector(".tip"); if (!t || !t.classList.contains("is-on")) return false;
   const c = getComputedStyle(t); return c.visibility === "visible" && c.opacity === "1"; })()`;
 const hoverOn = async (selector) => {
-  let box = await ev(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; if (window.ruachEngineTab && e.closest("#view-engine .engine-grid > .card")) window.ruachEngineTab(e); /* HERESY 1450: a card behind another tab comes forward first */ e.scrollIntoView({ block: "center" });
+  let box = await ev(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; if (window.ruachCv && e.closest("#cvSetup .cv-sub")) window.ruachCv("setup", e.closest("#cvSetup .cv-sub").dataset.cvs); /* HERESY 3127: a Setup tab behind another */ if (window.ruachCvSrc && e.closest("#cvSetup .src-part[data-src]")) window.ruachCvSrc(e.closest("#cvSetup .src-part[data-src]").dataset.src); /* 3128: its source */ if (e.closest("#backPart") && document.getElementById("backMode").getAttribute("aria-pressed") !== "true") document.getElementById("backMode").click(); if (window.ruachEngineTab && e.closest("#view-engine .engine-grid > .card")) window.ruachEngineTab(e); /* HERESY 1450: a card behind another tab comes forward first */ e.scrollIntoView({ block: "center" });
     const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
   if (!box) return null;
   await sleep(120);   // the scroll into view fires its scroll event a frame later, and a scroll closes a tip: let it pass first
@@ -253,12 +253,35 @@ for (const [w, h] of [[1536, 730], [1920, 960]]) {
 await send("Emulation.setDeviceMetricsOverride", { width: 1399, height: 960, deviceScaleFactor: 1, mobile: false });
 await waitFor(`getComputedStyle(document.getElementById("gripLeft")).display !== "none"`, 3000, 50);
 await barStill();   // from 1920 px the bar was tall: its height settles first
+// HERESY 3137 (the Compose room seen on 01.12.2026: a fresh page read «Music · up to 8:00 · changed» with nothing touched; the mock's engine keeps a length of
+// 6:00 against the presets' 8:00): a fresh page starts from the preset in hand. First of all, while the page has no draft yet
+section("A fresh page starts from the preset in hand (3137): the Music preset's numbers in the form, «· changed» only once a number moves, ↺ back unchanged");
+const fp37 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const pick = () => ({ changed: $("presetPick").dataset.changed || "", mod: !$("presetMod").hidden, back: !$("presetBack").hidden, name: $("presetName").textContent, len: $("maxLength").value });
+  await until(() => $("presetName").textContent && $("presetName").textContent !== "—", 4000);
+  o.fresh = pick();
+  const cfg = $("cfg"), was = cfg.value;
+  cfg.value = String(Math.round(((parseFloat(was) || 2.4) + 0.4) * 10) / 10); cfg.dispatchEvent(new Event("input", { bubbles: true })); cfg.dispatchEvent(new Event("change", { bubbles: true }));
+  await wait(300);
+  o.moved = pick();
+  $("presetBack").click();
+  const yes = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes"), 2000); if (yes) yes.click();
+  await until(() => !$("presetPick").dataset.changed, 2000); await wait(200);
+  o.backed = pick(); o.cfgBack = cfg.value === was;
+  return o; })()`);
+check("a fresh page: «Music · up to 8:00» in hand, nothing marked changed, no ↺; the form's length the preset's 8:00 (480 s), though the mock engine's own is 6:00",
+  fp37.fresh.name === "Music · up to 8:00" && fp37.fresh.changed === "" && !fp37.fresh.mod && !fp37.fresh.back && fp37.fresh.len === "480", JSON.stringify(fp37));
+check("  a number moved (the guidance): «· changed» and ↺; ↺ puts the preset back, unchanged again",
+  fp37.moved.changed === "cfg_scale" && fp37.moved.mod && fp37.moved.back && fp37.backed.changed === "" && !fp37.backed.mod && fp37.cfgBack, JSON.stringify(fp37));
+
 section("column grips (drag the lines between the columns)");
 const cols = `(() => { const w = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().width);
   const g = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 200), shown: r.width > 0 }; };
-  const c = document.getElementById("view-compose").getBoundingClientRect(), t = document.getElementById("view-take").getBoundingClientRect(), l = document.getElementById("library").getBoundingClientRect();
+  const c = document.getElementById("view-compose").getBoundingClientRect(), t = document.getElementById("canvas").getBoundingClientRect(), l = document.getElementById("library").getBoundingClientRect();   // HERESY 3127: the canvas
   let saved = null; try { saved = JSON.parse(localStorage.getItem("yue2.cols")); } catch (e) {}
-  return { left: w("#view-compose"), mid: w("#view-take"), right: w("#library"), gl: g("gripLeft"), gr: g("gripRight"),
+  return { left: w("#view-compose"), mid: w("#canvas"), right: w("#library"), gl: g("gripLeft"), gr: g("gripRight"),
     gapL: (c.right + t.left) / 2, gapR: (t.right + l.left) / 2, saved, sw: document.scrollingElement.scrollWidth, vw: innerWidth }; })()`;
 const drag = async (from, dx) => {
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from.x, y: from.y });
@@ -313,7 +336,7 @@ const c7 = await ev(cols);
 check("  both back to the defaults, nothing stored", c7.left === c0.left && c7.right === c0.right && c7.saved === null, JSON.stringify({ now: [c7.left, c7.right], saved: c7.saved }));
 // drawer headings in the narrowest compose column: the name on one line, its sentence under it (never beside it)
 const heads = await ev(`(() => { document.querySelector(".workspace").style.setProperty("--col-left", "380px");
-  const out = [...document.querySelectorAll("#view-compose .drawer > summary")].map(s => { const n = s.querySelector(".sum-name").getBoundingClientRect(), y = s.querySelector(".sum-say");
+  const out = [...document.querySelectorAll(":is(#view-compose, #cvSetup) .drawer > summary")].map(s => {   /* HERESY 3127: Cover, the score and Sampling in the canvas's Setup */ const n = s.querySelector(".sum-name").getBoundingClientRect(), y = s.querySelector(".sum-say");
     const r = y.getBoundingClientRect(); return { name: s.querySelector(".sum-name").textContent, oneLine: n.height < 24, under: r.top >= n.bottom - 1, say: y.textContent }; });
   document.querySelector(".workspace").style.removeProperty("--col-left"); return out; })()`);
 check("drawer headings: the name on one line with its sentence under it, even in the narrowest column", heads.length === 4 &&   // HERESY 1169: Sound and output is Sampling's
@@ -342,15 +365,15 @@ await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, dev
 await waitFor(`getComputedStyle(document.getElementById("kSplit")).display !== "none"`, 3000, 50);
 await barStill();   // from 1660 px the bar grows tall again: the frames under it settle first
 const kitchen = await ev(`(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), ws = r(".workspace");
-  const c = r("#view-compose"), t = r("#view-take"), l = r("#library"), a = r(".k-left"), b = r(".k-right");   // HERESY 2264: the song | its lyrics and how it is made
-  return { share: +(c.width / ws.width).toFixed(3), takeW: Math.round(t.width), third60: Math.round(ws.width / 3 + 60), side: Math.abs(a.top - b.top) < 2 && a.right <= b.left,
+  const c = r("#view-compose"), t = r("#canvas"), l = r("#library"), a = r(".k-left"), b = r(".k-right");   // HERESY 2264: the song | its lyrics; 3127: the canvas in the take's place
+  return { share: +(c.width / ws.width).toFixed(3), takeW: Math.round(t.width), third60: Math.round(ws.width * 0.3), side: Math.abs(a.top - b.top) < 2 && a.right <= b.left,
     takeOver: Math.abs(t.left - l.left) < 1 && t.bottom <= l.top + 2 && t.left >= c.right - 1,
     grips: [getComputedStyle(document.getElementById("gripLeft")).display, getComputedStyle(document.getElementById("gripRight")).display].join(),
     cards: document.querySelectorAll("#composeForm .k-card").length, sw: document.scrollingElement.scrollWidth, vw: innerWidth }; })()`);
-check("the kitchen: the words beside the machine, the take over its takes in the last third and 60 px (2264), no column grips",
-  Math.abs(kitchen.takeW - kitchen.third60) <= 2 && kitchen.side && kitchen.takeOver && kitchen.grips === "none,none" && kitchen.cards === 7 &&
+check("the kitchen: the song beside its lyrics, the canvas over its takes (3127; 3128: 30 % of the room), no column grips",
+  Math.abs(kitchen.takeW - kitchen.third60) <= 2 && kitchen.side && kitchen.takeOver && kitchen.grips === "none,none" && kitchen.cards === 4 &&
   kitchen.sw <= kitchen.vw, JSON.stringify(kitchen));
-const takeHeight = () => ev(`Math.round(document.getElementById("view-take").getBoundingClientRect().height)`);
+const takeHeight = () => ev(`Math.round(document.getElementById("canvas").getBoundingClientRect().height)`);   // HERESY 3127: the canvas over its takes
 const kh0 = await takeHeight();
 await ev(`document.getElementById("kSplit").focus(); true`);
 await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
@@ -366,12 +389,13 @@ const kh2 = await takeHeight();
 check("  Home gives the default back, nothing kept", kh2 === kh0 && (await ev(`localStorage.getItem("yue2.kSplit")`)) === null, JSON.stringify({ now: kh2, was: kh0 }));
 await click("#libFold");
 await sleep(250);
-const kFolded = await ev(`(() => { const t = document.getElementById("view-take").getBoundingClientRect(), l = document.getElementById("library").getBoundingClientRect();
+const kFolded = await ev(`(() => { const t = document.getElementById("canvas").getBoundingClientRect(), l = document.getElementById("library").getBoundingClientRect();
   const w = document.querySelector(".workspace").getBoundingClientRect(), n = document.querySelector(".lib-unfold-name");
-  return { libW: Math.round(l.width), right: l.left >= t.right - 2 && Math.abs(l.right - w.right) <= 2, take: Math.round(t.height), room: Math.round(w.height),
-    sideways: getComputedStyle(n).writingMode }; })()`);
-check("  the takes folded are a strip at the right edge, its word on its side, and the take has the third's whole height",
-  kFolded.libW <= 44 && kFolded.right && Math.abs(kFolded.take - kFolded.room) <= 2 && /vertical/.test(kFolded.sideways), JSON.stringify(kFolded));
+  return { libH: Math.round(l.height), under: l.top >= t.bottom - 2 && Math.abs(l.left - t.left) <= 2 && Math.abs(l.bottom - w.bottom) <= 2, canvas: Math.round(t.height), room: Math.round(w.height),
+    lying: getComputedStyle(n).writingMode }; })()`);
+// HERESY 3127 (the mockup at 1920, Viktor «at 1920 as the mockup shows»): folded, the takes are a strip under the canvas, and the canvas has the column but for it
+check("  the takes folded are a strip under the canvas, its word lying down, and the canvas has the column's height but the strip (3127)",
+  kFolded.libH <= 44 && kFolded.under && Math.abs(kFolded.canvas + kFolded.libH + 1 - kFolded.room) <= 2 && /horizontal/.test(kFolded.lying), JSON.stringify(kFolded));
 const kPlayer = await ev(`(() => { const p = document.getElementById("playbar").getBoundingClientRect(), w = document.getElementById("wave").getBoundingClientRect(),
   c = document.querySelector("#playbar .pb-ctrl").getBoundingClientRect(); return { h: Math.round(p.height), empty: document.getElementById("playbar").classList.contains("is-empty"), oneRow: Math.abs((w.top + w.bottom) / 2 - (c.top + c.bottom) / 2) < 8 }; })()`);
 check("  the player has its two rows in the Musician, the waveform over the transport (HERESY 1258: one row in the rooms without sound and over a lifted frame)", (kPlayer.empty ? kPlayer.oneRow : kPlayer.h > 72 && !kPlayer.oneRow), JSON.stringify(kPlayer));   // HERESY 2524: one row while it is empty
@@ -380,16 +404,17 @@ await sleep(250);
 const kCards = await ev(`[...document.querySelectorAll("#libList .take[data-name]")].slice(0, 5).map(c => Math.round(c.getBoundingClientRect().height))`);
 check("  the takes in compact cards: the title, then its marks, length, workspace and votes on one line", kCards.length > 0 && kCards.every(h => h >= 30 && h <= 66),
   JSON.stringify(kCards));
-const kClosed = await ev(`(() => { const d = document.getElementById("coverDrawer"), card = document.querySelector(".k-card.k-sound");
-  return { open: d.open, drawer: getComputedStyle(d).backgroundColor, card: getComputedStyle(card).backgroundColor }; })()`);
+const kClosed = await ev(`(() => { const d = document.getElementById("advDrawer"), card = document.querySelector(".k-card.k-sound"), was = d.open;   /* HERESY 3128: Cover is no drawer in the canvas; Sampling is */
+  d.open = false; const o = { open: d.open, drawer: getComputedStyle(d).backgroundColor, card: getComputedStyle(card).backgroundColor }; d.open = was; return o; })()`);
 check("  a closed drawer stands on a ground of its own, not the card's", !kClosed.open && kClosed.drawer !== kClosed.card && kClosed.drawer !== "rgba(0, 0, 0, 0)",
   JSON.stringify(kClosed));
 // HERESY 2264 (Viktor 09.11.2026: «держать их одинаковой шириной… прокручивать вертикально каждую независимо… LoRA адаптеры перенести в левую
 // колонку под блок со стилями… кнопочки сделать такими же выразительными…»): the song | its lyrics and how it is made, equal, each
 // column scrolling on its own and keeping its place through another room; the modes 38 px with an icon, the chosen ticked, their words in the (i)
 const k64 = await ev(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)), L = document.querySelector(".k-left"), R = document.querySelector(".k-right");
+  window.ruachCv("setup", "plan"); await w(100);   // HERESY 3127: the modes in the canvas's Plan
   const name = (c) => (c.className.match(/k-(song|style|lyrics|plan|loras|more)/) || [])[1], shown = (col) => [...col.children].filter((c) => c.getClientRects().length).map(name).join();
-  const o = { left: shown(L), right: shown(R), eq: Math.abs(L.clientWidth - R.clientWidth) <= 1,
+  const o = { left: shown(L), right: shown(R), eq: Math.abs(L.clientWidth / R.clientWidth - 0.75) <= 0.03,   // HERESY 3127: the lyrics wider, 3 : 4 (820 and 1082 at 2560)
     scrolls: [L, R, document.getElementById("view-compose")].map((e) => getComputedStyle(e).overflowY).join() };
   const pad = document.createElement("div"); pad.style.cssText = "height: 2400px; flex: none"; L.appendChild(pad);   // the left column made long enough to scroll
   L.scrollTop = 0; R.scrollTop = 0; await w(50); L.scrollTop = 120; await w(80); o.alone = [L.scrollTop === 120, R.scrollTop === 0].join();
@@ -400,8 +425,8 @@ const k64 = await ev(`(async () => { const w = (ms) => new Promise((r) => setTim
   o.tick = m.every((b) => getComputedStyle(b.querySelector(".mode-tick")).visibility === (b.previousElementSibling.checked ? "visible" : "hidden"));
   o.info = !!document.querySelector('.plan-head .label .info[data-tip-ref="tip-modes"]') && document.querySelectorAll('#modes input[data-tip-ref="tip-modes"]').length === 3;
   return o; })()`);
-check("2264: the song | its lyrics and how it is made, the columns equal, each scrolling on its own and keeping its place; the modes 38 px with an icon, the chosen ticked, their words in the (i)",
-  k64.left === "song,style,loras" && k64.right === "lyrics,plan,more" && k64.eq && k64.scrolls === "auto,auto,hidden" && k64.alone === "true,true" && k64.kept === 120 &&
+check("2264: the song | its lyrics (alone since 3127, the plan and the rest in the canvas), the columns 3 : 4, each scrolling on its own and keeping its place; the modes 38 px with an icon, the chosen ticked, their words in the (i)",
+  k64.left === "song,style,loras" && k64.right === "lyrics" && k64.eq && k64.scrolls === "auto,auto,hidden" && k64.alone === "true,true" && k64.kept === 120 &&
   k64.modes === "38i,38i,38i" && k64.tick && k64.info, JSON.stringify(k64));
 // HERESY 2264 (Viktor: «первая строка с кнопками так и съезжает на вторую при 100-110% зуме»): 1920 at 110 %, the take's first row whole
 await send("Emulation.setDeviceMetricsOverride", { width: 1745, height: 873, deviceScaleFactor: 1.1, mobile: false });
@@ -591,6 +616,8 @@ const fElse = await ev(`(() => { const t = document.getElementById("title"); t.f
   t.dispatchEvent(e); return { prevented: e.defaultPrevented, open: HeresyFind.state().open }; })()`);
 check("  his hand finds as plain words (коморка finds кעмо́рка; ко finds Ко, кע and the Latin Кo; ё is е); outside a box Ctrl+F is the browser's",
   fKin.join() === "1,3,2" && !fElse.prevented && !fElse.open, JSON.stringify({ fKin, fElse }));
+const lyrVw = await ev(`[innerWidth, innerHeight]`);   // HERESY 3128: in the kitchen the box is its column's height (no handle); drawn by hand in one column
+await send("Emulation.setDeviceMetricsOverride", { width: 1300, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
 await ev(`(() => { const a = document.getElementById("lyrics"), r = a.getBoundingClientRect();
   a.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: r.right - 6, clientY: r.bottom - 6 }));
   a.style.height = (a.offsetHeight + 120) + "px";
@@ -605,6 +632,7 @@ await sleep(200);
 const lyrBack = await ev(`[!document.getElementById("lyrics").dataset.manual, localStorage.getItem("yue2.lyricsHeight")]`);
 check("  drawn by hand the box keeps its height through typing (and in this browser); «Auto height» gives the growth back",
   lyrDrawn.manual && lyrDrawn.kept && lyrDrawn.kept2 && lyrAuto && lyrBack[0] === true && lyrBack[1] === null, JSON.stringify({ lyrDrawn, lyrAuto, lyrBack }));
+await send("Emulation.setDeviceMetricsOverride", { width: lyrVw[0], height: lyrVw[1], deviceScaleFactor: 1, mobile: false }); await sleep(500);
 // Viktor: «В композере в оверлее дохерища пустоты в подвале»: long lyrics never stretch the column below its form
 const voidCheck = await ev(`(() => { const a = document.getElementById("lyrics"), c = document.getElementById("view-compose"), h0 = c.scrollHeight;
   a.value = Array.from({ length: 120 }, (_, i) => "строка номер " + i + ", длинная строка песни").join("\\n"); a.dispatchEvent(new Event("input", { bubbles: true }));
@@ -613,7 +641,7 @@ check("  120 lines of lyrics grow the box to its cap and no further: the meter's
 await ev(`(() => { const a = document.getElementById("lyrics"); a.value = ${JSON.stringify(lyrBefore)}; a.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
 
 // ================================================================== Viktor's corrections of 07.10.2026, from the road
-section("Max length, Reset output, Denoising steps, Ctrl+F in any layout and frame, the text profile");
+section("Max length, Reset output, Denoising steps, Ctrl+F in any layout and frame, no text profile row (3106)");
 // «В Sound and Output поле max length так и осталось»: the song's length is the music's time in Sampling, editable, and only there
 const lenUi = await ev(`(() => { const t = document.querySelector('.knob-secs[data-secs-for="max_tokens"]'), f = document.getElementById("maxLength").closest(".field");
   return { field: f.checkVisibility(), shown: !!t, ro: t && t.readOnly, lock: !!t.closest(".knob").querySelector(".knob-lock"),
@@ -663,19 +691,15 @@ await ev(`document.querySelector('#view-compose .frame-big').click(); true`);
 await waitFor(`!document.body.dataset.frame`, 3000, 50);
 check("  in a lifted frame (drawn 1.2 larger) the mark sits on the words: inside the box, as tall as its letters drawn larger",
   zoomed.mark && zoomed.k > 1.1 && zoomed.inside && zoomed.height >= zoomed.font * 0.9 && zoomed.height <= zoomed.line + 3 && zoomed.wide > 20, JSON.stringify(zoomed));
-// «Если у Творца ПРОФИЛЬ - музыка, деактивируй текстовый профиль»
-const tpMusic = await ev(`(() => { const s = document.getElementById("setupLib"); s.value = "b0"; s.dispatchEvent(new Event("change", { bubbles: true }));
-  return { off: document.getElementById("tpRow").classList.contains("is-off"), pick: document.getElementById("tpPick").disabled, apply: document.getElementById("tpApply").disabled,
-    tip: document.getElementById("tpRow").dataset.tip || "" }; })()`);
-// HERESY 2942 (Viktor 22.11.2026: «В Музыкальной модели… убрать профили наррации»): the built-in Speech is gone (readings live in the Narrator); the
-// text profile waits for a speech profile of one's own, his built-in music one leaves it off too
-const tpSpeech = await ev(`(() => { const s = document.getElementById("setupLib"); s.value = "b1"; s.dispatchEvent(new Event("change", { bubbles: true }));
-  const out = { off: document.getElementById("tpRow").classList.contains("is-off"), pick: document.getElementById("tpPick").disabled, apply: document.getElementById("tpApply").disabled,
-    builtin: [...s.querySelectorAll('optgroup[label="built in"] option')].map((o) => o.textContent).join("|") };
+// HERESY 2942 (Viktor 22.11.2026: «В Музыкальной модели… убрать профили наррации»): the built-in Speech is gone (readings live in the Narrator).
+// HERESY 3106 (Viktor 28.11.2026: «мы вырезали из Музыканта текстовые наррации и решили не использовать это, потому как не работает»): the Text
+// profile row under the lyrics is gone with them; a profile picked changes nothing else there; the Writer's Text Profiles editor stays
+const tpGone = await ev(`(() => { const s = document.getElementById("setupLib"), $ = (id) => document.getElementById(id); s.value = "b1"; s.dispatchEvent(new Event("change", { bubbles: true }));
+  const out = { row: ["tpRow", "tpPick", "tpPickBtn", "tpApply", "tpUndo", "tpNote"].filter((id) => $(id)), builtin: [...s.querySelectorAll('optgroup[label="built in"] option')].map((o) => o.textContent).join("|"),
+    meterNext: ($("lyricsMeter").nextElementSibling || {}).id || "", editor: !!$("tpEditor") && !!$("tpEdPick") && !!$("tpRules"), prep: typeof (window.HeresyTextPrep || {}).run === "function" };
   s.value = "b0"; s.dispatchEvent(new Event("change", { bubbles: true })); return out; })()`);
-check("  the text profile is off (dimmed, its tip saying why) with a music profile chosen, his own too; no built-in Speech (2942: readings live in the Narrator)",
-  tpMusic.off && tpMusic.pick && tpMusic.apply && /speech profile of your own/.test(tpMusic.tip) && tpSpeech.off && tpSpeech.pick && tpSpeech.apply && !/Speech/.test(tpSpeech.builtin),
-  JSON.stringify({ tpMusic, tpSpeech }));
+check("  no Text profile row under the lyrics (3106), the lyrics' meter last in its card; the Writer's Text Profiles editor still there; no built-in Speech (2942: readings live in the Narrator)",
+  tpGone.row.length === 0 && tpGone.meterNext === "" && tpGone.editor && tpGone.prep && !/Speech/.test(tpGone.builtin), JSON.stringify(tpGone));
 await ev(`(() => { const a = document.getElementById("lyrics"); a.value = ""; a.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
 
 // ================================================================== the section tags offered under a «[»
@@ -859,14 +883,14 @@ const fx = await ev(`(() => { const a = document.getElementById("lyrics"), m = d
   return { beside: !!mir && mir.parentNode === a.parentNode, off: m ? Math.round(Math.abs(m.getBoundingClientRect().left - want) * 10) / 10 : null, k: Math.round(k * 100) / 100 }; })()`);
 await ev(`HeresyFind.close(false); true`);
 check("  find under the lifted frame's sticky Generate bar: the match scrolled into view, its mark on its words (not on the bar)",
-  /^(submit-bar|hidden)$/.test(deadHid) && deadFind.mark && deadFind.at === "lyrics", JSON.stringify({ deadHid, deadFind }));
+  /^(submit-bar|hidden|seen: .*)$/.test(deadHid) && deadFind.mark && deadFind.at === "lyrics", JSON.stringify({ deadHid, deadFind }));   // HERESY 3127: the lyrics fill their column now, the match may stand in sight already
 check("  the find's copy of the box stands beside it, drawn at the lifted frame's zoom: the mark on its letters along the line too",
   fx.beside && fx.off !== null && fx.off <= 0.5 && fx.k > 1.1, JSON.stringify(fx));
 const stressHid = await underBar(20);
 await ev(`document.querySelector('#lyricsMeter [data-lyr="stress"]').click(); true`);
 await sleep(300);
 const stressAt = { seen: await lineSeen(20), sel: await ev(`(() => { const a = document.getElementById("lyrics"); return [...a.value.slice(a.selectionStart, a.selectionEnd)].map(c => c.codePointAt(0).toString(16)).join(" "); })()`) };
-check("  a stress mark astray under the same bar: its button brings the line into view, the mark selected", /^(submit-bar|hidden)$/.test(stressHid) && stressAt.seen === "lyrics" && /^301 /.test(stressAt.sel),
+check("  a stress mark astray under the same bar: its button brings the line into view, the mark selected", /^(submit-bar|hidden|seen: .*)$/.test(stressHid) && stressAt.seen === "lyrics" && /^301 /.test(stressAt.sel),   // HERESY 3127: as above
   JSON.stringify({ stressHid, stressAt }));
 // «встал курсором на другом месте, и единое движение клавишами… переносит оттуда на место поиска»: the bar open on a match far
 // down (out of the box's view), words typed at the top leave the view where it is; Esc from the box closes it, the cursor stays
@@ -919,13 +943,14 @@ dlg.samplingKept = await ev(`${temp}.value`);
 await ev(`document.getElementById("resetSampling").click(); true`);
 await answerDialog(true);
 dlg.samplingAtDefault = await asks(``, "#resetSampling");
-dlg.sliders = await asks(`document.getElementById("shapeComposition").value = 4`, "#shapeReset");
-await ev(`document.getElementById("shapeComposition").value = 2; true`);
+// HERESY 3124: the sliders went with their reset; Back to the preset (↺) asks when a number was changed from the preset in hand
+dlg.preset = await asks(`const k = ${temp}; k.value = String(Math.round((+k.value + 0.02) * 100) / 100); k.dispatchEvent(new Event("input", { bubbles: true })); HeresyPresets.paint()`, "#presetBack");
+await ev(`(() => { const k = ${temp}; k.value = String(Math.round((+k.value - 0.02) * 100) / 100); k.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
 dlg.output = await asks(`document.getElementById("odeSteps").value = "64"`, "#resetOutput");
 await ev(`document.getElementById("odeSteps").value = "48"; true`);   // HERESY 1710: back to the default, AB2's 48 (32 before)
 dlg.art = await (async () => { await ev(`HeresyArt.remove("no-such-take"); true`); const s = await waitFor(`!!document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes")`, 1200, 50); if (s) await answerDialog(false); return !!s; })();
-check("Asked first, and only when something would go: the score removed or replaced, sampling, the sliders and the output reset, the artwork taken off; with nothing to lose, no question",
-  dlg.scoreFull && dlg.scoreKept && dlg.replace && dlg.scoreGone && !dlg.scoreEmpty && dlg.samplingMoved && dlg.samplingKept !== null && !dlg.samplingAtDefault && dlg.sliders && dlg.output && dlg.art,
+check("Asked first, and only when something would go: the score removed or replaced, sampling, a changed preset put back and the output reset, the artwork taken off; with nothing to lose, no question",
+  dlg.scoreFull && dlg.scoreKept && dlg.replace && dlg.scoreGone && !dlg.scoreEmpty && dlg.samplingMoved && dlg.samplingKept !== null && !dlg.samplingAtDefault && dlg.preset && dlg.output && dlg.art,
   JSON.stringify(dlg));
 
 // «Расширь селектор солвера на две колонки, чтобы была симетрия»
@@ -936,8 +961,8 @@ const outRows = (fmt) => ev(`(() => { document.getElementById("advDrawer").open 
 const solWav = await outRows("wav24"), solMp3 = await outRows("mp3");
 await outRows("wav24");
 // HERESY 1169: Sound and output is Sampling's lower section now, in its two columns (Sounds went to Generate's row)
-check("Sound and output under the sampling, in its two columns: steps and solver, format and the sound decode; with MP3, its bitrate beside the format",
-  solWav.rows === "odeSteps+odeSolver / outFormat+narDecode" && solWav.wide === 1 && solMp3.rows === "odeSteps+odeSolver / outFormat+mp3Bitrate / narDecode" && solMp3.wide === 1,
+check("Sound and output under the sampling, in its two columns: steps and solver, then the format (the sound decode is Expert's, 3124); with MP3, its bitrate beside the format",
+  solWav.rows === "odeSteps+odeSolver / outFormat" && solWav.wide === 1 && solMp3.rows === "odeSteps+odeSolver / outFormat+mp3Bitrate" && solMp3.wide === 1,
   JSON.stringify({ solWav, solMp3 }));
 
 // HERESY 1169 (the rc3 list: «The Writer's models with their prices, from OpenRouter's list, as you type»)
@@ -1172,30 +1197,37 @@ check("  👍 and 👎 beside ☆ (the player's order), 🔥 💎 right after �
 // HERESY 1169 (Viktor 07.10.2026: «Takes… Нет дефолта и нет сторожа»; «вынести sound variations… бок о бок к Takes… ползунками
 // целочисленными»; «блок Sound and output… нижним разделом в блок Sampling (переименовать в Sampling and Denoising)»; «обе кнопки
 // Reset… привести в общий стиль»)
+// HERESY 3124 (Viktor 29.11.2026, the mockup: Probes 1–2 × Variations 1–4, «полнейшее безумие, если только чел не фермер» of 10 × 9): segments, a click each
 const counts = await ev(`(async () => {
-  const s = document.getElementById("versions"), v = document.getElementById("variations"), set = (e, n) => { e.value = String(n); e.dispatchEvent(new Event("input", { bubbles: true })); };
-  const first = { songs: s.type + " " + s.min + "-" + s.max + " " + s.value, sounds: v.type + " " + v.min + "-" + v.max + " " + v.value, total: document.getElementById("takesTotal")?.textContent };
-  set(s, 2); set(v, 4);
-  const both = { total: document.getElementById("takesTotal")?.textContent, outs: document.getElementById("versionsOut")?.textContent + "x" + document.getElementById("variationsOut")?.textContent };
-  set(s, 1); set(v, 1);
-  const bar = document.querySelector(".submit-bar"), g = document.getElementById("generateBtn").getBoundingClientRect();
-  const mid = (e) => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2; };
-  set(s, 9); set(v, 1); const w9 = (document.querySelector(".cs-total") || document.body).getBoundingClientRect(); set(s, 10); const w10 = (document.querySelector(".cs-total") || document.body).getBoundingClientRect();
-  set(s, 1); set(v, 1);
-  const steady = Math.abs(w9.left - w10.left) < 0.5 && Math.abs(w9.width - w10.width) < 0.5 && Math.abs(g.left - document.getElementById("generateBtn").getBoundingClientRect().left) < 0.5;
-  return { first, both, steady, labels: [...document.querySelectorAll(".submit-bar .count-slider > span")].map(e => (e.firstChild?.textContent || "").trim()).filter(Boolean).join("|"), inBar: !!s.closest(".submit-bar") && !!v.closest(".submit-bar"), level: Math.round(Math.abs(mid(s) - mid(document.getElementById("generateBtn"))) + Math.abs(mid(v) - mid(document.getElementById("generateBtn")))),
-    order: s.getBoundingClientRect().right <= v.getBoundingClientRect().left && v.getBoundingClientRect().right <= document.getElementById("planBtn").getBoundingClientRect().left }; })()`);
-check("Probes × Variations beside Generate: integer sliders from 1, their numbers, and the takes they make (2 × 4 = 8) in a column of their own",
-  counts.first.songs === "range 1-10 1" && /^range 1-\d 1$/.test(counts.first.sounds) && counts.first.total === "1 take" && counts.both.total === "8 takes" &&
-  counts.both.outs === "2x4" && counts.inBar && counts.level <= 4 && counts.order && counts.steady && counts.labels === "Probes|Variations", JSON.stringify(counts));
+  const s = document.getElementById("versions"), v = document.getElementById("variations"), S = document.getElementById("versionsSeg"), V = document.getElementById("variationsSeg");
+  const press = (seg, n) => seg.querySelector('[data-n="' + n + '"]').click(), on = (seg) => [...seg.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.n).join("");
+  const first = { songs: s.type + " " + s.min + "-" + s.max + " " + s.value, sounds: v.type + " " + v.min + "-" + v.max + " " + v.value, segs: S.querySelectorAll("button").length + "x" + V.querySelectorAll("button").length,
+    on: on(S) + "x" + on(V), total: document.getElementById("takesTotal")?.textContent, mul: document.getElementById("takesMul")?.textContent };
+  press(S, 2); press(V, 4);
+  const both = { total: document.getElementById("takesTotal")?.textContent, mul: document.getElementById("takesMul")?.textContent, outs: document.getElementById("versionsOut")?.textContent + "x" + document.getElementById("variationsOut")?.textContent, on: on(S) + "x" + on(V) };
+  const g = document.getElementById("generateBtn").getBoundingClientRect(), mid = (e) => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2; };
+  press(V, 3); const w3 = document.querySelector(".cs-total").getBoundingClientRect(); press(V, 4); const w4 = document.querySelector(".cs-total").getBoundingClientRect();
+  s.value = "9"; s.dispatchEvent(new Event("input", { bubbles: true })); const nine = document.getElementById("takesTotal").textContent;   // a count past the ceiling is held to it
+  press(S, 1); press(V, 1);
+  const steady = Math.abs(w3.left - w4.left) < 0.5 && Math.abs(w3.width - w4.width) < 0.5 && Math.abs(g.left - document.getElementById("generateBtn").getBoundingClientRect().left) < 0.5;
+  return { first, both, steady, nine, labels: [...document.querySelectorAll(".submit-bar .count-slider .rb-lbl")].map(e => (e.firstChild?.textContent || "").trim()).filter(Boolean).join("|"),
+    subs: [...document.querySelectorAll(".submit-bar .count-slider .rb-sub")].map(e => e.textContent).join("|"), inBar: !!S.closest(".submit-bar") && !!V.closest(".submit-bar"),
+    level: Math.round(Math.abs(mid(S) - mid(document.getElementById("generateBtn"))) + Math.abs(mid(V) - mid(document.getElementById("generateBtn")))),
+    order: S.getBoundingClientRect().right <= V.getBoundingClientRect().left && V.getBoundingClientRect().right <= document.getElementById("generateBtn").getBoundingClientRect().left }; })()`);   // HERESY 3128: the score buttons in Setup → Score
+check("Probes × Variations beside Generate: segments 1–2 and 1–4 (3124), 1 × 1 at first, the takes they make (2 × 4 = 8) in a column of their own, a count past the ceiling held to it",
+  counts.first.songs === "number 1-2 1" && counts.first.sounds === "number 1-4 1" && counts.first.segs === "2x4" && counts.first.on === "1x1" && counts.first.total === "1 take" && counts.first.mul === "" &&
+  counts.both.total === "8 takes" && counts.both.mul === "2 × 4 = " && counts.both.outs === "2x4" && counts.both.on === "2x4" && counts.nine === "8 takes" && counts.inBar && counts.level <= 4 &&
+  counts.order && counts.steady && counts.labels === "Probes|Variations" && counts.subs === "batch · VRAM|the sound again", JSON.stringify(counts));
 const merged = await ev(`(() => {
   const d = document.getElementById("advDrawer"), r1 = document.getElementById("resetSampling").getBoundingClientRect(), r2 = document.getElementById("resetOutput").getBoundingClientRect();
   return { name: d.querySelector(".sum-name").textContent, summary: document.getElementById("outSummary").closest("summary") === d.querySelector("summary"),
     inside: ["odeSteps", "odeSolver", "outFormat", "narDecode", "resetOutput"].every(id => d.contains(document.getElementById(id))), gone: !document.getElementById("outDrawer"),
     soundsOut: !d.contains(document.getElementById("variations")),
-    resets: document.getElementById("resetSampling").className === document.getElementById("resetOutput").className && Math.round(r1.height) === Math.round(r2.height) }; })()`);
-check("  one drawer «Sampling and Denoising»: the samplers, then the sound half's denoising and the output; its summary says the output; the two resets alike",
-  merged.name === "Sampling and Denoising" && merged.summary && merged.inside && merged.gone && merged.soundsOut && merged.resets, JSON.stringify(merged));
+    // HERESY 3124: the preset at its head, the stages Score, Music, Sound in the model's order, Expert at its foot; the two old resets are the preset's ↺ now
+    order: [...d.querySelectorAll(".smp-preset, .smp-stage, .smp-expert")].map((e) => e.id || e.className.split(" ")[0]).join(" > "),
+    resets: !document.getElementById("resetSampling").checkVisibility() && !document.getElementById("resetOutput").checkVisibility() && !!document.getElementById("presetReset") }; })()`);
+check("  one drawer «Sampling and Denoising»: the preset, the Score, the Music, the Sound (its denoising and the output), Expert; its summary says the output; the old resets are the preset's",
+  merged.name === "Sampling and Denoising" && merged.summary && merged.inside && merged.gone && merged.soundsOut && merged.resets && merged.order === "setupLibRow > smpScore > smpMusic > smpSound > smp-expert", JSON.stringify(merged));
 
 // HERESY 1169 (Viktor 07.10.2026: «проверка на обновления…»; «если у пользователя не скачаны мои 💎 Воркспейсы, тоже попапом
 // предложить скачать их. Гарантия, что только единицы додумаются до этого сами»)
@@ -1233,6 +1265,68 @@ check("Updates: a new studio is offered the 💎 sets it lacks (only those); a r
   upd.g.title === "The Studio's 💎 sets" && upd.g.lists && upd.o.title === "Ruach Studio 2.0.0-rc3 is out" && upd.o.ok === "Open the release page" && upd.o.alt === "Skip this version" &&
   upd.skip === "2.0.0-rc3" && upd.seen === "2.0.0-rc2" && upd.posts === 1 && /2\.0\.0-rc3 is out/.test(upd.card.line) && /development tree/.test(upd.card.why) && !upd.card.run &&
   upd.card.notes && upd.card.every === "week", JSON.stringify(upd));
+
+// HERESY 3095 (Viktor 28.11.2026: «в попапе апдейтов подумай уведомление по дополнительным моделям, их скачиваниям и т.п., чтобы чел был уведомлён, что
+// апдейт принёс более широкий функционал»): on the first start after an update, the opt-in models the release brought (GET /weights → optional, each part
+// by the release that first had it) and not here yet, in a few words with its size; Not now asks again at the next start, Don't show again closes it for
+// this release, Open goes to Engine → Models and LoRAs; a new studio and a part already here or older than the step say nothing
+const nm = await ev(`(async () => {
+  const wait = (ms) => new Promise(r => setTimeout(r, ms)), real = window.fetch, o = {};
+  const st = { current: "2.1.0-rc4", latest: null, newer: false, checked: Math.floor(Date.now() / 1000) - 60, error: "", can_run: false, why: "", running: false };
+  const optional = [{ part: "stemmers", label: "Stemmer engines", size: "4.6 GB", since: "2.1.0-rc4", unlocks: "six and eight stems, and a separator of your choice for each stage in the Refiner's Stems node", here: false },
+    { part: "transcriber", label: "Transcriber", size: "1.0 GB", since: "2.0.7", unlocks: "older than the step", here: false },
+    { part: "here", label: "Here already", size: "1 GB", since: "2.1.0-rc4", unlocks: "fetched before", here: true }];
+  let pass = false, asked = 0;
+  const json = (d) => Promise.resolve(new Response(JSON.stringify(d), { status: 200, headers: { "Content-Type": "application/json" } }));
+  window.fetch = (u, opt) => { const s = String(u);
+    if (s.startsWith("/lab/update")) return json(st);
+    if (s.startsWith("/lab/collection/diamonds")) return json({ sets: [] });
+    if (s.startsWith("/lab/weights") && !pass) { asked++; return json({ parts: {}, optional: optional }); }
+    return real(u, opt); };
+  const shown = async () => { for (let i = 0; i < 60 && !document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-title"); i++) await wait(50);
+    return document.querySelector(".hd-back.is-on:not(.is-leaving)"); };
+  const gone = async () => { for (let i = 0; i < 40 && document.querySelector(".hd-back.is-on:not(.is-leaving)"); i++) await wait(50); };
+  const prefs = () => JSON.parse(localStorage.getItem("yue2.updates") || "{}");
+  const tabWas = localStorage.getItem("yue2.engineTab");
+  const base = { first: Date.now() - 2 * 86400000, asked: true, gems: "never" };
+  try {
+    localStorage.setItem("yue2.updates", JSON.stringify(Object.assign({}, base, { seen: "" })));       // a new studio: its own version, nothing said
+    await HeresyUpdates.schedule(); await wait(200);
+    o.fresh = { box: !!document.querySelector(".hd-back.is-on:not(.is-leaving)"), models: prefs().models, asked };
+    localStorage.setItem("yue2.updates", JSON.stringify(Object.assign({}, base, { seen: "2.1.0-rc3" })));   // the step from rc3
+    let done = HeresyUpdates.schedule(), box = await shown();
+    o.first = box ? { title: box.querySelector(".hd-title").textContent, text: box.textContent, yes: box.querySelector(".hd-yes").textContent,
+      no: box.querySelector(".hd-no").textContent, alt: box.querySelector(".hd-alt") ? box.querySelector(".hd-alt").textContent : "" } : null;
+    if (box) box.querySelector(".hd-no").click();
+    await done; await gone();
+    o.later = prefs().models;
+    done = HeresyUpdates.schedule(); box = await shown();
+    o.again = !!box;
+    if (box && box.querySelector(".hd-alt")) box.querySelector(".hd-alt").click();
+    await done; await gone();
+    o.closed = prefs().models;
+    await HeresyUpdates.schedule(); await wait(200);
+    o.third = !!document.querySelector(".hd-back.is-on:not(.is-leaving)");
+    localStorage.setItem("yue2.updates", JSON.stringify(Object.assign({}, base, { seen: "2.1.0-rc3", models: "2.1.0-rc3" })));
+    done = HeresyUpdates.schedule(); box = await shown();
+    pass = true;
+    if (box) box.querySelector(".hd-yes").click();
+    await done; await wait(600);
+    o.open = { models: prefs().models, engine: !document.getElementById("view-engine").classList.contains("is-hidden"), tab: document.getElementById("view-engine").dataset.etab };
+  } finally {
+    window.fetch = real;
+    localStorage.removeItem("yue2.updates");
+    if (tabWas === null) localStorage.removeItem("yue2.engineTab"); else localStorage.setItem("yue2.engineTab", tabWas);
+    document.querySelector('.topbar .tabs button[data-tab="create"]').click();
+  }
+  return o; })()`, 30000);
+check("Updates: after an update, the new optional models it brought, not here yet, in a few words with their size (3095); a new studio says nothing",
+  !nm.fresh.box && nm.fresh.models === "2.1.0-rc4" && nm.fresh.asked === 0 && !!nm.first && nm.first.title === "This update brings new optional models" &&
+  /· Stemmer engines \(4\.6 GB\): six and eight stems, and a separator of your choice/.test(nm.first.text) && !/Transcriber|Here already/.test(nm.first.text) &&
+  /Nothing was downloaded: they come when you ask for them, in Engine → Models and LoRAs\./.test(nm.first.text) &&
+  nm.first.yes === "Open Engine → Models" && nm.first.no === "Not now" && nm.first.alt === "Don't show again", JSON.stringify(nm));
+check("  Not now asks again at the next start; Don't show again closes it for this release; Open goes to Engine → Models and LoRAs",
+  nm.later === "2.1.0-rc3" && nm.again && nm.closed === "2.1.0-rc4" && !nm.third && nm.open.models === "2.1.0-rc4" && nm.open.engine && nm.open.tab === "models", JSON.stringify(nm));
 
 // HERESY 1169 (Viktor 07.10.2026: «REV и FF… прикрути по 15 сек… как в видеоплеерах по аналогу ключевых фреймов… в чистой
 // кратности с 0:00»)
@@ -1470,7 +1564,7 @@ const mcCompact = await ev(`(() => { const g = [...document.querySelectorAll("#t
   const f = (w) => document.querySelector('[data-card-fold="' + w + '"]').classList.contains("is-folded");
   return { framed: g.length === 5 && g.every(x => cs(x).borderTopStyle === "solid" && parseFloat(cs(x).borderTopWidth) >= 1),   // HERESY 1356: and Edit
     againRow: again.getBoundingClientRect().top >= first.getBoundingClientRect().bottom - 1, style: document.querySelector('[data-card-fold="prompt"] h3').textContent.trim(),
-    folded: f("prompt") && f("lyrics"), seeds: !!document.getElementById("lmSeed").closest("#advDrawer") && !!document.getElementById("soundSeed").closest("#advDrawer .seed-sub"),
+    folded: f("prompt") && f("lyrics"), seeds: !!document.getElementById("abcSeed").closest("#advDrawer #smpScore") && !!document.getElementById("lmSeed").closest("#advDrawer #smpMusic") && !!document.getElementById("soundSeed").closest("#advDrawer #smpSound"),   // HERESY 3124: each with its stage; HERESY 3169: the score's own
     instr: !!document.getElementById("instrumental").closest(".plan-head") && !/no vocals/.test(document.querySelector(".plan-head").textContent),
     loraHint: cs(document.querySelector("#loraPicker .lora-hint")).display, loraNotes: !!document.querySelector('[data-fold="loras"] > .label .lora-notes'),
     takesHead: cs(document.querySelector("#library .lib-head")).paddingTop }; })()`);
@@ -1478,7 +1572,7 @@ check("the take's tools in framed groups (Make again a row of its own), the card
   mcCompact.framed && mcCompact.againRow && /^Style/.test(mcCompact.style) && mcCompact.folded && mcCompact.seeds && mcCompact.instr && mcCompact.loraHint === "none" && mcCompact.loraNotes &&
   mcCompact.takesHead === "11px", JSON.stringify(mcCompact));
 // HERESY 1169 (Viktor 08.10.2026: «Сделай растяжку трёх блоков кнопок на всю ширину колонки»): every row of the take's tools reaches the column's right edge
-const ttFill = await ev(`(() => { const box = document.getElementById("takeTools").getBoundingClientRect(), g = [...document.querySelectorAll("#takeTools > .tool-group")].map((x) => x.getBoundingClientRect());
+const ttFill = await ev(`(() => { const box = document.getElementById("takeTools").getBoundingClientRect(), g = [...document.querySelectorAll("#takeTools > .tool-group")].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect());   /* HERESY 3127: the groups the Passport shows */
   const rows = {}; g.forEach((r) => { const k = Math.round(r.top); rows[k] = Math.max(rows[k] || 0, r.right); });
   const top = g.filter((r) => Math.round(r.top) === Math.round(g[0].top));
   return { gaps: Object.values(rows).map((r) => Math.round(box.right - r)), widths: top.map((r) => Math.round(r.width)), box: Math.round(box.width) }; })()`);
@@ -1542,7 +1636,7 @@ check("the lyrics' linter: a «[» not closed and an empty tag number their line
 // глобальный скейл шрифтов с минус 2 и плюс до 4… Три кнопочки глобального -=R в спадающее меню в баре»)
 section("the text's size: the page's in ☰, a lifted frame's on top");
 const fsRead = () => ev(`(() => { const px = (s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize);
-  return { head: px("#library .lib-head h3"), label: px("#view-compose .plan-head .label"), title: px("#title"), key: px("#songKey"), say: document.querySelector('.hm-fs [data-fs-say="g"]').textContent,
+  return { head: px("#library .lib-head h3"), label: px('#view-compose [data-fold="style"] > .label'), title: px("#title"), key: px("#songKey"), say: document.querySelector('.hm-fs [data-fs-say="g"]').textContent,
     minus: document.querySelector('.hm-fs [data-fs="g-"]').disabled, plus: document.querySelector('.hm-fs [data-fs="g+"]').disabled, fplus: document.querySelector('#view-compose .frame-fs [data-fs="f+"]').disabled }; })()`);
 await ev(`(() => { document.querySelector('#tabs [data-tab="create"]').click(); window.ruachTextSize("g", 0); window.ruachTextSize("f", 0); return true; })()`);
 await sleep(200);
@@ -1574,14 +1668,283 @@ check("the Librarian's tree: the 💎 workspaces (the public sets) at its foot, 
 
 // HERESY 1169 · 1236 (Viktor 08.10.2026: «Убери border вокруг позлунков. В ночной не видел теме, а теперь увидел»)
 section("Probes and Variations drawn by the page");
-const csl = await ev(`(async () => { const v = document.getElementById("versions"), was = v.value; v.value = "4"; v.dispatchEvent(new Event("input", { bubbles: true }));
-  await new Promise((r) => setTimeout(r, 50)); const cs = getComputedStyle(v), w = getComputedStyle(document.getElementById("variations"));
-  const out = { app: cs.appearance, border: cs.borderTopStyle, bg: cs.backgroundColor, fill: v.style.getPropertyValue("--fill"), app2: w.appearance, said: document.getElementById("versionsOut").textContent };
+// HERESY 3124: segments in place of the sliders; the number holder hidden, the segment pressed the Studio's own (the amber over the field)
+const csl = await ev(`(async () => { const v = document.getElementById("versions"), was = v.value, seg = document.getElementById("versionsSeg");
+  seg.querySelector('[data-n="2"]').click(); await new Promise((r) => setTimeout(r, 50));
+  const on = seg.querySelector('[aria-pressed="true"]'), off = seg.querySelector('[aria-pressed="false"]'), cs = getComputedStyle(on), co = getComputedStyle(off), amber = getComputedStyle(document.body).getPropertyValue("--amber").trim();
+  const out = { hidden: !v.checkVisibility() && !document.getElementById("variations").checkVisibility(), range: document.querySelectorAll(".submit-bar input[type=range]").length, on: on.dataset.n,
+    onBg: cs.backgroundColor, offBg: co.backgroundColor, onColor: cs.color, offColor: co.color, said: document.getElementById("versionsOut").textContent, value: v.value };
   v.value = was; v.dispatchEvent(new Event("input", { bubbles: true })); return out; })()`);
-check("Probes and Variations are drawn by the page (no browser frame, no field behind): appearance none, no border, a transparent box, the track filled to the thumb (4 of 1–10: a third)",
-  csl.app === "none" && csl.app2 === "none" && csl.border === "none" && /rgba\(0, 0, 0, 0\)|transparent/.test(csl.bg) && /^33\.33/.test(csl.fill) && csl.said === "4", JSON.stringify(csl));
+check("Probes and Variations as segments (3124): no slider in the bar, the number holders hidden, the segment pressed drawn apart from the others; a click sets the count",
+  csl.hidden && csl.range === 0 && csl.on === "2" && csl.value === "2" && csl.said === "2" && csl.onBg !== csl.offBg && csl.onColor !== csl.offColor, JSON.stringify(csl));
+// HERESY 3125 (Viktor 30.11.2026 08:10: «пробы 1–2 × вариации 1–4 при изменении количества сдвигаются элементы по горизонтали. Нужно зафиксировать, чтобы позиции
+// были стабильны»): every count, and the probes held to one on this card, leaves every control of the bar where it was, the total's box one width
+const rbx = await ev(`(async () => { const $ = (id) => document.getElementById(id), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(150);
+  const S = $("versionsSeg"), V = $("variationsSeg"), keepS = $("versions").value, keepV = $("variations").value, keepLim = window.ruachProbeLimit().limit;
+  const els = [...document.querySelectorAll(".submit-actions .rb-count, .submit-actions .rb-seg > button, .submit-actions .rb-times, .submit-actions .cs-total, .submit-actions > button")];
+  const xs = () => els.map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.right]; });
+  const press = (seg, n) => seg.querySelector('[data-n="' + n + '"]').click();
+  press(S, 1); press(V, 1); await wait(50); const x0 = xs(); let worst = 0, at = "", seen = [];
+  for (const held of [0, 1]) { window.ruachProbeLimit(held); for (const s of [1, 2]) for (const v of [1, 2, 3, 4]) {
+    press(S, s); press(V, v); await wait(20); const x = xs(); seen.push($("takesMul").textContent + $("takesTotal").textContent + ($("versionsSub").classList.contains("is-held") ? "·held" : ""));
+    x.forEach((p, i) => { const d = Math.max(Math.abs(p[0] - x0[i][0]), Math.abs(p[1] - x0[i][1])); if (d > worst) { worst = d; at = s + "x" + v + (held ? " held" : "") + " " + (els[i].id || els[i].className); } }); } }
+  window.ruachProbeLimit(keepLim); press(S, keepS); press(V, keepV);
+  return { n: els.length, worst: Math.round(worst * 100) / 100, at, seen: seen.join("|"), total: document.querySelector(".submit-bar .cs-total").style.minWidth, sub: $("versionsSub").style.minWidth,
+    tab: getComputedStyle(document.querySelector(".submit-bar .cs-total")).fontVariantNumeric }; })()`);
+check("the run bar keeps its places (3125): Probes 1–2 × Variations 1–4 at every count, held to one probe or not, move none of its controls, its segments, the total or the buttons after it by half a pixel; the total and the Probes' sub-label hold the width of their widest words",
+  rbx.n >= 11 && rbx.worst < 0.5 && /2 × 4 = 8 takes/.test(rbx.seen) && /held/.test(rbx.seen) && /px$/.test(rbx.total) && /px$/.test(rbx.sub) && /tabular-nums/.test(rbx.tab), JSON.stringify(rbx));
+
+// HERESY 3124 (Viktor 29.11.2026 on the Compose room's mockup: «Ахуй дизайнерский. Просто супер. Жги.»; «Да, всё так как ты описал»; «Всё, кроме LoRA»): the presets at the
+// Sampling's head (ten built in, each up to 8:00 but his own ear), a preset put in from its list, a number touched («· changed», ↺), Expert (the wide roads and the other
+// knobs, kept on the Studio's profile as Engine → Defaults' row), the card's own limit of probes and the window when a batch of probes ran out of memory (made up here)
+section("The Sampling's presets, a touched number, Expert, the card's probes and the window on running out of memory (3124)");
+const pr01 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {};
+  const yes = async () => { await wait(150); const b = document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes"); if (b) { b.click(); await wait(300); } return !!b; };
+  const pick = async (v) => { $("presetPick").click(); await wait(150); const r = document.querySelector('#presetList .smp-pi[data-v="' + v + '"]'); if (r) r.click(); return yes(); };
+  const knob = (g, k) => document.querySelector('input[data-group="' + g + '"][data-key="' + k + '"]');
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+  const keep = window.ruachSetup.capture(), keepPick = $("setupLib").value, keepEx = localStorage.getItem("yue2.samplingExpert"), keepLoras = YueLoras.value();
+  const d = $("advDrawer"), dWas = d.open; d.open = true; await wait(100);
+  if (keepEx === "1") $("expertSwitch").click();
+  // the ten built in, in the mockup's order; each up to 8:00 but his own ear (1401: 10:00); Music the Studio's own numbers; Weirdness the score's alone
+  const L = HeresyPresets.list(), B = L.filter((x) => x.builtin), M = B[0].request, SG = window.ruachStudioCfg();
+  o.names = B.map((x) => x.name).join("|");
+  o.lengths = B.filter((x) => x.request.duration > 480).map((x) => x.name).join("|");
+  o.music = [M.abc_sampling.temperature, M.abc_sampling.top_p, M.semantic_sampling.temperature, M.semantic_sampling.top_p, M.cfg_scale, M.cfg_lyrics].join(" ");
+  o.studio = [SG.guidance, SG.lyrics].join(" ");
+  const odd = (x) => { const r = x.request, out = [];
+    ["abc", "semantic"].forEach((g) => Object.keys(M[g + "_sampling"]).forEach((k) => { if (r[g + "_sampling"][k] !== M[g + "_sampling"][k]) out.push(g + "." + k); }));
+    ["cfg_scale", "cfg_lyrics", "duration", "steps", "solver", "cot"].forEach((k) => { if (r[k] !== M[k]) out.push(k); }); return out.join(","); };
+  o.weird = B.filter((x) => /^Weirdness/.test(x.name)).map(odd).join("|");
+  // a LoRA in the form, then Weirdness put in from the list: its numbers in, the pick its name and unchanged, the LoRA kept
+  YueLoras.set([{ id: "yue2-jpop-t4-lora/yue2_jpop_t4.safetensors", ar: 0, nar: 0.6 }]); await wait(100);
+  o.asked1 = await pick("b8"); await wait(200);
+  o.put = { name: $("presetName").textContent, sel: $("setupLib").value, mod: !$("presetMod").hidden, back: !$("presetBack").hidden, t: knob("abc", "temperature").value, p: knob("abc", "top_p").value,
+    mt: knob("semantic", "temperature").value, loras: YueLoras.value().length, kept: localStorage.getItem("yue2.presetPick") };
+  // a number touched: «· changed», ↺, the field marked against the preset, its light amber past the tested; ↺ asks and puts the preset back
+  const mt = knob("semantic", "temperature"); mt.value = "1.02"; mt.dispatchEvent(new Event("input", { bubbles: true })); mt.dispatchEvent(new Event("change", { bubbles: true })); await wait(120);
+  o.touched = { mod: !$("presetMod").hidden, back: !$("presetBack").hidden, changed: $("presetPick").dataset.changed, marked: mt.classList.contains("is-changed"),
+    light: mt.parentNode.querySelector(".knob-light").className.replace(/cfg-light|knob-light/g, "").trim(), nums: $("presetNums").textContent, em: $("presetNums").querySelectorAll("em").length };
+  $("presetBack").click(); o.asked2 = await yes(); await wait(150);
+  o.back = { mt: knob("semantic", "temperature").value, mod: !$("presetMod").hidden, marked: knob("semantic", "temperature").classList.contains("is-changed") };
+  // Expert off: the narrow road (score 0.8–1.2), Top-k hidden, a 1.5 typed held at 1.2 and said; on: the wide road 0.1–2, Top-k seen, the Engine's row says the same; the Engine's row turns it off
+  const t = knob("abc", "temperature"), road = t.parentNode.querySelector(".knob-road");
+  o.off = { road: road.min + "-" + road.max, topk: knob("abc", "top_k").closest(".knob").checkVisibility(), also: $("alsoSolvers").closest(".field").checkVisibility(), sw: $("expertSwitch").getAttribute("aria-checked") };
+  const toastsBefore = document.querySelectorAll("#toasts .toast").length;
+  t.value = "1.5"; t.dispatchEvent(new Event("input", { bubbles: true })); t.dispatchEvent(new Event("change", { bubbles: true })); await wait(150);
+  o.held = [t.value, [...document.querySelectorAll("#toasts .toast")].slice(-1).map((x) => x.textContent).join("")];
+  $("expertSwitch").click(); await wait(150);
+  const row = document.querySelector('[data-def-check="yue2.samplingExpert"]');
+  o.on = { road: road.min + "-" + road.max, topk: knob("abc", "top_k").closest(".knob").checkVisibility(), also: $("alsoSolvers").closest(".field").checkVisibility(), sw: $("expertSwitch").getAttribute("aria-checked"),
+    kept: localStorage.getItem("yue2.samplingExpert"), engine: !!row && row.checked };
+  row.checked = false; row.dispatchEvent(new Event("change", { bubbles: true })); await wait(150);
+  o.engineOff = { sw: $("expertSwitch").getAttribute("aria-checked"), body: $("smpBody").classList.contains("is-expert"), kept: localStorage.getItem("yue2.samplingExpert") };
+  // a saved preset carries LoRAs and 10:00: put in, its length kept, the form's LoRAs untouched («Всё, кроме LoRA»)
+  const real = window.fetch, saved = { styles: [], setups: [{ name: "Suite saved 3124", request: Object.assign({}, B[0].request, { cfg_scale: 4, cfg_lyrics: 2.6, duration: 600, steps: 64, solver: "heun",
+    loras: [{ id: "yue2-industrial-rock-lora/x.safetensors", ar: 0.4, nar: 0.4 }], abc_sampling: Object.assign({}, B[0].request.abc_sampling), semantic_sampling: Object.assign({}, B[0].request.semantic_sampling, { max_tokens: 15000 }) }) }] };
+  window.fetch = (u, x) => /\\/lab\\/presets/.test(String(u)) && !(x && x.method === "POST") ? Promise.resolve(new Response(JSON.stringify(saved), { headers: { "Content-Type": "application/json" } })) : real(u, x);
+  await HeresyPresets.reload(); await wait(100);
+  $("presetPick").click(); await wait(150);
+  o.listMine = [...document.querySelectorAll("#presetList .smp-pgrp")].map((g) => g.textContent).join("|"); o.over = (document.querySelector('#presetList .smp-pi[data-v="s:Suite saved 3124"] .smp-pill') || {}).textContent;
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(80);
+  o.asked3 = await pick("s:Suite saved 3124"); await wait(200);
+  o.mine = { len: $("maxLength").value, cfg: $("cfg").value, solver: $("odeSolver").value, loras: YueLoras.value().map((l) => l.id).join(","), mod: !$("presetMod").hidden };
+  window.fetch = real; await HeresyPresets.reload();
+  // the card's own limit and the window on running out of memory, its retry with no pass in hand: Probes 1, the limit kept, the variations as they were
+  const lim0 = window.ruachProbeLimit();
+  window.ruachProbeLimit(1); await wait(50);
+  o.held2 = [$("versionsSub").textContent, $("versionsSub").getAttribute("role")];
+  window.ruachProbeLimit(0); await wait(50); o.free = $("versionsSub").textContent;
+  $("versionsSeg").querySelector('[data-n="2"]').click(); $("variationsSeg").querySelector('[data-n="3"]').click(); await wait(50);
+  const job = { id: "oom-3pr1", kind: "song", count: 2, variations: 3, request: { songs: 2, variations: 3 }, stages: [{ key: "tokens", label: "Music tokens", state: "failed" }], takes: [], resolved: {} };
+  window.ruachShowOom(job, "Out of GPU memory for the sound: 0.4 of 15.9 GB free when 3 variations of 240 s needed more.", { kv_fit: "the lyrics at the guidance: two streams where three were asked" });
+  await wait(250);
+  const box = document.querySelector(".hd-back.is-on .oom-box");
+  o.oom = box ? { title: box.querySelector(".hd-title").textContent.trim(), acts: [...box.querySelectorAll("[data-oom]")].map((b) => b.dataset.oom + ":" + b.textContent).join("|"),
+    says: /2 probes/.test(box.textContent) && /«Music tokens»/.test(box.textContent) && /0 of 6/.test(box.textContent) && /two streams/.test(box.textContent) && /stay at 3/.test(box.textContent) } : null;
+  if (box) box.querySelector('[data-oom="one"]').click(); await wait(300);
+  o.retry = { versions: $("versions").value, variations: $("variations").value, limit: window.ruachProbeLimit().limit, closed: !document.querySelector(".hd-back.is-on .oom-box"),
+    said: [...document.querySelectorAll("#toasts .toast")].slice(-1).map((x) => x.textContent).join("") };
+  window.ruachProbeLimit(lim0.limit || 0);
+  $("variationsSeg").querySelector('[data-n="1"]').click(); $("versionsSeg").querySelector('[data-n="1"]').click();
+  // the form as it was
+  YueLoras.set(keepLoras); window.ruachSetup.apply(keep); $("setupLib").value = keepPick; localStorage.setItem("yue2.presetPick", keepPick); HeresyPresets.paint();
+  if (keepEx === "1" && localStorage.getItem("yue2.samplingExpert") !== "1") $("expertSwitch").click();
+  d.open = dWas;
+  await wait(200);
+  return o; })()`);
+check("the ten built-in presets in the mockup's order, each up to 8:00 but his own ear (10:00, 1401); Music at the Studio's own numbers (0.98 / 0.95, 0.92 / 0.95, the Studio's two guidances, 3110 / 3112); Weirdness and Weirdness ++ the score's temperature and top-p alone",
+  pr01.names === "Music · up to 8:00|Musical Heresy of Creator's Ear|Restrained|Bolder delivery|Brighter style|Bright and dense|Words forward|Recitative|Weirdness|Weirdness ++" &&
+  pr01.lengths === "Musical Heresy of Creator's Ear" && pr01.music === "0.98 0.95 0.92 0.95 " + pr01.studio && pr01.weird === "abc.temperature,abc.top_p|abc.temperature,abc.top_p", JSON.stringify([pr01.names, pr01.lengths, pr01.music, pr01.weird]));
+check("  a preset put in from its list: its numbers in the form (Weirdness: 1.1 / 0.97 over the Music's 0.92), the pick its name, unchanged, kept as the one in hand; the form's LoRA stays",
+  pr01.put.name === "Weirdness" && pr01.put.sel === "b8" && !pr01.put.mod && !pr01.put.back && pr01.put.t === "1.1" && pr01.put.p === "0.97" && pr01.put.mt === "0.92" && pr01.put.loras === 1 && pr01.put.kept === "b8", JSON.stringify(pr01.put));
+check("  a number touched: the pick says «· changed» with ↺, the touched knob marked against the preset and its light amber past the tested (1.02), the number in the pick's line; ↺ asks first and puts the preset back",
+  pr01.touched.mod && pr01.touched.back && pr01.touched.changed === "semantic.temperature" && pr01.touched.marked && pr01.touched.light === "is-amber" && /1\.02/.test(pr01.touched.nums) && pr01.touched.em >= 1 &&
+  pr01.asked2 && pr01.back.mt === "0.92" && !pr01.back.mod && !pr01.back.marked, JSON.stringify([pr01.touched, pr01.asked2, pr01.back]));
+check("  Expert off: the narrow road (0.8–1.2), Top-k and Also render with hidden, a 1.5 typed held at 1.2 and said where the rest is; on: the wide road (0.1–2), all seen, kept on the Studio's profile and ticked in Engine → Defaults, whose row turns it off again",
+  pr01.off.road === "0.8-1.2" && !pr01.off.topk && !pr01.off.also && pr01.off.sw === "false" && pr01.held[0] === "1.2" && /Expert opens its whole range: 0\.1–2/.test(pr01.held[1]) &&
+  pr01.on.road === "0.1-2" && pr01.on.topk && pr01.on.also && pr01.on.sw === "true" && pr01.on.kept === "1" && pr01.on.engine &&
+  pr01.engineOff.sw === "false" && !pr01.engineOff.body && pr01.engineOff.kept === null, JSON.stringify([pr01.off, pr01.held, pr01.on, pr01.engineOff]));
+check("  a saved preset in its own group, longer than 8:00 said; put in, it keeps its own 10:00, guidance and sound, and the form's LoRA stays as it was (Viktor: «Всё, кроме LoRA»)",
+  /Saved on Forge/.test(pr01.listMine) && pr01.over === "longer than 8:00" && pr01.mine.len === "600" && pr01.mine.cfg === "4" && pr01.mine.solver === "heun" &&
+  pr01.mine.loras === "yue2-jpop-t4-lora/yue2_jpop_t4.safetensors" && !pr01.mine.mod, JSON.stringify([pr01.listMine, pr01.over, pr01.mine]));
+check("  the card's own limit said under Probes (one after another here, a click lets them side by side again), gone when forgotten",
+  pr01.held2[0] === "one after another here" && pr01.held2[1] === "button" && pr01.free === "batch · VRAM", JSON.stringify([pr01.held2, pr01.free]));
+check("  a batch of probes that ran out of memory: its window says the probes, the stage, what was kept, the engine's words and its fit check's, the variations staying; Close, Two probes one after another, Probes → 1 and retry; the retry sets Probes 1, the variations as they were, and the card keeps one probe at a time",
+  !!pr01.oom && pr01.oom.title === "The card ran out of memory" && pr01.oom.acts.split("|").sort().join("|") === "close:Close|one:Probes → 1 and retry|queue:Two probes one after another" && pr01.oom.says &&
+  pr01.retry.versions === "1" && pr01.retry.variations === "3" && pr01.retry.limit === 1 && pr01.retry.closed && /Probes are 1 now/.test(pr01.retry.said), JSON.stringify([pr01.oom, pr01.retry]));
 
 // HERESY 1169 · 1238 (Viktor 08.10.2026: «твою утилиту для генерации партитур `score`, ... прикрути её в Студию»)
+// HERESY 3127 (Viktor 29.11.2026 on the Compose room's mockup, phase 2: the blocks under the lyrics as tabs in the order of work, the third column a canvas of
+// two levels of tabs; «остаётся на Генерации, пока не щёлкнешь»; Takes a fourth tab on a 2K screen)
+section("The Musician's canvas: Setup's three tabs, Passport following the take chosen, Full passport over the room, Generation, Takes a column of their own on a 2K screen (3127)");
+const cvVw = await ev(`[innerWidth, innerHeight]`);
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await sleep(700);
+const cv1 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {}, vis = (e) => !!e && e.checkVisibility();
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+  o.right = [...document.querySelectorAll("#composeForm > .k-right > *")].map((e) => e.className).join("|");
+  o.inForm = !!document.querySelector("#composeForm :is(.k-plan, #advDrawer, #scoreDrawer, #coverDrawer)");
+  o.setup = ["#cvSetup .k-plan", "#cvSetup #coverDrawer", "#cvSetup #scoreDrawer", "#cvSetup #advDrawer"].map((s) => !!document.querySelector(s)).join(",");
+  o.tabs = [...document.querySelectorAll("#canvas .cv-tab")].filter(vis).map((b) => b.dataset.cv).join(",");
+  const w = (s) => Math.round(document.querySelector(s).getBoundingClientRect().width);
+  o.w = { canvas: w("#canvas"), lyrics: w("#composeForm > .k-right"), song: w("#composeForm > .k-left"), vw: innerWidth };
+  window.ruachCv("setup", "score"); await wait(150);
+  o.score = { on: document.querySelector("#cvSetup .cv-sub.is-on").dataset.cvs, sel: document.querySelector('#cvSetup .cv-sub-tab[aria-selected="true"]').dataset.cvs,
+    scoreVis: vis($("scoreDrawer")), smpVis: vis($("advDrawer")), take: vis($("view-take")) };
+  const abc = $("abc"), keepAbc = abc.value;
+  abc.value = ""; abc.dispatchEvent(new Event("input", { bubbles: true })); await wait(120); o.word0 = $("cvsScore").textContent;
+  abc.value = "X:1\\nK:C\\nCDEF|"; abc.dispatchEvent(new Event("input", { bubbles: true })); await wait(120); o.word1 = $("cvsScore").textContent;
+  abc.value = keepAbc; abc.dispatchEvent(new Event("input", { bubbles: true })); await wait(80);
+  $("advDrawer").open = false; await wait(50); document.querySelector('#cvSetup .cv-sub-tab[data-cvs="smp"]').click(); await wait(200);
+  o.smp = { open: $("advDrawer").open, pick: vis($("presetPick")), word: $("cvsSmp").textContent, name: $("presetName").textContent.trim(), kept: localStorage.getItem("yue2.cvSub") };
+  o.plan = $("cvsPlan").textContent;
+  // a drawer of the Setup opened by the page brings its tab forward
+  window.ruachCv("run"); $("scoreDrawer").open = false; await wait(60); $("scoreDrawer").open = true; await wait(200);
+  o.drawer = window.ruachCv().tab + "/" + window.ruachCv().sub;
+  // a take chosen in Takes: the Passport at its minimum; Full passport over the room, Esc back
+  const card = document.querySelector("#libList .take[data-name]"); card.click(); await wait(800);
+  o.pass = { tab: window.ruachCv().tab, take: vis($("takeBody")), full: vis($("cvFull")), preset: vis(document.querySelector('#metaGrid [data-field="Preset"]')),
+    words: vis(document.querySelector("#view-take .word-row")), lic: vis(document.querySelector('#metaGrid [data-field="Licence"]')), say: $("cvPassSay").textContent === document.getElementById("takeTitle").textContent };
+  $("cvFull").click(); await wait(400);
+  o.lifted = { frame: document.body.dataset.frame || "", words: vis(document.querySelector('#view-take [data-card-fold="prompt"]')), pos: getComputedStyle($("view-take")).position, full: vis($("cvFull")) };
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(400);
+  o.down = document.body.dataset.frame || "none";
+  // Generation: the take column shows the run or the idle smithery again, never the take
+  window.ruachCv("run"); await wait(250);
+  o.run = { tab: window.ruachCv().tab, body: vis($("takeBody")), shown: vis($("chain")) || vis($("takeEmpty")) };
+  window.ruachCv("pass"); await wait(250); o.back = vis($("takeBody")) && window.ruachCv().pass === card.dataset.name;
+  window.ruachCv("setup", "plan"); await wait(100);
+  o.libHome = !$("library").closest("#canvas");
+  return o; })()`);
+check("the canvas (3127): the form's second column the lyrics alone, Plan, Cover, the score and Sampling in Setup; Setup, Generation and Passport on top, Takes not under 2400 px; the canvas narrower than the lyrics",
+  cv1.right === "k-card k-lyrics" && !cv1.inForm && cv1.setup === "true,true,true,true" && cv1.tabs === "setup,run,pass" && cv1.libHome &&
+  cv1.w.canvas >= 420 && cv1.w.canvas <= 600 && cv1.w.lyrics > cv1.w.canvas && cv1.w.lyrics > cv1.w.song, JSON.stringify({ right: cv1.right, inForm: cv1.inForm, setup: cv1.setup, tabs: cv1.tabs, w: cv1.w, libHome: cv1.libHome }));
+check("  Setup's three tabs: one shown at a time (Score: its drawer, not Sampling's, not the take); each says its state (the mode, «the model writes it» / «planned ✓», the preset); Sampling opens its block and is kept",
+  cv1.score.on === "score" && cv1.score.sel === "score" && cv1.score.scoreVis && !cv1.score.smpVis && !cv1.score.take && cv1.word0 === "the model writes it" && cv1.word1 === "planned ✓" &&
+  cv1.smp.open && cv1.smp.pick && cv1.smp.name && cv1.smp.word.startsWith(cv1.smp.name) && cv1.smp.kept === "smp" && cv1.plan.length > 0, JSON.stringify({ score: cv1.score, w0: cv1.word0, w1: cv1.word1, smp: cv1.smp, plan: cv1.plan }));
+check("  a Setup drawer the page opens brings Setup and its tab forward; a take chosen in Takes brings Passport: its preset row, no style or lyrics panels, no licence, Full passport; its name on the tab",
+  cv1.drawer === "setup/score" && cv1.pass.tab === "pass" && cv1.pass.take && cv1.pass.full && cv1.pass.preset && !cv1.pass.words && !cv1.pass.lic && cv1.pass.say, JSON.stringify({ drawer: cv1.drawer, pass: cv1.pass }));
+check("  Full passport lifts the take over the room with everything (its style and lyrics), Esc puts it back; Generation shows the run or the idle smithery, never the take; Passport opens the take again",
+  cv1.lifted.frame === "take" && cv1.lifted.words && cv1.lifted.pos === "fixed" && !cv1.lifted.full && cv1.down === "none" && cv1.run.tab === "run" && !cv1.run.body && cv1.run.shown && cv1.back,
+  JSON.stringify({ lifted: cv1.lifted, down: cv1.down, run: cv1.run, back: cv1.back }));
+// HERESY 3127 · 3128 (Viktor 30.11.2026 ~14:10: «для 2K дополнительно четвёртую колонку, как ты предложил»): on a 2K screen (2560 × 1440) Takes a column of their own
+// HERESY 3136 (the check failed in a joint run, cvBack under:false, and passed alone): each measure taken once the layout has settled, the same two readings
+// 100 ms apart with the state looked for, within 6 s (the viewport's change and the room's own placing of Takes on it can still be under way 700 ms after)
+await send("Emulation.setDeviceMetricsOverride", { width: 2560, height: 1440, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+const cv2k = await ev(`(async () => { const $ = (id) => document.getElementById(id), vis = (e) => !!e && e.checkVisibility(), r = (e) => e.getBoundingClientRect(), wait = (ms) => new Promise((x) => setTimeout(x, ms));
+  const read = () => { const ws = r(document.querySelector(".workspace")), cv = r($("canvas")), lib = r($("library"));
+    return { tabs: [...document.querySelectorAll("#canvas .cv-tab")].filter(vis).map((b) => b.dataset.cv).join(","), beside: lib.left >= cv.right - 2 && Math.abs(lib.right - ws.right) <= 2,
+      whole: Math.abs(lib.top - ws.top) <= 2 && Math.abs(lib.bottom - ws.bottom) <= 2 && Math.abs(cv.bottom - ws.bottom) <= 2, list: vis($("libList")), canvas: Math.round(cv.width),
+      lyrics: Math.round(r(document.querySelector("#composeForm > .k-right")).width), song: Math.round(r(document.querySelector("#composeForm > .k-left")).width), takes: Math.round(lib.width) }; };
+  let a = read(), b = a, i = 0;
+  for (; i < 60; i++) { await wait(100); b = read(); if (JSON.stringify(a) === JSON.stringify(b) && b.beside && b.whole) break; a = b; }
+  b.ms = (i + 1) * 100; return b; })()`);
+// under 2400 px measured at this section's own 1920 × 960, not at the width the section before it left (in a joint run 1300 or 1399 px, where the room has
+// its narrow layout and Takes stand beside the canvas: the cause of the failure, which no wait would mend), the width before given back after it
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+const cvBack = await ev(`(async () => { const wait = (ms) => new Promise((x) => setTimeout(x, ms));
+  const read = () => { const cv = document.getElementById("canvas").getBoundingClientRect(), lib = document.getElementById("library").getBoundingClientRect();
+    return { under: lib.top >= cv.bottom - 2 && Math.abs(lib.left - cv.left) <= 2, tabs: [...document.querySelectorAll("#canvas .cv-tab")].filter((b) => b.checkVisibility()).map((b) => b.dataset.cv).join(","),
+      at: [Math.round(cv.left), Math.round(cv.bottom), Math.round(lib.left), Math.round(lib.top)].join() }; };
+  let a = read(), b = a, i = 0;
+  for (; i < 60; i++) { await wait(100); b = read(); if (JSON.stringify(a) === JSON.stringify(b) && b.under) break; a = b; }
+  b.ms = (i + 1) * 100; return b; })()`);
+await send("Emulation.setDeviceMetricsOverride", { width: cvVw[0], height: cvVw[1], deviceScaleFactor: 1, mobile: false }); await sleep(300);
+check("  on a 2K screen Takes is a fourth column beside the canvas, the room's whole height, the lyrics still the widest (the canvas about 640 px); under 2400 px the list is under the canvas again",
+  cv2k.tabs === "setup,run,pass" && cv2k.beside && cv2k.whole && cv2k.list && cv2k.canvas >= 600 && cv2k.lyrics > cv2k.song && cv2k.lyrics > cv2k.canvas && cv2k.lyrics > cv2k.takes &&
+  cvBack.under && cvBack.tabs === "setup,run,pass", JSON.stringify({ cv2k, cvBack }));
+
+// HERESY 3128 (Viktor 29.11.2026 on the mockup: «Своя партитура больше не вводит в заблуждение»; «Несколько партитур» and «Создать партитуру ABC» under «Пишет модель»)
+section("The score's sources in Setup → Score: the model, a recording, your take, your own; one editor; Plan's card over a backing (3128)");
+const src1 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {}, vis = (e) => !!e && e.checkVisibility();
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(150);
+  window.ruachCv("setup", "score"); await wait(150);
+  const abc = $("abc"), keep = abc.value, set = async (v) => { abc.value = v; abc.dispatchEvent(new Event("input", { bubbles: true })); await wait(100); };
+  await set("");
+  const seen = () => ({ plan: vis($("planBtn")), scores: vis($("scoresBtn")), rec: vis($("coverFromAudio")), take: vis($("coverFromTake")), bed: vis($("bedRow")), abc: vis(abc), word: $("cvsScore").textContent });
+  o.switch = [...document.querySelectorAll("#scoreSrc [data-src-go]")].map((b) => b.textContent.trim()).join("|");
+  for (const s of ["model", "rec", "take", "own"]) { document.querySelector('#scoreSrc [data-src-go="' + s + '"]').click(); await wait(120); o[s] = seen(); }
+  await set("X:1\\nK:C\\nCDEF|"); o.ownFull = $("cvsScore").textContent;
+  window.ruachCvSrc("rec"); await wait(80); o.recFull = $("cvsScore").textContent;
+  window.ruachCvSrc("model"); await wait(80); o.modelFull = $("cvsScore").textContent;
+  await set(keep);
+  o.bar = !!document.querySelector(".submit-bar #planBtn, .submit-bar #scoresBtn");
+  o.heads = vis(document.querySelector("#scoreDrawer > summary")) || vis(document.querySelector("#coverDrawer > summary"));
+  o.named = /Supply your own score/i.test(document.body.innerText);
+  // the page opening the score's old drawer brings Score forward
+  window.ruachCv("run"); await wait(120); $("scoreDrawer").open = true; await wait(150); o.opened = window.ruachCv().tab + "/" + window.ruachCv().sub + " " + $("scoreDrawer").open;
+  // Plan: the card over a backing shows its part under it, Score says it
+  window.ruachCv("setup", "plan"); await wait(120);
+  o.back0 = { card: vis($("backMode")), part: vis($("backPart")), inPlan: !!$("backPart").closest('.cv-sub[data-cvs="plan"]') };
+  $("backMode").click(); await wait(120);
+  o.back1 = { pressed: $("backMode").getAttribute("aria-pressed"), part: vis($("backPart")), read: vis($("backRead")), word: $("cvsScore").textContent };
+  $("backMode").click(); await wait(80); o.back2 = vis($("backPart"));
+  window.ruachCvSrc("model"); window.ruachCv("setup", "plan");
+  return o; })()`);
+check("Setup → Score (3128): a switch of four (the model, a recording, your take, your own); each shows its part, the one editor under all four; Create ABC Score and Several scores the model's, gone from the run bar",
+  src1.switch === "The model writes it|From a recording|From your take|Your own (MIDI, ABC)" &&
+  src1.model.plan && src1.model.scores && !src1.model.rec && !src1.model.take && !src1.model.bed && src1.model.abc &&
+  !src1.rec.plan && src1.rec.rec && !src1.rec.take && src1.rec.abc && !src1.take.rec && src1.take.take && src1.take.abc && src1.own.bed && !src1.own.plan && src1.own.abc && !src1.bar,
+  JSON.stringify({ bar: src1.bar, seen: ["model", "rec", "take", "own"].map((k) => k + ":" + ["plan", "scores", "rec", "take", "bed", "abc"].map((x) => src1[k][x] ? 1 : 0).join("")).join(" ") }));
+check("  Score's tab says where its score comes from and whether one is there («the model writes it» / «planned ✓», «from a recording ✓», «your own ✓»); no head «Supply your own score» left, the page names it nowhere; the page opening it brings Score",
+  src1.model.word === "the model writes it" && src1.rec.word === "from a recording" && src1.own.word === "your own" && src1.ownFull === "your own ✓" && src1.recFull === "from a recording ✓" &&
+  src1.modelFull === "planned ✓" && !src1.heads && !src1.named && src1.opened === "setup/score true", JSON.stringify({ words: [src1.model.word, src1.rec.word, src1.own.word, src1.ownFull, src1.recFull, src1.modelFull], heads: src1.heads, named: src1.named, opened: src1.opened }));
+check("  Plan's fourth card «Over my backing»: chosen, Vocal over My Backing's part under it (Read the backing, Sing over it), Score says «by the backing»; again, it folds",
+  src1.back0.card && !src1.back0.part && src1.back0.inPlan && src1.back1.pressed === "true" && src1.back1.part && src1.back1.read && src1.back1.word === "by the backing" && !src1.back2,
+  JSON.stringify({ back0: src1.back0, back1: src1.back1, back2: src1.back2 }));
+
+// HERESY 3128 (Viktor 30.11.2026 14:00 on the live room at 1920 × 1080: «Полоса генерации не прижимается к полу. Вторая колонка с редактором лирики: нужно удалить
+// схлопывание блока и вытянуть его по высоте без прокрутки, потому что только он один в колонке»): the run bar on the room's floor, the lyrics the column's height
+const floorAt = async (w, h, fold) => {
+  await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(600);
+  return ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id);
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(150);
+    const lib = $("library"), folded = () => lib.classList.contains("is-folded");
+    if (${fold ? "!" : ""}folded() && $("libFold") && $("libFold").checkVisibility()) { $("libFold").click(); await wait(250); }
+    else if (${fold ? "!" : ""}folded() && $("libUnfold")) { $("libUnfold").click(); await wait(250); }
+    const ws = document.querySelector(".workspace").getBoundingClientRect(), bar = document.querySelector("#composeForm > .submit-bar").getBoundingClientRect(),
+      vc = $("view-compose").getBoundingClientRect(), kr = document.querySelector("#composeForm > .k-right"), krr = kr.getBoundingClientRect(), ta = $("lyrics").getBoundingClientRect();
+    const f = document.querySelector('[data-fold="lyrics"]'); f.querySelector(".label").click(); await wait(120);
+    const o = { folded: folded(), floor: Math.round(ws.bottom - bar.bottom), compose: Math.round(ws.bottom - vc.bottom), scrolls: kr.scrollHeight - kr.clientHeight,
+      fill: Math.round(krr.bottom - ta.bottom), lyricsH: Math.round(ta.height), col: Math.round(krr.height), foldable: f.classList.contains("is-folded"),
+      chev: !!f.querySelector(".fold-chev") && f.querySelector(".fold-chev").checkVisibility(),
+      shares: [document.querySelector("#composeForm > .k-left"), kr, $("canvas"), lib].map((e) => Math.round(e.getBoundingClientRect().width / ws.width * 1000) / 1000) };
+    if (o.foldable) f.querySelector(".label").click();
+    return o; })()`);
+};
+const flVw = await ev(`[innerWidth, innerHeight]`);
+const fl1 = await floorAt(1920, 1080, false), fl2 = await floorAt(1920, 1080, true), fl3 = await floorAt(2560, 1440, false);
+await floorAt(1920, 1080, false);   // the list unfolded again, as the suite had it
+await send("Emulation.setDeviceMetricsOverride", { width: flVw[0], height: flVw[1], deviceScaleFactor: 1, mobile: false }); await sleep(600);
+const flNear = (got, want) => want.every((w, i) => Math.abs(got[i] - w) <= 0.03);
+const flOk = (o) => o.floor <= 2 && o.compose <= 1 && o.scrolls <= 1 && o.fill <= 90 && o.lyricsH >= o.col - 140 && !o.foldable && !o.chev;   // the counts' line under the box
+check("the run bar on the room's floor right above the player, the lyrics the second column's whole height with no fold and no scroll of the column, the columns 30 / 40 / 30 % of the room at 1920 × 1080 (Takes unfolded and folded) and 22.5 / 35 / 25 / 17.5 % at 2560 × 1440 with Takes a fourth (3128)",
+  !fl1.folded && fl2.folded && flOk(fl1) && flOk(fl2) && flOk(fl3) && flNear(fl1.shares, [0.3, 0.4, 0.3]) && flNear(fl3.shares, [0.225, 0.35, 0.25, 0.175]), JSON.stringify({ fl1, fl2, fl3 }));
+
 section("Recite: the lyrics laid on the score in the form");
 const RSCORE = 'X:1\nT:\nM:4/4\nL:1/16\nQ:1/4=100\nV: Vocal clef=treble name="Vocal Melody" snm="Vocal"\nV: Ins clef=treble name="Ins Melody" snm="Inst."\nK:Am\n% intro\nV: Vocal\n"Am"z16|"F"z16|\nV: Ins\nA4c4e4c4|F4A4c4A4|\n% verse\nV: Vocal\n"Am"z16|"F"z16|"C"z16|"G"z16|\nV: Ins\nA4c4e4c4|F4A4c4A4|C4E4G4E4|G4B4d4B4|\nV: Vocal\n"Am"z16|"F"z16|"C"z16|"E7"z16|\nV: Ins\nA4c4e4c4|F4A4c4A4|C4E4G4E4|E4^G4B4^G4|\n';
 const RLYR = "[Verse]\nОдна строка, и ещё слова.\nВторая строка тут.\n\n[Chorus]\nПрипев один.";
@@ -1666,6 +2029,64 @@ check("the chain goes Debuzz › Upscale › Stems › Remaster › Upscale: the
   chainA.locked0 === true && chainA.locked1 === false && chainA.take && chainA.body.stems === true && chainA.body.stems_mode === "four" && chainA.body.upscale === true &&
   chainA.body.upscale_end === true && chainA.body.upscale_end_mode === "subtle" && chainA.body.deess === true && chainA.split[0] === "four" &&
   /mode=four&source=derived%2Fupscale-subtle-20261008-125828%2Fupscale-subtle-A\.flac$/.test(chainA.stemsUrl), JSON.stringify(chainA));
+
+// HERESY 3085 (Viktor 28.11.2026: «давай заберём все сепараторы, которых у нас нет, в ноду стеммера Огранщика»; «чтобы в ноде Огранщика стеммера юзер смог выбрать
+// подходящий для него движок»)
+section("the stemmer's engines (3085): hidden while the lab knows no list; drawn from its list, four pickers of the Studio's, an engine not here offered with where to fetch it; the choice kept and sent with a split and with the chain only where it is away from the first of each, a stage the mode does not run left out");
+const eng3085 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, sent = [], o = {};
+  const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+  const D = window.HeresyDerived, box = document.getElementById("stEngines"), mode = document.getElementById("pcStemsMode"), st = document.getElementById("pcStems");
+  o.hidden0 = box.hidden; o.none0 = D.stemEngines("eight");
+  window.fetch = function (u, opt) { u = String(u);
+    if (u === "/lab/stems/engines") return json({ engines: { voice: ["ep317", "leapxe"], band: ["sw", "6s"], lead: ["becruily", "aufr33"], drums: ["none", "kit"] },
+      modes: { voice: ["vocals", "four", "six", "eight"], band: ["six", "eight"], lead: ["eight"], drums: ["four", "six", "eight"] },
+      here: { voice: { ep317: true, leapxe: false }, band: { sw: true, "6s": true }, lead: { becruily: true, aufr33: true }, drums: { none: true, kit: true } },
+      kit: ["kick", "snare", "toms", "hihat", "ride", "crash"] });
+    if (u.startsWith("/lab/stems?")) { sent.push(u); return json({ status: "failed", error: "stubbed" }, 500); }
+    if (u === "/lab/chain" && opt && opt.method === "POST") { sent.push(JSON.parse(opt.body)); return json({ status: "running", steps: [{ step: "debuzz", status: "running" }], final: "" }, 202); }
+    if (u.startsWith("/lab/chain?")) return json({ status: "none" });
+    return real(u, opt); };
+  const hadTake = (document.getElementById("postTitle").textContent || "").trim() !== "", stub = { name: "suite-engines-take", label: "suite engines", seconds: 21 };
+  if (!hadTake) { window.HeresyPost.setTake(stub); window.HeresyDerived.setTake(stub); }
+  const was = { mode: mode.value, st: st.checked };
+  try { localStorage.removeItem("yue2.stemEngines"); } catch (e) { /* none kept */ }
+  try {
+    await D.loadEngines(); await wait(150);
+    const sels = [...box.querySelectorAll("select[data-eng]")];
+    o.shown = !box.hidden; o.n = sels.length; o.picks = box.querySelectorAll(".hc-pick").length; o.values = sels.map((s) => s.value).join(",");
+    const v = document.getElementById("stEngVoice");
+    o.leap = { disabled: v.options[1].disabled, text: v.options[1].textContent, say: document.getElementById("stEngSay").hidden ? "" : document.getElementById("stEngSay").textContent };
+    o.none1 = D.stemEngines("eight");
+    const set = (id, val) => { const s = document.getElementById(id); s.value = val; s.dispatchEvent(new Event("change", { bubbles: true })); };
+    set("stEngBand", "6s"); set("stEngLead", "aufr33"); set("stEngDrums", "kit");
+    o.kept = JSON.parse(localStorage.getItem("yue2.stemEngines") || "null");
+    o.eight = D.stemEngines("eight"); o.four = D.stemEngines("four"); o.vocals = D.stemEngines("vocals");
+    document.querySelector('[data-dv-split="six"]').click(); await wait(250);
+    o.url = sent.find((x) => typeof x === "string") || "";
+    st.checked = true; st.dispatchEvent(new Event("change", { bubbles: true })); mode.value = "eight"; mode.dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("pcRun").disabled = false; document.getElementById("pcRun").click(); await wait(250);
+    const body = sent.find((x) => typeof x === "object") || {};
+    o.chain = { mode: body.stems_mode, engines: body.stems_engines };
+  } finally {
+    window.fetch = real;
+    try { localStorage.removeItem("yue2.stemEngines"); } catch (e) { /* none kept */ }
+    mode.value = was.mode; mode.dispatchEvent(new Event("change", { bubbles: true })); st.checked = was.st; st.dispatchEvent(new Event("change", { bubbles: true }));
+    ["stEngBand", "stEngLead", "stEngDrums"].forEach((id) => { const s = document.getElementById(id); s.value = s.options[0].value; });
+    box.hidden = true;
+    if (!hadTake) { window.HeresyPost.setTake(null); window.HeresyDerived.setTake(null); }
+  }
+  return o; })()`);
+check("the mock's lab knows no list: the engines' row hidden, nothing sent", eng3085.hidden0 === true && eng3085.none0 === "", JSON.stringify(eng3085));
+check("  from the lab's list: four pickers of the Studio's, each on the first of its stage; Leap Xe not here: offered off, and the line under the row says where it comes from; still nothing sent",
+  eng3085.shown && eng3085.n === 4 && eng3085.picks === 4 && eng3085.values === "ep317,sw,becruily,none" && eng3085.leap.disabled &&
+  eng3085.leap.text === "BS-Roformer-Leap Xe (pcunwa) · not here" && eng3085.leap.say === "Not here yet: BS-Roformer-Leap Xe (pcunwa). Engine → Models and LoRAs fetches them" &&
+  eng3085.none1 === "", JSON.stringify(eng3085));
+check("  HTDemucs 6s, the aufr33 karaoke and the drum kit chosen: kept in this browser; eight sends all three, four the kit alone, vocals none",
+  JSON.stringify(eng3085.kept) === JSON.stringify({ band: "6s", lead: "aufr33", drums: "kit" }) && eng3085.eight === "band=6s,lead=aufr33,drums=kit" &&
+  eng3085.four === "drums=kit" && eng3085.vocals === "", JSON.stringify(eng3085));
+check("  a six split asks /lab/stems with the six's engines; the chain's eight stems carry the eight's",
+  /mode=six&engines=band%3D6s%2Cdrums%3Dkit$/.test(eng3085.url) && eng3085.chain.mode === "eight" && eng3085.chain.engines === "band=6s,lead=aufr33,drums=kit", JSON.stringify(eng3085));
 
 // HERESY 1169 · 1247 (Viktor 08.10.2026: «где у нас i в кружочке для тултипов, замени этот артефакт Кита на красивую svg иконку… не нужно в кружочек»; «…жёлтым треуголик с воскл. знаком. Такое тоже переделай в правильную SVG иконку. И всюду пройдись»)
 section("the signs drawn: an i without a circle, a warning's triangle");
@@ -1765,12 +2186,12 @@ check("F1 opens the guide and shuts it; the box 1800 wide at most and 94 vh tall
 // HERESY 1169 · 1251 (Viktor 08.10.2026: «В английском как базовом нашем языке, по правилам оформления заголовков исправь сущ. и прил., чтобы начинались с заглавной. `The guide` > `The Guide` и т.п.»)
 section("English headings in title case, still in every language");
 const tcase = await ev(`(() => { const name = (sel) => (document.querySelector(sel) || {}).textContent || "";
-  const sums = [...document.querySelectorAll("#view-compose .sum-name")].map((s) => s.textContent.trim());
+  const sums = [...document.querySelectorAll(":is(#view-compose, #cvSetup) .sum-name")].map((s) => s.textContent.trim());   /* HERESY 3127: three of them in the canvas's Setup */
   return { sums, planner: [...document.querySelectorAll("#advDrawer h4")].map((h) => h.textContent.trim()).join("|"),
     ru: window.RuachI18n.look("Supply Your Own Score", "ru"), uk: window.RuachI18n.look("Server Log", "uk") }; })()`);
-check("the page's English headings in title case (Start from an Idea, Cover or Remix, Supply Your Own Score, Score Planner, Music Tokens, Sound and Output); their new words keep their translations",
+check("the page's English headings in title case (Start from an Idea, Cover or Remix, Supply Your Own Score; the Sampling's stages Score, Music, Sound, 3124); their new words keep their translations",
   ["Start from an Idea", "Cover or Remix", "Supply Your Own Score", "Sampling and Denoising"].every((s) => tcase.sums.includes(s)) &&
-  /Score Planner/.test(tcase.planner) && /Music Tokens/.test(tcase.planner) && /Sound and Output/.test(tcase.planner) && tcase.ru === "Своя партитура" && tcase.uk === "Лог сервера",
+  /^Score\b/.test(tcase.planner) && /\|Music\b/.test(tcase.planner) && /\|Sound\b/.test(tcase.planner) && tcase.ru === "Своя партитура" && tcase.uk === "Лог сервера",
   JSON.stringify(tcase));
 
 // HERESY 1169 · 1253 (Viktor 08.10.2026: «Full as the default, the 6144 default score cap (8192 at max limit)»)
@@ -1797,12 +2218,12 @@ const sel6 = await ev(`(() => { const fits = (sel) => { const cs = getComputedSt
   const pickFits = (id) => { const t = document.getElementById(id).querySelector(".pick-name"); return Math.round(t.clientWidth - t.scrollWidth); };
   const n = document.querySelector(".lora-notes"), i = document.querySelector(".info"), was = n.hidden; n.hidden = false; n.classList.remove("is-warn");
   const keyPick = (s) => { const p = s.nextElementSibling && s.nextElementSibling.querySelector(".hc-pick-now"); return s.offsetParent || !p ? fits(s) : Math.round(p.clientWidth - p.scrollWidth); };   // HERESY 2544: the key in the Studio's picker
-  const out = { key: keyPick(document.getElementById("songKey")), writer: pickFits("wrHandPickBtn"), profile: pickFits("setupLibBtn"),   // HERESY 1438: the pick buttons
+  const out = { key: keyPick(document.getElementById("songKey")), writer: pickFits("wrHandPickBtn"), profile: (() => { const t = document.getElementById("presetName"); return Math.round(t.clientWidth - t.scrollWidth); })(),   // HERESY 1438: the pick buttons; 3124: the preset's own
     notesOwn: getComputedStyle(n).maskImage !== getComputedStyle(i).maskImage && /svg/.test(getComputedStyle(n).maskImage) };
   n.hidden = was; return out; })()`);
 await ev(`(() => { window.ruachTextSize("f", 0); document.querySelector('#view-compose .frame-big').click(); return true; })()`);
 await waitFor(`!document.body.dataset.frame`, 3000, 50);
-check("at a lifted frame's +6 the key, the Writer's and the profile's selects show their whole words (their widths in em); the LoRA notes are a drawn list, not a second i",
+check("at a lifted frame's +6 the key, the Writer's and the preset's picks show their whole words (their widths in em); the LoRA notes are a drawn list, not a second i",
   sel6.key >= -1 && sel6.writer >= -1 && sel6.profile >= -1 && sel6.notesOwn, JSON.stringify(sel6));
 
 // HERESY 1169 · 1255 (Viktor 08.10.2026: «RC3 завтра или послезавтра с Artist Early Preview»; «Код Художника оправданнее строит на рабочем Krea2»)
@@ -1911,14 +2332,17 @@ const ar7 = await ev(`(async () => {
   $("arDraw").click(); await wait(300);
   const asked = window.__ar7Asked.filter((a) => a[0] === "draw").map((a) => a[1]);
   out.previewAsked = asked.length ? asked[0].preview : "none"; out.liveKept = localStorage.getItem("yue2.arLive");
-  document.querySelector('#arBar [data-look="gallery"]').click(); await wait(200);
+  document.querySelector('#arBar [data-look="gallery"]').click();
+  for (let i = 0; i < 80 && !document.querySelector(".ar-gpic"); i++) await wait(50);   // HERESY 3022 (the review): the gallery drawn, not 200 ms
   out.gallery = document.querySelectorAll(".ar-gpic").length; out.total = $("arTotal").textContent; out.filtersShown = !$("arFilters").hidden;
   document.querySelector('#arFilters [data-filter="16:9"]').click(); await wait(100); out.wide = document.querySelectorAll(".ar-gpic").length;
   document.querySelector('#arFilters [data-filter="star"]').click(); await wait(100); out.starred = document.querySelectorAll(".ar-gpic").length;
   document.querySelector('#arFilters [data-filter="all"]').click(); await wait(100);
   document.querySelector('#arSizes [data-size="l"]').click(); await wait(100);
   out.size = getComputedStyle(document.querySelector(".ar-gallery")).getPropertyValue("--g-h").trim(); out.sizeKept = localStorage.getItem("yue2.arSize");
-  document.querySelector('.ar-gpic[data-g="0"] .ar-star').click(); await wait(250);
+  document.querySelector('.ar-gpic[data-g="0"] .ar-star').click();
+  // HERESY 3022 (the review: red under load 44–64): the star waited for in its own mock (asked) and on its tile (lit), not 250 ms
+  for (let i = 0; i < 100 && !(window.__ar7Asked.some((a) => a[0] === "star") && document.querySelector('.ar-gpic[data-g="0"] .ar-star.is-on')); i++) await wait(50);
   out.star = (window.__ar7Asked.filter((a) => a[0] === "star")[0] || [])[1] || null;
   out.starOn = document.querySelector('.ar-gpic[data-g="0"] .ar-star').classList.contains("is-on");
   document.querySelector('.ar-gpic[data-g="0"] .ar-thumb').click(); await wait(80); document.querySelector('#arStage [data-stage="view"]').click(); await wait(250);   // 1271: picked, then over the page
@@ -2081,11 +2505,11 @@ const r62 = await ev(`(async () => {
     shift: !document.getElementById("voiceShiftRow").classList.contains("is-hidden"), filled: abc.value.length > 20 };
   abc.value = was; await wait(400);
   if (drawer && open !== null) drawer.open = open;
-  return { before, after, save: document.getElementById("setupSave").textContent.trim() };
+  return { before, after, save: document.getElementById("setupSave").getAttribute("aria-label") };   // HERESY 3124: an icon, as the style's Save
 })()`);
 check("an example put in by the page (no key pressed): Recite and the voice shift show, MIDI lights",
   !r62.before.recite && !r62.before.midi && r62.after.filled && r62.after.recite && r62.after.midi && r62.after.shift, JSON.stringify(r62));
-check("  the profile's button says Save", r62.save === "Save", r62.save);
+check("  the preset's button says Save preset…", r62.save === "Save preset…", r62.save);
 await ev(`document.querySelector('.topbar [data-tab="${r62Tab}"]')?.click(); true`);
 await sleep(300);
 
@@ -2690,6 +3114,205 @@ await ev(`(() => { window.ruachWaveSections([], true); const a = document.getEle
 check("a score's sections as times at its tempo (intro at 0, the verse two bars of 100 BPM later); on the player's wave a click 3 px by a section's line goes to its very start, one far from any where it lands",
   ws82.o.fromScore === "intro@0.0,verse@4.8" && Math.abs(ws82a - ws82.d * 0.5) < 0.02 && Math.abs(ws82b - ws82.d * 0.75) < ws82.d * 0.02, JSON.stringify({ ws82, ws82a, ws82b }));
 
+// HERESY 3166 · 3167 (Viktor, late November 2026: the outputs folder fattens silently; the Studio's folder in rings in the Engine): Engine → Disk space over a
+// stub of the lab (/lab/storage/watch, /lab/storage): the watchdog's numbers, its two lines, the mark in the player's bar and its toast once per crossing, the
+// ways to free space (the Librarian's trash and a workspace opened there), the sunburst's rings, its legend, a zoom and back, «Measure again»; a lab
+// without Disk space leaves the bar alone; in Russian
+section("Engine → Disk space (3166, 3167): the outputs' watchdog (its numbers, its two lines, the mark in the player's bar and one toast per crossing, the ways to free space that open the Librarian) and the Studio's folder in rings (drawn from the lab's tree, its legend, a zoom in and out, «Measure again»); a lab without it says nothing; in Russian");
+const st1 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, asked = [], o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+  const GB = 1e9, keep = { cap: localStorage.getItem("yue2.diskWatchCap"), floor: localStorage.getItem("yue2.diskWatchFloor"), on: localStorage.getItem("yue2.diskWatch"),
+    said: localStorage.getItem("ruach.diskWatchSaid"), tab: document.body.dataset.tab, lib: window.HeresyCollection.keepState() };
+  ["yue2.diskWatchCap", "yue2.diskWatchFloor", "yue2.diskWatch", "ruach.diskWatchSaid"].forEach((k) => localStorage.removeItem(k));
+  const leaf = (n, b, extra) => Object.assign({ n, p: "/s/" + n, b, f: 10, k: "models" }, extra || {});
+  const tree = { n: "", root: true, p: "/s", b: 1000 * GB, f: 100, c: [
+    { n: "Models", cat: "models", p: "/s", b: 500 * GB, f: 40, k: "models", c: [leaf("engine", 300 * GB, { c: [leaf("finetunes", 200 * GB), leaf("yue2", 100 * GB)] }), leaf("artist", 200 * GB)] },
+    { n: "Outputs", cat: "outputs", p: "/s", b: 300 * GB, f: 30, k: "outputs", c: [{ n: "Musician", realm: "creator", p: "/s/outputs", b: 250 * GB, f: 20, k: "outputs",
+        c: [{ n: "Big One", ws: "Big One", realm: "creator", p: "/s/outputs", b: 200 * GB, f: 15, takes: 120, k: "outputs" }, { n: "", none: true, realm: "creator", p: "/s/outputs", b: 50 * GB, f: 5, takes: 9, k: "outputs" }] },
+      { n: "Narrator", realm: "reader", p: "/s/outputs", b: 50 * GB, f: 10, k: "outputs", c: [{ n: "Book", ws: "Book", realm: "reader", p: "/s/outputs", b: 50 * GB, f: 10, takes: 4, k: "outputs" }] }] },
+    { n: "Your data", cat: "user", p: "/s", b: 60 * GB, f: 10, k: "user", c: [leaf("user", 60 * GB, { k: "user" })] },
+    { n: "Caches", cat: "caches", p: "/s", b: 80 * GB, f: 10, k: "caches", c: [leaf("tmp", 40 * GB, { k: "caches" }), leaf("uv", 40 * GB, { k: "caches", outside: true, p: "~/.cache/uv" })] },
+    { n: "Trash", cat: "trash", p: "/s", b: 30 * GB, f: 5, k: "trash", c: [{ n: "", library_trash: true, p: "/s/trash", b: 25 * GB, f: 4, k: "trash", c: [leaf("2026-12-01", 25 * GB, { k: "trash" })] },
+      { n: "artist", artist_trash: true, p: "/s/trash/artist", b: 5 * GB, f: 1, k: "trash" }] },
+    { n: "The rest", cat: "rest", p: "/s", b: 30 * GB, f: 5, k: "rest", c: [leaf("build", 30 * GB, { k: "rest" })] }] };
+  let W = { outputs: { path: "/s/outputs", real: "/s/outputs", bytes: 300 * GB, files: 30632, counted: Date.now() / 1000, counting: false },
+    trash: { bytes: 30 * GB, files: 5 }, disk: { path: "/s/outputs", total: 4000 * GB, free: 900 * GB, used: 3100 * GB },
+    workspaces: [["Big One", 200 * GB, 120, "creator"], ["Book", 50 * GB, 4, "reader"]], workspaces_at: Date.now() / 1000 - 120, trash_takes: 214 };
+  let gone = false, T = { tree, at: Date.now() / 1000 - 300, took: 66, files: 100, partial: false, scanning: false, error: "", disk: W.disk };
+  window.fetch = (u, opt) => { u = String(u && u.url || u);
+    if (u.startsWith("/lab/storage")) { asked.push(u); if (gone) return json({ error: "Not found" }, 404); }
+    if (u.startsWith("/lab/storage/watch")) return json(W);
+    if (u.startsWith("/lab/storage?scan=1")) return json(Object.assign({}, T, { said: "already counting", scanning: true }));
+    if (u.startsWith("/lab/storage")) return json(T);
+    return real(u, opt); };
+  const mine = () => [...document.querySelectorAll("#toasts .toast")].filter((t) => /free space|Disk space|disk keeps|outputs \\(/.test(t.textContent)).length;
+  const mark = () => { const m = document.getElementById("storeMark"); return m.hidden ? "hidden" : m.dataset.s; };
+  try {
+    await window.HeresyStorage.watch();
+    o.calm = { mark: mark(), toasts: mine() };
+    window.ruachOpenEngineAt("disk");
+    o.tab = document.querySelector('#engineTabs [data-etab="disk"]').getAttribute("aria-selected") + "|" + ["storageCard", "sunCard"].map((id) => !document.getElementById(id).classList.contains("is-tab-off")).join();
+    await until(() => document.querySelectorAll("#sunSvg .sun-part").length >= 10 && /Within the lines/.test(document.getElementById("stSay").textContent));
+    o.line = document.getElementById("stLine").textContent;
+    o.say = document.getElementById("stSay").textContent;
+    o.ph = document.getElementById("stCap").placeholder + "|" + document.getElementById("stFloor").placeholder;
+    // the outputs past a line of the user's: the mark and one toast
+    const cap = document.getElementById("stCap"); cap.value = "250"; cap.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(100);
+    o.over = { mark: mark(), toasts: mine(), key: localStorage.getItem("yue2.diskWatchCap"), said: localStorage.getItem("ruach.diskWatchSaid"), tip: document.getElementById("storeMark").dataset.tip,
+      act: [...document.querySelectorAll("#toasts .toast")].some((t) => /passed your line of 250 GB/.test(t.textContent) && /Ways to free space/.test(t.textContent)) };
+    await window.HeresyStorage.watch();
+    o.again = mine();
+    // the disk under its floor too: a new crossing, a second toast; the mark red
+    W = Object.assign({}, W, { disk: Object.assign({}, W.disk, { free: 15 * GB }) });
+    await window.HeresyStorage.watch();
+    o.low = { mark: mark(), toasts: mine(), said: localStorage.getItem("ruach.diskWatchSaid"), meter: document.querySelectorAll("#stMeter .st-free.is-low").length };
+    // within the lines again: the mark gone, the crossing forgotten
+    W = Object.assign({}, W, { disk: Object.assign({}, W.disk, { free: 900 * GB }) });
+    cap.value = ""; cap.dispatchEvent(new Event("change", { bubbles: true }));
+    await window.HeresyStorage.watch();
+    o.back = { mark: mark(), said: localStorage.getItem("ruach.diskWatchSaid"), key: localStorage.getItem("yue2.diskWatchCap") };
+    // not watched: past both lines, no mark, no toast
+    const on = document.getElementById("stOn"); on.checked = false; on.dispatchEvent(new Event("change", { bubbles: true }));
+    W = Object.assign({}, W, { disk: Object.assign({}, W.disk, { free: 5 * GB }) });
+    const before = mine();
+    await window.HeresyStorage.watch();
+    o.off = { mark: mark(), toasts: mine() - before, key: localStorage.getItem("yue2.diskWatch"), say: document.getElementById("stSay").textContent };
+    on.checked = true; on.dispatchEvent(new Event("change", { bubbles: true }));
+    W = Object.assign({}, W, { disk: Object.assign({}, W.disk, { free: 900 * GB }) });
+    await window.HeresyStorage.watch();
+    // a floor out of its range is refused, said
+    const fl = document.getElementById("stFloor"); fl.value = "0"; fl.dispatchEvent(new Event("change", { bubbles: true }));
+    o.badFloor = [localStorage.getItem("yue2.diskWatchFloor"), [...document.querySelectorAll("#toasts .toast")].some((t) => /A whole number of GB from 1 to 100000/.test(t.textContent))];
+    // the ways: the trash, the biggest workspaces, the move
+    o.ways = [...document.querySelectorAll("#stWays .st-way")].map((r) => (r.querySelector("b") ? r.querySelector("b").textContent : "") + "|" + (r.querySelector(".st-way-size") ? r.querySelector(".st-way-size").textContent : "") +
+      "|" + [...r.querySelectorAll("button")].map((b) => b.dataset.stOpen || (b.dataset.stFolders ? "folders" : "")).join("+"));
+    // the sunburst: six categories in the legend, in their order with their shares; the part under the pointer read; a zoom in and back
+    o.legend = [...document.querySelectorAll("#sunLegend .sun-leg")].map((b) => b.querySelector(".sun-leg-n").textContent.trim() + " " + b.querySelector(".sun-leg-p").textContent);
+    o.rings = [1, 2, 3].map((d) => [...document.querySelectorAll("#sunSvg .sun-part")].filter((p) => p.dataset.p.split(".").length === d).length);
+    document.querySelector('#sunLegend .sun-leg[data-p="1"]').dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    o.read = document.getElementById("sunRead").textContent;
+    o.dim = document.getElementById("sunSvg").classList.contains("is-hovering") && document.querySelectorAll("#sunSvg .sun-part.is-on").length;
+    document.querySelector('#sunLegend .sun-leg[data-p="1"]').click();
+    await wait(50);
+    o.zoom = { crumbs: [...document.querySelectorAll("#sunCrumbs .sun-crumb")].map((b) => b.textContent).join(" › "), legend: [...document.querySelectorAll("#sunLegend .sun-leg-n")].map((b) => b.textContent.trim()).join(), hover: document.getElementById("sunSvg").classList.contains("is-hovering") };
+    document.querySelector("#sunSvg [data-sun-up]").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await wait(50);
+    o.out = document.querySelectorAll("#sunCrumbs .sun-crumb").length;
+    document.querySelector('#sunSvg .sun-part[data-p="5"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));   // the rest: a zoom into it
+    await wait(50);
+    o.zoomRest = document.querySelectorAll("#sunCrumbs .sun-crumb").length;
+    window.HeresyStorage.zoom([]);
+    document.getElementById("sunScan").click();
+    await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => /being measured already/.test(t.textContent)));
+    o.scan = asked.filter((u) => u === "/lab/storage?scan=1").length + "|" + [...document.querySelectorAll("#toasts .toast")].some((t) => /being measured already/.test(t.textContent));
+    // a workspace opened in the Librarian from the ways
+    document.querySelector('#stWays [data-st-open="Big One"]').click();
+    await until(() => document.body.dataset.tab === "collection" && window.HeresyCollection.place() === "Big One");
+    o.lib = document.body.dataset.tab + "|" + window.HeresyCollection.place() + "|" + document.getElementById("view-engine").classList.contains("is-hidden");
+    window.ruachOpenEngineAt("disk");
+    document.querySelector('#stWays [data-st-open="__trash"]').click();
+    await until(() => window.HeresyCollection.place() === "__trash");
+    o.trash = window.HeresyCollection.place();
+    // in Russian: the tab, the card, the watchdog's words with the catalog's units and plural
+    window.RuachI18n.set("ru");
+    window.ruachOpenEngineAt("disk");
+    await wait(150);
+    await window.HeresyStorage.watch();
+    await wait(150);
+    o.ru = [document.querySelector('#engineTabs [data-etab="disk"]').textContent, document.querySelector("#storageCard h3").textContent.trim(), document.getElementById("stLine").textContent,
+      document.querySelector("#sunCard h3").textContent.trim(), document.querySelector("#sunLegend .sun-leg-n").textContent.trim()].join(" | ");
+    window.RuachI18n.set("en");
+    // a lab without Disk space: no mark, no toast, nothing said wrong
+    gone = true;
+    localStorage.removeItem("ruach.diskWatchSaid");
+    const b2 = mine();
+    await window.HeresyStorage.watch();
+    o.gone = { mark: mark(), toasts: mine() - b2, line: document.getElementById("stLine").textContent };
+  } finally {
+    window.fetch = real;
+    [...document.querySelectorAll("#toasts .toast")].forEach((t) => t.remove());
+    Object.entries({ "yue2.diskWatchCap": keep.cap, "yue2.diskWatchFloor": keep.floor, "yue2.diskWatch": keep.on, "ruach.diskWatchSaid": keep.said }).forEach(([k, v]) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+    window.RuachI18n.set("en");
+    const back = document.getElementById("engineBack");
+    if (!document.getElementById("view-engine").classList.contains("is-hidden")) back.click();
+    window.HeresyCollection.putState(keep.lib);
+    const t = document.querySelector('.topbar [data-tab="' + (keep.tab || "create") + '"]'); if (t) t.click();
+    document.getElementById("storeMark").hidden = true;
+  }
+  return o; })()`);
+check("Disk space (3166): the tab beside Folders and Security shows its two cards; the outputs, their files and their disk said; within the lines by default (the outputs' line the free room, its value the placeholder; the floor 20 GB), no mark, no toast",
+  st1.tab === "true|true,true" && /Outputs: 300 GB · 30,632 files · their disk: 900 GB free of 4 TB/.test(st1.line) && /^Within the lines: the outputs are smaller than the room still free/.test(st1.say) &&
+  st1.ph === "900|20" && st1.calm.mark === "hidden" && st1.calm.toasts === 0, JSON.stringify({ tab: st1.tab, line: st1.line, say: st1.say, ph: st1.ph, calm: st1.calm }));
+check("  past the user's line: the mark in the player's bar (amber), its tip in words, one toast with «Ways to free space»; the line kept in yue2.diskWatchCap; asked again, no second toast",
+  st1.over.mark === "over" && st1.over.toasts === 1 && st1.over.act && st1.over.key === "250" && st1.over.said === "cap" && /passed your line of 250 GB/.test(st1.over.tip) && st1.again === 1, JSON.stringify(st1.over) + " again " + st1.again);
+check("  the disk under its floor as well: a new crossing, a second toast, the mark red, the free room red on the bar; back within the lines: the mark gone, the crossing forgotten",
+  st1.low.mark === "low" && st1.low.toasts === 2 && st1.low.said === "cap floor" && st1.low.meter === 1 && st1.back.mark === "hidden" && st1.back.said === null && st1.back.key === null,
+  JSON.stringify({ low: st1.low, back: st1.back }));
+check("  not watched (yue2.diskWatch off): past the floor, no mark and no toast, said so; a floor of 0 refused and said",
+  st1.off.mark === "hidden" && st1.off.toasts === 0 && st1.off.key === "off" && /^Not watched/.test(st1.off.say) && st1.badFloor[0] === null && st1.badFloor[1], JSON.stringify({ off: st1.off, badFloor: st1.badFloor }));
+check("  the ways to free space: the Librarian's trash with its size, the biggest workspaces (the lab's), the move to a bigger disk (Folders); nothing deleted here",
+  /^The Librarian's trash\|30 GB\|__trash$/.test(st1.ways[0]) && st1.ways.some((w) => w === "The Artist's trash|5 GB|__trash_art") && st1.ways.some((w) => w === "Big One|200 GB|Big One") &&
+  st1.ways.some((w) => w === "Book|50 GB|Book") && /^A bigger disk for the songs\|\|folders$/.test(st1.ways[st1.ways.length - 1]), JSON.stringify(st1.ways));
+check("  a workspace's Open: the Librarian at it, the Engine closed; the trash's: the Librarian's trash", st1.lib === "collection|Big One|true" && st1.trash === "__trash", st1.lib + " " + st1.trash);
+check("The Studio's folder (3167): three rings drawn from the lab's tree, the legend its six categories in their order with their shares",
+  st1.legend.join() === "Models 50%,Outputs 30%,Your data 6.0%,Caches 8.0%,Trash 3.0%,The rest 3.0%" && st1.rings[0] === 6 && st1.rings[1] >= 9 && st1.rings[2] >= 3, JSON.stringify({ legend: st1.legend, rings: st1.rings }));
+check("  a part under the pointer (from the legend too): its way, path, size and share read, the rest dimmed",
+  /^Outputs\s*\/s300 GB · 30 files · 30% of the whole/.test(st1.read) && st1.dim >= 4, st1.read + " " + st1.dim);
+check("  a click zooms in (the way: The Studio's folder › Outputs, its realms the legend, nothing dimmed), the middle back out; a part with parts of its own zooms, «Measure again» asks the lab (said when it measures already)",
+  st1.zoom.crumbs === "The Studio's folder › Outputs" && st1.zoom.legend === "Musician,Narrator" && st1.zoom.hover === false && st1.out === 1 && st1.zoomRest === 2 && st1.scan === "1|true",
+  JSON.stringify({ zoom: st1.zoom, out: st1.out, zoomRest: st1.zoomRest, scan: st1.scan }));
+check("  in Russian: the tab, the cards and the watchdog's line (the catalog's units and plural)",
+  /^Место на диске \| Надзор за выходами \| Выходы: 300 ГБ · 30\s632 файла · их диск: свободно 900 ГБ из 4 ТБ\/s\/outputs \| Папка Студии \| Модели$/.test(st1.ru), st1.ru);
+check("  a lab without Disk space (404): no mark, no toast, its line not an error", st1.gone.mark === "hidden" && st1.gone.toasts === 0 && !/does not answer/.test(st1.gone.line), JSON.stringify(st1.gone));
+
+// HERESY 3168 (Viktor, late November 2026: Chrome's Memory Saver put the installed Studio to sleep in the middle of a long render): Engine → Defaults says
+// when Chrome puts the Studio to sleep and how to keep it awake, the two addresses each with its copy button; a Web Lock held while something renders
+section("Engine → Defaults (3168): when Chrome puts the Studio to sleep: the steps with chrome://settings/performance and the Studio's own address, each copied by its button; a Web Lock held while the engine's lamp says it renders, let go when it rests; in Russian");
+const st3 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, copied = [];
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = await fn(); if (v) return v; await wait(50); } return null; };
+  const clip = navigator.clipboard, lamp = document.getElementById("engineLamp"), was = lamp.dataset.s;
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: (t) => { copied.push(t); return Promise.resolve(); } }, configurable: true });
+  try {
+    window.ruachOpenEngineAt("defaults");
+    await wait(100);
+    const tip = document.getElementById("awakeTip");
+    o.here = !!tip && !!tip.closest("#defaultsCard") && !tip.closest(".is-tab-off");
+    o.codes = [...tip.querySelectorAll("li:not([hidden]) code")].map((c) => c.textContent);   // HERESY 3212: the browser's pair of words, Chrome's here
+    o.steps = tip.querySelectorAll("ol li:not([hidden])").length;
+    [...tip.querySelectorAll("li:not([hidden]) [data-awake-copy]")].forEach((b) => b.click());
+    await wait(100);
+    o.copied = copied.slice();
+    o.icons = [...tip.querySelectorAll("li:not([hidden]) [data-awake-copy] svg")].length;
+    lamp.dataset.s = "busy";
+    o.held = await until(async () => window.HeresyPulse.state().lock && (await navigator.locks.query()).held.some((l) => l.name === "ruach-studio-render" && l.mode === "shared"));
+    lamp.dataset.s = "idle";
+    o.free = await until(async () => !window.HeresyPulse.state().lock && !(await navigator.locks.query()).held.some((l) => l.name === "ruach-studio-render"));
+    lamp.dataset.s = "working";
+    o.lab = await until(async () => window.HeresyPulse.state().lock);
+    lamp.dataset.s = was || "idle";
+    o.after = await until(async () => !window.HeresyPulse.state().lock);
+    window.RuachI18n.set("ru");
+    await wait(150);
+    o.ru = tip.querySelector(".label:not([hidden])").textContent + " | " + tip.querySelector("ol li:not([hidden]) span").textContent;
+  } finally {
+    window.RuachI18n.set("en");
+    lamp.dataset.s = was || "idle";
+    Object.defineProperty(navigator, "clipboard", { value: clip, configurable: true });
+    [...document.querySelectorAll("#toasts .toast")].forEach((t) => t.remove());
+    if (!document.getElementById("view-engine").classList.contains("is-hidden")) document.getElementById("engineBack").click();
+  }
+  o.origin = location.origin;
+  return o; })()`);
+check("Defaults (3168): «When Chrome puts the Studio to sleep» under the player's switches: three steps, chrome://settings/performance and the Studio's own address, each copied by its icon button",
+  st3.here && st3.steps === 3 && st3.codes.join() === "chrome://settings/performance," + st3.origin && st3.copied.join() === "chrome://settings/performance," + st3.origin && st3.icons === 2, JSON.stringify(st3));
+check("  a Web Lock (shared, «ruach-studio-render») held while the engine's lamp says it renders or the lab works, let go when it rests",
+  st3.held && st3.free && st3.lab && st3.after, JSON.stringify({ held: st3.held, free: st3.free, lab: st3.lab, after: st3.after }));
+check("  in Russian", st3.ru === "Когда Chrome усыпляет Студию | Открой настройки производительности Chrome: вставь этот адрес в адресную строку новой вкладки (страница не может открыть собственные страницы Chrome за тебя)", st3.ru);
+
 // HERESY 1169 · 1283 (Viktor 09.10.2026: «…в Engine — опции по изменению локации с переносом данных с одного места в другое»)
 section("Engine → Folders: where the work lives, and a move asked twice");
 const pl83 = await ev(`(async () => {
@@ -3062,11 +3685,11 @@ const pt86 = await ev(`(async () => {
   document.getElementById("engineToggle").click();
   await until(() => document.getElementById("view-engine").classList.contains("is-hidden"));
   return o; })()`);
-check("Engine → Pianoteq: its own tab, the line in Pianoteq's words, the facts, its instruments (what plays only as a demo dimmed), the serial's field masked, eight how-tos; Pianoteq, Organteq, Airteq at its top (2036)",
+check("Engine → Pianoteq: its own tab, the line in Pianoteq's words, the facts, its instruments (what plays only as a demo dimmed), the serial's field masked, ten how-tos (install on Linux, Windows and macOS, update on Linux: 3040); Pianoteq, Organteq, Airteq at its top (2036)",
   pt86.shown && pt86.line === "Pianoteq 9.2.5 is here but not activated: it plays as a demo, some keys silent." && /is-warn/.test(pt86.lineCls) &&
   pt86.facts === "Program=models/refiner/instruments/pianoteq/Pianoteq 9/x86-64bit/Pianoteq 9|Version=9.2.5 · 20260909|Presets=0 of 3 play in full|Edition=the Pianoteq step's window reads it once it opens|Preferences=here: its activation lives in them" &&
   pt86.rows === "Grand Steinway D (New York)Acoustic Piano2demo:is-demo|Upright U4Acoustic Piano1demo:is-demo" && pt86.type === "password" &&
-  pt86.guide === "What it is|Editions and packs|How to install|How to activate|How to update|How to deactivate|Its licence|Organteq and Airteq" &&
+  pt86.guide === "What it is|Editions and packs|How to install on Linux|How to install on Windows|How to install on macOS|How to activate|How to update on Linux|How to deactivate|Its licence|Organteq and Airteq" &&
   pt86.chips === "pianoteq:true|organteq:false|airteq:false",
   JSON.stringify(pt86));
 check("  Activate with an empty field asks nothing; with a serial it asks first, the field empties at once, the serial goes trimmed to the lab with the page's scope, the tab says what came",
@@ -3741,6 +4364,76 @@ check("  a part being fetched: the same at its own row, the row lit; «what is m
   !!fp02.part && fp02.partGoing && fp02.part.bar === "50%" && /^Fetching… 1\.1 GB of about 2\.3 GB · 30 s · 50 %$/.test(fp02.part.say || "") &&
   fp02.topShown && fp02.top.bar === "open" && /^Fetching… 500 MB · 30 s$/.test(fp02.top.say || "") && fp02.all === "Fetching…" &&
   !fp02.after.top && fp02.after.bars === 0 && fp02.after.all === "Fetch what is missing", JSON.stringify({ part: fp02.part, top: fp02.top, all: fp02.all, after: fp02.after }));
+
+// HERESY 3096 (Viktor 28.11.2026: «чексамами по установленным весам — в Движке, с метками цветами, что наше, а что якобы наше»; «Нужна проверка и оверлей
+// попап с "больше не показывать это уведомление"»): Engine → Models and LoRAs → Installed weights, each group under its colour, the one named as ours
+// but not ours open and saying where the original is; Check sums asks the lab's worker; the window over a file named as ours that is not ours, with
+// «Don't show this notice again» for those files, and a new such file said again
+section("Engine → Models and LoRAs → Installed weights (3096): ours, named as ours but not ours, not read yet, not in the registry, each under its colour; Check sums; the window and its «Don't show this notice again»");
+const sm = await ev(`(async () => {
+  const wait = (ms) => new Promise(r => setTimeout(r, ms)), real = window.fetch, posts = [], o = {};
+  const f = (path, bytes, mark, extra) => Object.assign({ path, bytes, mark, sha: "", origin: "", source: "", want: "" }, extra || {});
+  let rep = { registry: 388, counts: { ours: 1, pretend: 1, unknown: 1, unread: 1 }, running: false, progress: { done: 0, total: 0, bytes: 0, bytes_total: 0, finished: 0, error: "" },
+    files: [f("models/YuE2-3B-RS-TW-2.0x0.75-Q8_0.gguf", 3.9e9, "ours", { sha: "a".repeat(64), origin: "ours", source: "goldhub/YuE2-RS-Finetunes@11dfd0f44132" }),
+      f("models/YuE2-3B-RS-TW-2.0x0.75-Q4_K_M.gguf", 2.1e9, "pretend", { source: "goldhub/YuE2-RS-Finetunes@11dfd0f44132" }),
+      f("models/YuE2-3B-Q6_K.gguf", 2.9e9, "unread", { source: "goldhub/Ruach_Studio_Models_v2@5323010d588a" }), f("loras/mine/my-own.safetensors", 5.8e7, "unknown")] };
+  const json = (d, s) => Promise.resolve(new Response(JSON.stringify(d), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+  window.fetch = (u, opt) => { const s = String(u);
+    if (s.startsWith("/lab/weights/sums")) { if (opt && opt.method === "POST") { posts.push(opt.body); rep = Object.assign({}, rep, { running: true, progress: { done: 1, total: 2, bytes: 1e9, bytes_total: 5e9, finished: 0, error: "" } }); return json({ started: true, pid: 1 }, 202); } return json(rep); }
+    return real(u, opt); };
+  const shown = async () => { for (let i = 0; i < 60 && !document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-title"); i++) await wait(50);
+    return document.querySelector(".hd-back.is-on:not(.is-leaving)"); };
+  const gone = async () => { for (let i = 0; i < 40 && document.querySelector(".hd-back.is-on:not(.is-leaving)"); i++) await wait(50); };
+  const tabWas = localStorage.getItem("yue2.engineTab"), quietWas = localStorage.getItem("yue2.sumsQuiet");
+  try {
+    localStorage.removeItem("yue2.sumsQuiet");
+    window.ruachOpenEngineAt("models");
+    await HeresyWeights.sums.load(); await wait(100);
+    const g = [...document.querySelectorAll("#wtSums .wt-sums-g")];
+    o.groups = g.map(x => ({ cls: x.className.replace("wt-sums-g ", ""), open: x.open, name: x.querySelector("summary span:not(.wt-dot):not(.mono)").textContent,
+      n: x.querySelector("summary .mono").textContent, dot: getComputedStyle(x.querySelector(".wt-dot")).backgroundColor }));
+    o.pretendLine = (document.querySelector("#wtSums .is-pretend li") || {}).textContent || "";
+    o.line = document.getElementById("wtSumsLine").textContent;
+    o.head = [...document.querySelectorAll("#modelsCard h4.lora-sub")].some(h => /^Installed weights/.test(h.textContent));
+    document.getElementById("wtSumsRun").click(); await wait(300);
+    o.posts = posts.length;
+    o.running = { line: document.getElementById("wtSumsLine").textContent, off: document.getElementById("wtSumsRun").disabled };
+    rep = Object.assign({}, rep, { running: false, progress: { done: 2, total: 2, bytes: 5e9, bytes_total: 5e9, finished: 1, error: "" } });
+    let done = HeresyWeights.sums.warn(rep), box = await shown();
+    o.box = box ? { title: box.querySelector(".hd-title").textContent, text: box.textContent, yes: box.querySelector(".hd-yes").textContent,
+      no: box.querySelector(".hd-no").textContent, alt: box.querySelector(".hd-alt") ? box.querySelector(".hd-alt").textContent : "" } : null;
+    if (box && box.querySelector(".hd-alt")) box.querySelector(".hd-alt").click();
+    await done; await gone();
+    o.quiet = JSON.parse(localStorage.getItem("yue2.sumsQuiet") || "[]");
+    HeresyWeights.sums.warn(rep); await wait(400);
+    o.again = !!document.querySelector(".hd-back.is-on:not(.is-leaving)");
+    const more = Object.assign({}, rep, { files: rep.files.concat([f("models/YuE2-3B-RS-TW-2.0x0.9-Q8_0.gguf", 1e9, "pretend", { source: "goldhub/YuE2-RS-Finetunes@11dfd0f44132" })]) });
+    done = HeresyWeights.sums.warn(more); box = await shown();
+    o.fresh = box ? { only: /2\.0x0\.9-Q8_0/.test(box.textContent) && !/Q4_K_M/.test(box.textContent) } : null;
+    if (box) box.querySelector(".hd-no").click();
+    await done; await gone();
+  } finally {
+    window.fetch = real;
+    if (quietWas === null) localStorage.removeItem("yue2.sumsQuiet"); else localStorage.setItem("yue2.sumsQuiet", quietWas);
+    if (tabWas === null) localStorage.removeItem("yue2.engineTab"); else localStorage.setItem("yue2.engineTab", tabWas);
+    document.querySelector('.topbar .tabs button[data-tab="create"]').click();
+  }
+  return o; })()`, 30000);
+const smCls = sm.groups.map((g) => g.cls).join(","), smDots = new Set(sm.groups.map((g) => g.dot)).size;
+check("Installed weights: a heading in Models and LoRAs; four groups, the one named as ours but not ours first and open, each with its count and a dot of its own colour",
+  sm.head && smCls === "is-pretend,is-ours,is-unread,is-unknown" && sm.groups[0].open && !sm.groups[1].open && smDots === 4 &&
+  sm.groups.map((g) => g.name).join("|") === "Named as ours, not ours|Ours|Ours by name and size, its sum not read yet|Not in the registry" && sm.groups.every((g) => g.n === "1"), JSON.stringify(sm.groups));
+check("  the file named as ours says where the original is; the line says what is not read yet",
+  /YuE2-3B-RS-TW-2\.0x0\.75-Q4_K_M\.gguf · 2\.1 GB · the original: goldhub\/YuE2-RS-Finetunes@11dfd0f44132/.test(sm.pretendLine) &&
+  sm.line === "Names and sizes only for 1 files: Check sums reads each once", JSON.stringify({ l: sm.pretendLine, line: sm.line }));
+check("  Check sums asks the lab once; while it reads, its progress and the button off",
+  sm.posts === 1 && /^Reading the sums: 1 of 2 files, 1\.0 GB of 5\.0 GB$/.test(sm.running.line) && sm.running.off, JSON.stringify(sm.running));
+check("the window over a file named as ours that is not ours: what it is, where the original is, Show them, Close, Don't show this notice again",
+  !!sm.box && sm.box.title === "Files named as ours that are not ours" && /a requant or a copy made elsewhere/.test(sm.box.text) &&
+  /models\/YuE2-3B-RS-TW-2\.0x0\.75-Q4_K_M\.gguf · the original: goldhub\/YuE2-RS-Finetunes@11dfd0f44132/.test(sm.box.text) &&
+  sm.box.yes === "Show them" && sm.box.no === "Close" && sm.box.alt === "Don't show this notice again", JSON.stringify(sm.box));
+check("  Don't show this notice again keeps quiet for that file; another file named as ours is said, alone",
+  sm.quiet.length === 1 && /Q4_K_M\.gguf\|2100000000\|$/.test(sm.quiet[0]) && !sm.again && !!sm.fresh && sm.fresh.only, JSON.stringify({ q: sm.quiet, again: sm.again, fresh: sm.fresh }));
 
 // HERESY 1169 · 1304 (Viktor 10.10.2026: «Давай допишем при самом старте новой Студии сканирование устройств и выбор оптимальных
 // настроек для YuE2 BF16/кванта и для модели генерации обложек»)
@@ -4900,13 +5593,14 @@ check("  the dock with the cards: 920 px, their column 390; its edge dragged 200
 
 // HERESY 1169 · 1330 (Viktor 10.10.2026: «Для SEED сделай рандом -1, рандом fixed, fixed, next, prev»; «можно и в творце»)
 section("the seeds' modes: Random (−1), Random fixed, Fixed, Next, Previous, in the Musician and the Artist");
+// HERESY 3169: the Musician's three seeds (the score's first); the music's mode read by its own field
 await ev(`document.querySelector('#tabs [data-tab="create"]').click(); true`);
 const sd30keep = await ev(`(() => { const g = (id) => document.getElementById(id).value;
   window.__sd30 = { lm: g("lmSeed"), snd: g("soundSeed"), style: g("style"), lyrics: g("lyrics"), abc: g("abc"), mm: localStorage.getItem("yue2.seedMode.music") };
   document.getElementById("style").value = "dark country, baritone"; document.getElementById("lyrics").value = "[Verse]\\nOne line to sing"; document.getElementById("abc").value = "";
   const sel = document.querySelector("#lmSeed ~ .seed-mode, .seedfield .seed-mode");
   return { modes: [...document.querySelectorAll(".seedfield .seed-mode")].map((s) => [...s.options].map((o) => o.value).join(",")) }; })()`);
-const setMode30 = (m) => ev(`(() => { const s = document.querySelectorAll(".seedfield .seed-mode")[0]; s.value = "${m}"; s.dispatchEvent(new Event("change", { bubbles: true })); return document.getElementById("lmSeed").value; })()`);
+const setMode30 = (m) => ev(`(() => { const s = document.getElementById("lmSeed").closest(".seedfield").querySelector(".seed-mode"); s.value = "${m}"; s.dispatchEvent(new Event("change", { bubbles: true })); return document.getElementById("lmSeed").value; })()`);
 const sent30 = () => waitFor(`fetch("/mock/requests").then(r => r.json()).then(a => a.filter(x => x.path === "/synth").map(x => JSON.parse(x.body.replace(/("(?:lm_seed|seed)"\\s*:\\s*)(\\d+)/g, '$1"$2"')))[0] || null)`, 5000);
 await setMode30("next");
 await ev(`(() => { const i = document.getElementById("lmSeed"); i.value = "100"; i.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
@@ -4923,9 +5617,9 @@ sd30r.after = await ev(`document.getElementById("lmSeed").value`);
 await waitFor(`!document.querySelector("#libList .is-running-row")`, 10000);
 const sd30f = { rolled: await setMode30("roll") };
 await ev(`(() => { const k = window.__sd30, s = (id, v) => { document.getElementById(id).value = v; }; s("style", k.style); s("lyrics", k.lyrics); s("abc", k.abc); s("lmSeed", k.lm); s("soundSeed", k.snd);
-  const m = document.querySelectorAll(".seedfield .seed-mode")[0]; m.value = k.mm || "random"; if (k.mm) localStorage.setItem("yue2.seedMode.music", k.mm); else localStorage.removeItem("yue2.seedMode.music"); return true; })()`);
-check("the Musician's two seeds each have the five modes; Next sends 100 and moves the field to 101; Random sends a seed of its own, 1000…999 999 999 (1877), and keeps the field empty; Random fixed puts a seed in",
-  sd30keep.modes.length === 2 && sd30keep.modes.every((m) => m === "random,roll,fixed,next,prev") && sd30n && sd30n.lm_seed === "100" && sd30nAfter === "101" &&
+  const m = document.getElementById("lmSeed").closest(".seedfield").querySelector(".seed-mode"); m.value = k.mm || "random"; if (k.mm) localStorage.setItem("yue2.seedMode.music", k.mm); else localStorage.removeItem("yue2.seedMode.music"); return true; })()`);
+check("the Musician's three seeds each have the five modes; Next sends 100 and moves the field to 101; Random sends a seed of its own, 1000…999 999 999 (1877), and keeps the field empty; Random fixed puts a seed in",
+  sd30keep.modes.length === 3 && sd30keep.modes.every((m) => m === "random,roll,fixed,next,prev") && sd30n && sd30n.lm_seed === "100" && sd30nAfter === "101" &&
   sd30r.field === "" && sd30rSent && /^\d+$/.test(String(sd30rSent.lm_seed)) && +sd30rSent.lm_seed >= 1000 && +sd30rSent.lm_seed <= 999999999 && sd30r.after === "" && /^\d+$/.test(sd30f.rolled), JSON.stringify({ sd30keep, n: sd30n && sd30n.lm_seed, sd30nAfter, sd30r, r: sd30rSent && sd30rSent.lm_seed, sd30f }));
 const sd30a = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, sent = [];
@@ -4967,7 +5661,7 @@ await mockClear();
 const sm8 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, $ = (id) => document.getElementById(id), o = {};
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
-  const sel = document.querySelectorAll(".seedfield .seed-mode")[0];
+  const sel = document.getElementById("lmSeed").closest(".seedfield").querySelector(".seed-mode");   // the music's (the score's stands first)
   const was = { mode: sel.value, mm: localStorage.getItem("yue2.seedMode.music"), lm: $("lmSeed").value, style: $("style").value, lyrics: $("lyrics").value, abc: $("abc").value, versions: $("versions").value, want: localStorage.getItem("yue2.wantKey") };
   localStorage.removeItem("yue2.wantKey");
   sel.value = "next"; sel.dispatchEvent(new Event("change", { bubbles: true }));
@@ -5764,11 +6458,13 @@ const lp43 = await ev(`(async () => {
   await wait(100);
   $("logDockPop").click();
   let pop = null;
-  for (let i = 0; i < 30; i++) { await wait(100); pop = window.ruachLogPop && window.ruachLogPop(); if (pop && pop.gpus && pop.gpus.querySelectorAll(".gl-card").length) break; }
+  // HERESY 3022 (the review: under load it read one card of two): both cards of its own mock waited for
+  for (let i = 0; i < 80; i++) { await wait(100); pop = window.ruachLogPop && window.ruachLogPop(); if (pop && pop.gpus && pop.gpus.querySelectorAll(".gl-card").length >= 2) break; }
   o.one = { folded: $("logDock").classList.contains("is-folded"), cards: pop && pop.gpus ? pop.gpus.querySelectorAll(".gl-card").length : -1,
             main: pop && pop.gpus ? !!pop.gpus.querySelector(".gl-card.is-main") : false,
             cols: pop ? pop.win.getComputedStyle(pop.win.document.querySelector(".log-pop-main")).gridTemplateColumns : "", kept: localStorage.getItem("yue2.logDock") };
-  frame.remove(); await wait(250);
+  frame.remove();
+  for (let i = 0; i < 80 && ((window.ruachLogPop && window.ruachLogPop()) || $("logDock").classList.contains("is-folded")); i++) await wait(50);   // HERESY 3022: its close, not 250 ms
   o.one.after = { folded: $("logDock").classList.contains("is-folded"), pop: !!(window.ruachLogPop && window.ruachLogPop()) };
   // the dock folded by hand first: it stays folded when the window closes
   if (!$("logDock").classList.contains("is-folded")) $("logDockTab").click();
@@ -7818,6 +8514,10 @@ const ws10 = await ev(`(async () => {
     favorite: false, kind: "generated", cot: "off", derived: [], hidden: false, workspaces: i === 150 ? [BIG, SMALL] : [BIG], rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false }));
   rows[0].workspaces = [SMALL, BIG];
   const far = rows[150].name, near = rows[0].name;
+  // HERESY 3022 (the full run under load 60–86 of 26.11.2026: «lit» false on a card in view): the flash is a class of a moment; every card that wore it is
+  // kept by an observer, so «lit» says the card was lit, however late the look comes
+  const flashed = new Set(), seenFlash = new MutationObserver((ms) => ms.forEach((m) => { const t = m.target; if (t.classList && t.classList.contains("is-flash") && t.dataset.name) flashed.add(t.dataset.name); }));
+  seenFlash.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
   let view = null, sort = null; try { view = localStorage.getItem("yue2.collView"); sort = localStorage.getItem("yue2.collSort"); localStorage.setItem("yue2.collView", "tiles"); localStorage.setItem("yue2.collSort", "new"); } catch (e) {}
   const go = async (name, ws) => {
     document.querySelector('#collSide [data-place=""]').click(); await wait(250);
@@ -7831,7 +8531,7 @@ const ws10 = await ev(`(async () => {
     item.click(); await until(() => { const on = document.querySelector("#collSide .coll-place.is-on"); return on && on.dataset.place === ws; }, 3000); await wait(200);
     const c = document.querySelector('#collGrid .coll-card[data-name="' + name + '"]'), R = c ? c.getBoundingClientRect() : null;
     const on = document.querySelector("#collSide .coll-place.is-on");
-    return { place: on ? on.dataset.place : "", card: !!c, lit: !!(c && c.classList.contains("is-flash")), inView: !!(R && R.top >= 0 && R.bottom <= innerHeight + 2),
+    return { place: on ? on.dataset.place : "", card: !!c, lit: !!(c && (c.classList.contains("is-flash") || flashed.has(name))), inView: !!(R && R.top >= 0 && R.bottom <= innerHeight + 2),
       shownOnly: [...document.querySelectorAll("#collGrid .coll-card[data-name]")].every((x) => rows.find((r) => r.name === x.dataset.name).workspaces.indexOf(ws) >= 0) };
   };
   try {
@@ -7843,9 +8543,10 @@ const ws10 = await ev(`(async () => {
     const fc = document.querySelector('#collGrid .coll-card[data-name="' + far + '"]'), fb = fc && fc.querySelector("[data-cws]");
     if (fb) { fb.click(); const it = await until(() => [...document.querySelectorAll(".hd-back .hd-item")].find((x) => x.textContent.indexOf(BIG) >= 0), 3000); if (it) it.click(); await until(() => { const on = document.querySelector("#collSide .coll-place.is-on"); return on && on.dataset.place === BIG; }, 3000); await until(() => { const c = document.querySelector('#collGrid .coll-card[data-name="' + far + '"]'), R = c && c.getBoundingClientRect(); return R && R.top >= 0 && R.bottom <= innerHeight + 2; }, 3000); await wait(100); }   // a long smooth scroll
     const c2 = document.querySelector('#collGrid .coll-card[data-name="' + far + '"]'), R2 = c2 ? c2.getBoundingClientRect() : null, on2 = document.querySelector("#collSide .coll-place.is-on");
-    o.far = { place: on2 ? on2.dataset.place : "", card: !!c2, lit: !!(c2 && c2.classList.contains("is-flash")), inView: !!(R2 && R2.top >= 0 && R2.bottom <= innerHeight + 2), at: R2 ? [Math.round(R2.top), Math.round(R2.bottom), innerHeight] : null, sc: (() => { const out = []; for (let e = c2 && c2.parentElement; e; e = e.parentElement) { const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight) out.push((e.id || e.className).slice(0, 30) + ":" + e.scrollTop + "/" + e.scrollHeight + "/" + e.clientHeight); } out.push("doc:" + document.scrollingElement.scrollTop + "/" + document.scrollingElement.scrollHeight); return out.join(" "); })() };
+    o.far = { place: on2 ? on2.dataset.place : "", card: !!c2, lit: !!(c2 && (c2.classList.contains("is-flash") || flashed.has(far))), inView: !!(R2 && R2.top >= 0 && R2.bottom <= innerHeight + 2), at: R2 ? [Math.round(R2.top), Math.round(R2.bottom), innerHeight] : null, sc: (() => { const out = []; for (let e = c2 && c2.parentElement; e; e = e.parentElement) { const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight) out.push((e.id || e.className).slice(0, 30) + ":" + e.scrollTop + "/" + e.scrollHeight + "/" + e.clientHeight); } out.push("doc:" + document.scrollingElement.scrollTop + "/" + document.scrollingElement.scrollHeight); return out.join(" "); })() };
   } catch (e) { o.err = String(e && e.stack || e); }
   finally {
+    seenFlash.disconnect();
     // the stub stays for the slow line below (its catalog answered after the time 1.5 Mbps and 300 ms would take); then the Library is given back
     window.__rows2910 = { takes: rows, workspaces: [BIG, SMALL], trash_days: 0, locks: {}, pins: {}, frozen: [] };
     try { if (view === null) localStorage.removeItem("yue2.collView"); else localStorage.setItem("yue2.collView", view); if (sort === null) localStorage.removeItem("yue2.collSort"); else localStorage.setItem("yue2.collSort", sort); } catch (e) {}
@@ -7858,10 +8559,16 @@ const ws10slow = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   document.querySelector('.topbar [data-tab="collection"]').click(); await wait(400);
   const body = JSON.stringify(window.__rows2910), late = 300 + body.length * 8 / 1.5e6 * 1000, real = window.__real2910;
-  window.fetch = (u, opt) => String(u).startsWith("/lab/catalog") ? new Promise((r) => setTimeout(() => r(new Response(body, { headers: { "Content-Type": "application/json" } })), late)) : real(u, opt);
+  // HERESY 3022: each stub answer counted until the page has read it, so the Library is given back after the last one, not before it (under load a
+  // second ask's answer landed after putState and left «x2910 · Большое» in the Library: 2926b red, and the Librarian's checks after it)
+  let pending = 0;
+  const answer = () => { const res = new Response(body, { headers: { "Content-Type": "application/json" } });
+    ["json", "text"].forEach((k) => { const f = res[k].bind(res); res[k] = () => f().then((v) => { setTimeout(() => { pending--; }, 0); return v; }); }); return res; };
+  window.fetch = (u, opt) => String(u).startsWith("/lab/catalog") ? (pending++, new Promise((r) => setTimeout(() => r(answer()), late))) : real(u, opt);
   const t0 = performance.now(); window.HeresyCollection.reload(); await wait(50);
   const all = document.querySelector('#collSide [data-place=""]'); if (all) all.click();
   let first = -1; for (let i = 0; i < 200; i++) { if (document.querySelectorAll("#collGrid .coll-card[data-name]").length) { first = Math.round(performance.now() - t0); break; } await wait(50); }
+  for (let i = 0; i < 600 && pending > 0; i++) await wait(50);   // HERESY 3022: every stub answer read
   document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
   window.fetch = real; window.HeresyCollection.putState(window.__keep2910); delete window.__keep2910; delete window.__rows2910; delete window.__real2910;
   if (window.__ws2910) { window.HeresyCollection.setCurrent(window.__ws2910, true); } delete window.__ws2910;   /* HERESY 2926 */
@@ -7938,8 +8645,9 @@ section("the history of plays and downloads (2912): a play written after 3 s, Ct
       time: rows[0] && rows[0].querySelector(".hist-time").textContent, sub: rows[0] && rows[0].querySelector(".hist-sub").textContent,
       acts: rows[0] && rows[0].querySelectorAll(".hist-acts button").length, x: !!b.querySelector(".hist-head .hist-x"),
       foot: (b.querySelector("#histFoot") || {}).textContent, focus: document.activeElement && document.activeElement.id }; })()`);
-  check("  Ctrl+H opens it: the whole height, 800 px wide, Today, the play's time, its title, how far it went, its reactions on the right, the ✕ on the title's line; the foot says it is in this browser for now",
-    a2.open && a2.tab === "plays" && a2.w === 800 && a2.h === a2.ih && a2.day === "Today" && a2.n === 1 && a2.title === a1.title && /^\d\d:\d\d/.test(a2.time) &&
+  // HERESY 3022: 95 % of the height since 3070 (Viktor 26.11.2026: «по высоте уменьши до 95%, чтобы был воздух сверху и снизу»); this check still asked the whole
+  check("  Ctrl+H opens it: 95 % of the height (3070), 800 px wide, Today, the play's time, its title, how far it went, its reactions on the right, the ✕ on the title's line; the foot says it is in this browser for now",
+    a2.open && a2.tab === "plays" && a2.w === 800 && Math.abs(a2.h - a2.ih * 0.95) <= 2 && a2.day === "Today" && a2.n === 1 && a2.title === a1.title && /^\d\d:\d\d/.test(a2.time) &&
     /^(to the end|stopped at \d+:\d\d of \d+:\d\d)/.test(a2.sub) && a2.acts >= 4 && a2.x && /The last 30 days, at most 2000 plays/.test(a2.foot) && /for now in this browser/.test(a2.foot) && a2.focus === "histFind", JSON.stringify(a2));
   await key("KeyJ", "j");
   const a3 = await ev(`(async () => {
@@ -8045,6 +8753,77 @@ section("the history of plays and downloads (2912): a play written after 3 s, Ct
     JSON.stringify(c1));
   check("  Ctrl+H in a song's box stays its find and replace: the History window does not open over it", c1.findBar && !c1.histInBox, JSON.stringify({ findBar: c1.findBar, hist: c1.histInBox }));
   await ev(`(() => { document.querySelector('.topbar [data-tab="create"]').click(); return true; })()`);
+}
+
+// HERESY 3083, 3084 (Viktor 28.11.2026: «Наш оверлей загрузок не показывает активный прогресс скачиваемого трека. Также по Ctrl+J изначально пустота во
+// вкладке, пока не щёлкну на заголовок "Скачивания"»)
+section("the downloads window (3083, 3084): Ctrl+J draws what the page holds at once while the lab's answer is held back, and again when it comes; a link of the Studio's own read by the page (preparing, percent and bytes, saved), ✕ stops it, a failure says the server's words, a link that keeps itself from saving is obeyed");
+{
+  const d1 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, mk = URL.createObjectURL, made = [], asked = [];
+    const fsaWas = Object.getOwnPropertyDescriptor(window, "showSaveFilePicker"); window.showSaveFilePicker = undefined;   // HERESY 3135: the old way, whatever click came before
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 25; i++) { const v = fn(); if (v) return v; await wait(25); } return null; };
+    let hold = null;
+    const stream = (n, size, gap, sig) => new ReadableStream({ async pull(c) {
+      if (sig && sig.aborted) return c.error(new DOMException("stopped", "AbortError"));
+      if (!n--) return c.close();
+      await wait(gap); if (sig && sig.aborted) return c.error(new DOMException("stopped", "AbortError"));
+      c.enqueue(new Uint8Array(size)); } });
+    window.fetch = (u, opt) => { const s = new URL(String(u), location.href).pathname + new URL(String(u), location.href).search, sig = opt && opt.signal;
+      if (s.startsWith("/lab/history") && opt && opt.method === "POST") return Promise.resolve(new Response("{}", { status: 200 }));
+      if (s.startsWith("/lab/history")) return new Promise((r) => { hold = () => r(new Response(JSON.stringify({ keep: { plays: { days: 30, most: 2000 }, downloads: { days: 90, most: 1000 } }, plays: [],
+        downloads: [{ id: "lab3083", t: Date.now() / 1000 - 3 * 86400, name: "", title: "The lab's own", file: "old-3083.flac", fmt: "flac" }] }), { status: 200, headers: { "Content-Type": "application/json" } })); });
+      if (s.startsWith("/dl-3084/")) asked.push(s);
+      if (s.startsWith("/dl-3084/slow")) return wait(1400).then(() => new Response(stream(8, 65536, 300, sig), { status: 200, headers: { "Content-Type": "audio/flac", "Content-Length": String(8 * 65536) } }));
+      if (s.startsWith("/dl-3084/stop")) return Promise.resolve(new Response(stream(1000, 65536, 200, sig), { status: 200, headers: { "Content-Type": "application/octet-stream" } }));
+      if (s.startsWith("/dl-3084/bad")) return Promise.resolve(new Response(JSON.stringify({ error: "no such take" }), { status: 404, headers: { "Content-Type": "application/json" } }));
+      return real(u, opt); };
+    URL.createObjectURL = (b) => { made.push(b && b.size); return mk.call(URL, b); };
+    const H = window.HeresyHistory, b = document.getElementById("histBack");
+    const ctrlJ = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "j", code: "KeyJ", ctrlKey: true, bubbles: true, cancelable: true }));
+    const link = (href, file, keep) => { const a = document.createElement("a"); a.href = href; a.download = file; if (keep) a.addEventListener("click", (e) => e.preventDefault()); document.body.appendChild(a); a.click(); a.remove(); };
+    const live = (file) => { const r = [...b.querySelectorAll(".hist-row")].find((x) => (x.querySelector(".hist-sub") || {}).textContent === file); const l = r && r.querySelector(".hist-live");
+      return l ? { state: l.dataset.live, text: l.querySelector(".hist-live-t").textContent, stop: !l.querySelector(".hist-stop").hidden, bar: l.querySelector(".hist-bar > i").style.width } : null; };
+    try {
+      H.close(); await wait(100);
+      link(mk.call(URL, new Blob(["held"], { type: "text/plain" })), "held-3083.txt");   // one the page holds (a blob link: the browser's own, as before)
+      o.held = H.state().downloads;
+      ctrlJ(); await wait(150);
+      o.atOnce = { open: !b.hidden, tab: b.dataset.tab, rows: b.querySelectorAll(".hist-row").length, empty: (b.querySelector(".hist-empty") || {}).textContent || "" };
+      hold(); await wait(300);
+      o.after = [...b.querySelectorAll(".hist-row .hist-title")].map((x) => x.textContent);
+      H.close(); await wait(100);
+      link("/dl-3084/slow?a", "slow-3084.flac"); await wait(900);
+      o.toast = /Ctrl\\+J shows how far it has come/.test(document.body.innerText);
+      ctrlJ(); await wait(100);
+      o.first = live("slow-3084.flac");
+      o.running = await until(() => { const v = live("slow-3084.flac"); return v && v.state === "run" && /%/.test(v.text) ? v : null; });
+      o.unload = (() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })();
+      o.done = await until(() => { const v = live("slow-3084.flac"); return v && v.state === "handed" ? v : null; }, 6000);   // HERESY 3135: handed, not «Saved»
+      o.made = made.slice();
+      link("/dl-3084/stop?a", "stop-3084.bin");
+      o.stopRun = await until(() => { const v = live("stop-3084.bin"); return v && v.state === "run" ? v : null; });
+      const x = [...b.querySelectorAll(".hist-row")].find((r) => (r.querySelector(".hist-sub") || {}).textContent === "stop-3084.bin").querySelector(".hist-stop"); x.click();
+      o.stopped = await until(() => { const v = live("stop-3084.bin"); return v && v.state === "stop" ? v : null; });
+      link("/dl-3084/bad?a", "bad-3084.flac");
+      o.bad = await until(() => { const v = live("bad-3084.flac"); return v && v.state === "fail" ? v : null; });
+      link("/dl-3084/slow?kept", "kept-3084.flac", true); await wait(300);
+      o.kept = { asked: asked.filter((s) => /kept/.test(s)).length, row: [...b.querySelectorAll(".hist-row .hist-sub")].some((x) => x.textContent === "kept-3084.flac"), live: live("kept-3084.flac") };
+      o.unloadAfter = (() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })();
+      H.close();
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { window.fetch = real; URL.createObjectURL = mk; if (fsaWas) Object.defineProperty(window, "showSaveFilePicker", fsaWas); else delete window.showSaveFilePicker; }
+    return o; })()`);
+  check("Ctrl+J with the lab's answer held back: the downloads the page holds are drawn at once (no «Loading…»), and the lab's own joins them when it answers",
+    !d1.err && d1.held >= 1 && d1.atOnce.open && d1.atOnce.tab === "downloads" && d1.atOnce.rows === d1.held && !/Loading/.test(d1.atOnce.empty) &&
+    d1.after.includes("The lab's own"), JSON.stringify(d1));
+  check("  a link of the Studio's own: a toast while the window is closed, «Preparing the file…» until the answer, then the percent and the bytes on a bar with ✕, then the whole file handed to the browser, said so with its size (3135: never «Saved» on this way); leaving asks first only while it runs",
+    !d1.err && d1.toast && !!d1.first && d1.first.state === "wait" && d1.first.text === "Preparing the file…" && d1.first.stop &&
+    !!d1.running && /^\d+ % · [\d.]+ MB of 0\.5 MB$/.test(d1.running.text) && /%$/.test(d1.running.bar) && d1.running.stop && d1.unload === true &&
+    !!d1.done && /^Handed to the browser · 0\.5 MB$/.test(d1.done.text) && !d1.done.stop && d1.made.includes(8 * 65536) && d1.unloadAfter === false, JSON.stringify(d1));
+  check("  ✕ stops a download (no length known: the bytes so far), a failure says the server's words, a link whose own handler keeps it from saving is not read (its row as before)",
+    !d1.err && !!d1.stopRun && /so far$/.test(d1.stopRun.text) && !!d1.stopped && d1.stopped.text === "Stopped" && !d1.stopped.stop &&
+    !!d1.bad && d1.bad.text === "Failed: no such take" && d1.kept.asked === 0 && d1.kept.row && d1.kept.live === null, JSON.stringify(d1));
 }
 
 // HERESY 1169 · 1372 (Viktor 11.10.2026: «Если стоит обложкой на треке то, что у Художника, при удалении изображения из галлереи спрашивать, или снимать, или оставить»)
@@ -8170,6 +8949,301 @@ section("the take's MIDI window (2913): the score's, MuScriptor on the mix or pe
   check("  the projects (REAPER, DAWproject) take the newest export's MIDI when there is one", !m1.err && m1.project > 0, JSON.stringify({ project: m1.project }));
   check("  a re-decode of a re-decode (2927): up the line to its grandparent's score, the music codes the same all the way", !m1.err && m1.line && m1.line.same && m1.line.from === m1.redecode.from, JSON.stringify(m1.line));
   check("  a re-decode whose own score does not read (the toast of 20.11: «Incomplete native two-voice ABC»): its parent's score, whose music codes it keeps", !m1.err && m1.redecode && m1.redecode.same && !!m1.redecode.from, JSON.stringify(m1.redecode));
+}
+
+// HERESY 3019 · 3020 (Viktor 26.11.2026: «MuScriptor по стемам вроде бы как упал, и никакого сообщения ни об успехе, ни о фейле… здесь нужен сторож… а не
+// вечное ожидание и не тихий фейл. Дополнительный диалог с возможным решением и выбором железа для данной задачи, или отмене»)
+section("the cards busy (3019, 3020): the MIDI export by stems refused with the lab's offer, one dialog (who holds the cards, the processor with this machine's estimate, a wait, Cancel); the choice runs it, Cancel leaves the reason in the window");
+{
+  const cb = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch;
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+    const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+    const names = [...document.querySelectorAll("#libList .take[data-name]:not(.is-running-row)")].map((x) => x.dataset.name).filter((n, i, x) => n && x.indexOf(n) === i);
+    const name = names[0];
+    const busy = { kind: "midiexport", need: 8000, holders: [{ kind: "training", who: "FTW-4.6B-P1.3-AR-2026-11-25", gpus: [0, 1, 2], mb: 67112 }],
+      choices: [{ way: "cpu", seconds: 3120, slower: 14.8, runs: 2, behind: true }, { way: "wait" }] };
+    const lab = { asks: [], saved: [] };
+    const status = () => ({ built: true, here: ["small"], suggest: "small", sizes: ["small", "medium", "large"], devices: [{ backend: "CPU", mb: 0, name: "CPU" }], threads: 8, licence: "x" });
+    const plan = () => ({ status: status(), seconds: 60, stems: null, bytes: { small: 209425152, medium: 618442496, large: 2739142176 }, estimate: { small: { mix: 21, stems: 126 } },
+      made: [], job: null, quantize: ["off", "1/8", "1/16"], behind: true, threads: 8, cards: 3 });
+    const set = { id: "midi-export-cb", kind: "midi-export", parent: name, way: "stems", size: "small", quantize: "off", tempo: { bpm: 120 }, parts: ["Drums"], notes: 12,
+      created: "2026-11-26 13:00", files: [{ file: "export.mid", path: "derived/midi-export-cb/export.mid", kind: "midi" }] };
+    window.fetch = (u, opt) => { const s = String(u);
+      if (s.startsWith("/lab/midi/export/plan")) return json(plan());
+      if (s.startsWith("/lab/midi/status")) return json(status());
+      if (s.startsWith("/lab/midi/export/cancel")) return json({ cancelled: true });
+      if (s.startsWith("/lab/midi/export")) { lab.asks.push(s); const q = new URL(s, location.href).searchParams;
+        if (!q.get("hw")) return json({ status: "failed", error: "no card can take this now (it needs 8000 MB): GPU0: free, 1607 MiB · held by the training \\u201cFTW-4.6B-P1.3-AR-2026-11-25\\u201d", way: "stems", size: "small", busy: busy }, 500);
+        return json(set); }
+      return real(u, opt); };
+    const save = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute("download")) { lab.saved.push(this.getAttribute("download")); return; } return save.apply(this, arguments); };
+    const box = () => document.querySelector(".hd-back.is-on .hd-choose");
+    try {
+      try { localStorage.setItem("yue2.midiExport", JSON.stringify({ way: "stems", size: "small", quantize: "off" })); } catch (e) {}
+      window.HeresyMidiExport.open(name);
+      const w = await until(() => { const b = document.querySelector(".mxe-back.is-on .hd-midi"); return b && !b.querySelector(".mxe-go").disabled ? b : null; }, 4000);
+      o.open = !!w;
+      if (!w) return o;
+      w.querySelector(".mxe-way[data-way=stems] input").click(); await wait(100);
+      w.querySelector(".mxe-go").click();
+      // the refusal with its offer: one dialog of the Studio's, over the MIDI window, never a spinner left turning
+      const d = await until(box, 4000);
+      o.dialog = !!d;
+      if (!d) return o;
+      o.title = d.querySelector(".hd-title").textContent;
+      o.body = d.querySelector(".hd-body").textContent;
+      o.items = [...d.querySelectorAll(".hd-item")].map((x) => [x.querySelector(".hd-item-label").textContent, (x.querySelector(".hd-item-note") || {}).textContent || ""]);
+      o.cancel = (d.querySelector(".hd-no") || {}).textContent;
+      o.runHidden = document.querySelector(".mxe-back.is-on .mxe-run").hidden;
+      // the processor chosen: the same export asked again with hw=cpu, its set downloaded, the window closed
+      d.querySelectorAll(".hd-item")[0].click();
+      o.closed = !!(await until(() => !document.querySelector(".mxe-back"), 4000));
+      o.asked = lab.asks.slice(); o.saved = lab.saved.slice();
+      // again, and Cancel: the reason stays in the window, as a bad line, the run bar hidden; the next try clears it
+      lab.asks.length = 0;
+      window.HeresyMidiExport.open(name);
+      const w2 = await until(() => { const b = document.querySelector(".mxe-back.is-on .hd-midi"); return b && !b.querySelector(".mxe-go").disabled ? b : null; }, 4000);
+      w2.querySelector(".mxe-way[data-way=stems] input").click(); await wait(100);
+      w2.querySelector(".mxe-go").click();
+      const d2 = await until(box, 4000);
+      d2.querySelector(".hd-no").click();
+      await until(() => !box(), 2000); await wait(150);
+      const note = w2.querySelector(".mxe-note");
+      o.after = { text: note.textContent, bad: note.classList.contains("is-bad"), runHidden: w2.querySelector(".mxe-run").hidden, way: window.HeresyMidiExport.state().way,
+                  running: window.HeresyMidiExport.state().running, open: !!document.querySelector(".mxe-back.is-on"), asks: lab.asks.length };
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { window.fetch = real; HTMLAnchorElement.prototype.click = save; window.HeresyMidiExport.close(); try { localStorage.removeItem("yue2.midiExport"); } catch (e) {} }
+    return o; })()`);
+  check("the export by stems refused while the cards train: one dialog of the Studio's, «The cards are busy», who holds them by the training's name and its cards",
+    !cb.err && cb.open && cb.dialog && cb.title === "The cards are busy" && /The stems for the MIDI export needs 7\.8 GB of a card, and none has it now\./.test(cb.body) &&
+    /the training “FTW-4\.6B-P1\.3-AR-2026-11-25” — GPU0, GPU1, GPU2 \(65\.5 GB\)/.test(cb.body) && cb.runHidden, JSON.stringify(cb).slice(0, 900));
+  check("  its choices: the processor with this machine's estimate (behind the training said), a wait for a card with its Stop, Cancel",
+    !cb.err && cb.items && cb.items.length === 2 && cb.items[0][0] === "On the processor" && /about 52 min here, 14\.8× slower than a card \(this machine's 2 past runs\)/.test(cb.items[0][1]) &&
+    /behind the training, slower still/.test(cb.items[0][1]) && cb.items[1][0] === "Wait for a card" && /Stop/.test(cb.items[1][1]) && cb.cancel === "Cancel", JSON.stringify(cb.items));
+  check("  the processor chosen: the same export asked again with hw=cpu, its set downloaded, the window closed",
+    !cb.err && cb.closed && cb.asked && cb.asked.length === 2 && !/hw=/.test(cb.asked[0]) && /&hw=cpu/.test(cb.asked[1]) && cb.saved.length === 1, JSON.stringify({ asked: cb.asked, saved: cb.saved }));
+  check("  Cancel: the reason stays in the window (3019), a bad line where the run was, nothing left turning, nothing asked again",
+    !cb.err && cb.after && cb.after.open && cb.after.bad && /^No MIDI: no card can take this now/.test(cb.after.text) && cb.after.runHidden && !cb.after.running && cb.after.asks === 1,
+    JSON.stringify(cb.after));
+}
+
+// HERESY 3019 · 3020, the review of 26.11.2026: the dialog's units in the page's language; a job that waits for a card the user did not choose to wait
+// for is asked once from the bar's activity (Wait for a card, or Cancel off the queue); the Refiner's upscale refused after the ask said free says it
+section("the cards busy, the review (3019, 3020): the dialog's time and size in the page's language, the bar's waiting job asked once (Cancel takes it off the queue), the Refiner's upscale refused after the ask said free says why and asks");
+{
+  const rv = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, I = window.RuachI18n, realT = I && I.t;
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+    const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+    const box = () => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-choose");
+    const held = [{ kind: "training", who: "FTW-test", gpus: [0, 1, 2], mb: 67112 }];
+    const lab = { cancel: [], up: [] };
+    try {
+      // the units: every piece the dialog writes goes through the page's language (a marking t() stands in for a language here)
+      if (I) I.t = (s) => "[" + s + "]";
+      const p1 = window.HeresyDialog.cardsBusy({ kind: "stems", need: 8000, holders: held, choices: [{ way: "cpu", seconds: 3120, slower: 14.8, runs: 2 }, { way: "wait" }] });
+      const d1 = await until(box, 3000);
+      o.units = d1 ? { body: d1.querySelector(".hd-body").textContent, note: (d1.querySelector(".hd-item-note") || {}).textContent || "" } : null;
+      if (I) I.t = realT;
+      if (d1) d1.querySelector(".hd-no").click();
+      await p1; await until(() => !box(), 2000);
+      // the bar's activity: a job waiting for a card it was not told to wait for, the cards held by a training: asked once; Cancel takes it off
+      try { localStorage.removeItem("yue2.cardsAsked"); } catch (e) {}
+      window.fetch = (u, opt) => { const s = String(u);
+        if (s.startsWith("/lab/jobs/cancel")) { lab.cancel.push(JSON.parse(opt.body).key); return json({ cancelled: JSON.parse(opt.body).key }); }
+        return real(u, opt); };
+      const row = { key: "artist:zz3020", what: "the Artist", name: "zz3020", status: "queued", since: 1764190000, busy: { kind: "", need: 9000, holders: held, choices: [{ way: "wait" }] } };
+      const own = { key: "artist:zz3020b", what: "the Artist", name: "zz3020b", status: "queued", since: 1764190001, busy: { kind: "", need: 9000, holders: [{ kind: "job", who: "the Artist · r1", gpus: [0], mb: 9000 }], choices: [{ way: "wait" }] } };
+      window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: [row, own] } }));
+      const d2 = await until(box, 3000);
+      o.watch = d2 ? { title: d2.querySelector(".hd-title").textContent, body: d2.querySelector(".hd-body").textContent,
+        items: [...d2.querySelectorAll(".hd-item .hd-item-label")].map((x) => x.textContent) } : null;
+      if (d2) d2.querySelector(".hd-no").click();
+      await until(() => lab.cancel.length, 2000); await until(() => !box(), 2000);
+      window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: [row, own] } }));
+      await wait(400);
+      o.again = !!box(); o.cancel = lab.cancel.slice();
+      // the Refiner's upscale: the ask says free (the engine), the lab refuses it when it asks itself: the reason in its line, the offer asked
+      const T = "x-3020-take";
+      let failed = false;
+      window.fetch = (u, opt) => { const s = String(u);
+        if (s.startsWith("/lab/cards/ask")) return json({ free: true, engine: true });
+        if (s.startsWith("/lab/upscale?")) { lab.up.push(s); failed = true; return json({ status: "queued", id: "upscale-subtle-zz" }, 202); }
+        if (s.startsWith("/lab/derived?name=" + T)) return json({ name: T, derived: [], marks: {}, landed: [], realm: "", trash: [],
+          running: failed && lab.up.length === 1 ? [{ key: "upscale:" + T + ":upscale-subtle-zz", kind: "upscale", mode: "subtle", status: "failed",
+            error: "no card can take this now (it needs 11000 MB) · held by the training FTW-test", busy: { kind: "upscale", need: 11000, holders: held, choices: [{ way: "cpu" }, { way: "wait" }] } }] : [] });
+        return real(u, opt); };
+      document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+      window.HeresyDerived.setTake({ name: T, label: "Take 3020", seconds: 10 }); await wait(400);
+      document.getElementById("upRun").click();
+      const d3 = await until(box, 4000);
+      o.up = { state: document.getElementById("upState").textContent, dialog: d3 ? d3.querySelector(".hd-title").textContent : "",
+        items: d3 ? [...d3.querySelectorAll(".hd-item .hd-item-label")].map((x) => x.textContent) : [] };
+      if (d3) d3.querySelectorAll(".hd-item")[1].click();
+      await until(() => lab.up.length > 1, 3000);
+      o.up.asked = lab.up.slice();
+      window.HeresyDerived.setTake(null);
+      document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { window.fetch = real; if (I) I.t = realT; try { localStorage.removeItem("yue2.cardsAsked"); } catch (e) {} const b = box(); if (b) b.querySelector(".hd-no").click(); }
+    return o; })()`);
+  check("the dialog's time and size go through the page's language: «[52 min]» and «[65.5 GB]», not English inside a translated line",
+    !rv.err && rv.units && /\[65\.5 GB\]/.test(rv.units.body) && /\[52 min\]/.test(rv.units.note), JSON.stringify(rv.units || rv.err));
+  check("  a job of the bar waiting for a card it was not told to wait for, the cards held by a training: one dialog, who holds them, Wait for a card or Cancel",
+    !rv.err && rv.watch && rv.watch.title === "The cards are busy" && /The Artist needs 8\.8 GB of a card/.test(rv.watch.body) && /FTW-test/.test(rv.watch.body) &&
+    rv.watch.items.length === 1 && rv.watch.items[0] === "Wait for a card", JSON.stringify(rv.watch));
+  check("  Cancel takes it off the queue; asked once (not again on the next look), and never for a job waiting only behind the lab's own",
+    !rv.err && rv.cancel.length === 1 && rv.cancel[0] === "artist:zz3020" && !rv.again, JSON.stringify({ cancel: rv.cancel, again: rv.again }));
+  check("  the Refiner's upscale refused after the ask said free: its line says why (not «running on Forge»), the lab's offer asked, the wait sent again with hw=wait",
+    !rv.err && rv.up && /^Could not: no card can take this now/.test(rv.up.state) && rv.up.dialog === "The cards are busy" && rv.up.items.join("|") === "On the processor|Wait for a card" &&
+    rv.up.asked.length === 2 && !/hw=/.test(rv.up.asked[0]) && /&hw=wait/.test(rv.up.asked[1]), JSON.stringify(rv.up || rv.err));
+}
+
+// HERESY 3073 (the busy dialog offered a Narrator's reading waiting for a card only Wait or Cancel, though the Narrator's own form picks the processor,
+// the Arc or a card): the reading's offer names the processor and the Arc with this machine's own measure, and the choice moves the run there
+section("the Narrator's busy dialog (3073): a reading waiting for a card is offered the processor and the Arc (their quant, this machine's measure or none, the Studio's card said), a wait, Cancel; the choice moves it (POST /lab/reader/place), in English and in Russian");
+{
+  const nb = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, I = window.RuachI18n;
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+    const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+    const box = () => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-choose");
+    const read = (d) => d ? { title: d.querySelector(".hd-title").textContent, body: d.querySelector(".hd-body").textContent,
+      items: [...d.querySelectorAll(".hd-item")].map((x) => [x.querySelector(".hd-item-label").textContent, (x.querySelector(".hd-item-note") || {}).textContent || ""]) } : null;
+    const held = [{ kind: "training", who: "FTW-test", gpus: [0, 1, 2], mb: 67112 }];
+    const lab = { place: [], cancel: [] }, toasts = [], toastWas = window.HeresyToast, langWas = I && I.lang && I.lang();
+    const row = (id, choices) => ({ key: "reader:" + id, what: "the Narrator", name: id, kind: "reader", status: "queued", since: 1764240000 + id.length,
+      busy: { kind: "reader", need: 20000, holders: held, choices: choices, move: "/reader/place" } });
+    try {
+      try { localStorage.removeItem("yue2.cardsAsked"); } catch (e) {}
+      window.HeresyToast = (t, bad) => { toasts.push([String(t), !!bad]); };
+      window.fetch = (u, opt) => { const s = String(u);
+        if (s.startsWith("/lab/reader/place")) { const b = JSON.parse(opt.body); lab.place.push(b); return json({ ok: true, key: b.key, place: b.way === "cpu" ? "cpu" : 100 }); }
+        if (s.startsWith("/lab/jobs/cancel")) { lab.cancel.push(JSON.parse(opt.body).key); return json({ cancelled: true }); }
+        return real(u, opt); };
+      // a reading on GPU 0 while a training holds the cards: both tiers measured here, the Arc the Studio's own card
+      const a = row("20261127-031000-aa01", [{ way: "cpu", quant: "Q8_0", seconds: 1300, runs: 2, slower: 6.5 },
+        { way: "arc", card: 100, studio: true, quant: "Q4_K", seconds: 600, runs: 2, slower: 3.0 }, { way: "wait" }]);
+      window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: [a] } }));
+      const d1 = await until(box, 3000);
+      o.first = read(d1);
+      if (d1) d1.querySelectorAll(".hd-item")[1].click();
+      await until(() => lab.place.length, 3000); await until(() => !box(), 2000); await wait(100);
+      o.placed = lab.place.slice(); o.toasts = toasts.slice();
+      window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: [a] } }));
+      await wait(400);
+      o.again = !!box();
+      // unmeasured: the processor said so, no Arc for this engine; the processor chosen
+      const b = row("20261127-031000-aa02x", [{ way: "cpu" }, { way: "wait" }]);
+      window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: [b] } }));
+      const d2 = await until(box, 3000);
+      o.second = read(d2);
+      if (d2) d2.querySelectorAll(".hd-item")[0].click();
+      await until(() => lab.place.length > 1, 3000); await until(() => !box(), 2000);
+      o.placed2 = lab.place.slice();
+      // a processor measured with no card's measure, an Arc unmeasured; Wait leaves it waiting, nothing sent
+      const c = row("20261127-031000-aa03xx", [{ way: "cpu", seconds: 240, runs: 1 }, { way: "arc", card: 100, quant: "Q4_K" }, { way: "wait" }]);
+      window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: [c] } }));
+      const d3 = await until(box, 3000);
+      o.third = read(d3);
+      if (d3) d3.querySelectorAll(".hd-item")[2].click();
+      await until(() => !box(), 2000); await wait(200);
+      o.afterWait = { place: lab.place.length, cancel: lab.cancel.length };
+      // in Russian
+      if (I) { await I.set("ru"); await wait(300); }
+      const e = row("20261127-031000-aa04xxx", [{ way: "cpu", quant: "Q8_0", seconds: 1300, runs: 2 }, { way: "arc", card: 100, studio: true, quant: "Q4_K" }, { way: "wait" }]);
+      window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: [e] } }));
+      const d4 = await until(box, 3000);
+      o.ru = read(d4);
+      if (d4) d4.querySelector(".hd-no").click();
+      await until(() => lab.cancel.length, 2000); await until(() => !box(), 2000);
+      o.ruCancel = lab.cancel.slice();
+    } catch (x) { o.err = String(x && x.stack || x); }
+    finally { window.fetch = real; window.HeresyToast = toastWas; if (I) { await I.set(langWas || "en"); await wait(300); } try { localStorage.removeItem("yue2.cardsAsked"); } catch (x) {} const bx = box(); if (bx) bx.querySelector(".hd-no").click(); }
+    return o; })()`);
+  check("a reading waiting for GPU 0 while a training holds the cards: one dialog, «The cards are busy», the Narrator's need, who holds them; the processor, the Arc, a wait",
+    !nb.err && nb.first && nb.first.title === "The cards are busy" && /Narrator needs 19\.5 GB of a card/.test(nb.first.body) && /FTW-test/.test(nb.first.body) &&
+    nb.first.items.map((x) => x[0]).join("|") === "On the processor|On the Arc|Wait for a card", JSON.stringify(nb.first || nb.err));
+  check("  each with its quant and this machine's own measure: the processor «Q8_0 · about 22 min here, 6.5× slower than a card», the Arc «Q4_K · about 10 min here» from its readings there, the Studio's own card said (the review: a song started meanwhile takes the card back; 3101: the reading goes on after it from the piece it had not finished)",
+    !nb.err && nb.first && /^Q8_0 · about 22 min here, 6\.5× slower than a card \(this machine's 2 past runs\)$/.test(nb.first.items[0][1]) &&
+    /^Q4_K · about 10 min here \(this machine's 2 past readings on the Arc\) · the Studio's own card: the song it is making ends first, then its models leave the card for this; a song started meanwhile takes the card back, and the reading goes on after it from the piece it had not finished$/.test(nb.first.items[1][1]),
+    JSON.stringify(nb.first && nb.first.items));
+  check("  the Arc chosen: the run moved there (POST /lab/reader/place {key, way: arc}), said in a toast; asked once (not again on the next look)",
+    !nb.err && nb.placed && nb.placed.length >= 1 && nb.placed[0].key === "reader:20261127-031000-aa01" && nb.placed[0].way === "arc" &&
+    nb.toasts.some((t) => t[0] === "The reading goes to the Arc" && !t[1]) && !nb.again, JSON.stringify({ placed: nb.placed, toasts: nb.toasts, again: nb.again }));
+  check("  unmeasured: «slower than a card; how much is not measured here yet», no Arc where the engine has none; the processor chosen moves it (way: cpu)",
+    !nb.err && nb.second && nb.second.items.map((x) => x[0]).join("|") === "On the processor|Wait for a card" && nb.second.items[0][1] === "slower than a card; how much is not measured here yet" &&
+    (nb.placed2 || []).length === 2 && nb.placed2[1].way === "cpu" && nb.placed2[1].key === "reader:20261127-031000-aa02x", JSON.stringify({ placed: nb.placed2, items: nb.second && nb.second.items, err: nb.err }));   // HERESY 3073 (the review): what failed first, inside the 220 characters a detail keeps
+  check("  measured on the processor with no card's measure: «about 4 min here (this machine's 1 past readings on the processor)»; the Arc unmeasured said so; Wait sends nothing",
+    !nb.err && nb.third && nb.third.items[0][1] === "about 4 min here (this machine's 1 past readings on the processor)" &&
+    nb.third.items[1][1] === "Q4_K · how long it takes on the Arc is not measured here yet" && nb.afterWait.place === 2 && nb.afterWait.cancel === 0,
+    JSON.stringify({ third: nb.third, after: nb.afterWait }));
+  check("  in Russian: «Карты заняты», «Чтец», the processor and the Arc in its words with their measure; Cancel takes it off the queue",
+    !nb.err && nb.ru && nb.ru.title === "Карты заняты" && /^Чтец: нужно 19,5 ГБ на карте|^Чтец: нужно 19\.5 ГБ на карте/.test(nb.ru.body) &&
+    nb.ru.items.map((x) => x[0]).join("|") === "На процессоре|На Arc|Ждать карту" && /^Q8_0 · здесь около 22 мин \(по 2 прошлым чтениям этой машины на процессоре\)$/.test(nb.ru.items[0][1]) &&
+    /сколько это займёт на Arc, здесь ещё не замерено · собственная карта Студии: .*; песня, начатая тем временем, забирает карту обратно, и чтение продолжится после неё с куска, который оно не дочитало$/.test(nb.ru.items[1][1]) && nb.ruCancel.length === 1 && nb.ruCancel[0] === "reader:20261127-031000-aa04xxx",
+    JSON.stringify(nb.ru || nb.err) + JSON.stringify(nb.ruCancel));
+}
+
+// HERESY 3074 (the Refiner's batch passed no card choice to its ways, and a way refused by busy cards failed with no offer, the next ones failing alike)
+section("the Refiner's batch when the cards are busy (3074): a way refused stops the batch, the page asks once (what the choice goes for), Cancel leaves its line with Choose…, which asks again; the processor chosen runs what is left (POST /lab/chain/batch/again {hw: cpu})");
+{
+  const bb = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch;
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+    const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+    const box = () => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-choose");
+    const BUSY = { kind: "stems", need: 8000, holders: [{ kind: "training", who: "FTW-test", gpus: [0, 1, 2], mb: 67112 }],
+      choices: [{ way: "cpu", seconds: 3120, slower: 14.8, runs: 2 }, { way: "wait" }] };
+    const N = ["x-3074-a", "x-3074-b", "x-3074-c"], again = [];
+    let phase = "running";
+    const state = () => phase === "running" ? { kind: "batch", id: "batch-3074", status: "running", hw: "", items: [{ name: N[0], status: "running" }, { name: N[1], status: "waiting" }, { name: N[2], status: "waiting" }] }
+      : phase === "held" ? { kind: "batch", id: "batch-3074", status: "stopped", hw: "", busy: BUSY, left: N.slice(),
+          items: [{ name: N[0], status: "failed", error: "stems: no card can take this now", busy: BUSY }, { name: N[1], status: "skipped", why: "cards" }, { name: N[2], status: "skipped", why: "cards" }] }
+      : phase === "again" ? { kind: "batch", id: "batch-3074b", status: "running", hw: "cpu", items: N.map((n, i) => ({ name: n, status: i ? "waiting" : "running" })) }
+      : { kind: "batch", id: "batch-3074b", status: "done", hw: "cpu", items: N.map((n) => ({ name: n, status: "done" })) };
+    const rt = window.ruachTakes;
+    try {
+      window.ruachTakes = () => [{ name: N[0], title: "Take A" }, { name: N[1], title: "Take B" }, { name: N[2], title: "Take C" }];
+      window.fetch = (u, opt) => { const s = String(u);
+        if (s === "/lab/chain/batch/again") { again.push(JSON.parse(opt.body)); phase = "again"; return json(state(), 202); }
+        if (s.startsWith("/lab/chain/batch")) return json(state());
+        return real(u, opt); };
+      document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+      HeresyPost.watchBatch(); await wait(300);
+      phase = "held";                                   // the watched batch ends where its first way was refused
+      const d1 = await until(box, 5000);
+      o.ask = d1 ? { title: d1.querySelector(".hd-title").textContent, body: d1.querySelector(".hd-body").textContent,
+        items: [...d1.querySelectorAll(".hd-item .hd-item-label")].map((x) => x.textContent) } : null;
+      if (d1) d1.querySelector(".hd-no").click();
+      await until(() => !box(), 2000); await wait(150);
+      const line = () => (document.getElementById("pcBatchSay") || {}).textContent || "";
+      o.line = line(); o.btn = !!document.getElementById("pcBatchBusy"); o.sentOnCancel = again.length;
+      if (o.btn) document.getElementById("pcBatchBusy").click();
+      const d2 = await until(box, 3000);
+      o.askAgain = !!d2;
+      if (d2) d2.querySelectorAll(".hd-item")[0].click();
+      await until(() => again.length, 3000); await wait(200);
+      o.again = again.slice(); o.after = line();
+      phase = "done";
+      await until(() => /Batch done: 3 takes/.test(line()), 5000);
+      o.end = line();
+    } catch (x) { o.err = String(x && x.stack || x); }
+    finally { window.fetch = real; window.ruachTakes = rt; const bx = box(); if (bx) bx.querySelector(".hd-no").click();
+      const say = document.getElementById("pcBatchSay"); if (say) { say.hidden = true; say.innerHTML = ""; }
+      document.querySelector('.topbar [data-tab="create"]').click(); await wait(200); }
+    return o; })()`);
+  check("a batch whose first way the busy cards refused: asked once at its end, «The cards are busy», the stems' offer (the processor, a wait), and what the choice goes for: «Take A» and the takes after it",
+    !bb.err && bb.ask && bb.ask.title === "The cards are busy" && /The stems \(BS-Roformer, htdemucs\) needs 7\.8 GB of a card/.test(bb.ask.body) &&
+    /The batch stopped at “Take A”: your choice goes for it and the takes after it \(3 in all\)\./.test(bb.ask.body) && bb.ask.items.join("|") === "On the processor|Wait for a card",
+    JSON.stringify(bb.ask || bb.err));
+  check("  Cancel: nothing sent; the batch's line says the cards are busy and how many are left, with Choose…, which asks again",
+    !bb.err && bb.sentOnCancel === 0 && /Batch stopped: 1 of 3 done · 1 failed · the cards are busy: 3 left/.test(bb.line) && bb.btn && bb.askAgain, JSON.stringify(bb));
+  check("  the processor chosen: what is left runs with it (POST /lab/chain/batch/again {hw: cpu}), the line follows the new batch to its end",
+    !bb.err && bb.again.length === 1 && bb.again[0].hw === "cpu" && /Batch: 0 of 3 done/.test(bb.after) && /now: Take A/.test(bb.after) && /Batch done: 3 takes/.test(bb.end),
+    JSON.stringify({ again: bb.again, after: bb.after, end: bb.end }));
 }
 
 // HERESY 2913b (Viktor 20.11.2026, his additions: a Direct take's score MIDI means SheetSage2 first)
@@ -8910,6 +9984,7 @@ const md99 = await ev(`(async () => {
   $("cfgLyrics").value = ""; $("cfgLyrics").dispatchEvent(new Event("input", { bubbles: true })); $("cfgLyrics").dispatchEvent(new Event("change", { bubbles: true }));
   await wait(1600);
   try { o.empty = JSON.parse(localStorage.getItem("yue2.draft") || "{}").cfg_lyrics; } catch (e) { o.empty = "?"; }
+  o.refilled = $("cfgLyrics").value;                     // HERESY 3112: emptied and left, the Studio's 1.6 again
   $("cfgLyrics").value = was;
   const t = document.querySelector("#libList .take"); if (t) t.click();
   await until(() => document.querySelector("#metaGrid .medcard"), 4000);
@@ -8919,18 +9994,26 @@ const md99 = await ev(`(async () => {
   o.lyrics = f["Lyrics guidance"]; o.whole = f["Whole run"];
   await wait(300);   // the take's load is heavy: a moment before the return, or DevTools may lose the promise
   return o; })()`);
-check("Lyrics guidance stands beside Guidance (CFG); a number goes into the draft, empty goes as none (as Guidance)",
-  md99.field && md99.kept === 2.2 && md99.empty === -1, JSON.stringify(md99).slice(0, 400));
-check("  the take's medcard under its seeds: Score Planner | Music Tokens | The run, each field its own key; Lyrics guidance «as Guidance» on a take without one",
-  md99.heads === "Score Planner,Music Tokens,The run" && md99.keys && md99.lyrics === "as Guidance" && /( s|\u2014)$/.test(md99.whole || ""), JSON.stringify(md99).slice(0, 400));
+check("Lyrics guidance stands beside Guidance (CFG); a number goes into the draft; emptied and left it is the Studio's 1.6 again, in the field and the draft, never none (3112)",
+  md99.field && md99.kept === 2.2 && md99.empty === 1.6 && md99.refilled === "1.6", JSON.stringify(md99).slice(0, 400));
+check("  the take's medcard under its seeds: Score Planner | Music Tokens | The run, each field its own key; Lyrics guidance a number, «N (as Guidance)» when it followed, «as Guidance» only where no guidance is said (3112)",
+  md99.heads === "Score Planner,Music Tokens,The run" && md99.keys && /^(as Guidance|\d+(\.\d+)?( \(as Guidance\))?)$/.test(md99.lyrics || "") && /( s|\u2014)$/.test(md99.whole || ""), JSON.stringify(md99).slice(0, 400));
 // HERESY 1400: the lights beside the two guidances, his range by ear (the music 1.0–4.0, the lyrics 1.0–2.6), soft: no clamp at 4
 const lt00 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {};
   document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+  const exWas = $("smpBody").classList.contains("is-expert");   // HERESY 3124: the wide road (0–10) is Expert's; the narrow one holds 1–4.6
+  if (exWas) $("expertSwitch").click();
+  $("cfg").value = "5"; $("cfg").dispatchEvent(new Event("input", { bubbles: true })); $("cfg").dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
+  o.narrow = [$("cfg").value, $("cfgRange").min + "-" + $("cfgRange").max, $("cfgLyricsRange").min + "-" + $("cfgLyricsRange").max];
+  $("expertSwitch").click(); await wait(80);
+  o.wide = [$("cfgRange").min + "-" + $("cfgRange").max, $("cfgLyricsRange").min + "-" + $("cfgLyricsRange").max];
   const was = [$("cfg").value, $("cfg").dataset.touched, $("cfgLyrics").value];
   const put = async (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); $(id).dispatchEvent(new Event("change", { bubbles: true })); await wait(80); };
   const lights = () => [$("cfgLight").className.replace("cfg-light", "").trim(), $("cfgLyricsLight").className.replace("cfg-light", "").trim()].join("/");
-  await put("cfgLyrics", ""); await put("cfg", "4"); o.m4 = lights(); o.follows = /follow Guidance/.test($("cfgLyricsLight").dataset.tip || "") || /Ведени/.test($("cfgLyricsLight").dataset.tip || "");
+  $("cfgLyrics").value = ""; $("cfgLyrics").dispatchEvent(new Event("input", { bubbles: true })); await wait(80);   // HERESY 3112: empty only while typing
+  await put("cfg", "4"); o.m4 = lights(); o.follows = /follow Guidance/.test($("cfgLyricsLight").dataset.tip || "") || /Ведени/.test($("cfgLyricsLight").dataset.tip || "");
+  $("cfgLyrics").dispatchEvent(new Event("change", { bubbles: true })); await wait(80); o.left = [$("cfgLyrics").value, lights()];
   await put("cfgLyrics", "2.2"); o.m4l22 = lights();
   await put("cfg", "4.3"); await put("cfgLyrics", "2.8"); o.amber = lights();
   await put("cfg", "5"); await put("cfgLyrics", "3.5"); o.red = lights(); o.kept5 = $("cfg").value;
@@ -8938,9 +10021,12 @@ const lt00 = await ev(`(async () => {
   await put("cfgLyrics", "1.8"); o.near = lights();
   await put("cfgLyrics", "2.2"); o.apart = lights();
   $("cfg").value = was[0]; $("cfg").dataset.touched = was[1] || ""; await put("cfgLyrics", was[2]);
+  if (!exWas) $("expertSwitch").click();
   return o; })()`);
-check("the lights: 4.0 with the lyrics following it — green and red (it says to give them their own); 4.0 / 2.2 green; 4.3 / 2.8 amber; 5 / 3.5 red and 5 kept (no clamp); the two equal (1.6 / 1.6) red with why, 0.2 apart amber, 1.6 / 2.2 green",
-  lt00.m4 === "is-green/is-red" && lt00.follows && lt00.m4l22 === "is-green/is-green" && lt00.amber === "is-amber/is-amber" && lt00.red === "is-red/is-red" && lt00.kept5 === "5" && lt00.base === "is-green/is-red" && lt00.sepTip && lt00.near === "is-green/is-amber" && lt00.apart === "is-green/is-green",
+check("  the guidances' roads narrow without Expert (1–4.6 and 1–3), a 5 typed held at 4.6; Expert opens 0–10, where 1400's lights stay soft (3124)",
+  JSON.stringify(lt00.narrow) === '["4.6","1-4.6","1-3"]' && JSON.stringify(lt00.wide) === '["0-10","0-10"]', JSON.stringify([lt00.narrow, lt00.wide]));
+check("the lights: 4.0 with the lyrics following it — green and red (it says to give them their own), and left empty the lyrics are 1.6 again, green (3112); 4.0 / 2.2 green; 4.3 / 2.8 amber; 5 / 3.5 red and 5 kept (no clamp); the two equal (1.6 / 1.6) red with why, 0.2 apart amber, 1.6 / 2.2 green",
+  lt00.m4 === "is-green/is-red" && lt00.follows && lt00.left && lt00.left[0] === "1.6" && lt00.left[1] === "is-green/is-green" && lt00.m4l22 === "is-green/is-green" && lt00.amber === "is-amber/is-amber" && lt00.red === "is-red/is-red" && lt00.kept5 === "5" && lt00.base === "is-green/is-red" && lt00.sepTip && lt00.near === "is-green/is-amber" && lt00.apart === "is-green/is-green",
   JSON.stringify(lt00));
 // HERESY 1401 (Viktor: «Наши встроенные три профиля могут выдать ошибку при загрузке. Перепроверь их все три»): each applied, no error
 const pf01 = await ev(`(async () => {
@@ -8949,30 +10035,35 @@ const pf01 = await ev(`(async () => {
   const toasts = () => [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent);
   const before = { cfg: $("cfg").value, touched: $("cfg").dataset.touched, lyr: $("cfgLyrics").value, len: $("maxLength").value };
   for (const v of ["b1", "b0"]) {                       // the engine's own defaults (b0) last: the checks after this one find the form as they knew it (2942: Speech gone)
-    $("setupLib").value = v; $("setupLib").dispatchEvent(new Event("change", { bubbles: true })); await wait(60);
-    $("setupApply").click(); await wait(250);
+    $("presetPick").click(); await wait(150);            // HERESY 3124: the list at the Sampling's head; a row puts its preset in (asked first when the form was changed)
+    const row = document.querySelector('#presetList .smp-pi[data-v="' + v + '"]'); if (row) row.click(); await wait(200);
+    const yes = document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes"); if (yes) { yes.click(); await wait(300); }
     const said = toasts().slice(-1).join(" | ");           // the newest (a full stack drops its oldest, so its length need not grow)
-    out.push({ v, name: $("setupLib").selectedOptions[0].textContent, cfg: $("cfg").value, lyr: $("cfgLyrics").value, len: $("maxLength").value,
-      ok: /applied/.test(said) && !/Not applied/.test(said) && said.indexOf($("setupLib").selectedOptions[0].textContent.replace(" \u270e", "")) >= 0, light: $("cfgLyricsLight").className.replace("cfg-light", "").trim() });
+    out.push({ v, name: $("presetName").textContent, sel: $("setupLib").value, cfg: $("cfg").value, lyr: $("cfgLyrics").value, len: $("maxLength").value, changed: !$("presetMod").hidden,
+      ok: /in the form/.test(said) && !/Not applied/.test(said) && said.indexOf($("presetName").textContent) >= 0, light: $("cfgLyricsLight").className.replace("cfg-light", "").trim() });
   }
   $("cfg").value = before.cfg; $("cfg").dataset.touched = before.touched || ""; $("cfgLyrics").value = before.lyr; $("maxLength").value = before.len;
   $("cfg").dispatchEvent(new Event("input", { bubbles: true }));
   return out; })()`);
-check("the built-in profiles (2942: Music and his own) apply without an error, each at 1.6 / 2.2 (the lights green); his «Musical Heresy of Creator's Ear» the second, 10 minutes long",
-  pf01.length === 2 && pf01.every((p) => p.ok && parseFloat(p.cfg) === 1.6 && parseFloat(p.lyr) === 2.2 && p.light === "is-green") &&
+const SG = await ev(`window.ruachStudioCfg()`);   // HERESY 3112: the Studio's two guidances, said in app.js alone
+check("the built-in presets (2942: Music and his own) put in from the list without an error, the lights green, the pick their name and unchanged: his «Musical Heresy of Creator's Ear» the first, at his 1.6 / 2.2 and 10 minutes long; Music at the Studio's own two (3112)",
+  pf01.length === 2 && pf01.every((p) => p.ok && p.light === "is-green" && !p.changed) && pf01[0].sel === "b1" && pf01[1].sel === "b0" && parseFloat(pf01[0].cfg) === 1.6 && parseFloat(pf01[0].lyr) === 2.2 &&
+  parseFloat(pf01[1].cfg) === SG.guidance && parseFloat(pf01[1].lyr) === SG.lyrics &&
   /Musical Heresy of Creator's Ear/.test(pf01[0].name) && parseFloat(pf01[0].len) >= 600, JSON.stringify(pf01));
 // HERESY 1402 (Viktor: «Перенеси кнопку Reset sampling на новую строку с выключкой вправо. Она вылазит за границу»)
 const rs02 = await ev(`(async () => {
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), b = document.getElementById("resetSampling"), c = document.getElementById("cfg");
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), c = $("cfg");
   document.querySelector('.topbar [data-tab="create"]').click(); await wait(150);
-  const d = b.closest("details"); const was = d ? d.open : null; if (d) d.open = true; await wait(120);
-  const row = b.closest(".field-row"), rr = row.getBoundingClientRect(), br = b.getBoundingClientRect(), cr = c.getBoundingClientRect(), lr = document.getElementById("cfgLyrics").getBoundingClientRect();
-  const o = { own: row !== c.closest(".field-row") && row.classList.contains("reset-row"), below: br.top >= cr.bottom - 1, inside: br.right <= rr.right + 1 && br.width > 0,
-    right: Math.round(rr.right - br.right), lyricsInside: lr.right <= c.closest(".field-row").getBoundingClientRect().right + 1 };
-  if (d) d.open = was;
+  const d = $("advDrawer"); const was = d.open; d.open = true; await wait(120);
+  const row = $("setupLibRow"), rr = row.getBoundingClientRect(), del = $("setupDel").getBoundingClientRect(), pick = $("presetPick").getBoundingClientRect(), body = $("smpBody").getBoundingClientRect();
+  const lr = $("cfgLyrics").getBoundingClientRect(), stage = $("smpMusic").getBoundingClientRect();
+  const o = { first: $("smpBody").firstElementChild === row || $("smpBody").querySelector(".smp-preset") === row, inside: rr.left >= body.left - 1 && rr.right <= body.right + 1,
+    right: Math.round(rr.right - del.right), order: pick.right <= del.left, oneRow: Math.abs(pick.top - del.top) < 12, lyricsInside: lr.right <= stage.right + 1 && lr.left >= stage.left - 1,
+    resetGone: !$("resetSampling").checkVisibility() };
+  d.open = was;
   return o; })()`);
-check("Reset sampling on a row of its own under the two guidances, to the right, inside its row; Lyrics guidance inside its row",
-  rs02.own && rs02.below && rs02.inside && rs02.right <= 2 && rs02.lyricsInside, JSON.stringify(rs02));
+check("the preset at the Sampling's head (3124, in 1402's Reset sampling's place): its pick, ↺, Save and Delete on one row inside the drawer, Delete at its right edge; Lyrics guidance inside its stage",
+  rs02.first && rs02.inside && rs02.right <= 2 && rs02.order && rs02.oneRow && rs02.lyricsInside && rs02.resetGone, JSON.stringify(rs02));
 
 // HERESY 1169 · 1406 (Viktor 12.10.2026: «Корзину треша Арта перерисуй в тайлы, но аудио корзину оставь списком как есть»): the art's trash as tiles
 section("the art's trash as tiles: the picture square on top, the box on its corner, a click on a tile ticks it (a frozen one stays); the takes' trash stays a list");
@@ -9123,31 +10214,37 @@ check("every knob's label on one line, no hint written in a label, the guide's t
   kn11.rows <= 4 && kn11.order === "trRunName,tr_engine,tr_quant,tr_cot,tr_epochs" && kn11.hiddenShown.length === 0, JSON.stringify(kn11));
 
 // HERESY 1169 · 1412 (Viktor 13.10.2026): the two guidances a row each, their fields at the right edge; the take's card: Shape a band, its scales in one row
+// HERESY 3124: the guidances are rows of the Music stage, in one column of fields with its temperature and top-p, each light after its field; the Shape band's place is the
+// preset's: the preset found by the numbers and the numbers themselves
 section("the guidances a row each under the samplers, their fields at the right edge; the take's card: Song | Sound, then Shape a band, each scale's name over its dots");
 const cf12 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id);
   document.querySelector('.topbar [data-tab="create"]').click(); await wait(150);
   const d = $("cfg").closest("details"), was = d ? d.open : null; if (d) d.open = true; await wait(120);
-  const c = $("cfg").getBoundingClientRect(), l = $("cfgLyrics").getBoundingClientRect(), row = $("cfg").closest(".field-row").getBoundingClientRect();
-  const grid = document.querySelector(".sampler-grid").getBoundingClientRect(), cl = $("cfgLight").getBoundingClientRect(), ll = $("cfgLyricsLight").getBoundingClientRect();
-  const o = { two: l.top >= c.bottom - 1, right: Math.round(Math.abs(c.right - l.right)), edge: Math.round(row.right - l.right), gap: Math.round(c.top - grid.bottom),
-    lights: cl.right <= c.left + 1 && ll.right <= l.left + 1 };
+  const c = $("cfg").getBoundingClientRect(), l = $("cfgLyrics").getBoundingClientRect(), stage = $("smpMusic").getBoundingClientRect();
+  const tp = document.querySelector('input[data-group="semantic"][data-key="top_p"]').getBoundingClientRect(), cl = $("cfgLight").getBoundingClientRect(), ll = $("cfgLyricsLight").getBoundingClientRect();
+  const o = { two: l.top >= c.bottom - 1, right: Math.round(Math.abs(c.right - l.right)), column: Math.round(Math.abs(c.right - tp.right)), inStage: l.right <= stage.right && c.top >= tp.bottom - 1,
+    lights: cl.left >= c.right - 1 && ll.left >= l.right - 1 };
   if (d) d.open = was;
   const t = document.querySelector("#libList .take[data-name]"); if (t) t.click();
-  for (let i = 0; i < 40 && !document.querySelector('#metaGrid .shape-band [data-field="Composition"] .dots'); i++) await wait(100);
-  const band = document.querySelector("#metaGrid .meta-row.shape-band"), pair = document.querySelector("#metaGrid .meta-row.pair");
-  const f = band ? [...band.querySelectorAll(".shape-trio > div")] : [];
+  for (let i = 0; i < 40 && !document.querySelector('#metaGrid .preset-band [data-field="Score numbers"]'); i++) await wait(100);
+  $("cvFull").click(); await wait(300);   /* HERESY 3127: the whole card is the full passport's (the canvas's Passport stacks the band) */
+  const band = document.querySelector("#metaGrid .meta-row.preset-band"), pair = document.querySelector("#metaGrid .meta-row.pair");
+  const f = band ? [...band.querySelectorAll(".preset-trio > div")] : [];
+  o.fields = f.map((x) => x.dataset.field).join(",");
   o.band = !!band && f.length === 3; o.pair = !!pair && pair.querySelectorAll(":scope > .meta-col").length === 2;
   o.oneRow = f.length === 3 && new Set(f.map((x) => Math.round(x.getBoundingClientRect().top))).size === 1;
   o.over = f.every((x) => { const dt = x.querySelector("dt").getBoundingClientRect(), dd = x.querySelector("dd").getBoundingClientRect(); return dd.top >= dt.bottom - 1; });
-  o.oneLine = f.every((x) => x.querySelector("dd").getBoundingClientRect().height < 24);
+  o.oneLine = f.every((x) => x.querySelector("dd").getBoundingClientRect().height < 24 * (parseFloat(getComputedStyle($("view-take")).zoom) || 1));   /* HERESY 3127: the full passport's zoom */
   o.cardW = band ? Math.round(band.getBoundingClientRect().width) : 0;
+  o.dd = f.map((x) => { const d = x.querySelector("dd"), b = d.getBoundingClientRect(); return Math.round(b.width) + "x" + Math.round(b.height) + ":" + getComputedStyle(d).lineHeight; }).join(" ");
+  document.querySelector('.frame-big[data-frame="take"]').click();
   await wait(300);                                   // the take loaded into the player: a moment before the return (suite-promise-collected)
   return o; })()`);
-check("Guidance and Lyrics guidance a row each, a little below the samplers, their fields at the right edge, each light before its field",
-  cf12.two && cf12.right <= 1 && cf12.edge <= 2 && cf12.gap >= 8 && cf12.lights, JSON.stringify(cf12));
-check("  the take's card: Song | Sound side by side, Shape a band of its own, its three scales in one row, each name over its dots, each on one line",
-  cf12.pair && cf12.band && (cf12.oneRow || cf12.cardW < 430) && cf12.over && cf12.oneLine, JSON.stringify(cf12));
+check("Guidance and Lyrics guidance a row each in the Music stage under its top-p (3124), their fields in the stage's one column of fields, each light after its field",
+  cf12.two && cf12.right <= 1 && cf12.column <= 1 && cf12.inStage && cf12.lights, JSON.stringify(cf12));
+check("  the take's card: Song | Sound side by side, the Preset a band of its own (3124, the Shape band's place): the preset, the Score's numbers, the Music's, in one row, each name over its value, each on one line",
+  cf12.pair && cf12.band && cf12.fields === "Preset,Score numbers,Music numbers" && (cf12.oneRow || cf12.cardW < 700) && cf12.over && cf12.oneLine, JSON.stringify(cf12));   // HERESY 3127: read in the full passport (a fifth larger); a card under 640 px stacks the three
 
 // HERESY 1169 · 1414 (Viktor 13.10.2026: «Межтактная склейка - это правильный ход… Внедряй в полноформатный плеер»): Replace a section
 section("Replace a section: the cuts in rests heard by ear, the section's own lines found in the lyrics and replaced, the syllables weighed; from the wave's menu, its dialog, the lab asked; a take made so marked on the wave");
@@ -9355,7 +10452,8 @@ const cf19 = await ev(`(async () => {
   const c = $("cfg"), l = $("cfgLyrics"), rc = $("cfgRange"), rl = $("cfgLyricsRange");
   const o = { roads: !!rc && !!rl };
   if (!o.roads) { if (d) d.open = was; return o; }
-  const knob = document.querySelector('.knobs[data-group="semantic"] .knob input:not([hidden])');
+  const exWas = $("smpBody").classList.contains("is-expert"); if (!exWas) { $("expertSwitch").click(); await wait(80); }   // HERESY 3124: the wide road, 0–10
+  const knob = document.querySelector('.knobs[data-group="semantic"] .knob input[data-key]:not([hidden])');
   const kc = knob.getBoundingClientRect(), cc = c.getBoundingClientRect(), lc = l.getBoundingClientRect(), a = rc.getBoundingClientRect(), b = rl.getBoundingClientRect();
   o.h = [Math.round(cc.height), Math.round(lc.height), Math.round(kc.height)]; o.w = [Math.round(cc.width), Math.round(lc.width)];
   o.aligned = Math.abs(a.left - b.left) < 1 && Math.abs(a.right - b.right) < 1; o.roadW = Math.round(a.width);
@@ -9363,20 +10461,22 @@ const cf19 = await ev(`(async () => {
   const keep = { c: c.value, ct: c.dataset.touched || "", l: l.value };
   c.value = "3.2"; c.dataset.touched = "1"; l.value = ""; await wait(80);
   o.follow = [rc.value, rl.value, rl.classList.contains("is-auto")];
+  o.ph = l.placeholder;                                  // HERESY 3112: the empty field says the number its hollow thumb stands on
   rl.value = "2.2"; rl.dispatchEvent(new Event("input", { bubbles: true })); await wait(80);
   o.drag = [l.value, rl.classList.contains("is-auto"), $("cfgLyricsLight").className];
   rc.value = "5"; rc.dispatchEvent(new Event("input", { bubbles: true })); rc.dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
   o.drag2 = [c.value, c.dataset.touched || "", $("cfgLight").className];
-  o.z = [rc.style.getPropertyValue("--z1"), rl.style.getPropertyValue("--z1")];
+  o.z = [rc.style.getPropertyValue("--g1"), rl.style.getPropertyValue("--g1")];
   c.value = keep.c; l.value = keep.l; c.dispatchEvent(new Event("input", { bubbles: true })); c.dataset.touched = keep.ct; l.dispatchEvent(new Event("input", { bubbles: true }));
   await wait(80);
-  o.back = [rc.value === String(Math.min(6, parseFloat(c.value))) || !c.value, c.value === keep.c && l.value === keep.l];
+  o.back = [rc.value === String(Math.min(10, parseFloat(c.value))) || !c.value, c.value === keep.c && l.value === keep.l];
+  if (!exWas) $("expertSwitch").click();
   if (d) d.open = was;
   return o; })()`);
 check("  the guidances: a road before each light, both roads in one column, the fields the samplers' height, both as wide; the road follows the number, a drag writes it (the lights too)",
   cf19.roads && Math.abs(cf19.h[0] - cf19.h[2]) <= 1 && Math.abs(cf19.h[1] - cf19.h[2]) <= 1 && Math.abs(cf19.w[0] - cf19.w[1]) <= 1 && cf19.aligned && cf19.roadW >= 80 && cf19.before &&
-  cf19.follow[0] === "3.2" && cf19.follow[1] === "3.2" && cf19.follow[2] === true && cf19.drag[0] === "2.2" && cf19.drag[1] === false && /is-green/.test(cf19.drag[2]) &&
-  cf19.drag2[0] === "5" && cf19.drag2[1] === "1" && /is-red/.test(cf19.drag2[2]) && cf19.z[0] === "66.67%" && cf19.z[1] === "43.33%" && cf19.back[1], JSON.stringify(cf19));
+  cf19.follow[0] === "3.2" && cf19.follow[1] === "3.2" && cf19.follow[2] === true && cf19.ph === "= 3.2" && cf19.drag[0] === "2.2" && cf19.drag[1] === false && /is-green/.test(cf19.drag[2]) &&
+  cf19.drag2[0] === "5" && cf19.drag2[1] === "1" && /is-red/.test(cf19.drag2[2]) && cf19.z[0] === "40.00%" && cf19.z[1] === "26.00%" && cf19.back[1], JSON.stringify(cf19));
 const tt19 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const row = document.querySelector("#libList .take:not(.is-running-row)");
@@ -11093,7 +12193,7 @@ const mn32 = await ev(`(async () => {
   const starts = items.map((b) => { const t = [...b.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (!t) return null;
     const r = document.createRange(); r.selectNodeContents(t); return Math.round(r.getBoundingClientRect().left); }).filter((x) => x !== null);
   const r = m.getBoundingClientRect(), bar = document.getElementById("playbar"), floor = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight;
-  const o = { open: !m.classList.contains("is-hidden"), lines: Math.max(...lines), indents: [...new Set(starts)].length, inView: r.left >= 0 && r.right <= innerWidth, w: Math.round(r.width),
+  const o = { open: !m.classList.contains("is-hidden"), lines: Math.max(...lines), indents: [...new Set(starts)].length, inView: r.left >= 0 && r.right <= innerWidth, w: Math.round(r.width), at: [Math.round(r.left), Math.round(r.right), innerWidth],
     clear: r.top >= 0 && r.bottom <= floor + 1, up: m.classList.contains("is-up") };
   document.getElementById("libMenuBtn").click(); await wait(80);
   if (!m.classList.contains("is-hidden")) document.body.click();
@@ -11199,7 +12299,7 @@ const pk32 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), lib = document.getElementById("library"), key = "yue2.libFolded", was = localStorage.getItem(key);
   const grid = () => getComputedStyle(document.querySelector(".workspace")).gridTemplateColumns;
   localStorage.setItem(key, "1"); document.getElementById("libFold").click(); await wait(150);
-  const o = { folded: lib.classList.contains("is-folded"), strip: Math.round(lib.getBoundingClientRect().width), grid0: grid() }, stripRight = lib.getBoundingClientRect().right;
+  const o = { folded: lib.classList.contains("is-folded"), strip: Math.round(Math.min(lib.getBoundingClientRect().width, lib.getBoundingClientRect().height)), grid0: grid() }, stripRight = lib.getBoundingClientRect().right;   /* HERESY 3127: under the canvas below 2400 px */
   lib.dispatchEvent(new MouseEvent("mouseenter")); await wait(80);
   o.early = lib.classList.contains("is-peek");
   await wait(250);
@@ -11384,30 +12484,25 @@ check("  a Buttons font dresses the buttons (Same as the text leaves them in the
   JSON.stringify({ say0: fn37.say0, h3: fn37.h3, h3up: fn37.h3up, headSay: fn37.headSay, upOff: fn37.upOff, h3back: fn37.h3back, kept: fn37.kept, tab: fn37.tab, tabDown: fn37.tabDown, canvas1: fn37.canvas1, btn: [fn37.btnFam1, fn37.cls1, fn37.btnFam2, fn37.cls2] }));
 
 // HERESY 1169 · 1438 (Viktor 14.10.2026: «ПИСАТЕЛЬ и ПРОФИЛЬ — попап оверлеями, как выбор пространства»)
-section("the Musician's long lists in the Studio's own dialog: a document from the Writer, a profile, a saved style, a text profile");
+section("the Musician's long lists in the Studio's own dialog: a document from the Writer, a profile, a saved style");
+// HERESY 3124: the profile's dialog is the preset's own list at the Sampling's head, over the page as the Studio's lists are
 const pk38 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id);
-  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
-  const o = { btns: ["wrHandPick", "setupLib", "styleLib", "tpPick"].map((id) => !!$(id + "Btn") && getComputedStyle($(id)).display === "none"),
-    shown: getComputedStyle($("setupLibBtn")).display !== "none", name0: $("setupLibBtn").querySelector(".pick-name").textContent };
-  const sel = $("setupLib"), was = sel.value, changes = [];
-  sel.addEventListener("change", function f() { changes.push(sel.value); sel.removeEventListener("change", f); });
-  $("setupLibBtn").click();
-  const d = await until(() => document.querySelector(".hd-back:not(.is-leaving) .hd-item"), 3000);
-  o.dialog = !!d; o.title = (document.querySelector(".hd-back:not(.is-leaving) .hd-title") || {}).textContent;
-  const items = [...document.querySelectorAll(".hd-back:not(.is-leaving) .hd-item")];
-  o.items = items.length; o.marked = items.filter((x) => x.classList.contains("is-current")).length;
-  const other = items.find((x) => !x.classList.contains("is-current"));
-  const want = other ? other.querySelector(".hd-item-label").textContent : "";
-  if (other) other.click();
-  await wait(250);
-  o.changed = changes.length === 1 && changes[0] !== was; o.name1 = $("setupLibBtn").querySelector(".pick-name").textContent; o.want = want;
-  // a value set by code shows on the button
-  sel.value = was; await wait(30);
-  o.back = $("setupLibBtn").querySelector(".pick-name").textContent === o.name0;
+  const o = { btns: ["wrHandPick", "styleLib"].map((id) => !!$(id + "Btn") && getComputedStyle($(id)).display === "none"),   // 3106: the text profile's is gone
+    shown: $("presetPick").checkVisibility() || !$("advDrawer").open, selHidden: !$("setupLib").checkVisibility(), name0: $("presetName").textContent };
+  const d = $("advDrawer"), was = d.open; d.open = true; await wait(100);
+  $("presetPick").click(); await wait(200);
+  const list = $("presetList");
+  o.list = !!list; o.rows = list ? list.querySelectorAll(".smp-pi").length : 0; o.marked = list ? list.querySelectorAll(".smp-pi.is-on").length : 0;
+  o.over = list ? getComputedStyle(list).position : ""; o.expanded = $("presetPick").getAttribute("aria-expanded");
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(100);
+  o.closed = !$("presetList") && $("presetPick").getAttribute("aria-expanded") === "false";
+  const sel = $("setupLib"), v0 = sel.value; sel.value = "b8"; HeresyPresets.paint(); o.name1 = $("presetName").textContent;   // a value set by code shows on the pick
+  sel.value = v0; HeresyPresets.paint(); o.back = $("presetName").textContent === o.name0;
+  d.open = was;
   return o; })()`);
-check("Writer, Profile, Saved styles and Text profile are buttons over hidden selects; Profile opens the dialog with its list, the one in hand marked; a pick sets the select and tells its code; a value set by code shows on the button",
-  pk38.btns.every(Boolean) && pk38.shown && pk38.dialog && pk38.title === "A profile" && pk38.items >= 2 && pk38.marked === 1 && pk38.changed && pk38.name1 === pk38.want && pk38.back,
+check("Writer and Saved styles are buttons over hidden selects; the preset (3124) its own pick over the hidden select: its list over the page with the ten built in, the one in hand marked, Esc closes it; a value set by code shows on the pick",
+  pk38.btns.every(Boolean) && pk38.shown && pk38.selHidden && pk38.list && pk38.rows >= 10 && pk38.marked === 1 && pk38.over === "fixed" && pk38.expanded === "true" && pk38.closed && pk38.name1 === "Weirdness" && pk38.back,
   JSON.stringify(pk38));
 
 // HERESY 1169 · 1442 (Viktor 14.10.2026: «Для QW21 скачал один файнтюн… и 4step Turbo LoRA, которую можем прикрутить»)
@@ -11612,8 +12707,8 @@ const eo50 = await ev(`(async () => {
   try { if (keep === null) localStorage.removeItem("yue2.engineTab"); else localStorage.setItem("yue2.engineTab", keep); } catch (e) {}
   if (window.ruachEngineTab) window.ruachEngineTab(keep || "server");
   return o; })()`);
-check("The Engine opens fixed over the room (the room stays, the bar above it); twelve tabs at the left in the order server, machine, perf (1821), models, rooms (1743's own tab gone in 2348: its octaves the form's), refiner, pianoteq (1986), places, look, defaults (1818), debug (2054), about; every card in exactly one tab, Models and LoRAs with the VAEs and the LoRAs; one tab selected; its cards centred; the arrows move the tab; the tab kept; a click around it and Esc close it, it opens on the tab it was left on; the log's dock opens the server's tab",
-  eo50.fixed && eo50.roomStays && eo50.barOver && eo50.order === "server,machine,perf,models,rooms,refiner,pianoteq,places,look,defaults,debug,about" && eo50.left &&
+check("The Engine opens fixed over the room (the room stays, the bar above it); thirteen tabs at the left in the order server, machine, perf (1821), models, rooms (1743's own tab gone in 2348: its octaves the form's), refiner, pianoteq (1986), places, disk (3166), look, defaults (1818), debug (2054), about; every card in exactly one tab, Models and LoRAs with the VAEs and the LoRAs; one tab selected; its cards centred; the arrows move the tab; the tab kept; a click around it and Esc close it, it opens on the tab it was left on; the log's dock opens the server's tab",
+  eo50.fixed && eo50.roomStays && eo50.barOver && eo50.order === "server,machine,perf,models,rooms,refiner,pianoteq,places,disk,look,defaults,debug,about" && eo50.left &&
   eo50.everyOnce && eo50.models === "eg-loras,eg-models,eg-vae" && eo50.selected === "about" && eo50.centred && eo50.arrow && eo50.kept === "rooms" &&
   eo50.aroundCloses && eo50.reopenTab === "rooms" && eo50.escCloses && eo50.dockServer, JSON.stringify(eo50));
 
@@ -11819,7 +12914,8 @@ check("The LoRAs over the page: the button beside their name lifts the picker (n
 
 // HERESY 1169 · 1459 (Viktor 15.10.2026: «реструктурировать эти четыре блока и сделать более восприимчивым для глаза? Где возможно, SVG иконки»; «правой кнопкой мыши снятие точки с кривой»)
 section("A take's four blocks as lists with drawings; a right-click takes a wave's point out");
-const tt59 = await ev(`(() => { const o = {}, groups = ["tg-dl", "tg-refine", "tg-files", "tg-edit"];
+const tt59 = await ev(`(() => { const o = {}, groups = ["tg-dl", "tg-refine", "tg-files", "tg-edit"], cvWas = window.ruachCv().tab;
+  window.ruachCv("pass"); document.getElementById("cvFull").click();   /* HERESY 3127: every block is the full passport's */
   o.rows = groups.map((g) => { const box = document.querySelector("#takeTools ." + g), row = box.querySelector(":scope > .tool-row");
     const btns = [...row.querySelectorAll(".btn")];
     return g + ":" + getComputedStyle(row).display + ":" + getComputedStyle(row).gridTemplateColumns.split(" ").length + ":" + btns.length + ":" +
@@ -11827,6 +12923,8 @@ const tt59 = await ev(`(() => { const o = {}, groups = ["tg-dl", "tg-refine", "t
   o.caps = [...document.querySelectorAll("#takeTools .tool-cap")].map((c) => (c.querySelector(".tl-cap-ico svg") ? "svg:" : "none:") + c.textContent.trim()).join("|");
   o.wav = document.getElementById("dlTakeAudio").textContent.trim();
   o.icons = ["crop", "scissors", "gauge", "braces", "music", "spectrum", "folder"].every((n) => HeresyIcons.ui(n).indexOf("<svg") === 0);
+  if (document.body.dataset.frame === "take") document.querySelector('.frame-big[data-frame="take"]').click();
+  window.ruachCv(cvWas);
   return o; })()`);
 check("Download, Refiner, Files and Edit each a column of whole-width rows, every row a drawing and its name; each block's name with its own drawing; the WAV button still says its format",
   tt59.rows === "tg-dl:grid:1:3:3|tg-refine:grid:1:2:2|tg-files:grid:1:3:3|tg-edit:grid:1:5:5" && /^svg:Download\|svg:Make again\|svg:Edit\|svg:Refiner\|svg:Files$/.test(tt59.caps) &&
@@ -12195,6 +13293,439 @@ check("  a lane's tools (1989): its channel M lit and in the value, its polarity
 check("  Mix sends the mixer's value (ruach.mix/1 since 1531, the drums muted, the voice summed and turned over, both buses) and the cleaned voice as the lead's version; it says the loudness when the branch lands; Reset clears it",
   mx71.sent && mx71.sent.set === "derived/stems-eight" && mx71.sent.schema === "ruach.mix/1" && mx71.sent.drums.mute === true && mx71.sent.lead.chan === "m" && mx71.sent.lead.invert === true &&
   mx71.sent.versions.lead_vocal === "derived/plugin-x-vocal-1/vocal.flac" && mx71.sent.buses && /-14\.2 LUFS/.test(mx71.said) && mx71.reset, JSON.stringify(mx71));
+
+// HERESY 3097 (Viktor 28.11.2026 on the kit's pieces in the DAW, «и да, и нет»): beside the whole drums the pieces are lanes of their own, muted
+section("The DAW's drum kit (3097): the pieces beside the whole drums on lanes of their own, muted; the whole drums heard; a piece unmuted is said mute: false in the mix, Reset mutes it again");
+const kit97 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-kit-take", asked = [];
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const wav = (secs) => { const sr = 48000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const strips = ["vocals", "drums", "bass", "kick", "snare"].map((n) => Object.assign({ name: n, title: n[0].toUpperCase() + n.slice(1), path: "derived/stems-four-kit/" + n + ".flac",
+    versions: [{ id: "", label: "as split", path: "derived/stems-four-kit/" + n + ".flac" }] }, n === "kick" || n === "snare" ? { kit: true } : {}));
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/daw/set")) return json({ set: "derived/stems-four-kit", mode: "four", source: "audio.wav", seconds: 20, rate: 48000, channels: 2, strips, rest: "rest" });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, (_, i) => Math.abs(Math.sin(i / 30)) * 0.8), seconds: 20 });
+    if (u.startsWith("/lab/daw/chunk")) return Promise.resolve(new Response(wav(8), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(wav(0.2), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/mixes")) return json({ named: [], working: null });
+    if (u === "/lab/daw/mix") { asked.push(JSON.parse(opt.body)); return json({ status: "running", kind: "daw", id: "daw-kit", name: T }, 202); }
+    if (u.startsWith("/lab/derived?name=" + T)) return json({ name: T, derived: [], running: [{ id: "daw-kit", kind: "daw", status: "running" }] });
+    return real(u, opt); };
+  const tabWas = document.body.dataset.tab, stepWas = (document.querySelector("#postSteps .is-active[data-step-panel]") || {}).dataset;
+  document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+  document.querySelector('#postSteps [data-step-panel="dawPanel"]').click(); await wait(200);
+  try { localStorage.removeItem("yue2.mixer:" + T + ":derived/stems-four-kit"); } catch (e) {}
+  HeresyMixer.setTake({ name: T, label: "Take kit", seconds: 20 });
+  window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [{ kind: "stems", source: "derived/stems-four-kit/drums.flac", label: "↳ Drums (Stems, four stems)" }] } }));
+  for (let i = 0; i < 40 && document.querySelectorAll("#mxLanes .mx-lane").length < 6; i++) await wait(100);
+  await wait(300);
+  const lane = (n) => document.querySelector('.mx-lane[data-strip="' + n + '"]');
+  const quiet = (n) => lane(n).classList.contains("is-quiet"), lit = (n) => lane(n).querySelector('[data-mx="mute"]').classList.contains("is-on");
+  o.lanes = [...document.querySelectorAll("#mxLanes .mx-lane")].map((l) => l.dataset.strip).sort().join(",");
+  o.kitMuted = quiet("kick") && lit("kick") && quiet("snare") && lit("snare");
+  o.drumsHeard = !quiet("drums") && !lit("drums") && !quiet("rest");
+  const v0 = HeresyMixer.value().strips;
+  o.v0 = JSON.stringify({ kick: v0.kick, snare: v0.snare, drums: v0.drums || null });
+  lane("kick").querySelector('[data-mx="mute"]').click(); await wait(60);
+  o.unmuted = !quiet("kick") && !lit("kick") && quiet("snare");
+  const v1 = HeresyMixer.value().strips;
+  o.v1 = JSON.stringify({ kick: v1.kick, snare: v1.snare });
+  document.getElementById("mxMix").click(); await wait(400);
+  o.sent = asked[0] ? JSON.stringify({ kick: asked[0].mix.strips.kick, snare: asked[0].mix.strips.snare, drums: asked[0].mix.strips.drums || null }) : "";
+  document.getElementById("mxReset").click(); await wait(120);
+  o.reset = quiet("kick") && lit("kick") && JSON.stringify(HeresyMixer.value().strips) === JSON.stringify({ kick: { mute: true }, snare: { mute: true } });
+  window.fetch = real;
+  try { localStorage.removeItem("yue2.mixer:" + T + ":derived/stems-four-kit"); } catch (e) {}
+  HeresyMixer.setTake(null);
+  if (stepWas && stepWas.stepPanel) document.querySelector('#postSteps [data-step-panel="' + stepWas.stepPanel + '"]').click();
+  document.querySelector('.topbar [data-tab="' + tabWas + '"]').click(); await wait(300);
+  return o; })()`);
+check("The DAW's kit: the kick and the snare on lanes of their own beside the whole drums, both muted (dimmed, M lit); the whole drums and the rest heard",
+  kit97.lanes === "bass,drums,kick,rest,snare,vocals" && kit97.kitMuted && kit97.drumsHeard && kit97.v0 === JSON.stringify({ kick: { mute: true }, snare: { mute: true }, drums: null }), JSON.stringify(kit97));
+check("  the kick unmuted: heard, the snare still muted; the value and Mix say kick mute: false (so the lab plays it), snare mute: true; Reset mutes the kick again",
+  kit97.unmuted && kit97.v1 === JSON.stringify({ kick: { mute: false }, snare: { mute: true } }) && kit97.sent === JSON.stringify({ kick: { mute: false }, snare: { mute: true }, drums: null }) && kit97.reset,
+  JSON.stringify(kit97));
+
+// HERESY 3116 (DAW Ф1 · 03; Viktor 28.11.2026: «Сепаратор наш не всегда хорошо стемит»): a take with no stems opens on its split (the mode, each stage's
+// engine as the lab says what is here, the set's name as it will be); with a set open, «Split again» offers the other engines, a split that is here
+// already is refused before it is asked; another split's stem is a version of its lane, «two splits» lit while one plays; the rest says whose it is;
+// the lane's menu puts another version's spectrum under its own
+section("The DAW's split (3116): split into lanes from the DAW, the set's name as it will be; «Split again» with the other engines, a split here already refused; another split's voice a version of its lane, «two splits» while it plays; spectra one over the other");
+const sp3116 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-3116-take", asked = [];
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const wav = (secs) => { const sr = 48000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const ENG = { engines: { voice: ["ep317", "leapxe"], band: ["sw", "6s"], lead: ["becruily", "aufr33"], drums: ["none", "kit"] },
+    modes: { voice: ["vocals", "four", "six", "eight"], band: ["six", "eight"], lead: ["eight"], drums: ["four", "six", "eight"] },
+    here: { voice: { ep317: true, leapxe: true }, band: { sw: true, "6s": false }, lead: { becruily: true, aufr33: true }, drums: { none: true, kit: true } }, kit: [] };
+  const A = "derived/stems-four", B = "derived/stems-four-leapxe";
+  const strips = ["vocals", "drums", "bass", "other"].map((n) => ({ name: n, title: n[0].toUpperCase() + n.slice(1), path: A + "/" + n + ".flac",
+    versions: [{ id: "", label: "as split", path: A + "/" + n + ".flac" }].concat(n === "vocals" || n === "drums"
+      ? [{ id: "split:" + B, label: "\\u2194 four \\u00b7 Leap Xe", path: B + "/" + n + ".flac", created: "2026-11-29 11:00", split: B }] : []) }));
+  window.fetch = (u, opt) => { u = String(u); asked.push(u);
+    if (u.startsWith("/lab/stems/engines")) return json(ENG);
+    if (u.startsWith("/lab/stems?")) return json({ id: "stems-eight-leapxe", kind: "stems", files: [{ name: "vocals" }], took: 12 });
+    if (u.startsWith("/lab/daw/set")) return json({ set: A, mode: "four", source: "audio.wav", seconds: 20, rate: 48000, channels: 2, strips, rest: "rest",
+      rest_of: "four \\u00b7 ep317", splits: [{ set: B, label: "four \\u00b7 Leap Xe", created: "2026-11-29 11:00" }] });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, (_, i) => Math.abs(Math.sin(i / 30)) * 0.8), seconds: 20 });
+    if (u.startsWith("/lab/daw/chunk")) return Promise.resolve(new Response(wav(8), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(wav(0.2), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/mixes")) return json({ named: [], working: null });
+    if (u.startsWith("/lab/spectrum")) return json({ error: "not in this check" }, 404);
+    return real(u, opt); };
+  const keep = {}; ["yue2.stemEngines", "yue2.mixer.splitMode", "yue2.mixer.spec"].forEach((k) => { try { keep[k] = localStorage.getItem(k); localStorage.removeItem(k); } catch (e) {} });
+  await HeresyDerived.loadEngines();
+  const tabWas = document.body.dataset.tab, stepWas = (document.querySelector("#postSteps .is-active[data-step-panel]") || {}).dataset;
+  document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+  document.querySelector('#postSteps [data-step-panel="dawPanel"]').click(); await wait(200);
+  try { localStorage.removeItem("yue2.mixer:" + T + ":" + A); } catch (e) {}
+  const pick = (sel, v) => { sel.value = v; sel.dispatchEvent(new Event("change", { bubbles: true })); };
+  const box = () => document.getElementById("mxSplitHost"), sel = (k) => box() && box().querySelector('select[data-split="' + k + '"]');
+  const nameNow = () => (box().querySelector(".mx-split-name") || {}).textContent || "";
+  HeresyMixer.setTake({ name: T, label: "Take 3116", seconds: 20 });
+  window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [] } }));
+  await wait(200);
+  o.first = !!box() && box().classList.contains("is-first") && !box().hidden && sel("mode").value === "six" && !!sel("voice") && !!sel("band") && !!sel("drums") && !sel("lead");
+  o.sixNotHere = sel("band") ? [...sel("band").options].filter((x) => x.disabled).map((x) => x.value).join(",") : "?";
+  o.name0 = nameNow();
+  pick(sel("voice"), "leapxe"); await wait(60);
+  o.name1 = nameNow();
+  try { o.pref = JSON.parse(localStorage.getItem("yue2.stemEngines") || "{}").voice || ""; } catch (e) { o.pref = "?"; }
+  pick(sel("mode"), "eight"); await wait(60);
+  o.lead = !!sel("lead"); o.name2 = nameNow();
+  document.getElementById("mxSplitGo").click();
+  for (let i = 0; i < 30 && !asked.some((u) => u.startsWith("/lab/stems?")); i++) await wait(50);
+  await wait(200);
+  o.ask = asked.filter((u) => u.startsWith("/lab/stems?")).join(" ");
+  o.said = ((document.getElementById("mxSplitState") || {}).textContent || "");
+  // a set open: a second split, the other split's voice as a version
+  window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [{ kind: "stems", source: A + "/vocals.flac", label: "↳ Vocals (Stems, four stems)" }] } }));
+  for (let i = 0; i < 40 && document.querySelectorAll("#mxLanes .mx-lane").length < 5; i++) await wait(100);
+  await wait(300);
+  const lane = (n) => document.querySelector('.mx-lane[data-strip="' + n + '"]');
+  o.closed = !!box() && box().hidden;
+  document.getElementById("mxSplitAgain").click(); await wait(80);
+  o.again = !box().hidden && sel("mode").value === "four" && sel("voice").value === "leapxe" && sel("drums").value === "none" && !document.getElementById("mxSplitGo").disabled;
+  o.name3 = nameNow();
+  pick(sel("voice"), "ep317"); await wait(60);
+  o.dup = nameNow(); o.dupOff = document.getElementById("mxSplitGo").disabled;
+  try { o.prefKept = JSON.parse(localStorage.getItem("yue2.stemEngines") || "{}").voice || ""; } catch (e) { o.prefKept = "?"; }
+  document.getElementById("mxSplitX").click(); await wait(60);
+  o.shut = box().hidden;
+  const vsel = lane("vocals").querySelector("select.mx-ver");
+  o.opts = [...vsel.options].map((x) => x.textContent).join(" | ");
+  o.mixed0 = document.getElementById("mxMixed").hidden;
+  pick(vsel, B + "/vocals.flac"); await wait(80);
+  o.mixed1 = !document.getElementById("mxMixed").hidden;
+  o.mixedTip = document.getElementById("mxMixed").dataset.tip || "";
+  pick(lane("vocals").querySelector("select.mx-ver"), A + "/vocals.flac"); await wait(80);
+  o.mixed2 = document.getElementById("mxMixed").hidden;
+  o.restTip = (lane("rest").querySelector(".mx-rest-say") || { dataset: {} }).dataset.tip || "";
+  // the spectra one over the other, from the lane's menu
+  const menuWas = HeresyMenu.open; let items = null;
+  HeresyMenu.open = (x, y, it) => { items = it; };
+  lane("vocals").querySelector(".mx-name").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+  const cmp = (items || []).filter((x) => x && x.label === "Spectrum beside another version")[0];
+  o.cmpItems = cmp ? cmp.items.map((x) => x.label).join(" | ") : "none";
+  if (cmp && cmp.items[0]) cmp.items[0].action();
+  // HERESY 3218: this take's own asks only (any other ask of /lab/spectrum in the page, as the player's live spectrum for the take it plays, is not this check's), waited for
+  const specOwn = () => asked.filter((u) => u.startsWith("/lab/spectrum?name=" + T + "&")).map((u) => decodeURIComponent(u.split("source=")[1] || "")).sort();
+  for (let i = 0; i < 60 && specOwn().length < 2; i++) await wait(50);
+  await wait(150);
+  o.specAsked = specOwn().join(" ");
+  o.specOthers = asked.filter((u) => u.startsWith("/lab/spectrum") && !u.startsWith("/lab/spectrum?name=" + T + "&")).length;
+  items = null;
+  lane("vocals").querySelector(".mx-name").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+  o.alone = (items || []).some((x) => x && x.label === "Spectrum of this version alone");
+  HeresyMenu.open = menuWas;
+  const sb = lane("vocals").querySelector('[data-mx="spec"]'); if (sb && sb.classList.contains("is-on")) sb.click();
+  window.fetch = real;
+  Object.keys(keep).forEach((k) => { try { if (keep[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, keep[k]); } catch (e) {} });
+  try { localStorage.removeItem("yue2.mixer:" + T + ":" + A); } catch (e) {}
+  await HeresyDerived.loadEngines();
+  HeresyMixer.setTake(null);
+  if (stepWas && stepWas.stepPanel) document.querySelector('#postSteps [data-step-panel="' + stepWas.stepPanel + '"]').click();
+  document.querySelector('.topbar [data-tab="' + tabWas + '"]').click(); await wait(300);
+  return o; })()`);
+check("The DAW's split: a take with no stems opens on it, six stems by default with the voice, instruments and kit pickers (no lead in six), HTDemucs 6s offered as not here; its name stems-six",
+  sp3116.first && sp3116.sixNotHere === "6s" && /stems-six(?!-)/.test(sp3116.name0), JSON.stringify(sp3116));
+check("  Leap Xe picked: the name stems-six-leapxe and the Stemmer node's choice kept (yue2.stemEngines); eight: the lead picker comes, stems-eight-leapxe",
+  /stems-six-leapxe/.test(sp3116.name1) && sp3116.pref === "leapxe" && sp3116.lead && /stems-eight-leapxe/.test(sp3116.name2), JSON.stringify(sp3116));
+check("  Split into lanes asks /lab/stems for that take, mode eight, engines voice=leapxe, and says it split",
+  /name=x-3116-take/.test(sp3116.ask) && /mode=eight/.test(sp3116.ask) && /engines=voice%3Dleapxe/.test(sp3116.ask) && /stems-eight-leapxe/.test(sp3116.said) && /12/.test(sp3116.said), JSON.stringify(sp3116));
+check("A set open: no split box; Split again opens it on the set's mode with the other voice engine (Leap Xe) and the kit as the set has it, stems-four-leapxe",
+  sp3116.closed && sp3116.again && /stems-four-leapxe/.test(sp3116.name3), JSON.stringify(sp3116));
+check("  back to ep317: «here already: stems-four», Split greyed; a second split's choice is not written into the node's; Cancel shuts the box",
+  /stems-four(?!-)/.test(sp3116.dup) && sp3116.dupOff && sp3116.prefKept === "leapxe" && sp3116.shut, JSON.stringify(sp3116));
+check("The other split's voice a version of the lane (↔ four · Leap Xe); playing it lights «two splits» (its tip naming the rest's split), as split again puts it out; the rest's tip says whose it is",
+  /↔ four · Leap Xe/.test(sp3116.opts) && sp3116.mixed0 && sp3116.mixed1 && /four · ep317/.test(sp3116.mixedTip) && sp3116.mixed2 && /four · ep317/.test(sp3116.restTip), JSON.stringify(sp3116));
+check("  the lane's menu: Spectrum beside another version offers the other split's voice; chosen, both spectra are asked of the lab; then Spectrum of this version alone is offered",
+  /↔ four · Leap Xe/.test(sp3116.cmpItems) && sp3116.specAsked === "derived/stems-four-leapxe/vocals.flac derived/stems-four/vocals.flac" && sp3116.alone,
+  JSON.stringify({ cmpItems: sp3116.cmpItems, specAsked: sp3116.specAsked, alone: sp3116.alone, specOthers: sp3116.specOthers }));
+
+// HERESY 3118 (Viktor 29.11.2026, a tester's question: a MIDI or a WAV of the drums or the bass, one instrument made by its score): a MIDI file of one's
+// own laid as lanes of the DAW's take (POST /lab/midi/lanes, the job watched through the tree, the set read again); the console's MIDI orchestra
+// offered on such a lane by its family; the Library's import takes a MIDI file
+section("MIDI as lanes (3118): the DAW's MIDI… lays a MIDI file of one's own as lanes (the job watched, the set read again), the console's MIDI orchestra offered on such a lane by its family; the Library's import takes .mid");
+const mi3118 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-3118-take", asked = [];
+  let laid = false, polls = 0, body = null;
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const wav = (secs) => { const sr = 48000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o2, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o2 + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const A = "derived/stems-four", L = "derived/midilanes-3118/midi_bass.flac";
+  const strips = ["vocals", "drums"].map((n) => ({ name: n, title: n, path: A + "/" + n + ".flac", versions: [{ id: "", label: "as split", path: A + "/" + n + ".flac" }] }));
+  const lane = { name: "midi_bass", title: "MIDI · Fat Bass", path: L, added: true, family: "bass", versions: [{ id: "", label: "MIDI · Fat Bass", path: L }] };
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/midi/lanes?")) { asked.push(u); body = opt && opt.body; return json({ status: "running", kind: "midilanes", id: "midilanes-3118", name: T }, 202); }
+    if (u.startsWith("/lab/derived?name=" + T)) { polls++; if (asked.length && polls > 1) laid = true;
+      return json({ name: T, running: laid ? [] : [{ id: "midilanes-3118", kind: "midilanes", status: "running" }],
+        derived: laid ? [{ id: "midilanes-3118", kind: "midi-lanes", files: [{ file: "song.mid", kind: "midi" }, { file: "midi_bass.flac", path: L, track: "midi_bass", family: "bass", kind: "audio" }] }] : [] }); }
+    if (u.startsWith("/lab/daw/set")) return json({ set: A, mode: "four", source: "audio.wav", seconds: 20, rate: 48000, channels: 2, rest: "rest", rest_of: "four \\u00b7 ep317", splits: [],
+      strips: laid ? strips.concat([lane]) : strips });
+    if (u === "/lab/plugins") return json({ plugins: [], errors: [] });
+    if (u.startsWith("/lab/orchestra/suggest?stem=")) { asked.push(u); return json({ stem: decodeURIComponent(u.split("=")[1]), offer: [{ label: "map", instrument: null }] }); }
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, () => 0.3), seconds: 20 });
+    if (u.startsWith("/lab/daw/chunk") || u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(wav(1), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/mixes")) return json({ working: null, named: [] });
+    return real(u, opt); };
+  const tabWas = document.body.dataset.tab;
+  document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+  document.querySelector('#postSteps [data-step-panel="dawPanel"]').click(); await wait(200);
+  try { localStorage.removeItem("yue2.mixer:" + T + ":" + A); } catch (e) {}
+  HeresyMixer.setTake({ name: T, label: "Take 3118", seconds: 20 });
+  window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [{ kind: "stems", source: A + "/drums.flac", label: "↳ Drums (Stems, four stems)" }] } }));
+  for (let i = 0; i < 40 && document.querySelectorAll("#mxLanes .mx-lane").length < 3; i++) await wait(100);
+  await wait(150);
+  const inp = document.getElementById("mxMidiIn");
+  o.button = !!inp && /\\.mid/.test(inp.accept || "") && !inp.disabled;
+  const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array([77, 84, 104, 100, 0, 0, 0, 6, 0, 1, 0, 1, 1, 224])], "groove.mid", { type: "audio/midi" }));
+  inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
+  for (let i = 0; i < 60 && !document.querySelector('.mx-lane[data-strip="midi_bass"]'); i++) await wait(150);
+  await wait(300);
+  o.ask = asked.filter((u) => u.startsWith("/lab/midi/lanes?"))[0] || "";
+  o.sent = body && body.name === "groove.mid" && body.size === 14;
+  o.lanes = [...document.querySelectorAll("#mxLanes .mx-lane")].map((l) => l.dataset.strip).sort().join(",");
+  o.said = (document.getElementById("mxState") || {}).textContent || "";
+  HeresyConsole.select("midi_bass", "devices"); await wait(200);
+  for (let i = 0; i < 30 && !document.querySelector('#mxDock [data-act="orchmode"]'); i++) await wait(100);
+  o.orch = !!document.querySelector('#mxDock [data-act="orchmode"]') && asked.some((u) => u === "/lab/orchestra/suggest?stem=bass");
+  o.imp = ((document.getElementById("impFile") || {}).accept || "");
+  window.fetch = real;
+  try { localStorage.removeItem("yue2.mixer:" + T + ":" + A); } catch (e) {}
+  HeresyMixer.setTake(null);
+  document.querySelector('.topbar [data-tab="' + (tabWas || "create") + '"]').click(); await wait(300);
+  return o; })()`);
+check("The DAW's MIDI…: a file input for .mid in its bar; a MIDI file chosen is POSTed whole to /lab/midi/lanes for this take, its name with it",
+  mi3118.button && /name=x-3118-take/.test(mi3118.ask) && /file=groove\.mid/.test(mi3118.ask) && mi3118.sent, JSON.stringify(mi3118));
+check("  the job watched through the tree, the set read again: the MIDI part's lane beside the stems, and the bar says how many lanes were laid",
+  mi3118.lanes === "drums,midi_bass,rest,vocals" && /groove\.mid: 1 lanes laid/.test(mi3118.said), JSON.stringify(mi3118));
+check("  the console's MIDI orchestra offered on the MIDI lane by its family (the lab asked for bass); the Library's import takes .mid",
+  mi3118.orch && /\.mid/.test(mi3118.imp) && /\.midi/.test(mi3118.imp), JSON.stringify(mi3118));
+
+// HERESY 3123 (DAW Ф2 · 01, Viktor 29.11.2026: «позволить пользователю использовать DAW как отдельно стоящий инструмент с чистым проектом»; «В Библиотекаре
+// обнови глобальные фильтры в пространствах, чтобы и по DAW проектам можно было фильтровать»)
+section("A DAW project of its own (3123): New project… with a name, a tempo, a meter and a length in bars or in minutes; made by the lab, filed and opened; no stems and no rest, its own grid; Audio… lays a sound file as a lane and the project grows; its Mix a take of the Library; the Library's new ticks");
+const pj01 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-3123-project", A = "derived/stems-project", asked = [];
+  let laid = false, mixed = false, projBody = null, audioBody = null, secs = 16;
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const wav = (s2) => { const sr = 48000, n = Math.round(s2 * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o2, x) => { for (let i = 0; i < x.length; i++) v.setUint8(o2 + i, x.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const L = "derived/audiolane-1/audio_bass.flac";
+  const lane = { name: "audio_bass", title: "Audio · Bass", path: L, added: true, family: "bass", versions: [{ id: "", label: "Audio · Bass", path: L }] };
+  const proj = () => ({ bpm: 120, num: 4, den: 4, bars: secs / 2, seconds: secs });
+  const D = window.HeresyDerived, HC = window.HeresyCollection, landed = [], opened = [], toasts = [];
+  const keep = { list: D.list, landed: HC.landed, open: window.ruachOpenTake, lib: window.ruachRefreshLibrary, toast: window.HeresyToast };
+  D.list = () => [{ id: "stems-project", kind: "stems", mode: "project", files: [] }];   // the tree of the project as the lab gives it: its set, no stem
+  HC.landed = (names) => { landed.push(names.join(",")); return Promise.resolve(true); };
+  window.ruachRefreshLibrary = () => Promise.resolve();
+  window.ruachOpenTake = (name) => { opened.push(name); HeresyMixer.setTake({ name: name, label: "Night groove", seconds: secs });
+    window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: name, files: [] } })); };
+  window.HeresyToast = (m, k, act) => { toasts.push({ m: m, act: act && act.label }); };
+  window.fetch = (u, opt) => { u = String(u);
+    if (u === "/lab/daw/project") { projBody = JSON.parse(opt.body); return json({ name: T, title: projBody.title, seconds: 16, project: proj(), set: A }); }
+    if (u.startsWith("/lab/daw/audio?")) { asked.push(u); audioBody = opt && opt.body; laid = true; secs = 20;
+      return json({ id: "audiolane-1", kind: "audio-lane", files: [{ file: "audio_bass.flac", path: L, track: "audio_bass", family: "bass" }], cut_seconds: 0, grown: { grown: true, from: 16, seconds: 20 } }); }
+    if (u.startsWith("/lab/daw/set")) return json({ set: A, mode: "project", source: "audio.wav", seconds: secs, rate: 48000, channels: 2, strips: laid ? [lane] : [], rest: null, rest_of: "", splits: [], project: proj() });
+    if (u.startsWith("/lab/daw/grid")) { asked.push(u); const bars = [], beats = []; for (let t = 0; t < secs; t += 2) bars.push(t); for (let t = 0; t < secs; t += 0.5) beats.push(t);
+      return json({ how: "project", num: 4, den: 4, bpm: 120, level: 1, bars: bars, bar_numbers: bars.map((_, i) => i + 1), beats: beats, chords: [], keys: [], notes: {}, prior: { bpm: 120, from: "project" }, settings: {}, phase_how: "the project's", phase_sure: true, seconds: secs }); }
+    if (u === "/lab/daw/mix") { asked.push("mix"); mixed = true; return json({ status: "queued", kind: "daw", id: "daw-3123", name: T }); }
+    if (u.startsWith("/lab/derived?name=" + T)) return json({ name: T, running: [], derived: mixed ? [{ id: "daw-3123", kind: "daw", loudness: { integrated_lufs: -14.2, true_peak_dbtp: -1.1 }, files: [{ file: "mix.flac" }],
+      take: { name: T + "-mix", title: "Night groove · mix 1", seconds: 20, workspaces: [] } }] : [] });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, () => 0.3), seconds: secs });
+    if (u.startsWith("/lab/daw/chunk") || u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(wav(1), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/mixes")) return json({ working: null, named: [] });
+    if (u === "/lab/plugins") return json({ plugins: [], errors: [] });
+    return real(u, opt); };
+  const tabWas = document.body.dataset.tab;
+  try {
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    document.querySelector('#postSteps [data-step-panel="dawPanel"]').click(); await wait(200);
+    try { localStorage.removeItem("yue2.mixer:" + T + ":" + A); } catch (e) {}
+    HeresyMixer.setTake(null); await wait(100);
+    const nb = document.getElementById("mxProjNew");
+    o.offer = !!nb && !!document.querySelector("#mxBody .mx-proj-or");
+    nb.click(); await wait(100);
+    const box = document.getElementById("mxProjHost");
+    o.box = !!box && !box.hidden;
+    o.fields = [...box.querySelectorAll("[data-proj]")].map((e) => e.dataset.proj).join(",");
+    o.meters = [...box.querySelectorAll('select[data-proj="meter"] option')].map((e) => e.value).join(",");
+    o.said0 = document.getElementById("mxProjSaid").textContent;
+    const put = (k, v, kind) => { const e = box.querySelector('[data-proj="' + k + '"]'); e.value = v; e.dispatchEvent(new Event(kind || "input", { bubbles: true })); };
+    put("bars", "8"); o.said8 = document.getElementById("mxProjSaid").textContent;
+    put("unit", "time", "change"); await wait(50);
+    o.lenField = !!box.querySelector('[data-proj="len"]') && !box.querySelector('[data-proj="bars"]');
+    put("len", "1:30"); o.saidT = document.getElementById("mxProjSaid").textContent;
+    put("len", "0"); o.bad = document.getElementById("mxProjSaid").classList.contains("is-bad") && document.getElementById("mxProjGo").disabled;
+    put("unit", "bars", "change"); await wait(50);
+    put("title", "Night groove");
+    document.getElementById("mxProjGo").click();
+    for (let i = 0; i < 40 && !opened.length; i++) await wait(100);
+    for (let i = 0; i < 40 && !document.querySelector("#mxHead .mx-proj-badge"); i++) await wait(100);
+    await wait(300);
+    o.body = projBody; o.landed = landed.slice(); o.opened = opened.slice(); o.toast = (toasts[0] || {}).m || "";
+    const head = document.getElementById("mxHead") || document.createElement("div");
+    o.head = { badge: !!head.querySelector(".mx-proj-badge"), split: !!document.getElementById("mxSplitAgain"), audio: !!document.getElementById("mxAudioIn"), midi: !!document.getElementById("mxMidiIn"), proj: !!head.querySelector("#mxProjNew") };
+    o.lanes0 = document.querySelectorAll("#mxLanes .mx-lane").length;
+    o.empty = !!document.querySelector("#mxLanes .mx-proj-empty");
+    const tipOf = (id) => { const e = document.getElementById(id); return e ? e.getAttribute("data-tip") || "" : ""; };
+    for (let i = 0; i < 30 && !/project/.test(tipOf("mxGrid")); i++) await wait(100);
+    o.grid = tipOf("mxGrid"); o.mixTip = tipOf("mxMix");
+    o.noAsTake = !document.getElementById("mxAsTake");   // HERESY 3161: a project's Mix always makes a take: no «+take» box on it
+    const inp = document.getElementById("mxAudioIn");
+    o.accept = inp ? inp.accept : "";
+    const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(wav(0.5))], "Bass.wav", { type: "audio/wav" }));
+    inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
+    for (let i = 0; i < 60 && !document.querySelector('.mx-lane[data-strip="audio_bass"]'); i++) await wait(100);
+    await wait(400);
+    o.ask = asked.filter((u) => u.startsWith("/lab/daw/audio?"))[0] || "";
+    o.sent = !!audioBody && audioBody.name === "Bass.wav";
+    o.lanes = [...document.querySelectorAll("#mxLanes .mx-lane")].map((l) => l.dataset.strip).join(",");
+    o.said = (document.getElementById("mxState") || {}).textContent || "";
+    o.time = (document.getElementById("mxTime") || {}).textContent || "";
+    o.gridAsked = asked.filter((u) => u.startsWith("/lab/daw/grid")).length;
+    toasts.length = 0; landed.length = 0;
+    document.getElementById("mxMix").click();
+    for (let i = 0; i < 60 && !/Night groove · mix 1/.test((document.getElementById("mxState") || {}).textContent || ""); i++) await wait(150);
+    o.mixSaid = (document.getElementById("mxState") || {}).textContent || "";
+    o.mixLanded = landed.slice(); o.mixToast = toasts.map((t) => t.m + (t.act ? " [" + t.act + "]" : "")).join(" | ");
+    const t = HC.filterTest;
+    o.ticks = [t("project")({ kind: "project", derived: [] }), t("projectmix")({ kind: "projectmix", derived: [] }), t("audio-lane")({ kind: "project", derived: ["audio-lane"] })].join(",");
+    o.plain = [t("project"), t("projectmix"), t("audio-lane")].some((f) => f({ kind: "generated", derived: ["stems", "daw", "midi-lanes"] }));
+  } catch (e) { o.error = String(e && e.stack || e); }
+  window.fetch = real; D.list = keep.list; HC.landed = keep.landed; window.ruachOpenTake = keep.open; window.ruachRefreshLibrary = keep.lib; window.HeresyToast = keep.toast;
+  try { localStorage.removeItem("yue2.mixer:" + T + ":" + A); } catch (e) {}
+  HeresyMixer.setTake(null);
+  document.querySelector('.topbar [data-tab="' + (tabWas || "create") + '"]').click(); await wait(300);
+  return o; })()`);
+check("New project… where no take is open: its box holds a name, a tempo, a meter (eight of them), the length's unit and its bars, and says 32 bars of 4/4 at 120 bpm: 1:04",
+  !pj01.error && pj01.offer && pj01.box && pj01.fields === "title,bpm,meter,unit,bars" && pj01.meters === "4/4,3/4,2/4,5/4,6/8,7/8,9/8,12/8" && pj01.said0 === "32 bars of 4/4 at 120 bpm: 1:04", JSON.stringify(pj01));
+check("  what it says follows the fields: 8 bars, 0:16; in minutes and seconds 1:30, about 45 bars; a length of 0 said and Make the project off",
+  pj01.said8 === "8 bars of 4/4 at 120 bpm: 0:16" && pj01.lenField && pj01.saidT === "1:30 at 120 bpm in 4/4: about 45 bars" && pj01.bad, JSON.stringify(pj01));
+check("  Make the project POSTs its name, tempo, meter and bars to /lab/daw/project; the take filed into the workspace in hand, the lists read again, opened here, said",
+  !!pj01.body && pj01.body.title === "Night groove" && pj01.body.bpm === 120 && pj01.body.meter === "4/4" && pj01.body.bars === 8 && !("seconds" in pj01.body) &&
+  (pj01.landed || []).join() === "x-3123-project" && (pj01.opened || []).join() === "x-3123-project" && /Project “Night groove” made \(0:16\)/.test(pj01.toast), JSON.stringify(pj01));
+check("  the project opens in the DAW: its badge, no Split again, MIDI…, Audio… and New project… in its bar; no lane and no rest, a word on how its lanes come; its grid the project's tempo; Mix says it gives a take",
+  !!pj01.head && pj01.head.badge && !pj01.head.split && pj01.head.audio && pj01.head.midi && pj01.head.proj && pj01.lanes0 === 0 && pj01.empty && /120 bpm: the project's tempo/.test(pj01.grid) &&
+  /a take of its own in the Library/.test(pj01.mixTip), JSON.stringify(pj01));
+check("Audio… POSTs the sound file whole to /lab/daw/audio for the project; the set read again: its lane alone, no rest; the project grown said, its length 0:20, its grid asked again",
+  /name=x-3123-project/.test(pj01.ask) && /file=Bass\.wav/.test(pj01.ask) && pj01.sent && pj01.lanes === "audio_bass" && /Bass\.wav: laid as a lane; the project grew to 0:20/.test(pj01.said) &&
+  /0:20$/.test(pj01.time) && pj01.gridAsked >= 2 && /\.wav/.test(pj01.accept) && /\.mp3/.test(pj01.accept), JSON.stringify(pj01));
+check("  Mix: the mix said with its take in the Library («Night groove · mix 1»), filed into the workspace in hand (the project stood in none), offered to open",
+  /its take in the Library: “Night groove · mix 1”/.test(pj01.mixSaid) && (pj01.mixLanded || []).join() === "x-3123-project-mix" &&
+  /The project's mix is a take of the Library: “Night groove · mix 1” \[Open it\]/.test(pj01.mixToast), JSON.stringify(pj01));
+check("the Library's new ticks answer their own field (a DAW project, from a DAW project, audio lanes), none a plain take", pj01.ticks === "true,true,true" && pj01.plain === false, JSON.stringify(pj01));
+
+// HERESY 3160 · 3161 (the DAW follow-ups of 02.12.2026: «the mix take's title in the page's language («· сведение N»)»; «a "as a separate take" checkbox in
+// Mix for an ordinary take»): Mix makes a branch of the take's tree and never touches the take; «+take» beside «+stems» asks the lab for a take of its
+// own too (a project's Mix always is one, so a project has no such box); the take's title comes in the page's words, sent with every mix
+section("Mix as a separate take (3161) and its title in the page's words (3160): «+take» beside «+stems» on an ordinary take, unticked a branch only, ticked a take of the Library said and offered; a lab from before says so; the title's words sent in the page's language; none on a project");
+const mxt = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-fu-mixtake", S4 = "derived/stems-four", bodies = [];
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const wav = (secs) => { const sr = 48000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o2, x) => { for (let i = 0; i < x.length; i++) v.setUint8(o2 + i, x.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const strips = ["vocals", "drums", "bass", "other"].map((n) => ({ name: n, title: n, path: S4 + "/" + n + ".flac", versions: [{ id: "", label: "as split", path: S4 + "/" + n + ".flac" }] }));
+  let made = null, oldLab = false, k = 0;
+  const HC = window.HeresyCollection, landed = [], toasts = [], keep = { landed: HC.landed, lib: window.ruachRefreshLibrary, toast: window.HeresyToast };
+  HC.landed = (names) => { landed.push(names.join(",")); return Promise.resolve(true); };
+  window.ruachRefreshLibrary = () => Promise.resolve();
+  window.HeresyToast = (m, kd, act) => { toasts.push(m + (act && act.label ? " [" + act.label + "]" : "")); };
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/daw/set")) return json({ set: S4, mode: "four", source: "audio.wav", seconds: 20, rate: 48000, channels: 2, strips: strips, rest: "rest" });
+    if (u === "/lab/daw/mix") { const b = JSON.parse(opt.body); bodies.push(b); k++;
+      made = { id: "daw-fu-" + k, kind: "daw", loudness: { integrated_lufs: -14.1, true_peak_dbtp: -1.2 }, files: [{ file: "mix.flac" }] };
+      if (b.take && !oldLab) made.take = { name: T + "-mix-" + k, title: b.mix_title.replace("{1}", "1").replace("{0}", "Take FU"), seconds: 20, workspaces: [] };
+      const job = { status: "queued", kind: "daw", id: made.id, name: T }; if (b.take && !oldLab) job.as_take = true; return json(job); }
+    if (u.startsWith("/lab/derived?name=")) return json({ name: T, running: [], derived: made ? [made] : [] });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, () => 0.3), seconds: 20 });
+    if (u.startsWith("/lab/daw/chunk") || u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(wav(1), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/mixes")) return json({ working: null, named: [] });
+    if (u.startsWith("/lab/daw/grid")) return json({ error: "none" }, 404);
+    return real(u, opt); };
+  const tabWas = document.body.dataset.tab, st = () => (document.getElementById("mxState") || {}).textContent || "";
+  const tipOf = (id) => { const b = document.getElementById(id); return b ? b.getAttribute("data-tip") || "" : ""; };
+  const mixOnce = async () => { const n = bodies.length; made = null; for (let i = 0; i < 60 && document.getElementById("mxMix").disabled; i++) await wait(100); document.getElementById("mxMix").click(); for (let i = 0; i < 60 && (bodies.length === n || !/Mixed/.test(st())); i++) await wait(150); await wait(150); return bodies[bodies.length - 1] || {}; };
+  try {
+    try { localStorage.removeItem("yue2.mixer.asTake"); localStorage.removeItem("yue2.mixer:" + T + ":" + S4); } catch (e) {}
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    document.querySelector('#postSteps [data-step-panel="dawPanel"]').click(); await wait(200);
+    HeresyMixer.setTake({ name: T, label: "Take FU", seconds: 20 });
+    window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [{ kind: "stems", source: S4 + "/other.flac", label: "↳ Other" }] } }));
+    for (let i = 0; i < 40 && (document.querySelectorAll("#mxLanes .mx-lane").length < 4 || !document.getElementById("mxAsTake")); i++) await wait(100);
+    const box = () => document.getElementById("mxAsTake");
+    o.box = !!box() && box().textContent === "+take" && box().getAttribute("role") === "checkbox" && box().getAttribute("aria-checked") === "false" && !!box().previousElementSibling && box().previousElementSibling.id === "mxPrint";
+    o.boxTip = tipOf("mxAsTake"); o.tip0 = tipOf("mxMix");
+    const b0 = await mixOnce();
+    o.plain = [b0.take === undefined, b0.mix_title, /its take in the Library/.test(st()), toasts.length, landed.length].join(" ");
+    box().click(); await wait(100);
+    try { o.kept = localStorage.getItem("yue2.mixer.asTake"); } catch (e) { o.kept = "private"; }
+    o.on = box().getAttribute("aria-checked") === "true" && box().classList.contains("is-on");
+    o.tip1 = tipOf("mxMix");
+    const b1 = await mixOnce();
+    for (let i = 0; i < 30 && !toasts.length; i++) await wait(100);
+    o.asked = [b1.take === true, b1.mix_title].join(" ");
+    o.said = st(); o.toasts = toasts.join(" | "); o.landed = landed.join(";");
+    oldLab = true; toasts.length = 0;
+    await mixOnce();
+    o.old = st(); o.oldToasts = toasts.length;
+    oldLab = false;
+    await window.RuachI18n.set("ru"); await wait(400);
+    const b2 = await mixOnce();
+    o.ruBox = (box() || {}).textContent;   // the head painted again by the mix, in the page's language
+    o.ruTitle = b2.mix_title; o.ruToast = toasts.slice(-1)[0] || "";
+    await window.RuachI18n.set("en"); await wait(400);
+    box().click(); await wait(100);
+    o.off = box().getAttribute("aria-checked") === "false";
+    const t = HC.filterTest;
+    o.tick = t("dawmix")({ kind: "dawmix", derived: [] }) && !t("dawmix")({ kind: "projectmix", derived: [] }) && !t("projectmix")({ kind: "dawmix", derived: [] });
+  } catch (e) { o.error = String(e && e.stack || e); }
+  window.fetch = real; HC.landed = keep.landed; window.ruachRefreshLibrary = keep.lib; window.HeresyToast = keep.toast;
+  try { localStorage.removeItem("yue2.mixer.asTake"); localStorage.removeItem("yue2.mixer:" + T + ":" + S4); } catch (e) {}
+  if (window.RuachI18n.lang() !== "en") await window.RuachI18n.set("en");
+  HeresyMixer.setTake(null);
+  document.querySelector('.topbar [data-tab="' + (tabWas || "create") + '"]').click(); await wait(300);
+  return o; })()`);
+check("an ordinary take's DAW head has «+take» right after «+stems», a checkbox, unticked by default; its tip says Mix makes a branch and never touches the take, and what ticked makes («Take FU · mix N»)",
+  !mxt.error && mxt.box && /never touches the take/.test(mxt.boxTip) && /«Take FU · mix N»/.test(mxt.boxTip) && mxt.tip0 === "Mix it on Forge as it is heard here: a branch of the tree, its loudness measured", JSON.stringify(mxt));
+check("  unticked, Mix asks no take (the title's words sent all the same: «{0} · mix {1}») and says none; ticked and kept in this browser, Mix asks take: true, its tip says so",
+  !mxt.error && mxt.plain === "true {0} · mix {1} false 0 0" && mxt.kept === "1" && mxt.on && mxt.tip1 === "Mix it on Forge as it is heard here: a branch of the tree, and a take of its own in the Library" &&
+  mxt.asked === "true {0} · mix {1}", JSON.stringify(mxt));
+check("  the mix landed with its take: said in the DAW's line, filed into the workspace in hand (the lab filed it nowhere), a toast «The mix is a take of the Library: “Take FU · mix 1”» with Open it",
+  !mxt.error && /its take in the Library: “Take FU · mix 1”/.test(mxt.said) && mxt.landed === "x-fu-mixtake-mix-2" && mxt.toasts === "The mix is a take of the Library: “Take FU · mix 1” [Open it]", JSON.stringify(mxt));
+check("  a lab started before it (no as_take in its answer): the mix lands as a branch and the line says it was not a take, restart the lab; no toast",
+  !mxt.error && /not as a take: this lab was started before it came; restart the lab for it/.test(mxt.old) && mxt.oldToasts === 0, JSON.stringify(mxt));
+check("  in Russian: the box reads «+семпл», the title's words sent «{0} · сведение {1}» and the take so titled; unticked again; a project has no such box (its Mix always a take)",
+  !mxt.error && mxt.ruBox === "+семпл" && mxt.ruTitle === "{0} · сведение {1}" && /Take FU · сведение 1/.test(mxt.ruToast) && mxt.off && pj01.noAsTake === true, JSON.stringify({ mxt, noAsTake: pj01.noAsTake }));
+check("  the Library knows such a take: its tick «from a DAW mix» answers its kind alone", !mxt.error && mxt.tick, JSON.stringify(mxt));
 
 // HERESY 2865 (Viktor 19.11.2026: «Делаем оба как переключаемые опции прямо в миксере DAW. Что человеку по душе, то и выберет»): the DAW's two ways
 section("The DAW's two ways (2865): Live by default and kept in this browser; Forge sends the mix and the playhead to the lab and plays its WAV through one <audio>; Mono sends it again");
@@ -13235,10 +14766,10 @@ const bb90 = await ev(`(async () => {
   o.restored = pick.value === was && o.after === was;
   return o; })()`);
 check("  (the mock's model when this section began and when it ended: " + bb90.was + " → " + bb90.after + ")", bb90.was === bb90.after, bb90.was + " → " + bb90.after);
-check("the bar's model list by the files' names, in order (m-a-p's own, then each merge, BF16 before its quants, whatever order the engine gives): YuE2 BF16 · 7.2 GB, YuE2 Q8_0 · 3.8 GB, YuE2 IRA BF16, YuE2 IRA Q8_0, YuE2 IRAX Q6_K · 2.9 GB; the merge chosen",
-  bb90.bar === "YuE2 BF16 · 7.2 GB|YuE2 Q8_0 · 3.8 GB|YuE2 IRA BF16 · 7.2 GB|YuE2 IRA Q8_0 · 3.8 GB|YuE2 IRAX Q6_K · 2.9 GB" && bb90.value === "IRA-Q8_0", JSON.stringify(bb90));
+check("the bar's model list by the files' names, in order (3131: by sections, the merges before m-a-p's own at the end; BF16 before its quants, whatever order the engine gives): YuE2 IRA BF16, YuE2 IRA Q8_0, YuE2 IRAX Q6_K · 2.9 GB, YuE2 BF16 · 7.2 GB, YuE2 Q8_0 · 3.8 GB; the merge chosen",
+  bb90.bar === "YuE2 IRA BF16 · 7.2 GB|YuE2 IRA Q8_0 · 3.8 GB|YuE2 IRAX Q6_K · 2.9 GB|YuE2 BF16 · 7.2 GB|YuE2 Q8_0 · 3.8 GB" && bb90.value === "IRA-Q8_0", JSON.stringify(bb90));
 check("  Compute's list says what each is: release weights, quantized, the IRA merge (Instrumental + Real Audio), another merge; the choice goes back",
-  bb90.compute === "YuE2 BF16 (release weights)|YuE2 Q8_0 (quantized)|YuE2 IRA BF16 (IRA merge: Instrumental + Real Audio)|YuE2 IRA Q8_0 (IRA merge, quantized)|YuE2 IRAX Q6_K (merge, quantized)" && bb90.restored, JSON.stringify(bb90));
+  bb90.compute === "YuE2 IRA BF16 (IRA merge: Instrumental + Real Audio)|YuE2 IRA Q8_0 (IRA merge, quantized)|YuE2 IRAX Q6_K (merge, quantized)|YuE2 BF16 (release weights)|YuE2 Q8_0 (quantized)" && bb90.restored, JSON.stringify(bb90));
 
 // HERESY 1169 · 1492 (Viktor 16.10.2026: «Перепроверь прорисовку муз. тегов под волной в мегаплеере Студии. Заметил, что Pre-Chorus не прописывается среди других»)
 // HERESY 1494 (Viktor 16.10.2026: «делай двух-трёх рядную лесенку… надписи перенести в верх волны, и лесенка будет спускаться»)
@@ -13308,8 +14839,8 @@ const mg94 = await ev(`(async () => {
   if ((await (await real("/settings")).json()).model !== was) await real("/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: was }) });
   o.restored = (await (await real("/settings")).json()).model === was;
   return o; })()`);
-check("Compute's list: a merge with its adapters and strengths after its name (both halves of one adapter as music/sound), m-a-p's own as before; the lab asked once",
-  mg94.asked === 1 && mg94.compute === "YuE2 BF16 (release weights)|YuE2 IRA Q8_0 (merge: Instrumental 0.75 + Real audio v9 0.85)|YuE2 IRAX BF16 (merge: Instrumental 0.75 + Real audio v9 0.85 + Epic trailer 0.32/0.32)|YuE2 Odd BF16 (merge)" && mg94.restored,
+check("Compute's list: a merge with its adapters and strengths after its name (both halves of one adapter as music/sound), m-a-p's own as before, at the list's end by its section (3131); the lab asked once",
+  mg94.asked === 1 && mg94.compute === "YuE2 IRA Q8_0 (merge: Instrumental 0.75 + Real audio v9 0.85)|YuE2 IRAX BF16 (merge: Instrumental 0.75 + Real audio v9 0.85 + Epic trailer 0.32/0.32)|YuE2 Odd BF16 (merge)|YuE2 BF16 (release weights)" && mg94.restored,
   JSON.stringify(mg94));
 check("  each merge's entry and the chosen one's tip say it line by line, a half each, and not to load them again; a file the lab could not read says so; m-a-p's own has no tip in Compute",
   /YuE2 IRA Q8_0 is a merge: these adapters are in its weights, at these strengths\. Do not load them again on top of it\./.test(mg94.tip) && /· Instrumental: music half 0\.75/.test(mg94.tip) &&
@@ -13708,6 +15239,7 @@ check("the DAW's own button lays it over the whole window (five lanes: the stems
 check("  with the console shown (1531) the lanes keep their height and scroll inside above it, the console whole in the window", fs99.dock && fs99.h2 === 72 && fs99.scrolls === "auto", JSON.stringify(fs99));
 check("  a lane's grip drags its height (30 px down: 102 px), kept by the stem's name; a double-click puts it back at 72 px (1965)",
   fs99.dragged === 102 && (fs99.keptH === 102 || fs99.keptH === "private") && fs99.back72 === 72, JSON.stringify(fs99));
+check("  Esc brings it back; F11 in sight of the DAW is the Studio's (the browser's own kept from it): over the window, and again back", fs99.esc && fs99.f11 && fs99.f11back, JSON.stringify(fs99));
 
 // HERESY 1966: a lane's own menu
 section("A lane's own menu in the DAW (1966): a right-click on its name: mute, solo, its automation, its devices, its height, its level, the lane as split");
@@ -13758,7 +15290,11 @@ check("a right-click on a lane's name, or on the lane around its buttons, opens 
 
 // HERESY 1967: the console on the right: pinned, on hover, floating
 section("The DAW's console on the right (1967): pinned beside the lanes, a strip at the right edge on hover, or a floating panel kept in the page; the mode in its tabs' row, kept");
-const cf67 = await ev(`(async () => {
+// HERESY 3162 (the DAW follow-ups of 02.12.2026: «The DAW's console on the right (1967)» failed when this section ran without the ones before it): the
+// page was right. 1967 puts the console beside the lanes only where they keep 1000 px, and this section stood on the 1920 px an earlier section had
+// left; alone it ran at the head's 1399, where the console stands under the lanes by design. It sets its own size now and checks both sides of the
+// rule; the full-screen section's last check, which stood here and read that section's value, went back to it
+const cf67Run = () => ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-1967-take";
   const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
   const strips = ["lead_vocal", "drums", "bass", "other"].map((n) => ({ name: n, title: n, path: "derived/stems-eight/" + n + ".flac", versions: [{ id: "", label: "as split", path: "derived/stems-eight/" + n + ".flac" }] }));
@@ -13782,6 +15318,7 @@ const cf67 = await ev(`(async () => {
     o.mode = panel.dataset.dock;
     const d1 = dock().getBoundingClientRect(), l1 = lanes.getBoundingClientRect();
     o.pinned = d1.left >= l1.right - 2 && d1.width > 300 && Math.abs(d1.top - l1.top) < 30;
+    o.room = panel.dataset.dockRoom === "1"; o.under = d1.top >= l1.bottom - 2 && d1.left < l1.right - 100; o.width = innerWidth;   // HERESY 3162
     const mode = async (v) => { const b = document.querySelector('#mxDock [data-act="dockmode"][data-v="' + v + '"]'); if (b) b.click(); await wait(350); };
     await mode("hover");
     const d2 = dock().getBoundingClientRect();
@@ -13808,9 +15345,16 @@ const cf67 = await ev(`(async () => {
     document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
   }
   return o; })()`);
+const was1967 = JSON.parse(await ev(`JSON.stringify([innerWidth, innerHeight])`));   // HERESY 3162: the size the suite stands at here, put back after
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await new Promise((r) => setTimeout(r, 300));   // room beside
+const cf67 = await cf67Run();
+await send("Emulation.setDeviceMetricsOverride", { width: 1399, height: 960, deviceScaleFactor: 1, mobile: false }); await new Promise((r) => setTimeout(r, 300));   // none
+const cf67n = await cf67Run();
+await send("Emulation.setDeviceMetricsOverride", { width: was1967[0], height: was1967[1], deviceScaleFactor: 1, mobile: false }); await new Promise((r) => setTimeout(r, 300));
 check("the console pinned on the right of the lanes by default; on hover a strip at the right edge, the lanes the whole width, nothing scrolling sideways over the whole screen or in the page; floating a fixed panel still inside the DAW's panel; the mode kept, and pinned again",
   cf67.mode === "pin" && cf67.pinned && cf67.hover && cf67.noSide && cf67.noSideInPage && cf67.float && (cf67.kept === "float" || cf67.kept === "private") && cf67.back, JSON.stringify(cf67));
-check("  Esc brings it back; F11 in sight of the DAW is the Studio's (the browser's own kept from it): over the window, and again back", fs99.esc && fs99.f11 && fs99.f11back, JSON.stringify(fs99));
+check("  at 1920 px by its own size (3162); at 1399 px the lanes would keep less than 1000 px beside it, so the console stands under them in every mode but floating, nothing sideways, floating as anywhere",
+  cf67.width === 1920 && cf67.room && cf67n.width === 1399 && cf67n.mode === "pin" && !cf67n.room && !cf67n.pinned && cf67n.under && !cf67n.hover && cf67n.noSide && cf67n.noSideInPage && cf67n.float && cf67n.back, JSON.stringify(cf67n));
 
 // HERESY 1169 · 1501 (Viktor 15–16.10.2026: «DAW UX должен быть как в Bitwig»; «DAW будет самым интересным»)
 section("The DAW, Bitwig's way: a ruler (a click goes there, a drag draws the loop), zoom about the pointer, the loop played round, the keys, a meter on every lane, each lane its colour");
@@ -14974,6 +16518,7 @@ check("  Mix with its stems sends ruach.mix/1 (the voice's EQ and compressor, th
 section("The DAW's ruler: the song's sections as the player timed them; a click on one goes there, a double-click loops it; [ and ] between them");
 const sc32 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-1532-take", had = window.ruachTakeSections;   /* HERESY 2233: the DAW asks the take's own accessor */
+  const loopWas = HeresyMixer.state().loopOn;   /* HERESY 3218: the loop put back as it was found */
   const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
   const strips = ["lead_vocal", "drums"].map((n) => ({ name: n, title: n, path: "derived/stems-four/" + n + ".flac", versions: [{ id: "", label: "as split", path: "derived/stems-four/" + n + ".flac" }] }));
   window.fetch = (u, opt) => { u = String(u);
@@ -15014,6 +16559,7 @@ const sc32 = await ev(`(async () => {
   const lc = document.querySelector('canvas[data-mx-wave="drums"]'), g = lc.getContext("2d"), dpr = lc.width / lc.getBoundingClientRect().width;
   const px = g.getImageData(Math.round((8 / 40) * lc.width) + Math.round(dpr / 2), 1, 1, 1).data;
   o.line = px[3] > 0;
+  if (HeresyMixer.state().loopOn !== loopWas && document.getElementById("mxLoop")) document.getElementById("mxLoop").click();   /* HERESY 3218 */
   window.ruachTakeSections = had;
   window.fetch = real;
   HeresyMixer.setTake(null);
@@ -15933,7 +17479,7 @@ const pr49 = await ev(`(async () => {
   o.wait = rows()[2].classList.contains("is-waiting");
   const r = S.getBoundingClientRect(), pb = document.getElementById("playbar").getBoundingClientRect();
   o.place = r.width <= 801 && Math.abs((r.left + r.right) / 2 - document.documentElement.clientWidth / 2) < 2 && r.bottom <= pb.top + 1;
-  await wait(1100);
+  for (let i = 0; i < 26 && rows()[0].querySelector(".js-time").textContent === o.gate; i++) await wait(100);   // HERESY 3077 (the review): the strip's own second (HeresyIdle.every(1000)), not a fixed 1.1 s it may fall short of
   o.ticks = rows()[0].querySelector(".js-time").textContent !== o.gate;
   document.querySelector('.topbar [data-tab="artist"]').click(); await wait(300);
   fire([{ key: "art:x", what: "artwork", name: "x", status: "running", gpu: 2, elapsed: 3 }]); await wait(100);
@@ -16264,6 +17810,624 @@ check("  what comes back is the strip's new version, at once, and said", in61.ve
 check("  the master's Print: the set as it is, the DAW's mix and its versions, through the gateway",
   in61.print === "stems:derived/stems-four daw gate:tube" && in61.printMix && in61.printVers === '{"lead_vocal":"derived/gate-tape-1/gate.flac"}', JSON.stringify(in61));
 
+// HERESY 3122 (DAW Ф1 · 05, Viktor 28–29.11.2026: «Жги свою DAW Ересь»): the Refiner's node chain as an insert on a lane, a bus and the master
+section("The chain insert (3122): a lane's chain of the Refiner's steps (the gateway, steps on a file, steps on one lane), each link with its bypass and its settings, kept with the mix; rendered on Forge as the lane's version, the version before a click away; the cards-busy offer; a bus bounced into its lane and rendered there; the master's Print through a chain; a pipeline loaded and saved");
+const ch05 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-d05x-take", posts = [], chains = [], saves = [];
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const wav = (secs) => { const sr = 48000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o2, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o2 + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const S4 = "derived/stems-four", R1 = "derived/plugin-ruach-glue-1/glue.flac", R2 = "derived/plugin-ruach-glue-2/glue.flac", B1 = "derived/bounce-1/bounce.flac";
+  let made = 0, madeB = 0, phase = "", lab404 = false, busyOnce = false, lastLane = "";
+  const strip = (n, vs) => ({ name: n, title: n, path: S4 + "/" + n + ".flac", versions: [{ id: "", label: "as split", path: S4 + "/" + n + ".flac" }].concat(vs || []) });
+  const setInfo = () => ({ set: S4, mode: "four", source: "audio.wav", seconds: 40, rate: 48000, channels: 2, rest: "rest",
+    strips: [strip("other", made ? [{ id: "plugin-ruach-glue-1", label: "INS · Dirty guitar", path: R1, insert: { from: S4 + "/other.flac", label: "Dirty guitar", links: ["Voice tamer", "Peak glue"] } }] : []),
+             strip("bass"), strip("vocals"), { name: "bounce_1", title: "Bounce 1", path: B1, added: true,
+               versions: [{ id: "", label: "Bounce 1", path: B1 }].concat(madeB ? [{ id: "plugin-ruach-glue-2", label: "INS · Peak glue", path: R2, insert: { from: B1, label: "", links: ["Peak glue"] } }] : []) }] });
+  const num = (key, label, lo, hi, d) => ({ key: key, label: label, type: "number", min: lo, max: hi, step: 0.5, default: d, tip: "" });
+  const sel = (key, label, opts, d) => ({ key: key, label: label, type: "select", options: opts, default: d, tip: "" });
+  const step = (id, label, input, group, lane, params, x) => Object.assign({ id: id, label: label, say: "", tip: "", gpu: false, input: input, group: group, lane: lane, realm: "", hardware: false, stem: "", prefer: [], after: "", params: params }, x || {});
+  const PLUGS = { plugins: [{ id: "ruach", name: "Ruach Studio", builtin: true, midi: [], page: false, steps: [
+    step("tamer", "Voice tamer", "stems", "mend", true, [num("depth", "Depth, dB", 1, 9, 4), sel("colour", "Colour", [["keep", "keep"], ["all", "all"]], "keep"), sel("voices", "Voices", [["all", "all"], ["lead", "lead"]], "all")]),
+    step("lead", "Whole lead", "stems", "mend", false, []),
+    step("duck", "Bass under the kick", "stems", "mend", ["bass"], [num("depth", "Depth, dB", 0.5, 9, 3)]),
+    step("nam", "Amp (NAM)", "stems", "mend", true, [sel("stem", "Stem", [["guitar", "guitar"]], "guitar"), { key: "capture", label: "Capture", type: "text", default: "", tip: "" }, num("drive", "Drive, dB", -12, 24, 0), sel("lay", "Lay", [["lane", "lane"], ["version", "version"]], "lane")]),
+    step("pianoteq", "Pianoteq", "stems", "mend", false, []),
+    step("glue", "Peak glue", "file", "finish", false, [sel("reduction", "Reduction", [["2", "2 dB"], ["4", "4 dB"]], "2")]),
+    step("report", "Before and after", "file", "look", false, []),
+    step("match", "Match to a reference", "file", "finish", false, [{ key: "reference", label: "Reference", type: "file", default: "", tip: "" }]),
+    step("speech_eq", "Speech EQ", "file", "mend", false, [], { realm: "reader" }),
+    step("vgpu", "Card step", "file", "mend", false, [], { gpu: true })] }] };
+  const CAPS = { groups: [{ id: "guitar", label: "Guitar amps", captures: [{ id: "studio:guitar/a.nam", name: "dumble", ok: true, gear: "Dumble" }, { id: "studio:guitar/b.nam", name: "broken", ok: false }] }] };
+  const PROFS = [{ name: "VLA", saved: "x", setup: { fields: { "pl:pl-refiner-analogPanel:send": "-6" } } },
+                 { name: "Voice way", saved: "y", setup: { fields: { "pl:pl-ruach-tamerPanel:depth": "7", "pl:pl-ruach-tamerPanel:voices": "lead" },
+                   own: { source: "take", pipeline: [{ step: "stems", mode: "eight" }, { step: "plugin", plugin: "ruach", sid: "tamer", params: {} }, { step: "plugin", plugin: "ruach", sid: "lead" }, { step: "remaster", settings: {} }, { step: "gate", params: { character: "tube" } }] } } }];
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/daw/set")) return json(setInfo());
+    if (u === "/lab/plugins") return json(PLUGS);
+    if (u.startsWith("/lab/nam/captures")) return json(CAPS);
+    if (u === "/lab/daw/insert" && opt && opt.method === "POST") { const b = JSON.parse(opt.body); posts.push(b); if (lab404) return json({ error: "unknown path" }, 404); lastLane = b.lane; phase = "running"; return json({ status: "running", steps: [] }, 202); }
+    if (u.startsWith("/lab/daw/insert?name=")) {
+      if (phase === "running") { phase = busyOnce ? "busy" : "done"; return json({ status: "running", steps: [{ step: "lane", status: "done" }, { step: "plugin", plugin: "ruach", sid: "tamer", label: "Voice tamer", status: "running" }, { step: "plugin", plugin: "ruach", sid: "glue", label: "Peak glue", status: "waiting" }] }); }
+      if (phase === "busy") { busyOnce = false; phase = ""; return json({ status: "failed", error: "plugin: no card can take this now", busy: { kind: "plugin", need: 8000, holders: [], choices: [{ way: "wait" }] }, steps: [] }); }
+      if (phase === "done") { if (lastLane === "bounce_1") madeB = 1; else made = 1; return json({ status: "done", final: lastLane === "bounce_1" ? R2 : R1, steps: [] }); }
+      return json({ status: "none" }); }
+    if (u === "/lab/chain" && opt && opt.method === "POST") { const b = JSON.parse(opt.body); chains.push(b); return json({ status: "running", steps: b.pipeline.map((s) => ({ step: s.step, status: "waiting" })) }, 202); }
+    if (u.startsWith("/lab/chain?name=")) return json({ status: "done", final: "derived/gate-x/gate.flac", steps: [] });
+    if (u === "/lab/refiner/profiles" && opt && opt.method === "POST") { const b = JSON.parse(opt.body); saves.push(b); return json({ profiles: PROFS.concat([{ name: b.name, saved: "now", setup: b.setup }]) }); }
+    if (u.startsWith("/lab/refiner/profiles")) return json({ profiles: PROFS, pipelines: [] });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, () => 0.3), seconds: 40 });
+    if (u.startsWith("/lab/daw/chunk")) return Promise.resolve(new Response(wav(8), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(wav(0.1), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/mixes")) return json({ working: null, named: [] });
+    if (u.startsWith("/lab/derived?name=" + T)) return json({ name: T, running: [], derived: [] });
+    if (u.startsWith("/lab/orchestra/suggest")) return json({ offer: [] });
+    return real(u, opt); };
+  try { localStorage.removeItem("yue2.mixer:" + T + ":" + S4); } catch (e) {}
+  HeresyConsole.chains.reset();
+  document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+  document.querySelector('#postSteps [data-step-panel="dawPanel"]').click(); await wait(200);
+  HeresyMixer.setTake({ name: T, label: "Take 3122", seconds: 40 });
+  window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [{ kind: "stems", source: S4 + "/other.flac", label: "↳ Other" }] } }));
+  for (let i = 0; i < 40 && document.querySelectorAll("#mxLanes .mx-lane").length < 4; i++) await wait(100);
+  await wait(150);
+  const dock = () => document.getElementById("mxDock"), card = () => dock().querySelector(".dv-row .dv-insc"), say = () => ((card() && card().querySelector(".dv-insc-say")) || {}).textContent || "";
+  const adds = () => [...card().querySelectorAll('[data-act="lnkadd"]')].map((b) => b.dataset.v).join(",");
+  const click = (s) => { const b = card().querySelector(s); if (b && !b.disabled) b.click(); return !!b; };
+  const links = () => [...card().querySelectorAll(".dv-link")], ins = (k) => HeresyMixer.k.insOf(k || "other");
+  HeresyConsole.select("other", "devices"); await wait(400);
+  o.card = !!card() && /Chain/.test(card().querySelector("header b").textContent);
+  o.offer = adds();
+  HeresyConsole.select("bass", "devices"); await wait(150);
+  o.bassOffer = adds();
+  HeresyConsole.select("other", "devices"); await wait(150);
+  click('[data-act="lnkadd"][data-v="ruach|tamer"]'); await wait(60);
+  click('[data-act="lnkadd"][data-v="ruach|nam"]'); await wait(60);
+  click('[data-act="lnkadd"][data-v="ruach|glue"]'); await wait(60);
+  o.n = links().map((li) => li.querySelector(".dv-link-n").textContent + " " + li.querySelector(".dv-link-name").textContent).join("|");
+  o.capture = (ins().links[1].params || {}).capture;
+  o.depth0 = (links()[0].querySelector('.dv-lnum[data-lnk="0|depth"]') || {}).value;
+  o.hidden = !links()[0].querySelector('[data-v^="0|voices"]') && !links()[1].querySelector('[data-v^="1|stem"]') && !links()[1].querySelector('[data-v^="1|lay"]');
+  o.caps = [...links()[1].querySelectorAll('[data-v^="1|capture|"]')].map((b) => b.textContent).join(",");
+  links()[0].querySelector('[data-v="0|colour|all"]').click(); await wait(60);
+  const inp = links()[0].querySelector('.dv-lnum[data-lnk="0|depth"]'); inp.value = "12"; inp.dispatchEvent(new Event("change", { bubbles: true })); await wait(60);
+  o.params = JSON.stringify(ins().links[0].params);
+  o.said = links()[0].querySelector(".dv-link-say").textContent;
+  links()[1].querySelector('[data-act="lnkoff"]').click(); await wait(60);
+  o.off = links()[1].classList.contains("is-off") && ins().links[1].off === true;
+  links()[2].querySelector('[data-act="lnkup"]').click(); await wait(60);
+  o.moved = ins().links.map((l) => l.sid).join(",");
+  links()[2].querySelector('[data-act="lnkdel"]').click(); await wait(60);
+  o.left = ins().links.map((l) => l.sid).join(",");
+  const nm = card().querySelector(".dv-insname"); nm.value = "Dirty guitar"; nm.dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
+  o.title = card().querySelector("header b").textContent;
+  o.clean = JSON.stringify(HeresyMixer.value()).indexOf("Dirty") < 0 && JSON.stringify(HeresyMixer.value()).indexOf("tamer") < 0;
+  HeresyMixer.undo(); await wait(80);
+  o.undone = !(ins() || {}).name && (ins() || { links: [] }).links.map((l) => l.sid).join(",") === "tamer,glue";
+  HeresyMixer.redo(); await wait(80);
+  o.redone = (ins() || {}).name === "Dirty guitar";
+  click('[data-act="insrender"]'); await wait(150);
+  const p0 = posts[0] || {};
+  o.body = [p0.name === T, p0.set, p0.lane, p0.version, p0.label, (p0.links || []).map((l) => l.sid).join(","), JSON.stringify(p0.versions)].join(" ");
+  await wait(1100);
+  o.say1 = say();
+  for (let i = 0; i < 40 && HeresyMixer.k.versionOf("other") !== R1; i++) await wait(150);
+  o.version = HeresyMixer.k.versionOf("other");
+  await wait(100);
+  o.say2 = say();
+  o.backOn = !card().querySelector('[data-act="insback"]').disabled;
+  click('[data-act="insback"]'); await wait(100);
+  o.back = HeresyMixer.k.versionOf("other");
+  HeresyMixer.k.setVersion("other", R1); await wait(100);
+  busyOnce = true;
+  const hdc = window.HeresyDialog.cardsBusy; let asked = null;
+  window.HeresyDialog.cardsBusy = (b) => { asked = b; return Promise.resolve("wait"); };
+  click('[data-act="insrender"]');
+  for (let i = 0; i < 50 && posts.length < 3; i++) await wait(150);
+  window.HeresyDialog.cardsBusy = hdc;
+  o.busy = !!asked && asked.kind === "plugin" && (posts[1] || {}).version === R1 && !(posts[1] || {}).hw && (posts[2] || {}).hw === "wait";
+  for (let i = 0; i < 40 && say().indexOf("✓") !== 0; i++) await wait(150);
+  lab404 = true; click('[data-act="insrender"]'); await wait(250); lab404 = false;
+  o.old = say();
+  click('[data-act="inspipes"]'); await wait(250);
+  const pl = [...card().querySelectorAll('[data-act="insload"]')];
+  o.vla = pl.some((b) => b.textContent === "VLA");
+  const vw = pl.filter((b) => b.textContent === "Voice way")[0];
+  if (vw) { vw.click(); await wait(100); }
+  o.loaded = JSON.stringify((ins() || {}).links);
+  o.loadName = (ins() || {}).name;
+  o.note = say();
+  const hdp = window.HeresyDialog.prompt;
+  window.HeresyDialog.prompt = () => Promise.resolve("Dirty guitar two");
+  click('[data-act="inssave"]');
+  for (let i = 0; i < 30 && !saves.length; i++) await wait(100);
+  window.HeresyDialog.prompt = hdp;
+  await wait(100);
+  const sv = saves[0] || {}, own = (sv.setup && sv.setup.own) || {};
+  o.save = [sv.op, sv.name, (own.pipeline || []).map((s) => s.step + (s.sid ? ":" + s.sid : "") + (s.mode ? ":" + s.mode : "") + (s.params && s.params.character ? ":" + s.params.character : "")).join(" "), Object.keys((sv.setup || {}).fields || {}).join(",")].join(" | ");
+  o.saved = say();
+  HeresyMixer.k.S.busy = "mixing"; let got = "";
+  HeresyMixer.bounce(["other"], "x", (t2, why) => { got = String(t2) + " " + why; });
+  HeresyMixer.k.S.busy = "";
+  o.bounceBusy = got;
+  const bid = HeresyMixer.k.subAdd(["other", "bass"]); await wait(150);
+  HeresyConsole.select("%" + bid, "devices"); await wait(250);
+  o.bOffer = adds();
+  click('[data-act="lnkadd"][data-v="ruach|glue"]'); await wait(60);
+  o.bGo = card().querySelector('[data-act="insrender"]').textContent;
+  const hb = HeresyMixer.bounce; let bounced = "";
+  HeresyMixer.bounce = (ms, title, then) => { bounced = ms.join(",") + " " + title; then("bounce_1"); };
+  click('[data-act="insrender"]'); await wait(300);
+  HeresyMixer.bounce = hb;
+  const pb = posts[posts.length - 1] || {};
+  o.bus = bounced + " | " + pb.lane + " " + (pb.links || []).map((l) => l.sid).join(",");
+  o.busLane = (ins("%" + bid) || {}).lane === "bounce_1" && ((ins("bounce_1") || { links: [] }).links[0] || {}).sid === "glue";
+  for (let i = 0; i < 40 && HeresyMixer.k.versionOf("bounce_1") !== R2; i++) await wait(150);
+  o.bVersion = HeresyMixer.k.versionOf("bounce_1");
+  await wait(100);
+  o.bGo2 = card().querySelector('[data-act="insrender"]').textContent;
+  o.bChip = !!card().querySelector('[data-act="pick"][data-v="bounce_1"]');
+  HeresyConsole.select("*", "devices"); await wait(250);
+  o.mOffer = adds();
+  o.mprint = !!dock().querySelector('[data-act="mprint"][data-v="tube"]');
+  click('[data-act="lnkadd"][data-v="ruach|glue"]'); await wait(60);
+  click('[data-act="lnkadd"][data-v="gate"]'); await wait(60);
+  click('[data-act="insrender"]'); await wait(300);
+  const c0 = chains[0];
+  o.print = c0 ? c0.pipeline.map((s) => s.step + (s.set ? ":" + s.set : "") + (s.sid ? ":" + s.sid : "") + (s.params && s.params.character ? ":" + s.params.character : "")).join(" ") : "none";
+  o.printMix = !!(c0 && c0.pipeline[1].mix && c0.pipeline[1].mix.schema === "ruach.mix/1") && JSON.stringify(c0.pipeline[1].mix).indexOf("glue") < 0;
+  for (let i = 0; i < 30 && say().indexOf("✓") !== 0; i++) await wait(150);
+  o.printed = say();
+  window.fetch = real;
+  try { localStorage.removeItem("yue2.mixer:" + T + ":" + S4); } catch (e) {}
+  HeresyMixer.setTake(null);
+  HeresyConsole.chains.reset();
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+  return o; })()`);
+check("a lane's Chain card offers the gateway, the steps on a file and the steps that work on one lane; never a look, a step of the whole set, a file chosen from the tree or the Narrator's; Bass under the kick on the bass alone",
+  ch05.card && ch05.offer === "gate,ruach|tamer,ruach|nam,ruach|glue,ruach|vgpu" && ch05.bassOffer === "gate,ruach|tamer,ruach|duck,ruach|nam,ruach|glue,ruach|vgpu", JSON.stringify(ch05));
+check("  links numbered as added, each with its settings open at its defaults (NAM's capture the first one here, the lane's own choices hidden); a choice and a number (kept in its bounds) said on its line",
+  ch05.n === "1 Voice tamer|2 Amp (NAM)|3 Peak glue" && ch05.capture === "studio:guitar/a.nam" && ch05.depth0 === "4" && ch05.hidden && ch05.caps === "dumble" &&
+  ch05.params === '{"colour":"all","depth":9}' && /9/.test(ch05.said) && /all/.test(ch05.said), JSON.stringify(ch05));
+check("  bypassed, moved earlier, removed; named, the card says its name; kept with the mix, never in the value the render reads; Ctrl+Z and back",
+  ch05.off && ch05.moved === "tamer,glue,nam" && ch05.left === "tamer,glue" && ch05.title === "Chain «Dirty guitar»" && ch05.clean && ch05.undone && ch05.redone, JSON.stringify(ch05));
+check("Render to a version: POST /lab/daw/insert with the lane, the version it plays, the links and the name; its line says the link running; the lane plays the render, said; the version before a click away",
+  ch05.body === "true derived/stems-four other derived/stems-four/other.flac Dirty guitar tamer,glue {}" && /^Voice tamer… 1 of 2 · /.test(ch05.say1) &&
+  ch05.version === "derived/plugin-ruach-glue-1/glue.flac" && ch05.say2 === "✓ INS · Dirty guitar: the lane plays it" && ch05.backOn && ch05.back === "derived/stems-four/other.flac", JSON.stringify(ch05));
+check("  a link refused by busy cards: the cards-busy offer asked, the render sent again with its choice (wait); a lab from before the insert said so, restart it",
+  ch05.busy && /restart the lab/.test(ch05.old), JSON.stringify(ch05));
+check("Pipelines: the profiles with a way (one of fields alone not), loaded as the links that fit here with each node's settings (the lane's own choice left out), named, said how many steps came; Save as a pipeline keeps a profile whose way and nodes are the chain",
+  !ch05.vla && ch05.loaded === '[{"plugin":"ruach","sid":"tamer","params":{"depth":"7"}},{"gate":true,"params":{"character":"tube"}}]' && ch05.loadName === "Voice way" &&
+  ch05.note === "Voice way: 2 of its 4 steps are links here; the rest work on the whole take" &&
+  ch05.save === "save | Dirty guitar two | stems:four plugin:tamer gate:tube | pl:pl-ruach-tamerPanel:depth" && /Kept as the pipeline «Dirty guitar two»/.test(ch05.saved), JSON.stringify(ch05));
+check("A bus: Bounce and render bounces it in place (its lanes, its name), its chain goes onto the new lane and renders there as its version; then «Render on its lane» and a chip to that lane; a bounce refused says why to the chain",
+  ch05.bOffer === "gate,ruach|tamer,ruach|nam,ruach|glue,ruach|vgpu" && ch05.bGo === "Bounce and render" && ch05.bus === "other,bass Bus 1 | bounce_1 glue" && ch05.busLane &&
+  ch05.bVersion === "derived/plugin-ruach-glue-2/glue.flac" && ch05.bGo2 === "Render on its lane" && ch05.bChip && ch05.bounceBusy === "null The DAW is busy with a mix or a bounce: wait for it", JSON.stringify(ch05));
+check("The master: its Print keeps the gateway's quick chips and takes a chain of the steps on a file; Print through the chain sends the set, the DAW's mix and its versions, then the links; said when it lands",
+  ch05.mOffer === "gate,ruach|glue,ruach|vgpu" && ch05.mprint && ch05.print === "stems:derived/stems-four daw plugin:glue gate:tape" && ch05.printMix && /printed through the chain/.test(ch05.printed), JSON.stringify(ch05));
+
+// HERESY 3176 (DAW Ф3 · 04 «ИИ-инструмент из твоей записи»): the DDSP step in a lane's chain insert, dark until 2.1.1. Over a stub of the lab: with
+// «DAW: next features» off the page asks /lab/plugins as before and offers no DDSP step; on (this section's own mock state, put back after) it asks
+// /lab/plugins?next=1 and offers «Instrument (DDSP)» on a lane; its instruments as chips from /lab/ddsp/instruments (a broken one left out, none
+// chosen the first one on), the lane's own choices (stem, lay) hidden, its choices and numbers; a chip chosen said on its line; rendered, the insert
+// asks the lab with the step and its choices; with no instrument here the lab's own words; in Russian
+section("The DDSP instrument in a lane's chain (3176): dark until 2.1.1 (no step and /lab/plugins as before with «DAW: next features» off; asked with next=1 and offered on a lane when on), its instruments as chips, the lane's own choices hidden, rendered through the insert, none here said; Russian");
+const dd = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-ddsp-take", posts = [], asked = [];
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const wav = (secs) => { const sr = 48000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o2, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o2 + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const S4 = "derived/stems-four", R1 = "derived/plugin-ruach-ddsp-1/ddsp.flac";
+  let phase = "", made = 0, instFail = 0, inst = [{ id: "studio:duduk", name: "Duduk", ok: true, rate: 44100 }, { id: "user:mine/flute", name: "My flute", ok: true, rate: 44100 }, { id: "user:broken", name: "broken", ok: false, why: "x" }];
+  const strip = (n, vs) => ({ name: n, title: n, path: S4 + "/" + n + ".flac", versions: [{ id: "", label: "as split", path: S4 + "/" + n + ".flac" }].concat(vs || []) });
+  const setInfo = () => ({ set: S4, mode: "four", source: "audio.wav", seconds: 40, rate: 48000, channels: 2, rest: "rest",
+    strips: [strip("vocals", made ? [{ id: "plugin-ruach-ddsp-1", label: "INS · Duduk", path: R1, insert: { from: S4 + "/vocals.flac", label: "", links: ["Instrument (DDSP)"] } }] : []), strip("other"), strip("bass")] });
+  const num = (key, label, lo, hi, d) => ({ key: key, label: label, type: "number", min: lo, max: hi, step: 1, default: d, tip: "" });
+  const sel = (key, label, opts, d) => ({ key: key, label: label, type: "select", options: opts, default: d, tip: "" });
+  const step = (id, label, input, group, lane, params) => ({ id: id, label: label, say: "", tip: "", gpu: false, input: input, group: group, lane: lane, realm: "", hardware: false, stem: "", prefer: [], after: "", params: params });
+  const NAM = step("nam", "Amp (NAM)", "stems", "mend", true, [num("drive", "Drive, dB", -12, 24, 0)]);
+  const GLUE = step("glue", "Peak glue", "file", "finish", false, []);
+  const DDSP = step("ddsp", "Instrument (DDSP)", "stems", "mend", true, [sel("stem", "Stem", [["vocals", "Vocals"], ["other", "Other"]], "vocals"),
+    { key: "instrument", label: "Instrument", type: "text", default: "", tip: "" },
+    sel("lead", "Led by", [["auto", "Auto: its notes when it has them"], ["sound", "Its sound: pitch and loudness"], ["notes", "Its notes"]], "auto"),
+    num("transpose", "Transpose, semitones", -24, 24, 0), num("breath", "Breath (noise), %", 0, 200, 100),
+    sel("vibrato", "Vibrato", [["voice", "From the voice"], ["half", "Half of it"], ["none", "None"]], "voice"),
+    sel("room", "Room", [["recorded", "The recording's room"], ["dry", "Dry"]], "recorded"), num("level", "Output, dB", -24, 12, 0),
+    sel("lay", "In the DAW", [["lane", "A lane of its own"], ["version", "The stem's version"]], "lane")]);
+  const plugs = (next) => ({ plugins: [{ id: "ruach", name: "Ruach Studio", builtin: true, midi: [], page: false, steps: next ? [NAM, DDSP, GLUE] : [NAM, GLUE] }] });
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/plugins")) { asked.push(u); return json(plugs(u === "/lab/plugins?next=1")); }
+    if (u.startsWith("/lab/ddsp/instruments")) { asked.push(u); return instFail ? json({ error: "the lab fell over" }, 500) : json({ instruments: inst, count: inst.filter((x) => x.ok).length, empty: inst.length ? "" : "none" }); }
+    if (u.startsWith("/lab/nam/captures")) return json({ groups: [] });
+    if (u.startsWith("/lab/daw/set")) return json(setInfo());
+    if (u === "/lab/daw/insert" && opt && opt.method === "POST") { posts.push(JSON.parse(opt.body)); phase = "running"; return json({ status: "running", steps: [] }, 202); }
+    if (u.startsWith("/lab/daw/insert?name=")) {
+      if (phase === "running") { phase = "done"; return json({ status: "running", steps: [{ step: "lane", status: "done" }, { step: "plugin", plugin: "ruach", sid: "ddsp", label: "Instrument (DDSP)", status: "running" }] }); }
+      if (phase === "done") { made = 1; phase = ""; return json({ status: "done", final: R1, steps: [] }); }
+      return json({ status: "none" }); }
+    if (u.startsWith("/lab/refiner/profiles")) return json({ profiles: [], pipelines: [] });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, () => 0.3), seconds: 40 });
+    if (u.startsWith("/lab/daw/chunk")) return Promise.resolve(new Response(wav(8), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(wav(0.1), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/mixes")) return json({ working: null, named: [] });
+    if (u.startsWith("/lab/derived?name=" + T)) return json({ name: T, running: [], derived: [] });
+    if (u.startsWith("/lab/orchestra/suggest")) return json({ offer: [] });
+    return real(u, opt); };
+  let flagWas = null, langWas = null;
+  try { flagWas = localStorage.getItem("yue2.daw.next"); langWas = localStorage.getItem("yue2.lang"); localStorage.removeItem("yue2.daw.next"); localStorage.removeItem("yue2.mixer:" + T + ":" + S4); } catch (e) {}
+  try {
+    HeresyConsole.chains.reset();
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    document.querySelector('#postSteps [data-step-panel="dawPanel"]').click(); await wait(200);
+    HeresyMixer.setTake({ name: T, label: "Take DDSP", seconds: 40 });
+    window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [{ kind: "stems", source: S4 + "/vocals.flac", label: "↳ Vocals" }] } }));
+    for (let i = 0; i < 40 && document.querySelectorAll("#mxLanes .mx-lane").length < 3; i++) await wait(100);
+    await wait(150);
+    const dock = () => document.getElementById("mxDock"), card = () => dock().querySelector(".dv-row .dv-insc"), say = () => ((card() && card().querySelector(".dv-insc-say")) || {}).textContent || "";
+    const adds = () => card() ? [...card().querySelectorAll('[data-act="lnkadd"]')].map((b) => b.dataset.v).join(",") : "no card";
+    const click = (s) => { const b = card().querySelector(s); if (b && !b.disabled) b.click(); return !!b; };
+    const links = () => [...card().querySelectorAll(".dv-link")], ins = (k) => HeresyMixer.k.insOf(k || "vocals");
+    const openFirst = async () => { const b = card() && card().querySelector('[data-act="lnkset"][data-v="0"]'); if (b && b.getAttribute("aria-expanded") !== "true") { b.click(); await wait(200); } };   // its settings, closed by chains.reset
+    // ---- off: the page as 2.1.0's
+    HeresyConsole.select("vocals", "devices"); await wait(400);
+    o.offOffer = adds();
+    o.offAsked = asked.filter((u) => u.startsWith("/lab/plugins")).join(",");
+    o.offInst = asked.filter((u) => u.startsWith("/lab/ddsp")).length;
+    // ---- on: this section's own mock state
+    localStorage.setItem("yue2.daw.next", "1");
+    asked.length = 0;
+    HeresyConsole.chains.reset();
+    HeresyConsole.select("other", "devices"); await wait(200);
+    HeresyConsole.select("vocals", "devices"); await wait(400);
+    o.onOffer = adds();
+    o.onAsked = asked.filter((u) => u.startsWith("/lab/plugins")).join(",");
+    o.addLabel = (card().querySelector('[data-act="lnkadd"][data-v="ruach|ddsp"]') || {}).textContent || "";
+    click('[data-act="lnkadd"][data-v="ruach|ddsp"]'); await wait(300);
+    o.n = links().map((li) => li.querySelector(".dv-link-n").textContent + " " + li.querySelector(".dv-link-name").textContent).join("|");
+    o.chips = [...links()[0].querySelectorAll('[data-v^="0|instrument|"]')].map((b) => b.textContent + (b.classList.contains("is-on") ? "*" : "")).join(",");
+    o.hidden = !links()[0].querySelector('[data-v^="0|stem"]') && !links()[0].querySelector('[data-v^="0|lay"]');
+    o.choices = ["lead", "vibrato", "room"].map((k) => [...links()[0].querySelectorAll('[data-v^="0|' + k + '|"]')].length).join(",");
+    o.nums = ["transpose", "breath", "level"].map((k) => !!links()[0].querySelector('.dv-lnum[data-lnk="0|' + k + '"]')).join(",");
+    o.instAsked = asked.filter((u) => u.startsWith("/lab/ddsp/instruments")).length;
+    links()[0].querySelector('[data-v="0|instrument|user:mine/flute"]').click(); await wait(80);
+    links()[0].querySelector('[data-v="0|lead|sound"]').click(); await wait(80);
+    const tp = links()[0].querySelector('.dv-lnum[data-lnk="0|transpose"]'); tp.value = "12"; tp.dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
+    o.params = JSON.stringify(ins().links[0].params);
+    o.said = links()[0].querySelector(".dv-link-say").textContent;
+    click('[data-act="insrender"]'); await wait(300);
+    for (let i = 0; i < 30 && say().indexOf("✓") !== 0; i++) await wait(150);
+    o.post = posts[0] ? JSON.stringify({ lane: posts[0].lane, links: posts[0].links }) : "none";
+    o.landed = say();
+    o.version = HeresyMixer.k.versionOf("vocals");
+    // ---- HERESY 3184: the switch moved with the page open: the steps asked again for it, no reload (off: no DDSP step; on again: offered)
+    localStorage.removeItem("yue2.daw.next"); asked.length = 0;
+    HeresyConsole.select("other", "devices"); await wait(200);
+    HeresyConsole.select("vocals", "devices"); await wait(400);
+    o.flipOffOffer = adds();
+    o.flipOffAsked = asked.filter((u) => u.startsWith("/lab/plugins")).join(",");
+    localStorage.setItem("yue2.daw.next", "1"); asked.length = 0;
+    HeresyConsole.select("other", "devices"); await wait(200);
+    HeresyConsole.select("vocals", "devices"); await wait(400);
+    o.flipOnOffer = adds();
+    o.flipOnAsked = asked.filter((u) => u.startsWith("/lab/plugins")).join(",");
+    // ---- none here: the lab's own words
+    inst = [];
+    HeresyConsole.chains.reset();
+    HeresyConsole.select("other", "devices"); await wait(200);
+    HeresyConsole.select("vocals", "devices"); await wait(400);
+    await openFirst(); await wait(300);
+    const l0 = links()[0];
+    o.none = l0 ? ((l0.querySelector(".dv-caps .row-hint") || {}).textContent || "") : "no link";
+    // ---- HERESY 3184: every instrument here broken, said with its why; the lab failing to list them, said as a failure (never «none here»)
+    const hintNow = async () => { HeresyConsole.chains.reset(); HeresyConsole.select("other", "devices"); await wait(200); HeresyConsole.select("vocals", "devices"); await wait(400);
+      await openFirst(); await wait(300); const l = links()[0]; return l ? ((l.querySelector(".dv-caps .row-hint") || {}).textContent || "") : "no link"; };
+    inst = [{ id: "user:broken", name: "broken", ok: false, why: "x" }];
+    o.broken = await hintNow();
+    instFail = 1;
+    o.failed = await hintNow();
+    instFail = 0;
+    // ---- Russian
+    inst = [{ id: "studio:duduk", name: "Duduk", ok: true }];
+    localStorage.setItem("yue2.lang", "ru"); if (window.RuachI18n && RuachI18n.set) RuachI18n.set("ru"); await wait(300);
+    HeresyConsole.chains.reset();
+    HeresyConsole.select("other", "devices"); await wait(200);
+    HeresyConsole.select("vocals", "devices"); await wait(500);
+    await openFirst(); await wait(300);
+    o.ru = links()[0] ? links()[0].querySelector(".dv-link-name").textContent + " | " + [...links()[0].querySelectorAll(".dv-sub")].map((x) => x.textContent).join(",") : "no link";
+  } catch (e) { o.err = String(e && e.stack || e); }
+  window.fetch = real;
+  try {
+    if (flagWas === null) localStorage.removeItem("yue2.daw.next"); else localStorage.setItem("yue2.daw.next", flagWas);
+    if (langWas === null) localStorage.removeItem("yue2.lang"); else localStorage.setItem("yue2.lang", langWas);
+    localStorage.removeItem("yue2.mixer:" + T + ":" + S4);
+  } catch (e) {}
+  if (window.RuachI18n && RuachI18n.set) RuachI18n.set(langWas || "en");
+  await wait(200);
+  HeresyMixer.setTake(null);
+  HeresyConsole.chains.reset();
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+  return o; })()`);
+check("dark: «DAW: next features» off, the lane's chain offers no DDSP step and the page asks /lab/plugins as 2.1.0 does, never the instruments",
+  !dd.err && dd.offOffer === "gate,ruach|nam,ruach|glue" && dd.offAsked === "/lab/plugins" && dd.offInst === 0, JSON.stringify(dd));
+check("  on: asked with next=1, «Instrument (DDSP)» offered on a lane among the steps that work on one lane",
+  dd.onAsked === "/lab/plugins?next=1" && dd.onOffer === "gate,ruach|nam,ruach|ddsp,ruach|glue" && /Instrument \(DDSP\)/.test(dd.addLabel), JSON.stringify(dd));
+check("  added: its instruments as chips from the lab (a broken one left out, none chosen the first one on), the lane's own stem and lay hidden, its choices and numbers there",
+  dd.n === "1 Instrument (DDSP)" && dd.chips === "Duduk*,My flute" && dd.hidden && dd.choices === "3,3,2" && dd.nums === "true,true,true" && dd.instAsked === 1, JSON.stringify(dd));
+check("  an instrument, a lead and a transpose chosen: kept with the link, said on its line by name",
+  dd.params === '{"instrument":"user:mine/flute","lead":"sound","transpose":12}' && /My flute/.test(dd.said) && /12/.test(dd.said), JSON.stringify(dd));
+check("  rendered: POST /lab/daw/insert with the lane and the step with its choices; the render lands as the lane's version",
+  dd.post === JSON.stringify({ lane: "vocals", links: [{ plugin: "ruach", sid: "ddsp", params: { instrument: "user:mine/flute", lead: "sound", transpose: 12 } }] }) && dd.version === "derived/plugin-ruach-ddsp-1/ddsp.flac", JSON.stringify(dd));
+check("  the switch moved with the page open (HERESY 3184): off, the steps asked again as 2.1.0 asks them and no DDSP step offered; on again, asked with next=1 and offered; no reload",
+  dd.flipOffAsked === "/lab/plugins" && dd.flipOffOffer === "gate,ruach|nam,ruach|glue" && dd.flipOnAsked === "/lab/plugins?next=1" && dd.flipOnOffer === "gate,ruach|nam,ruach|ddsp,ruach|glue", JSON.stringify(dd));
+check("  every instrument here broken: said with its why; the lab failing to list them: said as a failure, never as «none here» (HERESY 3184)",
+  dd.broken === "No DDSP instrument here reads: broken (x)" && dd.failed === "The DDSP instruments did not load: the lab fell over", JSON.stringify({ broken: dd.broken, failed: dd.failed, err: dd.err }));
+check("  no instrument here: the link says so in the lab's own words; in Russian the step and its fields in Russian",
+  /^No DDSP instrument here yet/.test(dd.none) && /^Инструмент \(DDSP\) \| /.test(dd.ru) && /Ведёт/.test(dd.ru) && /Вибрато/.test(dd.ru), JSON.stringify({ none: dd.none, ru: dd.ru, err: dd.err }));
+
+// DAW Ф4 · 06, stage A (2.2.0, In the Making): «Plugin (VST3, LV2)», a plugin of the user's on a lane's chain, dark until then: its plugins as chips
+// from the lab (a bundle that failed its audit and one not hosted said, never offered), a bundle's own plugins inside it, its knobs from the lab (a
+// choice, a number, a switch), those set first and kept with the link as its state, the rest found by name, ↺ back to its default; rendered through
+// the insert; a plugin whose knobs fail to load and a lab that fails to list them said in their words; never in the one-step insert of 1561
+section("A plugin of yours in a lane's chain (DAW Ф4 · 06, DAW: next features): dark when off; its plugins as chips, the refused and the unhosted said; its knobs set and kept, one found by name, one put back; rendered through the insert; failures said; Russian");
+const vp = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-vst-take", posts = [], asked = [];
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const wav = (secs) => { const sr = 48000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o2, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o2 + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const S4 = "derived/stems-four", R1 = "derived/plugin-ruach-vst-1/plugin-zl-equalizer-2.flac", ZL = "user/audio-plugins/ZL Equalizer 2.vst3", LSP = "user/audio-plugins/lsp-plugins.lv2";
+  let phase = "", made = 0, listFail = 0;
+  const strip = (n, vs) => ({ name: n, title: n, path: S4 + "/" + n + ".flac", versions: [{ id: "", label: "as split", path: S4 + "/" + n + ".flac" }].concat(vs || []) });
+  const setInfo = () => ({ set: S4, mode: "four", source: "audio.wav", seconds: 40, rate: 48000, channels: 2, rest: "rest",
+    strips: [strip("other", made ? [{ id: "plugin-ruach-vst-1", label: "INS · ZL Equalizer 2", path: R1, insert: { from: S4 + "/other.flac", label: "", links: ["Plugin (VST3, LV2)"] } }] : []), strip("vocals"), strip("bass")] });
+  const step = (id, label, input, group, lane, params) => ({ id: id, label: label, say: "", tip: "", gpu: false, input: input, group: group, lane: lane, realm: "", hardware: false, stem: "", prefer: [], after: "", params: params });
+  const NAM = step("nam", "Amp (NAM)", "stems", "mend", true, []);
+  const GLUE = step("glue", "Peak glue", "file", "finish", false, []);
+  const VST = step("vst", "Plugin (VST3, LV2)", "file", "finish", false, [{ key: "plugin", label: "Plugin", type: "text", default: "", tip: "" }, { key: "state", label: "Knobs", type: "text", default: "", tip: "" }]);
+  const plugs = (next) => ({ plugins: [{ id: "ruach", name: "Ruach Studio", builtin: true, midi: [], page: false, steps: next ? [NAM, GLUE, VST] : [NAM, GLUE] }] });
+  const LIST = { plugins: [{ id: ZL, name: "ZL Equalizer 2", format: "vst3", ok: true, hosted: true, why: "" }, { id: LSP, name: "lsp-plugins", format: "lv2", ok: true, hosted: true, why: "" },
+    { id: "user/audio-plugins/Crashy.vst3", name: "Crashy", format: "vst3", ok: true, hosted: true, why: "" },
+    { id: "user/audio-plugins/Tracer.vst3", name: "Tracer", format: "vst3", ok: false, hosted: true, why: "Tracer.so asks to reach into other processes: ptrace" },
+    { id: "user/audio-plugins/Room.clap", name: "Room", format: "clap", ok: true, hosted: false, not_hosted: "CLAP is listed, not hosted yet" }] };
+  const knob = (key, name, kind, x) => Object.assign({ key: key, name: name, unit: "", kind: kind }, x);
+  const ZLI = { format: "vst3", name: "ZL Equalizer 2", names: ["ZL Equalizer 2"], raw: "z:x", params: [knob("bypass_bypass", "Bypass", "bool", { value: false }),
+    knob("output_gain_output_gain", "Output Gain", "float", { min: -30, max: 30, value: 0 }), knob("filter_status0_filter_status", "Filter Status0", "choice", { choices: [["Off", "Off"], ["Bypass", "Bypass"], ["On", "On"]], value: "Off" }),
+    knob("filter_type0_filter_type", "Filter Type0", "choice", { choices: [["Peak", "Peak"], ["Low Shelf", "Low Shelf"]], value: "Peak" }), knob("freq0_freq", "Freq0", "float", { min: 10, max: 160000, value: 1000 }),
+    knob("gain0_gain", "Gain0", "float", { min: -30, max: 30, value: 0 }), knob("q0_q", "Q0", "float", { min: 0.025, max: 25, value: 0.707 }), knob("order0_order", "Order0", "choice", { choices: [["6 dB/oct", "6 dB/oct"], ["12 dB/oct", "12 dB/oct"]], value: "12 dB/oct" }),
+    knob("lrmode0_lrmode", "LRMode0", "choice", { choices: [["Stereo", "Stereo"], ["Mid", "Mid"]], value: "Stereo" }), knob("phase_flip_phase_flip", "Phase Flip", "bool", { value: false })] };
+  const LSPU = ["http://lsp-plug.in/plugins/lv2/comp_delay_mono", "http://lsp-plug.in/plugins/lv2/para_equalizer_x8_stereo", "http://lsp-plug.in/plugins/lv2/gate_stereo"];
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/plugins")) { asked.push(u); return json(plugs(u === "/lab/plugins?next=1")); }
+    if (u.startsWith("/lab/vst/plugins")) { asked.push(u); return listFail ? json({ error: "the lab fell over" }, 500) : json(LIST); }
+    if (u.startsWith("/lab/vst/info?plugin=")) { asked.push(u); const nm = decodeURIComponent(u.split("plugin=")[1]);
+      if (nm === ZL) return json(ZLI);
+      if (nm.indexOf(LSP) === 0) return json({ format: "lv2", name: (nm.split("#")[1] || LSPU[0]).replace(/^.*\\//, ""), names: LSPU, raw: "", params: [knob("g_0", "Gain 0", "float", { unit: "dB", min: -36, max: 36, value: 0 })] });
+      return json({ error: "the plugin «Crashy» crashed (SIGSEGV) in its own process; nothing was made, and the Studio goes on" }, 422); }
+    if (u.startsWith("/lab/nam/captures")) return json({ groups: [] });
+    if (u.startsWith("/lab/daw/set")) return json(setInfo());
+    if (u === "/lab/daw/insert" && opt && opt.method === "POST") { posts.push(JSON.parse(opt.body)); phase = "running"; return json({ status: "running", steps: [] }, 202); }
+    if (u.startsWith("/lab/daw/insert?name=")) {
+      if (phase === "running") { phase = "done"; return json({ status: "running", steps: [{ step: "lane", status: "done" }, { step: "plugin", plugin: "ruach", sid: "vst", label: "Plugin (VST3, LV2)", status: "running" }] }); }
+      if (phase === "done") { made = 1; phase = ""; return json({ status: "done", final: R1, steps: [] }); }
+      return json({ status: "none" }); }
+    if (u.startsWith("/lab/refiner/profiles")) return json({ profiles: [], pipelines: [] });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, () => 0.3), seconds: 40 });
+    if (u.startsWith("/lab/daw/chunk")) return Promise.resolve(new Response(wav(8), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(wav(0.1), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/mixes")) return json({ working: null, named: [] });
+    if (u.startsWith("/lab/derived?name=" + T)) return json({ name: T, running: [], derived: [] });
+    if (u.startsWith("/lab/orchestra/suggest")) return json({ offer: [] });
+    return real(u, opt); };
+  let flagWas = null, langWas = null;
+  try { flagWas = localStorage.getItem("yue2.daw.next"); langWas = localStorage.getItem("yue2.lang"); localStorage.removeItem("yue2.daw.next"); localStorage.removeItem("yue2.mixer:" + T + ":" + S4); } catch (e) {}
+  try {
+    HeresyConsole.chains.reset();
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    document.querySelector('#postSteps [data-step-panel="dawPanel"]').click(); await wait(200);
+    HeresyMixer.setTake({ name: T, label: "Take VST", seconds: 40 });
+    window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [{ kind: "stems", source: S4 + "/other.flac", label: "↳ Other" }] } }));
+    for (let i = 0; i < 40 && document.querySelectorAll("#mxLanes .mx-lane").length < 3; i++) await wait(100);
+    await wait(150);
+    const dock = () => document.getElementById("mxDock"), card = () => dock().querySelector(".dv-row .dv-insc"), say = () => ((card() && card().querySelector(".dv-insc-say")) || {}).textContent || "";
+    const adds = () => card() ? [...card().querySelectorAll('[data-act="lnkadd"]')].map((b) => b.dataset.v).join(",") : "no card";
+    const click = (s) => { const b = card().querySelector(s); if (b && !b.disabled) b.click(); return !!b; };
+    const links = () => [...card().querySelectorAll(".dv-link")], ins = (k) => HeresyMixer.k.insOf(k || "other");
+    const l0 = () => links()[0], st = () => JSON.parse((ins().links[0].params || {}).state || "{}");
+    const knobs = () => [...l0().querySelectorAll(".dv-vstp")].map((x) => { const s = x.querySelector(".dv-sub"); return s && s.textContent.trim() ? s.textContent.split(",")[0] : (x.querySelector(".mc-chip") || {}).textContent; }).join("|");
+    // ---- off: the page as 2.1.0's
+    HeresyConsole.select("other", "devices"); await wait(400);
+    o.offOffer = adds();
+    o.offAsked = asked.join(",");
+    // ---- on: this section's own mock state
+    localStorage.setItem("yue2.daw.next", "1"); asked.length = 0;
+    HeresyConsole.chains.reset();
+    HeresyConsole.select("vocals", "devices"); await wait(200);
+    HeresyConsole.select("other", "devices"); await wait(400);
+    o.onOffer = adds();
+    o.oneStep = [...dock().querySelectorAll('[data-act="insplug"]')].map((b) => b.dataset.v).join(",");
+    click('[data-act="lnkadd"][data-v="ruach|vst"]'); await wait(400);
+    o.n = links().map((li) => li.querySelector(".dv-link-n").textContent + " " + li.querySelector(".dv-link-name").textContent).join("|");
+    o.chips = [...l0().querySelectorAll('[data-v^="0|plugin|"]')].map((b) => b.textContent).join(",");
+    o.hints = [...l0().querySelectorAll(".dv-caps .row-hint")].map((x) => x.textContent).join(" / ");
+    // ---- a plugin chosen: its knobs, its first eight while none is set
+    l0().querySelector('[data-v="0|plugin|' + ZL + '"]').click(); await wait(400);
+    o.first = knobs();
+    o.count = (l0().querySelector(".dv-vstq").parentNode.querySelector(".row-hint") || {}).textContent || "";
+    l0().querySelector('[data-v="0|filter_status0_filter_status|On"]').click(); await wait(150);
+    const setNum = async (k, v) => { const inp = l0().querySelector('.dv-vstk[data-lnk="0|' + k + '"]'); inp.value = v; inp.dispatchEvent(new Event("change", { bubbles: true })); await wait(150); };
+    await setNum("freq0_freq", "180"); await setNum("gain0_gain", "-2.5"); await setNum("q0_q", "0.9");
+    o.state = JSON.stringify(st());
+    o.setFirst = knobs();
+    o.said = l0().querySelector(".dv-link-say").textContent;
+    const fq = l0().querySelector(".dv-vstq"); fq.value = "phase"; fq.dispatchEvent(new Event("change", { bubbles: true })); await wait(200);
+    o.found = knobs();
+    l0().querySelector('[data-act="lnkvst"][data-v="0|phase_flip_phase_flip|1"]').click(); await wait(150);
+    l0().querySelector('[data-act="lnkvstx"][data-v="0|q0_q"]').click(); await wait(150);
+    o.state2 = JSON.stringify(st());
+    click('[data-act="insrender"]'); await wait(300);
+    for (let i = 0; i < 30 && say().indexOf("✓") !== 0; i++) await wait(150);
+    o.post = posts[0] ? JSON.stringify({ lane: posts[0].lane, links: posts[0].links }) : "none";
+    o.version = HeresyMixer.k.versionOf("other");
+    // ---- a bundle of many: its plugins inside it; another plugin, its knobs anew
+    l0().querySelector('[data-v="0|plugin|' + LSP + '"]').click(); await wait(400);
+    o.inner = [...l0().querySelectorAll('[data-v^="0|plugin|' + LSP + '#"]')].map((b) => b.textContent + (b.classList.contains("is-on") ? "*" : "")).join(",");
+    o.stateAfter = (ins().links[0].params || {}).state;
+    l0().querySelector('[data-v="0|plugin|' + LSP + "#" + LSPU[1] + '"]').click(); await wait(400);
+    o.innerPlugin = ins().links[0].params.plugin;
+    o.lspKnob = knobs();
+    // ---- its knobs failing (a plugin that crashes while it is read): said in the lab's words
+    l0().querySelector('[data-v="0|plugin|user/audio-plugins/Crashy.vst3"]').click(); await wait(500);
+    o.crash = [...l0().querySelectorAll(".dv-caps .row-hint")].map((x) => x.textContent).filter((x) => /SIGSEGV/.test(x)).join("");
+    // ---- the lab failing to list them: said as a failure
+    listFail = 1; HeresyConsole.chains.reset();
+    HeresyConsole.select("vocals", "devices"); await wait(200);
+    HeresyConsole.select("other", "devices"); await wait(400);
+    const op = card() && card().querySelector('[data-act="lnkset"][data-v="0"]'); if (op && op.getAttribute("aria-expanded") !== "true") { op.click(); await wait(400); }
+    o.listFail = l0() ? [...l0().querySelectorAll(".dv-caps .row-hint")].map((x) => x.textContent).join(" / ") : "no link";
+    listFail = 0;
+    // ---- Russian
+    localStorage.setItem("yue2.lang", "ru"); if (window.RuachI18n && RuachI18n.set) RuachI18n.set("ru"); await wait(300);
+    HeresyConsole.chains.reset();
+    HeresyConsole.select("vocals", "devices"); await wait(200);
+    HeresyConsole.select("other", "devices"); await wait(500);
+    const op2 = card() && card().querySelector('[data-act="lnkset"][data-v="0"]'); if (op2 && op2.getAttribute("aria-expanded") !== "true") { op2.click(); await wait(500); }
+    o.ru = l0() ? l0().querySelector(".dv-link-name").textContent + " | " + [...l0().querySelectorAll(".dv-caps > .dv-sub")].map((x) => x.textContent).join(",") : "no link";
+  } catch (e) { o.err = String(e && e.stack || e); }
+  window.fetch = real;
+  try {
+    if (flagWas === null) localStorage.removeItem("yue2.daw.next"); else localStorage.setItem("yue2.daw.next", flagWas);
+    if (langWas === null) localStorage.removeItem("yue2.lang"); else localStorage.setItem("yue2.lang", langWas);
+    localStorage.removeItem("yue2.mixer:" + T + ":" + S4);
+  } catch (e) {}
+  if (window.RuachI18n && RuachI18n.set) RuachI18n.set(langWas || "en");
+  await wait(200);
+  HeresyMixer.setTake(null);
+  HeresyConsole.chains.reset();
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+  return o; })()`);
+check("dark: «DAW: next features» off, no plugin step on the lane's chain and nothing asked of /lab/vst",
+  !vp.err && vp.offOffer === "gate,ruach|nam,ruach|glue" && !/\/lab\/vst/.test(vp.offAsked), JSON.stringify(vp));
+check("  on: «Plugin (VST3, LV2)» offered in the chain, never in the one-step insert of 1561; added, the plugins here as chips, the refused one and the unhosted one said, «choose a plugin»",
+  vp.onOffer === "gate,ruach|nam,ruach|glue,ruach|vst" && !/vst/.test(vp.oneStep) && vp.n === "1 Plugin (VST3, LV2)" && vp.chips === "ZL Equalizer 2 VST3,lsp-plugins LV2,Crashy VST3" &&
+  /Never loaded, its audit refused it: Tracer \(Tracer\.so asks to reach into other processes: ptrace\)/.test(vp.hints) && /Not played here: Room \(CLAP is listed, not hosted yet\)/.test(vp.hints) && /choose a plugin/.test(vp.hints), JSON.stringify(vp));
+check("  a plugin chosen: its first eight knobs from the lab while none is set (a switch, a number, a choice), «8 of its 10 knobs here»",
+  vp.first === "Bypass|Output Gain|Filter Status0|Filter Type0|Freq0|Gain0|Q0|Order0" && /^8 of its 10 knobs here/.test(vp.count), JSON.stringify({ first: vp.first, count: vp.count, err: vp.err }));
+check("  knobs set: a choice by its chip, three numbers by their fields; kept with the link as its state, the set ones first and the first unset after them (eight in all), said on its line",
+  vp.state === '{"values":{"filter_status0_filter_status":"On","freq0_freq":180,"gain0_gain":-2.5,"q0_q":0.9}}' && vp.setFirst === "Filter Status0|Freq0|Gain0|Q0|Bypass|Output Gain|Filter Type0|Order0" && vp.said === "ZL Equalizer 2 · 4 knobs set", JSON.stringify(vp));
+check("  a knob found by its name (phase) beside the set ones, switched on; another put back to its default (↺)",
+  vp.found === "Filter Status0|Freq0|Gain0|Q0|Phase Flip" && vp.state2 === '{"values":{"filter_status0_filter_status":"On","freq0_freq":180,"gain0_gain":-2.5,"phase_flip_phase_flip":"1"}}', JSON.stringify({ found: vp.found, state2: vp.state2, err: vp.err }));
+check("  rendered: POST /lab/daw/insert with the lane and the plugin with its knobs; the render lands as the lane's version",
+  vp.post === JSON.stringify({ lane: "other", links: [{ plugin: "ruach", sid: "vst", params: { plugin: "user/audio-plugins/ZL Equalizer 2.vst3", state: vp.state2 && JSON.stringify(JSON.parse(vp.state2)) } }] }) && vp.version === "derived/plugin-ruach-vst-1/plugin-zl-equalizer-2.flac", JSON.stringify({ post: vp.post, version: vp.version }));
+check("  another plugin: the knobs of the first dropped; a bundle of many shows its plugins inside it (the first on until one is chosen), one chosen by name, its own knobs",
+  vp.stateAfter === "" && vp.inner === "comp_delay_mono*,para_equalizer_x8_stereo,gate_stereo" && vp.innerPlugin === "user/audio-plugins/lsp-plugins.lv2#http://lsp-plug.in/plugins/lv2/para_equalizer_x8_stereo" && vp.lspKnob === "Gain 0", JSON.stringify(vp));
+check("  a plugin that crashes while its knobs are read: said in the lab's words; the lab failing to list the plugins: said as a failure",
+  /crashed \(SIGSEGV\) in its own process/.test(vp.crash) && /^The plugins did not load: the lab fell over/.test(vp.listFail), JSON.stringify({ crash: vp.crash, listFail: vp.listFail, err: vp.err }));
+check("  in Russian: the step and its fields in Russian",
+  /^Плагин \(VST3, LV2\) \| /.test(vp.ru) && /Плагин/.test(vp.ru.split("|")[1] || "") && /Ручки/.test(vp.ru), JSON.stringify({ ru: vp.ru, err: vp.err }));
+
+// HERESY 3164 · 3165 (the DAW follow-ups of 02.12.2026, 3122's open questions that need no ear): an insert's chain renders each link as a branch, the
+// lane plays the last: the tree draws that one where the chain began, its links folded under it behind one button; a bus whose chain was rendered on its
+// bounce bounces again as its lanes sound now, into a new lane, its chain rendered there, the lane before muted with its versions kept
+section("A chain's links folded under its last in the Refiner's tree (3164); a bus bounced again (3165)");
+const tb = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-fu-tree", S4 = "derived/stems-four";
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const ins = (id, link, of, fin) => ({ id: id, label: id === "ins-1" ? "Dirty guitar" : "", lane: "other", from: S4 + "/other.flac", origin: S4 + "/other.flac", of: of, links: ["Voice tamer", "Digital Gateway", "Peak glue"].slice(0, of), link: link, final: fin });
+  const br = (id, src, label, i) => ({ id: id, kind: "plugin", plugin: "ruach", step: "x", builtin: true, label: label, source: src, created: "2026-12-02 10:0" + id.length % 10, files: [{ name: label, file: "x.flac", path: "derived/" + id + "/x.flac", seconds: 20 }], insert: i });
+  const LIST = [{ id: "stems-four", kind: "stems", mode: "four", source: "the take", created: "2026-12-02 09:00", files: [{ name: "other", file: "other.flac", path: S4 + "/other.flac", seconds: 20 }] },
+    br("l1", S4 + "/other.flac", "Voice tamer", ins("ins-1", 1, 3, false)), br("l2", "derived/l1/x.flac", "Digital Gateway", ins("ins-1", 2, 3, false)), br("l3", "derived/l2/x.flac", "Peak glue", ins("ins-1", 3, 3, true)),
+    br("after", "derived/l3/x.flac", "Later step", null), br("s1", S4 + "/other.flac", "Voice tamer", ins("ins-2", 1, 2, false))];
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/derived?name=" + T)) return json({ name: T, derived: LIST, running: [], marks: {}, landed: [], trash: [] });
+    if (u.startsWith("/lab/peaks") || u.startsWith("/library/peaks")) return json({ peaks: Array.from({ length: 400 }, () => 0.3), seconds: 20 });
+    return real(u, opt); };
+  const rows = () => [...document.querySelectorAll("#derivedTree > .dv-group")].map((g) => g.dataset.dvId + "@" + (g.dataset.depth || 0) + (g.classList.contains("dv-inlink") ? "~" : "") + (g.querySelector(".dv-inner") ? "+" : "")).join(" ");
+  try {
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    window.HeresyDerived.setTake({ name: T, label: "Take tree", seconds: 20 });
+    for (let i = 0; i < 40 && !document.querySelector("#derivedTree [data-dv-id='l3']"); i++) await wait(100);
+    o.folded = rows();
+    const btn = () => document.querySelector("#derivedTree .dv-inner");
+    o.btn = btn() ? btn().textContent + "|" + btn().getAttribute("aria-expanded") : "";
+    o.tip = btn() ? btn().getAttribute("data-tip") : "";
+    btn().click(); await wait(200);
+    o.open = rows(); o.btn2 = btn() ? btn().textContent + "|" + btn().getAttribute("aria-expanded") : "";
+    o.linkOf = [...document.querySelectorAll("#derivedTree .dv-inlink .dv-link-of")].map((e) => e.textContent).join(",");
+    o.del = document.querySelectorAll("#derivedTree .dv-inlink [data-dv-del]").length;
+    btn().click(); await wait(200);
+    o.again = rows();
+    await window.RuachI18n.set("ru"); await wait(300);
+    btn().click(); await wait(200);   // the tree painted again, in the page's language
+    o.ru = btn() ? btn().textContent : "";
+    btn().click(); await wait(200);
+    await window.RuachI18n.set("en"); await wait(300);
+  } catch (e) { o.error = String(e && e.stack || e); }
+  window.fetch = real;
+  window.HeresyDerived.setTake(null);
+  // the bus bounced again: its lanes as before its last bounce, the lane before muted, its chain on the new lane
+  const takeBus2 = "x-fu-bus", B1 = "derived/bounce-1/bounce.flac", B2 = "derived/bounce-2/bounce.flac", posts = [];
+  let lanes = 1;
+  const strip = (n) => ({ name: n, title: n, path: S4 + "/" + n + ".flac", versions: [{ id: "", label: "as split", path: S4 + "/" + n + ".flac" }] });
+  const bl = (k) => ({ name: "bounce_" + k, title: "Bounce " + k, path: k === 1 ? B1 : B2, added: true, versions: [{ id: "", label: "Bounce " + k, path: k === 1 ? B1 : B2 }] });
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/daw/set")) return json({ set: S4, mode: "four", source: "audio.wav", seconds: 40, rate: 48000, channels: 2, rest: "rest", strips: [strip("other"), strip("bass"), strip("vocals")].concat(lanes >= 1 ? [bl(1)] : [], lanes >= 2 ? [bl(2)] : []) });
+    if (u === "/lab/daw/bounce") { const b = JSON.parse(opt.body); posts.push(b); lanes = 2; return json({ status: "queued", kind: "bounce", id: "bounce-2", track: "bounce_2", dry: !!b.dry }); }
+    if (u.startsWith("/lab/derived?name=" + takeBus2)) return json({ name: takeBus2, running: [], derived: lanes >= 2 && posts.length ? [{ id: "bounce-2", kind: "bounce", files: [{ file: "bounce.flac", track: "bounce_2" }], gain_db: 0, report: {} }] : [] });
+    if (u === "/lab/daw/insert" && opt && opt.method === "POST") { posts.push(Object.assign({ insert: true }, JSON.parse(opt.body))); return json({ status: "running", steps: [] }, 202); }
+    if (u.startsWith("/lab/daw/insert?name=")) return json({ status: "running", steps: [] });
+    if (u === "/lab/plugins") return json({ plugins: [{ id: "ruach", name: "Ruach Studio", builtin: true, midi: [], page: false, steps: [{ id: "glue", label: "Peak glue", say: "", tip: "", gpu: false, input: "file", group: "finish", lane: false, realm: "", hardware: false, stem: "", prefer: [], after: "", params: [] }] }] });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, () => 0.3), seconds: 40 });
+    if (u.startsWith("/lab/daw/chunk") || u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(new ArrayBuffer(0), { status: 404 }));
+    if (u.startsWith("/lab/daw/mixes")) return json({ working: null, named: [] });
+    if (u.startsWith("/lab/orchestra/suggest")) return json({ offer: [] });
+    return real(u, opt); };
+  try {
+    try { localStorage.removeItem("yue2.mixer:" + takeBus2 + ":" + S4); } catch (e) {}
+    HeresyConsole.chains.reset();
+    document.querySelector('#postSteps [data-step-panel="dawPanel"]').click(); await wait(200);
+    HeresyMixer.setTake({ name: takeBus2, label: "Take bus", seconds: 40 });
+    window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: takeBus2, files: [{ kind: "stems", source: S4 + "/other.flac", label: "↳ Other" }] } }));
+    for (let i = 0; i < 40 && document.querySelectorAll("#mxLanes .mx-lane").length < 4; i++) await wait(100);
+    await wait(150);
+    const K = HeresyMixer.k, bid = K.subAdd(["other", "bass"]); await wait(150);
+    K.S.strips.other = Object.assign(K.S.strips.other || {}, { mute: true }); K.S.strips.bass = Object.assign(K.S.strips.bass || {}, { mute: true });   // as the first bounce left them
+    K.S.strips.vocals = Object.assign(K.S.strips.vocals || {}, { mute: false });
+    K.insSet("%" + bid, { name: "Bus glue", links: [{ plugin: "ruach", sid: "glue", params: {} }], lane: "bounce_1", held: ["bass"] });   // bass was muted by hand before it
+    K.S.strips.bounce_1 = Object.assign(K.S.strips.bounce_1 || {}, { solo: true });
+    HeresyConsole.select("%" + bid, "devices"); await wait(300);
+    const card = () => document.querySelector("#mxDock .dv-row .dv-insc"), again = () => card() && card().querySelector('[data-act="insbounce"]');
+    o.bBtn = again() ? again().textContent + "|" + !!again().getAttribute("data-tip") : "";
+    o.bGo = (card().querySelector('[data-act="insrender"]') || {}).textContent;
+    const undoN = K.S.undo.length;
+    again().click();
+    for (let i = 0; i < 80 && posts.filter((p) => p.insert).length === 0; i++) await wait(150);
+    const pb = posts.filter((p) => !p.insert)[0] || {}, mx = pb.mix || { strips: {} }, pi = posts.filter((p) => p.insert)[0] || {};
+    o.sent = [(pb.members || []).join(","), !!(mx.strips.other || {}).mute, !!(mx.strips.bass || {}).mute, !!(mx.strips.bounce_1 || {}).mute, !!(mx.strips.bounce_1 || {}).solo, !!(mx.strips.other || {}).solo].join(" ");
+    o.landed = [K.S.strips.bounce_1.mute, !!K.S.strips.bounce_1.solo, !!(K.S.strips.bounce_2 || {}).mute, !!(K.S.strips.bounce_2 || {}).solo, K.S.strips.other.mute, K.S.strips.bass.mute].join(" ");
+    o.chain = [(K.insOf("%" + bid) || {}).lane, JSON.stringify((K.insOf("%" + bid) || {}).held), ((K.insOf("bounce_2") || { links: [] }).links[0] || {}).sid, pi.lane].join(" ");
+    o.said = (document.getElementById("mxState") || {}).textContent || "";
+    o.chip = !!card().querySelector('[data-act="pick"][data-v="bounce_2"]');
+    for (let i = 0; i < 4 && K.S.strips.bounce_1.mute; i++) { HeresyMixer.undo(); await wait(100); }   // the chain's two settings, then the bounce's landing
+    o.undone = [!K.S.strips.bounce_1.mute, !!(K.S.strips.bounce_2 || {}).mute, K.S.undo.length < undoN + 4].join(" ");
+  } catch (e) { o.error2 = String(e && e.stack || e); }
+  window.fetch = real;
+  try { localStorage.removeItem("yue2.mixer:" + takeBus2 + ":" + S4); } catch (e) {}
+  HeresyMixer.setTake(null); HeresyConsole.chains.reset();
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+  return o; })()`);
+check("the Refiner's tree: a lane's chain of three links drawn as its last where the chain began, a button «Its chain's links (2) ▸» on it, the links hidden; what was made from the last under it; a chain stopped before its last drawn as it was",
+  !tb.error && tb.folded === "stems-four@0 l3@1+ after@2 s1@1" && tb.btn === "Its chain's links (2) ▸|false" && /The chain «Dirty guitar» rendered each of its links as a branch/.test(tb.tip), JSON.stringify(tb));
+check("  opened: its two links under it, «link 1 of 3», «link 2 of 3», each a branch of its own (Delete there); folded again; in Russian its words",
+  !tb.error && tb.open === "stems-four@0 l3@1+ l1@2~ l2@2~ after@2 s1@1" && tb.btn2 === "Its chain's links (2) ▾|true" && tb.linkOf === "link 1 of 3,link 2 of 3" && tb.del === 2 &&
+  tb.again === tb.folded && tb.ru === "Звенья цепочки (2) \u25be", JSON.stringify(tb));
+check("Bounce again on a bus rendered on its lane: its lanes sent as before the last bounce (the lanes it muted heard, one muted by hand still muted), the lane before muted and its solo given to the lanes",
+  !tb.error2 && tb.bBtn === "Bounce again|true" && tb.bGo === "Render on its lane" && tb.sent === "other,bass false true true false true", JSON.stringify(tb));
+check("  landed: the new lane plays (the solo with it), the lane before and the bus's lanes muted, Ctrl+Z gives the lane before back; the bus's chain on the new lane and rendered there, its chip; said",
+  !tb.error2 && tb.landed === "true false false true true true" && tb.chain === 'bounce_2 ["bass"] glue bounce_2' && tb.chip && tb.undone === "true true true" &&
+  /Bounced Bus 1 again into a new lane/.test(tb.said), JSON.stringify(tb));
+
 // HERESY 1169 · 1562 (Viktor 18.10.2026 among the ideas he approved: «пакетный Огранщик по пространству»)
 section("The chain on many takes: «On the workspace…» asks, then sends the chain as it is set with the takes' names; the batch's line under the row, its Stop; the Librarian's checked takes too");
 const bt62 = await ev(`(async () => {
@@ -16372,7 +18536,7 @@ const bs63 = await ev(`(async () => {
   document.querySelector('.topbar [data-tab="' + tabWas + '"]').click(); await wait(300);
   return o; })()`);
 check("«+ Bus» makes «Bus 1» of the strip picked and opens its devices (members, EQ, compressor, output); a chip adds a member, its name is set there; in the value as the render reads it",
-  !bs63.missing.length && /^devices:%bus-:\["lead_vocal"\]:Bus 1$/.test(bs63.made) && bs63.cards === "dv-input,dv-eqc,dv-compc,dv-outc" && bs63.value === '[["Band bus",["lead_vocal","drums"]]]', JSON.stringify(bs63));
+  !bs63.missing.length && /^devices:%bus-:\["lead_vocal"\]:Bus 1$/.test(bs63.made) && bs63.cards === "dv-input,dv-insc,dv-eqc,dv-compc,dv-outc" && bs63.value === '[["Band bus",["lead_vocal","drums"]]]', JSON.stringify(bs63));
 check("  its fader at −6 dB moves the sum (the −12 dBFS tone at −18 on the bus, the lane before it still −12); muted, the master hears nothing of it; its strip on the console; undone; removed",
   bs63.graph && bs63.heard.lane > -12.8 && bs63.heard.lane < -11.2 && bs63.heard.bus > -18.8 && bs63.heard.bus < -17.2 && bs63.heard.master > -19 && bs63.heard.master < -17 &&
   (bs63.muted.master == null || bs63.muted.master <= -55) && bs63.strip && bs63.undone === '["lead_vocal"]' && bs63.gone,
@@ -16435,20 +18599,25 @@ const ed64 = await ev(`(async () => {
   key("Delete"); await wait(40);
   o.silenced = (V().muted || []).length === 2 && (V().edits || []).map((x) => Math.round(x.to)).join(",") === "20,30";
   // heard: a move's source silent; a laid stretch heard over a cut
+  // HERESY 3022 (the review: under load 44–64 «the cut alone» read −50, the hold of the laid stretch before it not yet fallen): each level read when the
+  // meter has come to what it should hear, up to six seconds past the 1.6 s it had; a stretch truly heard never falls, a silent one never rises
+  const lvl3022 = () => { const l = HeresyMixer.k.S.lv.lead_vocal; return l ? Math.round(Math.max(l.hold[0], l.hold[1])) : null; };
+  const heard3022 = async (ok) => { await wait(1600); for (let i = 0; i < 60 && !ok(lvl3022()); i++) await wait(100); return lvl3022(); };
   HeresyMixer.k.S.strips.lead_vocal = { edits: [{ op: "move", a: 1, b: 6, to: 30 }] };
-  HeresyMixer.play(2); await wait(1600);
-  let lv = HeresyMixer.k.S.lv.lead_vocal; o.src = lv ? Math.round(Math.max(lv.hold[0], lv.hold[1])) : null;
+  HeresyMixer.play(2);
+  o.src = await heard3022((v) => v != null && v < -50);
   HeresyMixer.stop(); await wait(150);
   HeresyMixer.k.S.strips.lead_vocal = { muted: [[10, 20]], edits: [{ op: "copy", a: 1, b: 4, to: 12 }] };
-  HeresyMixer.play(12.4); await wait(1600);
-  lv = HeresyMixer.k.S.lv.lead_vocal; o.over = lv ? Math.round(Math.max(lv.hold[0], lv.hold[1])) : null;
+  HeresyMixer.play(12.4);
+  o.over = await heard3022((v) => v != null && v > -14);
   HeresyMixer.stop(); await wait(150);
   HeresyMixer.k.S.strips.lead_vocal = { muted: [[10, 20]] };
-  HeresyMixer.play(12.4); await wait(1600);
-  lv = HeresyMixer.k.S.lv.lead_vocal; o.cutOnly = lv ? Math.round(Math.max(lv.hold[0], lv.hold[1])) : null;
+  HeresyMixer.play(12.4);
+  o.cutOnly = await heard3022((v) => v != null && v < -50);
   HeresyMixer.stop(); await wait(150);
   HeresyMixer.k.S.strips.lead_vocal = { edits: [{ op: "copy", a: 1, b: 4, to: 12 }] };
-  document.getElementById("mxMix").click(); await wait(200);
+  document.getElementById("mxMix").click();
+  for (let i = 0; i < 80 && !asked[0]; i++) await wait(50);
   o.sent = asked[0] && JSON.stringify(asked[0].mix.strips.lead_vocal);
   window.fetch = real;
   try { localStorage.removeItem("yue2.mixer:" + T + ":derived/stems-four"); } catch (e) {}
@@ -18293,22 +20462,23 @@ const f23 = await ev(`JSON.stringify({ v3: window.ruachPlanArSafe("IRAEv3-BF16")
 check("the plan's fuse by the backbone: IRAEv3 0.8, IRAE and the stock weights 1.0", f23 === '{"v3":0.8,"irae":1,"base":1}', f23);
 
 // 1623 · (Viktor: «Нужен сторож на сиды. Предупреждение и действие при изменении параметров адаптеров. Держать на том же сиде, или с рандом»)
-section("The seed's guard: a fixed music seed asks when its adapters moved since it ran, or when it broke a plan with these same ones; A new seed empties a Fixed one");
+section("The seed's guard: a fixed score seed asks when its adapters moved since it ran, or when it broke a plan with these same ones; A new seed empties a Fixed one");
+// HERESY 3169: the score's seed, the one its plan is drawn on (the music's before the score had its own)
 const s23 = await ev(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms));
   const B = YueLoras.catalog().filter((e) => !e.error && (e.halves || []).indexOf("ar") >= 0).map((e) => e.id)[0];
-  const keep = YueLoras.value(), f = document.getElementById("lmSeed"), was = f.value, a = document.getElementById("abc"), abcWas = a.value, runsWas = localStorage.getItem("yue2.seedRuns");
+  const keep = YueLoras.value(), f = document.getElementById("abcSeed"), was = f.value, a = document.getElementById("abc"), abcWas = a.value, runsWas = localStorage.getItem("yue2.seedRuns");
   localStorage.removeItem("yue2.seedRuns");
   document.querySelector('input[name="cot"][value="full"]').click(); a.value = ""; a.dispatchEvent(new Event("input", { bubbles: true }));
   YueLoras.set([{ id: B, ar: 0.4, nar: 0.6 }]); await w(120);
   f.value = "4242424242"; f.dispatchEvent(new Event("input", { bubbles: true }));
   const o = { none: window.ruachSeeds.question() };
-  window.ruachSeeds.ran({ lm_seed: "4242424242", loras: YueLoras.value() });
+  window.ruachSeeds.ran({ abc_seed: "4242424242", loras: YueLoras.value() });
   o.same = window.ruachSeeds.question();
   YueLoras.set([{ id: B, ar: 0.3, nar: 0.6 }]); await w(120);
   o.moved = window.ruachSeeds.question();
   window.ruachSeeds.broke("4242424242", YueLoras.value(), "no key line");
   o.broke = window.ruachSeeds.question();
-  window.ruachSeeds.anew("lmSeed"); o.after = f.value;
+  window.ruachSeeds.anew("abcSeed"); o.after = f.value;
   f.value = was; f.dispatchEvent(new Event("input", { bubbles: true }));
   if (runsWas === null) localStorage.removeItem("yue2.seedRuns"); else localStorage.setItem("yue2.seedRuns", runsWas);
   a.value = abcWas; a.dispatchEvent(new Event("input", { bubbles: true }));
@@ -18316,7 +20486,7 @@ const s23 = await ev(`(async () => { const w = (ms) => new Promise((r) => setTim
   return JSON.stringify(o); })()`);
 const S23 = JSON.parse(s23);
 check("no record: no question; the same adapters: none; music 0.4 → 0.3: «It last ran with … Now …»; broke a plan with these: said, with its time and why, «breaks again»; A new seed: the field empty (Random)",
-  S23.none === "" && S23.same === "" && /The music seed 4242424242 is fixed\./.test(S23.moved) && /It last ran with: .*music 0\.4.*Now: .*music 0\.3/.test(S23.moved) && /another song/.test(S23.moved) &&
+  S23.none === "" && S23.same === "" && /The score seed 4242424242 is fixed\./.test(S23.moved) && /It last ran with: .*music 0\.4.*Now: .*music 0\.3/.test(S23.moved) && /another song/.test(S23.moved) &&
   /It broke the planned score at \d\d:\d\d \(no key line\) with: .*music 0\.3/.test(S23.broke) && /breaks again/.test(S23.broke) && /A new seed: a new one from this run on/.test(S23.broke) && S23.after === "", s23);
 
 // 1623 · (Viktor: «Также "A New Score" = "New seeds"»): no run goes out of this check: the form holds a score but no style and no lyrics, so the
@@ -18328,26 +20498,27 @@ await ev(`(() => { localStorage.removeItem("yue2.askScore"); localStorage.setIte
   document.getElementById("instrumental").checked = false;
   document.querySelector('input[name="cot"][value="full"]').click();
   s("style", ""); s("lyrics", "");
-  s("abc", "X:1\\nL:1/8\\nM:4/4\\nK:C\\nQ:1/4=90\\nV:Vocal\\nCDEF GABc|"); s("lmSeed", "111222333"); s("soundSeed", "444555666"); return true; })()`);
+  s("abc", "X:1\\nL:1/8\\nM:4/4\\nK:C\\nQ:1/4=90\\nV:Vocal\\nCDEF GABc|"); s("lmSeed", "111222333"); s("soundSeed", "444555666"); s("abcSeed", "777888999"); return true; })()`);
 await mockClear();
 await click("#generateBtn");
 await waitFor(`!!document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-alt")`, 3000, 50);
 const ask23 = await ev(`document.querySelector(".hd-back.is-on:not(.is-leaving)").textContent.replace(/\\s+/g, " ")`);
 await click(".hd-back:not(.is-leaving) .hd-alt");
 await sleep(500);
-const seeds23 = await ev(`JSON.stringify({ lm: document.getElementById("lmSeed").value, sound: document.getElementById("soundSeed").value, abc: document.getElementById("abc").value })`);
+const seeds23 = await ev(`JSON.stringify({ lm: document.getElementById("lmSeed").value, sound: document.getElementById("soundSeed").value, abc: document.getElementById("abc").value, score: document.getElementById("abcSeed").value })`);
 const sent23 = await ev(`fetch("/mock/requests").then(r => r.json()).then(a => a.filter(x => x.path === "/synth").length)`);
 const open23 = await ev(`!!document.querySelector(".hd-back.is-on:not(.is-leaving)")`);
 await ev(`(() => { const s = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
   s("style", window.__was23.style); s("lyrics", window.__was23.lyrics); YueLoras.set(window.__was23.loras || []); localStorage.setItem("yue2.askScore", "off"); localStorage.removeItem("yue2.askSeed"); return true; })()`);
-check("A new score = new seeds: the question says so; the score and both seeds that stood are gone from the form (the seeds Random); nothing sent, nothing left open",
-  /with new seeds/.test(ask23) && seeds23 === '{"lm":"","sound":"","abc":""}' && sent23 === 0 && !open23, JSON.stringify({ ask: ask23.slice(0, 160), seeds23, sent23, open23 }));
+check("A new score = new seeds: the question says so; the score and the three seeds that stood are gone from the form (the seeds Random); nothing sent, nothing left open",
+  /with new seeds/.test(ask23) && seeds23 === '{"lm":"","sound":"","abc":"","score":""}' && sent23 === 0 && !open23, JSON.stringify({ ask: ask23.slice(0, 160), seeds23, sent23, open23 }));
 
 // 1623 · (his three Babel windows of 20.10: «No adapter weighed on the music half» with three adapters on)
-section("The Babel window: the adapters that weighed, the backbone, the seed and the fuse; a fixed seed said to break again; A new music seed");
-const b23 = await ev(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)), f = document.getElementById("lmSeed"), was = f.value;
+section("The Babel window: the adapters that weighed, the backbone, the seed and the fuse; a fixed seed said to break again; A new score seed");
+// HERESY 3169: the score's seed, the plan's
+const b23 = await ev(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)), f = document.getElementById("abcSeed"), was = f.value;
   f.value = "987654321"; f.dispatchEvent(new Event("input", { bubbles: true }));
-  window.HeresyScoreGuard.show({ id: "b23", request: { lm_seed: "987654321", model: "IRAEv3-BF16", loras: [{ id: "sv-billie-yue2-lora/sv_billie.safetensors", ar: 0.4, nar: 0.6 },
+  window.HeresyScoreGuard.show({ id: "b23", request: { abc_seed: "987654321", model: "IRAEv3-BF16", loras: [{ id: "sv-billie-yue2-lora/sv_billie.safetensors", ar: 0.4, nar: 0.6 },
     { id: "yue2-industrial-rock-lora/adapter-ar-179/lora.safetensors", ar: 0.4, nar: 0 }] }, resolved: {} }, "no key line", "");
   await w(250);
   const box = document.querySelector(".hd-back.is-on .sg-box"), o = { text: box.textContent.replace(/\\s+/g, " "), rows: box.querySelectorAll(".sg-table tr").length, seedBtn: !!box.querySelector('[data-sg="seed"]') };
@@ -18356,8 +20527,8 @@ const b23 = await ev(`(async () => { const w = (ms) => new Promise((r) => setTim
   f.value = was; f.dispatchEvent(new Event("input", { bubbles: true }));
   return JSON.stringify(o); })()`);
 const B23 = JSON.parse(b23);
-check("two adapters in its table, no «No adapter weighed»; «On IRAEv3-BF16, music seed 987654321, fixed; the plan's fuse here: 0.8 together», breaks again; A new music seed empties the field and closes it",
-  B23.rows === 3 && !/No adapter weighed/.test(B23.text) && /On IRAEv3-BF16, music seed 987654321, fixed; the plan's fuse here: 0\.8 together\./.test(B23.text) && /breaks again/.test(B23.text) &&
+check("two adapters in its table, no «No adapter weighed»; «On IRAEv3-BF16, score seed 987654321, fixed; the plan's fuse here: 0.8 together», breaks again; A new score seed empties the field and closes it",
+  B23.rows === 3 && !/No adapter weighed/.test(B23.text) && /On IRAEv3-BF16, score seed 987654321, fixed; the plan's fuse here: 0\.8 together\./.test(B23.text) && /breaks again/.test(B23.text) &&
   B23.seedBtn && B23.after === "" && B23.closed, b23);
 
 // HERESY 1169 · 1624 (Viktor 20.10.2026: «Для лирики ... в обеих режимах поёт Фааааа.... можешь переписать семплы.... аааааа .... ооооо ....»; «На затяжные приделай педаль, комнаты (зал, комната, открытое/закрытое деко)»; «Колонка Takes узковата в сложенном виде. Звезда вылетает за границу экрана»)
@@ -18430,12 +20601,13 @@ const k24 = await ev(`(async () => {
   lib.classList.add("is-folded", "is-peek"); ws.classList.add("lib-folded"); await wait(250);
   const lr = lib.getBoundingClientRect(), rates = [...lib.querySelectorAll(".take .take-rate")].filter((e) => e.offsetParent);
   const over = rates.reduce((m, e) => Math.max(m, e.getBoundingClientRect().right - lr.right), -999);
-  const o = { vw: innerWidth, peekW: Math.round(lr.width), rates: rates.length, over: Math.round(over * 10) / 10 };
+  const o = { vw: innerWidth, peekW: Math.round(lr.width), rates: rates.length, over: Math.round(over * 10) / 10, cv: Math.round(document.getElementById("canvas").getBoundingClientRect().width) };
   lib.classList.remove("is-folded", "is-peek"); ws.classList.remove("lib-folded"); card.remove(); await wait(100);
   return JSON.stringify(o); })()`);
 await send("Emulation.setDeviceMetricsOverride", { width: was24[0], height: was24[1], deviceScaleFactor: 1, mobile: false }); await sleep(200);
 const K24 = JSON.parse(k24);
-check("the folded takes, peeked at 1920 px: 440 px wide, every row's votes inside it", K24.peekW === 440 && K24.rates > 0 && K24.over <= 0.5, k24);
+// HERESY 3127: in the Musician's room the folded list is a strip under the canvas, and peeks as wide as the canvas
+check("the folded takes, peeked at 1920 px: 440 px wide (in the Musician's room the canvas's width, 3127), every row's votes inside it", (K24.peekW === 440 || (K24.cv > 0 && Math.abs(K24.peekW - K24.cv) <= 1)) && K24.rates > 0 && K24.over <= 0.5, k24);
 
 // HERESY 1169 · 1625 (Viktor 20.10.2026: «После генерации Score не отображаются токены для быстрого чекапа. Прикрути, плиз, чтобы не исцезали на первом шаге»; «А что это за пустышка?»; «Графы видеокарт в серверном лог фрейме начинают рисоваться по факту разворота фрейма… рисовать их постоянно… И шаг увеличь с секунды до 2-х»)
 section("A song sung on its own plan keeps the plan's count on step 1; the empty card under Chords gone; the cards' graphs gathered folded too, every two seconds");
@@ -18486,8 +20658,8 @@ const in7 = await ev(`(async () => {
   $("instrumental").checked = true; $("instrumental").dispatchEvent(new Event("change", { bubbles: true }));
   await wait(600);   // the draft kept (0.4 s)
   try { o.draft = JSON.parse(localStorage.getItem("yue2.draft") || "{}").instrumental; } catch (e) { o.draft = "unread"; }
-  $("versions").value = "4"; $("versions").dispatchEvent(new Event("input", { bubbles: true }));
-  $("variations").value = "2"; $("variations").dispatchEvent(new Event("input", { bubbles: true }));
+  $("versions").value = "2"; $("versions").dispatchEvent(new Event("input", { bubbles: true }));   // HERESY 3124: 2 × 4 at most
+  $("variations").value = "4"; $("variations").dispatchEvent(new Event("input", { bubbles: true }));
   o.before = $("takesTotal").textContent;
   // HERESY 2153: a vocal take that says so in its request («instrumental: false», as every take the page makes now); a take that does not say leaves
   // the box as it is (the 2153 section after the official recipe)
@@ -18502,8 +20674,8 @@ const in7 = await ev(`(async () => {
   $("retakeTake").click();
   await until(() => !$("codesNote").classList.contains("is-hidden"), 4000);
   o.inst = $("instrumental").checked;
-  $("versions").value = "4"; $("versions").dispatchEvent(new Event("input", { bubbles: true }));   // the Retake loads the take's own counts: 4 × 2 again
-  $("variations").value = "2"; $("variations").dispatchEvent(new Event("input", { bubbles: true }));
+  $("versions").value = "2"; $("versions").dispatchEvent(new Event("input", { bubbles: true }));   // the Retake loads the take's own counts: 2 × 4 again
+  $("variations").value = "4"; $("variations").dispatchEvent(new Event("input", { bubbles: true }));
   o.withCodes = $("takesTotal").textContent;
   const probes = $("versions").closest(".count-slider");
   o.dim = probes.classList.contains("is-off"); o.tip = probes.dataset.tip || "";
@@ -18518,8 +20690,8 @@ const in7 = await ev(`(async () => {
   return o; })()`);
 check("ticked, the draft keeps it; a vocal take's Retake (its request says «instrumental: false») unticks it",
   !in7.err && in7.draft === true && in7.inst === false, JSON.stringify(in7));
-check("  Probes 4 × Variations 2: «8 takes»; with the take's codes loaded «2 takes» and Probes dimmed with its reason; codes dropped, «8 takes» again",
-  in7.before === "8 takes" && in7.withCodes === "2 takes" && in7.dim && /Loaded codes render one song/.test(in7.tip) && in7.after === "8 takes" && !in7.dimAfter, JSON.stringify(in7));
+check("  Probes 2 × Variations 4: «8 takes»; with the take's codes loaded «4 takes» and Probes dimmed with its reason; codes dropped, «8 takes» again",
+  in7.before === "8 takes" && in7.withCodes === "4 takes" && in7.dim && /Loaded codes render one song/.test(in7.tip) && in7.after === "8 takes" && !in7.dimAfter, JSON.stringify(in7));
 check("  the form given back whole after the Retake: its title, words, score, seeds and mode as they were", in7.formBack === true, JSON.stringify({ formBack: in7.formBack }));
 
 // HERESY 1169 · 1628 (Viktor 20.10.2026: «В паспорте кнопка PLAY, ... зарезервировать это место, чтобы не прыгали иконки по полосе. По нажатию на ИГРАТЬ переводим в ПАУЗА, и не убираем… Второй строкой идёт тайтл с краткой инфой. Туда узкой колонкой кнопку Play/Pause»)
@@ -18704,6 +20876,50 @@ check("  the dock keeps the Trainer's rows too, and the Musician's at 400 while 
   RG11.ours === 3 && (RG11.follow ? RG11.creatorRows === 400 : RG11.creatorRows <= 2000), rg11);
 check("  the Trainer's view is not «nothing from this room», and its Copy takes its own three lines, none of the Musician's",
   RG11.none === "" && RG11.copied === 3 && RG11.copiedOther === 0, rg11);
+
+// HERESY 3098 (AUDIT 06.11 item 15, after 2211): a Copy copies the rows its box shows, each line whole (a row cut for the eye at 320 characters)
+section("The log's Copy copies what it shows (3098): the dock's Server view its rows, a room's view its own, Engine's log its rows, a long line whole");
+const lc98 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {};
+  const ring = window.ruachLogRing, rooms = ["server", "creator", "trainer"], saved = {}, db = $("logDockBody"), eb = $("logBody");
+  rooms.forEach((v) => { saved[v] = ring(v).slice(); });
+  const was = localStorage.getItem("yue2.logView.create"), clip = navigator.clipboard.writeText, copied = [];
+  navigator.clipboard.writeText = (t) => { copied.push(String(t)); return Promise.resolve(); };
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(150);
+  const long = "[NAR] long-lc98 " + "y".repeat(600);
+  const fd = $("logDockFollow").checked, fe = $("logFollow").checked;
+  $("logDockFollow").checked = false; $("logFollow").checked = false;   // reading back: the boxes keep five times the stream's 400
+  window.ruachLogAdd(long);
+  window.ruachLogAdd("[Lab] 12:00:01 LoRA training · voice-lc98-r32 · step 1");
+  await wait(100);                                          // a burst keeps each room's last 400 (2211): the lines come in three, as a stream's would
+  for (let k = 0; k < 3; k++) { for (let i = 0; i < 150; i++) window.ruachLogAdd("[NAR] lc98 Step " + (i % 64) + "/64"); await wait(150); }
+  o.ring = ring("server").length;
+  o.cut = [...db.querySelectorAll(".log-line")].some((r) => /long-lc98/.test(r.textContent) && r.textContent.length < 600);
+  document.querySelector('#logDockViews .log-view[data-view="server"]').click(); await wait(80);
+  const dockRows = db.querySelectorAll(":scope > .log-line").length;
+  $("logDockCopy").click(); await wait(80);
+  const a = (copied[0] || "").split("\\n");
+  o.server = { rows: dockRows, copied: a.length, long: a.includes(long), trainer: a.some((l) => /voice-lc98-r32/.test(l)) };
+  document.querySelector('#logDockViews .log-view[data-view="trainer"]').click(); await wait(80);
+  const trRows = db.querySelectorAll(':scope > .log-line[data-src="trainer"]').length;
+  $("logDockCopy").click(); await wait(80);
+  const b = (copied[1] || "").split("\\n");
+  o.trainer = { rows: trRows, copied: b.length, ours: b.some((l) => /voice-lc98-r32/.test(l)), long: b.includes(long) };
+  const engRows = eb.querySelectorAll(":scope > .log-line").length;
+  $("logCopy").click(); await wait(80);
+  const c = (copied[2] || "").split("\\n");
+  o.engine = { rows: engRows, copied: c.length, long: c.includes(long) };
+  $("logDockFollow").checked = fd; $("logFollow").checked = fe;
+  rooms.forEach((v) => { const r = ring(v); r.splice(0, r.length, ...saved[v]); });
+  [db, eb].forEach((box) => [...box.querySelectorAll(".log-line")].forEach((r) => { if (/long-lc98|voice-lc98-r32|lc98 Step/.test(r.textContent)) r.remove(); }));
+  navigator.clipboard.writeText = clip;
+  if (was === null) localStorage.removeItem("yue2.logView.create"); else localStorage.setItem("yue2.logView.create", was);
+  window.ruachLogView();
+  return JSON.stringify(o); })()`);
+const LC98 = JSON.parse(lc98);
+check("reading back (Follow off), the dock's Server view copies its own rows, more than the stream's 400, the long line whole (its row cut for the eye), every room's among them",
+  LC98.cut && LC98.ring === 400 && LC98.server.rows > 450 && LC98.server.copied === LC98.server.rows && LC98.server.long && LC98.server.trainer, lc98);
+check("  a room's view copies the rows it shows and only them; Engine's Copy copies Engine's rows, the long line whole",
+  LC98.trainer.copied === LC98.trainer.rows && LC98.trainer.ours && !LC98.trainer.long && LC98.engine.rows > 450 && LC98.engine.copied === LC98.engine.rows && LC98.engine.long, lc98);
 
 // HERESY 1169 · 1631 (Viktor 20.10.2026: «Хорошо, заменяй TP на DDP. Отлично, тогда сможем и нечётные количества по картам гнать»; «автоматизация без костлявых пальцев пользователей»)
 section("The Trainer's Cards: 1, 2 or 3 at the end of its knobs, its tip saying nothing else needs setting; the run sent with them, the question saying them, kept in this browser");
@@ -19129,13 +21345,13 @@ check("an Intel card below the CUDA ones, framed as the Studio's, its live box t
 // HERESY 1683 (Viktor 21.10.2026: «B, но дай растворение на 40-60%, чтобы не было резкости на этих вертикальных полосках»)
 section("The chapter mark B: a dissolved tick before each chapter heading (40 % at its ends, 60 % in the middle); a field's caption has none");
 const ch83 = await ev(`(() => { const o = {};
-  const chap = [...document.querySelectorAll(".label")].find((l) => l.textContent.trim() === "Profile" && !l.closest(".field"));
+  const chap = [...document.querySelectorAll(".label")].find((l) => l.textContent.trim() === "Preset" && !l.closest(".field"));   // 3124: the profile row's heading is the preset's
   const field = document.querySelector(".field .label");
   if (chap) { const b = getComputedStyle(chap, "::before"); o.chap = { content: b.content, width: b.width, bg: b.backgroundImage, pad: getComputedStyle(chap).paddingLeft }; }
   if (field) { o.field = getComputedStyle(field, "::before").content; }
   return JSON.stringify(o); })()`);
 const CH83 = JSON.parse(ch83);
-check("Profile's heading carries the tick: 2 px, a gradient of the accent at 40 % → 60 % → 40 %, the words 9 px in; a field's caption has no tick",
+check("Preset's heading carries the tick: 2 px, a gradient of the accent at 40 % → 60 % → 40 %, the words 9 px in; a field's caption has no tick",
   CH83.chap && CH83.chap.content === '""' && CH83.chap.width === "2px" && /linear-gradient/.test(CH83.chap.bg) && (CH83.chap.bg.match(/color/g) || []).length >= 3 &&
   CH83.chap.pad === "9px" && CH83.field === "none", ch83);
 
@@ -19464,14 +21680,14 @@ check("a read that failed is not kept: the first open (503) shows nothing, the s
 
 // HERESY 1689 (Viktor 21.10.2026: «Касательно IRAE-IR мёрджей и наших будущих проследи, чтобы они правильно и в своей последовательности прописывались
 // в барном дроплауне выбора модели и её форматности»)
-section("The backbones in their lineage and formats: m-a-p's own, IRA, IRAE, IRAEv2, IRAEv3, IRAE-IR, our RS-… fine-tunes, any other; a merge's name whole in its label");
+section("The backbones in their lineage and formats, by sections (3131): the First Wave, then Misc (IRA, IRAE, IRAEv2, IRAEv3, IRAE-IR, any other), m-a-p's own at the end; a merge's name whole in its label");
 const mo89 = await ev(`(() => {
   const list = ["IRAEv3-Q6_K", "BF16", "IRAE-IR-BF16", "IRAEv2-BF16", "IRA-Q8_0", "RS-FW-Q6_K_L", "IRAE-Q8_0", "Q6_K", "IRAE-BF16", "IRA-BF16", "Q8_0",
     "IRAEv3-BF16", "Q5_K_M", "IRAE-IR-Q8_0", "Other-BF16", "RS-FW-BF16", "RS-FW-Q5_K_L"];
   return JSON.stringify({ order: window.ruachModelOrder(list), labels: ["BF16", "IRAE-IR-BF16", "IRAEv2-Q8_0", "RS-FW-Q6_K_L"].map(window.ruachModelLabel) }); })()`);
 const MO89 = JSON.parse(mo89);
-check("the order: m-a-p's own first, then IRA, IRAE, IRAEv2, IRAEv3, IRAE-IR, then RS-… and any other; within each BF16, Q8_0, Q6_K_L, Q6_K, Q5_K_L, Q5_K_M",
-  MO89.order.join() === "BF16,Q8_0,Q6_K,Q5_K_M,IRA-BF16,IRA-Q8_0,IRAE-BF16,IRAE-Q8_0,IRAEv2-BF16,IRAEv3-BF16,IRAEv3-Q6_K,IRAE-IR-BF16,IRAE-IR-Q8_0,RS-FW-BF16,RS-FW-Q6_K_L,RS-FW-Q5_K_L,Other-BF16", mo89);
+check("the order (3131): the First Wave (RS-FW-…), then Misc: IRA, IRAE, IRAEv2, IRAEv3, IRAE-IR, then any other; m-a-p's own at the end; within each BF16, Q8_0, Q6_K_L, Q6_K, Q5_K_L, Q5_K_M",
+  MO89.order.join() === "RS-FW-BF16,RS-FW-Q6_K_L,RS-FW-Q5_K_L,IRA-BF16,IRA-Q8_0,IRAE-BF16,IRAE-Q8_0,IRAEv2-BF16,IRAEv3-BF16,IRAEv3-Q6_K,IRAE-IR-BF16,IRAE-IR-Q8_0,Other-BF16,BF16,Q8_0,Q6_K,Q5_K_M", mo89);
 check("  the labels keep a merge's own name whole: YuE2 BF16, YuE2 IRAE-IR BF16, YuE2 IRAEv2 Q8_0, YuE2 RS-FW Q6_K_L",
   MO89.labels.join("|") === "YuE2 BF16|YuE2 IRAE-IR BF16|YuE2 IRAEv2 Q8_0|YuE2 RS-FW Q6_K_L", mo89);
 
@@ -19972,7 +22188,10 @@ const sc1716 = await ev(`(async () => {
     const ok = [...document.querySelectorAll(".sc-ok")].map((e) => e.textContent).filter((t) => /Native YuE2 score/.test(t));
     o.line = ok[0] || "";
   } finally { abc.value = was; abc.dispatchEvent(new Event("input", { bubbles: true })); await wait(200); }
-  o.glide = getComputedStyle(document.querySelector(".topbar .tabs .tab-glide")).bottom;
+  {   // HERESY 3210: where the line stands under the room's name, measured (its CSS bottom is 0 under the rooms' row's 3 px padding since 3210, −1 px under 2 px before: the same place)
+    const nav = document.querySelector(".topbar .tabs"), line = nav.querySelector(".tab-glide"), act = nav.querySelector("button[data-tab].is-active");
+    o.glide = line && act ? Math.round(line.getBoundingClientRect().bottom - act.getBoundingClientRect().bottom) + " px under" : "";
+  }
   const off = document.querySelector(".topbar .tabs button[data-tab]:not(.is-active)");
   o.grey = off ? getComputedStyle(off, "::before").bottom : "";
   const names = [...document.querySelectorAll("#libList .take[data-name]")].slice(0, 2).map((c) => c.dataset.name);
@@ -19993,7 +22212,7 @@ const sc1716 = await ev(`(async () => {
   return JSON.stringify(o); })()`);
 const SC16 = JSON.parse(sc1716);
 check("the score check says its length as one: «… 4 bars · ≈ 0:10 long · 1 sections»", / bars · ≈ \d+:\d\d long · /.test(SC16.line), sc1716);
-check("  the rooms' rolling line at −1 px (2 px higher), the grey lines at −2 px with it", SC16.glide === "-1px" && SC16.grey === "-2px", sc1716);
+check("  the rooms' rolling line 3 px under the room's name (1716's −1 px under the row's 2 px; 3210 keeps the place), the grey lines at −2 px with it", SC16.glide === "3 px under" && SC16.grey === "-2px", sc1716);
 check("  the compare window: the dot a column of its own (10 px before the number), a graph while the takes come in (2044, a bar before), full with all of them in memory",
   SC16.cols === "10px" && SC16.dot === '""' && SC16.bar && /all 2 in memory/.test(SC16.cache) && SC16.barGone && SC16.closed, sc1716);
 
@@ -20879,19 +23098,20 @@ check("over INTRO (no words) the four are there, greyed, and the pointer on one 
   WV1734A.d && WV1734A.intro === "off,off,off,off" && /instrumental part/.test(wv1734tip) && WV1734B.chorus === "on,on,on,on" && WV1734B.gap === "on,off,on,on" && /not heard clearly/.test(WV1734B.clickSays) && WV1734B.stays && WV1734B.score === "off,off,off,off", wv1734a + " " + wv1734tip + " " + wv1734b);
 
 // HERESY 1735 (Viktor 22.10.2026: «Над СИДЫ в блоке Семплинга лишняя полоса и лишнее место. Убери её»)
+// HERESY 3124: the Seeds block went into the stages (the music seed the Score's, the sound seed the Sound's); the preset stands first, the stages framed apart
 section("Sampling and Denoising: no rule and no empty room over Seeds, its first block; the rule between the blocks below stays");
 const sd1735 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
   const t = document.querySelector('.topbar [data-tab="create"]'); if (t) t.click(); await wait(200);
   const dr = document.getElementById("advDrawer"), was = dr.open; dr.open = true; await wait(200);
-  const body = dr.querySelector(".drawer-body"), seed = dr.querySelector(".drawer-body > .seed-sub"), next = [...dr.querySelectorAll(".drawer-body > .out-sub")].filter((x) => x !== seed)[0];
+  const body = dr.querySelector(".drawer-body"), seed = dr.querySelector(".drawer-body > .smp-preset"), next = dr.querySelector(".drawer-body > .smp-stage");
   const cs = getComputedStyle(seed);
   o.first = body.firstElementChild === seed; o.rule = cs.borderTopWidth; o.gap = Math.round(seed.getBoundingClientRect().top - body.getBoundingClientRect().top);
   o.pad = parseFloat(getComputedStyle(body).paddingTop); o.below = next ? getComputedStyle(next).borderTopWidth : "none";
   dr.open = was;
   return JSON.stringify(o); })()`);
 const SD1735 = JSON.parse(sd1735);
-check("Seeds stands first in the drawer with no rule over it and no more room than the drawer's own padding; the next block keeps its rule",
+check("the preset stands first in the drawer (3124) with no rule over it and no more room than the drawer's own padding; the stage under it framed",
   SD1735.first && SD1735.rule === "0px" && SD1735.gap <= SD1735.pad + 1 && SD1735.below === "1px", sd1735);
 
 // HERESY 1736 (Viktor 22.10.2026: «0.6 и 0.7 не показывает лучшими зелёным»; «Мы изначально не предусмотрели дробные… чтобы писались метки чекпоинтов правильно, с их десятичными»)
@@ -20980,10 +23200,14 @@ const xf1737 = await ev(`(async () => {
   o.marked = Object.keys(marksWas).map((n) => names.indexOf(n) + "@" + (Math.round(marksWas[n].at * 100) / 100)).join(",");
   try {
     await HC.reload(); await wait(100);
-    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(300);
-    document.querySelector('#collSide [data-place="__playlist"]').click(); await wait(300);
+    // HERESY 3022 (the review: under load 44–64 the run stopped here on a null .click()): each element waited for, its own, before it is clicked
+    const side = () => document.querySelector('#collSide [data-place="__playlist"]'), play0 = () => document.querySelector('#collGrid .pl-card[data-pl="' + CSS.escape(names[0]) + '"] [data-pl-play]');
+    document.querySelector('.topbar [data-tab="collection"]').click();
+    if (!(await until(side, 8000))) { o.missing = "the Playlist in the side"; return JSON.stringify(o); }
+    side().click();
+    if (!(await until(play0, 8000))) { o.missing = "the playlist's first card"; return JSON.stringify(o); }
     o.slider = !!document.querySelector("#collGrid [data-pl-xf]"); o.xfn = !!document.getElementById("plXfN"); o.api = typeof window.ruachCrossfade;
-    document.querySelector('#collGrid .pl-card[data-pl="' + CSS.escape(names[0]) + '"] [data-pl-play]').click();
+    play0().click();
     await until(() => !audio.paused && audio.currentTime > 0.1, 6000);
     await until(() => window.ruachXfBlobs().kept.length >= 2, 5000);
     const bl = window.ruachXfBlobs(); o.kept = bl.kept.length; o.nextKnown = bl.next === names[1];
@@ -20991,10 +23215,12 @@ const xf1737 = await ev(`(async () => {
     await wait(150);
     const pt = window.ruachPlayerTake(); o.now = pt ? names.indexOf(pt.name) : -1;
     o.fromPage = /^blob:/.test(audio.currentSrc); o.start = Math.round(audio.currentTime * 100) / 100; o.playing = !audio.paused;
-    document.getElementById("plNext").click(); await wait(500);
-    const pt2 = window.ruachPlayerTake(); o.nextAtOnce = !!pt2 && pt2.name === names[2];
+    const nx = await until(() => document.getElementById("plNext"), 4000);
+    if (nx) nx.click();
+    const pt2 = await until(() => { const p = window.ruachPlayerTake(); return p && p.name === names[2] ? p : null; }, 4000); o.nextAtOnce = !!pt2;
     try { audio.pause(); } catch (e) { /* none */ }
-    document.getElementById("plLeave").click(); await wait(100);
+    const lv = await until(() => document.getElementById("plLeave"), 4000);
+    if (lv) lv.click(); await wait(100);
   } finally {
     window.fetch = real; try { audio.pause(); } catch (e) { /* none */ }
     if (PM) Object.keys(marksWas).forEach((n) => { PM.marks[n] = marksWas[n]; });
@@ -21007,7 +23233,7 @@ const xf1737 = await ev(`(async () => {
   return JSON.stringify(o); })()`);
 const XF1737 = JSON.parse(xf1737);
 check("no crossfade left (no slider, no ⋈, no engine even with the lab's old seconds); the take and the next held in the page; when one ends the next plays from the page, from its start; Next changes at once",
-  !XF1737.few && !XF1737.slider && !XF1737.xfn && XF1737.api === "undefined" && XF1737.kept >= 2 && XF1737.nextKnown &&
+  !XF1737.few && !XF1737.missing && !XF1737.slider && !XF1737.xfn && XF1737.api === "undefined" && XF1737.kept >= 2 && XF1737.nextKnown &&
   XF1737.now === 1 && XF1737.fromPage && XF1737.start < 1.5 && XF1737.playing && XF1737.nextAtOnce, xf1737);
 
 // HERESY 1739 (Viktor 22.10.2026: «разберись с эстетикой кнопок фильтров. Если всё в SVG иконки можешь превратить - гони огонь. Высоты элементов в общий стиль»)
@@ -21342,6 +23568,117 @@ check("on a slow line ▶ waits for the whole take (paused, the bar breathing an
   slow1746.held && slow1746.blob && !slow1746.paused && slow1746.t >= 0.2, JSON.stringify({ slow1746a, slow1746 }));
 check("the takes held are kept (eight at most): the first one is still in the page", (await ev(`(() => { const k = window.ruachXfBlobs().kept; return k.length >= 2 && k.length <= 8; })()`)) === true,
   await ev(`JSON.stringify(window.ruachXfBlobs())`));
+
+// HERESY 3193 (Viktor 02.12.2026, on his mobile line: «по клику на другой трек не запускает его и приходится перегружать страницу»)
+section("A take clicked has the line to itself (3193): on a slow line three quick clicks leave one whole on its way, the last take's (the two left let go), and it plays first; back on a take let go, it comes anew alone and plays; the live spectrum asked for a take the player left is let go, one the scope asked too is kept");
+const rec3193 = { on: false, sent: new Map(), failed: [], done: new Map() };
+cdp.on((d) => {
+  if (!rec3193.on) return;
+  const p = d.params || {};
+  if (d.method === "Network.requestWillBeSent" && /\/lab\/listen\?/.test(p.request.url) && !(p.request.headers.Range || p.request.headers.range)) rec3193.sent.set(p.requestId, decodeURIComponent(p.request.url.split("name=")[1] || ""));   // the whole's own fetch (the element's stream asks with a Range)
+  else if (d.method === "Network.loadingFailed" && rec3193.sent.has(p.requestId)) rec3193.failed.push([rec3193.sent.get(p.requestId), !!p.canceled]);
+  else if (d.method === "Network.loadingFinished" && rec3193.sent.has(p.requestId)) rec3193.done.set(rec3193.sent.get(p.requestId), p.encodedDataLength);
+});
+await send("Network.enable");
+await ev(`(() => { const PC = window.ruachPlayerChecks; document.getElementById("audio").pause();
+  window.__k3193 = { codec: localStorage.getItem("yue2.listenCodec"), off: PC.opusOff(), hold: localStorage.getItem("yue2.holdStart"), on: localStorage.getItem("yue2.playOn") };
+  PC.opusOff(false); localStorage.setItem("yue2.holdStart", "whole"); localStorage.setItem("yue2.playOn", "off"); return true; })()`);   // Viktor's: the whole first
+// the live spectrum first, on a fast line and the FLAC stream (the Opus wholes stay unfetched for the clicks below): the lab's spectrum of a take as
+// a body that never ends (a slow line); the live spectrum's ask let go as the player leaves the take, asked anew as it plays again, one the scope
+// asked too kept. Each take's spectrum under an address of its own (as 3010's): one this page measured before is drawn from its copy and asks nothing
+const w3193 = await ev(`({ w: innerWidth, h: innerHeight })`);
+if (w3193.w < 1400) { await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await sleep(300); }   // the player's room for the curve (3010's)
+const ls3193 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, asks = [], urls = [], H = window.HeresySpectrum, a = document.getElementById("audio");
+  const until = async (fn, ms) => { for (let i = 0; i < ms / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const lsWas = localStorage.getItem("yue2.liveSpectrum"); localStorage.removeItem("yue2.liveSpectrum");   // on, as by default
+  localStorage.removeItem("yue2.listenCodec");
+  const realST = window.ruachSpecTake;
+  window.ruachSpecTake = function () { const t = realST(); if (t && t.url) t.url += (t.url.indexOf("?") < 0 ? "?" : "&") + "t=3193"; return t; };
+  window.fetch = (u, opt) => { const s = String(u && u.url || u);
+    if (s.startsWith("/lab/spectrum")) { const ask = { name: decodeURIComponent((s.match(/[?&]name=([^&]*)/) || [])[1] || ""), signal: opt && opt.signal || null };
+      asks.push(ask); return Promise.resolve(new Response(new ReadableStream({ start(c) { ask.c = c; c.enqueue(new Uint8Array(1024)); } }), { status: 200 })); }
+    return real.call(this, u, opt); };
+  const play = async (n, clicked) => { if (!clicked) window.ruachPlayNamed(n); await until(() => (window.ruachPlayerTake() || {}).name === n && !a.paused && a.currentTime > 0.1, 15000); urls.push(window.ruachSpecTake().url); };
+  const asked = (n, ms) => until(() => asks.filter((x) => x.name === n).pop(), ms);
+  const now = (window.ruachPlayerTake() || {}).name;
+  const cands = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, arr) => t && !t.session && arr.indexOf(t) === i && t.name !== now).map((t) => t.name);
+  try {
+    let x = "", xs = null, y = "", ys = null;
+    for (const n of cands) { await play(n); xs = await asked(n, 3000); if (xs) { x = n; break; } }
+    o.x = !!x; o.xSignal = !!(xs && xs.signal);
+    for (const n of cands) {
+      if (!x || n === x) continue;
+      window.ruachPlayNamed(n);
+      if (o.xLetGo === undefined) o.xLetGo = !!(xs.signal && xs.signal.aborted);   // at the click: the player left x
+      await play(n, true); ys = await asked(n, 3000);
+      if (ys) { y = n; break; }
+    }
+    o.y = !!y;
+    if (y) {
+      const sp = window.ruachSpecTake();
+      o.scope = !!H.data({ name: sp.name, url: sp.url }, () => {}) && asks.filter((k) => k.name === y).length === 1;   // the scope asks the same: one fetch for both
+      await play(x);
+      await wait(300);
+      o.yKept = !!(ys.signal && !ys.signal.aborted);
+      o.xAgain = !!(await until(() => asks.filter((k) => k.name === x).length >= 2, 8000));   // nothing of the one let go left behind
+    }
+    const ls = window.HeresyLiveSpec.state(); o.state = { why: ls.why, on: ls.on, el: ls.el, source: ls.source, asks: asks.length };
+  } finally {
+    a.pause();
+    window.fetch = real; window.ruachSpecTake = realST;
+    asks.forEach((k) => { try { if (k.c) k.c.error(new Error("the check is over")); } catch (e) { /* closed */ } });
+    urls.forEach((u) => H.drop(u));
+    if (lsWas === null) localStorage.removeItem("yue2.liveSpectrum"); else localStorage.setItem("yue2.liveSpectrum", lsWas);
+    localStorage.setItem("yue2.listenCodec", "opus");
+  }
+  return o; })()`);
+if (w3193.w < 1400) { await send("Emulation.setDeviceMetricsOverride", { width: w3193.w, height: w3193.h, deviceScaleFactor: 1, mobile: false }); await sleep(200); }
+check("the live spectrum asked for a take is let go as the player leaves it, and asked anew as it plays again; one the scope asked too is kept",
+  ls3193.x && ls3193.xSignal && ls3193.xLetGo && ls3193.y && ls3193.scope && ls3193.yKept && ls3193.xAgain, JSON.stringify(ls3193));
+const names3193 = await ev(`(() => {
+  document.getElementById("audio").pause(); localStorage.setItem("yue2.listenCodec", "opus");   // Viktor's: Opus
+  const kept = window.ruachXfBlobs().kept, now = (window.ruachPlayerTake() || {}).name;
+  const ns = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, arr) => t && !t.session && arr.indexOf(t) === i)
+    .filter((t) => !kept.includes("/lab/listen?codec=opus&name=" + encodeURIComponent(t.name))).sort((x, y) => (+y.seconds || 0) - (+x.seconds || 0)).map((t) => t.name);
+  if (ns[0] === now) ns.push(ns.shift());   // the player's own take not first (a click on it would only toggle it)
+  return ns.slice(0, 3); })()`);   // the longest: each takes some seconds on the line
+const st3193 = (n) => `(() => { const a = document.getElementById("audio"), h = document.getElementById("pbHold");
+  return JSON.stringify({ take: (window.ruachPlayerTake() || {}).name === ${JSON.stringify(n)}, pending: window.ruachXfBlobs().pending.map((u) => decodeURIComponent(u.split("name=")[1] || "")),
+    ...window.ruachHeld(), paused: a.paused, t: Math.round(a.currentTime * 10) / 10, hold: h && !h.hidden ? h.textContent : null }); })()`;
+const plays3193 = (n) => `(() => { const a = document.getElementById("audio"); return (window.ruachPlayerTake() || {}).name === ${JSON.stringify(n)} && window.ruachHeld().held && !a.paused && a.currentTime > 0.2; })()`;
+if (names3193.length < 3) skip("three takes not held yet", JSON.stringify(names3193));
+else {
+  const [a3193, b3193, c3193] = names3193, BPS3193 = 100000;   // about 800 kbit/s shared: each take some seconds
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: BPS3193, uploadThroughput: 40000 });
+  rec3193.on = true;
+  const t3193 = Date.now();
+  for (const n of [a3193, b3193, c3193]) { await ev(`window.ruachPlayNamed(${JSON.stringify(n)}); true`); await sleep(700); }
+  const mid3193 = JSON.parse(await ev(st3193(c3193)));
+  const ok3193 = await waitFor(plays3193(c3193), 120000, 100);
+  const took3193 = Date.now() - t3193 - 1400, size3193 = rec3193.done.get(c3193) || 0;
+  const end3193 = JSON.parse(await ev(st3193(c3193)));
+  check("three quick clicks on a slow line: one whole on its way, the last take's, ▶ waiting for it on the bar; the two left let go (their downloads cancelled)",
+    mid3193.take && JSON.stringify(mid3193.pending) === JSON.stringify([c3193]) && mid3193.waiting && mid3193.want && mid3193.paused &&
+    [a3193, b3193].every((n) => rec3193.failed.some(([m, cancelled]) => m === n && cancelled)) && !rec3193.done.has(a3193) && !rec3193.done.has(b3193),
+    JSON.stringify({ mid3193, failed: rec3193.failed, done: [...rec3193.done.keys()] }));
+  // alone on the line it comes in its own time (its bytes at the line's rate, a margin for the latency and the start); the three shared it before
+  check("the last take clicked plays from the page in its own time on the line, not after the takes left (" + Math.round(took3193 / 1000) + " s for " + Math.round(size3193 / 1000) + " kB)",
+    ok3193 && end3193.held && end3193.blob && size3193 > 0 && took3193 < 1.5 * size3193 / BPS3193 * 1000 + 6000, JSON.stringify({ took3193, size3193, end3193 }));
+  const t3193b = Date.now();
+  await ev(`window.ruachPlayNamed(${JSON.stringify(a3193)}); true`); await sleep(500);
+  const back3193 = JSON.parse(await ev(st3193(a3193)));
+  const okb3193 = await waitFor(plays3193(a3193), 120000, 100);
+  const asked3193 = [...rec3193.sent.values()].filter((n) => n === a3193).length;
+  check("back on a take let go: asked anew, alone on the line, and it plays from the page (the take left, " + c3193.slice(-15) + ", let go of nothing: it is whole)",
+    JSON.stringify(back3193.pending) === JSON.stringify([a3193]) && asked3193 === 2 && okb3193 && JSON.parse(await ev(st3193(a3193))).blob,
+    JSON.stringify({ back3193, asked3193, secs: Math.round((Date.now() - t3193b) / 1000) }));
+  rec3193.on = false;
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+}
+await ev(`(() => { const k = window.__k3193 || {}, PC = window.ruachPlayerChecks; document.getElementById("audio").pause();
+  [["yue2.listenCodec", k.codec], ["yue2.holdStart", k.hold], ["yue2.playOn", k.on]].forEach(([key, v]) => { if (v === null || v === undefined) localStorage.removeItem(key); else localStorage.setItem(key, v); });
+  if (PC && typeof k.off === "boolean") PC.opusOff(k.off); return true; })()`);
 
 // HERESY 1672 (TODO 2.0.0 #5: the harvest of 23.10.2026, its half-translated texts)
 section("Composed texts in the page's language: the Trainer's missing parts by name, the Writer's OpenRouter line after a change, the instrument notes as written");
@@ -22229,6 +24566,8 @@ const nd68 = await ev(`(async () => {
   const $ = (id) => document.getElementById(id), wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
   document.querySelector('.topbar [data-tab="create"]').click(); await wait(150);
   $("advDrawer").open = true;
+  const exWas = $("smpBody").classList.contains("is-expert"); if (!exWas) { $("expertSwitch").click(); await wait(80); }   // HERESY 3124: the sound decode is Expert's
+  o.hiddenOff = (() => { if (!exWas) return null; return null; })();
   const sel = $("narDecode"), box = (id) => $(id).closest(".field").getBoundingClientRect();
   o.where = !!sel && !!sel.closest("#advDrawer .out-sub .out-grid");
   o.value = sel.value;
@@ -22241,6 +24580,8 @@ const nd68 = await ev(`(async () => {
   o.marked = sel.classList.contains("is-changed");
   await wait(600);                                    // the draft is saved 400 ms after a change
   try { o.draft = JSON.parse(localStorage.getItem("yue2.draft") || "{}").nar_ladder; } catch (e) { o.draft = "unreadable"; }
+  if (!exWas) { $("expertSwitch").click(); await wait(80); o.offHides = !sel.closest(".field").checkVisibility(); $("expertSwitch").click(); await wait(80); }
+  if (!exWas) $("expertSwitch").click();
   return o; })()`);
 check("Sound decode in Sampling's Sound and Output, after the format: Whole song · standard by default, Ladder · experimental beside it",
   nd68.where && nd68.value === "standard" && nd68.options === "standard=Whole song · standard|ladder=Ladder · experimental" && nd68.last, JSON.stringify(nd68));
@@ -22430,8 +24771,8 @@ const fw94 = await ev(`(async () => {
   }
   return JSON.stringify(o); })()`);
 const FW94 = JSON.parse(fw94);
-check("the merges ordered: m-a-p's own, the IRA line, then Ruach Studio's own fine-tune by merge and the fullest format first; named «YuE2 RS-FW-2.4x0.75 Q6_K»",
-  FW94.order === "BF16,Q8_0,IRA-Q8_0,IRAE-BF16,RS-FW-2.4x0.75-BF16,RS-FW-2.4x0.75-Q8_0,RS-FW-3.4x0.7-Q6_K,RS-FW-4.0x0.7-Q8_0" && FW94.label === "YuE2 RS-FW-2.4x0.75 Q6_K", fw94);
+check("the merges ordered (3131: by sections): Ruach Studio's own fine-tune by merge and the fullest format first, the IRA line, m-a-p's own at the end; named «YuE2 RS-FW-2.4x0.75 Q6_K»",
+  FW94.order === "RS-FW-2.4x0.75-BF16,RS-FW-2.4x0.75-Q8_0,RS-FW-3.4x0.7-Q6_K,RS-FW-4.0x0.7-Q8_0,IRA-Q8_0,IRAE-BF16,BF16,Q8_0" && FW94.label === "YuE2 RS-FW-2.4x0.75 Q6_K", fw94);
 check("  its row in Engine → Models: each merge at three formats with its size, the one here said; the question says the default and fetches nothing when declined",
   FW94.row && FW94.options.length === 9 && FW94.options.includes("2.4x0.75-BF16 · 7.2 GB · here") && FW94.options.includes("4.0x0.7-Q6_K · 2.9 GB") &&
   /2\.4x0\.75-Q8_0/.test(FW94.ask || "") && /3\.8 GB/.test(FW94.ask || "") && /The Studio's default\./.test(FW94.ask || "") && FW94.asked === 0, fw94);
@@ -22795,14 +25136,19 @@ const seedsUnder = t?.on ? "" : await ev(`(() => { const e = document.querySelec
   return JSON.stringify({ under: u ? (u.id || String(u.className) || u.tagName) : null, same: u === e, idle: document.documentElement.classList.contains("is-idle-ui"), tab: document.body.dataset.tab, frame: document.body.dataset.frame || "", dlg: !!document.querySelector(".hd-back.is-on"), w: innerWidth, h: innerHeight }); })()`);
 check("(i) beside the seeds explains music vs sound", t?.on && /Music/.test(t.text) && /Sound/.test(t.text), (t?.text || "").split("\n")[0] + " " + seedsUnder);
 await ev(`document.getElementById("coverDrawer").open = true; document.getElementById("advDrawer").open = true; true`);
-const cover = await ev(`(() => { const body = document.querySelector("#coverDrawer .drawer-body"), parts = [...body.querySelectorAll(".cover-part")];
+const cover = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), srcWas = window.ruachCvSrc();   /* HERESY 3128: each part where it shows: a recording, your take, Plan's card */
+  window.ruachCv("setup", "score"); window.ruachCvSrc("rec"); await wait(80);
+  const backOn = document.getElementById("backMode").getAttribute("aria-pressed") === "true"; if (!backOn) document.getElementById("backMode").click();
+  const parts = [document.querySelector('.cover-part[data-src="rec"]'), document.querySelector('.cover-part[data-src="take"]'), document.getElementById("backPart")], body = document.getElementById("cvSetup");
+  const seenIn = (p) => { if (p.dataset.src) window.ruachCvSrc(p.dataset.src); window.ruachCv("setup", p.closest(".cv-sub").dataset.cvs); return p; };
   const w = (id) => { let e = document.getElementById(id); if (e.classList.contains("hc-src") && e.nextElementSibling && e.nextElementSibling.classList.contains("hc-box")) e = e.nextElementSibling;   // HERESY 2544: the picker stands for the list
-    return Math.round(e.getBoundingClientRect().width / parts[0].getBoundingClientRect().width * 100); };
-  const b = parts.map(p => p.querySelector(".cover-act .btn").getBoundingClientRect());   // each part's first button
-  return { parts: parts.length, full: ["coverFile", "coverTask", "coverTake"].map(w), sizes: b.map(r => Math.round(r.width) + "x" + Math.round(r.height)),
-    left: b.map((r, i) => Math.round(r.left - parts[i].getBoundingClientRect().left)), hints: body.querySelectorAll(".hint").length,
-    infos: parts.map(p => !!p.querySelector(".mini .info")).join() }; })()`);
-check("Cover or remix: three parts of one shape (2677: Vocal over My Backing the third), each control on its own full line, the buttons the same size on the left, no long paragraphs",
+    const part = seenIn(e.closest(".cover-part")); return Math.round(e.getBoundingClientRect().width / part.getBoundingClientRect().width * 100); };
+  const b = parts.map(p => seenIn(p).querySelector(".cover-act .btn").getBoundingClientRect()), lefts = parts.map((p) => seenIn(p).getBoundingClientRect().left);   /* each part's first button */
+  const o = { parts: parts.length, full: ["coverFile", "coverTask", "coverTake"].map(w), sizes: b.map(r => Math.round(r.width) + "x" + Math.round(r.height)),
+    left: b.map((r, i) => Math.round(r.left - lefts[i])), hints: body.querySelectorAll(".cover-part .hint").length,
+    infos: parts.map(p => !!p.querySelector(".mini .info")).join() };
+  if (!backOn) document.getElementById("backMode").click(); window.ruachCvSrc(srcWas); window.ruachCv("setup", "score"); return o; })()`);
+check("Cover's parts of one shape (2677; 3128: From a recording and From your take as Score's sources, Vocal over My Backing Plan's card), each control on its own full line, the buttons the same size on the left, no long paragraphs",
   cover.parts === 3 && cover.full.every((x) => x >= 95) && cover.sizes.every((s) => s === "172x30") && cover.left.every((x) => x <= 1) &&
   cover.hints === 0 && cover.infos === "true,true,true", JSON.stringify(cover));
 await ev(`document.getElementById("scoreDrawer").open = true; true`);
@@ -22855,9 +25201,9 @@ const req = firstBody ? JSON.parse(firstBody.replace(/("(?:lm_seed|seed)"\s*:\s*
 check("request carries the VAE and no sliders (HERESY 1449: gone)", req.vae === "legacy" && req.sliders === undefined, JSON.stringify({ vae: req.vae, sliders: req.sliders }));
 check("music seed goes out as the exact 19-digit integer", /"lm_seed":9223372036854775000[,}]/.test(firstBody || ""), (firstBody || "").match(/"lm_seed":[^,]*/)?.[0]);
 check("sound seed goes out as an integer", /"seed":12345[,}]/.test(firstBody || ""));
-check("output defaults to WAV 24-bit; the engine's defaults stay out of the request, the page's AB2 at 48 goes in (1710)",
-  req.output_format === "wav24" && req.solver === "multistep" && req.steps === 48 && !("cfg_scale" in req) && !("lm_batch_size" in req) && !("duration" in req) && !("plan_only" in req),
-  Object.keys(req).join(","));
+check("output defaults to WAV 24-bit; the engine's defaults stay out of the request, the page's AB2 at 48 and the Studio's two guidances go in (1710, 3112)",
+  req.output_format === "wav24" && req.solver === "multistep" && req.steps === 48 && req.cfg_scale === SG.guidance && req.cfg_lyrics === SG.lyrics && !("lm_batch_size" in req) && !("duration" in req) && !("plan_only" in req),
+  Object.keys(req).join(",") + " · " + req.cfg_scale + " / " + req.cfg_lyrics);
 check("title, style, lyrics and mode are sent", req.title === "CDP Song" && req.cot === "full" && /MOCK-SLOW/.test(req.style) && /Truck/.test(req.lyrics));
 const seenStages = new Set();
 let sawMeter = false, sawClock = false, runSeedsText = "", sawRendering = 0;
@@ -22879,12 +25225,16 @@ check("the run shows its stages as they run (score, tokens, sound, decode)", ["s
 check("progress bars and elapsed time move", sawMeter && sawClock);
 // HERESY 1111: the player's status is a dot without words (28 px), its words kept for screen readers and the tip
 check("  the player bar's status says Rendering while it runs (the dot, the same size)", sawRendering === 28, String(sawRendering));
-check("the run shows both seeds", runSeedsText === "music seed 9223372036854775000 · sound seed 12345", runSeedsText);
+check("the run shows its three seeds (the score's drawn as it went, HERESY 3169)", /^score seed \d{4,} · music seed 9223372036854775000 · sound seed 12345$/.test(runSeedsText), runSeedsText);
+// HERESY 3127 (Viktor 29.11.2026: «остаётся на Генерации, пока не щёлкнешь»): the canvas stays with the run, the new take is the Passport's; Full passport shows all of it
+const doneStays = await waitFor(`/Complete/.test(document.getElementById("runState").textContent) && window.ruachCv().tab === "run" && !!window.ruachCv().pass`, 15000);
+await ev(`(() => { window.ruachCv("pass"); return true; })()`);
 const opened = await waitFor(`!document.getElementById("takeBody").classList.contains("is-hidden") && document.getElementById("takeTitle").textContent === "CDP Song"`, 15000);
-check("when done, the new take opens", !!opened);
+await ev(`(() => { if (document.body.dataset.frame !== "take") document.getElementById("cvFull").click(); return true; })()`);
+check("when done, Generation stays with the run (3127); Passport opens the new take, Full passport all of it", !!doneStays && !!opened);
 await waitFor(`!!document.querySelector('#metaGrid [data-field="VAE"]')`, 3000, 50);
 const meta = await ev(`Object.fromEntries([...document.querySelectorAll("#metaGrid [data-field]")].map(d => [d.dataset.field, d.dataset.value]))`);
-check("song info: VAE, both seeds, format", meta?.VAE === "Legacy" && meta?.["Music seed"] === "9223372036854775000" && meta?.["Sound seed"] === "12345" && meta?.Format === "WAV 24-bit", JSON.stringify(meta));
+check("song info: VAE, the three seeds, format", meta?.VAE === "Legacy" && /^\d{4,}$/.test(meta?.["Score seed"] || "") && meta?.["Music seed"] === "9223372036854775000" && meta?.["Sound seed"] === "12345" && meta?.Format === "WAV 24-bit", JSON.stringify({ vae: meta?.VAE, score: meta?.["Score seed"], music: meta?.["Music seed"], sound: meta?.["Sound seed"], format: meta?.Format }));
 const layout = await ev(`(() => { const h = document.getElementById("takeActions");
   return { icons: ["favTake", "renameTake", "deleteTake"].map(id => !!h.querySelector("#" + id)).join(),
     danger: h.querySelector("#deleteTake")?.classList.contains("danger"), eyebrow: document.getElementById("takeEyebrow").textContent,
@@ -22894,14 +25244,23 @@ const layout = await ev(`(() => { const h = document.getElementById("takeActions
 check("header: Favourite, Rename and Delete (red) as icons on the title line", layout.icons === "true,true,true" && layout.danger && layout.oldDelete === 1, JSON.stringify(layout));
 check("  the line under the title says age, length and render time, no seed", /long/.test(layout.eyebrow) && /made in/.test(layout.eyebrow) && !/seed/i.test(layout.eyebrow), layout.eyebrow);
 check("  the buttons sit in Download, Make again, Edit, Refiner and Files", layout.groups === "Download,Make again,Edit,Refiner,Files", layout.groups);   // HERESY 1356: Edit   // the Refiner room's door
-check("  the details are one compact card: Song | Sound | Shape, LoRAs, the Licence (2658), then the seeds with copy buttons, then the medcard (HERESY 1399: Score Planner | Music Tokens | The run)",
-  layout.sections === "Song,Sound,Shape,LoRAs,Licence,Score Planner,Music Tokens,The run" && layout.copies === 2, layout.sections);
+check("  the details are one compact card: Song | Sound | Preset (3124, the Shape band's place), LoRAs, the Licence (2658), then the seeds with copy buttons, then the medcard (HERESY 1399: Score Planner | Music Tokens | The run)",
+  layout.sections === "Song,Sound,Preset,LoRAs,Licence,Score Planner,Music Tokens,The run" && layout.copies === 3, layout.sections);
 check("song info: model from the library entry, no precision row on a new song", meta?.Model === "BF16" && !("Precision" in meta) && !("Score" in meta));
+// HERESY 3124 (Viktor 29.11.2026: «подбирать ближайший пресет по числам»): the preset by the take's numbers and the numbers, where the sliders' scales were
 const shapesMeta = await waitFor(`(() => { const m = Object.fromEntries([...document.querySelectorAll("#metaGrid [data-field]")].map(d => [d.dataset.field, d.dataset.value]));
-  return m.Composition && m.Composition !== "…" ? m : null; })()`, 5000, 100);
-check("song info: Composition, Performance and Style influence as the sliders name them (defaults here)", shapesMeta?.Composition === "default" &&
-  shapesMeta?.Performance === "default" && shapesMeta?.["Style influence"] === "default" && !("Guidance" in (shapesMeta || {})),
-  JSON.stringify({ c: shapesMeta?.Composition, p: shapesMeta?.Performance, s: shapesMeta?.["Style influence"] }));
+  return m.Preset && m.Preset !== "…" ? m : null; })()`, 5000, 100);
+const cdpPreset = await ev(`fetch("/library").then((r) => r.json()).then((j) => { const t = (j.takes || []).filter((x) => x.title === "CDP Song")[0];
+  return t ? fetch("/library/request?name=" + encodeURIComponent(t.name)).then((r) => r.json()).then((q) => ({ preset: q.preset, changed: q.preset_changed === true })) : null; })`);   // HERESY 3169
+check("song info: the preset it was sung with, by the name its request keeps («· changed» as the request says), and the numbers themselves, no slider's scale",
+  !!cdpPreset && cdpPreset.preset === "Music · up to 8:00" && shapesMeta?.Preset === cdpPreset.preset + (cdpPreset.changed ? " · changed" : "") &&
+  shapesMeta?.["Score numbers"] === "T 0.98 · p 0.95" && /^T 0\.92 · p 0\.95 · CFG 2\.4 \/ 1\.6$/.test(shapesMeta?.["Music numbers"] || "") && !("Composition" in (shapesMeta || {})) && !("Style influence" in (shapesMeta || {})),
+  JSON.stringify({ p: shapesMeta?.Preset, kept: cdpPreset, s: shapesMeta?.["Score numbers"], m: shapesMeta?.["Music numbers"] }));
+// HERESY 3112: the take's medcard says both guidances it was sung with
+const gMeta = await waitFor(`(() => { const m = Object.fromEntries([...document.querySelectorAll("#metaGrid .medcard [data-field]")].map(d => [d.dataset.field, d.dataset.value]));
+  return m["Lyrics guidance"] ? m : null; })()`, 5000, 100);
+check("  its medcard: the Studio's Guidance and Lyrics guidance, each its number (3112)", gMeta?.["Music guidance"] === String(SG.guidance) && gMeta?.["Lyrics guidance"] === String(SG.lyrics),
+  JSON.stringify({ g: gMeta?.["Music guidance"], l: gMeta?.["Lyrics guidance"] }));
 // HERESY 1053: the player listens through /library/listen (FLAC), the WAV route when a server has none
 check("the player loads the take from the library", !!(await waitFor(`/\\/library\\/(audio|listen)\\?name=/.test((document.getElementById("audio").dataset.url || document.getElementById("audio").src))`, 4000, 100)));
 const waveInk = await waitFor(`(() => { const c = document.getElementById("wave"), x = c.getContext("2d"), d = x.getImageData(0, 0, c.width, c.height).data;
@@ -22952,7 +25311,8 @@ await mockClear();
 const before = await ev(`document.querySelectorAll("#libList .take:not(.is-running-row)").length`);
 await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = v; };
   set("title", "Batch Song"); set("style", "German synth pop, 118 BPM"); set("lmSeed", "1000"); set("soundSeed", "");
-  set("versions", "6"); set("variations", "2"); set("odeSteps", "8"); set("cfg", "1.2"); set("cfgLyrics", ""); document.getElementById("cfg").dataset.touched = "1";   /* HERESY 1498: no lyrics' own CFG here: 2 KV sets a probe, as this check was made for */
+  set("versions", "2"); set("variations", "2"); set("odeSteps", "8"); set("cfg", "1.2"); set("cfgLyrics", ""); document.getElementById("cfg").dataset.touched = "1";   /* HERESY 1498: no lyrics' own CFG here: 2 KV sets a probe, as this check was made for */
+  window.ruachProbeLimit(1);   /* HERESY 3124: Probes 2 at most; this card kept to one at a time (as after running out of memory with two), so the two go as two passes */
   const f = document.getElementById("outFormat"); f.value = "wav16"; f.dispatchEvent(new Event("change")); return true; })()`);
 // HERESY 1449: no slider to take off
 await click("#generateBtn");
@@ -22963,18 +25323,19 @@ check("opening a take during a run offers the way back", !!away);
 await click("#backToRun");
 check("  Back to the run shows the run again", !!(await waitFor(`!document.getElementById("chain").hidden && document.getElementById("takeTitle").textContent === "Batch Song"`, 3000)));
 const parsed = (bodies || []).map((b) => JSON.parse(b.replace(/("(?:lm_seed|seed)"\s*:\s*)(\d+)/g, '$1"$2"')));
-// HERESY 1169: the engine says 4 per pass, the mock's 32 GB card holds 3 probes of this length on BF16 (fitBatchFor): 3 + 3
-check("6 probes, the card holding 3 at once under the engine's 4, queue two jobs (3 + 3)", parsed.length === 2 && parsed[0].lm_batch_size === 3 && parsed[1].lm_batch_size === 3,
-  parsed.map((p) => p.lm_batch_size).join(" + "));
-check("the second pass continues the music seeds (1000, 1003)", parsed[0]?.lm_seed === "1000" && parsed[1]?.lm_seed === "1003", parsed.map((p) => p.lm_seed).join(", "));
+// HERESY 1169: the engine says 4 per pass, the mock's 32 GB card holds 3 probes of this length on BF16 (fitBatchFor); 3124: Probes 2 at most, and a card kept to one
+// at a time (yue2.probeLimit, after running out of memory with two) sends them one after another: 1 + 1
+check("2 probes on a card kept to one at a time (3124) queue two jobs (1 + 1)", parsed.length === 2 && !parsed[0].lm_batch_size && !parsed[1].lm_batch_size,
+  parsed.map((p) => p.lm_batch_size || 1).join(" + "));
+check("the second pass continues the music seeds (1000, 1001)", parsed[0]?.lm_seed === "1000" && parsed[1]?.lm_seed === "1001", parsed.map((p) => p.lm_seed).join(", "));
 check("sound variations, steps, format and guidance are sent", parsed.every((p) => p.synth_batch_size === 2 && p.steps === 8 && p.output_format === "wav16" && p.cfg_scale === 1.2),
   JSON.stringify(parsed[0] && { v: parsed[0].synth_batch_size, s: parsed[0].steps, f: parsed[0].output_format, c: parsed[0].cfg_scale }));
-const batchDone = await waitFor(`document.querySelectorAll("#libList .take:not(.is-running-row)").length >= ${before + 12} &&
-  [...document.querySelectorAll("#libList .take-title")].filter(e => /^Batch Song · v\\d · sound \\d$/.test(e.textContent)).length === 12`, 30000, 250);
+const batchDone = await waitFor(`document.querySelectorAll("#libList .take:not(.is-running-row)").length >= ${before + 4} &&
+  [...document.querySelectorAll("#libList .take-title")].filter(e => /^Batch Song · v\\d · sound \\d$/.test(e.textContent)).length === 4`, 30000, 250);
 const titles = await ev(`[...document.querySelectorAll("#libList .take-title")].map(e => e.textContent).filter(t => t.startsWith("Batch Song")).sort()`);
-check("12 takes land, named v1..v6 × sound 1..2", !!batchDone, titles.slice(0, 3).join(" | ") + " … " + titles.slice(-1));
+check("4 takes land, named v1..v2 × sound 1..2", !!batchDone, titles.slice(0, 3).join(" | ") + " … " + titles.slice(-1));
 await shot("library-batch");
-await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = v; }; set("versions", "1"); set("variations", "1"); set("odeSteps", "32"); set("cfg", "");
+await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = v; }; set("versions", "1"); set("variations", "1"); set("odeSteps", "32"); set("cfg", ""); window.ruachProbeLimit(0);
   document.getElementById("cfg").dataset.touched = ""; const f = document.getElementById("outFormat"); f.value = "wav24"; f.dispatchEvent(new Event("change")); return true; })()`);
 
 // ======================================================= VAE switch, replays
@@ -23090,7 +25451,7 @@ await ev(`document.getElementById("collFilterBtn").click(); true`);
 const fpop = await waitFor(`(() => { const b = document.querySelector(".hd-back.is-on .hd-pick"); if (!b) return null;
   return { groups: [...b.querySelectorAll(".hd-group")].map(e => e.textContent).join("|"), items: b.querySelectorAll(".hd-check input[type=checkbox]").length,
     icons: [...b.querySelectorAll(".hd-check")].every(r => r.querySelector("svg")), counts: [...b.querySelectorAll(".hd-check .hd-item-note")].every(e => /^\\d+$/.test(e.textContent)),
-    logics: [...b.querySelectorAll(".hd-logic-b")].map(e => e.dataset.logic + (e.classList.contains("is-on") ? "*" : "")).join(","), yes: b.querySelector(".hd-yes").textContent }; })()`, 3000, 50);
+    logics: [...b.querySelectorAll(".hd-logic-b")].map(e => e.dataset.logic + (e.classList.contains("is-on") ? "*" : "")).join(","), yes: b.querySelector(".hd-yes").textContent, notrain: !!b.querySelector('input[data-v="__notrain"]') }; })()`, 3000, 50);
 await ev(`(() => { const b = document.querySelector(".hd-back.is-on .hd-pick"); b.querySelector('input[data-v="generated"]').click(); b.querySelector('input[data-v="__liked"]').click(); b.querySelector('[data-logic="or"]').click(); b.querySelector(".hd-yes").click(); return true; })()`);
 await sleep(300);
 const fon = await ev(`({ badge: document.getElementById("collFilterN").textContent, on: document.getElementById("collFilterBtn").classList.contains("is-on") })`);
@@ -23099,10 +25460,18 @@ const fre = await waitFor(`(() => { const b = document.querySelector(".hd-back.i
 await ev(`(() => { const b = document.querySelector(".hd-back.is-on .hd-pick"); b.querySelector(".hd-clear").click(); b.querySelector('[data-logic="and"]').click(); b.querySelector(".hd-yes").click(); return true; })()`);
 await sleep(300);
 const foff = await ev(`({ hidden: document.getElementById("collFilterN").hidden, on: document.getElementById("collFilterBtn").classList.contains("is-on"), kept: localStorage.getItem("yue2.collLogic") })`);
-check("the Librarian's filter is a button at the end of the search row (the search 240–320 px wide, the old row gone): its window holds three groups (made · marked · has), twenty ticks each with an icon (1368: the protected; 1802: 🔥, 💎, the DAW mix, the Digital Gateway, a plugin; 1877: no like or dislike) and a count of the place, the logic AND · OR · NOR and Show; two ticked with OR show «2 · OR» on the button and come back ticked; Clear and Show take them off",
-  fsearch.min === "240px" && fsearch.max === "320px" && fsearch.last && fsearch.barGone && fsearch.icon && !!fpop && fpop.groups === "Made|Marked|Has" && fpop.items === 20 && fpop.icons && fpop.counts &&
+check("the Librarian's filter is a button at the end of the search row (the search 240–320 px wide, the old row gone): its window holds five groups (made · marked · what it is · has · in the DAW), thirty-two ticks (3119b: never for training only when Engine → Defaults offers it; 3123: a DAW project, from a DAW project, audio lanes; 3161: from a DAW mix) each with an icon (1368: the protected; 1802: 🔥, 💎, the DAW mix, the Digital Gateway, a plugin; 1877: no like or dislike; 3119: narrated, never for training, instrumentals, a Narrator's book, MIDI notes, MIDI export, bounced in place, MIDI lanes, MIDI orchestra) and a count of the place, the logic AND · OR · NOR and Show; two ticked with OR show «2 · OR» on the button and come back ticked; Clear and Show take them off",
+  fsearch.min === "240px" && fsearch.max === "320px" && fsearch.last && fsearch.barGone && fsearch.icon && !!fpop && fpop.groups === "Made|Marked|What it is|Has|In the DAW" && fpop.items === 32 && fpop.notrain === false && fpop.icons && fpop.counts &&
   fpop.logics === "and*,or,nor" && /^Show \d+$/.test(fpop.yes) && fon.badge === "2 · OR" && fon.on && !!fre && fre.gen && fre.liked && fre.logic === "or" && foff.hidden && !foff.on && foff.kept === null,
   JSON.stringify({ fre, foff, fon, fpop, fsearch }));
+// HERESY 3119 (Viktor 29.11.2026: «обнови глобальные фильтры в пространствах… и по тому, что мы упустили из этих AND, OR, NOR фильтров»): each new tick
+// answers its own field of a take: the Reader's speech (kind), never for training, an instrumental, a book's part, and every kind derived/ can hold
+const fx31 = await ev(`(() => { const t = window.HeresyCollection.filterTest;
+  const r = { kind: "narrated", derived: ["bounce", "midi", "midi-export", "midi-lanes", "orchestra", "daw"], no_train: true, instrumental: true, book: { run: "b", k: 1, of: 2 } }, z = { kind: "generated", derived: ["stems"] };
+  const vs = ["narrated", "__notrain", "__instrumental", "__book", "midi", "midi-export", "bounce", "midi-lanes", "orchestra", "daw"];
+  return { n: vs.length, yes: vs.filter((v) => t(v)(r)).join(","), no: vs.filter((v) => t(v)(z)).join(","), def: !!document.querySelector('input[data-def-check="yue2.filterNoTrain"]') }; })()`);
+check("  the new ticks (3119) each answer their own field: narrated, never for training, instrumental, a book's part, MIDI notes, MIDI export, bounced in place, MIDI lanes, the MIDI orchestra, the DAW mix; none on a plain take",
+  fx31.yes.split(",").length === fx31.n && fx31.no === "" && fx31.def, JSON.stringify(fx31));   // 3119b: and Engine → Defaults offers the tick
 // the mock keeps no collection: two real takes of the Creator's column stand in for the Librarian's checked ones, the menu opened as the Librarian opens it
 await ev(`document.querySelector('#tabs [data-tab="create"]').click(); true`);
 await sleep(300);
@@ -23247,7 +25616,8 @@ check("  HERESY 2015: the instruments' chips under the Style follow the take reu
 await mockClear();
 await click("#generateBtn");
 const freshBody = await waitFor(`fetch("/mock/requests").then(r => r.json()).then(a => a.filter(x => x.path === "/synth").map(x => JSON.parse(x.body))[0] || null)`, 5000);
-check("  Generate then writes new music (no codes, no score; 1877: its blank seeds drawn 1000…999 999 999 as it goes)", !!freshBody && !freshBody.semantic_tokens && !freshBody.abc &&
+check("  Generate then writes new music (no codes, no score; 1877: its blank seeds drawn 1000…999 999 999 as it goes), with the guidances the take reopened at, the Studio's two (3112)", !!freshBody && !freshBody.semantic_tokens && !freshBody.abc &&
+  freshBody.cfg_scale === SG.guidance && freshBody.cfg_lyrics === SG.lyrics &&
   [freshBody.lm_seed, freshBody.seed].every((x) => /^\d+$/.test(String(x)) && +x >= 1000 && +x <= 999999999), JSON.stringify(freshBody && { tokens: !!freshBody.semantic_tokens, abc: !!freshBody.abc, lm: freshBody.lm_seed }));
 await waitFor(`!document.querySelector("#libList .is-running-row")`, 8000);
 
@@ -23471,14 +25841,14 @@ const dblPlays = await waitFor(`!document.getElementById("audio").paused && (doc
 check("double-clicking a song in the list plays it", !!dblPlays, await ev(`(document.getElementById("audio").dataset.url || document.getElementById("audio").src).split("name=")[1]`));
 check("  the play button says Pause while a song plays (for screen readers too)", (await ev(`document.getElementById("playBtn").getAttribute("aria-label") === "Pause" &&
   document.getElementById("playBtn").classList.contains("is-playing")`)) === true);
-const bar = await ev(`(() => { const p = document.getElementById("planBtn").getBoundingClientRect(), g = document.getElementById("generateBtn").getBoundingClientRect();
+const bar = await ev(`(() => { const p = document.getElementById("variationsSeg").getBoundingClientRect(), g = document.getElementById("generateBtn").getBoundingClientRect();   /* HERESY 3128: the score buttons in Setup → Score */
   const n = document.getElementById("submitNote"), v = document.querySelector(".versions").getBoundingClientRect(), bar = document.querySelector(".submit-bar").getBoundingClientRect();
   return { label: document.querySelector(".versions > span").firstChild.textContent.trim(), takesRow: Math.abs((v.top + v.bottom) / 2 - (g.top + g.bottom) / 2) < 3 && v.right <= p.left,
     rightEdge: Math.round(bar.right - g.right),
     plan: Math.round(p.width) + "x" + Math.round(p.height), gen: Math.round(g.width) + "x" + Math.round(g.height), sameRow: Math.abs(p.top - g.top) < 1,
     note: n.textContent, noteShown: getComputedStyle(n).display !== "none" }; })()`);
-check("the bottom bar: Probes, Variations and two slim buttons of one size together on the right, no model-loading text", bar.label === "Probes" && bar.plan === "32x32" &&   // HERESY 2543: Plan is an icon of 32 px now, Generate keeps its word
-  /x32$/.test(bar.gen) && bar.sameRow && bar.takesRow && bar.rightEdge <= 1 && !/load/i.test(bar.note), JSON.stringify(bar));
+check("the bottom bar: Probes, Variations and Generate together on the right (3128: Create ABC Score and Several scores are Score's), no model-loading text", bar.label === "Probes" &&
+  /x32$/.test(bar.gen) && bar.takesRow && bar.rightEdge <= 1 && !/load/i.test(bar.note), JSON.stringify(bar));
 // HERESY 1099: the loud, glossy and novelty themes are gone, the DMM among them (its drawn play button with it)
 const dmmGone = await ev(`!document.querySelector('#lookTheme option[value="dmm"], .theme-choice[data-theme-id="dmm"]')`);
 check("  the DMM theme is gone with the other loud ones (themes to work in)", dmmGone === true);
@@ -23515,7 +25885,7 @@ check("  no stage shows a negative time", !/-\d/.test(await ev(`document.getElem
 await shot("plan");
 await ev(`document.getElementById("title").value = "From Plan"; true`);
 await click("#generateBtn");
-await waitFor(`document.getElementById("takeTitle").textContent === "From Plan" && !document.getElementById("takeBody").classList.contains("is-hidden")`, 12000);
+await waitFor(`(window.ruachCv().tab === "pass" || (window.ruachCv().passTitle === "From Plan" && !!window.ruachCv("pass"))) && document.getElementById("takeTitle").textContent === "From Plan" && !document.getElementById("takeBody").classList.contains("is-hidden")`, 12000);
 const planMeta = await ev(`Object.fromEntries([...document.querySelectorAll("#metaGrid [data-field]")].map(d => [d.dataset.field, d.dataset.value]))`);
 check("a song rendered from the planned score says Score: supplied", planMeta?.Score === "supplied", JSON.stringify(planMeta));
 await fetch(BASE + "mock/flags", { method: "POST", body: JSON.stringify({ peaks: false }) });
@@ -23532,7 +25902,7 @@ check("peaks route failing: the browser decodes the audio instead", !!fallbackIn
   JSON.stringify({ other, ink: fallbackInk, reqs: fb.map((r) => r.path + (/^\/library\/(audio|listen)$/.test(r.path) ? (r.range ? ":range" : ":full") : "")) }));
 await fetch(BASE + "mock/flags", { method: "POST", body: JSON.stringify({ peaks: true }) });
 // HERESY 1168: the take in hand is the demo's Direct one, with no score (opened here so as not to warm its peaks before)
-await ev(`document.getElementById("scorePanel").open = true; true`);
+await ev(`(() => { if (document.body.dataset.frame !== "take") document.getElementById("cvFull").click(); document.getElementById("scorePanel").open = true; return true; })()`);   // HERESY 3127: the Score card is the full passport's
 const noScore = await waitFor(`document.getElementById("scorePanel").hasAttribute("data-empty")`, 4000) ? await scoreTools() : null;
 check("a Direct take with no score yet: its Score card holds the one button that writes it from the sound; no print, edit, full screen, nor the sheet of the score before",
   !!noScore && noScore.empty && !noScore.head && !noScore.full && !noScore.print && !noScore.edit && noScore.fromSound && !noScore.paper, JSON.stringify(noScore));
@@ -23552,7 +25922,8 @@ await ev(`document.getElementById("coverDrawer").open = true; document.getElemen
 await mockClear();
 const listenOff = await ev(`document.getElementById("coverListen").disabled`);
 await setFile("tune.wav", "wav");
-const listen = await ev(`(async () => { const b = document.getElementById("coverListen"), t = document.getElementById("coverFromAudio"), main = document.getElementById("audio");
+const listen = await ev(`(async () => { window.ruachCv("setup", "score"); window.ruachCvSrc("rec");   /* HERESY 3128: a recording is Score's source */
+  const b = document.getElementById("coverListen"), t = document.getElementById("coverFromAudio"), main = document.getElementById("audio");
   const size = [b, t].map(x => Math.round(x.offsetWidth) + "x" + Math.round(x.offsetHeight)).join();
   const before = { off: b.disabled, label: b.textContent, drawn: !!b.querySelector("svg") };   // HERESY 2543: ▶ and ❚❚ drawn, the word and the time beside them
   b.click(); await new Promise(r => setTimeout(r, 700));
@@ -23589,7 +25960,9 @@ await shot("transcription");
 section("queued, cancel and failure");
 await ev(`window.RuachChime.rung.length = 0; true`);   // HERESY 1275: what this section's runs sound
 await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = v; }; set("title", "Cancel Me"); set("abc", ""); set("lmSeed", ""); set("soundSeed", "");
-  set("style", "slow test MOCK-SLOW"); document.querySelector('#modes input[value="full"]').click(); return true; })()`);
+  // HERESY 3022 (the full run of 26.11.2026 at load 60–86: «Cancel run stops the running job» red, the job «done» 1.1 s after the cancel): MOCK-HOLD, eight times
+  // slower, so the run is still running when the cancel lands however loaded the machine; the cancel ends it all the same
+  set("style", "slow test MOCK-HOLD"); document.querySelector('#modes input[value="full"]').click(); return true; })()`);
 await click("#generateBtn");
 await waitFor(`document.getElementById("runState").dataset.s === "running"`, 5000);
 await ev(`(() => { document.getElementById("title").value = "Queued Me"; document.getElementById("style").value = "folk"; return true; })()`);
@@ -23597,7 +25970,7 @@ await click("#generateBtn");
 const queued = await waitFor(`document.getElementById("takeTitle").textContent === "Queued Me" && document.getElementById("runState").dataset.s === "queued" &&
   document.getElementById("runState").textContent === "Queued" ? document.getElementById("takeEyebrow").textContent : null`, 5000);
 check("a run behind another shows as queued", queued === "waiting behind Cancel Me", queued);
-const queuedSeeds = await waitFor(`/^music seed \\d{6,} · sound seed \\d{6,}$/.test(document.getElementById("runSeeds").textContent) ? document.getElementById("runSeeds").textContent : null`, 4000);
+const queuedSeeds = await waitFor(`/^score seed \\d{4,} · music seed \\d{6,} · sound seed \\d{6,}$/.test(document.getElementById("runSeeds").textContent) ? document.getElementById("runSeeds").textContent : null`, 4000);
 check("  its seeds come from the job status while it waits", !!queuedSeeds, queuedSeeds);
 await shot("run-queued");
 // HERESY 2062 (Viktor 04.11.2026: «И твои трёхсуточного бдения долги тоже, плиз»): the two runs' own jobs, read from the page's record (yue2.jobs)
@@ -23718,6 +26091,9 @@ const f54was = await ev(`(() => { const $ = (id) => document.getElementById(id);
   set("abc", ""); set("style", "Folk ballad, female voice, guitar MOCK-HOLD"); set("lyrics", "[Verse]\\nOne line to sing here"); set("title", "Gamma");
   localStorage.setItem("yue2.f54was", JSON.stringify(was));   // the reload between: given back from here
   return was; })()`);
+// HERESY 3022 (the review's full run at load 36–67): the plan held at its end through the reload, so the F5 lands while it runs whatever the load (a plan
+// that ends during the reload itself takes 2133's other, designed way: its score into the form), let go once the page has seen it running again
+await ev(`fetch("/mock/plan-hold", { method: "POST", body: JSON.stringify({ on: true }) }).then((r) => r.ok)`);
 await sleep(500);   // the draft is kept (0.4 s)
 await click("#generateBtn");
 const f54plan = await waitFor(`(() => { let s = []; try { s = JSON.parse(localStorage.getItem("yue2.jobs") || "[]"); } catch (e) {}
@@ -23725,9 +26101,13 @@ const f54plan = await waitFor(`(() => { let s = []; try { s = JSON.parse(localSt
 await ev(`window.__stale = true`);
 await send("Page.reload", {});
 await waitFor(`!window.__stale && document.readyState === "complete" && document.querySelectorAll("#decoders input").length === 3`, 30000);
-await ev(`(() => { const real = window.fetch; window.__f54 = { real };
-  window.fetch = (u, o) => real(u, o).then((r) => { if (String(u).indexOf("/synth") >= 0 && o && o.method === "POST" && !/"plan_only":true/.test(String(o.body))) r.clone().json().then((j) => real("/job?id=" + encodeURIComponent(j.id) + "&cancel=1", { method: "POST" })).catch(() => {}); return r; });
+await ev(`(() => { const real = window.fetch; window.__f54 = { real, seen: false };
+  window.fetch = (u, o) => real(u, o).then((r) => { if (String(u).indexOf("/synth") >= 0 && o && o.method === "POST" && !/"plan_only":true/.test(String(o.body))) r.clone().json().then((j) => real("/job?id=" + encodeURIComponent(j.id) + "&cancel=1", { method: "POST" })).catch(() => {});
+    if (String(u).indexOf("/job?id=" + ${JSON.stringify(encodeURIComponent(String(f54plan || "")))}) >= 0) r.clone().json().then((j) => { if (j && j.status === "running") window.__f54.seen = true; }).catch(() => {});   // HERESY 3022
+    return r; });
   return true; })()`);
+await waitFor(`!!(window.__f54 && window.__f54.seen)`, 30000, 200);   // HERESY 3022: the page has polled the plan running after the F5
+await ev(`fetch("/mock/plan-hold", { method: "POST", body: JSON.stringify({ on: false }) }).then((r) => r.ok)`);
 const f54 = await waitFor(`fetch("/mock/requests").then(r => r.json()).then(a => a.map(x => x.path === "/synth" ? JSON.parse(x.body) : null).filter(b => b && b.title === "Gamma" && !b.plan_only)[0] || null)`, 60000, 300);
 await ev(`(() => { const $ = (id) => document.getElementById(id); let was = {}; try { was = JSON.parse(localStorage.getItem("yue2.f54was") || "{}"); } catch (e) {}
   localStorage.removeItem("yue2.f54was");
@@ -23738,6 +26118,7 @@ await ev(`(() => { const $ = (id) => document.getElementById(id); let was = {}; 
   if (!was.ask) localStorage.removeItem("yue2.askScore"); else localStorage.setItem("yue2.askScore", was.ask);
   if (window.__f54) { window.fetch = window.__f54.real; delete window.__f54; }
   return true; })()`);
+await ev(`fetch("/mock/plan-hold", { method: "POST", body: JSON.stringify({ on: false }) }).then((r) => r.ok)`);   // HERESY 3022: let go whatever came
 check("its plan kept with the run in yue2.jobs before the F5; after it, the plan ends and «Gamma» is sung on the planned score",
   !!f54plan && !!f54 && f54.score_planned === true && !!f54.abc, JSON.stringify({ plan: f54plan, sung: f54 && { title: f54.title, planned: f54.score_planned } }));
 await waitFor(`!document.querySelector("#libList .is-running-row")`, 30000, 250);
@@ -23752,7 +26133,8 @@ const cg5 = await ev(`(async () => {
   localStorage.removeItem("yue2.wantKey");
   window.fetch = (u, opt) => String(u).indexOf("/synth") >= 0 && opt && opt.method === "POST" ? wait(2500).then(() => real(u, opt)) : real(u, opt);   // each pass's POST slow
   const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
-  set("title", "Group Me"); set("style", "English, folk, male voice MOCK-HOLD"); set("lyrics", "[Verse]\\nOne small line"); set("abc", ""); $("versions").value = "10"; $("versions").dispatchEvent(new Event("input", { bubbles: true }));
+  window.ruachProbeLimit(1);   // HERESY 3124: Probes 2 at most; one at a time on this card, so the second pass is still unsent when the cancel comes
+  set("title", "Group Me"); set("style", "English, folk, male voice MOCK-HOLD"); set("lyrics", "[Verse]\\nOne small line"); set("abc", ""); $("versions").value = "2"; $("versions").dispatchEvent(new Event("input", { bubbles: true }));
   document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
   await wait(200);
   $("generateBtn").click();
@@ -23766,17 +26148,17 @@ const cg5 = await ev(`(async () => {
   o.said = said || null;
   await until(() => !document.querySelector("#libList .is-running-row"), 30000);
   await wait(500);
-  o.queued = [...document.querySelectorAll("#toasts .toast")].some((t) => /^Queued 10 versions/.test(t.textContent));
-  const g = Object.values(window.ruachGroups()).filter((x) => x.versions === 10).pop() || {};
+  o.queued = [...document.querySelectorAll("#toasts .toast")].some((t) => /^Queued 2 versions/.test(t.textContent));
+  const g = Object.values(window.ruachGroups()).filter((x) => x.versions === 2).pop() || {};
   o.group = g;
   o.stages = [...document.querySelectorAll("#stages .stage")].map((s) => s.dataset.s).join();
   o.note = (document.querySelector('#stages .stage[data-s="stopped"] .stage-note') || {}).textContent || "";
-  window.fetch = real;
+  window.fetch = real; window.ruachProbeLimit(0);
   set("title", was.title); set("style", was.style); set("lyrics", was.lyrics); set("abc", was.abc); $("versions").value = was.versions; $("versions").dispatchEvent(new Event("input", { bubbles: true }));
   if (was.want !== null) localStorage.setItem("yue2.wantKey", was.want);
   return o; })()`);
 const cg5sent = (await synthBodies()).filter((b) => b.title === "Group Me").length;
-check("ten probes in passes of the mock's max-batch, cancelled after the first: the question names its queued versions; the passes not sent are never sent and said so; no «Queued 10 versions»",
+check("two probes one after another (3124: Probes 2 at most, the card kept to one at a time), cancelled after the first: the question names its queued versions; the pass not sent is never sent and said so; no «Queued 2 versions»",
   /Its queued versions go with it\./.test(cg5.asked || "") && !!cg5.said && !cg5.queued && cg5.group.cancelled === true && cg5.group.unsent + cg5.group.late >= 1 && cg5sent < 3,
   JSON.stringify({ said: cg5.said, queued: cg5.queued, group: cg5.group, posts: cg5sent }));
 check("  the stage the cancel stopped is muted with its note, none red", /stopped/.test(cg5.stages) && !/failed/.test(cg5.stages) && /stopped here: the run was cancelled/.test(cg5.note),
@@ -23795,11 +26177,12 @@ const cg64 = await ev(`(async () => {
   const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
   // HERESY 2220: the passes' size is the form's and the card's (fitBatch: three KV sets a probe with the lyrics' own guidance, two without), and the sections
   // before leave the guidance as they like: in the whole suite it came to passes of three, 3 + 2, and the late pass of two said the plural. Guidance and
-  // the lyrics' own as the page starts (default and 2.2) make them passes of two on the mock's card at any length, as on the room's page
+  // the lyrics' own as the page starts (default and 2.2; 3112: 1.6) make them passes of two on the mock's card at any length, as on the room's page
   const cfgWas = { cfg: $("cfg").value, cfgLyrics: $("cfgLyrics").value };
   try {
-    set("cfg", ""); set("cfgLyrics", "2.2");
-    set("title", "One Left"); set("style", "English, folk, male voice MOCK-HOLD"); set("lyrics", "[Verse]\\nOne small line"); set("abc", ""); $("versions").value = "5"; $("versions").dispatchEvent(new Event("input", { bubbles: true }));
+    set("cfg", ""); set("cfgLyrics", "1.6");
+    window.ruachProbeLimit(1);   // HERESY 3124: Probes 2 at most, one at a time here: the second pass the one left unsent
+    set("title", "One Left"); set("style", "English, folk, male voice MOCK-HOLD"); set("lyrics", "[Verse]\\nOne small line"); set("abc", ""); $("versions").value = "2"; $("versions").dispatchEvent(new Event("input", { bubbles: true }));
     document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
     await wait(200);
     $("generateBtn").click();
@@ -23808,13 +26191,13 @@ const cg64 = await ev(`(async () => {
     $("cancelRun").click();
     const yes = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes"), 3000);
     if (yes) yes.click();
-    await until(() => (Object.values(window.ruachGroups()).filter((x) => x.versions === 5).pop() || {}).done, 15000);
+    await until(() => (Object.values(window.ruachGroups()).filter((x) => x.versions === 2).pop() || {}).done, 15000);
     await wait(300);
-    o.group = Object.values(window.ruachGroups()).filter((x) => x.versions === 5).pop() || {};
+    o.group = Object.values(window.ruachGroups()).filter((x) => x.versions === 2).pop() || {};
     o.toasts = [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent).filter((t) => /^Cancelled/.test(t));
     await until(() => !document.querySelector("#libList .is-running-row"), 30000);
   } finally {
-    window.fetch = real;
+    window.fetch = real; window.ruachProbeLimit(0);
     set("cfg", cfgWas.cfg); set("cfgLyrics", cfgWas.cfgLyrics);
     set("title", was.title); set("style", was.style); set("lyrics", was.lyrics); set("abc", was.abc); $("versions").value = was.versions; $("versions").dispatchEvent(new Event("input", { bubbles: true }));
     if (was.want !== null) localStorage.setItem("yue2.wantKey", was.want);
@@ -23990,7 +26373,7 @@ await shot("engine-settings");
 await ev(`document.getElementById("view-engine").classList.add("is-hidden"); (() => { const set = (id, v) => { document.getElementById(id).value = v; };
   set("title", "Keep Song"); set("style", "folk, 90 BPM"); set("abc", ""); set("lmSeed", ""); set("soundSeed", ""); set("versions", "1"); return true; })()`);
 await click("#generateBtn");
-await waitFor(`document.getElementById("takeTitle").textContent === "Keep Song" && !document.getElementById("takeBody").classList.contains("is-hidden")`, 12000);
+await waitFor(`(window.ruachCv().tab === "pass" || (window.ruachCv().passTitle === "Keep Song" && !!window.ruachCv("pass"))) && document.getElementById("takeTitle").textContent === "Keep Song" && !document.getElementById("takeBody").classList.contains("is-hidden")`, 12000);
 const resident = await waitFor(`!document.getElementById("unloadModel").disabled && /resident/.test(document.getElementById("engineDetail").textContent)`, 8000, 250);
 check("with keep loaded on, the models stay after the song: Unload model lights up", !!resident, await ev(`document.getElementById("engineDetail").textContent`));
 const keepMeta = await ev(`Object.fromEntries([...document.querySelectorAll("#metaGrid [data-field]")].map(d => [d.dataset.field, d.dataset.value]))`);
@@ -24010,8 +26393,10 @@ if (!libDir || !keepDir || !existsSync(libDir + "/" + keepDir + "/meta.json")) {
   cpSync(libDir + "/" + keepDir, oldDir, { recursive: true });
   writeFileSync(oldDir + "/meta.json", JSON.stringify({ ...JSON.parse(readFileSync(oldDir + "/meta.json", "utf8")), title: "Old F32 Song", precision: "f32" }));
   // and a saved request with the sliders moved: Composition at "highest", Performance tuned by hand, Style influence at "highest"
-  // (HERESY 1031: the sliders re-centred on Viktor's stable set, so "highest" is 1.15 · 0.97 · 80 and guidance 2.0)
-  writeFileSync(oldDir + "/request.json", JSON.stringify({ ...JSON.parse(readFileSync(oldDir + "/request.json", "utf8")), cfg_scale: 2.0,
+  // (HERESY 1031: the sliders re-centred on Viktor's stable set, so "highest" is 1.15 · 0.97 · 80; 3112: the Studio's guidance + 0.8),
+  // its lyrics as the guidance (cfg_lyrics -1, the field left empty)
+  const hiCfg = Math.round((SG.guidance + 0.8) * 10) / 10;
+  writeFileSync(oldDir + "/request.json", JSON.stringify({ ...(({ preset, preset_changed, abc_seed, ...was }) => was)(JSON.parse(readFileSync(oldDir + "/request.json", "utf8"))), cfg_scale: hiCfg, cfg_lyrics: -1,   // 3169: as a take of before keeps it
     abc_sampling: { temperature: 1.15, top_p: 0.97, top_k: 80 }, semantic_sampling: { temperature: 0.97, top_p: 0.95, top_k: 100 } }));
   await ev(`document.getElementById("refreshLib").click(); true`);
   await waitFor(`!!document.querySelector('#libList .take[data-name="19990101-000000-old-f32-song"]')`, 5000);
@@ -24020,10 +26405,18 @@ if (!libDir || !keepDir || !existsSync(libDir + "/" + keepDir + "/meta.json")) {
   const oldMeta = await ev(`Object.fromEntries([...document.querySelectorAll("#metaGrid [data-field]")].map(d => [d.dataset.field, d.dataset.value]))`);
   check("  an older song made in F32 still says so (the option since removed)", oldMeta?.Precision === "F32 (option since removed)", JSON.stringify(oldMeta?.Precision));
   const oldShapes = await waitFor(`(() => { const m = Object.fromEntries([...document.querySelectorAll("#metaGrid [data-field]")].map(d => [d.dataset.field, d.dataset.value]));
-    return m.Composition && m.Composition !== "…" ? m : null; })()`, 5000, 100);
-  check("  moved sliders: Composition highest, Performance custom with its values, Style influence highest", oldShapes?.Composition === "highest" &&
-    oldShapes?.Performance === "custom: temperature 0.97 · top-p 0.95 · top-k 100" && oldShapes?.["Style influence"] === "highest",
-    JSON.stringify({ c: oldShapes?.Composition, p: oldShapes?.Performance, s: oldShapes?.["Style influence"] }));
+    return m.Preset && m.Preset !== "…" ? m : null; })()`, 5000, 100);
+  // HERESY 3124: a take of before the presets, its numbers no preset's: the nearest by them, said «≈ name», never the bare name; its own numbers beside it
+  const oldNear = await ev(`(async () => { const r = await fetch("/library/request?name=19990101-000000-old-f32-song").then((x) => x.json()).catch(() => null);
+    return r ? window.ruachNearestPreset({}, r) : null; })()`);
+  check("  a take sung before the presets: «≈ the nearest preset» by its numbers (never the bare name) and its own numbers, 1.15 · 0.97 and the guidance its lyrics followed",
+    !!oldNear && !oldNear.exact && oldShapes?.Preset === "\u2248 " + oldNear.name && oldShapes?.["Score numbers"] === "T 1.15 · p 0.97" &&
+    oldShapes?.["Music numbers"] === "T 0.97 · p 0.95 · CFG " + hiCfg.toFixed(1) + " / " + hiCfg.toFixed(1),
+    JSON.stringify({ p: oldShapes?.Preset, near: oldNear, s: oldShapes?.["Score numbers"], m: oldShapes?.["Music numbers"] }));
+  const oldG = await waitFor(`(() => { const m = Object.fromEntries([...document.querySelectorAll("#metaGrid .medcard [data-field]")].map(d => [d.dataset.field, d.dataset.value]));
+    return m["Lyrics guidance"] ? m : null; })()`, 5000, 100);
+  check("  its lyrics sung as the guidance say the number: Lyrics guidance «N (as Guidance)» beside Guidance N (3112)",
+    oldG?.["Music guidance"] === String(hiCfg) && oldG?.["Lyrics guidance"] === hiCfg + " (as Guidance)", JSON.stringify({ g: oldG?.["Music guidance"], l: oldG?.["Lyrics guidance"] }));
   rmSync(oldDir, { recursive: true, force: true });
   await ev(`document.getElementById("refreshLib").click(); true`);
   await waitFor(`!document.querySelector('#libList .take[data-name="19990101-000000-old-f32-song"]')`, 5000);
@@ -24427,9 +26820,9 @@ check("Open says what of a file the form could not hold (a field, the mode, a se
   /^Prompt loaded from odd\.json; 11 not as in the file:$/.test(oddToast?.head || "") && /\bgood\b/.test(cleanToast) && !/not as in the file/.test(cleanToast) &&
   ["colour: no such field in a prompt", "Mode «weird» unknown: Full plan", "Music seed «12a» is no whole number", "Steps «many» is no number", "Solver «rk9» unknown: Multistep",
    "VAE «no-such-vae» is not installed", "Slider «no-such-slider» is not installed", "is not in loras/: the run cannot load it", "Score planner: warmth unknown",
-   "Score planner · Temperature 9 kept within 0.1–2", "Variations 40 kept within 1–9"].every(s => oddSaid.includes(s)) &&
-  oddForm.temp === "2" && oddForm.cot === "full" && oddForm.vars === "9", JSON.stringify({ oddToast, oddForm, cleanToast }));
-// the form as the round trip left it (the odd file set nine variations, a ghost adapter, a clamped knob)
+   "Score planner · Temperature 9 kept within 0.1–2", "Variations 40 kept within 1–4"].every(s => oddSaid.includes(s)) &&
+  oddForm.temp === "2" && oddForm.cot === "full" && oddForm.vars === "4", JSON.stringify({ oddToast, oddForm, cleanToast }));
+// the form as the round trip left it (the odd file set four variations, a ghost adapter, a clamped knob)
 await ev(`(() => { document.querySelectorAll(".toast").forEach(t => t.remove()); const dt = new DataTransfer();
   dt.items.add(new File([${JSON.stringify(saved?.[1]?.text || "")}], "round-trip.yaml"));
   const i = document.getElementById("openFile"); i.files = dt.files; i.dispatchEvent(new Event("change")); return true; })()`);
@@ -24487,7 +26880,7 @@ check("  an English page: one row (63); a Russian page: its own first (1), then 
 const lyricsTake = await ev(`document.querySelector("#libList .take:not(.is-running-row)")?.dataset.name`);
 await click(`#libList .take:not(.is-running-row)`);
 await showsTake(lyricsTake);
-await waitFor(`(() => { const r = document.querySelector("#libList .take.is-active"), m = document.querySelector('#metaGrid [data-field="Composition"]');
+await waitFor(`(() => { const r = document.querySelector("#libList .take.is-active"), m = document.querySelector('#metaGrid [data-field="Preset"]');
   return !!r && document.getElementById("takeTitle").textContent === r.querySelector(".take-title").textContent && !!m && m.dataset.value !== "…"; })()`, 4000, 50);
 await ev(`window.__downloads = []; document.getElementById("lyricsTxt").click(); document.getElementById("lyricsJson").click(); true`);
 const lyr = await ev(`(async () => { const d = window.__downloads; if (d.length !== 2) return { n: d.length }; const txt = await d[0].blob.text(), json = JSON.parse(await d[1].blob.text());
@@ -24611,9 +27004,11 @@ const blank = await ev(`({ fields: ["title", "style", "lyrics", "abc", "lmSeed"]
   cot: document.querySelector('input[name="cot"]:checked').value, inst: document.getElementById("instrumental").checked,
   versions: document.getElementById("versions").value, loras: document.querySelectorAll("#loraPicker .lora-row").length,
   temp: document.querySelector('input[data-group="semantic"][data-key="temperature"]').value,
+  cfg: document.getElementById("cfg").value, cfgTouched: document.getElementById("cfg").dataset.touched || "", lyr: document.getElementById("cfgLyrics").value,   // HERESY 3112
   toast: [...document.querySelectorAll(".toast")].map(t => t.textContent).join(" | ") })`);
 check("＋ New song empties the form: fields, seed, score, mode, Instrumental, versions, LoRAs, sampling", blank.fields === "" && blank.cot === "full" && /* HERESY 1169 · 1253: Full by default (1167 had Direct) */
-  !blank.inst && blank.versions === "1" && blank.loras === 0 && Number(blank.temp) === 0.9 && /New song: the form is back to its defaults/.test(blank.toast),   // HERESY 1031
+  !blank.inst && blank.versions === "1" && blank.loras === 0 && Number(blank.temp) === 0.92 && /New song: the form is back to its defaults/.test(blank.toast) &&   // HERESY 1031; 3110: 0.92
+  parseFloat(blank.cfg) === SG.guidance && !blank.cfgTouched && parseFloat(blank.lyr) === SG.lyrics,   // HERESY 3112: the Studio's guidances
   JSON.stringify(blank).slice(0, 180));
 
 section("style prompt size");
@@ -24681,7 +27076,9 @@ const clip = await ev(`({ clip: window.__clip, shown: document.getElementById("m
   toasts: [...document.querySelectorAll(".toast")].map(t => t.textContent).join(" | ") })`);
 check("the copy icon in the Style card copies the style as shown", !!clip.shown && clip.clip === clip.shown && /Style copied/.test(clip.toasts),
   (clip.clip || "").slice(0, 60));
+await ev(`(() => { if (document.body.dataset.frame !== "take" && !document.getElementById("copyPrompt").checkVisibility()) document.getElementById("cvFull").click(); return true; })()`);   // HERESY 3127: the style panel is the full passport's
 t = await hoverOn("#copyPrompt");
+await ev(`(() => { if (document.body.dataset.frame === "take") document.querySelector('.frame-big[data-frame="take"]').click(); return true; })()`);
 check("  it says what it does on hover", t?.on && /Copy the style/.test(t.text));
 await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
 
@@ -24843,7 +27240,7 @@ check("Generate sends the chosen LoRAs and strengths", !!loraBody && JSON.string
 check("  the adapters' trigger words go at the style's end in the request; the field stays as written", !!loraBody &&
   /^dark pop, 100 BPM, /.test(loraBody.style || "") && /jpstyle26/.test(loraBody.style) && (await ev(`document.getElementById("style").value`)) === "dark pop, 100 BPM",
   loraBody && loraBody.style);
-await waitFor(`document.getElementById("takeTitle").textContent === "Lora Song" && !document.getElementById("takeBody").classList.contains("is-hidden")`, 12000, 200);
+await waitFor(`(window.ruachCv().tab === "pass" || (window.ruachCv().passTitle === "Lora Song" && !!window.ruachCv("pass"))) && document.getElementById("takeTitle").textContent === "Lora Song" && !document.getElementById("takeBody").classList.contains("is-hidden")`, 12000, 200);
 const loraMeta = await ev(`Object.fromEntries([...document.querySelectorAll("#metaGrid [data-field]")].map(d => [d.dataset.field, d.dataset.value]))`);
 check("  the song's info lists them", loraMeta?.LoRAs === "yue2_jpop_t4 (sound 0.6), sv-billie (music 0.5 · sound 1.0)", loraMeta?.LoRAs);
 const loraRowsShown = await ev(`(() => { const n = [...document.querySelectorAll('#metaGrid [data-field="LoRAs"] .name')], a = [...document.querySelectorAll('#metaGrid [data-field="LoRAs"] .amt')];
@@ -24889,7 +27286,7 @@ check("  instrumental style (Instrumental in front, nothing appended), section-o
   instRender.lyrics === "[Intro]\n\n[Verse]\n\n[Chorus]\n" && instRender.cot === "full" && renderScore.chords > 0,
   JSON.stringify(instRender && { style: instRender.style.slice(0, 40), lyrics: instRender.lyrics, cot: instRender.cot }));
 check("  it keeps the plan's music seed", !!instRender && !!instPlan && instRender.lm_seed !== undefined, instRender && instRender.lm_seed);
-const instTake = await waitFor(`document.getElementById("takeTitle").textContent === "Inst Song" && !document.getElementById("takeBody").classList.contains("is-hidden")`, 12000, 200);
+const instTake = await waitFor(`(window.ruachCv().tab === "pass" || (window.ruachCv().passTitle === "Inst Song" && !!window.ruachCv("pass"))) && document.getElementById("takeTitle").textContent === "Inst Song" && !document.getElementById("takeBody").classList.contains("is-hidden")`, 12000, 200);
 check("  and the song lands", !!instTake);
 const formAfter = await ev(`({ style: document.getElementById("style").value, lyrics: document.getElementById("lyrics").value, abcNative: document.getElementById("abc").value.length })`);
 check("  your style and lyrics fields are left as written; the converted score is in the score field", formAfter.style === "dark synthwave, 100 BPM" &&
@@ -24933,6 +27330,703 @@ check("a score outside the native dialect is refused with the reason, nothing is
   /Cannot make this score instrumental: Incomplete native two-voice ABC/.test(refusedInst) &&
   (await mockGet("mock/requests")).filter((r) => r.path === "/synth").length === 0, refusedInst.slice(-120));
 await ev(`document.getElementById("instrumental").checked = false; document.getElementById("abc").value = ""; true`);
+
+// HERESY 3030 (PLAN «Музыкант»: «"ALL MODES": один запрос через full, melody и off… Один план, три дубля одного захода, одна родня в дереве»): All modes,
+// the one choice beside Instrumental: one plan, Full sung on it; when Full's take lands, Melody (the voice part on the instrument) and Minus (the voice
+// part as rests) on its seeds, each naming that take its parent; the two choices never both; Melody only refused with the reason, nothing sent
+section("All modes (3030): one plan, Full first, then Melody and Minus on its seeds under its take; Instrumental unticked; Melody only refused");
+await mockClear();
+await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = v; }; set("title", "Modes Song"); set("style", "dark synthwave, 100 BPM");
+  set("lyrics", "[Verse]\\nneon rain on the glass\\n\\n[Chorus]\\nwe run"); set("abc", ""); set("lmSeed", ""); set("soundSeed", ""); set("versions", "1");
+  document.querySelector('input[name="cot"][value="full"]').click(); document.getElementById("instrumental").checked = true;
+  const a = document.getElementById("allModes"); a.checked = true; a.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
+check("All modes stands beside Instrumental with its (i); ticking it unticks Instrumental", await ev(`!!document.querySelector(".plan-head .plan-checks #allModes") &&
+  !!document.querySelector('[data-tip-ref="tip-allmodes"]') && document.getElementById("allModes").checked && !document.getElementById("instrumental").checked`));
+t = await hoverOn('[data-tip-ref="tip-allmodes"]');
+check("  its (i) says the three: Full, Melody and Minus", t?.on && /Full/.test(t.text) && /Melody/.test(t.text) && /Minus/.test(t.text) && /family tree/.test(t.text), t?.text.slice(0, 80));
+await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+await click("#generateBtn");
+const am = await synthAfter(4, 40000);
+// HERESY 3022 (the full run of 26.11.2026 at load 26–31: Minus arrived before Melody, and each was checked as the other): the two instrumentals by their
+// titles, not by their order of arrival; the plan first and Full before both, as the section's title says
+const amBy = (f) => (am || []).find(f) || null, amAt = (b) => (am || []).indexOf(b);
+const amPlan = amBy((b) => b.plan_only), amFull = amBy((b) => !b.plan_only && b.title === "Modes Song");
+const amMel = amBy((b) => / · melody$/.test(b.title || "")), amMinus = amBy((b) => / · minus$/.test(b.title || ""));
+check("  the plan first, Full before Melody and Minus", !!amPlan && !!amFull && amAt(amPlan) === 0 && amAt(amFull) < amAt(amMel) && amAt(amFull) < amAt(amMinus),
+  JSON.stringify(am && am.map((b) => b.plan_only ? "plan" : b.title)));
+check("Generate plans the score once (Full plan, your lyrics)", !!amPlan && amPlan.plan_only === true && amPlan.cot === "full" && /neon rain/.test(amPlan.lyrics),
+  JSON.stringify(am && am.map((b) => ({ plan: !!b.plan_only, cot: b.cot, title: b.title, ins: b.instrumental, parent: b.parent }))));
+check("  Full sung on that score with its voice: the song's lyrics and style, the plan's music seed", !!amFull && !amFull.plan_only && amFull.cot === "full" &&
+  amFull.instrumental === false && amFull.score_planned === true && /neon rain/.test(amFull.lyrics) && amFull.style === "dark synthwave, 100 BPM" &&
+  amFull.title === "Modes Song" && String(amFull.abc || "").length > 40 && amFull.lm_seed !== undefined, JSON.stringify(amFull && { cot: amFull.cot, title: amFull.title, seed: amFull.lm_seed }));
+const melScore = amMel ? await ev(nativeCheck(amMel.abc)) : {}, minScore = amMinus ? await ev(nativeCheck(amMinus.abc)) : {}, fullScore = amFull ? await ev(nativeCheck(amFull.abc)) : {};
+check("  Melody after it: the voice part on the instrument, instrumental style and tags, «· melody»", !!amMel && amMel.instrumental === true && amMel.title === "Modes Song · melody" &&
+  melScore.vocal === 0 && melScore.ins >= fullScore.vocal && /^Instrumental, /.test(amMel.style) && !/neon rain/.test(amMel.lyrics), JSON.stringify({ mel: melScore, full: fullScore }));
+check("  Minus after it: the voice part as rests, the instrument's own notes and the chords kept, «· minus»", !!amMinus && amMinus.instrumental === true &&
+  amMinus.title === "Modes Song · minus" && minScore.vocal === 0 && minScore.ins === fullScore.ins && minScore.chords === fullScore.chords && minScore.ins < melScore.ins,
+  JSON.stringify({ minus: minScore, full: fullScore }));
+const amTake = amMel ? await ev(`(window.ruachTakes() || []).filter(t => t.name === ${JSON.stringify(amMel.parent || "")}).map(t => t.title)[0] || ""`) : "";
+check("  both name Full's take their parent (one family in its tree), on Full's own seeds", !!amMel && !!amMinus && !!amMel.parent && amMel.parent === amMinus.parent && amTake === "Modes Song" &&
+  String(amMel.lm_seed) === String(amFull.lm_seed) && String(amMinus.lm_seed) === String(amFull.lm_seed) && amMel.seed !== undefined && String(amMel.seed) === String(amMinus.seed),
+  JSON.stringify(am && { parent: amMel && amMel.parent, take: amTake, seeds: am.slice(1).map((b) => [b.lm_seed, b.seed]) }));
+await waitFor(`(window.ruachTakes() || []).some(t => t.title === "Modes Song · minus")`, 15000, 200);
+check("  the form keeps your style and lyrics; the planned score is in the score field", await ev(`document.getElementById("style").value === "dark synthwave, 100 BPM" &&
+  /neon rain/.test(document.getElementById("lyrics").value) && document.getElementById("abc").value.length > 40`));
+await mockClear();
+await ev(`(() => { document.querySelector('input[name="cot"][value="melody"]').click(); document.getElementById("abc").value = ""; return true; })()`);
+await click("#generateBtn");
+await toastSays("/All modes plans in Full plan/", 3000);
+check("Melody only with All modes: refused with the reason, nothing sent", (await mockGet("mock/requests")).filter((r) => r.path === "/synth").length === 0 &&
+  await ev(`[...document.querySelectorAll(".toast")].some(t => /All modes plans in Full plan/.test(t.textContent))`));
+await ev(`(() => { const i = document.getElementById("instrumental"); i.checked = true; i.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
+check("ticking Instrumental unticks All modes", await ev(`!document.getElementById("allModes").checked && document.getElementById("instrumental").checked`));
+// HERESY 3030 (the review of 26.11.2026): the plan knows its song (job.song, 2161), and the form filled by assignment (Reuse, Retake) never leaves both boxes
+const amSong = await ev(`(window.ruachPlanSongs() || []).filter((p) => p.title === "Modes Song").map((p) => p.song)[0] || ""`);
+check("  the All modes plan knows its song (its Full's group), so its ✕ as it ends says where the song is (2161)", /^g\d+-\d+$/.test(amSong), amSong);
+const amY = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = await fn(); if (v) return v; await wait(50); } return null; };
+  const post0 = (body) => fetch("/synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  const make = async (title, extra) => {
+    const j = await post0(Object.assign({ title: title, style: "test 3030", lyrics: "[Verse]\\nla", duration: 6, output_format: "wav16" }, extra)).catch(() => null);
+    for (let i = 0; j && j.id && i < 400; i++) { const js = await (await fetch("/job?id=" + j.id)).json(); if (js.status === "done") return (js.takes || [])[0] || ""; await wait(50); }
+    return "";
+  };
+  try {
+    const ins = await make("zz ins 3030", { style: "Instrumental, test 3030.", lyrics: "[Intro]\\n\\n[Verse]\\n", instrumental: true });
+    const voc = await make("zz voc 3030", { instrumental: false });
+    if (!ins || !voc) return { made: [!!ins, !!voc] };
+    await window.ruachRefreshLibrary(); await wait(200);
+    $("instrumental").checked = false; $("allModes").checked = true;
+    window.ruachOpenTake(ins); await wait(150); $("reuseTake").click(); await wait(300);
+    o.reuseIns = { ins: $("instrumental").checked, all: $("allModes").checked };
+    $("instrumental").checked = false; $("allModes").checked = true;
+    window.ruachOpenTake(voc); await wait(150); $("retakeTake").click();
+    await until(() => !$("codesNote").classList.contains("is-hidden"), 3000);
+    o.retakeVoc = { ins: $("instrumental").checked, all: $("allModes").checked, codes: !$("codesNote").classList.contains("is-hidden") };
+  } finally {
+    if (!$("codesNote").classList.contains("is-hidden")) $("dropCodes").click();
+    $("instrumental").checked = false; $("allModes").checked = false;
+  }
+  return o; })()`, 60000);
+check("  Reuse of an instrumental take with All modes ticked: Instrumental ticked, All modes unticked; Retake of a vocal take: its codes loaded, All modes unticked",
+  !!amY.reuseIns && amY.reuseIns.ins === true && amY.reuseIns.all === false && !!amY.retakeVoc && amY.retakeVoc.codes && amY.retakeVoc.all === false, JSON.stringify(amY));
+await ev(`document.getElementById("instrumental").checked = false; document.getElementById("allModes").checked = false; document.querySelector('input[name="cot"][value="full"]').click(); true`);
+
+// HERESY 3092 (Viktor 28.11.2026: «По галочкам добавь короткий тост, чтобы быть уверенными наверняка»): All modes and Instrumental stand in different
+// panels, and the one 3030's guard unticked went off out of view; a short toast names it and says why: a click on either box, Reuse of an instrumental,
+// Retake's codes, the score made instrumental, Generate's catch of both ticked by assignment (nothing sent); in the page's language; none when nothing went off
+section("the two boxes' toast (3092): the box the guard unticks named with its reason, on a click, on Reuse and Retake, on Make instrumental and at Generate, in the page's language; none when nothing went off");
+await mockClear();
+const tg3092 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = await fn(); if (v) return v; await wait(50); } return null; };
+  const said = () => [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent).filter((t) => / turned off: |выключен|выключены/.test(t));
+  const clear = () => document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+  const both = (a, i) => { $("allModes").checked = a; $("instrumental").checked = i; };
+  const read = () => ({ all: $("allModes").checked, ins: $("instrumental").checked, said: said() });
+  const post0 = (body) => fetch("/synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  const make = async (title, extra) => {
+    const j = await post0(Object.assign({ title: title, style: "test 3092", lyrics: "[Verse]\\nla", duration: 6, output_format: "wav16" }, extra)).catch(() => null);
+    for (let i = 0; j && j.id && i < 400; i++) { const js = await (await fetch("/job?id=" + j.id)).json(); if (js.status === "done") return (js.takes || [])[0] || ""; await wait(50); }
+    return "";
+  };
+  const styleWas = $("style").value, abcWas = $("abc").value;
+  try {
+    both(false, false); clear();
+    $("allModes").click(); o.quiet = read();                                 // nothing to untick: nothing said
+    $("instrumental").click(); o.insOverAll = read(); clear();
+    $("allModes").click(); o.allOverIns = read(); clear();
+    $("allModes").click(); o.offByHand = read(); clear();   // unticking by hand says nothing
+    // the score made instrumental with All modes on
+    both(true, false); $("abc").value = ""; document.querySelector('[data-abc="score"]').click(); await wait(100);
+    $("abcInstrumental").click(); await wait(100); o.make = read(); clear();
+    // Generate's catch: both ticked by assignment (no change event), a style past 800 so nothing sings
+    both(true, true); $("style").value = "x".repeat(900);
+    $("composeForm").requestSubmit(); await wait(150); o.generate = read(); clear();
+    $("style").value = styleWas;
+    // Reuse of an instrumental take, Retake of a vocal one, All modes ticked before each
+    const ins = await make("zz ins 3092", { style: "Instrumental, test 3092.", lyrics: "[Intro]\\n\\n[Verse]\\n", instrumental: true });
+    const voc = await make("zz voc 3092", { instrumental: false });
+    if (ins && voc) {
+      await window.ruachRefreshLibrary(); await wait(200);
+      both(true, false); window.ruachOpenTake(ins); await wait(150); $("reuseTake").click(); await wait(300); o.reuse = read(); clear();
+      both(true, false); window.ruachOpenTake(voc); await wait(150); $("retakeTake").click();
+      await until(() => !$("codesNote").classList.contains("is-hidden"), 3000); await wait(100); o.retake = read(); clear();
+      if (!$("codesNote").classList.contains("is-hidden")) $("dropCodes").click();
+    } else o.made = [!!ins, !!voc];
+    // in Russian
+    await window.RuachI18n.set("ru"); await wait(300);
+    both(true, false); $("instrumental").click(); o.ru = read(); clear();
+  } finally {
+    await window.RuachI18n.set("en"); await wait(300);
+    if (!$("codesNote").classList.contains("is-hidden")) $("dropCodes").click();
+    both(false, false); $("style").value = styleWas; $("abc").value = abcWas;
+  }
+  return o; })()`, 60000);
+const ALL_OFF3092 = "All modes turned off: Instrumental is on, and the two never go together", INS_OFF3092 = "Instrumental turned off: All modes makes its own instrumentals";
+const one3092 = (r, text) => !!r && r.said.length === 1 && r.said[0] === text;
+check("a click on All modes with Instrumental off: nothing said; unticking by hand: nothing said", !!tg3092.quiet && tg3092.quiet.all && tg3092.quiet.said.length === 0 &&
+  !!tg3092.offByHand && !tg3092.offByHand.all && !tg3092.offByHand.ins && tg3092.offByHand.said.length === 0, JSON.stringify([tg3092.quiet, tg3092.offByHand]));
+check("  Instrumental over All modes: All modes off, one toast says so and why", !!tg3092.insOverAll && tg3092.insOverAll.ins && !tg3092.insOverAll.all && one3092(tg3092.insOverAll, ALL_OFF3092), JSON.stringify(tg3092.insOverAll));
+check("  All modes over Instrumental: Instrumental off, one toast says so and why", !!tg3092.allOverIns && tg3092.allOverIns.all && !tg3092.allOverIns.ins && one3092(tg3092.allOverIns, INS_OFF3092), JSON.stringify(tg3092.allOverIns));
+check("  Make instrumental with All modes on: Instrumental on, All modes off and said", !!tg3092.make && tg3092.make.ins && !tg3092.make.all && one3092(tg3092.make, ALL_OFF3092), JSON.stringify(tg3092.make));
+check("  Generate with both ticked by assignment: All modes off, Instrumental kept, said; nothing sent", !!tg3092.generate && tg3092.generate.ins && !tg3092.generate.all && one3092(tg3092.generate, ALL_OFF3092) &&
+  (await mockGet("mock/requests")).filter((r) => r.path === "/synth" && !/test 3092/.test(r.body)).length === 0, JSON.stringify(tg3092.generate));
+check("  Reuse of an instrumental take: All modes off, said; Retake's codes: All modes off, «loaded codes fix one take»", !!tg3092.reuse && tg3092.reuse.ins && !tg3092.reuse.all && one3092(tg3092.reuse, ALL_OFF3092) &&
+  !!tg3092.retake && !tg3092.retake.all && one3092(tg3092.retake, "All modes turned off: loaded codes fix one take"), JSON.stringify({ reuse: tg3092.reuse, retake: tg3092.retake, made: tg3092.made }));
+check("  in Russian: «Все режимы» выключены, the reason in Russian", !!tg3092.ru && one3092(tg3092.ru, "«Все режимы» выключены: включён Инструментал, а вместе они не идут"), JSON.stringify(tg3092.ru));
+
+// HERESY 3041 (PLAN «Конец плана минус 10 с»; Viktor 26.11.2026: «если считаешь геморным костылём, переведи в опцию, отключенную по дефолту»): the floor at
+// the plan's end, a box under Follow my sections, off by default. Off, the request carries no floor of its own (the engine's 750, as before 3017's
+// probes); on, the floor at the music's ceiling (the engine lowers it to 10 s before the plan's end: 3017's floor); Direct and Free tempo send none, and
+// Generate says so; the draft keeps it over an F5; its (i) in the page's language; a run that lands says what it did; a take made with it ticks it on Reuse
+section("Floor at the plan's end (3041): off by default and nothing sent; on, the floor at the ceiling; Direct and Free tempo said; kept over an F5; its (i) in the page's language; a take made with it ticks it on Reuse");
+await mockClear();
+// Max length at 4:00 for the section (the floor at its default 0:30 under a ceiling of 6000), the form's own put back at its end
+const peLen = await ev(`(() => { const m = document.getElementById("maxLength"), was = m.value; m.value = "240"; m.dispatchEvent(new Event("input", { bubbles: true }));
+  m.dispatchEvent(new Event("change", { bubbles: true })); return was; })()`);
+await sleep(200);
+const pe0 = await ev(`(() => { window.ruachCv("setup", "plan"); const $ = (id) => document.getElementById(id), set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
+  set("title", "Floor Song"); set("style", "dark synthwave, 100 BPM"); set("lyrics", "[Verse]\\nneon rain on the glass\\n\\n[Chorus]\\nwe run"); set("abc", ""); set("versions", "1");
+  document.querySelector('input[name="cot"][value="full"]').click(); $("instrumental").checked = false; $("allModes").checked = false; window.ruachFreeTempo(false);
+  const box = $("planEndFloor"), row = $("planEndRow"), r = window.ruachBuildRequest(), b = row ? row.getBoundingClientRect() : null;
+  return { box: !!box, inPlan: !!document.querySelector(".plan-field #followRow + #planEndRow #planEndFloor"), info: !!document.querySelector('#planEndRow [data-tip-ref="tip-planend"]'),
+    off: !!box && !box.checked && !window.ruachPlanEndOn(), shown: !!b && b.height > 10 && b.width > 100,
+    label: row ? row.querySelector("strong").textContent : "", sent: r.semantic_sampling && r.semantic_sampling.min_tokens !== undefined ? r.semantic_sampling.min_tokens : "none",
+    knobs: [document.querySelector('input[data-group="semantic"][data-key="min_tokens"]').value, document.querySelector('input[data-group="semantic"][data-key="max_tokens"]').value] }; })()`);
+check("the box «Floor at the plan's end» stands under Follow my sections with its (i), off by default; off, the request carries no floor of its own (the engine's 750, as before 3017)",
+  pe0.box && pe0.inPlan && pe0.info && pe0.off && pe0.shown && pe0.label === "Floor at the plan's end" && pe0.sent === "none", JSON.stringify(pe0));
+const pe1 = await ev(`(() => { const $ = (id) => document.getElementById(id), knob = () => document.querySelector('input[data-group="semantic"][data-key="min_tokens"]').value;
+  const min = (r) => r.semantic_sampling && r.semantic_sampling.min_tokens !== undefined ? r.semantic_sampling.min_tokens : "none", knobWas = knob();
+  $("planEndFloor").click();
+  const hi = +document.querySelector('input[data-group="semantic"][data-key="max_tokens"]').value, full = min(window.ruachBuildRequest());
+  document.querySelector('input[name="cot"][value="melody"]').click(); const melody = min(window.ruachBuildRequest());
+  document.querySelector('input[name="cot"][value="off"]').click(); const direct = min(window.ruachBuildRequest());
+  document.querySelector('input[name="cot"][value="full"]').click(); window.ruachFreeTempo(true); const free = min(window.ruachBuildRequest()); window.ruachFreeTempo(false);
+  return { on: window.ruachPlanEndOn(), hi, full, melody, direct, free, knob: knob() === knobWas }; })()`);
+check("  on: the floor goes out at the music's ceiling in Full and Melody (the engine lowers it to 10 s before the plan's end: 3017's floor); Direct and Free tempo send none; the Min length knob untouched",
+  pe1.on && pe1.hi > 0 && pe1.full === pe1.hi && pe1.melody === pe1.hi && pe1.direct === "none" && pe1.free === "none" && pe1.knob, JSON.stringify(pe1));
+// three Generates on the mock, each render cancelled at once: on in Full, off in Full, on in Direct
+await mockClear();
+await ev(`(() => { const real = window.fetch; window.__tPe = { real };
+  window.fetch = (u, o) => real(u, o).then((r) => { if (String(u).indexOf("/synth") >= 0 && o && o.method === "POST") r.clone().json().then((j) => { real("/job?id=" + encodeURIComponent(j.id) + "&cancel=1", { method: "POST" }); }).catch(() => {}); return r; });
+  return true; })()`);
+await sleep(300);
+await ev(`(document.getElementById("generateBtn").click(), true)`);
+const peA = await synthAfter(1, 15000);
+await sleep(1500);
+await ev(`(() => { document.getElementById("planEndFloor").click(); document.getElementById("generateBtn").click(); return true; })()`);
+const peB = await synthAfter(2, 15000);
+await sleep(1500);
+await ev(`(() => { document.getElementById("planEndFloor").click(); document.querySelector('input[name="cot"][value="off"]').click(); document.getElementById("generateBtn").click(); return true; })()`);
+const peC = await synthAfter(3, 15000);
+const peSaid = await toastSays("/Floor at the plan's end: not used here/", 4000);
+await sleep(1500);
+await ev(`(() => { document.querySelector('input[name="cot"][value="full"]').click(); if (window.__tPe) { window.fetch = window.__tPe.real; delete window.__tPe; } return true; })()`);
+const peMin = (s, i) => (s && s[i] ? (s[i].semantic_sampling && s[i].semantic_sampling.min_tokens !== undefined ? s[i].semantic_sampling.min_tokens : "none") : "missing");
+check("  Generate sends it so: on, the floor at the ceiling; off, none (the request as before 3041); on in Direct, none, and said",
+  peMin(peA, 0) === pe1.hi && peMin(peB, 1) === "none" && peMin(peC, 2) === "none" && peSaid, JSON.stringify({ a: peMin(peA, 0), b: peMin(peB, 1), c: peMin(peC, 2), said: peSaid }));
+await sleep(700);   // the draft's 400 ms
+const peDraft = await ev(`(() => { try { return JSON.parse(localStorage.getItem("yue2.draft") || "{}").plan_end_floor; } catch (e) { return "?"; } })()`);
+await navigate(1);
+await sleep(500);
+const peF5 = await ev(`[window.ruachPlanEndOn(), document.getElementById("planEndFloor").checked]`);
+check("  kept in the draft (it follows the Studio's scope) and back after an F5, as Follow my sections and All modes are", peDraft === true && peF5[0] === true && peF5[1] === true, JSON.stringify({ draft: peDraft, f5: peF5 }));
+await ev(`(async () => { await window.RuachI18n.set("ru"); return true; })()`);
+await sleep(400);
+const peLabelRu = await ev(`document.querySelector("#planEndRow strong").textContent`);
+t = await hoverOn('[data-tip-ref="tip-planend"]');
+const peRu = t ? t.text.replace(/\s+/g, " ") : "";
+await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+await waitFor(`!(${tipOn})`, 2000, 50);
+await ev(`(async () => { await window.RuachI18n.set("en"); return true; })()`);
+await sleep(400);
+t = await hoverOn('[data-tip-ref="tip-planend"]');
+const peEn = t ? t.text.replace(/\s+/g, " ") : "";
+await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+await waitFor(`!(${tipOn})`, 2000, 50);
+check("  its (i) says what it does and what 3017 measured, in the page's language (ru: its label too), and in English again",
+  peLabelRu === "Нижняя граница у конца плана" && /^Нижняя граница у конца плана, выключена, пока не отметишь/.test(peRu) && /Замер 26\.11\.2026 \(HERESY 3017\)/.test(peRu) && !/quiet bed/.test(peRu) &&
+  /^Floor at the plan's end, off unless you tick it/.test(peEn) && /a quiet bed until the floor; no Outro was gained/.test(peEn), peLabelRu + " · " + peRu.slice(0, 110) + " · " + peEn.slice(0, 70));
+const peSays = await ev(`(async () => { const d = { floor_lowered: { asked: 480, to: 256, plan: 266 }, floor_bound: { floor: 480, cap: 430, by: "window" } };
+  const o = { en: window.ruachPlanEndSays(d, "lowered"), bound: window.ruachPlanEndSays(d, "bound") };
+  await window.RuachI18n.set("ru"); o.ru = window.ruachPlanEndSays(d, "lowered"); await window.RuachI18n.set("en"); return o; })()`);
+check("  a run that lands says what the floor did in its own words, in the page's language: held to 10 s before the score's end; held to the run's room (never «lower Min length»)",
+  peSays.en === "Floor at the plan's end: the music was held to 4:16, 10 s before the end of its score at 4:26" &&
+  /^Floor at the plan's end: the song was held to 7:10, all this run had room for/.test(peSays.bound) && /Untick Floor at the plan's end/.test(peSays.bound) &&
+  peSays.ru === "Нижняя граница у конца плана: музыку держали до 4:16, за 10 с до конца её партитуры на 4:26", JSON.stringify(peSays));
+const peR = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), knob = () => document.querySelector('input[data-group="semantic"][data-key="min_tokens"]');
+  // the knob's own floor: a 6 s take's ceiling holds the floor under it for the while (syncMusicCeiling), its own value kept in dataset.floor
+  const floorOf = () => { const k = knob(); return k.dataset.held !== undefined && k.value === k.dataset.held ? k.dataset.floor : k.value; };
+  const post0 = (body) => fetch("/synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  const make = async (title, ss) => {
+    const j = await post0({ title: title, style: "test 3041", lyrics: "[Verse]\\nla", duration: 6, output_format: "wav16", semantic_sampling: ss }).catch(() => null);
+    for (let i = 0; j && j.id && i < 400; i++) { const js = await (await fetch("/job?id=" + j.id)).json(); if (js.status === "done") return (js.takes || [])[0] || ""; await wait(50); }
+    return "";
+  };
+  const o = {}, lenWas = $("maxLength").value;
+  try {
+    const floored = await make("zz floor 3041", { min_tokens: 12000, max_tokens: 12000 }), plain = await make("zz plain 3041", { min_tokens: 900 });
+    if (!floored || !plain) return { made: [!!floored, !!plain] };
+    await window.ruachRefreshLibrary(); await wait(200);
+    if (window.ruachPlanEndOn()) $("planEndFloor").click();
+    window.ruachOpenTake(floored); await wait(150); $("reuseTake").click(); await wait(300);
+    o.floored = { on: window.ruachPlanEndOn(), knob: floorOf() };
+    window.ruachOpenTake(plain); await wait(150); $("reuseTake").click(); await wait(300);
+    o.plainAfter = { on: window.ruachPlanEndOn(), knob: floorOf() };
+    $("planEndFloor").click();
+    window.ruachOpenTake(plain); await wait(150); $("reuseTake").click(); await wait(300);
+    o.plainOff = { on: window.ruachPlanEndOn(), knob: floorOf() };
+  } finally {
+    if (window.ruachPlanEndOn()) $("planEndFloor").click();
+    $("maxLength").value = lenWas; $("maxLength").dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  return o; })()`, 60000);
+check("  Reuse of a take made with it (its floor at its ceiling) ticks the box and puts Min length back to its default; a take made without it unticks it (the review), its own floor in the knob",
+  !!peR.floored && peR.floored.on === true && peR.floored.knob === "750" && !!peR.plainAfter && peR.plainAfter.on === false && peR.plainAfter.knob === "900" &&
+  !!peR.plainOff && peR.plainOff.on === false && peR.plainOff.knob === "900", JSON.stringify(peR));
+// HERESY 3041 (the review of 27.11.2026): the landing's words by the box's own mark on the request (never sent), not guessed from a floor at its ceiling;
+// a supplied score with no tempo line sends no floor; the mark never reaches the engine
+const peMark = await ev(`(() => { const $ = (id) => document.getElementById(id), knob = (k) => document.querySelector('input[data-group="semantic"][data-key="' + k + '"]');
+  const S = window.ruachSummarize, was = window.ruachPlanEndOn(), lo = knob("min_tokens").value, min = (r) => r.semantic_sampling && r.semantic_sampling.min_tokens !== undefined ? r.semantic_sampling.min_tokens : "none";
+  if (!was) $("planEndFloor").click();
+  const on = window.ruachBuildRequest(), echo = Object.assign({}, on);
+  delete echo.plan_end_floor;                                  // a run from elsewhere: the engine's request never carries the mark
+  const abcWas = $("abc").value, open = !!($("abcOpening") && $("abcOpening").checked);
+  if ($("abcOpening")) $("abcOpening").checked = false;
+  $("abc").value = "X:1\\nM:4/4\\nL:1/8\\nK:C\\nV:Vocal\\nC2D2E2F2|\\n"; const noQ = window.ruachBuildRequest();
+  $("abc").value = "X:1\\nM:4/4\\nL:1/8\\nQ:1/4=100\\nK:C\\nV:Vocal\\nC2D2E2F2|\\n"; const withQ = window.ruachBuildRequest();
+  $("abc").value = abcWas; if ($("abcOpening")) $("abcOpening").checked = open;
+  $("planEndFloor").click();                                   // off: a Min length typed at Max length
+  knob("min_tokens").value = knob("max_tokens").value; const typed = window.ruachBuildRequest();
+  knob("min_tokens").value = lo;
+  if (was !== window.ruachPlanEndOn()) $("planEndFloor").click();
+  return { on: S(on).planEnd, mark: on.plan_end_floor, typed: S(typed).planEnd, typedAtCeiling: min(typed) === +knob("max_tokens").value, echo: S(echo).planEnd,
+    noQ: min(noQ), lo: +lo, noQmark: noQ.plan_end_floor === undefined, withQ: min(withQ), hi: +knob("max_tokens").value, back: window.ruachPlanEndOn() === was }; })()`);
+check("  (the review) the landing says 3041's words only for a run the box floored, by the request's own mark: never for a Min length typed at Max length, nor a run from elsewhere; never sent (Generate's POST above holds none)",
+  peMark.on === true && peMark.mark === true && peMark.typed === false && peMark.typedAtCeiling && peMark.echo === false && peMark.back &&
+  !!(peA && peA[0]) && !Object.prototype.hasOwnProperty.call(peA[0], "plan_end_floor"), JSON.stringify(Object.assign({ sentKeys: peA && peA[0] ? Object.keys(peA[0]).filter((k) => /plan_end/.test(k)) : "none" }, peMark)));
+check("  (the review) a score of your own with no tempo line (Q:) sends no floor, its end not known; with Q: the floor at the ceiling",
+  (peMark.noQ === "none" || peMark.noQ === peMark.lo) && peMark.noQ !== peMark.hi && peMark.noQmark && peMark.withQ === peMark.hi && peMark.hi > 0, JSON.stringify(peMark));
+await ev(`(() => { const m = document.getElementById("maxLength"); m.value = ${JSON.stringify(peLen)}; m.dispatchEvent(new Event("input", { bubbles: true }));
+  m.dispatchEvent(new Event("change", { bubbles: true })); document.querySelector('input[name="cot"][value="full"]').click(); return true; })()`);
+
+// HERESY 3108 (PLAN «Перепланировать битую партитуру», Viktor 27.11.2026, after Timon's PR #21: a switch, on by default; 2 retries on seeds derived
+// from the song's own; the retries spent shown as 1087 shows a broken score; every retry and why in the take's record). The stand-in server plans a
+// broken score again as the engine does (score-guard.h, proven there by test-score-guard and on the processor), the seeds whose plan is broken or
+// written as given named by /mock/flags; here the page: what it sends, what it says, what the take keeps, and the switch off as before
+section("Plan a broken score again (3108): on by default, plan_retries 2 wherever a score is planned; a song planned again says it and its take keeps each plan; the retries spent: the Babel window, each plan said; the page's own plans on the derived seeds; off as before");
+const rplFlags = (f) => fetch(BASE + "mock/flags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ plan_broken: {}, plan_scores: {} }, f)) });
+const rplSynth = async () => (await (await fetch(BASE + "mock/requests")).json()).filter((r) => r.path === "/synth").map((r) => JSON.parse(r.body));
+const rplForm = (seed) => ev(`(() => { const $ = (id) => document.getElementById(id), set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
+  set("title", "Replan Song"); set("style", "dark synthwave, 100 BPM"); set("lyrics", "[Verse]\\nneon rain on the glass\\n\\n[Chorus]\\nwe run"); set("abc", ""); set("versions", "1");
+  const m = [...document.querySelectorAll("select")].find((x) => [...x.options].some((o) => o.value === "roll"));
+  if (m) { m.value = "random"; m.dispatchEvent(new Event("change", { bubbles: true })); }   // Random (−1): an empty field a new seed each run, a typed one Fixed
+  set("lmSeed", ""); set("abcSeed", ${JSON.stringify(seed)}); document.querySelector('input[name="cot"][value="full"]').click(); $("instrumental").checked = false; $("allModes").checked = false;   // HERESY 3169: the score's seed
+  window.ruachFreeTempo(false); document.querySelectorAll(".hd-back").forEach((b) => b.remove()); return true; })()`);
+const rplBabel = (ms = 15000) => waitFor(`(() => { const b = document.querySelector(".sg-box"); return b ? { title: b.querySelector(".hd-title").textContent, body: b.querySelector(".hd-body").textContent,
+  anew: !!b.querySelector('[data-sg="anew"]') } : null; })()`, ms, 100);
+const rplBabelClose = () => ev(`(document.querySelectorAll(".hd-back").forEach((b) => b.remove()), true)`);
+let rplWant = null;
+const rplModeWas = await ev(`(() => { const m = [...document.querySelectorAll("select")].find((x) => [...x.options].some((o) => o.value === "roll")); return m ? m.value : null; })()`);
+rplWant = await ev(`(() => { try { const w = localStorage.getItem("yue2.wantKey"); localStorage.removeItem("yue2.wantKey"); return w; } catch (e) { return null; } })()`);
+await mockClear(); await rplFlags({});
+await rplForm("");
+const rpl0 = await ev(`(() => { window.ruachCv("setup", "plan"); const $ = (id) => document.getElementById(id), box = $("planRetry"), row = $("planRetryRow"), b = row ? row.getBoundingClientRect() : null;
+  const pick = (v) => { document.querySelector('input[name="cot"][value="' + v + '"]').click(); return window.ruachBuildRequest(); };
+  const o = { box: !!box, on: !!box && box.checked && window.ruachPlanRetryOn(), info: !!document.querySelector('#planRetryRow [data-tip-ref="tip-planretry"]'),
+    under: !!document.querySelector("#planEndRow + #planRetryRow"), shown: !!b && b.height > 10 && b.width > 100, label: row ? row.querySelector("strong").textContent : "" };
+  o.full = pick("full").plan_retries; o.melody = pick("melody").plan_retries; o.direct = pick("off").plan_retries === undefined; pick("full");
+  $("abc").value = "X:1\\nM:4/4\\nL:1/16\\nK:C\\nV: Vocal\\nc16|\\n"; o.ownScore = window.ruachBuildRequest().plan_retries; $("abc").value = "";
+  const onReq = window.ruachBuildRequest(); box.click(); const offReq = window.ruachBuildRequest(); o.offSays = window.ruachPlanRetryOn(); box.click();
+  const strip = (r) => { const c = Object.assign({}, r); delete c.plan_retries; return JSON.stringify(c); };
+  o.offNone = !("plan_retries" in offReq) && !("plan_retried" in offReq) && !("plan_seed" in offReq); o.offSame = strip(onReq) === JSON.stringify(offReq);
+  return o; })()`);
+check("the box «Plan a broken score again» stands under Floor at the plan's end with its (i), ticked by default; on, the request asks plan_retries 2 in Full and Melody (a score of yours too, where a plan may be asked), none in Direct",
+  rpl0.box && rpl0.on && rpl0.info && rpl0.under && rpl0.shown && rpl0.label === "Plan a broken score again" && rpl0.full === 2 && rpl0.melody === 2 && rpl0.direct && rpl0.ownScore === 2, JSON.stringify(rpl0));
+check("  off: the request is the one before, byte for byte (no plan_retries, no record), all else the same", !rpl0.offSays && rpl0.offNone && rpl0.offSame, JSON.stringify(rpl0));
+let rplTip = await hoverOn('[data-tip-ref="tip-planretry"]');
+check("  its (i) says what it does: up to 2 times, the song's seed + 1, + 2, the take's record, the Babel window when all are broken, off as before",
+  rplTip?.on && /up to 2 times/.test(rplTip.text) && /seed \+ 1, seed \+ 2/.test(rplTip.text) && /Babel window/.test(rplTip.text) && /Off: a broken score stops the run at once/.test(rplTip.text), rplTip?.text.slice(0, 120));
+await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+
+// 1. a plain Full run: the engine plans the broken score again on seed + 1 and sings it; the page says it, the take keeps it
+await mockClear(); await rplFlags({ plan_broken: { "4100": "colons in a run of 5" } });
+await rplForm("4100");
+await ev(`(document.getElementById("generateBtn").click(), true)`);
+const rpl1s = await synthAfter(1, 15000);
+const rpl1toast = await toastSays("/planned again ×1: sung from score seed 4101/", 30000);
+const rpl1 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+  let take = null;
+  for (let i = 0; i < 100 && !take; i++) { take = (window.ruachTakes() || []).find((t) => t.title === "Replan Song"); if (!take) await wait(100); }
+  if (!take) return { none: true };
+  const rq = await fetch("/library/request?name=" + encodeURIComponent(take.name)).then((r) => r.json());
+  o.rec = { tries: rq.plan_retried, seed: rq.plan_seed, retries: rq.plan_retries, lm: rq.lm_seed };
+  window.ruachOpenTake(take.name);
+  for (let i = 0; i < 80 && !document.querySelector("#metaGrid .medcard [data-field='Planned again']"); i++) await wait(100);
+  const f = Object.fromEntries([...document.querySelectorAll("#metaGrid [data-field]")].map((d) => [d.dataset.field, d.dataset.value]));
+  o.plan = f["Plan"]; o.again = f["Planned again"]; o.sw = f["Plan a broken score again"];
+  await wait(300);
+  return o; })()`);
+check("a Full run whose first plan is broken (seed 4100): asked with plan_retries 2, planned again on 4101 and sung; said as it lands",
+  !!rpl1s && rpl1s[0].plan_retries === 2 && String(rpl1s[0].abc_seed) === "4100" && !rpl1s[0].plan_only && rpl1toast, JSON.stringify({ sent: rpl1s && rpl1s.map((b) => ({ r: b.plan_retries, s: b.abc_seed })), toast: rpl1toast }));
+check("  its take keeps the record (plan_retried [4100: its fault], plan_seed 4101) and its card and Score Planner say it; The run: the switch on · 2",
+  !rpl1.none && Array.isArray(rpl1.rec.tries) && rpl1.rec.tries.length === 1 && rpl1.rec.tries[0].seed === 4100 && rpl1.rec.tries[0].why === "colons in a run of 5" && rpl1.rec.seed === 4101 &&
+  rpl1.plan === "planned again ×1: sung from score seed 4101" && rpl1.again === "4100: colons in a run of 5 → 4101" && /^on · 2$/.test(rpl1.sw || ""), JSON.stringify(rpl1));
+
+// 2. two broken, then whole: sung from seed + 2
+await mockClear(); await rplFlags({ plan_broken: { "4150": "no meter (M:)", "4151": "colons in a run of 4" } });
+await rplForm("4150");
+await ev(`(document.getElementById("generateBtn").click(), true)`);
+const rpl2toast = await toastSays("/planned again ×2: sung from score seed 4152/", 30000);
+const rpl2 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let take = null; for (let i = 0; i < 100; i++) { take = (window.ruachTakes() || []).filter((t) => t.title === "Replan Song")[0]; if (take) { const q = await fetch("/library/request?name=" + encodeURIComponent(take.name)).then((r) => r.json()); if (q.plan_seed === 4152) return { seeds: q.plan_retried.map((t) => t.seed), why: q.plan_retried.map((t) => t.why), sung: q.plan_seed }; } await wait(100); }
+  return null; })()`);
+check("  two broken plans, then a whole one: sung from 4152, both broken plans kept (4150, 4151) with their faults",
+  rpl2toast && !!rpl2 && JSON.stringify(rpl2.seeds) === "[4150,4151]" && rpl2.why[1] === "colons in a run of 4" && rpl2.sung === 4152, JSON.stringify(rpl2));
+
+// 3. every plan broken, a random seed, a chord that swallowed its notes: the Babel window as 1087 shows it, each plan said, no 2959 new seed
+await mockClear(); await rplFlags({ plan_broken: { "*": "a chord symbol swallowed notes (\"Ea4g2f2e8-|\")" } });
+await rplForm("");
+await ev(`(document.getElementById("generateBtn").click(), true)`);
+const rpl3 = await rplBabel();
+await sleep(1500);
+const rpl3s = await rplSynth();
+check("every plan broken (the engine planned it again twice): the run stops in the Babel window with 1087's words, and says the three plans and their seeds",
+  !!rpl3 && rpl3.title === "Babel in the score: the run stopped before the music" && /The music half \(AR\) wrote a score that is not one/.test(rpl3.body) &&
+  /Planned 3 times, on score seeds \d+, \d+, \d+: broken each time\./.test(rpl3.body), JSON.stringify(rpl3));
+check("  nothing else sent: no new seed of 2959's (the engine's retries stand for it)", rpl3s.length === 1 && rpl3s[0].plan_retries === 2, JSON.stringify(rpl3s.map((b) => ({ r: b.plan_retries, s: b.lm_seed }))));
+await rplBabelClose();
+
+// 4. the switch off, the same: refused at once, 2959's one new seed as before, then the Babel window without a word of plans
+await mockClear();
+await rplForm("");
+await ev(`(document.getElementById("planRetry").click(), document.getElementById("generateBtn").click(), true)`);
+const rpl4 = await rplBabel(20000);
+await sleep(1500);
+const rpl4s = await rplSynth();
+check("the switch off: no plan_retries asked, the song planned again once with a new score seed (2959, as before), then the Babel window, no plans said",
+  rpl4s.length === 2 && !("plan_retries" in rpl4s[0]) && !("plan_retries" in rpl4s[1]) && String(rpl4s[1].abc_seed) !== String(rpl4s[0].abc_seed) && !!rpl4 && !/Planned \d+ times/.test(rpl4.body),
+  JSON.stringify({ sent: rpl4s.map((b) => ({ r: b.plan_retries, s: b.lm_seed })), win: rpl4 && rpl4.body.slice(0, 160) }));
+await rplBabelClose();
+await ev(`(document.getElementById("planRetry").click(), true)`);
+
+// 5. a plan the page asks for (a key chosen): its own reader refuses the first plan (1618's Bold plan, two Ins lines), planned again on seed + 1
+const rplPlans = JSON.parse(readFileSync(resolve(ROOT, "tools", "plans-1618.json"), "utf-8"));
+await ev(`(() => { try { localStorage.setItem("yue2.wantKey", "Am"); } catch (e) {} return true; })()`);
+await mockClear(); await rplFlags({ plan_scores: { "4300": rplPlans.bad } });
+await rplForm("4300");
+await ev(`(document.getElementById("generateBtn").click(), true)`);
+const rpl5s = await synthAfter(3, 30000);
+const rpl5 = (rpl5s || []).map((b) => ({ plan: !!b.plan_only, s: b.abc_seed, r: b.plan_retries, tries: b.plan_retried, ps: b.plan_seed, sp: !!b.score_planned }));
+check("a key chosen: the page's reader refuses the first plan (4300): planned again on 4301 with the one retry left; the song sung on its own seed 4300, its record (4300: why) and plan_seed 4301",
+  rpl5.length >= 3 && rpl5[0].plan && String(rpl5[0].s) === "4300" && rpl5[0].r === 2 && rpl5[1].plan && String(rpl5[1].s) === "4301" && rpl5[1].r === 1 &&
+  !rpl5[2].plan && String(rpl5[2].s) === "4300" && rpl5[2].sp && Array.isArray(rpl5[2].tries) && rpl5[2].tries.length === 1 && String(rpl5[2].tries[0].seed) === "4300" &&
+  /Vocal/.test(rpl5[2].tries[0].why) && String(rpl5[2].ps) === "4301", JSON.stringify(rpl5));
+
+// 6. a key chosen, the engine refuses the first plan: planned again inside the plan's run, said, the song carries the record
+await mockClear(); await rplFlags({ plan_broken: { "4400": "no meter (M:)" } });
+await rplForm("4400");
+await ev(`(document.getElementById("generateBtn").click(), true)`);
+const rpl6s = await synthAfter(2, 30000);
+const rpl6t = await toastSays("/The planned score was broken: planned again on score seed 4401/", 8000);
+const rpl6 = (rpl6s || []).map((b) => ({ plan: !!b.plan_only, s: b.abc_seed, tries: b.plan_retried, ps: b.plan_seed }));
+check("  the engine planned the key's plan again inside its run (4400 broken, 4401 whole): said, and the song carries its record on seed 4400",
+  rpl6t && rpl6.length >= 2 && rpl6[0].plan && !rpl6[1].plan && String(rpl6[1].s) === "4400" && rpl6[1].tries && String(rpl6[1].tries[0].seed) === "4400" && String(rpl6[1].ps) === "4401",
+  JSON.stringify({ rpl6, rpl6t }));
+
+// 7. a key chosen, every plan broken: the plan's run refused after its retries: the Babel window, each plan said, nothing more sent
+await mockClear(); await rplFlags({ plan_broken: { "*": "colons in a run of 6" } });
+await rplForm("4500");
+await ev(`(document.getElementById("generateBtn").click(), true)`);
+const rpl7 = await rplBabel();
+await sleep(1500);
+const rpl7s = await rplSynth();
+check("  every plan of the key's broken: the Babel window, the three plans said (4500, 4501, 4502), its «Plan again with a new seed» as before; nothing more sent",
+  !!rpl7 && /Planned 3 times, on score seeds 4500, 4501, 4502: broken each time\./.test(rpl7.body) && rpl7.anew && rpl7s.length === 1, JSON.stringify({ win: rpl7 && rpl7.body.slice(0, 200), n: rpl7s.length }));
+await rplBabelClose();
+
+// 8. the switch off, a key chosen, the reader refuses every plan: 1618 as before: one new random seed, then the Babel window
+await mockClear(); await rplFlags({ plan_scores: { "*": rplPlans.bad } });
+await rplForm("");
+await ev(`(document.getElementById("planRetry").click(), document.getElementById("generateBtn").click(), true)`);
+const rpl8 = await rplBabel(25000);
+await sleep(1000);
+const rpl8s = await rplSynth();
+check("  the switch off: 1618 as before: the plan planned again once with a new random seed (no plan_retries), then the Babel window, no plans said",
+  rpl8s.length === 2 && rpl8s.every((b) => b.plan_only && !("plan_retries" in b)) && !!rpl8 && !/Planned \d+ times/.test(rpl8.body),
+  JSON.stringify({ sent: rpl8s.map((b) => ({ p: b.plan_only, r: b.plan_retries, s: b.lm_seed })), win: rpl8 && rpl8.body.slice(0, 120) }));
+await rplBabelClose();
+await ev(`(() => { const b = document.getElementById("planRetry"); if (!b.checked) b.click(); return true; })()`);
+
+// 9. kept over an F5 (the draft) and New song ticks it again; the strings in the page's language
+const rpl9 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {};
+  $("planRetry").click(); $("planRetry").dispatchEvent(new Event("change", { bubbles: true })); await wait(1600);
+  try { o.draftOff = JSON.parse(localStorage.getItem("yue2.draft") || "{}").plan_retries; } catch (e) { o.draftOff = "?"; }
+  $("planRetry").click(); $("planRetry").dispatchEvent(new Event("change", { bubbles: true })); await wait(1600);
+  try { o.draftOn = JSON.parse(localStorage.getItem("yue2.draft") || "{}").plan_retries; } catch (e) { o.draftOn = "?"; }
+  await window.RuachI18n.set("ru"); await wait(300);
+  o.ru = [window.RuachI18n.t("Plan a broken score again"), window.RuachI18n.t("Planned {0} times, on score seeds {1}: broken each time."), window.RuachI18n.t("planned again ×{0}: sung from score seed {1}")];
+  o.label = $("planRetryRow").querySelector("strong").textContent;
+  await window.RuachI18n.set("en"); await wait(300);
+  return o; })()`);
+check("  kept in the draft (0 off, 2 on) and in the page's language (ru)", rpl9.draftOff === 0 && rpl9.draftOn === 2 && rpl9.ru[0] === "Перепланировать битую партитуру" && rpl9.label === "Перепланировать битую партитуру" &&
+  rpl9.ru[1] === "Планов: {0}, на сидах партитуры {1}: каждый битый." && rpl9.ru[2] === "спланирована заново ×{0}: спета с сида партитуры {1}", JSON.stringify(rpl9));
+await rplFlags({});
+await ev(`(() => { try { if (${JSON.stringify(rplWant)} === null) localStorage.removeItem("yue2.wantKey"); else localStorage.setItem("yue2.wantKey", ${JSON.stringify(rplWant)}); } catch (e) {}
+  document.getElementById("lmSeed").value = ""; document.getElementById("abcSeed").value = ""; const m = [...document.querySelectorAll("select")].find((x) => [...x.options].some((o) => o.value === "roll"));
+  if (m && ${JSON.stringify(rplModeWas)}) { m.value = ${JSON.stringify(rplModeWas)}; m.dispatchEvent(new Event("change", { bubbles: true })); } return true; })()`);
+
+// HERESY 3163 (3121 left it: «the medcard does not yet draw "kv_fit" (a page row and a toast with their twelve catalogs)»): a run whose music cache the
+// engine fitted to the card (its idle models out, the cache in 8 bits, the lyrics at the guidance) says it as the take lands and its card says it from then
+// on, in the page's words, with the engine's own sentence under the pointer. The stand-in server says it as the engine does when /mock/flags asks
+section("The engine fitted the music's cache to the card (3163): said as the take lands, the take's card says what and why in the page's words, the engine's sentence under the pointer; a sentence of another form shown as it came");
+const KVS = "The music's cache (6 sets, 10.7 GB in F16) did not fit the card beside the model (7.9 GB of the card's 15.9 GB left for it): this take's music ran with the cache in 8 bits (Q8_0), and the lyrics were sung at the guidance (two streams, not three). A shorter Max tokens, the Music cache in 8 bits (Engine → Compute) or a smaller copy of the model leaves it room.";
+await mockClear(); await fetch(BASE + "mock/flags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kv_fit: KVS }) });
+await ev(`(() => { const $ = (id) => document.getElementById(id), set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
+  window.ruachCv && window.ruachCv("setup", "plan");
+  set("title", "KV Fit Song"); set("style", "dark synthwave, 100 BPM"); set("lyrics", "[Verse]\\nneon rain on the glass\\n\\n[Chorus]\\nwe run"); set("abc", ""); set("versions", "1");
+  document.querySelector('input[name="cot"][value="full"]').click(); $("instrumental").checked = false; $("allModes").checked = false;
+  window.ruachFreeTempo(false); document.querySelectorAll(".hd-back").forEach((b) => b.remove()); return true; })()`);
+await ev(`(document.getElementById("generateBtn").click(), true)`);
+const kvToast = await toastSays("/^The engine fitted the music's cache to the card: the cache in 8 bits \\(Q8_0\\) for this take; the lyrics sung at the guidance: two streams, not three\\. The music's cache, 10\\.7 GB in F16 for 6 sets, did not fit the 7\\.9 GB the card had left of 15\\.9 GB\\. A shorter Max tokens/", 40000);
+await fetch(BASE + "mock/flags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kv_fit: "" }) });
+const kvc = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+  let take = null;
+  for (let i = 0; i < 100 && !take; i++) { take = (window.ruachTakes() || []).find((t) => t.title === "KV Fit Song"); if (!take) await wait(100); }
+  if (!take) return { missing: true };
+  window.ruachOpenTake(take.name);
+  const row = () => document.querySelector("#metaGrid [data-field='Music cache']");
+  for (let i = 0; i < 80 && !row(); i++) await wait(100);
+  const r = row(), dd = r && r.querySelector("dd");
+  o.value = r ? r.dataset.value : ""; o.text = dd ? dd.textContent : ""; o.warn = !!dd && dd.classList.contains("warn"); o.tip = dd ? dd.getAttribute("title") || "" : "";
+  const f = window.ruachKvFitOf;
+  o.odd = JSON.stringify(f("the cache did something new")); o.none = f("") === null && f(null) === null;
+  o.over = (f({ said: "The music's cache (3 sets, 6.3 GB in F16) did not fit the card beside the model (4.0 GB of the card's 8.0 GB left for it): the music stage still ran over it and may have spilled into the computer's memory. A shorter…", cache: "f16", streams: 3 }) || {}).did;
+  await window.RuachI18n.set("ru"); await wait(300);
+  window.ruachOpenTake(take.name); await wait(600);
+  const r2 = row(), d2 = r2 && r2.querySelector("dd");
+  o.ru = d2 ? d2.textContent : ""; o.ruWant = window.RuachI18n.t("fitted to the card: {0}").replace("{0}", window.RuachI18n.t("the cache in 8 bits (Q8_0) for this take") + "; " + window.RuachI18n.t("the lyrics sung at the guidance: two streams, not three"));
+  o.ruWhy = window.RuachI18n.t("The music's cache, {0} GB in F16 for {1} sets, did not fit the {2} GB the card had left of {3} GB");
+  await window.RuachI18n.set("en"); await wait(300);
+  return o; })()`);
+check("a run whose music cache the engine fitted to the card says so as the take lands: what it did (8 bits, two streams), why in numbers, and the way to more room",
+  !!kvToast, JSON.stringify({ kvToast }));
+check("  the take's card: a row «Music cache», marked, «fitted to the card: the cache in 8 bits (Q8_0) for this take; the lyrics sung at the guidance: two streams, not three», why and the engine's own sentence under the pointer",
+  !kvc.missing && kvc.warn && kvc.text === "fitted to the card: the cache in 8 bits (Q8_0) for this take; the lyrics sung at the guidance: two streams, not three" &&
+  kvc.tip.indexOf("The music's cache, 10.7 GB in F16 for 6 sets, did not fit the 7.9 GB the card had left of 15.9 GB.") === 0 && kvc.tip.indexOf(KVS) > 0, JSON.stringify(kvc));
+check("  still over is said too; a sentence of another form is shown as it came, never guessed; no sentence, no row",
+  kvc.over === "still over: the card may have spilled into the computer's memory" && kvc.odd === JSON.stringify({ did: "", why: "", said: "the cache did something new" }) && kvc.none, JSON.stringify(kvc));
+check("  in Russian: the row in the page's words (its parts and its why have their translations)", !!kvc.ru && kvc.ru === kvc.ruWant && kvc.ru !== kvc.text && kvc.ruWhy !== "The music's cache, {0} GB in F16 for {1} sets, did not fit the {2} GB the card had left of {3} GB", JSON.stringify(kvc));
+// HERESY 3042 (PLAN «ALL MODES», its «Дальше»: «слова в родословной, по семье на версию»): All modes with more than one probe, each probe a family of its
+// own: with no score a plan per probe on the probe's own music seed, each sung as Full and followed by its own Melody and Minus on its seeds, naming its
+// own Full's take their parent; with a score of your own, Full sung as so many probes and each probe's Melody and Minus under it; the family tree says
+// what each is (the lab's words, in the page's language); the tips say it
+section("All modes, a family per probe (3042): a plan per probe, each Full with its own Melody and Minus under it; a score of your own as probes the same; the tree says Full, Melody and Minus in the page's language; the tips say it");
+await mockClear();
+await ev(`(() => { const $ = (id) => document.getElementById(id), set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
+  set("title", "Fam Song"); set("style", "dark synthwave, 100 BPM"); set("lyrics", "[Verse]\\nneon rain on the glass\\n\\n[Chorus]\\nwe run"); set("abc", ""); set("lmSeed", "4242"); set("soundSeed", "777");
+  set("versions", "2"); document.querySelector('input[name="cot"][value="full"]').click(); $("instrumental").checked = false;
+  const a = $("allModes"); a.checked = true; a.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
+await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+await click("#generateBtn");
+const famInst = (n, ms) => waitFor(`fetch("/mock/requests").then(r => r.json()).then(a => { const b = a.filter(x => x.path === "/synth").map(x => JSON.parse(x.body));
+  return b.filter(x => / · (melody|minus)$/.test(x.title || "")).length >= ${n} ? b : null; })`, ms, 300);
+const fam = await famInst(4, 120000);
+const famLib = await ev(`fetch("/library").then(r => r.json()).then(j => (j.takes || []).filter(t => /^Fam Song/.test(t.title || "")).map(t => ({ name: t.name, title: t.title, lm: String(t.lm_seed), seed: String(t.seed), parent: t.parent || "" })))`);
+const famPlans = (fam || []).filter((b) => b.plan_only), famFull = (fam || []).filter((b) => !b.plan_only && b.title === "Fam Song");
+check("two probes with no score: a plan for each, on the probe's own music seed (4242, 4243), and a Full sung on each",
+  famPlans.length === 2 && famPlans.map((b) => String(b.lm_seed)).sort().join() === "4242,4243" && famFull.length === 2 &&
+  famFull.map((b) => String(b.lm_seed)).sort().join() === "4242,4243" && famFull.every((b) => !b.lm_batch_size && b.score_planned === true),
+  JSON.stringify((fam || []).map((b) => [b.plan_only ? "plan" : b.title, b.lm_seed, b.seed, b.parent || ""])));
+const famPer = famLib.filter((t) => t.title === "Fam Song").map((f) => ({ full: f.name, lm: f.lm, kids: (fam || []).filter((b) => b.parent === f.name).map((b) => [/ · melody$/.test(b.title) ? "melody" : "minus", String(b.lm_seed), String(b.seed)]) }));
+check("  each Full's own Melody and Minus under it, on its own seeds: one family per probe, never both pairs under one Full",
+  famPer.length === 2 && famPer[0].lm !== famPer[1].lm && famPer.every((p) => p.kids.length === 2 && p.kids.map((k) => k[0]).sort().join() === "melody,minus" && p.kids.every((k) => k[1] === p.lm && k[2] === "777")),
+  JSON.stringify(famPer));
+await waitFor(`fetch("/library").then(r => r.json()).then(j => (j.takes || []).filter(t => /^Fam Song · (melody|minus)$/.test(t.title || "")).length >= 4)`, 30000, 300);
+// a score of your own (the last plan's, in the field now) sung as two probes
+await mockClear();
+await ev(`(() => { const $ = (id) => document.getElementById(id); $("title").value = "Fam Score"; $("title").dispatchEvent(new Event("input", { bubbles: true }));
+  $("lmSeed").value = "5150"; $("lmSeed").dispatchEvent(new Event("input", { bubbles: true })); return $("abc").value.length > 40; })()`);
+await click("#generateBtn");
+const famS = await famInst(4, 120000);
+const famSLib = await ev(`fetch("/library").then(r => r.json()).then(j => (j.takes || []).filter(t => /^Fam Score( · v\\d+)?$/.test(t.title || "") && !t.parent).map(t => ({ name: t.name, lm: String(t.lm_seed), seed: String(t.seed) })))`);
+const famSFull = (famS || []).filter((b) => b.title === "Fam Score");
+const famSPer = famSLib.map((f) => ({ full: f.name, lm: f.lm, v: "Fam Score · v" + (Number(f.lm) - 5149), kids: (famS || []).filter((b) => b.parent === f.name).map((b) => [/ · melody$/.test(b.title) ? "melody" : "minus", String(b.lm_seed), String(b.seed), b.title]) }));
+check("  a score of your own as two probes: no plan, Full sung on that score as probes 5150 and 5151, each probe's Melody and Minus under its own take on its seeds, titled with its version",
+  !(famS || []).some((b) => b.plan_only) && famSFull.length >= 1 && famSFull.every((b) => String(b.abc || "").length > 40 && b.instrumental === false) &&
+  famSPer.length === 2 && famSPer.map((p) => p.lm).sort().join() === "5150,5151" &&
+  famSPer.every((p) => p.kids.length === 2 && p.kids.map((k) => k[0]).sort().join() === "melody,minus" && p.kids.every((k) => k[1] === p.lm && k[2] === "777" && k[3] === p.v + " · " + k[0])),
+  JSON.stringify({ full: famSFull.map((b) => [b.lm_seed, b.lm_batch_size || 1]), per: famSPer }));
+const famTree = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch;
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const n = (name, title, what, kids) => ({ name, title, created: 1793520000, here: true, what, derived: [], children: kids || [] });
+  const W = ["All modes: Full, the song with its voice (its Melody and Minus under it)", "All modes: its Melody, the voice part played by an instrument", "All modes: its Minus, the accompaniment alone (the voice part as rests)"];
+  const tree = { focus: "fm", ancestors: ["f"], gone_parent: "", root: n("f", "Fam", W[0], [n("fm", "Fam · melody", W[1]), n("fn", "Fam · minus", W[2])]) };
+  window.fetch = (u, o) => String(u).startsWith("/lab/lineage") ? Promise.resolve(new Response(JSON.stringify(tree), { status: 200, headers: { "Content-Type": "application/json" } })) : real(u, o);
+  const keep = window.HeresyLineage.state().hooks, tab = document.body.dataset.tab, o = { W: W };
+  const words = () => [...document.querySelectorAll(".ln-back .ln-li .cmp-group")].map((g) => (g.firstChild && g.firstChild.nodeType === 3 ? g.firstChild.textContent : "").trim());
+  try {
+    window.HeresyLineage.init({ find: (x) => ({ name: x, title: x, seconds: 60 }), rating: () => 0 });
+    document.body.dataset.tab = "collection";
+    window.HeresyLineage.open("fm"); await until(() => document.querySelectorAll(".ln-back .ln-li").length === 3);
+    o.en = words();
+    window.HeresyLineage.close(); await wait(100);
+    await window.RuachI18n.set("ru"); await wait(300);
+    window.HeresyLineage.open("fm"); await until(() => document.querySelectorAll(".ln-back .ln-li").length === 3);
+    o.ru = words(); o.want = W.map((w) => window.RuachI18n.look(w, "ru"));
+    window.HeresyLineage.close(); await wait(100);
+  } finally {
+    await window.RuachI18n.set("en"); await wait(200);
+    document.body.dataset.tab = tab; window.HeresyLineage.init(keep); window.fetch = real;
+  }
+  return o; })()`, 30000);
+check("  the family tree says what each is: All modes' Full, its Melody, its Minus (the lab's words), and in the page's language (ru)",
+  JSON.stringify(famTree.en) === JSON.stringify(famTree.W) && Array.isArray(famTree.ru) && famTree.ru.length === 3 &&
+  famTree.ru.every((w, i) => !!famTree.want[i] && w === famTree.want[i] && /^Все режимы: /.test(w)), JSON.stringify(famTree));
+t = await hoverOn('[data-tip-ref="tip-allmodes"]');
+const famTip = t ? t.text.replace(/\s+/g, " ") : "";
+await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+await waitFor(`!(${tipOn})`, 2000, 50);
+t = await hoverOn('[data-tip-ref="tip-versions"]');
+const famVer = t ? t.text.replace(/\s+/g, " ") : "";
+await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+await waitFor(`!(${tipOn})`, 2000, 50);
+const famModes = await ev(`document.getElementById("tip-modes").content.textContent.replace(/\\s+/g, " ")`);
+check("  the tips say it: All modes' (i) a family per probe and the tree naming each, Probes' (i) the same, the planning modes' (i) names All modes",
+  /which names each\. Each probe is a family of its own: 3 probes make three songs/.test(famTip) && !/One version of each/.test(famTip) &&
+  /With All modes each probe is a family of its own/.test(famVer) && /All modes\s*The box beside Instrumental/.test(famModes), famTip.slice(-160) + " · " + famVer.slice(-110));
+await ev(`(() => { const $ = (id) => document.getElementById(id), set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
+  $("allModes").checked = false; $("instrumental").checked = false; set("versions", "1"); set("lmSeed", ""); set("soundSeed", ""); set("abc", "");
+  document.querySelector('input[name="cot"][value="full"]').click(); return true; })()`);
+
+// HERESY 3031 (PLAN «Музыкант»: «Правка партитуры с проверкой инвариантов (EXACT / PITCH / FREE), модулем»): the edit guard on the score field. A score
+// the Studio put there, then an edit typed into it (trusted input through DevTools); Generate with an edit that moved music outside the edited bars asks,
+// naming what moved and where; Back to the score sends nothing; Sing it anyway sends the edited score; Exact names the key line; Free asks nothing; a clean
+// edit inside its bar asks nothing; a score the Studio put there after the typing is no edit of the one before
+section("Edit guard (3031): an edit that moved music outside its bars asks before Generate (Pitch, Exact, Free); a clean edit and a score put there since do not; a broken edit asks; Only the opening is planned first and checked");
+{
+  const S = "X:1\nT:\nM:4/4\nL:1/16\nQ:1/4=74\nV: Vocal clef=treble name=\"Vocal Melody\" snm=\"Vocal\"\nV: Ins clef=treble name=\"Ins Melody\" snm=\"Inst.\"\nK:Dm\n% intro\nV: Vocal\nz12\"Dm\"z4|\"Dm\"z16|\"Bb\"z16|\"F\"z16|\nV: Ins\nz12f2f2|f2A2e2A2d6AA|f2B2e2B2d4d4|A2F2G2F2A4BAGF|\nV: Vocal\n\"A\"z16|\"Dm\"z16|\"Bb\"z16|\"Gm\"z16|\nV: Ins\nA8z8|f2e2e2d4A2d2e2|f2e2e2d4z6|f2e2f2d4c2d2e2|\nV: Vocal\n\"A\"z16|\"A\"z8z2A,A,A2GF-|\nV: Ins\ne16|Z|\n% verse\nV: Vocal\n\"Dm\"F3z6DDDAGGF-|\"Bb\"F3z6zDDDDDD|\"Gm\"B4zB2B\"Gm7\"c3c3B2|\"F\"A4z6AAA2AA|\nV: Ins\nZ4|\nV: Vocal\n\"A\"^c4z2ccc3d2e3|\"Dm\"d4z6ddd2dd|\"Gm\"g3g3z4de3d2|\"A\"e12z4|\nV: Ins\nZ4|\n% chorus\nV: Vocal\n\"Dm\"f4e2f4A2A2A2|\"Bb\"f3e3B4z6|\"C\"e4d2e4G2G2G2|\"F\"A3B3A2-\"A\"A2z6|\nV: Ins\nZ4|\nV: Vocal\n\"Dm\"f4e2f4A2A2A2|\"Bb\"f3e3B4zBg2ff-|\"Gm\"fe3z4\"A\"fe2d^c2cd-|\"Dm\"d6-dz8z|\nV: Ins\nZ3|z6zAf2efdeee|\n% interlude\nV: Vocal\n\"Dm\"z16|\"Bb\"z16|\"Gm\"z16|\"A\"z8z2A,A,A,2A,A,|\nV: Ins\nf8f4feed|A6FGD4zA,DA,|EFEGEFAFGAGABABc|BBBAA4z8|\n% verse\nV: Vocal\n\"Dm\"D2D4z4DA2GFF-|\"Bb\"F3z6zDDD2DD|\"Gm\"B4zBBBc3c3BA-|\"F\"A3z6zAAAAAA|\nV: Ins\nZ4|\nV: Vocal\n\"A\"^c4z2ccc3d2e3|\"Dm\"d4z6dddddd|\"Gm\"g3g3z2g3f3e2|\"A\"a16|\nV: Ins\nZ4|\n% chorus\nV: Vocal\n\"Dm\"f4e2f4A2A2A2|\"Bb\"f3e3B4z6|\"C\"e4d2e4G2G2G2|\"F\"A3B3A2-\"A\"A2z6|\nV: Ins\nZ4|\nV: Vocal\n\"Dm\"f4e2f4A2A2A2|\"Bb\"f3e3B4zBg2ff-|\"Gm\"fe3z4\"A\"fe2d^c2cd-|\"Dm\"d12-d3z|\nV: Ins\nZ4|\n% interlude\nV: Vocal\n\"Dm\"z16|\"Bb\"z16|\"Gm\"z16|\"A\"z16|\nV: Ins\nDDFDEDDFDEDDFEDD|DDFDEDDFDEDDFEDD|G8-G3DFGBd|e8-e3dfgbd'|\nV: Vocal\n\"A\"z16|\nV: Ins\ne'4e'4e'4e'4|\n";
+  const S0 = "X:1\nT:\nM:4/4\nL:1/16\nQ:1/4=92\nV: Vocal clef=treble name=\"Vocal Melody\" snm=\"Vocal\"\nV: Ins clef=treble name=\"Ins Melody\" snm=\"Inst.\"\nK:G\n% intro\nV: Vocal\n\"G\"z16|\"D\"z16|\nV: Ins\nB4d4g4d4|A4d4f4d4|\n% verse\n";   // the mock's SCORE_FULL to its verse
+  const putScore = (abc) => ev(`(() => { const a = document.getElementById("abc"); a.value = ${JSON.stringify(abc)}; a.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
+  const typeOver = async (find, text, at = 0, len = find.length) => {   // the stretch [at, at + len) of the first «find» typed over
+    await ev(`(() => { const a = document.getElementById("abc"); document.getElementById("scoreDrawer").open = true; a.focus(); const i = a.value.indexOf(${JSON.stringify(find)}) + ${at};
+      a.setSelectionRange(i, i + ${len}); return true; })()`);
+    await send("Input.insertText", { text });
+    await sleep(50);
+  };
+  const setLevel = (v) => ev(`(() => { const s = document.getElementById("editGuard"); s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
+  const box = () => ev(`(() => { const b = document.querySelector(".hd-back .hd-box"); return b ? { title: b.querySelector(".hd-title").textContent, body: (b.querySelector(".hd-body") || {}).textContent || "",
+    btns: [...b.querySelectorAll(".hd-acts button")].map((x) => x.textContent) } : null; })()`);
+  const press = async (cls) => { await ev(`(() => { const b = document.querySelector(".hd-back .hd-box .hd-acts .${cls}"); if (b) b.click(); return !!b; })()`); await waitFor(`!document.querySelector(".hd-back")`, 4000, 50); };
+  const synths = async () => (await mockGet("mock/requests")).filter((r) => r.path === "/synth").map((r) => JSON.parse(r.body));
+  await mockClear();
+  await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = v; }; set("title", "Guard Song"); set("style", "folk rock, 74 BPM");
+    set("lyrics", "[Verse]\\nla la la\\n\\n[Chorus]\\nla la"); set("lmSeed", ""); set("soundSeed", ""); set("versions", "1");
+    document.querySelector('input[name="cot"][value="full"]').click(); document.getElementById("instrumental").checked = false; document.getElementById("allModes").checked = false; return true; })()`);
+  await setLevel("pitch");
+  await putScore(S);
+  check("the level stands under the score (Pitch by default, Exact, Free); a score the Studio put there is no edit", await ev(`document.getElementById("editGuard").value === "pitch" &&
+    [...document.getElementById("editGuard").options].map((o) => o.value).join() === "pitch,exact,free" && window.ruachEditState().base === null`));
+  await typeOver("K:Dm", "K:Am");
+  check("  a key line typed over: its starting point is the score before it", await ev(`window.ruachEditState().base === ${JSON.stringify(S)} && document.getElementById("abc").value.indexOf("K:Am") > 0`));
+  await click("#generateBtn");
+  await waitFor(`!!document.querySelector(".hd-back .hd-box")`, 4000, 50);
+  let d = await box();
+  check("Generate asks: the notes that sound otherwise, by bar numbers, and the level", !!d && d.title === "The edit moved music outside the edited place" &&
+    /Notes changed outside the edit: bars \d/.test(d.body) && /Edit guard: Pitch/.test(d.body) && d.btns.join("|") === "Stay|Sing it anyway|Back to the score" && (await synths()).length === 0, JSON.stringify(d));
+  await press("hd-yes");
+  check("  Back to the score: nothing sent, the score open and in focus", (await synths()).length === 0 && await ev(`document.getElementById("scoreDrawer").open && document.activeElement === document.getElementById("abc")`));
+  await click("#generateBtn");
+  await waitFor(`!!document.querySelector(".hd-back .hd-box")`, 4000, 50);
+  await press("hd-alt");
+  const sung = await synthAfter(1, 8000);
+  check("  Sing it anyway: the edited score is sent, and the guard starts over from it", !!sung && /K:Am/.test(sung[0].abc) && await ev(`window.ruachEditState().base === null`), sung && sung[0].abc.slice(60, 120));
+  await mockClear();
+  await setLevel("exact");
+  await putScore(S);
+  await typeOver("K:Dm", "K:Am");
+  await click("#generateBtn");
+  await waitFor(`!!document.querySelector(".hd-back .hd-box")`, 4000, 50);
+  d = await box();
+  check("Exact names the key line itself", !!d && /The key changed: K:Dm → K:Am/.test(d.body) && /Edit guard: Exact/.test(d.body), JSON.stringify(d));
+  await press("hd-no");
+  check("  Stay: nothing sent", (await synths()).length === 0);
+  await setLevel("free");
+  await click("#generateBtn");
+  check("Free asks nothing and sends", !!(await synthAfter(1, 8000)) && !(await box()));
+  await mockClear();
+  await setLevel("pitch");
+  await putScore(S);
+  await typeOver('"C"e4d2e4', "f", 3, 1);
+  await click("#generateBtn");
+  const clean = await synthAfter(1, 8000);
+  check("a clean edit inside its bar asks nothing and is sent", !!clean && !(await box()) && clean[0].abc.indexOf('"C"f4d2e4') > 0, clean && clean.length);
+  await mockClear();
+  await putScore(S);
+  await typeOver("K:Dm", "K:Am");
+  await putScore(S.replace('"C"e4d2e4', '"C"f4d2e4'));
+  await click("#generateBtn");
+  check("a score the Studio put there after the typing is no edit of the one before: nothing asked", !!(await synthAfter(1, 8000)) && !(await box()));
+  // HERESY 3031 (the review of 26.11.2026): an edit that broke a score that read before (one note too many in a Vocal bar) asks, the parser's place named
+  const idle = () => waitFor(`!document.querySelector("#libList .is-running-row") && !document.getElementById("generateBtn").disabled`, 20000, 200);
+  await idle();
+  await mockClear();
+  await putScore(S);
+  await typeOver('"Dm"F3z6DDDAGGF-', "A2", 6, 0);
+  await click("#generateBtn");
+  await waitFor(`!!document.querySelector(".hd-back .hd-box")`, 4000, 50);
+  d = await box();
+  check("an edit that broke the score (a note too many in one bar) asks, naming where it no longer reads; Stay sends nothing", !!d && d.title === "The edit broke the score" &&
+    /The score read before the edit and does not now: .*bar/.test(d.body) && /Edit guard: Pitch/.test(d.body), JSON.stringify(d));
+  await press("hd-no");
+  check("  Stay: nothing sent", (await synths()).length === 0);
+  // HERESY 3031 (the review): Only the opening in a plain Generate, the guard not Free: a plan of its own first, checked, then sung whole; the silent
+  // re-planner (the mock's MOCK-REPLAN) asks before anything is sung; Free keeps the one job
+  const OPEN = S0.split("% verse")[0];
+  const opening = async (abc, style, seed, versions) => {
+    await idle();
+    await mockClear();
+    await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = v; }; set("style", ${JSON.stringify(style)}); set("lmSeed", ${JSON.stringify(seed)});
+      set("versions", ${JSON.stringify(versions)}); document.getElementById("abcOpening").checked = true; return true; })()`);
+    await putScore(abc);
+    await click("#generateBtn");
+  };
+  await opening(OPEN, "folk rock, 92 BPM", "7310310", "2");
+  const op = await synthAfter(4, 20000);
+  const opPlans = (op || []).filter((b) => b.plan_only), opSung = (op || []).filter((b) => !b.plan_only);
+  const opSeeds = opPlans.map((b) => String(b.lm_seed === undefined ? "" : b.lm_seed));
+  check("Only the opening (Pitch): each version its own plan from the opening (a fixed seed in a row), then sung whole on its plan's seed, no abc_continue; nothing asked",
+    opPlans.length === 2 && opPlans.every((b) => b.abc_continue === true && String(b.abc).trim() === OPEN.trim()) &&
+    (opSeeds.every((x) => x === "") || (/^\d+$/.test(opSeeds[0]) && BigInt(opSeeds[1]) - BigInt(opSeeds[0]) === 1n)) &&
+    opSung.length === 2 && opSung.every((b) => !b.abc_continue && b.score_planned === true && b.abc.indexOf(String(opPlans[0].abc).trim()) === 0 && /% verse/.test(b.abc)) &&
+    opSung.every((b) => /^\d+$/.test(String(b.lm_seed))) && String(opSung[0].lm_seed) !== String(opSung[1].lm_seed) && !(await box()),
+    JSON.stringify((op || []).map((b) => ({ plan: !!b.plan_only, cont: !!b.abc_continue, seed: b.lm_seed, len: (b.abc || "").length }))));
+  check("  the form keeps the opening, Only the opening still ticked", await ev(`document.getElementById("abc").value.trim() === ${JSON.stringify(OPEN.trim())} && document.getElementById("abcOpening").checked`));
+  const OPEN2 = OPEN.replace("A4d4f4d4|", "A4d4f4e4|");
+  await opening(OPEN2, "folk rock, 92 BPM MOCK-REPLAN", "", "1");
+  await waitFor(`!!document.querySelector(".hd-back .hd-box")`, 15000, 100);
+  d = await box();
+  check("the silent re-planner: the plan that did not keep the opening asks before anything is sung, naming the bar and the voice", !!d && d.title === "The plan changed the opening it was to keep" &&
+    /Notes changed outside the edit: bars 2 \(Ins\)/.test(d.body) && (await synths()).length === 1 && (await synths())[0].plan_only === true, JSON.stringify(d));
+  await press("hd-no");
+  await toastSays("/Nothing sung: your opening stays/", 3000);
+  check("  Stay: nothing sung, said so", (await synths()).length === 1 && await ev(`[...document.querySelectorAll(".toast")].some((t) => /Nothing sung: your opening stays/.test(t.textContent))`));
+  await setLevel("free");
+  await opening(OPEN2, "folk rock, 92 BPM", "", "1");
+  const fr = await synthAfter(1, 8000);
+  await sleep(600);
+  check("  Free: the one job as before (abc_continue, no plan first)", !!fr && (await synths()).length === 1 && fr[0].abc_continue === true && !fr[0].plan_only, JSON.stringify(fr && fr.map((b) => ({ plan: !!b.plan_only, cont: !!b.abc_continue }))));
+  await setLevel("pitch");
+  await idle();
+  await ev(`(() => { document.getElementById("abcOpening").checked = false; document.getElementById("style").value = "folk rock, 74 BPM"; document.getElementById("lmSeed").value = ""; document.getElementById("versions").value = "1"; return true; })()`);
+  await ev(`(() => { const a = document.getElementById("abc"); a.value = ""; a.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
+}
 
 // HERESY 2153 (the audit's review of 2136, 06.11.2026): the take keeps the Instrumental box in its request; Reuse and Retake set the box from there, and a
 // take that does not say (made before, the API's) leaves it as it is; an instrumental's own codes render with the box ticked, never refused
@@ -25008,7 +28102,7 @@ await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = 
   set("abc", ""); set("lmSeed", ""); set("soundSeed", ""); set("versions", "1");
   const f = document.getElementById("outFormat"); f.value = "mp3"; f.dispatchEvent(new Event("change")); return true; })()`);
 await click("#generateBtn");
-const mp3Take = await waitFor(`document.getElementById("takeTitle").textContent === "Mp3 Song" && !document.getElementById("takeBody").classList.contains("is-hidden") &&
+const mp3Take = await waitFor(`(window.ruachCv().tab === "pass" || (window.ruachCv().passTitle === "Mp3 Song" && !!window.ruachCv("pass"))) && document.getElementById("takeTitle").textContent === "Mp3 Song" && !document.getElementById("takeBody").classList.contains("is-hidden") &&
   document.querySelector("#libList .take.is-active")?.dataset.name`, 12000, 200);
 const mp3View = await ev(`({ audio: document.getElementById("dlTakeAudio").textContent, flac: document.getElementById("dlTakeFlac").classList.contains("is-hidden"),
   mp3: document.getElementById("dlTakeMp3").classList.contains("is-hidden"), rate: document.getElementById("mp3Rate").classList.contains("is-hidden"),
@@ -25025,9 +28119,9 @@ await ev(`(() => { const a = document.getElementById("audio"); a.pause(); localS
   set("title", "Play Here Test"); set("style", "English, folk, male voice, guitar, 90 BPM"); set("lyrics", "[Verse]\\nOne small line"); set("abc", ""); set("versions", "1"); return true; })()`);
 await click("#generateBtn");
 const ranHidden = await waitFor(`!document.getElementById("chain").hidden && document.getElementById("playHere").classList.contains("is-hidden")`, 4000, 50);
-const doneShown = await waitFor(`document.getElementById("takeTitle").textContent === "Play Here Test" && !document.getElementById("playHere").classList.contains("is-hidden") && document.getElementById("audio").paused`, 30000, 200);
+const doneShown = await waitFor(`(window.ruachCv().tab === "pass" || (window.ruachCv().passTitle === "Play Here Test" && !!window.ruachCv("pass"))) && document.getElementById("takeTitle").textContent === "Play Here Test" && !document.getElementById("playHere").classList.contains("is-hidden") && document.getElementById("audio").paused`, 30000, 200);
 check("while the song is made nothing is offered to play; when it is done, ▶ Play this song is there (Play new takes off)", !!ranHidden && !!doneShown,
-  JSON.stringify({ ranHidden, doneShown }));
+  JSON.stringify({ ranHidden, doneShown, now: doneShown ? null : await ev(`({ cv: window.ruachCv(), title: document.getElementById("takeTitle").textContent, here: document.getElementById("playHere").className, state: document.getElementById("runState").textContent, paused: document.getElementById("audio").paused })`) }));
 const chimeDone = await waitFor(`window.RuachChime.rung.slice(-1)[0] === "done" ? window.RuachChime.rung.join() : null`, 3000, 50);
 check("  and two notes up say it is done (1275: a sound when a run ends)", !!chimeDone, await ev(`window.RuachChime.rung.join()`));
 await ev(`localStorage.removeItem("yue2.playNew"); true`);
@@ -26728,8 +29822,10 @@ const nv65 = await ev(`(async () => {
     window.HeresyVideo.take(null); window.HeresyVideo.take(take); await wait(700);
     o.firstPoll = timers.map((x) => x.ms).join(",");
     shotsDown = true;
-    const poll = timers.filter((x) => x.ms === 5000).pop(); if (poll) { poll.f(); await wait(300); }
-    o.afterFail = timers.map((x) => x.ms).join(",");
+    // HERESY 3022 (the full run of 26.11.2026 under load: «5000,5000»): the room's tab opened on the same take may land its own poll in this window; every
+    // first poll is 5 s, and what the failed poll schedules is read apart from them
+    const n65 = timers.length, poll = timers.filter((x) => x.ms === 5000).pop(); if (poll) { poll.f(); await wait(300); }
+    o.afterFail = timers.map((x) => x.ms).join(","); o.afterNew = timers.slice(n65).map((x) => x.ms).join(",");
     window.setTimeout = realST;
     window.HeresyCollection = Object.assign({}, realCn, { loaded: () => true, workspaces: () => ["Alpha"], row: () => ({ workspaces: [] }) });
     $("vdFindOpen").click(); await wait(200);
@@ -26758,7 +29854,7 @@ const nv65 = await ev(`(async () => {
 check("a workspace with no take of its own reads «no take found»; with the workspaces unread, the aside says so, «All takes» lit, and the takes are all there",
   nv65.inAlpha === "no take found" && nv65.aside.indexOf("The workspaces could not be read: HTTP 502") >= 0 && nv65.lit === "All takes" && nv65.found >= 1, JSON.stringify(nv65));
 check("  a door's 502 (no JSON) said as «The lab does not answer: HTTP 502», as a failure; the MiniMax poll that failed while its shot went asked again in 10 s",
-  nv65.said === "The lab does not answer: HTTP 502" && nv65.bad && nv65.firstPoll === "5000" && nv65.afterFail === "5000,10000", JSON.stringify(nv65));
+  nv65.said === "The lab does not answer: HTTP 502" && nv65.bad && !!nv65.firstPoll && nv65.firstPoll.split(",").every((x) => x === "5000") && nv65.afterNew === "10000", JSON.stringify(nv65));
 
 // HERESY 2268: the plan's history
 section("The plan's history (2268): Undo and Redo on the timeline's bar named by their step, the lab asked, «Undone: …» and «Redone: …» said; Ctrl+Shift+Z anywhere in the room but a field; a picture's step names its shot");
@@ -27332,6 +30428,52 @@ check("  the card's video plays in the Studio's own small player (2890): ▶, th
   !!h68.mini && h68.mini.box && !h68.mini.controls && h68.mini.play && h68.mini.big && h68.mini.time && h68.mini.full && !h68.mini.prev && !h68.mini.theatre && !h68.mini.rate && h68.mini.grid,
   JSON.stringify(h68.mini));
 check("  🎬 → Draft sends the shot to the lab with its prompt as a video model reads it (its scene, then the look)", h68.post === JSON.stringify({ shots: [1], mode: "draft", prompt: true }), JSON.stringify(h68));
+
+section("MiniMax H3 or SeedVR2 not here (3157): said once in the page's words, the files after it and Engine → Models beside it");
+const h3157 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, realFetch = window.fetch, realPT = window.ruachPlayerTake;
+  window.ruachPlayerTake = () => null;
+  const names = window.ruachTakes().map((t) => t.name).filter((n, i, s) => s.indexOf(n) === i && window.ruachFindTakeFull(n) && !window.ruachFindTakeFull(n).session);
+  const take = window.ruachFindTakeFull(names[0]);
+  const scene = (x) => ({ shot: x, camera: "slow push in", motion: "", light: "" });
+  const plan = { name: take.name, title: "t", style: "s", seconds: 12, exists: true, look: { characters: "a singer" },
+    shots: [{ t0: 0, t1: 6, words: "one", section: "verse", sung: true, scene: scene("a hill at dawn"), video: "20261029-140000-000-000.mp4", video_from: { mode: "draft" } },
+            { t0: 6, t1: 12, words: "two", section: "chorus", sung: true, scene: scene("a street at night") }] };
+  const H3 = "MiniMax H3 is not here: models/videographer/minimax-h3/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors (Engine \\u2192 Models and LoRAs fetches them)";
+  const SR = (f) => "SeedVR2 is not here: models/misc/seedvr2/" + f + " (Engine \\u2192 Models and LoRAs fetches them)";
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  window.fetch = (u, opt) => { u = String(u); const post = !!(opt && opt.method === "POST");
+    if (u.indexOf("/lab/video/plan") >= 0 && !post) return json(plan);
+    if (u.indexOf("/lab/video/shots") >= 0) return json({ name: take.name, ready: false, missing: ["models/videographer/minimax-h3/x"], workers: [], jobs: [] });
+    if (u.indexOf("/lab/video/shoot") >= 0) return json({ error: H3 }, 404);
+    if (u.indexOf("/lab/video/upscale") >= 0 && post) { const m = JSON.parse(opt.body).model;
+      return json({ error: SR(m === "3b" ? "seedvr2_ema_3b_fp16.safetensors" : m === "7b-fp8" ? "seedvr2_ema_7b_sharp_fp8_e4m3fn_mixed_block35_fp16.safetensors" : "seedvr2_ema_7b_sharp_fp16.safetensors") }, 404); }
+    if (u.indexOf("/lab/video/upscale") >= 0) return json({ name: take.name, jobs: [] });
+    return realFetch(u, opt); };
+  const said = () => { const s = document.getElementById("vdStatus"), b = s && s.querySelector(".pack-get");
+    return { text: s ? s.textContent : "", bad: !!s && s.classList.contains("bad"), pack: b ? b.dataset.pack + ":" + (b.dataset.packV || "") : "" }; };
+  const menu = async (i, re) => { document.querySelector('#vdShots [data-vdshoot="' + i + '"]').click(); await wait(150);
+    const item = [...document.querySelectorAll(".hm-menu .hm-item")].find((b) => re.test(b.textContent)); if (item) item.click(); await wait(400); return !!item; };
+  try {
+    document.querySelector('.topbar [data-tab="video"]').click(); await wait(300);
+    window.HeresyVideo.take(null); window.HeresyVideo.take(take); await wait(800);
+    o.h3menu = await menu(1, /^.*Draft/); o.h3 = said();
+    o.srmenu = await menu(0, /7B sharp, 1080p/); o.sr = said();
+    o.fp8menu = await menu(0, /7B sharp fp8, 1080p/); o.fp8 = said();
+  } finally {
+    window.fetch = realFetch; window.ruachPlayerTake = realPT;
+    window.HeresyVideo.take(null);
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+  }
+  return o; })()`);
+const once = (t, w) => t.split(w + " is not here").length === 2;
+check("🎬 with MiniMax H3 not here: «MiniMax H3 is not here» once (it came twice), the missing file after it, the lab's «Engine → Models and LoRAs fetches them» given to the button beside it",
+  h3157.h3menu && h3157.h3.bad && once(h3157.h3.text, "MiniMax H3") && h3157.h3.text.indexOf("minimax_h3_fl2va_pruned_int8_convrot.safetensors") > 0
+  && h3157.h3.text.indexOf("fetches them") < 0 && h3157.h3.pack === "h3:", JSON.stringify(h3157.h3));
+check("  Upscale with SeedVR2 7B sharp not here: the same, its button at the upscaler's 7B sharp (it had none)",
+  h3157.srmenu && h3157.sr.bad && once(h3157.sr.text, "SeedVR2") && h3157.sr.text.indexOf("seedvr2_ema_7b_sharp_fp16.safetensors") > 0 && h3157.sr.text.indexOf("fetches them") < 0
+  && h3157.sr.pack === "upscaler:7b", JSON.stringify(h3157.sr));
+check("  the fp8 7B sharp not here: said, and no button (Engine → Models does not fetch it)", h3157.fp8menu && once(h3157.fp8.text, "SeedVR2") && h3157.fp8.pack === "", JSON.stringify(h3157.fp8));
 
 // HERESY 1864: the Videographer's edit page
 section("The Videographer's edit page in the manner of DaVinci Resolve (1864): the program monitor, the timeline, the blade, the join, the undo, the keys");
@@ -28776,16 +31918,25 @@ check("  GPU1 chosen: the hint is the CUDA card's, saved as 1, and the restart o
   /GPU1/.test(ga29.hintCuda) && ga29.sent === 1 && ga29.restart === "Restart the Studio on GPU1", JSON.stringify({ hint: ga29.hintCuda, sent: ga29.sent, restart: ga29.restart }));
 
 // HERESY 2065 (Viktor 04.11.2026: «выставляй дефолтную модель в Студии — RS-TW-2.0 для среза 2.0.6. Она у нас лучшая и безопасная по силе слияния»)
-section("The Studio's default model in the machine's scan (2065): RS-TW 2.0x0.75 at the quant the card wants or the next smaller here, else RS-FW 2.4x0.75, else m-a-p's own as before");
+// HERESY 3144 (Viktor 01.12.2026: «включать нашу 4.6B модель + x3 v1 декодер основными по дефолту»): YuE2-RS-FTW-4.6B before them from 2.1.0, as start.sh's STUDIO_DEFAULTS
+// (lab/default_model.py, 3140): at Q8_0 for a BF16 or Q8_0 card (BF16 only when neither smaller copy is here), Q6_K for a Q6_K one, never bigger than the card takes
+section("The Studio's default model in the machine's scan (2065; 3144): YuE2-RS-FTW-4.6B at the quant the card takes (Q8_0 for BF16 and Q8_0, Q6_K for Q6_K); where it is not here RS-TW 2.0x0.75 at the quant the card wants or the next smaller, else RS-FW 2.4x0.75, else m-a-p's own as before");
 const dm65 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), P = window.ruachMachinePlan, L = window.RuachI18n, o = {};
   if (!P || !L) return { none: true };
   const card = (gb, bf) => ({ cards: [{ index: 0, name: "card 2065", total_mb: gb * 1024, compute: bf ? "8.6" : "7.5", limit_mb: null, bf16_cores: bf }], studio: 0, painter: {} });
   const all = ["BF16", "Q8_0", "Q6_K", "RS-FW-2.4x0.75-BF16", "RS-FW-2.4x0.75-Q8_0", "RS-TW-2.0x0.75-BF16", "RS-TW-2.0x0.75-Q8_0", "RS-TW-2.0x0.75-Q6_K", "IRA-BF16"];
+  const ftw = all.concat(["RS-FTW-4.6B-BF16", "RS-FTW-4.6B-Q8_0", "RS-FTW-4.6B-Q6_K"]);   /* HERESY 3144: the 4.6B's three beside them */
   const one = (m, list) => { const p = P(m, list.slice()); return p ? p.model + " | " + p.why.join("; ") : "none"; };
   const was = L.lang();
   try {
     if (was !== "en") { await Promise.resolve(L.set("en")); await wait(400); }
+    o.fBig = one(card(24, true), ftw);                                                    /* HERESY 3144: BF16 wanted: the 4.6B's Q8_0 */
+    o.fTuring = one(card(16, false), ftw);                                                /* no BF16 tensor cores: its Q8_0 */
+    o.fSmall = one(card(5, true), ftw);                                                   /* Q6_K wanted: its Q6_K */
+    o.fWhole = one(card(24, true), ["BF16", "Q8_0", "RS-TW-2.0x0.75-BF16", "RS-FTW-4.6B-BF16"]);   /* its BF16 when neither smaller copy is here */
+    o.fNever = one(card(5, true), ["Q6_K", "RS-TW-2.0x0.75-Q6_K", "RS-FTW-4.6B-Q8_0"]);           /* never bigger than the card takes: RS-TW's Q6_K then */
+    o.fTiny = one(card(4, true), ftw);                                                    /* Q5_K_M wanted: no 4.6B there, as before */
     o.big = one(card(24, true), all);                                                     /* BF16 wanted: RS-TW's BF16 */
     o.turing = one(card(16, false), all);                                                 /* no BF16 tensor cores: RS-TW's Q8_0 */
     o.small = one(card(5, true), all);                                                    /* Q6_K wanted: RS-TW's Q6_K */
@@ -28796,13 +31947,20 @@ const dm65 = await ev(`(async () => {
     o.tiny = one(card(4, true), all);                                                     /* too small: Q5_K_M wanted, none here, as before */
     await Promise.resolve(L.set("ru")); await wait(600);
     o.ru = one(card(24, true), all);
+    o.ruFtw = one(card(24, true), ftw);
+    o.ruFtwPart = L.t("The Studio's default model: YuE2-RS-FTW-4.6B Q8_0");
     o.ruPart = L.t("Ruach Studio's own fine-tune: RS-TW 2.0x0.75, the Studio's default");
     o.ruOld = L.t("Ruach Studio's own fine-tune: RS-FW 2.4x0.75, the Studio's default");
   } finally {
     await Promise.resolve(L.set(was || "en")); await wait(300);
   }
   return o; })()`);
-check("The scan's backbone (2065): RS-TW 2.0x0.75 at the card's quant, said the Studio's default: BF16 on 24 GB, Q8_0 without BF16 tensor cores, Q6_K on 5 GB",
+check("The scan's backbone (3144): YuE2-RS-FTW-4.6B, said the Studio's default: Q8_0 on 24 GB and without BF16 tensor cores, Q6_K on 5 GB; its BF16 only when neither smaller copy is here; never bigger than the card takes (RS-TW's Q6_K then); none at Q5_K_M",
+  !dm65.none && dm65.fBig === "RS-FTW-4.6B-Q8_0 | the Studio's default" &&
+  dm65.fTuring === "RS-FTW-4.6B-Q8_0 | compute 7.5 has no BF16 tensor cores: BF16 runs slower than Q8_0 here; the Studio's default" &&
+  dm65.fSmall === "RS-FTW-4.6B-Q6_K | the Studio's default" && dm65.fWhole === "RS-FTW-4.6B-BF16 | the Studio's default" && dm65.fNever === "RS-TW-2.0x0.75-Q6_K | the Studio's default" &&
+  dm65.fTiny === " | Q5_K_M is not on this machine: Engine → Models and LoRAs fetches it", JSON.stringify([dm65.none, dm65.fBig, dm65.fTuring, dm65.fSmall, dm65.fWhole, dm65.fNever, dm65.fTiny]));
+check("  no 4.6B here (2065): RS-TW 2.0x0.75 at the card's quant, said the Studio's default: BF16 on 24 GB, Q8_0 without BF16 tensor cores, Q6_K on 5 GB",
   !dm65.none && dm65.big === "RS-TW-2.0x0.75-BF16 | the Studio's default" &&
   dm65.turing === "RS-TW-2.0x0.75-Q8_0 | compute 7.5 has no BF16 tensor cores: BF16 runs slower than Q8_0 here; the Studio's default" &&
   dm65.small === "RS-TW-2.0x0.75-Q6_K | the Studio's default", JSON.stringify([dm65.none, dm65.big, dm65.turing, dm65.small]));
@@ -28811,10 +31969,11 @@ check("  RS-TW at the next smaller quant before RS-FW at the one wanted; never a
 check("  no RS-TW here: RS-FW 2.4x0.75; neither: m-a-p's own with nothing said, and a card too small says Q5_K_M is missing, as before",
   dm65.fw === "RS-FW-2.4x0.75-BF16 | the Studio's default" && dm65.stock === "BF16 | " &&
   dm65.tiny === " | Q5_K_M is not on this machine: Engine → Models and LoRAs fetches it", JSON.stringify([dm65.fw, dm65.stock, dm65.tiny]));
-check("  in Russian: «модель Студии по умолчанию», and the install's part «fw» for RS-TW and for RS-FW",
-  dm65.ru === "RS-TW-2.0x0.75-BF16 | модель Студии по умолчанию" &&
+check("  in Russian: «модель Студии по умолчанию», and the install's part «fw» for the 4.6B (3144), for RS-TW and for RS-FW",
+  dm65.ru === "RS-TW-2.0x0.75-BF16 | модель Студии по умолчанию" && dm65.ruFtw === "RS-FTW-4.6B-Q8_0 | модель Студии по умолчанию" &&
+  dm65.ruFtwPart === "Модель Студии по умолчанию: YuE2-RS-FTW-4.6B Q8_0" &&
   dm65.ruPart === "Собственный файнтюн Ruach Studio: RS-TW 2.0x0.75, модель Студии по умолчанию" &&
-  dm65.ruOld === "Собственный файнтюн Ruach Studio: RS-FW 2.4x0.75, модель Студии по умолчанию", JSON.stringify([dm65.ru, dm65.ruPart, dm65.ruOld]));
+  dm65.ruOld === "Собственный файнтюн Ruach Studio: RS-FW 2.4x0.75, модель Студии по умолчанию", JSON.stringify([dm65.ru, dm65.ruFtw, dm65.ruFtwPart, dm65.ruPart, dm65.ruOld]));
 
 // HERESY 2066 (Viktor 05.11.2026: «Для иврита давай свои шрифты. Самый стройный и изящный… DavidCLM… А для греков… GFS Didot, и в Движке в выборе шрифтов добавить именно выбор ИВРИТ и ГРЕЧЕСКИЙ, и под капотом матчить греков и семитов на эти шрифты»)
 section("The Hebrew and Greek letters' own fonts (2066): David CLM and GFS Didot for those letters only, first in every role's stack; Engine → Appearance → Fonts → Hebrew and Greek");
@@ -28918,7 +32077,7 @@ const wt74 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, asked = [], o = {}, L = window.RuachI18n;
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
   const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } }));
-  const extras = [{"name": "fw", "label": "RS-FW merge", "restart": true, "what": "YuE2-3B with Ruach Studio's own fine-tune folded in (YuE2-RS-FW, the First Wave, at seven points of its training: epoch x strength): 2.4x0.75 is the safest of the First Wave; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "variants": [{"id": "0.7x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "0.7x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "0.7x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "1.5x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "1.5x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "1.5x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "2.4x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "2.4x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "2.4x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "3.4x0.7-BF16", "size": "7.2 GB", "here": false}, {"id": "3.4x0.7-Q8_0", "size": "3.8 GB", "here": false}, {"id": "3.4x0.7-Q6_K", "size": "2.9 GB", "here": false}, {"id": "3.4x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "3.4x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "3.4x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "4.0x0.65-BF16", "size": "7.2 GB", "here": false}, {"id": "4.0x0.65-Q8_0", "size": "3.8 GB", "here": false}, {"id": "4.0x0.65-Q6_K", "size": "2.9 GB", "here": false}, {"id": "4.0x0.7-BF16", "size": "7.2 GB", "here": false}, {"id": "4.0x0.7-Q8_0", "size": "3.8 GB", "here": false}, {"id": "4.0x0.7-Q6_K", "size": "2.9 GB", "here": false}]}, {"name": "tw", "label": "RS-TW merge", "restart": true, "what": "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the Studio's default, the safe balance; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "variants": [{"id": "2.0x0.75-BF16", "size": "7.2 GB", "note": "the Studio's default", "here": false}, {"id": "2.0x0.75-Q8_0", "size": "3.8 GB", "note": "the Studio's default", "here": false}, {"id": "2.0x0.75-Q6_K", "size": "2.9 GB", "note": "the Studio's default", "here": false}, {"id": "2.0x0.9-BF16", "size": "7.2 GB", "here": false}, {"id": "2.0x0.9-Q8_0", "size": "3.8 GB", "here": false}, {"id": "2.0x0.9-Q6_K", "size": "2.9 GB", "here": false}]}], tiers = [{"id": "merges", "label": "Sound engines", "what": "every merge beside the default: IRA, the five IRAE, the seven RS-FW and RS-TW 2.0x0.9, at the quant of the backbone here", "items": [{"extra": "ira", "variant": "Q8_0", "label": "IRA merge", "vlabel": "Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAEv2-Q8_0", "label": "IRAE merge", "vlabel": "IRAEv2-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAEv3-Q8_0", "label": "IRAE merge", "vlabel": "IRAEv3-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-IR-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-IR-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-IRv2-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-IRv2-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "0.7x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "0.7x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "1.5x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "1.5x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "2.4x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "2.4x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "3.4x0.7-Q8_0", "label": "RS-FW merge", "vlabel": "3.4x0.7-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "3.4x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "3.4x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "4.0x0.65-Q8_0", "label": "RS-FW merge", "vlabel": "4.0x0.65-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "4.0x0.7-Q8_0", "label": "RS-FW merge", "vlabel": "4.0x0.7-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "tw", "variant": "2.0x0.9-Q8_0", "label": "RS-TW merge", "vlabel": "2.0x0.9-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}], "why": "", "need": 53200000000, "total": 53200000000}];
+  const extras = [{"name": "ftw", "label": "YuE2-RS-FTW-4.6B", "restart": true, "what": "m-a-p's YuE2-3B grown by Ruach Studio from 28 to 38 layers and trained further (4.6 B parameters): the Studio's default model from 2.1.0. Q8_0 is the default, Q6_K for a smaller card, BF16 the whole; from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0). Compute chooses it beside the other backbones", "variants": [{"id": "Q8_0", "size": "4.9 GB", "note": "the Studio's default", "here": false}, {"id": "Q6_K", "size": "3.8 GB", "here": false}, {"id": "BF16", "size": "9.2 GB", "here": false}]}, {"name": "fw", "label": "RS-FW merge", "restart": true, "what": "YuE2-3B with Ruach Studio's own fine-tune folded in (YuE2-RS-FW, the First Wave, at seven points of its training: epoch x strength): 2.4x0.75 is the safest of the First Wave; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "variants": [{"id": "0.7x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "0.7x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "0.7x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "1.5x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "1.5x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "1.5x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "2.4x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "2.4x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "2.4x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "3.4x0.7-BF16", "size": "7.2 GB", "here": false}, {"id": "3.4x0.7-Q8_0", "size": "3.8 GB", "here": false}, {"id": "3.4x0.7-Q6_K", "size": "2.9 GB", "here": false}, {"id": "3.4x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "3.4x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "3.4x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "4.0x0.65-BF16", "size": "7.2 GB", "here": false}, {"id": "4.0x0.65-Q8_0", "size": "3.8 GB", "here": false}, {"id": "4.0x0.65-Q6_K", "size": "2.9 GB", "here": false}, {"id": "4.0x0.7-BF16", "size": "7.2 GB", "here": false}, {"id": "4.0x0.7-Q8_0", "size": "3.8 GB", "here": false}, {"id": "4.0x0.7-Q6_K", "size": "2.9 GB", "here": false}]}, {"name": "tw", "label": "RS-TW merge", "restart": true, "what": "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the safe balance, the Studio's default from 2.0.6 until 2.1.0; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "variants": [{"id": "2.0x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "2.0x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "2.0x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "2.0x0.9-BF16", "size": "7.2 GB", "here": false}, {"id": "2.0x0.9-Q8_0", "size": "3.8 GB", "here": false}, {"id": "2.0x0.9-Q6_K", "size": "2.9 GB", "here": false}]}], tiers = [{"id": "merges", "label": "Sound engines", "what": "every merge beside the default (YuE2-RS-FTW-4.6B from 2.1.0): IRA, the five IRAE, the seven RS-FW and both RS-TW, at the quant of the backbone here", "items": [{"extra": "ira", "variant": "Q8_0", "label": "IRA merge", "vlabel": "Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAEv2-Q8_0", "label": "IRAE merge", "vlabel": "IRAEv2-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAEv3-Q8_0", "label": "IRAE merge", "vlabel": "IRAEv3-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-IR-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-IR-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-IRv2-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-IRv2-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "0.7x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "0.7x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "1.5x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "1.5x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "2.4x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "2.4x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "3.4x0.7-Q8_0", "label": "RS-FW merge", "vlabel": "3.4x0.7-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "3.4x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "3.4x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "4.0x0.65-Q8_0", "label": "RS-FW merge", "vlabel": "4.0x0.65-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "4.0x0.7-Q8_0", "label": "RS-FW merge", "vlabel": "4.0x0.7-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "tw", "variant": "2.0x0.75-Q8_0", "label": "RS-TW merge", "vlabel": "2.0x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "tw", "variant": "2.0x0.9-Q8_0", "label": "RS-TW merge", "vlabel": "2.0x0.9-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}], "why": "", "need": 57000000000, "total": 57000000000}];
   const listing = () => ({ script: true, last: null, extras: extras, parts: {}, tiers: tiers, free: 99e9, spare: 2e9, job: null, now: Math.round(Date.now() / 1000) });
   window.fetch = (u, opt) => { u = String(u && u.url || u);
     if (u.startsWith("/lab/weights/fetch")) { asked.push(String(opt && opt.body)); return json(listing()); }
@@ -28944,11 +32103,13 @@ const wt74 = await ev(`(async () => {
     if (shut) document.getElementById("engineToggle").click();
     await window.HeresyWeights.load();
     await until(() => row("tw") && tier());
-    o.tw = head("tw"); o.fw = head("fw");
+    o.tw = head("tw"); o.fw = head("fw"); o.ftw = head("ftw");                   /* HERESY 3144: the 4.6B's own row, the lab's since 3140 */
+    o.ftwOpts = row("ftw") ? [...row("ftw").querySelectorAll("option")].map((x) => x.value).join(",") : null;
     o.twOpts = row("tw") ? [...row("tw").querySelectorAll("option")].map((x) => x.value).join(",") : null;
     o.askTw = await ask("tw", "2.0x0.75-Q8_0");
     o.askBold = await ask("tw", "2.0x0.9-Q8_0");
     o.askFw = await ask("fw", "2.4x0.75-Q8_0");
+    o.askFtw = await ask("ftw", "Q8_0"); o.askFtw6 = await ask("ftw", "Q6_K");
     o.what = tier() ? tier().querySelector(".wt-t-what").textContent : null;
     o.items = tier() ? [...tier().querySelectorAll(".wt-t-item")].map((x) => x.textContent.split(" · ").slice(0, 2).join(" · ")) : [];
     o.run = L ? L.t("the RS-TW merge 2.0x0.75-Q8_0") : "";
@@ -28957,6 +32118,7 @@ const wt74 = await ev(`(async () => {
       o.ruTw = head("tw"); o.ruFw = head("fw"); o.ruWhat = tier() ? tier().querySelector(".wt-t-what").textContent : null;
       o.ruItem = tier() ? [...tier().querySelectorAll(".wt-t-item")].map((x) => x.textContent).filter((x) => /RS-TW/.test(x)).join(";") : null;
       o.ruRun = L.t("the RS-TW merge 2.0x0.75-Q8_0");
+      o.ruFtw = head("ftw"); o.ruFtwRun = L.t("the YuE2-RS-FTW-4.6B Q8_0");
     }
     o.asked = asked.length;
   } catch (e) { o.error = String(e && e.stack || e).slice(0, 300); }
@@ -28967,22 +32129,26 @@ const wt74 = await ev(`(async () => {
     if (shut && !eng.classList.contains("is-hidden")) document.getElementById("engineToggle").click();
   }
   return o; })()`, 60000);
-const W74 = { tw: "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the Studio's default, the safe balance; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", fw: "YuE2-3B with Ruach Studio's own fine-tune folded in (YuE2-RS-FW, the First Wave, at seven points of its training: epoch x strength): 2.4x0.75 is the safest of the First Wave; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", tier: "every merge beside the default: IRA, the five IRAE, the seven RS-FW and RS-TW 2.0x0.9, at the quant of the backbone here", ruTw: "RS-FW 2.4x0.75 с вплавленной второй волной Ruach Studio (YuE2-RS-TW, Tsunami Wave, обучена поверх неё: эпоха 2.0, две силы): 2.0x0.75 — модель Студии по умолчанию, надёжный баланс; 2.0x0.9 — самая смелая, без обещания устойчивости; из goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). «Вычисления» выбирают его рядом с основными моделями m-a-p; сами адаптеры не публикуются", ruFw: "YuE2-3B с вплавленным собственным файнтюном Ruach Studio (YuE2-RS-FW, Первая волна, в семи точках его обучения: эпоха x сила): 2.4x0.75 — самая надёжная из Первой волны; из goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). «Вычисления» выбирают его рядом с основными моделями m-a-p; сами адаптеры не публикуются", ruTier: "все слияния, кроме основного: IRA, пять IRAE, семь RS-FW и RS-TW 2.0x0.9, в кванте здешней основной модели" };
-check("RS-TW in the Models card (2074): «RS-TW merge» with the lab's words (the second wave over RS-FW 2.4x0.75, named the Tsunami Wave (2113); 2.0x0.75 the Studio's default, the safe balance; 2.0x0.9 the boldest), 2.0x0.75 and 2.0x0.9 at BF16, Q8_0 and Q6_K",
+const W74 = {"tw": "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the safe balance, the Studio's default from 2.0.6 until 2.1.0; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "fw": "YuE2-3B with Ruach Studio's own fine-tune folded in (YuE2-RS-FW, the First Wave, at seven points of its training: epoch x strength): 2.4x0.75 is the safest of the First Wave; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "tier": "every merge beside the default (YuE2-RS-FTW-4.6B from 2.1.0): IRA, the five IRAE, the seven RS-FW and both RS-TW, at the quant of the backbone here", "ftw": "m-a-p's YuE2-3B grown by Ruach Studio from 28 to 38 layers and trained further (4.6 B parameters): the Studio's default model from 2.1.0. Q8_0 is the default, Q6_K for a smaller card, BF16 the whole; from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0). Compute chooses it beside the other backbones", "ruTw": "RS-FW 2.4x0.75 с вплавленной второй волной Ruach Studio (YuE2-RS-TW, Tsunami Wave, обучена поверх неё: эпоха 2.0, две силы): 2.0x0.75 — надёжный баланс, модель Студии по умолчанию с 2.0.6 до 2.1.0; 2.0x0.9 — самая смелая, без обещания устойчивости; из goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). «Вычисления» выбирают его рядом с основными моделями m-a-p; сами адаптеры не публикуются", "ruFw": "YuE2-3B с вплавленным собственным файнтюном Ruach Studio (YuE2-RS-FW, Первая волна, в семи точках его обучения: эпоха x сила): 2.4x0.75 — самая надёжная из Первой волны; из goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). «Вычисления» выбирают его рядом с основными моделями m-a-p; сами адаптеры не публикуются", "ruTier": "все слияния, кроме основного (YuE2-RS-FTW-4.6B с 2.1.0): IRA, пять IRAE, семь RS-FW и оба RS-TW, в кванте здешней основной модели", "ruFtw": "YuE2-3B от m-a-p, выращенная Ruach Studio с 28 до 38 слоёв и дообученная (4.6 B параметров): модель Студии по умолчанию с 2.1.0. Q8_0 — по умолчанию, Q6_K — для карты поменьше, BF16 — целиком; из goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0). «Вычисления» выбирают её рядом с другими основными моделями"};
+check("RS-TW in the Models card (2074): «RS-TW merge» with the lab's words (the second wave over RS-FW 2.4x0.75, named the Tsunami Wave (2113); 2.0x0.75 the safe balance, the Studio's default from 2.0.6 until 2.1.0 (3144); 2.0x0.9 the boldest), 2.0x0.75 and 2.0x0.9 at BF16, Q8_0 and Q6_K",
   !!wt74 && !wt74.error && wt74.tw === "RS-TW merge | " + W74.tw && wt74.twOpts === "2.0x0.75-BF16,2.0x0.75-Q8_0,2.0x0.75-Q6_K,2.0x0.9-BF16,2.0x0.9-Q8_0,2.0x0.9-Q6_K",
   JSON.stringify(wt74 && [wt74.error, wt74.tw, wt74.twOpts]));
-check("  its Fetch asks 2.0x0.75 as «The Studio's default.», 2.0x0.9 and RS-FW 2.4x0.75 not; RS-FW's words: 2.4x0.75 the safest of the First Wave; nothing fetched (each asked, then No)",
-  !!wt74 && /The Studio's default\./.test(wt74.askTw || "") && typeof wt74.askBold === "string" && !/Studio's default/.test(wt74.askBold) &&
+check("  the 4.6B's own row (3144): «YuE2-RS-FTW-4.6B» with the lab's words (m-a-p's YuE2-3B grown from 28 to 38 layers; Q8_0 the default), Q8_0, Q6_K and BF16",
+  !!wt74 && wt74.ftw === "YuE2-RS-FTW-4.6B | " + W74.ftw && wt74.ftwOpts === "Q8_0,Q6_K,BF16", JSON.stringify(wt74 && [wt74.ftw, wt74.ftwOpts]));
+check("  its Fetch asks the 4.6B's Q8_0 as «The Studio's default.», its Q6_K not, nor RS-TW 2.0x0.75 or 2.0x0.9 or RS-FW 2.4x0.75 any more (3144); RS-FW's words: 2.4x0.75 the safest of the First Wave; nothing fetched (each asked, then No)",
+  !!wt74 && /The Studio's default\./.test(wt74.askFtw || "") && typeof wt74.askFtw6 === "string" && !/Studio's default/.test(wt74.askFtw6) &&
+  typeof wt74.askTw === "string" && !/Studio's default/.test(wt74.askTw) && typeof wt74.askBold === "string" && !/Studio's default/.test(wt74.askBold) &&
   typeof wt74.askFw === "string" && !/Studio's default/.test(wt74.askFw) && wt74.fw === "RS-FW merge | " + W74.fw && wt74.asked === 0,
-  JSON.stringify(wt74 && [wt74.askTw, wt74.askBold, wt74.askFw, wt74.fw, wt74.asked]));
-check("  the Sound engines room: its words, and 14 items at the backbone's quant: IRA, the five IRAE, all seven RS-FW (2.4x0.75 among them) and RS-TW 2.0x0.9, not RS-TW 2.0x0.75",
-  !!wt74 && wt74.what === W74.tier && wt74.items.length === 14 && wt74.items.filter((x) => /^RS-FW merge · /.test(x)).length === 7 &&
+  JSON.stringify(wt74 && [wt74.askFtw, wt74.askFtw6, wt74.askTw, wt74.askBold, wt74.askFw, wt74.fw, wt74.asked]));
+check("  the Sound engines room: its words, and 15 items at the backbone's quant: IRA, the five IRAE, all seven RS-FW (2.4x0.75 among them) and both RS-TW, the 4.6B the default (3144)",
+  !!wt74 && wt74.what === W74.tier && wt74.items.length === 15 && wt74.items.filter((x) => /^RS-FW merge · /.test(x)).length === 7 &&
   wt74.items.filter((x) => /^IRAE merge · /.test(x)).length === 5 && wt74.items.indexOf("IRA merge · Q8_0") >= 0 && wt74.items.indexOf("RS-FW merge · 2.4x0.75-Q8_0") >= 0 &&
-  wt74.items.indexOf("RS-TW merge · 2.0x0.9-Q8_0") >= 0 && !wt74.items.some((x) => /RS-TW merge · 2\.0x0\.75/.test(x)), JSON.stringify(wt74 && [wt74.what, wt74.items]));
-check("  in Russian: «Слияние RS-TW» with its words, RS-FW's and the room's anew; a run's name «слияние RS-TW 2.0x0.75-Q8_0»",
+  wt74.items.indexOf("RS-TW merge · 2.0x0.9-Q8_0") >= 0 && wt74.items.indexOf("RS-TW merge · 2.0x0.75-Q8_0") >= 0, JSON.stringify(wt74 && [wt74.what, wt74.items]));
+check("  in Russian: «Слияние RS-TW» with its words, RS-FW's, the 4.6B's and the room's anew; a run's name «слияние RS-TW 2.0x0.75-Q8_0», the 4.6B's «YuE2-RS-FTW-4.6B Q8_0»",
   !!wt74 && wt74.ruTw === "Слияние RS-TW | " + W74.ruTw && wt74.ruFw === "Слияние RS-FW | " + W74.ruFw && wt74.ruWhat === W74.ruTier &&
-  /^Слияние RS-TW · 2\.0x0\.9-Q8_0 · 3\.8 ГБ/.test(wt74.ruItem || "") && wt74.run === "the RS-TW merge 2.0x0.75-Q8_0" && wt74.ruRun === "слияние RS-TW 2.0x0.75-Q8_0",
-  JSON.stringify(wt74 && [wt74.ruTw, wt74.ruFw, wt74.ruWhat, wt74.ruItem, wt74.run, wt74.ruRun]));
+  /^Слияние RS-TW · 2\.0x0\.75-Q8_0 · 3\.8 ГБ.*;Слияние RS-TW · 2\.0x0\.9-Q8_0 · 3\.8 ГБ/.test(wt74.ruItem || "") && wt74.run === "the RS-TW merge 2.0x0.75-Q8_0" && wt74.ruRun === "слияние RS-TW 2.0x0.75-Q8_0" &&
+  wt74.ruFtw === "YuE2-RS-FTW-4.6B | " + W74.ruFtw && wt74.ruFtwRun === "YuE2-RS-FTW-4.6B Q8_0",
+  JSON.stringify(wt74 && [wt74.ruTw, wt74.ruFw, wt74.ruWhat, wt74.ruItem, wt74.run, wt74.ruRun, wt74.ruFtw, wt74.ruFtwRun]));
 
 // HERESY 2074 (Viktor 05.11.2026: «Давай, быстрецом гоним всё до и для среза 2.0.6»; 03.11.2026: «…дробное отображение типа `189/208`»): Hidden's own number, its
 // list and its ⋯ › Show the hidden again count and send the same takes (2058b), against a small lab in the page that changes nothing
@@ -29123,147 +32289,149 @@ check("  the versions' words differing, Blind turned on shuts the sheet (it woul
 check("  «the original» as whole words, any case: «Song (the original)», «THE ORIGINAL», «the⇥original mix» are; «Breathe Original», «The Originality», «bathe originals», «theoriginal», «Original» are not",
   !!cm74 && cm74.isOrig === "11100000", JSON.stringify(cm74 && cm74.isOrig));
 
-// HERESY 2077 (Viktor 05.11.2026: «Да, модель по умолчанию предлагаем один раз обновляющимся.»): the Studio's default offered once to a Studio updated from an earlier
-// version, against a mock in the page (the engine's settings and cards, the lab's weights with RS-TW's row and a fetch that runs until the check lets it end, the
-// engine's restart, the settings file); window.ruachDefaultOffer.ask() is what a start calls after the access ask and the machine's scan
-section("The Studio's default offered once to an updated Studio (2077): never by itself in a test browser; an upgrader on BF16 asked in the page's own dialog; Switch to RS-TW fetches RS-TW 2.0x0.75 at BF16 through the lab (its progress at its row in Engine → Models and LoRAs), restarts the engine and sets it as Compute does; Keep mine or Esc change nothing; either answer kept and a second start not asked; an RS-TW engine, a Q5_K_M backbone or a run going never asked; in Russian too");
-const dm77 = await ev(`(async () => {
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, L = window.RuachI18n, D = window.ruachDefaultOffer;
+// HERESY 3143 (Viktor 01.12.2026: «а также и для тех, кто обновляется на этот релиз, попапя им инфо, что по умолчанию выбрана наша флагманская 4.6B модель»): the
+// 4.6B's word, once, to a Studio updated to 2.1.0, against a mock in the page (the engine's settings, the lab's restart, the settings file). The lab leaves
+// yue2.defaultModelNotice in the page's settings (lab/default_model.py, 3140; 3151); window.ruachFtwNotice() is what a start calls after the access ask and the machine's
+// scan. It replaces 2077's offer of RS-TW, the default before 2.1.0
+section("The 4.6B's word to an updated Studio (3143): never by itself in a test browser; «switched» in the page's own window with the news, the model before, its page and «Open the model choice» (☰ → Model and its list); «offer» with «Switch to the 4.6B» (set as Compute does, restarted by the lab first when the engine does not list it) and «Keep <its model>»; any answer, Esc too, «seen» and never asked again; 2077's offer of RS-TW gone; in Russian too");
+const fn43 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, L = window.RuachI18n, N = window.ruachFtwNotice, KEY = "yue2.defaultModelNotice";
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
   const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
-  if (!D) return { none: true };
-  const KEY = D.key, was = localStorage.getItem(KEY), langWas = L ? L.lang() : "en", view = document.getElementById("view-engine"), shut = view.classList.contains("is-hidden");
-  o.key = KEY; o.reach = !!(window.HeresySettings && window.HeresySettings.reachable()); o.scope = (/[?&]scope=([^&#]+)/.exec(location.search) || [])[1] || "";
+  if (!N) return { none: true };
+  const was = localStorage.getItem(KEY), langWas = L ? L.lang() : "en", pop = document.getElementById("headMorePop"), popShut = !pop || pop.classList.contains("is-hidden");
   o.boot = { dialog: !!document.querySelector(".hd-back.is-on:not(.is-leaving)"), flag: was };
-  o.idle = !!(await until(() => !D.busy(), 20000));            /* a run of a section before this one ends first */
+  o.old = typeof window.ruachDefaultOffer; o.reach = !!(window.HeresySettings && window.HeresySettings.reachable());
   const base = await real("/settings").then((r) => r.json()), hw0 = await real("/hardware").then((r) => r.json()).catch(() => ({}));
-  const now = () => Math.round(Date.now() / 1000), sent = [], kept = [];
-  const MODELS = ["BF16", "Q8_0", "Q6_K", "Q5_K_M", "RS-FW-2.4x0.75-BF16", "RS-FW-2.4x0.75-Q8_0"];
-  let eng = null, busy = false, job = null, here = {};
-  const listing = () => ({ script: true, last: null, parts: {}, tiers: [], free: 99e9, spare: 2e9, now: now(), job: job,
-    extras: [{ name: "tw", label: "RS-TW merge", what: "the second wave", restart: true, variants: ["2.0x0.75", "2.0x0.9"].map((m) => [["BF16", "7.2 GB"], ["Q8_0", "3.8 GB"], ["Q6_K", "2.9 GB"]]
-      .map((q) => ({ id: m + "-" + q[0], size: q[1], here: !!here[m + "-" + q[0]] }))).reduce((a, b) => a.concat(b), []) }] });
+  const sent = [], kept = [], MODELS = ["BF16", "Q8_0", "Q6_K", "RS-TW-2.0x0.75-BF16", "RS-FW-2.4x0.75-Q8_0", "RS-FTW-4.6B-Q8_0", "RS-FTW-4.6B-Q6_K"];
+  let eng = null, after = null;                                   /* after: what the engine lists once the lab has restarted it */
   window.fetch = (u, opt) => { u = String(u && u.url || u); const m = String((opt && opt.method) || "GET").toUpperCase(), body = opt && opt.body ? String(opt.body) : "";
     if (u === "/settings" && m === "POST") { const b = JSON.parse(body); sent.push("settings:" + b.model); if (b.model) eng = Object.assign({}, eng, { model: b.model }); return json(Object.assign({}, eng, { applied: true })); }
     if (u === "/settings") return json(eng);
-    if (u === "/hardware") return json(Object.assign({}, hw0, { busy: busy }));
-    if (u.startsWith("/lab/weights/fetch")) { const b = JSON.parse(body); sent.push("fetch"); o.fetchAsked = [u, b];
-      job = { status: "running", kind: "fetch", which: { extra: "tw", variant: b.tw }, what: "the RS-TW merge " + b.tw, started: now(), expect: 7.2e9, written: 3.6e9, restart: true, lines: [] };
-      return json(listing()); }
-    if (u.startsWith("/lab/weights")) return json(listing());
-    if (u.startsWith("/lab/studio/restart")) { sent.push("restart");
-      eng = Object.assign({}, eng, { models: eng.models.concat(Object.keys(here).filter((v) => here[v]).map((v) => "RS-TW-" + v)) }); return json({ status: "restarting" }, 202); }
+    if (u === "/hardware") return json(Object.assign({}, hw0, { busy: false }));
+    if (u.startsWith("/lab/studio/restart")) { sent.push("restart"); o.restartAt = u; if (after) eng = Object.assign({}, eng, { models: after }); return json({ status: "restarting" }, 202); }
     if (u.startsWith("/lab/settings") && m === "POST") { kept.push(body); return json({ ok: true }); }
     return real(u, opt); };
   const dlg = () => document.querySelector(".hd-back.is-on:not(.is-leaving)");
-  const read = async () => { const d = await until(dlg, 5000); if (!d) return null;
-    return { n: document.querySelectorAll(".hd-back.is-on:not(.is-leaving)").length, title: (d.querySelector(".hd-title") || {}).textContent, body: (d.querySelector(".hd-body") || {}).textContent,
+  const read = async () => { const d = await until(dlg, 5000); if (!d) return null; const a = d.querySelector(".hd-body a");
+    const t = (d.querySelector(".hd-title") || {}).textContent || "";
+    return { n: document.querySelectorAll(".hd-back.is-on:not(.is-leaving)").length, own: !!d.querySelector(".hd-box.ftw-notice"), title: t.replace(/\\u2011/g, "-"), nb: /YuE2\\u2011RS\\u2011FTW\\u20114\\.6B/.test(t),
+      paras: [...d.querySelectorAll(".hd-body p")].map((p) => p.textContent), href: a ? a.getAttribute("href") : null, target: a ? a.target : null, rel: a ? a.rel : null,
       yes: (d.querySelector(".hd-yes") || {}).textContent, no: (d.querySelector(".hd-no") || {}).textContent }; };
-  const flag = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return "unreadable"; } };
   const quiet = async () => { await wait(400); return !dlg(); };
   const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   const toasts = (re) => [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent).filter((t) => re.test(t));
-  const row = () => document.querySelector('#wtExtras .wt-extra[data-extra="tw"]');
+  const start = (flag, model, models) => { sent.length = 0; localStorage.setItem(KEY, flag); eng = Object.assign({}, base, { model: model, models: (models || MODELS).slice() }); return N(); };
   try {
     if (L && langWas !== "en") { await Promise.resolve(L.set("en")); await wait(400); }
-    /* (a) an upgrader on BF16, RS-TW not here: asked once; Switch to RS-TW fetches it, shows its progress, restarts the engine, sets it */
-    localStorage.removeItem(KEY);
-    eng = Object.assign({}, base, { model: "BF16", models: MODELS.slice() });
-    let p = D.ask();
+    /* (a) moved from RS-TW 2.0x0.75 BF16, the default before: the news, the model before, the page; Open the model choice opens ☰ → Model and its list */
+    let p = start("switched:RS-TW-2.0x0.75-BF16", "RS-FTW-4.6B-Q8_0");
     o.a = await read();
     if (o.a) dlg().querySelector(".hd-yes").click();
-    await until(() => sent.indexOf("fetch") >= 0, 5000);
-    o.aFlag1 = flag();
-    o.aRow = await until(() => row() && row().querySelector(".wt-prog-say") && row().querySelector(".wt-prog-say").textContent, 8000);
-    await wait(300);
-    o.aPick = row() ? row().querySelector("select").value : null;
-    o.aView = { shown: !view.classList.contains("is-hidden"), tab: view.dataset.etab };
-    await wait(2500);                                             /* the page looks at the lab while it runs: nothing else is sent meanwhile */
-    o.aEarly = sent.slice();
-    here["2.0x0.75-BF16"] = true; job = Object.assign({}, job, { status: "done", ended: now(), counts: { fetched: 1, failed: 0 } });
-    await until(() => sent.some((x) => /^settings:/.test(x)), 15000);
-    o.aEnd = await Promise.race([p.then(() => "ended"), wait(5000).then(() => "still going")]);
-    o.aSent = sent.slice(); o.aFlag = flag(); o.aEngine = eng.model; o.aToast = toasts(/^Switched to /);
+    o.aRes = await p; o.aFlag = localStorage.getItem(KEY);
+    o.aPop = !!pop && !pop.classList.contains("is-hidden");
+    const list = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-box.is-models"), 4000);
+    o.aList = !!list;
+    if (list && list.querySelector(".hd-no")) list.querySelector(".hd-no").click(); else if (list) esc();
+    await until(() => !dlg(), 3000);
+    if (popShut && pop && !pop.classList.contains("is-hidden")) { pop.classList.add("is-hidden"); const b = document.getElementById("headMore"); if (b) b.setAttribute("aria-expanded", "false"); }
+    o.aSent = sent.slice();
     if (window.HeresySettings) { window.HeresySettings.flush(); await wait(500); }
-    o.aKept = kept.map((b) => { try { return JSON.parse(JSON.parse(b).keys[KEY] || "null"); } catch (e) { return null; } }).filter(Boolean).slice(-1)[0] || null;
-    /* (b) a second start: not asked, nothing sent */
-    sent.length = 0;
-    await D.ask(); o.b = { quiet: await quiet(), sent: sent.length, flag: (flag() || {}).answer };
-    /* (c) an upgrader on RS-FW 2.4x0.75 at Q8_0 whose engine lists RS-TW Q8_0: Keep mine; the window closed with Esc; asked no more */
-    localStorage.removeItem(KEY); sent.length = 0;
-    eng = Object.assign({}, base, { model: "RS-FW-2.4x0.75-Q8_0", models: MODELS.concat(["RS-TW-2.0x0.75-Q8_0"]) });
-    p = D.ask(); o.c = await read(); if (o.c) dlg().querySelector(".hd-no").click(); await p; await wait(200);
-    o.cSent = sent.length; o.cFlag = flag();
-    localStorage.removeItem(KEY);
-    p = D.ask(); o.cEsc = !!(await read()); esc(); await p; await wait(200);
-    o.cEscFlag = flag(); o.cEscSent = sent.length;
-    await D.ask(); o.cAgain = await quiet();
-    /* (d) the same upgrader, Switch to RS-TW: set at once as Compute sets a model, nothing fetched or restarted */
-    localStorage.removeItem(KEY); sent.length = 0;
-    p = D.ask(); o.d = !!(await read()); if (o.d) dlg().querySelector(".hd-yes").click(); await p; await wait(200);
-    o.dSent = sent.slice(); o.dFlag = flag();
-    /* (e) an engine on RS-TW is never asked (kept as had); its bolder merge neither */
-    localStorage.removeItem(KEY); sent.length = 0;
-    eng = Object.assign({}, base, { model: "RS-TW-2.0x0.75-BF16", models: MODELS.concat(["RS-TW-2.0x0.75-BF16"]) });
-    await D.ask(); o.e = { quiet: await quiet(), flag: flag(), sent: sent.length };
-    localStorage.removeItem(KEY);
-    eng = Object.assign({}, eng, { model: "RS-TW-2.0x0.9-Q8_0" });
-    await D.ask(); o.e9 = { quiet: await quiet(), flag: (flag() || {}).answer };
-    /* (f) a Q5_K_M backbone (RS-TW has no copy at it) and a run going: not asked, nothing kept, so a later start may ask */
-    localStorage.removeItem(KEY);
-    eng = Object.assign({}, base, { model: "Q5_K_M", models: MODELS.slice() });
-    await D.ask(); o.f5 = { quiet: await quiet(), flag: flag() };
-    eng = Object.assign({}, eng, { model: "BF16" }); busy = true;
-    await D.ask(); o.fBusy = { quiet: await quiet(), flag: flag() };
-    busy = false; await D.refresh();
-    /* (g) in Russian: the upgrader on BF16 again, the window closed with Esc */
+    o.aKept = kept.map((b) => { try { return JSON.parse(b).keys[KEY]; } catch (e) { return null; } }).filter(Boolean).slice(-1)[0] || null;
+    /* (b) a second start: «seen», not asked */
+    sent.length = 0; o.b = { res: await N(), quiet: await quiet(), sent: sent.length };
+    /* (c) a Studio that named no model: its own words; closed with Esc, «seen» */
+    p = start("switched:none", "RS-FTW-4.6B-Q8_0");
+    o.c = await read(); esc(); o.cRes = await p; o.cFlag = localStorage.getItem(KEY); o.cSent = sent.length;
+    /* (d) a model chosen, RS-FW 2.4x0.75 Q8_0, the engine listing the 4.6B: Switch to the 4.6B sets it as Compute does, nothing restarted */
+    p = start("offer:RS-FW-2.4x0.75-Q8_0", "RS-FW-2.4x0.75-Q8_0");
+    o.d = await read();
+    if (o.d) dlg().querySelector(".hd-yes").click();
+    o.dRes = await p; o.dSent = sent.slice(); o.dFlag = localStorage.getItem(KEY); o.dEngine = eng.model;
+    o.dToast = await until(() => toasts(/^Switched to YuE2 RS-FTW-4\\.6B Q8_0/).length && toasts(/^Switched to YuE2 RS-FTW-4\\.6B Q8_0/), 3000);
+    /* (e) m-a-p's Q8_0 kept: Keep sends nothing, «seen», asked no more */
+    p = start("offer:Q8_0", "Q8_0");
+    o.e = await read();
+    if (o.e) dlg().querySelector(".hd-no").click();
+    o.eRes = await p; o.eSent = sent.length; o.eFlag = localStorage.getItem(KEY);
+    o.eAgain = { res: await N(), quiet: await quiet() };
+    /* (f) the engine not listing the 4.6B yet (its file here, the update brought it): the lab restarts the engine, then the 4.6B set */
+    after = MODELS.slice();
+    p = start("offer:RS-TW-2.0x0.9-Q8_0", "RS-TW-2.0x0.9-Q8_0", ["BF16", "Q8_0", "Q6_K", "RS-TW-2.0x0.9-Q8_0"]);
+    o.f = await read();
+    if (o.f) dlg().querySelector(".hd-yes").click();
+    o.fRes = await Promise.race([p, wait(45000).then(() => "still going")]);
+    o.fSent = sent.slice(); o.fEngine = eng.model; o.fToast = toasts(/^The engine restarts to list /);
+    after = null;
+    /* (g) no word, or one of neither kind: nothing */
+    o.g = [];
+    for (const v of [null, "seen", "", "switched", "later:Q8_0"]) { if (v === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, v); o.g.push([await N(), await quiet()]); }
+    /* (h) in Russian: the offer, closed with Esc */
     if (L) {
-      localStorage.removeItem(KEY); here = {}; job = null;
       await Promise.resolve(L.set("ru")); await wait(600);
-      p = D.ask(); o.ru = await read(); esc(); await p; await wait(200);
-      o.ruFlag = (flag() || {}).answer;
+      p = start("offer:RS-FW-2.4x0.75-Q8_0", "RS-FW-2.4x0.75-Q8_0");
+      o.ru = await read(); esc(); o.ruRes = await p; o.ruSent = sent.length;
+      p = start("switched:RS-TW-2.0x0.75-BF16", "RS-FTW-4.6B-Q8_0");
+      o.ruS = await read(); esc(); await p;
     }
   } catch (e) { o.error = String(e && e.stack || e).slice(0, 300); }
   finally {
-    const d = dlg(); if (d && d.querySelector(".hd-no")) d.querySelector(".hd-no").click();
-    await wait(200);
+    for (let i = 0; i < 3 && dlg(); i++) { const d = dlg(); if (d.querySelector(".hd-no")) d.querySelector(".hd-no").click(); else esc(); await wait(250); }
     window.fetch = real;
     if (L) { await Promise.resolve(L.set(langWas || "en")); await wait(300); }
     if (was === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, was);
-    await D.refresh().catch(() => {});
-    await Promise.resolve(window.HeresyWeights && window.HeresyWeights.load()).catch(() => {});
-    if (shut && !view.classList.contains("is-hidden")) document.getElementById("engineToggle").click();
+    if (popShut && pop && !pop.classList.contains("is-hidden")) pop.classList.add("is-hidden");
+    await real("/settings").then((r) => r.json()).then(() => {}).catch(() => {});
   }
-  return o; })()`, 90000);
-// HERESY 2146: the catalogs keep «2.0 ×0.75» on one line with a no-break space (2077b, k2077/fix2077b.py); the English key keeps its plain space
-const W77 = { title: "The Studio's new default model: RS-TW 2.0 ×0.75", a: "The Tsunami Wave over RS-FW 2.4 ×0.75, our safe balance: a new Studio starts with it. Your engine runs YuE2 BF16 and keeps it unless you switch.\n\nSwitch to RS-TW: YuE2 RS-TW-2.0x0.75 BF16 (7.2 GB) is fetched first, at the format your backbone runs now, its progress in Engine → Models and LoRAs; then the engine restarts to list it and takes it, as Engine → Compute does.\n99.0 GB free on this disk.\n\nKeep mine: nothing changes. Either answer is kept, and this is asked only once.", c: "The Tsunami Wave over RS-FW 2.4 ×0.75, our safe balance: a new Studio starts with it. Your engine runs YuE2 RS-FW-2.4x0.75 Q8_0 and keeps it unless you switch.\n\nSwitch to RS-TW: the engine takes YuE2 RS-TW-2.0x0.75 Q8_0 at once, as Engine → Compute does.\n\nKeep mine: nothing changes. Either answer is kept, and this is asked only once.", ok: "Switch to RS-TW", no: "Keep mine", switched: "Switched to YuE2 RS-TW-2.0x0.75 BF16: the next song loads it", ruTitle: "Новая модель Студии по умолчанию: RS-TW 2.0\u00a0×0.75", ruA: "Tsunami Wave поверх RS-FW 2.4 ×0.75, наш надёжный баланс: с неё начинает новая Студия. Твой движок запущен с YuE2 BF16 и так и останется, если ты не перейдёшь.\n\nПерейти на RS-TW: сперва скачивается YuE2 RS-TW-2.0x0.75 BF16 (7.2 GB), в формате твоей нынешней основной модели, ход загрузки — в «Движок → Модели и LoRA»; потом движок перезапускается, чтобы её увидеть, и берёт её, как это делает «Движок → Вычисления».\n99.0 GB свободно на этом диске.\n\nОставить мою: ничего не меняется. Любой ответ запоминается, и этот вопрос задаётся только один раз.", ruOk: "Перейти на RS-TW", ruNo: "Оставить мою" };
-check("The Studio's default offered once (2077): a test browser is not asked by itself at its start and nothing is kept for it; the answer is kept in yue2.defaultModelOffer, a page setting the lab keeps",
-  !!dm77 && !dm77.none && !dm77.error && dm77.idle && !dm77.boot.dialog && dm77.boot.flag === null && dm77.key === "yue2.defaultModelOffer", JSON.stringify(dm77 && [dm77.none, dm77.error, dm77.idle, dm77.boot, dm77.key]));
-check("  an upgrader on BF16, RS-TW not here: one window of the page's own, its words (the Tsunami Wave over RS-FW 2.4 ×0.75, our safe balance; its model YuE2 BF16; RS-TW at BF16, 7.2 GB, fetched first, the disk's room; Keep mine), «Switch to RS-TW» and «Keep mine»",
-  !!dm77 && !!dm77.a && dm77.a.n === 1 && dm77.a.title === W77.title && dm77.a.body === W77.a && dm77.a.yes === W77.ok && dm77.a.no === W77.no, JSON.stringify(dm77 && dm77.a));
-check("  Switch to RS-TW: kept at once; the lab's weights fetch asked for «tw» 2.0x0.75-BF16 (a test page's ?scope= with it, as the Models card asks), its progress at RS-TW's row in Engine → Models and LoRAs, nothing else sent while it runs; then the engine restarted and set to RS-TW-2.0x0.75-BF16 as Compute sets a model, said once, the flag done",
-  !!dm77 && !!dm77.aFlag1 && dm77.aFlag1.answer === "switch" && dm77.aFlag1.from === "BF16" && dm77.aFlag1.to === "RS-TW-2.0x0.75-BF16" && !dm77.aFlag1.done &&
-  JSON.stringify(dm77.fetchAsked) === JSON.stringify(["/lab/weights/fetch" + (dm77.scope ? "?scope=" + dm77.scope : ""), { tw: "2.0x0.75-BF16" }]) && /^Fetching… 3\.6 GB of about 7\.2 GB/.test(dm77.aRow || "") && dm77.aPick === "2.0x0.75-BF16" &&
-  !!dm77.aView && dm77.aView.shown && dm77.aView.tab === "models" && JSON.stringify(dm77.aEarly) === JSON.stringify(["fetch"]) &&
-  JSON.stringify(dm77.aSent) === JSON.stringify(["fetch", "restart", "settings:RS-TW-2.0x0.75-BF16"]) && dm77.aEngine === "RS-TW-2.0x0.75-BF16" && dm77.aEnd === "ended" &&
-  !!dm77.aFlag && dm77.aFlag.answer === "switch" && dm77.aFlag.done === true && JSON.stringify(dm77.aToast) === JSON.stringify([W77.switched]) &&
-  (!dm77.reach || (!!dm77.aKept && dm77.aKept.answer === "switch" && dm77.aKept.done === true)),
-  JSON.stringify(dm77 && [dm77.aFlag1, dm77.fetchAsked, dm77.aRow, dm77.aPick, dm77.aView, dm77.aEarly, dm77.aSent, dm77.aEngine, dm77.aEnd, dm77.aFlag, dm77.aToast, dm77.reach, dm77.aKept]));
-check("  a second start: not asked, nothing sent", !!dm77 && !!dm77.b && dm77.b.quiet && dm77.b.sent === 0 && dm77.b.flag === "switch", JSON.stringify(dm77 && dm77.b));
-check("  an upgrader on RS-FW 2.4x0.75 at Q8_0 whose engine lists RS-TW Q8_0: its words (the engine takes it at once); Keep mine sends nothing and is kept; the window closed with Esc is Keep mine too; asked no more",
-  !!dm77 && !!dm77.c && dm77.c.body === W77.c && dm77.cSent === 0 && !!dm77.cFlag && dm77.cFlag.answer === "keep" && dm77.cFlag.from === "RS-FW-2.4x0.75-Q8_0" &&
-  dm77.cFlag.to === "RS-TW-2.0x0.75-Q8_0" && dm77.cEsc && !!dm77.cEscFlag && dm77.cEscFlag.answer === "keep" && dm77.cEscSent === 0 && dm77.cAgain,
-  JSON.stringify(dm77 && [dm77.c, dm77.cSent, dm77.cFlag, dm77.cEsc, dm77.cEscFlag, dm77.cEscSent, dm77.cAgain]));
-check("  the same upgrader, Switch to RS-TW: set at once as Compute sets a model, nothing fetched or restarted, the flag done",
-  !!dm77 && dm77.d && JSON.stringify(dm77.dSent) === JSON.stringify(["settings:RS-TW-2.0x0.75-Q8_0"]) && !!dm77.dFlag && dm77.dFlag.answer === "switch" && dm77.dFlag.done === true,
-  JSON.stringify(dm77 && [dm77.d, dm77.dSent, dm77.dFlag]));
-check("  never asked: an engine on RS-TW 2.0x0.75 (kept as had, nothing sent) or on RS-TW 2.0x0.9; a Q5_K_M backbone or a run going (nothing kept, a later start may ask)",
-  !!dm77 && !!dm77.e && dm77.e.quiet && !!dm77.e.flag && dm77.e.flag.answer === "had" && dm77.e.flag.from === "RS-TW-2.0x0.75-BF16" && dm77.e.sent === 0 &&
-  !!dm77.e9 && dm77.e9.quiet && dm77.e9.flag === "had" && !!dm77.f5 && dm77.f5.quiet && dm77.f5.flag === null && !!dm77.fBusy && dm77.fBusy.quiet && dm77.fBusy.flag === null,
-  JSON.stringify(dm77 && [dm77.e, dm77.e9, dm77.f5, dm77.fBusy]));
-check("  in Russian: the title, the words and the buttons in the catalog's words; Esc kept as Keep mine",
-  !!dm77 && !!dm77.ru && dm77.ru.title === W77.ruTitle && dm77.ru.body === W77.ruA && dm77.ru.yes === W77.ruOk && dm77.ru.no === W77.ruNo && dm77.ruFlag === "keep",
-  JSON.stringify(dm77 && [dm77.ru, dm77.ruFlag]));
+  return o; })()`, 120000);
+const W43 = { title: "The Studio's default is now our flagship YuE2-RS-FTW-4.6B (Q8_0)", news: "Ruach Studio's own model: m-a-p's YuE2-3B grown from 28 to 38 layers and trained further on music, the Studio's default from 2.1.0.",
+  moved: "Your Studio moved to it from YuE2 RS-TW-2.0x0.75 BF16, the default before it; every other model stays one click away.", none: "Your Studio starts with it now; every other model stays one click away.",
+  page: "The model's page: ftw.ruachstudio.art ↗", kept: "Your engine runs YuE2 RS-FW-2.4x0.75 Q8_0, kept as you chose it. Switch now, or keep it: ☰ → Model changes it at any time.",
+  ruTitle: "Модель Студии по умолчанию теперь — наш флагман YuE2-RS-FTW-4.6B (Q8_0)", ruNews: "Собственная модель Ruach Studio: YuE2-3B от m-a-p, выращенная с 28 до 38 слоёв и дообученная на музыке, модель Студии по умолчанию с 2.1.0.",
+  ruKept: "Твой движок использует YuE2 RS-FW-2.4x0.75 Q8_0: твой выбор сохранён. Переключись сейчас или оставь как есть: ☰ → Модель меняет её в любой момент.", ruPage: "Страница модели: ftw.ruachstudio.art ↗",
+  ruMoved: "Твоя Студия перешла на неё с YuE2 RS-TW-2.0x0.75 BF16, прежней модели по умолчанию; любая другая модель — в один щелчок." };
+check("The 4.6B's word (3143): a test browser is not asked by itself at its start; window.ruachFtwNotice for the checks, 2077's window.ruachDefaultOffer gone",
+  !!fn43 && !fn43.none && !fn43.error && !fn43.boot.dialog && fn43.old === "undefined", JSON.stringify(fn43 && [fn43.none, fn43.error, fn43.boot, fn43.old]));
+check("  «switched:RS-TW-2.0x0.75-BF16»: one window of the page's own (.ftw-notice), «The Studio's default is now our flagship YuE2-RS-FTW-4.6B (Q8_0)» (its name with no-break hyphens), the news, the model before, the model's page (ftw.ruachstudio.art, a new tab); «Open the model choice» and «Close»",
+  !!fn43 && !!fn43.a && fn43.a.n === 1 && fn43.a.own && fn43.a.title === W43.title && fn43.a.nb && JSON.stringify(fn43.a.paras) === JSON.stringify([W43.news, W43.moved, W43.page]) &&
+  fn43.a.href === "https://ftw.ruachstudio.art" && fn43.a.target === "_blank" && /noopener/.test(fn43.a.rel || "") && fn43.a.yes === "Open the model choice" && fn43.a.no === "Close", JSON.stringify(fn43 && fn43.a));
+check("  Open the model choice: ☰ opened at Model and the Studio's own list of models shown; nothing sent to the engine; the word «seen», kept in the settings file",
+  !!fn43 && !!fn43.aRes && fn43.aRes.kind === "switched" && fn43.aRes.answer === "open" && fn43.aFlag === "seen" && fn43.aPop && fn43.aList && JSON.stringify(fn43.aSent) === "[]" &&
+  (!fn43.reach || fn43.aKept === "seen"), JSON.stringify(fn43 && [fn43.aRes, fn43.aFlag, fn43.aPop, fn43.aList, fn43.aSent, fn43.reach, fn43.aKept]));
+check("  a second start: not asked, nothing sent", !!fn43 && !!fn43.b && fn43.b.res === null && fn43.b.quiet && fn43.b.sent === 0, JSON.stringify(fn43 && fn43.b));
+check("  «switched:none»: «Your Studio starts with it now…»; Esc closes it as Close, «seen», nothing sent",
+  !!fn43 && !!fn43.c && JSON.stringify(fn43.c.paras) === JSON.stringify([W43.news, W43.none, W43.page]) && !!fn43.cRes && fn43.cRes.answer === "close" && fn43.cFlag === "seen" && fn43.cSent === 0,
+  JSON.stringify(fn43 && [fn43.c, fn43.cRes, fn43.cFlag, fn43.cSent]));
+check("  «offer:RS-FW-2.4x0.75-Q8_0», the engine listing the 4.6B: the same news, the model kept; «Switch to the 4.6B» and «Keep YuE2 RS-FW-2.4x0.75 Q8_0»; Switch sets RS-FTW-4.6B-Q8_0 as Compute does, nothing restarted, said, «seen»",
+  !!fn43 && !!fn43.d && fn43.d.own && fn43.d.title === W43.title && JSON.stringify(fn43.d.paras) === JSON.stringify([W43.news, W43.kept, W43.page]) && fn43.d.yes === "Switch to the 4.6B" &&
+  fn43.d.no === "Keep YuE2 RS-FW-2.4x0.75 Q8_0" && !!fn43.dRes && fn43.dRes.answer === "switch" && fn43.dRes.to === "RS-FTW-4.6B-Q8_0" && fn43.dRes.done === true &&
+  JSON.stringify(fn43.dSent) === JSON.stringify(["settings:RS-FTW-4.6B-Q8_0"]) && fn43.dEngine === "RS-FTW-4.6B-Q8_0" && !!fn43.dToast && fn43.dFlag === "seen",
+  JSON.stringify(fn43 && [fn43.d, fn43.dRes, fn43.dSent, fn43.dEngine, fn43.dToast, fn43.dFlag]));
+check("  «offer:Q8_0», Keep YuE2 Q8_0: nothing sent, «seen», asked no more",
+  !!fn43 && !!fn43.e && fn43.e.no === "Keep YuE2 Q8_0" && !!fn43.eRes && fn43.eRes.answer === "keep" && fn43.eSent === 0 && fn43.eFlag === "seen" && fn43.eAgain.res === null && fn43.eAgain.quiet,
+  JSON.stringify(fn43 && [fn43.e && fn43.e.no, fn43.eRes, fn43.eSent, fn43.eFlag, fn43.eAgain]));
+check("  the engine not listing the 4.6B yet: Switch has the lab restart it (a test page's ?scope= with it, as the Models card asks), said, then sets RS-FTW-4.6B-Q8_0 once it is listed",
+  !!fn43 && !!fn43.fRes && fn43.fRes.answer === "switch" && fn43.fRes.done === true && JSON.stringify(fn43.fSent) === JSON.stringify(["restart", "settings:RS-FTW-4.6B-Q8_0"]) &&
+  /^\/lab\/studio\/restart(\?scope=[^&]+)?$/.test(fn43.restartAt || "") && fn43.fEngine === "RS-FTW-4.6B-Q8_0" && fn43.fToast.length === 1 && /^The engine restarts to list YuE2 RS-FTW-4\.6B Q8_0…/.test(fn43.fToast[0]),
+  JSON.stringify(fn43 && [fn43.f && fn43.f.title, fn43.fRes, fn43.fSent, fn43.restartAt, fn43.fEngine, fn43.fToast]));
+check("  no word, «seen», empty, or a word of neither kind: nothing asked", !!fn43 && Array.isArray(fn43.g) && fn43.g.length === 5 && fn43.g.every((x) => x[0] === null && x[1]), JSON.stringify(fn43 && fn43.g));
+check("  in Russian: the title, the news, the model kept, the page and the buttons in the catalog's words; Esc keeps the model, nothing sent; «switched» says the model before",
+  !!fn43 && !!fn43.ru && fn43.ru.title === W43.ruTitle && JSON.stringify(fn43.ru.paras) === JSON.stringify([W43.ruNews, W43.ruKept, W43.ruPage]) && fn43.ru.yes === "Переключиться на 4.6B" &&
+  fn43.ru.no === "Оставить YuE2 RS-FW-2.4x0.75 Q8_0" && !!fn43.ruRes && fn43.ruRes.answer === "keep" && fn43.ruSent === 0 && !!fn43.ruS && fn43.ruS.yes === "Открыть выбор модели" && fn43.ruS.no === "Закрыть" &&
+  fn43.ruS.paras[1] === W43.ruMoved, JSON.stringify(fn43 && [fn43.ru, fn43.ruRes, fn43.ruSent, fn43.ruS]));
+
+// HERESY 3154 (the 4.6B the Studio's default from 2.1.0): its page and its weights among the Studio's own links in About, after the Studio's model weights
+section("The 4.6B among the Studio's own links in About (3154): its page (ftw.ruachstudio.art) and its weights (goldhub/YuE2-RS-FTW-4.6B), after the Studio's model weights, a new tab each; in Russian too");
+const ab54 = await ev(`(() => { const L = window.RuachI18n, ul = document.querySelector(".about-grid > .about-col .about-links"), o = {};
+  if (!ul) return { none: true };
+  o.rows = [...ul.querySelectorAll("li")].map((li) => { const a = li.querySelector("a"), w = li.querySelector(".about-where"); return a ? [a.textContent, a.getAttribute("href"), a.target, /noopener/.test(a.rel), w ? w.textContent : ""].join(" | ") : ""; });
+  o.ru = L ? ["YuE2-RS-FTW-4.6B, the default model", "YuE2-RS-FTW-4.6B weights"].map((k) => L.look(k, "ru")) : [];
+  return o; })()`);
+{ const i54 = ab54 && ab54.rows ? ab54.rows.findIndex((r) => /^Model weights \| /.test(r)) : -1;
+  check("its page and its weights stand right after the Studio's model weights, linked to a new tab, each saying where it goes",
+    !!ab54 && !ab54.none && i54 >= 0 && ab54.rows[i54 + 1] === "YuE2-RS-FTW-4.6B, the default model | https://ftw.ruachstudio.art | _blank | true | ftw.ruachstudio.art" &&
+    ab54.rows[i54 + 2] === "YuE2-RS-FTW-4.6B weights | https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B | _blank | true | hugging face · goldhub/YuE2-RS-FTW-4.6B", JSON.stringify(ab54));
+  check("  in Russian: «YuE2-RS-FTW-4.6B, модель по умолчанию» and «Веса YuE2-RS-FTW-4.6B»", !!ab54 && JSON.stringify(ab54.ru) === JSON.stringify(["YuE2-RS-FTW-4.6B, модель по умолчанию", "Веса YuE2-RS-FTW-4.6B"]), JSON.stringify(ab54 && ab54.ru)); }
 
 // HERESY 2078b (Viktor 05.11.2026, to the proposal «277 · ещё 1 в замороженном»: «Да, делай как предложил»): ⓘ counts the takes of the
 // place its list shows (the list's own test, iceAt) and says after the number how many more a frozen workspace or the archive holds; the tree's Pinned by the
@@ -31169,7 +34337,8 @@ section("The look before 2.0.6: a dialog's answer keeps its word inside (the jou
 section("The Tsunami Wave in the Studio (2.0.6): the ♪ sheet's Tsunami Wave tab after the First Wave, from the page's own tw-vocabulary.json (a set of user/vocab/ by its name counted once), the page opened on ?set=1 and the First Wave's on ?set=0; a word only the Tsunami Wave knows opens there; the Style's chips count both waves, and a vocabulary that did not load says so; the Writer knows both waves' words; an RS-FW adapter on RS-TW is the other wave; the name Tsunami Wave in every language (2109-2113)");
 const TW_NEAR = "Trained on {0}; the model is {1}: the other wave of the same fine-tune (the Tsunami Wave grew over the First Wave), it may sound a little off.";
 const TW_LOAD = "{0}: its vocabulary did not load";
-const TW_W74 = "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the Studio's default, the safe balance; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published";
+// HERESY 3144: RS-TW's row as the lab says it since 3140 (the 4.6B the default)
+const TW_W74 = "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the safe balance, the Studio's default from 2.0.6 until 2.1.0; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published";
 const tw09 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, L = window.RuachI18n, HI = window.HeresyInstruments;
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
@@ -31224,10 +34393,12 @@ const tw09 = await ev(`(async () => {
     o.fwWord = { tabs: tabs(), frame: frame() };
     shut();
     const k = window.HeresyAssist.knowledge();
-    o.writer = { tw: k.indexOf("THE WORDS THE TSUNAMI WAVE LEARNED (the Studio's default model)"), fw: k.indexOf("THE WORDS THE FIRST WAVE LEARNED (its base)"),
-      twLine: /The Tsunami Wave \\(RS-TW, the Studio's default model\\) was taught over the First Wave, its base, on 109250 tracks/.test(k),
+    o.writer = { ftw: k.indexOf("THE STUDIO'S DEFAULT MODEL\\nYuE2-RS-FTW-4.6B is the Studio's default model from 2.1.0: m-a-p's YuE2-3B grown in depth to 38 layers."),   /* HERESY 3153 */
+      ftwPreset: /its words are the Tsunami Wave's \\(below\\) and the same style words work for it; .*Its preset is «Music · up to 8:00» \\(Guidance 2\\.4, Lyrics guidance 1\\.6\\)\\./.test(k),
+      tw: k.indexOf("THE WORDS THE TSUNAMI WAVE LEARNED (the default 4.6B's words too)"), fw: k.indexOf("THE WORDS THE FIRST WAVE LEARNED (its base)"),
+      twLine: /The Tsunami Wave \\(RS-TW, the Studio's default model until 2\\.1\\.0\\) was taught over the First Wave, its base, on 109250 tracks/.test(k),
       fwLine: /The First Wave \\(the Studio's first fine-tune, the Tsunami Wave's base\\) was taught on 32633 tracks/.test(k),
-      locked: /full[ -]tsunami|4[.,]6 ?b\\b|RS-T[0-9]|yue2-rs-t[0-9]/i.test(k) || /\\bT[0-9]+\\b/.test(k) };
+      locked: /full[ -]tsunami|5[.,]6 ?b\\b|4[.,]6 ?b.*private|RS-T[0-9]|yue2-rs-t[0-9]/i.test(k) || /\\bT[0-9]+\\b/.test(k) };   /* HERESY 3153: the lock of now, the public 4.6B free */
     twUp = false; await HI.vocabs(true); st.value = "synthwave, female vocals, lo-fi tape hiss, tidewash, 92 BPM"; await input();   /* tidewash: a word only the Tsunami Wave knows (review of 2109) */
     o.down = { chips: chips(), aria: (chip("lo-fi") || { getAttribute: () => null }).getAttribute("aria-label"), uAria: (chip("tidewash") || { getAttribute: () => null }).getAttribute("aria-label") };
     const ub = chip("tidewash"); if (ub) { ub.click(); await until(() => document.querySelector("#hiCard:not([hidden])"), 2000); }
@@ -31281,8 +34452,8 @@ check("  a part only the Tsunami Wave knows, its file not here: dashed, its chip
   !!tw09.down && (tw09.down.chips || []).includes("u:tidewash") && /^tidewash: Not in the fine-tunes' data; Tsunami Wave: its vocabulary did not load$/.test(tw09.down.uAria || "")
   && /Not in the fine-tunes' data/.test(tw09.down.uCard || "") && /Tsunami Wave: its vocabulary did not load/.test(tw09.down.uCard || "") && (tw09.upAgain || []).includes("w:tidewash (– · 7 · –)"),
   JSON.stringify(tw09.down && [tw09.down.chips, tw09.down.uAria, tw09.down.uCard, tw09.upAgain]));
-check("2110: the Writer knows the Tsunami Wave's words first, named the Studio's default and taught over the First Wave, then the First Wave's, named its base; no locked name in it",
-  !!tw09.writer && tw09.writer.tw > 0 && tw09.writer.fw > tw09.writer.tw && tw09.writer.twLine && tw09.writer.fwLine && !tw09.writer.locked, JSON.stringify(tw09.writer));
+check("2110; 3153: the Writer knows the Studio's default first, YuE2-RS-FTW-4.6B (its words the Tsunami Wave's, its preset), then the Tsunami Wave's words (the default until 2.1.0, taught over the First Wave), then the First Wave's, its base; no locked name in it",
+  !!tw09.writer && tw09.writer.ftw > 0 && tw09.writer.ftwPreset && tw09.writer.tw > tw09.writer.ftw && tw09.writer.fw > tw09.writer.tw && tw09.writer.twLine && tw09.writer.fwLine && !tw09.writer.locked, JSON.stringify(tw09.writer));
 check("  every language: the tab's name Tsunami Wave as it is, the new words in all eleven catalogs (the Models card's re-keyed), no tsunami translated",
   !!tw09.langs && Object.keys(tw09.langs).length === 11 && Object.values(tw09.langs).every((v) => v === "ok"), JSON.stringify(tw09.langs));
 check("  in Russian: «Первая волна» and «Tsunami Wave» on the tabs, the frame titled «Первая волна», the chip's words name both",
@@ -32471,8 +35642,8 @@ section("the Section editor (2810–2817): Edit › Section editor… opens an o
     check("the take's menu: Edit › «Section editor…» first, its separator under it, its icon drawn (slice)", op1.first === "Section editor…" && op1.sep && op1.icon, JSON.stringify(op1));
     check("  it opens #seBack.se-back (no .hd-back, no .hd-box: 2624), a dialog box aria-modal; the first sung block picked and focused", op1.open && op1.hdIn === 0 && op1.cls === "se-back" &&
       op1.dialog === "dialog|true" && op1.pick === 1 && op1.focus === "seB1", JSON.stringify(op1));
-    check("  between the bar's bottom and the player's top, the room's sides (--page-x) within 1 px; the bar and the player at z 31 over it; the room inert; the player folded (70 px)",
-      op1.geo.every((x) => Math.abs(x) <= 1) && op1.z.join() === "31,31" && op1.inert === true && op1.pbh === "70px", JSON.stringify(op1));
+    check("  between the bar's bottom and the player's top, the room's sides (--page-x) within 1 px; the bar and the player at z 31 over it; the room inert; the player whole, its wave over its controls (124 px, 3104)",
+      op1.geo.every((x) => Math.abs(x) <= 1) && op1.z.join() === "31,31" && op1.inert === true && op1.pbh === "124px", JSON.stringify(op1));
     check("  the bar's ⋯ popover opens over the editor, not under it", op1.pop === "over", op1.pop);
 
     // ---- the strip
@@ -32494,6 +35665,43 @@ section("the Section editor (2810–2817): Edit › Section editor… opens an o
     check("  the picked block's cut said under the wave (sectionCut's), the ruler by 15 s", st1.cut === "0:06–0:17" && st1.wantCut && st1.wantCut.a === 6.7 && st1.ruler === "0:00 0:15 0:30 0:45 1:00",
       JSON.stringify({ cut: st1.cut, want: st1.wantCut, ruler: st1.ruler }));
 
+    // HERESY 3103 (Viktor 28.11.2026: «при клике на одну выделяло в блоке с текстом сам блок с лирикой»): the picked section's block lit in the lyrics,
+    // the n-th Chorus the n-th [Chorus]; a section the ear laid in a silence lights nothing; ← → light as a click; the block brought into sight
+    const lit = await pg(`
+      const o = {}, lit = () => qa("#seBack .se-lyrics .se-l.is-lit").map((e) => e.dataset.w + ":" + e.textContent).join("|");
+      for (const i of [2, 5, 3, 4, 0, 6]) { blk(i).click(); await wait(80); o["b" + i] = lit(); }
+      blk(1).click(); await wait(80); o.b1 = lit();
+      const row = q1("#seBack .se-lyrics .se-l.is-lit"); o.bar = row ? getComputedStyle(row).boxShadow : "";
+      o.tagColour = row ? getComputedStyle(row).color === getComputedStyle(q1("#seBack .se-lyrics .se-l.is-tag:not(.is-lit)")).color : false;
+      const col = q1("#seBack .se-lyr"); col.style.maxHeight = "120px"; col.style.overflow = "auto"; col.scrollTop = 0; await wait(50);
+      blk(5).click(); await wait(700);
+      const rs = qa("#seBack .se-lyrics .se-l.is-lit").map((e) => e.getBoundingClientRect()), cr = col.getBoundingClientRect();
+      o.scrolled = Math.round(col.scrollTop); o.inSight = rs.length > 0 && rs[0].top >= cr.top - 1 && rs[rs.length - 1].bottom <= cr.bottom + 1;
+      col.style.maxHeight = ""; col.style.overflow = ""; col.scrollTop = 0;
+      blk(1).click(); await wait(80);
+      return o;`);
+    check("the picked section lights its block in «The lyrics as they will be sung» (3103): Verse 1 its tag and two lines, the first Chorus the first [Chorus], the second the second, Verse 2 its own, Intro its tag; the ear's Break and Outro nothing",
+      lit.b1 === "2:[Verse 1]|3:One line here|4:Two line here" && lit.b2 === "6:[Chorus]|7:Sing it loud|8:Sing it again" && lit.b5 === "16:[Chorus]|17:Sing it loud|18:Sing it again" &&
+      lit.b4 === "12:[Verse 2]|13:Three line|14:Four line" && lit.b0 === "0:[Intro]" && lit.b3 === "" && lit.b6 === "", JSON.stringify(lit));
+    check("  lit with the accent's bar at its start, the tag keeping its colour; a block out of sight in a short column brought into it",
+      /inset/.test(lit.bar) && lit.tagColour && lit.scrolled > 0 && lit.inSight, JSON.stringify({ bar: lit.bar, tag: lit.tagColour, scrolled: lit.scrolled, inSight: lit.inSight }));
+    // HERESY 3104 (Viktor 28.11.2026: «Оставь полный двустрочный, плиз»): with the player whole the editor still fits at 1920 × 1080 and 2560 × 1440: the box
+    // ends at the player's top, its three columns inside it, Assemble the take in sight above the player
+    const fit = [];
+    for (const [w, h] of [[1920, 1080], [2560, 1440]]) {
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(400);
+      fit.push(await pg(`
+        const R = (s) => { const e = q1(s); return e ? e.getBoundingClientRect() : null; }, pb = R("#playbar"), box = R("#seBack .se-box"), wave = R("#playbar #wave");
+        const cols = qa("#seBack .se-grid > .se-col").map((c) => c.getBoundingClientRect()), go = R("#seBack .se-go"), q = R("#seBack .se-q");
+        return { w: innerWidth, pbh: getComputedStyle(document.body).getPropertyValue("--playbar-h").trim(), pb: Math.round(pb.height), boxEnd: Math.round(box.bottom - pb.top),
+          waveRow: wave ? Math.round(wave.bottom - pb.top) < Math.round(pb.height / 2) + 8 && wave.width > pb.width * 0.6 : false,
+          cols: cols.length, inside: cols.every((c) => c.bottom <= box.bottom + 1 && c.top >= box.top - 1), three: new Set(cols.map((c) => Math.round(c.top))).size === 1,
+          go: go ? go.bottom <= pb.top && go.top >= q.top && go.bottom <= q.bottom + 1 : false, colH: Math.round(cols[0] ? cols[0].height : 0) };`));
+    }
+    await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+    check("  the player whole beside the editor (3104): its wave a row across over its controls; at 1920 × 1080 and 2560 × 1440 the box ends at its top, its three columns side by side inside it, Assemble the take in sight",
+      fit.every((f) => f.pbh === "124px" && f.pb === 124 && f.boxEnd === 0 && f.waveRow && f.cols === 3 && f.inside && f.three && f.go && f.colH > 300), JSON.stringify(fit));
+
     // ---- the keys
     await pg(`blk(1).focus(); return true;`);
     const k0 = await ev(`document.getElementById("audio").currentTime`);
@@ -32501,6 +35709,10 @@ section("the Section editor (2810–2817): Edit › Section editor… opens an o
     await seKey(...LEFT); const k2 = await ev(`window.HeresySectionEditor.state().pick`);
     await seKey(...END); const k3 = await ev(`window.HeresySectionEditor.state().pick`);
     await seKey(...HOME); const k4 = await ev(`({ pick: window.HeresySectionEditor.state().pick, sel: document.getElementById("seB0").getAttribute("aria-selected"), t: document.getElementById("audio").currentTime })`);
+    await seKey(...RIGHT); await seKey(...RIGHT);   // HERESY 3103: ← → light as a click does
+    const kLit = await ev(`[...document.querySelectorAll("#seBack .se-lyrics .se-l.is-lit")].map((e) => e.dataset.w).join(",")`);
+    await seKey(...LEFT); await seKey(...LEFT);
+    check("  → to the first Chorus lights its block in the lyrics as a click does (3103)", kLit === "6,7,8", kLit);
     check("keys: → and ← move the pick (aria-selected), End and Home the last and the first; the player's time untouched", k1 === 2 && k2 === 1 && k3 === 6 && k4.pick === 0 && k4.sel === "true" &&
       Math.abs(k4.t - k0) < 0.01, JSON.stringify({ k1, k2, k3, k4, k0 }));
     await seKey(...RIGHT); await seKey(...RIGHT); await seKey(...RIGHT);   // the Break, 28–30 s
@@ -32774,6 +35986,7 @@ section("the Section editor (2810–2817): Edit › Section editor… opens an o
         SE.close(); SE.open(S.name); await until(() => SE.state().blocks.length > 0, 3000); await wait(400);
         o.again = asked.length;
       } finally { window.fetch = real; tk.has_score = was.has; S.abc = was.abc; SE.close(); }
+      await wait(300);   // the editor's close is heavy and synchronous: a promise settled right after it is lost to DevTools («Promise was collected»)
       return o;`);
     check("a take with no score of its own (2895): the editor has one written from its sound first, its wait in the head with the Studio's wave, every edit waiting; then its parts as a score's, written once",
       tw.wait.shown && tw.wait.wave && tw.wait.words && /being written from its sound/.test(tw.wait.copy || "") && /being written from its sound/.test(tw.wait.sung || "") && tw.wait.asked === 1 &&
@@ -32793,6 +36006,7 @@ section("the Section editor (2810–2817): Edit › Section editor… opens an o
       window.ruachWaveSections([], true);
       if (K.player && window.ruachFindTakeFull(K.player) && window.ruachPlayerTake() && window.ruachPlayerTake().name !== K.player) { window.ruachPlayerTake(); }
       document.querySelector('.topbar [data-tab="create"]').click();
+      await new Promise((r) => setTimeout(r, 300));   // the room's switch before the return (the suite's «Promise was collected»)
       return true; })()`).catch(() => {});
     await send("Emulation.setDeviceMetricsOverride", { width: seWin.w, height: seWin.h, deviceScaleFactor: 1, mobile: false }).catch(() => {});
     await sleep(300);
@@ -33095,6 +36309,113 @@ check("with a run open, steps 1–3 are that run's own (2960): its set unknown t
 check("  the live run's command line among its facts, its paths short; its base model as its plugin names it",
   tr76.cmd === "-m torch.distributed.run --nproc_per_node=2 zz_train.py --accum 4 --zz-flag" && /^base models\/zz\/zz-base\.safetensors/.test(tr76.base), JSON.stringify({ cmd: tr76.cmd, base: tr76.base }));
 
+// HERESY 3113 (Viktor 29.11.2026: «В Тренера можешь описать код, который будет просчитывать и измерять тренды? Можно отдельной кнопкой в оверлей с +2pt
+// размером шрифта выводить»): «Trends» under a run's curves, its overlay in the Studio's dialog frame with its words 2 pt over the page's, on the mock: the
+// lab's /train/trends answered in the page as train_trends.py reads the live P1.3-NAR (the flow flattening, its groups the most gained first, CE and KL
+// frozen since step 0, the train loss's noise, both towers' rates, the saves), then a run that logged little («not logged», never 0); ✕, Esc and a click
+// beside it close it
+section("Trends (3113): a run's trends in words under its curves, the overlay 2 pt over the page, frozen measures said frozen, what a run did not log said so");
+const tt13 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch;
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } }));
+  const keys = ["yue2.trRun", "yue2.trPane", "yue2.trStacked"], was = keys.map((k) => localStorage.getItem(k));
+  const curve = (f) => Array.from({ length: 60 }, (_, i) => [85 * (i + 1), f(i)]);
+  const S = (c) => ({ curve: c, first: c[0][1], last: c[c.length - 1][1], min: Math.min(...c.map((p) => p[1])), max: Math.max(...c.map((p) => p[1])) });
+  const run = { name: "zz-run-3113", status: "running", dataset: "zz-set", kind: "4.6B · zz NAR only", plugin: "zzx", engine_label: "ZZ Trainer", steps: 10132, step: 5040, tracks: 2533,
+    started: Date.now() / 1000 - 3600, checkpoints: [], gpus: [1], options: { engine: "zzx", epoch0: 5.7013 }, series: { flow: S(curve((i) => 0.92 - i * 0.0005)) } };
+  const bare = { name: "zz-run-3113-bare", status: "done", dataset: "zz-set", steps: 1000, step: 1000, tracks: 100, started: Date.now() / 1000 - 7200, checkpoints: [], options: {},
+    series: { loss: S(curve((i) => 1.2 - i * 0.002)) } };
+  const sl = (per500, se500, n, from, to) => ({ per500, se500, pct500: per500 / 0.8958 * 100, rsd: 0.0002, mean: 0.8958, n, from, to });
+  const grp = (name, first, best, now, chg, bstep, verdict, age) => ({ name, n: 81, first, first_step: 0, now, now_step: 5040, change: now - first, change_pct: chg, best, best_step: bstep,
+    best_age: age == null ? 2 : age, best_pct: chg, above_best_pct: 0.01, range_pct: 4, recent: sl(-0.0004, 0.0003, 8, 4599, 5040), start: sl(-0.01, 0.002, 8, 0, 441), pace: 0.04, verdict });
+  const frozen = (key, v) => ({ key, kind: key === "kl" ? "distance" : "loss", tower: "ar", frozen: { value: v, evals: 81, since: 0, whole: true, from: 0 }, unchanged: null, groups: [],
+    n: 81, now: v, now_step: 5040, first: v, first_step: 0 });
+  const live = { name: run.name, status: "running", live: true, window: 8, missing: [], read: ["log.jsonl"], t: Date.now() / 1000,
+    progress: { step: 5040, total: 10132, pct: 49.74, per_epoch: 2533, past_total: false, epoch: 1.9897, epochs: 4, epoch0: 5.7013 },
+    held: { evals: 81, every: 63, first_step: 0, last_step: 5040, metrics: [
+      Object.assign(grp("", 0.91146, 0.89568, 0.89583, -1.71, 4914, "improving"), { key: "flow", kind: "loss", tower: "nar", frozen: null, unchanged: null, tower_frozen: null,
+        recent: sl(-0.00005, 0.00016, 8, 4599, 5040), start: sl(-0.0098, 0.0009, 8, 0, 441), pace: 0.005,
+        groups: [grp("narr", 0.9271, 0.8917, 0.8918, -3.81, 4914, "improving"), grp("fw", 0.8217, 0.8094, 0.8095, -1.49, 4788, "flattening", 4),
+                 grp("RU", 0.9113, 0.9040, 0.9041, -0.80, 4662, "flattening", 6), grp("EL", 0.9857, 0.9785, 0.9785, -0.73, 4788, "flattening", 4)] }),
+      frozen("ce", 4.773648070273165), frozen("kl", 0.24912170516190613)] },
+    span: { from: 4600, to: 5040, steps: 441 }, train: { mean: 0.8842, sd: 0.0409, median: 0.8878, max: 0.9848, n: 441, from: 4600, to: 5040 },
+    grad: { median: 0.0357, max: 0.0738, n: 441 }, skips: { tracks: 0, steps: 0, of: 5040 }, step_s: { median: 16.32, n: 441 },
+    pace: { s: 15.45, steps: 441, from: 4599, to: 5040, paused: 0, end_at: Date.now() / 1000 + 78671, left_s: 78671 },
+    lr: [{ now: 0, at: 5040, way: "steady", tower: "ar", end: 0, end_epoch: 0, frozen: true, throughout: true },
+         { now: 2.0053e-05, at: 5040, way: "falling", tower: "nar", end: 1e-05, end_epoch: 9.7013, frozen: false, throughout: false }],
+    saves: { n: 9, steps: [507, 4563], last: 4563, every: 507, next: 5070 } };
+  const little = { name: bare.name, status: "done", live: false, window: 8, missing: ["held_out", "grad_norm", "skips", "step_s", "lr"], read: ["loss_log.db"], t: Date.now() / 1000,
+    progress: { step: 1000, total: 1000, pct: 100, per_epoch: 100, past_total: false, epoch: 10, epochs: 10, epoch0: null }, held: null,
+    train: { mean: 1.0821, sd: 0.0412, median: 1.0803, max: 1.21, n: 500, from: 501, to: 1000 }, grad: null, skips: null, step_s: null,
+    pace: { s: 2.61, steps: 500, from: 500, to: 1000, paused: 0 }, lr: null, saves: { n: 10, steps: [1000], last: 1000, every: null, next: null } };
+  const asked = [];
+  window.fetch = (u, o) => { u = String(u && u.url || u);
+    if (u.startsWith("/lab/train/trends")) { asked.push(u); return json(u.indexOf("bare") >= 0 ? little : live); }
+    if (u.startsWith("/lab/train/datasets")) return json({ raw: [], prepared: [], runs: [run, bare], own: {}, aitk_ready: false, gpus: [{ index: 1, name: "NVIDIA GeForce RTX 3090", total_mb: 24576, free_mb: 20000 }] });
+    if (u.startsWith("/lab/train/trash")) return json({ trash: [] });
+    return real(u, o); };
+  const o = {}, box = () => document.querySelector(".hd-trends"), gone = async () => { await until(() => !document.querySelector(".tt-back"), 2000); return !document.querySelector(".tt-back"); };
+  const open = async () => { document.querySelector("#trRunPane [data-trends]").click(); return until(() => box() && box().querySelector(".tt-sec"), 4000); };
+  try {
+    document.querySelector('.topbar [data-tab="train"]').click(); window.HeresyTrain.reload();
+    const row = await until(() => document.querySelector('#trRunList [data-open="zz-run-3113"]'), 5000);
+    if (row) row.click();
+    await until(() => { const b = document.querySelector("#trRunPane .tr-rname b"); return b && b.textContent === "zz-run-3113" && document.querySelector("#trRunPane [data-trends]"); }, 4000);
+    const btn = document.querySelector("#trRunPane [data-trends]"), trow = btn && btn.closest(".tr-trow");
+    o.btn = btn ? { text: btn.textContent, icon: !!btn.querySelector("svg.ui-ico"), tip: btn.dataset.tip || "", after: (trow.previousElementSibling || {}).className || "" } : null;
+    await open();
+    const b = box(), fs = (e) => parseFloat(getComputedStyle(e).fontSize);
+    o.px = [fs(document.body), fs(b), fs(b.querySelector(".tt-m .tt-line"))];   // a measure's own line (the «Read off» line under the title is smaller)
+    o.frame = !!b.closest(".hd-back") && !!b.querySelector(".hd-x") && b.querySelector(".hd-title").textContent;
+    o.asked = asked.slice();
+    o.keys = [...b.querySelectorAll(".tt-m")].map((m) => m.dataset.key + (m.dataset.frozen ? ":frozen" : ":" + ((m.querySelector(".tt-mh .tt-v") || {}).textContent || "")));
+    o.groups = [...b.querySelectorAll('.tt-m[data-key="flow"] .tt-g')].map((g) => g.dataset.group);
+    o.text = b.querySelector(".tt-body").innerText;
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); o.esc = await gone();
+    await open(); document.querySelector(".tt-back").dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); o.beside = await gone();
+    await open(); box().querySelector(".hd-x").click(); o.x = await gone();
+    const rb = document.querySelector('#trRunList [data-open="zz-run-3113-bare"]'); if (rb) rb.click();
+    await until(() => { const n = document.querySelector("#trRunPane .tr-rname b"); return n && n.textContent === "zz-run-3113-bare" && document.querySelector("#trRunPane [data-trends]"); }, 4000);
+    await open();
+    o.bare = box().querySelector(".tt-body").innerText;
+    o.bareAsked = asked[asked.length - 1];
+    box().querySelector(".hd-x").click(); await gone();
+  } catch (e) { o.err = String(e && e.message || e); }
+  finally {
+    window.fetch = real;
+    const left = document.querySelector(".tt-back"); if (left) left.remove();
+    keys.forEach((k, i) => { if (was[i] === null) localStorage.removeItem(k); else localStorage.setItem(k, was[i]); });
+    document.querySelector('.topbar [data-tab="create"]').click();
+    await wait(300);
+  }
+  return o; })()`);
+check("«Trends» under the run's curves: the word and its icon, its tip saying what it reads", !tt13.err && tt13.btn && tt13.btn.text === "Trends" && tt13.btn.icon && /tr-charts/.test(tt13.btn.after) &&
+  /held-out tracks' way and their slope now/.test(tt13.btn.tip), JSON.stringify(tt13.btn || tt13));
+check("  its overlay in the Studio's dialog frame (✕ on the title's line), titled with the run, its words 2 pt over the page's, the lab asked for that run",
+  tt13.frame === "Trends · zz-run-3113" && Math.abs(tt13.px[1] - tt13.px[0] - 8 / 3) < 0.05 && Math.abs(tt13.px[2] - tt13.px[1]) < 0.05 &&
+  JSON.stringify(tt13.asked) === JSON.stringify(["/lab/train/trends?name=zz-run-3113"]), JSON.stringify({ frame: tt13.frame, px: tt13.px, asked: tt13.asked }));
+check("  the held-out flow with its verdict (still improving: its best within the last 3 measures), its groups the most gained first as the lab ordered them; CE and KL said frozen, no slope for them",
+  JSON.stringify(tt13.keys) === JSON.stringify(["flow:Still improving", "ce:frozen", "kl:frozen"]) && JSON.stringify(tt13.groups) === JSON.stringify(["narr", "fw", "RU", "EL"]) &&
+  (tt13.text.match(/Slope now/g) || []).length === 1, JSON.stringify({ keys: tt13.keys, groups: tt13.groups }));
+check("  the numbers in words: first → best at its step → now; its best 2 measures back; the slope now within noise beside the start's, and how much of that pace is left",
+  /0\.9115 → best 0\.8957 at step 4,914 → now 0\.8958 \(−1\.71 %\)/.test(tt13.text) && /Its best 2 measures back, at step 4,914; now 0\.010 % above it\./.test(tt13.text) &&
+  /Slope now: −0\.000050 ± 0\.00016 per 500 steps \(−0\.006 %\), over the last 8 measures, steps 4,599–5,040: within noise\./.test(tt13.text) &&
+  /At the start: −0\.0098 per 500 steps over the first 8 measures, steps 0–441\. Now at 0\.50 % of that pace\./.test(tt13.text), tt13.text.slice(0, 1200));
+check("  CE frozen, unchanged at its value over its measures, its tower frozen since step 0; the train loss's spread said as the noise between batches",
+  /Frozen, unchanged: 4\.7736 at all 81 of its measures, its tower \(AR\) frozen since step 0\. It says nothing of this run's learning\./.test(tt13.text) &&
+  /Over the last 441 steps \(4,600–5,040\): 0\.8842 ± 0\.0409 \(mean ± sd; median 0\.8878\)\./.test(tt13.text) &&
+  /that spread is the noise between batches, not a trend\. The held-out tracks above are the real signal\./.test(tt13.text), tt13.text.slice(0, 2400));
+check("  the run: its step of the total, the end as a time, none skipped, the AR's rate frozen throughout, the NAR's falling toward its end, the saves and the next",
+  /Step 5,040 of 10,132 \(49\.74 %\), epoch 1\.99 of 4\. Counted from where it started: epoch 7\.69 of 9\.70\./.test(tt13.text) && /Ends about .+ \(in 21 h \d\d min\), at the clock's pace\./.test(tt13.text) &&
+  /Skipped tracks: none in 5,040 logged steps\./.test(tt13.text) && /Learning rate, AR: 0, frozen throughout\./.test(tt13.text) &&
+  /Learning rate, NAR: 2\.01e-5 now, falling, toward 1e-5 at epoch 9\.7013\./.test(tt13.text) && /Saves: 9, the last at step 4,563; the next at step 5,070\./.test(tt13.text), tt13.text.slice(-900));
+check("  Esc closes it, a click beside it closes it, its ✕ closes it", tt13.esc && tt13.beside && tt13.x, JSON.stringify({ esc: tt13.esc, beside: tt13.beside, x: tt13.x }));
+check("a run that logged little: no held-out tracks said so; the gradient norm, the skipped tracks, the trainer's seconds and the rate «not logged», never a 0; no end foreseen",
+  tt13.bareAsked === "/lab/train/trends?name=zz-run-3113-bare" && /This run measures no held-out tracks/.test(tt13.bare) && /Gradient norm: not logged\./.test(tt13.bare) &&
+  /Skipped tracks: not logged\./.test(tt13.bare) && !/Skipped tracks: none/.test(tt13.bare) && /Seconds a step, the trainer's own: not logged\./.test(tt13.bare) &&
+  /Learning rate: not logged\./.test(tt13.bare) && /Not training now: no end to foresee\./.test(tt13.bare) && /compare this mean with an earlier stretch's/.test(tt13.bare), tt13.bare);
+
 // HERESY 2877 (Viktor 19.11.2026, about 23:45): an export is named for the Studio and the room it is asked from; the page sends its room, the lab
 // names the ZIP (lab/test_export_name_2877.py). The lab's export answered in the page; the checked card and the tab put back
 section("Exports named for the room (2877): packed from the Musician, the page asks for «musician»; from the Librarian, «librarian»");
@@ -33350,8 +36671,8 @@ const tp21 = await ev(`(async () => {
   const J = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
   const D3 = { id: "drama3", label: "Fish Audio Drama 3", own: false, devices: ["cuda"], ready: { cuda: true }, need_mb: 22500, langs: ["ru"], max_chars: 300, note: "", stress: "acute", seed: true, style: null, license: null,
     first_run: "", top_k: false, top_p: true, tags: { open: "[", close: "]", groups: [] } };
-  const HG = { id: "higgs", label: "Higgs Audio", own: false, devices: ["cuda"], ready: { cuda: true }, need_mb: 12000, langs: ["ru"], max_chars: 300, note: "", seed: true, style: null, license: null, first_run: "",
-    tags: { open: "<|", close: "|>", groups: [] } };
+  const HG = { id: "angled", label: "An engine of angle tags", own: true, devices: ["cuda"], ready: { cuda: true }, need_mb: 12000, langs: ["ru"], max_chars: 300, note: "", seed: true, style: null, license: null, first_run: "",
+    tags: { open: "<|", close: "|>", groups: [] } };   // HERESY 3094: no longer Higgs, which left the Studio
   try {
     window.fetch = (u, opt) => { const s = String(u && u.url || u);
       if (s.startsWith("/lab/writer")) return J({ kept: false });
@@ -33373,9 +36694,9 @@ const tp21 = await ev(`(async () => {
     $("rdGo").click();
     for (let i = 0; i < 30 && posts.length < 1; i++) await wait(100);
     o.sent = posts.length ? posts[0].top_p : "none"; o.kept = localStorage.getItem("yue2.reader.rdTopp");
-    // Higgs takes no top-p: the field hidden, nothing sent
+    // an engine that takes no top-p: the field hidden, nothing sent
     posts.length = 0;
-    localStorage.setItem("yue2.readerEngine", "higgs"); await window.HeresyReader.reload(); await wait(300);
+    localStorage.setItem("yue2.readerEngine", "angled"); await window.HeresyReader.reload(); await wait(300);
     o.hg = { hidden: $("rdTopp").closest(".field").hidden };
     $("rdText").value = "Утро начиналось с тумана."; $("rdText").dispatchEvent(new Event("input", { bubbles: true }));
     $("rdGo").click();
@@ -33392,7 +36713,7 @@ const tp21 = await ev(`(async () => {
   return o; })()`);
 check("Drama 3: top-p beside the knobs (top-k hidden as before), 0.1 to 1, 0.9 by default; 0.75 sent with the reading and kept in this browser",
   !tp21.err && tp21.d3.shown && tp21.d3.value === "0.9" && tp21.d3.min === "0.1" && tp21.d3.max === "1" && /0\.1.+1/.test(tp21.d3.lim) && tp21.d3.topkHidden && tp21.sent === 0.75 && tp21.kept === "0.75", JSON.stringify(tp21));
-check("  Higgs: no top-p shown and none sent (the lab keeps the engine's own)", !tp21.err && tp21.hg && tp21.hg.hidden && tp21.hg.sent === "absent", JSON.stringify(tp21 && tp21.hg));
+check("  an engine without top-p: none shown and none sent (the lab keeps the engine's own)", !tp21.err && tp21.hg && tp21.hg.hidden && tp21.hg.sent === "absent", JSON.stringify(tp21 && tp21.hg));
 
 // HERESY 2922 (the Narrator's mockup of 18.11.2026: «Режиссёрская строка от Писателя… кнопкой ✨, правишь ты. Drama получает её как стиль в начале каждого прохода»)
 section("the Narrator's director's line (2922): ✨ by the style of an engine with a free-form line; the Writer's pick reads the whole text and its one line goes into the style, kept; a style there already replaced only when asked; none for an engine of tags");
@@ -33402,8 +36723,8 @@ const dl22 = await ev(`(async () => {
   const J = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
   const D3 = { id: "drama3", label: "Fish Audio Drama 3", own: false, devices: ["cuda"], ready: { cuda: true }, need_mb: 22500, langs: ["ru"], max_chars: 300, note: "", stress: "acute", seed: true,
     style: { kind: "bracket", max: 60, ph: "calm, warm, unhurried narration" }, license: null, first_run: "", top_k: false, top_p: true, tags: { open: "[", close: "]", groups: [] } };
-  const HG = { id: "higgs", label: "Higgs Audio", own: false, devices: ["cuda"], ready: { cuda: true }, need_mb: 12000, langs: ["ru"], max_chars: 300, note: "", seed: true,
-    style: { kind: "tags", max: 160, ph: "" }, license: null, first_run: "", tags: { open: "<|", close: "|>", groups: [] } };
+  const HG = { id: "angled", label: "An engine of angle tags", own: true, devices: ["cuda"], ready: { cuda: true }, need_mb: 12000, langs: ["ru"], max_chars: 300, note: "", seed: true,
+    style: { kind: "tags", max: 160, ph: "" }, license: null, first_run: "", tags: { open: "<|", close: "|>", groups: [] } };   // HERESY 3094: no longer Higgs
   try {
     window.fetch = (u, opt) => { const s = String(u && u.url || u);
       if (!s.startsWith("/lab/reader/")) return real(u, opt);
@@ -33438,9 +36759,9 @@ const dl22 = await ev(`(async () => {
     for (let i = 0; i < 30 && !document.querySelector(".hd-back.is-on"); i++) await wait(100);
     const yes = document.querySelector(".hd-back.is-on .hd-yes"); if (yes) yes.click(); await wait(250);
     o.replaced = $("rdStyle").value;
-    // Higgs's style is its own tags: no ✨
-    localStorage.setItem("yue2.readerEngine", "higgs"); await window.HeresyReader.reload(); await wait(300);
-    o.higgs = $("rdStyleWrite").hidden;
+    // an engine whose style is its own tags: no ✨
+    localStorage.setItem("yue2.readerEngine", "angled"); await window.HeresyReader.reload(); await wait(300);
+    o.tagged = $("rdStyleWrite").hidden;
   } catch (e) { o.err = String(e && e.stack || e); }
   finally {
     window.fetch = real; window.ruachChat = chat0;
@@ -33453,8 +36774,65 @@ const dl22 = await ev(`(async () => {
 check("Drama 3: ✨ by the style; the Writer's pick asked once with the whole text and the style's length; its first line, unquoted, without its thinking, cut at the style's 60 characters, in the style and kept",
   !dl22.err && dl22.btn && !!dl22.asked && dl22.asked.n >= 1 && dl22.asked.model === "test-model" && dl22.asked.user === "Утро начиналось с тумана. Он лежал над рекой." && dl22.asked.hasMax &&
   dl22.style === "calm, hushed, slow; a misty morning by a river, wonder held".slice(0, 60).trim() && dl22.kept === dl22.style, JSON.stringify(dl22));
-check("  a style there already: asked first, Cancel keeps it, yes takes the Writer's; Higgs (its own tags) has no ✨",
-  !dl22.err && /Replace the style/.test(dl22.question) && dl22.keptOwn === "my own line" && dl22.replaced === dl22.style && dl22.higgs === true, JSON.stringify(dl22));
+check("  a style there already: asked first, Cancel keeps it, yes takes the Writer's; an engine of its own tags has no ✨",
+  !dl22.err && /Replace the style/.test(dl22.question) && dl22.keptOwn === "my own line" && dl22.replaced === dl22.style && dl22.tagged === true, JSON.stringify(dl22));
+
+// HERESY 3094 (Viktor 28.11.2026: «Higgs снимай из Студии полностью, и с дисков на Големе. Украинский и русский отстойные там»): the Narrator has
+// one engine; a browser that still keeps Higgs as its choice reads with Drama 3 and is told so once; Higgs's style and tier kept here go with it;
+// a Reuse of a Higgs take says it plainly; no Higgs credit in About, no Higgs licence row on a take
+section("Higgs out of the Narrator (3094): a kept choice of Higgs gives way to Drama 3 with a toast, once; its style and tier keys gone; a Reuse of a Higgs take says it; About credits no Higgs");
+const hx = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {}, real = window.fetch;
+  const mine = (k) => /^yue2\.reader/.test(k), kept = Object.keys(localStorage).filter(mine).map((k) => [k, localStorage.getItem(k)]);   // a Reuse writes many
+  const J = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+  const D3 = { id: "drama3", label: "Fish Audio Drama 3", own: false, devices: ["cuda"], ready: { cuda: true }, need_mb: 22500, langs: ["ru"], max_chars: 300, note: "", stress: "acute", seed: true,
+    style: { kind: "bracket", max: 60, ph: "" }, license: null, first_run: "", top_k: false, top_p: true, tags: { open: "[", close: "]", groups: [] } };
+  const TAKE = "20261118-115350-01-read-1-1-a";
+  const toastHiggs0 = window.HeresyToast, said = [];
+  window.HeresyToast = function (t, k) { said.push(String(t)); return toastHiggs0 ? toastHiggs0(t, k) : undefined; };   // every toast the room says, counted
+  const toasts = () => said.filter((t) => /Higgs/.test(t));
+  try {
+    window.fetch = (u, opt) => { const s = String(u && u.url || u);
+      if (!s.startsWith("/lab/reader/")) return real(u, opt);
+      const p = s.split("?")[0].slice(11);
+      if (p === "/engines") return J({ engines: [D3] });
+      if (p === "/voices") return J({ voices: [], groups: [] });
+      if (p === "/cards") return J({ cuda: [{ index: 2, name: "RTX 3090" }], arc: [], studio: null });
+      if (p === "/runs") return J({ runs: [] });
+      if (p === "/run") return J({ id: "r1", form: { title: "Ин 1.1", text: "Ἐν ἀρχῇ ἦν ὁ λόγος", mode: "narration", engine: "higgs", style: "", voices: {}, voice: "",
+        voice_labels: {}, missing: { engine: "higgs", voices: [], tier: "" } } });
+      return J({ error: "no such route" }, 404); };
+    localStorage.setItem("yue2.readerEngine", "higgs"); localStorage.setItem("yue2.readerStyle.higgs", "<|emotion:sadness|>"); localStorage.setItem("yue2.readerTier.higgs", "bf16");
+    localStorage.setItem("yue2.readerMode", "narration");
+    document.querySelector('.topbar [data-tab="read"]').click(); await wait(300);
+    await window.HeresyReader.reload(); await wait(400);
+    o.engine = $("rdEngine").value; o.options = [...$("rdEngine").options].map((x) => x.value);
+    o.kept = localStorage.getItem("yue2.readerEngine"); o.style = localStorage.getItem("yue2.readerStyle.higgs"); o.tier = localStorage.getItem("yue2.readerTier.higgs");
+    o.toasts = toasts();
+    await window.HeresyReader.reload(); await wait(400);
+    o.again = toasts().length;
+    o.credit = !!document.getElementById("rdCreditHiggs") || !!document.getElementById("rdCreditHiggsTok");
+    // a Reuse of a Higgs take: said plainly, the form keeps Drama 3
+    said.length = 0;
+    if (window.RuachReaderMirror && window.RuachReaderMirror.pour) { await window.RuachReaderMirror.pour(TAKE, "reuse"); await wait(400); o.pour = toasts(); o.afterPour = $("rdEngine").value; }
+    else o.pour = "no pour";
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real; window.HeresyToast = toastHiggs0;
+    try { $("rdText").value = ""; } catch (e) {}
+    Object.keys(localStorage).filter(mine).forEach((k) => localStorage.removeItem(k));
+    kept.forEach(([k, v]) => localStorage.setItem(k, v));
+    try { await window.HeresyReader.reload(); } catch (e) {}
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+  }
+  return o; })()`);
+check("a kept choice of Higgs: Drama 3 picked and kept, the only engine offered; Higgs's style and tier keys gone",
+  !hx.err && hx.engine === "drama3" && JSON.stringify(hx.options) === '["drama3"]' && hx.kept === "drama3" && hx.style === null && hx.tier === null, JSON.stringify(hx));
+check("  said once in a toast, in plain words (Higgs TTS 3 was taken out, the Narrator reads with Drama 3); not again on the next load",
+  !hx.err && hx.toasts.length === 1 && /Higgs TTS 3 was taken out of the Studio: the Narrator reads with Drama 3/.test(hx.toasts[0]) && hx.again === 1, JSON.stringify(hx));
+check("  About credits no Higgs", !hx.err && hx.credit === false, JSON.stringify(hx));
+check("  a Reuse of a Higgs take says Higgs was taken out and the form keeps Drama 3",
+  !hx.err && (hx.pour === "no pour" || (Array.isArray(hx.pour) && hx.pour.some((t) => /Higgs TTS 3 was taken out/.test(t)) && hx.afterPour === "drama3")), JSON.stringify(hx));
 
 // HERESY 2919b (the mockup's special cases, confirmed: «Поиск… находит и по имени, и по эмоджи (набрал 🧪 — видишь все 🧪)»)
 section("The Librarian's search finds a workspace's own emoji (2919b): 🧪 finds the takes of a workspace whose 🧪 is in its field, as it found them while the 🧪 stood in the name");
@@ -33562,13 +36940,14 @@ check("  at 1920 and at 2560 the same, the Sampling block open or closed; someth
   !!gr23w && [1920, 2560].every((w) => (gr23w[w] || []).length === 3 && gr23w[w].every((g) => Math.abs(g) <= 2)) && gr23.pushed.scroll === 0 && Math.abs(gr23.pushed.gap) <= 2 && gr23.pushed.ov === "hidden",
   JSON.stringify({ sizes: gr23w, pushed: gr23.pushed }));
 
-// HERESY 2934 (the 2.1.0-rc1 Windows soak's sweep: /audio/devices spoke ALSA's words on Windows): the Audio I/O tab on Windows and macOS says in
-// one sentence, in the page's language, that it reads ALSA, Linux's sound system
-section("Audio I/O on Windows and macOS: one sentence that the tab reads ALSA, Linux's sound system, in the page's language; no /proc/asound, no aplay");
+// HERESY 2934 (the 2.1.0-rc1 Windows soak's sweep: /audio/devices spoke ALSA's words on Windows): the Audio I/O tab off Linux says in one
+// sentence, in the page's language, that it reads ALSA, Linux's sound system. HERESY 3016 (the review of 26.11): Windows lists its own devices
+// now (the section after this one), so the sentence and this section are macOS's alone
+section("Audio I/O on macOS: one sentence that the tab reads ALSA, Linux's sound system, in the page's language, macOS named alone; no /proc/asound, no aplay");
 const au2934 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch;
   const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
-  const NOT_HERE = "the audio interfaces are read through ALSA, Linux's sound system: on Windows and macOS none are listed yet, and the analog gateway and the monitor run on Linux for now";
+  const NOT_HERE = "the audio interfaces are read through ALSA, Linux's sound system: on macOS none are listed yet, and the analog gateway and the monitor run on Linux for now";
   window.fetch = (u, opt) => { u = String(u);
     if (u.startsWith("/lab/audio/devices")) return json({ physical: [], virtual: [], said: [NOT_HERE], gateway: { out: "", in: "", rate: 0 }, monitor: { out: "", rate: 0 },
       playing: { playing: false }, linux_only: true });
@@ -33590,8 +36969,46 @@ const au2934 = await ev(`(async () => {
     document.querySelector('.topbar [data-tab="create"]').click(); await wait(250);
   }
   return o; })()`);
-check("Audio I/O on Windows: «read through ALSA, Linux's sound system» once, no /proc/asound nor aplay; in Spanish «el sistema de sonido de Linux»",
-  /read through ALSA, Linux's sound system/.test(au2934.en) && !/asound|aplay/.test(au2934.en) && /el sistema de sonido de Linux/.test(au2934.es), JSON.stringify(au2934));
+check("Audio I/O on macOS: «read through ALSA, Linux's sound system» once, «on macOS», no word of Windows, no /proc/asound nor aplay; in Spanish «el sistema de sonido de Linux» and «en macOS»",
+  /read through ALSA, Linux's sound system/.test(au2934.en) && /on macOS none/.test(au2934.en) && !/Windows|asound|aplay/.test(au2934.en)
+    && /el sistema de sonido de Linux/.test(au2934.es) && /en macOS/.test(au2934.es) && !/Windows/.test(au2934.es), JSON.stringify(au2934));
+
+// HERESY 3016 (the plan's Windows leftover «звуковые устройства словами ALSA»): on Windows the tab lists the devices by Windows' own names,
+// and no gateway or monitor choice is made of them (they stay Linux's)
+section("Audio I/O on Windows: the devices by Windows' names (a Cyrillic one whole), a virtual cable under Virtual, no gateway choice of them, the sentence in the page's language");
+const au3016 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch;
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const WIN = "the audio interfaces are listed as Windows names them; the analog gateway and the monitor run on Linux for now";
+  const ph = (id, card, name, out, inp) => ({ id: id, card_name: card, driver: "Windows", name: name, out: out, in: inp, formats: {}, alsa: "" });
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/audio/devices")) return json({ physical: [ph("1", "Realtek(R) Audio", "Speakers", true, false), ph("1", "Realtek(R) Audio", "Microphone", false, true),
+        ph("2", "Scarlett 2i2 USB", "Динамики", true, false)], virtual: [{ kind: "windows", name: "CABLE Input", description: "VB-Audio Virtual Cable", out: true, in: false }],
+      said: [WIN], gateway: { out: "", in: "", rate: 0 }, monitor: { out: "", rate: 0 }, playing: { playing: false }, linux_only: true });
+    return real(u, opt); };
+  try {
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    if (HeresyPost.canvas.on()) { HeresyPost.canvas.set(false); await wait(150); }
+    o.was = ((document.querySelector("#postSteps .ps-step.is-active") || {}).dataset || {}).stepPanel || "";
+    HeresyPost.select("audioPanel"); HeresyPost.audio.load();
+    for (let i = 0; i < 40 && !/Windows names them/.test(document.getElementById("auSaid").textContent); i++) await wait(50);
+    o.en = document.getElementById("auSaid").textContent;
+    o.phys = document.getElementById("auPhysical").textContent; o.virt = document.getElementById("auVirtual").textContent;
+    o.outs = document.getElementById("auOut").options.length; o.ins = document.getElementById("auIn").options.length;
+    o.mon = document.getElementById("auMon") ? document.getElementById("auMon").options.length : -1;
+    await window.RuachI18n.set("es"); await wait(200); HeresyPost.audio.load();
+    for (let i = 0; i < 40 && !/como las nombra Windows/.test(document.getElementById("auSaid").textContent); i++) await wait(50);
+    o.es = document.getElementById("auSaid").textContent;
+  } finally {
+    window.fetch = real;
+    if (window.RuachI18n.lang() !== "en") { await window.RuachI18n.set("en"); await wait(300); }
+    if (o.was) HeresyPost.select(o.was);
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(250);
+  }
+  return o; })()`);
+check("Audio I/O on Windows: Realtek's Speakers and Microphone, Scarlett's «Динамики», the VB-Audio cable under Virtual; the gateway's and the monitor's lists hold «none» alone; «como las nombra Windows» in Spanish",
+  /Realtek\(R\) Audio/.test(au3016.phys) && /Speakers/.test(au3016.phys) && /Microphone/.test(au3016.phys) && /Динамики/.test(au3016.phys) && /CABLE Input/.test(au3016.virt) &&
+  au3016.outs === 1 && au3016.ins === 1 && au3016.mon <= 1 && /listed as Windows names them/.test(au3016.en) && !/ALSA/.test(au3016.en) && /como las nombra Windows/.test(au3016.es), JSON.stringify(au3016));
 
 // HERESY 2934 (the Windows soak's lab log: the LoRA profile's measure of the base model died in its thread, «No module named 'gguf'», and the page
 // never knew): the adapter's tip says why «how far it moves a layer» is not known
@@ -33903,8 +37320,9 @@ const hl42 = await ev(`(async () => {
   }
   return o;
 })()`);
-check("the Musician's built-in profiles: Music and his own, no Speech (readings live in the Narrator)",
-  !hl42.err && JSON.stringify(hl42.builtin) === JSON.stringify(["Music · up to 8:00", "Musical Heresy of Creator's Ear"]), JSON.stringify(hl42.err ? hl42 : hl42.builtin));
+check("the Musician's built-in presets: Music, his own and the eight of the Sampling's head (3124), no Speech (readings live in the Narrator)",
+  !hl42.err && JSON.stringify(hl42.builtin) === JSON.stringify(["Music · up to 8:00", "Musical Heresy of Creator's Ear", "Restrained", "Bolder delivery", "Brighter style",
+    "Bright and dense", "Words forward", "Recitative", "Weirdness", "Weirdness ++"]) && !hl42.builtin.some((n) => /Speech/.test(n)), JSON.stringify(hl42.err ? hl42 : hl42.builtin));
 check("  Max length 10:00 at most in Direct too: 15:00 typed comes back to 10:00", hl42.directMax === "600" && hl42.directKept === "600", JSON.stringify({ max: hl42.directMax, kept: hl42.directKept }));
 check("  the window of the song at hand asked with the form's style, lyrics, mode, Max length and context",
   hl42.ask && hl42.ask.style === "dark synthwave, 96 bpm" && /line one/.test(hl42.ask.lyrics || "") && hl42.ask.cot === "full" && hl42.ask.length === 480 && hl42.ask.context === 24576, JSON.stringify(hl42.ask));
@@ -34296,6 +37714,193 @@ check("  heard from that version (its stretch's chunks asked by its path, the la
   cp48.sent === cp48.edits && cp48.undoGrew && cp48.undone, JSON.stringify({ chunks: cp48.chunks, sent: cp48.sent, undoGrew: cp48.undoGrew, undone: cp48.undone }));
 check("  a stem of one version and the rest: the item greyed and saying why, no submenu",
   cp48.one && cp48.one.muted && !cp48.one.items && /one version/.test(cp48.one.hint) && cp48.rest && cp48.rest.muted && /no versions/.test(cp48.rest.hint), JSON.stringify({ one: cp48.one, rest: cp48.rest }));
+
+// HERESY 3173 (DAW Ф2·02, the vision of 28.11.2026: «Выделил строку или кусок волны, нажал «Перепеть»… Перебираешь A, B, C прямо на дорожке и берёшь
+// лучшее»; Viktor 02.12.2026: «Свою пятифазную ересь DAW закрой первостепенным приоритетом»): a stretch sung anew without leaving the DAW, behind
+// Engine → Defaults → «DAW: next features (2.1.1)» (3172), which this section turns on in its own page and puts back
+section("Re-sing a stretch in the DAW (3173, DAW: next features): off, nothing of it; a line of the Words lane cut halfway to its neighbours, one POST with its words; the first version woven on the voice's lanes by itself; ▶ A/B/C and as it was swap one lane's stretch, nothing sung; Keep kept after the DAW opens again; Cancel all; an import refused in the lab's words");
+const rs73 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-3173-take", I = "x-3173-import";
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const wav = (secs) => { const sr = 48000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const SET = "derived/stems-eight", NAMES = ["lead_vocal", "backing_vocals", "drums"], TITLE = { lead_vocal: "Lead Vocal", backing_vocals: "Backing", drums: "Drums" };
+  const J1 = "20261202-170000-1111", J2 = "20261202-171000-2222", sings = [], posts = [];
+  const br = (j, v, n) => "derived/resing-" + j + "-" + v + "/" + n + ".flac";
+  const job = { id: J1, name: T, op: "line", a: 5.5, b: 9.95, section: "line 2", set: SET, status: "running", seconds: 40, rate: 48000, versions: [{ v: "A", status: "running", phase: "sung" }, { v: "B", status: "queued" }, { v: "C", status: "queued" }] };
+  let job2 = null, polls = 0;
+  const made = (j, v, seed) => ({ v, status: "done", phase: "done", take: "made-" + v, seed, seconds: 40.0, rate: 48000, split: SET, engines: "eight · ep317 · SW · becruily · DrumSep",
+    branch: "resing-" + j + "-" + v, paths: Object.fromEntries(NAMES.map((n) => [n, br(j, v, n)])) });
+  const strips = () => NAMES.map((n) => ({ name: n, title: TITLE[n], path: SET + "/" + n + ".flac", versions: [{ id: "", label: "as split", path: SET + "/" + n + ".flac" }]
+    .concat([job, job2].filter(Boolean).flatMap((j) => j.versions.filter((v) => v.status === "done" || v.status === "kept").map((v) => ({ id: "resing-" + j.id + "-" + v.v, label: "re-sung " + v.v + " · 0:05–0:09", path: br(j.id, v.v, n), created: "2026-12-02 17:0" + v.v.charCodeAt(0) % 10 })))) }));
+  const rows = [{ text: "the first line", start: 2, end: 5 }, { text: "the second line", start: 6, end: 9.5 }, { text: "and so the light", start: 10.4, end: 14 }, { text: "a guessed one", start: 14.5, end: 15.2, guessed: true }];
+  window.fetch = (u, opt) => { u = String(u);
+    const qp = (k) => { try { return new URL(u, location.origin).searchParams.get(k) || ""; } catch (e) { return ""; } };
+    if (/^\\/lab\\/(section|synth)|^\\/synth/.test(u)) sings.push(u);
+    if (u.startsWith("/lab/daw/set")) return json({ set: SET, mode: "eight", source: "audio.wav", seconds: 40, rate: 48000, channels: 2, strips: strips(), rest: "rest" });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, (_, i) => (i >= 162 && i <= 168) || (i >= 296 && i <= 300) ? 0.0 : 0.5), seconds: 40 });
+    if (u.startsWith("/lab/daw/chunk")) return Promise.resolve(new Response(wav(8), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(wav(0.2), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/mixes")) return json({ named: [], working: null });
+    if (u.startsWith("/lab/daw/grid")) return json({ status: "none" }, 404);
+    if (u.startsWith("/lab/timing")) return json({ rows });
+    if (u.startsWith("/lab/daw/resing") && (!opt || opt.method !== "POST")) {
+      if (qp("id") === J1 || (!qp("id") && qp("name") === T)) {
+        if (job.status === "running" && ++polls >= 2) { job.versions = [made(J1, "A", 41907), made(J1, "B", 52001), made(J1, "C", 77013)]; job.status = "done"; }
+        return json({ name: T, jobs: [job2, job].filter(Boolean).filter((j) => !qp("id") || j.id === qp("id")) });
+      }
+      if (qp("id") === J2) { if (job2.status === "running") { job2.versions = job2.versions.map((v, i) => made(J2, v.v, 1001 + i)); job2.status = "done"; } return json({ name: T, jobs: [job2] }); }
+      return json({ name: qp("name"), jobs: [] });
+    }
+    if (u === "/lab/daw/resing") {
+      const b = JSON.parse(opt.body); posts.push(b);
+      if (b.name === I) return json({ error: "no request kept: an imported take cannot be sung anew" }, 400);
+      if (b.keep) { job.versions.forEach((v) => { v.status = v.v === b.v ? "kept" : "trashed"; }); return json({ name: T, jobs: [job], said: [] }); }
+      if (b.more) { job2.versions.push({ v: "C", status: "running" }, { v: "D", status: "queued" }); job2.status = "running"; return json({ id: b.more, name: T, versions: ["C", "D"] }, 202); }   // the lab goes on in the same job (the skeptic, 03.12.2026)
+      if (b.discard) { job2.versions.forEach((v) => { v.status = "trashed"; }); job2.status = "discarded"; return json({ name: T, jobs: [job2], said: [] }); }
+      if (b.name === T && !job2 && posts.filter((p) => p.name === T).length === 2) { job2 = { id: J2, name: T, op: "window", a: b.a, b: b.b, section: "", set: SET, status: "running", seconds: 40, rate: 48000, versions: [{ v: "A", status: "running" }, { v: "B", status: "queued" }] }; return json({ id: J2, name: T, versions: ["A", "B"] }, 202); }
+      return json({ id: J1, name: T, versions: ["A", "B", "C"] }, 202);
+    }
+    if (u.startsWith("/lab/derived?name=")) return json({ name: qp("name"), derived: [], running: [], trash: [], marks: {} });
+    return real(u, opt); };
+  const nextWas = localStorage.getItem("yue2.daw.next");
+  const tabWas = document.body.dataset.tab, stepWas = (document.querySelector("#postSteps .is-active[data-step-panel]") || {}).dataset;
+  const lanes = () => Object.fromEntries(NAMES.map((n) => [n, JSON.stringify(((HeresyMixer.value().strips || {})[n] || {}).edits || [])]));
+  const open = async (name) => {
+    HeresyMixer.setTake({ name, label: "Take 3173", seconds: 40 });
+    window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name, files: [{ kind: "stems", source: SET + "/lead_vocal.flac", label: "↳ Lead Vocal (Stems, eight stems)" }] } }));
+    await until(() => document.querySelectorAll("#mxLanes .mx-lane").length >= 3); await wait(400);
+  };
+  try {
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    document.querySelector('#postSteps [data-step-panel="dawPanel"]').click(); await wait(200);
+    try { localStorage.removeItem("yue2.mixer:" + T + ":" + SET); localStorage.removeItem("yue2.mixer:" + I + ":" + SET); } catch (e) {}
+    localStorage.removeItem("yue2.daw.next");
+    await open(T);
+    const R = HeresyMixer.resing;
+    HeresyMixer.comp.pick("lead_vocal", 4, 6); await wait(50);
+    o.offItem = R.item("lead_vocal");
+    o.offNext = R.next();
+    localStorage.setItem("yue2.daw.next", "1");
+    o.onNext = R.next();
+    o.item = (R.item("lead_vocal") || {}).label || "";
+    o.line1 = R.line(1); o.guessed = R.line(3);
+    o.rest = [R.rest(5.3, 0.6), R.rest(9.7, 0.6)];
+    R.menu(1, 400, 300); await wait(150);
+    o.menu = Array.prototype.map.call(document.querySelectorAll(".hm-menu .hm-item .hm-label"), (x) => x.textContent).join("|");
+    window.HeresyMenu.close(); await wait(80);
+    const L = o.line1;
+    R.ask({ op: "line", a: L.a, b: L.b, lines: L.lines, row: L.row, words: L.text, section: "line 2" }); await wait(100);
+    const box = document.getElementById("mxRsAsk");
+    o.askWords = box ? box.querySelector("[data-rs-words]").value : "none";
+    box.querySelector("[data-rs-words]").value = "the second light";
+    box.querySelector('[data-rs-n="3"]').click();
+    box.querySelector("[data-rs-go]").click();
+    await until(() => posts.length >= 1); await wait(50);
+    o.post = posts[0];
+    await until(() => (R.job() || {}).status === "done" && document.getElementById("mxRsPanel") && lanes().lead_vocal.includes("resing-" + J1), 8000); await wait(300);
+    o.auto = lanes();
+    const panel = document.getElementById("mxRsPanel");
+    o.panel = panel ? panel.textContent : "";
+    o.hearBtns = panel ? panel.querySelectorAll("[data-rs-hear]").length : 0;
+    const s0 = sings.length, p0 = posts.length, drums0 = lanes().drums;
+    R.hear("lead_vocal", "B"); await wait(150);
+    o.leadB = lanes().lead_vocal; o.backA = lanes().backing_vocals; o.wovenLead = R.woven("lead_vocal");
+    R.hear("backing_vocals", ""); await wait(150);
+    o.backNone = lanes().backing_vocals; o.wovenBack = R.woven("backing_vocals");
+    R.hear("lead_vocal", "C"); await wait(100); R.hear("lead_vocal", "B"); await wait(100);
+    o.noSing = sings.length === s0 && posts.length === p0 && lanes().drums === drums0;
+    HeresyMixer.stop(); await wait(50);
+    const keepBtn = document.querySelector('#mxRsPanel [data-rs-act="keep"]');
+    o.keepLabel = keepBtn ? keepBtn.textContent : "";
+    if (keepBtn) keepBtn.click();
+    await until(() => posts.some((p) => p.keep)); await wait(400);
+    o.keepPost = posts.filter((p) => p.keep)[0] || null;
+    o.kept = lanes();
+    HeresyMixer.setTake(null); await wait(200);
+    await open(T);
+    o.reopened = lanes(); o.panelAfter = !!document.getElementById("mxRsPanel");
+    HeresyMixer.comp.pick("lead_vocal", 20.5, 24.5); await wait(50);
+    const it = R.item("lead_vocal");
+    if (it) it.action();
+    await wait(100);
+    const box2 = document.getElementById("mxRsAsk");
+    o.windowSpan = box2 ? box2.querySelector(".mx-rs-span").textContent : "";
+    if (box2) box2.querySelector("[data-rs-go]").click();
+    await until(() => (R.job() || {}).id === J2 && R.job().status === "done" && lanes().lead_vocal.includes("171000-2222"), 8000); await wait(300);
+    o.post2 = posts[posts.length - 1];
+    o.woven2 = lanes();
+    const moreBtn = document.querySelector('#mxRsPanel [data-rs-act="more"]');
+    o.moreBtn = !!moreBtn;
+    if (moreBtn) moreBtn.click();
+    await until(() => posts.some((p) => p.more));
+    await until(() => (R.job() || {}).id === J2 && R.job().status === "done" && R.job().versions.length === 4, 8000); await wait(300);
+    o.morePost = posts.filter((p) => p.more)[0] || null;
+    o.moreJob = R.job() ? { id: R.job().id, vs: R.job().versions.map((v) => v.v + ":" + v.status).join(",") } : null;
+    const cancel = document.querySelector('#mxRsPanel [data-rs-act="discard"]');
+    if (cancel) cancel.click();
+    await until(() => posts.some((p) => p.discard)); await until(() => /trash/.test((document.getElementById("mxState") || {}).textContent || ""), 3000);
+    o.discardPost = posts.filter((p) => p.discard)[0] || null;
+    o.afterCancel = lanes();
+    o.cancelSaid = (document.getElementById("mxState") || {}).textContent || "";
+    HeresyMixer.setTake(null); await wait(150);
+    await open(I);
+    HeresyMixer.comp.pick("lead_vocal", 4, 8); await wait(50);
+    const it2 = R.item("lead_vocal"); if (it2) it2.action(); await wait(100);
+    const box3 = document.getElementById("mxRsAsk");
+    if (box3) box3.querySelector("[data-rs-go]").click();
+    await until(() => box3 && !box3.querySelector(".mx-rs-err").hidden); await wait(50);
+    o.importErr = box3 ? box3.querySelector(".mx-rs-err").textContent : "";
+    if (box3) box3.querySelector("[data-rs-no]").click();
+    const langWas = window.RuachI18n.lang();
+    window.RuachI18n.set("ru");
+    o.ru = [window.RuachI18n.t("Re-sing · one job"), window.RuachI18n.t("The take's length kept: checked (±0.05 s)"), window.RuachI18n.t("DAW: next features (2.1.1, experimental)"), window.RuachI18n.t("Re-sung stretch"), window.RuachI18n.t("re-sung {0} · {1}")];
+    window.RuachI18n.set(langWas || "en");
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real;
+    if (nextWas === null) localStorage.removeItem("yue2.daw.next"); else localStorage.setItem("yue2.daw.next", nextWas);
+    try { localStorage.removeItem("yue2.mixer:" + T + ":" + SET); localStorage.removeItem("yue2.mixer:" + I + ":" + SET); } catch (e) {}
+    try { var p = document.getElementById("mxRsPanel"); if (p) p.remove(); var a = document.getElementById("mxRsAsk"); if (a) a.remove(); } catch (e) {}
+    try { HeresyMixer.stop(); HeresyMixer.setTake(null); } catch (e) {}
+    if (stepWas && stepWas.stepPanel) document.querySelector('#postSteps [data-step-panel="' + stepWas.stepPanel + '"]').click();
+    document.querySelector('.topbar [data-tab="' + tabWas + '"]').click(); await wait(300);
+  }
+  return o; })()`);
+const rsA = (v, n) => "derived/resing-20261202-170000-1111-" + v + "/" + n + ".flac";
+check("off (the switch as it ships): no «Sing a window anew» in a stretch's menu; on: the item there",
+  !rs73.err && rs73.offItem === null && rs73.offNext === false && rs73.onNext === true && rs73.item === "Sing a window anew", JSON.stringify({ err: rs73.err, off: rs73.offItem, item: rs73.item }));
+check("  a line of the Words lane cut between its neighbours in the voice's quietest moment (the rests at 5.4–5.6 s and 9.9–10.0 s), its heard lines inside; a guessed line refused; the edges of a stretch moved into the voice's rests",
+  rs73.line1 && rs73.line1.a >= 5.42 && rs73.line1.a <= 5.62 && rs73.line1.b >= 9.88 && rs73.line1.b <= 10.02 && rs73.line1.row === 1 && JSON.stringify(rs73.line1.lines) === "[6,9.5]" && /not heard clearly/.test((rs73.guessed || {}).why || "")
+  && rs73.rest[0] >= 5.4 && rs73.rest[0] <= 5.63 && rs73.rest[1] >= 9.85 && rs73.rest[1] <= 10.02, JSON.stringify({ line: rs73.line1, guessed: rs73.guessed, rest: rs73.rest }));
+check("  its menu: Re-sing a line, and the length-changing edits in the Section editor",
+  /Re-sing a line/.test(rs73.menu) && /in the Section editor/.test(rs73.menu), rs73.menu);
+check("Sing: one POST with the line's cut, its row and the words as changed, three versions", rs73.askWords === "the second line" && rs73.post &&
+  JSON.stringify(rs73.post) === JSON.stringify({ name: "x-3173-take", set: "derived/stems-eight", op: "line", a: rs73.line1.a, b: rs73.line1.b, section: "line 2", versions: 3, lines: [6, 9.5], row: 1, words: "the second light" }),
+  JSON.stringify(rs73.post));
+check("  the first version woven by itself on Lead Vocal and Backing over 5.5–9.95 s; Drums untouched; the panel says the length checked, the engines, what is woven, ▶ per voice lane",
+  rs73.auto && rs73.auto.lead_vocal === JSON.stringify([{ op: "copy", a: 5.5, b: 9.95, to: 5.5, path: rsA("A", "lead_vocal") }]) && rs73.auto.backing_vocals === JSON.stringify([{ op: "copy", a: 5.5, b: 9.95, to: 5.5, path: rsA("A", "backing_vocals") }])
+  && rs73.auto.drums === "[]" && /±0.05/.test(rs73.panel) && /Split: eight/.test(rs73.panel) && /Woven: Lead Vocal, Backing/.test(rs73.panel) && /Drums: as they were/.test(rs73.panel) && rs73.hearBtns === 8,
+  JSON.stringify({ auto: rs73.auto, panel: rs73.panel, btns: rs73.hearBtns }));
+check("▶ B on Lead Vocal and ▶ as it was on Backing: only that lane's stretch changes; nothing sung, no POST, Drums as they were",
+  rs73.leadB === JSON.stringify([{ op: "copy", a: 5.5, b: 9.95, to: 5.5, path: rsA("B", "lead_vocal") }]) && rs73.backA === JSON.stringify([{ op: "copy", a: 5.5, b: 9.95, to: 5.5, path: rsA("A", "backing_vocals") }])
+  && rs73.wovenLead === "B" && rs73.backNone === "[]" && rs73.wovenBack === "" && rs73.noSing, JSON.stringify({ leadB: rs73.leadB, backA: rs73.backA, backNone: rs73.backNone, noSing: rs73.noSing }));
+check("Keep B: its POST; every voice lane weaves B (no lane names a version gone); still B when the DAW opens the take again, no panel",
+  rs73.keepLabel === "Keep B" && rs73.keepPost && rs73.keepPost.keep === "20261202-170000-1111" && rs73.keepPost.v === "B" && rs73.kept.backing_vocals.includes(rsA("B", "backing_vocals"))
+  && rs73.reopened.lead_vocal === rs73.kept.lead_vocal && rs73.reopened.backing_vocals === rs73.kept.backing_vocals && rs73.reopened.lead_vocal.includes(rsA("B", "lead_vocal")) && !rs73.panelAfter,
+  JSON.stringify({ label: rs73.keepLabel, post: rs73.keepPost, kept: rs73.kept, reopened: rs73.reopened, panel: rs73.panelAfter }));
+check("a stretch picked on a lane: «window», its edges in the voice's rests; Cancel all: its POST, its stretch gone from every lane, the kept B still woven",
+  /0:20/.test(rs73.windowSpan) && rs73.post2 && rs73.post2.op === "window" && rs73.discardPost && rs73.discardPost.discard === "20261202-171000-2222"
+  && rs73.woven2.lead_vocal.includes("171000-2222") && !rs73.afterCancel.lead_vocal.includes("171000-2222") && rs73.afterCancel.lead_vocal.includes(rsA("B", "lead_vocal")) && /trash/.test(rs73.cancelSaid),
+  JSON.stringify({ said: rs73.cancelSaid, lead: (rs73.afterCancel || {}).lead_vocal, woven2: (rs73.woven2 || {}).lead_vocal, span: rs73.windowSpan, discard: rs73.discardPost }));
+check("an import: the lab's refusal said in the box, in its own words", /no request kept: an imported take cannot be sung anew/.test(rs73.importErr || ""), rs73.importErr);
+check("  «2 more versions» goes on in the same job (the skeptic, 03.12.2026): the page follows it, C and D join A and B, and Cancel all reaches all four",
+  rs73.moreBtn && rs73.morePost && rs73.morePost.more === "20261202-171000-2222" && rs73.moreJob && rs73.moreJob.id === "20261202-171000-2222" && rs73.moreJob.vs === "A:done,B:done,C:done,D:done"
+  && rs73.discardPost && rs73.discardPost.discard === "20261202-171000-2222", JSON.stringify({ err: rs73.err, more: rs73.morePost, job: rs73.moreJob, discard: rs73.discardPost }));
+check("  in Russian: the panel's words and the switch's, the Refiner's kind and a version's name", rs73.ru && rs73.ru[0] === "Перепевка · одна задача" && rs73.ru[1] === "Длина семпла та же — проверено (±0,05 с)" && rs73.ru[2] === "DAW: следующие возможности (2.1.1, экспериментально)"
+  && rs73.ru[3] === "Перепетый участок" && rs73.ru[4] === "перепето {0} · {1}", JSON.stringify(rs73.ru));
 
 // HERESY 2949 (the agent's item E19 after 2.1.0-rc1; Viktor 05.11.2026: «две стороны одной медали в двух разных комнатах»): the Refiner's Compare node,
 // two inputs A and B (any version of the take the Compare window lists, MIDI none), Compare hands them to the Compare window itself; a place of the
@@ -34718,7 +38323,7 @@ const cg59 = await ev(`(async () => {
   o.again = window.ruachChordAgain({ kind: "song", request: req }, "Broken score: a chord symbol swallowed notes (\\"Ea4g2f2e8-|\\")");
   o.toast = [...document.querySelectorAll(".toast")].map((t) => t.textContent).filter((t) => /swallowed its notes/.test(t)).length;   // said at once (a long wait lets it fade)
   o.twice = window.ruachChordAgain({ kind: "song", request: req }, "Broken score: a chord symbol swallowed notes (\\"Ea4g2f2e8-|\\")");
-  o.fixed = window.ruachChordAgain({ kind: "song", request: Object.assign({}, req, { title: "zz 2959 fixed", lm_seed: "123" }) }, "Broken score: a chord symbol swallowed notes (\\"x|\\")");
+  o.fixed = window.ruachChordAgain({ kind: "song", request: Object.assign({}, req, { title: "zz 2959 fixed", abc_seed: "123" }) }, "Broken score: a chord symbol swallowed notes (\\"x|\\")");
   o.other = window.ruachChordAgain({ kind: "song", request: Object.assign({}, req, { title: "zz 2959 other" }) }, "Broken score: colons in a run of 5");
   o.queued = window.ruachChordAgain.last || null;   // what the first level queued (sending it is the queue's own, checked elsewhere)
   return o; })()`);
@@ -35125,11 +38730,15 @@ const lv02 = await ev(`(async () => {
     bk.classList.add("is-wide"); await wait(300);
     if (box.querySelector(".cmp-play").getAttribute("aria-label") !== "Pause") box.querySelector('[data-cmp="play"]').click();
     await until(() => { const s = LS.state(); return s.el === "compare" && s.mirrorFrames > 20 && ink(live) > 0; }, 8000);
-    const s = LS.state(), lr = live.getBoundingClientRect(), tr = box.querySelector(".cmp-head-t").getBoundingClientRect(), rr = box.querySelector(".cmp-head-r").getBoundingClientRect();
-    o.live = { el: s.el, mirror: s.mirror, frames: s.mirrorFrames, ink: ink(live) > 0, w: Math.round(lr.width), h: Math.round(lr.height), afterTitle: lr.left >= tr.right - 1, beforeButtons: lr.right <= rr.left + 1,
-      vis: getComputedStyle(live).visibility, room: Math.round(rr.left - tr.right) };
+    const s = LS.state(), lr = live.getBoundingClientRect(), hd = box.querySelector(".cmp-head"), xr = hd.getBoundingClientRect(), ttl = box.querySelector(".cmp-title").getBoundingClientRect();
+    const btn = box.querySelector('[data-cmp="close"]').getBoundingClientRect();
+    o.live = { el: s.el, mirror: s.mirror, frames: s.mirrorFrames, ink: ink(live) > 0, w: Math.round(lr.width), h: Math.round(lr.height), inHead: live.parentElement === hd,
+      centred: Math.abs((lr.left + lr.right) / 2 - (xr.left + xr.right) / 2) <= 1, foot: Math.abs(lr.bottom - xr.bottom) <= 1, gap: Math.round(lr.top - xr.top),
+      under: getComputedStyle(live).zIndex === "-1" && getComputedStyle(live).pointerEvents === "none" && getComputedStyle(hd).isolation === "isolate",
+      titleOn: document.elementFromPoint(ttl.left + 4, ttl.top + ttl.height / 2) !== live, closeOn: document.elementFromPoint(btn.left + btn.width / 2, btn.top + btn.height / 2) !== live,
+      vis: getComputedStyle(live).visibility, room: Math.round(xr.width) };
     bk.classList.remove("is-wide");
-    box.style.width = "720px"; await wait(1400);
+    box.style.width = "560px"; await wait(1400);
     o.narrow = { w: Math.round(live.getBoundingClientRect().width), vis: getComputedStyle(live).visibility, mirror: LS.state().mirror };
     box.style.width = ""; bk.classList.add("is-wide"); await wait(1400);
     o.back = { vis: getComputedStyle(live).visibility, mirror: !!LS.state().mirror };
@@ -35139,12 +38748,12 @@ const lv02 = await ev(`(async () => {
   } catch (e) { o.err = String(e && e.stack || e); }
   finally { if (H) H.labData = had; }
   return o; })()`);
-check("the compare window's head: Wide, the title, the live spectrum, then ×2 / +dB and Close", !lv02.err && lv02.api && lv02.order === "wide,cmp-head-t,cmp-live,cmp-head-r", JSON.stringify(lv02));
-check("  it draws the version heard with the player's own frame (one reading, no analyser), 44 px high, at most 800 px wide, clear of the title and the buttons",
-  !lv02.err && lv02.live && lv02.live.el === "compare" && lv02.live.frames > 20 && lv02.live.ink && lv02.live.h === 44 && lv02.live.w >= 160 && lv02.live.w <= 800 &&
-  (lv02.live.room < 800 || lv02.live.w === 800) && lv02.live.afterTitle && lv02.live.beforeButtons && lv02.live.vis === "visible", JSON.stringify(lv02.live));
-check("  a narrow window leaves it under 160 px: out of sight and not drawn; the room back, it is back; closed, the copy given back",
-  !lv02.err && lv02.narrow && lv02.narrow.w < 160 && lv02.narrow.vis === "hidden" && lv02.narrow.mirror === null && lv02.back.vis === "visible" && lv02.back.mirror &&
+check("the compare window's head: the live spectrum its background, then Wide, the title, ×2 / +dB and Close over it (3082)", !lv02.err && lv02.api && lv02.order === "cmp-live,wide,cmp-head-t,cmp-head-r", JSON.stringify(lv02));
+check("  the live spectrum the head's background (3082): in the head, centred, 600 px wide, from the head's foot to 5 px under its top, behind the title and the buttons (z −1, isolated, no pointer); the player's own frame of the version heard",
+  !lv02.err && lv02.live && lv02.live.inHead && lv02.live.centred && lv02.live.foot && lv02.live.gap === 5 && lv02.live.under && lv02.live.titleOn && lv02.live.closeOn && lv02.live.el === "compare" && lv02.live.frames > 20 && lv02.live.ink &&
+  (lv02.live.room < 600 || lv02.live.w === 600) && lv02.live.vis === "visible", JSON.stringify(lv02.live));
+check("  a narrower window narrows it with the head, still drawn; closed, the copy given back",
+  !lv02.err && lv02.narrow && lv02.narrow.w < 600 && lv02.narrow.w >= 160 && lv02.narrow.vis === "visible" && lv02.back.vis === "visible" && lv02.back.mirror &&
   lv02.closed.canvas === null && lv02.closed.gone, JSON.stringify({ narrow: lv02.narrow, back: lv02.back, closed: lv02.closed }));
 if (lv02W.w < 1400) { await send("Emulation.setDeviceMetricsOverride", { width: lv02W.w, height: lv02W.h, deviceScaleFactor: 1, mobile: false }); await sleep(200); }
 
@@ -35312,12 +38921,2252 @@ check("  the same file again: «Already here»; a refusal of the lab said in its
 check("  not a .nam, or over 64 MB: said at once, nothing sent", !na04.err && na04.notNam.line === "Not added: a capture is a .nam file" && na04.notNam.sent === 0 &&
   na04.huge.line === "Not added: a NAM capture is at most 64 MB" && na04.huge.sent === 0, JSON.stringify({ notNam: na04.notNam, huge: na04.huge }));
 
+// HERESY 3032 (Viktor 26.11.2026: «…чтобы можно было сразу прочитать, сохранить в PDF или отправить на принтер»): the score in Supply Your Own Score read as notation
+section("Supply Your Own Score read as notation (3032): Read as notation opens the box's score as a take's Score draws its own (its bars, the key, meter, tempo, Vocal and Ins, the chords, the words dressed) with the paper, Save as PDF and Print; the print frame holds the score alone; Ctrl+P there prints it; a score that cannot be read and an empty box are said in words; the Cover's toast opens it too");
+const sh01W = await ev(`({ w: innerWidth, h: innerHeight })`);
+if (sh01W.w < 1400) { await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await sleep(300); }
+const sh01 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const $ = (id) => document.getElementById(id), field = $("abc"), title = $("title"), was = { abc: field.value, title: title.value };
+  const view = () => document.querySelector(".hz-view"), opened = () => view() && !view().hidden;
+  const tool = (k) => view().querySelector('.hz-tools [data-sheet="' + k + '"]');
+  const toasts = () => [...document.querySelectorAll(".toast")].map((t) => t.firstChild ? t.firstChild.textContent : "").join(" | ");
+  // the print path: each new score frame's print() caught, its document kept as it was written
+  const prints = [], seen = new Set(document.querySelectorAll('iframe[data-print="score"]'));
+  const catchPrints = () => document.querySelectorAll('iframe[data-print="score"]').forEach((f) => {
+    if (seen.has(f)) return; seen.add(f);
+    try { f.contentWindow.print = () => { const d = f.contentDocument; prints.push({ kids: [...d.body.children].map((e) => e.tagName.toLowerCase() + (e.className ? "." + e.className : "")),
+      h1: (d.querySelector("h1") || {}).textContent, sys: d.querySelectorAll(".sys svg").length, bars: d.querySelectorAll(".sys .abcjs-bar").length, notes: d.querySelectorAll(".sys .abcjs-note").length,
+      studio: !!d.querySelector("#abc, .topbar, .hz-view, #scoreDrawer"), page: (d.querySelector("style").textContent.match(/@page \\{ size: ([^;]+);/) || [])[1], title: d.title }); }; } catch (e) { prints.push({ err: String(e) }); }
+  });
+  const ABC = 'X:1\\nT:\\nM:3/4\\nL:1/8\\nQ:1/4=96\\nV: Vocal clef=treble name="Vocal Melody" snm="Vocal"\\nV: Ins clef=treble name="Ins Melody" snm="Inst."\\nK:G\\n' +
+    '% verse\\nV: Vocal\\n"G"B2d2B2|"D"A2F2D2|"Em"E2G2B2|"C"c2B2A2|\\nV: Ins\\n"G"G,6|"D"D,6|"Em"E,6|"C"C,6|\\n% chorus\\nV: Vocal\\n"C"e2d2c2|"G"B2A2G2|"D"F2A2d2|"G"G6|\\nV: Ins\\n"C"C,6|"G"G,6|"D"D,6|"G"G,6|\\n';
+  try {
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(150);
+    $("scoreDrawer").open = true;
+    // the passport's own engraving of the same score, the measure of the view
+    const ref = document.createElement("div"); ref.style.cssText = "position:absolute;left:-10000px;top:0;width:1100px"; document.body.appendChild(ref);
+    ABCJS.renderAbc(ref, ABC, { add_classes: true, responsive: "resize", staffwidth: 1050 });
+    o.ref = { bars: ref.querySelectorAll(".abcjs-bar").length, notes: ref.querySelectorAll(".abcjs-note").length }; ref.remove();
+    const row = $("sheetRow");
+    o.row = row ? { label: row.querySelector(".label").textContent, buttons: [...row.querySelectorAll("button")].map((b) => b.textContent).join(","),
+      under: !!(field.closest("label").nextElementSibling === row), tips: [...row.querySelectorAll("button")].every((b) => (b.dataset.tip || "").length > 40) } : null;
+    title.value = "Sheet 3032"; field.value = ABC;
+    $("sheetRead").click();
+    await until(() => opened() && view().querySelector(".hz-stage svg"));
+    const svg = view().querySelector(".hz-stage svg"), names = [...svg.querySelectorAll(".abcjs-voice-name")].map((t) => t.textContent);
+    o.view = { open: opened(), title: view().querySelector(".hz-title").textContent, paper: svg.classList.contains("hz-paper"), width: Math.round(svg.getBoundingClientRect().width), win: innerWidth,
+      bars: svg.querySelectorAll(".abcjs-bar").length, notes: svg.querySelectorAll(".abcjs-note").length, names: names.join(","),
+      chords: [...new Set([...svg.querySelectorAll(".abcjs-chord")].map((t) => t.textContent))].sort().join(","),
+      key: svg.querySelectorAll(".abcjs-key-signature *").length, meter: svg.querySelectorAll(".abcjs-time-signature").length, tempo: svg.querySelectorAll(".abcjs-tempo").length,
+      dressed: svg.querySelectorAll("text[data-dressed]").length > 0,
+      tools: [...view().querySelectorAll(".hz-tools button")].map((b) => b.getAttribute("aria-label") || b.textContent).join(","), toolsShown: !view().querySelector(".hz-tools").hidden,
+      paperSel: tool("paper").value === $("staffPaper").value, enabled: ["paper", "portrait", "landscape", "pdf", "print"].every((k) => !tool(k).disabled) };
+    // Print in the viewer: the passport's print frame, the score alone, on the paper chosen (A4 on its side, the passport's choice too)
+    tool("paper").value = "a4"; tool("paper").dispatchEvent(new Event("change"));
+    tool("landscape").click();
+    o.paperShared = { staffPaper: $("staffPaper").value, side: $("staffLandscape").getAttribute("aria-pressed"), stored: localStorage.getItem("yue2.paper") + "/" + localStorage.getItem("yue2.paperSide"),
+      own: tool("landscape").getAttribute("aria-pressed") };
+    tool("print").click(); catchPrints();
+    await until(() => prints.length >= 1);
+    o.print = prints[0] || null;
+    tool("paper").value = "letter"; tool("paper").dispatchEvent(new Event("change")); tool("portrait").click();
+    tool("pdf").click(); catchPrints();
+    await until(() => prints.length >= 2);
+    o.pdf = { print: prints[1] || null, toast: toasts() };
+    // Ctrl+P over the viewer: the score printed, the browser's own print of the Studio held back
+    const k = new KeyboardEvent("keydown", { key: "p", code: "KeyP", ctrlKey: true, bubbles: true, cancelable: true });
+    document.dispatchEvent(k); catchPrints();
+    await until(() => prints.length >= 3);
+    o.ctrlP = { prevented: k.defaultPrevented, print: prints[2] || null };
+    view().querySelector('[data-hz="close"]').click(); await wait(100);
+    o.closed = { shut: !opened(), tools: view().querySelectorAll(".hz-tools *").length };
+    // the passport's own full screen keeps its bar as it was: no tools of the sheet in it
+    const before = prints.length;
+    // a score that cannot be read: said in words on the sheet, no notes drawn, its PDF and Print off; from the row, a toast and no print
+    field.value = "la la la, just the words of a song\\nand no score at all";
+    $("sheetRead").click();
+    await until(() => opened() && view().querySelector(".hz-stage .sheet-unread"));
+    const un = view().querySelector(".hz-stage .sheet-unread");
+    o.unread = { text: un ? un.textContent : "", svg: !!view().querySelector(".hz-stage svg"), off: ["pdf", "print"].every((x) => tool(x).disabled) };
+    view().querySelector('[data-hz="close"]').click(); await wait(100);
+    $("sheetPrint").click(); catchPrints(); await wait(400);
+    o.unreadRow = { toast: toasts(), prints: prints.length - before };
+    // an empty box: said, nothing opened
+    field.value = "";
+    $("sheetRead").click(); await wait(150);
+    o.empty = { open: opened(), toast: toasts() };
+    // the row's own Save as PDF, straight from the box
+    field.value = ABC;
+    $("sheetPdf").click(); catchPrints();
+    await until(() => prints.length > before);
+    o.rowPdf = prints[prints.length - 1] || null;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    if (opened()) view().querySelector('[data-hz="close"]').click();
+    field.value = was.abc; title.value = was.title;
+    $("scoreDrawer").open = false;
+  }
+  return o; })()`);
+check("Supply Your Own Score has a row right under the box: Notation · Read as notation, Save as PDF, Print, each with its tip",
+  !sh01.err && sh01.row && sh01.row.label === "Notation" && sh01.row.buttons === "Read as notation,Save as PDF,Print" && sh01.row.under && sh01.row.tips, JSON.stringify(sh01.row || sh01.err));
+check("  Read as notation: the viewer over the window, titled from the form, the passport's paper; every bar and note of the score as the passport engraves them, the key (one sharp), the meter, the tempo, Vocal and Ins by name, the chords, the words dressed",
+  !sh01.err && sh01.view.open && sh01.view.title === "Sheet 3032 — your score" && sh01.view.paper && sh01.view.width > sh01.view.win * 0.8 &&
+  sh01.ref.bars > 0 && sh01.view.bars === sh01.ref.bars && sh01.ref.notes > 0 && sh01.view.notes === sh01.ref.notes && /Vocal Melody/.test(sh01.view.names) && /Ins Melody/.test(sh01.view.names) &&
+  sh01.view.chords === "C,D,Em,G" && sh01.view.key >= 1 && sh01.view.meter >= 1 && sh01.view.tempo >= 1 && sh01.view.dressed, JSON.stringify({ ref: sh01.ref, view: sh01.view }));
+check("  its bar: the paper, upright and on its side, Save as PDF and Print, all on, the paper the passport's own choice",
+  !sh01.err && sh01.view.toolsShown && sh01.view.tools === "Portrait,Landscape,Save as PDF,Print" && sh01.view.paperSel && sh01.view.enabled, JSON.stringify(sh01.view));
+check("  the paper chosen there is the passport's too (its select and side, kept by the browser)",
+  !sh01.err && sh01.paperShared.staffPaper === "a4" && sh01.paperShared.side === "true" && sh01.paperShared.stored === "a4/landscape" && sh01.paperShared.own === "true", JSON.stringify(sh01.paperShared));
+check("  Print: the passport's hidden print frame holds the title and the score's systems alone (no part of the Studio), every bar of the score, on A4 landscape, and calls print",
+  !sh01.err && sh01.print && sh01.print.h1 === "Sheet 3032" && sh01.print.title === "Sheet 3032" && sh01.print.sys >= 2 && sh01.print.bars === sh01.ref.bars && sh01.print.notes === sh01.ref.notes &&
+  !sh01.print.studio && sh01.print.kids.every((k) => k === "h1" || k === "div.sys" || k === "script") && sh01.print.page === "A4 landscape", JSON.stringify(sh01.print));
+check("  Save as PDF: the same print on Letter upright, and a toast saying to choose Save as PDF in the dialog",
+  !sh01.err && sh01.pdf.print && sh01.pdf.print.page === "letter portrait" && sh01.pdf.print.bars === sh01.ref.bars && !sh01.pdf.print.studio &&
+  /The print dialog opens: choose Save as PDF as its printer/.test(sh01.pdf.toast), JSON.stringify(sh01.pdf));
+check("  Ctrl+P over the viewer prints the score (the browser's print of the whole Studio held back); closed, the viewer keeps none of its tools",
+  !sh01.err && sh01.ctrlP.prevented && sh01.ctrlP.print && sh01.ctrlP.print.bars === sh01.ref.bars && sh01.closed.shut && sh01.closed.tools === 0, JSON.stringify({ ctrlP: sh01.ctrlP, closed: sh01.closed }));
+check("  words that are not a score: the sheet says so in words (no notes drawn), its Save as PDF and Print off; Print in the row says it too and prints nothing",
+  !sh01.err && /^This score cannot be read as notation: no bar of music could be read in it \(.+\)\. The ABC in the box stays as it is\.$/.test(sh01.unread.text) && !sh01.unread.svg && sh01.unread.off &&
+  /This score cannot be read as notation/.test(sh01.unreadRow.toast) && sh01.unreadRow.prints === 0, JSON.stringify({ unread: sh01.unread, row: sh01.unreadRow }));
+check("  an empty box: said in words, nothing opened; Save as PDF in the row prints the box's score as it is now",
+  !sh01.err && !sh01.empty.open && /The score box is empty: write, paste or transcribe a score first/.test(sh01.empty.toast) &&
+  sh01.rowPdf && sh01.rowPdf.bars === sh01.ref.bars && sh01.rowPdf.h1 === "Sheet 3032" && !sh01.rowPdf.studio, JSON.stringify({ empty: sh01.empty, rowPdf: sh01.rowPdf }));
+// the score the Cover writes into the box (a take's melody here; a recording's transcription the same way) is offered as notation on its toast
+const sh02 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const $ = (id) => document.getElementById(id), was = { abc: $("abc").value, lyrics: $("lyrics").value }, view = () => document.querySelector(".hz-view");
+  try {
+    $("coverDrawer").open = true;
+    const sel = $("coverTake"); o.options = sel.options.length;
+    if (!sel.options.length) return o;
+    $("coverFromTake").click();
+    const t = await until(() => [...document.querySelectorAll(".toast")].find((x) => /Melody loaded from/.test(x.textContent) && x.querySelector(".toast-act")), 5000);
+    o.act = t ? t.querySelector(".toast-act").textContent : null;
+    o.filled = $("abc").value.length;
+    if (t) { t.querySelector(".toast-act").click(); await until(() => view() && !view().hidden && view().querySelector(".hz-stage svg, .hz-stage .sheet-unread"));
+      o.view = { open: !!(view() && !view().hidden), svg: !!view().querySelector(".hz-stage svg"), notes: view().querySelectorAll(".hz-stage .abcjs-note").length, gone: !t.isConnected }; }
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    if (view() && !view().hidden) view().querySelector('[data-hz="close"]').click();
+    $("abc").value = was.abc; $("lyrics").value = was.lyrics; $("coverDrawer").open = false; $("scoreDrawer").open = false;
+  }
+  return o; })()`);
+if (!sh02.err && sh02.options === 0) skip("  the Cover's toast offers Read as notation", "no take with a score in the mock's library");
+else check("  the Cover's toast (a melody or a transcription put into the box) offers Read as notation, and it opens that score as notes",
+  !sh02.err && sh02.act === "Read as notation" && sh02.filled > 0 && sh02.view && sh02.view.open && sh02.view.svg && sh02.view.notes > 0 && sh02.view.gone, JSON.stringify(sh02));
+
+// HERESY 3032 (review): the browser's own print of the page (its menu, File > Print, Ctrl+P outside the viewer) prints the score read as notation alone,
+// or words, never the Studio's screen; the staff read full screen keeps the paper's ink in a dark theme
+const sh03 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const $ = (id) => document.getElementById(id), field = $("abc"), title = $("title"), root = document.documentElement;
+  const view = () => document.querySelector(".hz-view"), opened = () => view() && !view().hidden;
+  window.__sh03 = { abc: field.value, title: title.value, theme: root.dataset.theme };
+  const ABC = 'X:1\\nT:\\nM:3/4\\nL:1/8\\nQ:1/4=96\\nV: Vocal clef=treble name="Vocal Melody" snm="Vocal"\\nV: Ins clef=treble name="Ins Melody" snm="Inst."\\nK:G\\n' +
+    '% verse\\nV: Vocal\\n"G"B2d2B2|"D"A2F2D2|"Em"E2G2B2|"C"c2B2A2|\\nV: Ins\\n"G"G,6|"D"D,6|"Em"E,6|"C"C,6|\\n% chorus\\nV: Vocal\\n"C"e2d2c2|"G"B2A2G2|"D"F2A2d2|"G"G6|\\nV: Ins\\n"C"C,6|"G"G,6|"D"D,6|"G"G,6|\\n';
+  try {
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(150);
+    $("scoreDrawer").open = true;
+    title.value = "Sheet 3032"; field.value = ABC;
+    root.dataset.theme = "igr-night"; await wait(80);
+    $("sheetRead").click();
+    await until(() => opened() && view().querySelector(".hz-stage svg"));
+    const svg = view().querySelector(".hz-stage svg");
+    o.ink = { names: [...svg.querySelectorAll(".abcjs-voice-name")].map((t) => t.textContent).join(","),
+      fills: [...new Set([...svg.querySelectorAll("text")].map((t) => getComputedStyle(t).fill))].join(" ") };
+    window.dispatchEvent(new Event("beforeprint"));
+    const pp = $("printPage");
+    o.page = pp ? { kids: [...pp.children].map((e) => e.tagName.toLowerCase() + (e.className ? "." + e.className : "")), h1: (pp.querySelector("h1") || {}).textContent,
+      sys: pp.querySelectorAll(".sys svg").length, bars: pp.querySelectorAll(".sys .abcjs-bar").length, notes: pp.querySelectorAll(".sys .abcjs-note").length,
+      size: ((pp.querySelector("style") || {}).textContent || "").match(/@page \\{ size: ([^;]+);/) ? RegExp.$1 : null, last: pp.parentNode === document.body } : null;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  return o; })()`);
+// as the printer sees the page: the media emulated as print, then Chrome's own PDF of the page
+let sh03p = null, sh03pdf = null;
+try {
+  await send("Emulation.setEmulatedMedia", { media: "print" });
+  sh03p = await ev(`(() => { const pp = document.getElementById("printPage");
+    return { shown: [...document.body.children].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.id || e.tagName.toLowerCase()),
+      bg: getComputedStyle(document.body).backgroundColor, ink: [...new Set([...pp.querySelectorAll("text")].map((t) => getComputedStyle(t).fill))].join(" "),
+      width: Math.round(pp.getBoundingClientRect().width), sysWidth: Math.round((pp.querySelector(".sys svg") || { getBoundingClientRect: () => ({ width: 0 }) }).getBoundingClientRect().width) }; })()`);
+  const pdf = await send("Page.printToPDF", { preferCSSPageSize: true });
+  const raw = Buffer.from(((pdf && pdf.result) || {}).data || "", "base64").toString("latin1");
+  sh03pdf = { pages: (raw.match(/\/Type\s*\/Page[^s]/g) || []).length, box: (raw.match(/\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]/) || []).slice(1, 3).map(Math.round).join("x"), bytes: raw.length };
+} catch (e) { if (sh03p) sh03pdf = { err: String(e) }; else sh03p = { err: String(e) }; }
+finally { try { await send("Emulation.setEmulatedMedia", { media: "" }); } catch (e) { /* as it was */ } }
+const sh03b = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const $ = (id) => document.getElementById(id), view = () => document.querySelector(".hz-view"), opened = () => view() && !view().hidden, pp = $("printPage");
+  const was = window.__sh03 || {};
+  try {
+    window.dispatchEvent(new Event("afterprint"));
+    o.cleared = pp.childNodes.length === 0;
+    view().querySelector('[data-hz="close"]').click(); await wait(100);
+    window.dispatchEvent(new Event("beforeprint"));
+    o.nothing = { text: pp.textContent, svg: !!pp.querySelector("svg") };
+    window.dispatchEvent(new Event("afterprint"));
+    $("abc").value = "la la la, just the words of a song\\nand no score at all";
+    $("sheetRead").click();
+    await until(() => opened() && view().querySelector(".hz-stage .sheet-unread"));
+    window.dispatchEvent(new Event("beforeprint"));
+    o.unread = { text: pp.textContent, svg: !!pp.querySelector("svg"), sheet: (view().querySelector(".hz-stage .sheet-unread") || {}).textContent };
+    window.dispatchEvent(new Event("afterprint"));
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    if (opened()) view().querySelector('[data-hz="close"]').click();
+    $("abc").value = was.abc || ""; $("title").value = was.title || "";
+    if (was.theme) document.documentElement.dataset.theme = was.theme; else delete document.documentElement.dataset.theme;
+    $("scoreDrawer").open = false; delete window.__sh03;
+  }
+  return o; })()`);
+check("  the staff read full screen keeps the paper's ink in the night theme: Vocal Melody and Ins Melody, the chords and every word of it dark on white",
+  !sh03.err && /Vocal Melody/.test(sh03.ink.names) && sh03.ink.fills === "rgb(17, 17, 17)", JSON.stringify(sh03.ink || sh03.err));
+check("  the browser's own print with the viewer open: #printPage holds the title and that score's systems alone (every bar), on the paper chosen beside a staff",
+  !sh03.err && sh03.page && sh03.page.h1 === "Sheet 3032" && sh03.page.sys >= 2 && sh03.page.bars === sh01.ref.bars && sh03.page.notes === sh01.ref.notes &&
+  sh03.page.kids.every((k) => k === "style" || k === "h1" || k === "div.sys") && sh03.page.size === "letter portrait", JSON.stringify(sh03.page));
+check("  as printed: only #printPage is shown (no part of the Studio), on white, the score's ink black, the systems as wide as the page",
+  sh03p && !sh03p.err && sh03p.shown.join(",") === "printPage" && sh03p.bg === "rgb(255, 255, 255)" && sh03p.ink === "rgb(0, 0, 0)" && sh03p.sysWidth > 0 && sh03p.sysWidth >= sh03p.width - 2,
+  JSON.stringify(sh03p));
+check("  Chrome's own PDF of the page (Page.printToPDF): the score's page(s) on US Letter upright",
+  sh03pdf && sh03pdf.pages >= 1 && sh03pdf.pages <= 2 && sh03pdf.box === "612x792", JSON.stringify(sh03pdf));
+check("  after the print the page empties; with no score read as notation, it prints words saying where a score is printed; with a score that cannot be read, the words its sheet says",
+  !sh03b.err && sh03b.cleared && !sh03b.nothing.svg && /^The Studio's screen is not printed\. To print a score, use Print in a take's Score or in Setup → Score/.test(sh03b.nothing.text) &&
+  !sh03b.unread.svg && /^This score cannot be read as notation: /.test(sh03b.unread.text) && sh03b.unread.text === sh03b.unread.sheet, JSON.stringify(sh03b));
+if (sh01W.w < 1400) { await send("Emulation.setDeviceMetricsOverride", { width: sh01W.w, height: sh01W.h, deviceScaleFactor: 1, mobile: false }); await sleep(300); }   // the window as the section found it
+
+// HERESY 3077 (Viktor 26.11.2026: the text buttons in the Musician and the other rooms «очень плохо различимы»): the Studio's one secondary button.
+// A sample of text buttons in every room, by day (igr-day) and by night (igr-night): each carries the look (its border the hairline of --dim at 80 %,
+// its ground the ink's 5 % fill, its words in the ink), and painted over the ground it stands on (its ancestors' backgrounds, laid on a canvas as the
+// page lays them) the hairline stands out 3:1 or more (the review's fix: half of --dim had left 2.1:1 by day) and the words 4.5:1 or more; an icon
+// button, a tab and the bar's language keep the frame they had. Then (the review's fixes) a toggle alone is a secondary button and a segment keeps its
+// group's look; the hover's line is never fainter than the rest and a danger button's red words stand on no ground; the Narrator's versions are a
+// segment with the one in hand pressed
+section("The Studio's secondary button (3077): text buttons in the Musician (form and take), the Librarian, the Refiner, the Artist, the Engine and a dialog carry the hairline, the faint fill and the ink by day and by night, 3:1 and 4.5:1 against their ground; icon buttons, a tab, a segment and the bar keep their frame; a toggle alone, the hover, a danger button's hover and the Narrator's versions");
+const sb77 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = { rows: [], keep: [], missing: [] };
+  const was = { theme: document.documentElement.dataset.theme, tab: document.body.dataset.tab || "create" };
+  const cv = document.createElement("canvas"); cv.width = cv.height = 1; const cx = cv.getContext("2d", { willReadFrequently: true });
+  const paint = (layers) => { cx.globalCompositeOperation = "copy"; cx.fillStyle = "#fff"; cx.fillRect(0, 0, 1, 1); cx.globalCompositeOperation = "source-over";
+    for (const c of layers) { cx.fillStyle = "#000"; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); } const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; };
+  const alpha = (c) => { cx.globalCompositeOperation = "copy"; cx.fillStyle = "rgba(0,0,0,0)"; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return cx.getImageData(0, 0, 1, 1).data[3] / 255; };
+  const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return +((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)).toFixed(2); };
+  // the backgrounds an element stands on, from the first whole one up to its parent
+  const under = (e) => { const l = []; for (let p = e.parentElement; p; p = p.parentElement) { const c = getComputedStyle(p).backgroundColor; if (alpha(c) > 0) l.unshift(c); if (alpha(c) >= 0.999) break; } return l; };
+  const token = (v) => { const i = document.createElement("i"); i.style.cssText = "position:absolute;border:1px solid " + v + ";background:" + v + ";color:" + v; document.body.append(i); const c = getComputedStyle(i).backgroundColor; i.remove(); return c; };
+  const ROOMS = [
+    { room: "Musician (form)", tab: "create", ids: ["sheetRead", "abcRemove", "bedWrite", "resetSampling"], open: ["scoreDrawer", "advDrawer"] },
+    { room: "Musician (take)", tab: "create", ids: ["retakeTake", "dlTakeFlac", "scoreFromSoundBtn"], open: ["scorePanel"] },
+    { room: "Librarian", tab: "collection", ids: ["collTSelAll", "collRestore"] },
+    { room: "Refiner", tab: "post", ids: ["mdExport", "ktRun"], open: ["midiPanel", "glossPanel"] },
+    { room: "Artist", tab: "artist", ids: ["arCanvasOpen", "arLoraAdd"] },
+    { room: "Engine", tab: "create", engine: true, ids: ["wtCheck", "updCheck", "dbgDownload", "orKeyForget"] },
+    { room: "a dialog", tab: "create", dialog: true },
+  ];
+  const look = (e, theme, room) => {
+    const s = getComputedStyle(e), l = under(e), g = paint(l), f = paint([...l, s.backgroundColor]), b = paint([...l, s.backgroundColor, s.borderTopColor]), t = paint([...l, s.backgroundColor, s.color]);
+    return { theme, room, id: e.id || e.className, w: s.borderTopWidth, style: s.borderTopStyle,
+      line: s.borderTopColor === token("var(--btn2-line)"), fill: s.backgroundColor === token("var(--btn2-fill)"), ink: s.color === token("var(--ink)"),
+      edge: ratio(b, g), words: ratio(t, f) };
+  };
+  try {
+    for (const theme of ["igr-day", "igr-night"]) {
+      window.YueThemes.set(theme); await wait(250);
+      for (const R of ROOMS) {
+        document.querySelector('.topbar [data-tab="' + R.tab + '"]').click(); await wait(300);
+        const opened = (R.open || []).map($).filter((d) => d && !d.open); opened.forEach((d) => { d.open = true; });
+        if (R.engine) { $("engineToggle").click(); await wait(400); }
+        if (R.dialog) { window.HeresyDialog.confirm("Keep this take?\\n\\nIts words, a line of them.", { ok: "Keep", cancel: "Cancel", alt: "Keep a copy" }); await wait(350); }
+        await wait(300);   // a drawer shut while the theme changed paints its buttons anew when it opens: their .13 s fade to the theme's colours runs first
+        const els = R.dialog ? [...document.querySelectorAll(".hd-back .hd-alt")].slice(-1) : R.ids.map((id) => $(id) || (o.missing.push(theme + " " + id), null)).filter(Boolean);
+        for (const e of els) o.rows.push(look(e, theme, R.room));
+        if (R.dialog) { document.querySelectorAll(".hd-back .hd-no").forEach((n) => n.click()); await wait(250); }
+        if (R.engine) { $("engineToggle").click(); await wait(300); }
+        opened.forEach((d) => { d.open = false; });
+      }
+      // the frame they had: an icon of the form, a tab of the Videographer, the bar's language
+      const icon = document.querySelector("#view-compose .btn.ghost.icon-btn:not(.danger)"), tab = document.querySelector('.btn.vd-tab[aria-selected="false"]'), lang = $("langButton");
+      for (const [what, e] of [["icon", icon], ["tab", tab], ["bar", lang]]) {
+        if (!e) { o.missing.push(theme + " " + what); continue; }
+        const s = getComputedStyle(e);
+        o.keep.push({ theme, what, line: s.borderTopColor === token(what === "bar" ? "transparent" : "var(--line-a)"), clear: alpha(s.backgroundColor) === 0, muted: s.color === token("var(--muted)") });
+      }
+    }
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    document.querySelectorAll(".hd-back .hd-no").forEach((n) => n.click());
+    if (!$("view-engine").classList.contains("is-hidden")) $("engineToggle").click();
+    if (was.theme) window.YueThemes.set(was.theme);
+    document.querySelector('.topbar [data-tab="' + was.tab + '"]').click();
+    await wait(300);   // a room switched right before the return: let it settle (Promise was collected)
+  }
+  return o; })()`);
+{
+  const bad = (sb77.rows || []).filter((r) => r.w !== "1px" || r.style !== "solid" || !r.line || !r.fill || !r.ink || r.edge < 3 || r.words < 4.5);
+  const kept = (sb77.keep || []).filter((k) => !k.line || !k.clear || !k.muted);
+  const rooms = new Set((sb77.rows || []).map((r) => r.theme + " " + r.room));
+  check("  each sample is 1 px of --btn2-line on --btn2-fill in the ink, its hairline 3:1 or more and its words 4.5:1 or more over its ground; 7 rooms by day and by night; the icon, the tab and the bar as they were",
+    !sb77.err && !sb77.missing.length && rooms.size === 14 && sb77.rows.length >= 30 && !bad.length && sb77.keep.length === 6 && !kept.length,
+    JSON.stringify({ err: sb77.err, missing: sb77.missing, rooms: rooms.size, n: (sb77.rows || []).length, bad: bad.slice(0, 4), kept,
+      low: (sb77.rows || []).reduce((m, r) => ({ edge: Math.min(m.edge, r.edge), words: Math.min(m.words, r.words) }), { edge: 99, words: 99 }) }));
+}
+// HERESY 3077, the review's fixes: a toggle alone (Listen beside Transcribe, the Videographer's Human skin) is a secondary button, a segment (a toggle
+// among its fellows in a role=group: the Videographer's Show) keeps its group's look; under a forced :hover Read as notation's line is never fainter
+// than at rest, Remove score's red words stand on no ground at 4.5:1 and more; the Narrator's versions (its fix row, the run stood in by the lab's
+// answer) are a role=group whose one in hand is pressed and drawn in the accent
+await send("DOM.enable"); await send("CSS.enable");
+const sr77force = async (sel, classes) => {
+  const doc = await send("DOM.getDocument", { depth: 0 });
+  const q = await send("DOM.querySelector", { nodeId: doc.result.root.nodeId, selector: sel });
+  if (q.result && q.result.nodeId) await send("CSS.forcePseudoState", { nodeId: q.result.nodeId, forcedPseudoClasses: classes });
+  return !!(q.result && q.result.nodeId);
+};
+await ev(`(() => {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 1; const cx = cv.getContext("2d", { willReadFrequently: true });
+  const paint = (layers) => { cx.globalCompositeOperation = "copy"; cx.fillStyle = "#fff"; cx.fillRect(0, 0, 1, 1); cx.globalCompositeOperation = "source-over";
+    for (const c of layers) { cx.fillStyle = "#000"; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); } const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; };
+  const alpha = (c) => { cx.globalCompositeOperation = "copy"; cx.fillStyle = "rgba(0,0,0,0)"; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return cx.getImageData(0, 0, 1, 1).data[3] / 255; };
+  const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return +((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)).toFixed(2); };
+  const under = (e) => { const l = []; for (let p = e.parentElement; p; p = p.parentElement) { const c = getComputedStyle(p).backgroundColor; if (alpha(c) > 0) l.unshift(c); if (alpha(c) >= 0.999) break; } return l; };
+  const token = (v) => { const i = document.createElement("i"); i.style.cssText = "position:absolute;border:1px solid " + v + ";background:" + v + ";color:" + v; document.body.append(i); const c = getComputedStyle(i).backgroundColor; i.remove(); return c; };
+  const look = (e) => { const s = getComputedStyle(e), l = under(e), g = paint(l), f = paint([...l, s.backgroundColor]);
+    return { bc: s.borderTopColor, bg: s.backgroundColor, c: s.color, clear: alpha(s.backgroundColor) === 0,
+      line: s.borderTopColor === token("var(--btn2-line)"), fill: s.backgroundColor === token("var(--btn2-fill)"), ink: s.color === token("var(--ink)"), bad: s.color === token("var(--bad)"),
+      edge: ratio(paint([...l, s.backgroundColor, s.borderTopColor]), g), words: ratio(paint([...l, s.backgroundColor, s.color]), f) }; };
+  window.__sr77 = { look, token, alpha, was: { theme: document.documentElement.dataset.theme, tab: document.body.dataset.tab || "create" } };
+  return 1; })()`);
+const sr77 = { toggles: [], hover: [], vers: [] };
+for (const theme of ["igr-day", "igr-night"]) {
+  await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.YueThemes.set(${JSON.stringify(theme)}); document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+    for (const id of ["coverDrawer", "scoreDrawer"]) { const d = document.getElementById(id); if (d && !d.open) { d.open = true; d.dataset.sr77 = "1"; } }
+    const l = document.getElementById("coverListen"); l.dataset.sr77 = l.disabled ? "1" : "0"; l.disabled = false;   // as a chosen recording leaves it
+    await wait(400);   // the drawers' buttons through .btn's .13 s fade
+    return 1; })()`);
+  sr77.toggles.push(await ev(`(() => { const S = window.__sr77, $ = (id) => document.getElementById(id);
+    const listen = S.look($("coverListen")), tr = S.look($("coverFromAudio")), skin = S.look($("vdHeroSkin")), seg = document.querySelector('#vdSideTabs > .btn[aria-pressed="false"]');
+    const sg = seg && getComputedStyle(seg);
+    return { theme: ${JSON.stringify(theme)}, listen, skin, same: listen.bc === tr.bc && listen.bg === tr.bg && listen.c === tr.c,
+      seg: sg ? { line: sg.borderTopColor === S.token("var(--line-a)"), clear: S.alpha(sg.backgroundColor) === 0, muted: sg.color === S.token("var(--muted)") } : null }; })()`));
+  for (const id of ["sheetRead", "abcRemove"]) {
+    const rest = await ev(`window.__sr77.look(document.getElementById(${JSON.stringify(id)}))`);
+    const forced = await sr77force("#" + id, ["hover"]); await sleep(300);   // .btn's .13 s fade to its hover
+    const hov = await ev(`window.__sr77.look(document.getElementById(${JSON.stringify(id)}))`);
+    await sr77force("#" + id, []); await sleep(200);
+    sr77.hover.push({ theme, id, forced, rest: { edge: rest.edge, words: rest.words }, hov: { edge: hov.edge, words: hov.words, clear: hov.clear, bad: hov.bad, bc: hov.bc } });
+  }
+  sr77.vers.push(await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, S = window.__sr77, o = { theme: ${JSON.stringify(theme)} };
+    window.fetch = (u, opt) => String(u && u.url || u).startsWith("/lab/reader/run?") ? Promise.resolve(new Response(JSON.stringify({ id: "x-3077", status: "done",
+      pieces: [{ i: 0, text: "Слово в руке", versions: [{ v: 0 }, { v: 1 }, { v: 2 }], v: 1 }] }), { status: 200, headers: { "Content-Type": "application/json" } })) : real(u, opt);
+    try {
+      document.querySelector('.topbar [data-tab="read"]').click(); await wait(400);
+      await window.HeresyReader.fixOpen("x-3077"); await wait(250);
+      const row = document.querySelector('#rdFix .rd-piece[data-piece="0"] span'); if (row) row.click(); await wait(400);
+      const g = document.querySelector("#rdFix .rd-vers"), bs = g ? [...g.querySelectorAll(".btn")] : [];
+      o.role = g ? g.getAttribute("role") : null; o.label = g ? g.getAttribute("aria-label") : null; o.n = bs.length;
+      o.pressed = bs.map((b) => b.getAttribute("aria-pressed")).join();
+      o.amber = bs.map((b) => { const s = getComputedStyle(b); return s.borderTopColor === S.token("var(--amber)") && s.color === S.token("var(--amber)"); }).join();
+    } catch (e) { o.err = String(e && e.message || e); }
+    finally { const x = document.querySelector('#rdFix [data-fx="close"]'); if (x) x.click(); window.fetch = real; document.querySelector('.topbar [data-tab="create"]').click(); await wait(300); }
+    return o; })()`));
+}
+await ev(`(async () => { const S = window.__sr77, l = document.getElementById("coverListen");
+  if (l.dataset.sr77 === "1") l.disabled = true; delete l.dataset.sr77;
+  document.querySelectorAll('details[data-sr77="1"]').forEach((d) => { d.open = false; delete d.dataset.sr77; });
+  if (S.was.theme) window.YueThemes.set(S.was.theme);
+  document.querySelector('.topbar [data-tab="' + S.was.tab + '"]').click(); await new Promise((r) => setTimeout(r, 300));   // settled before the return (Promise was collected)
+  delete window.__sr77; return 1; })()`);
+{
+  const sec = (x) => x && x.line && x.fill && x.ink && x.edge >= 3 && x.words >= 4.5;
+  check("  a toggle alone is a secondary button (Listen beside Transcribe, as Transcribe; the Videographer's Human skin), 3:1 and 4.5:1; a segment of a role=group (the Videographer's Show) keeps its group's look; by day and by night",
+    sr77.toggles.length === 2 && sr77.toggles.every((t) => sec(t.listen) && t.same && sec(t.skin) && t.seg && t.seg.line && t.seg.clear && t.seg.muted),
+    JSON.stringify(sr77.toggles.map((t) => ({ th: t.theme, listen: [t.listen.line, t.listen.fill, t.listen.ink, t.listen.edge, t.listen.words], same: t.same, skin: [t.skin.line, t.skin.fill, t.skin.ink, t.skin.edge, t.skin.words], seg: t.seg }))));
+  check("  under :hover Read as notation's line is never fainter than at rest, its words 4.5:1; Remove score's red words on no ground at 4.5:1 and more, its line never fainter than at rest; by day and by night",
+    sr77.hover.length === 4 && sr77.hover.every((h) => h.forced && h.hov.edge >= h.rest.edge && h.hov.words >= 4.5 && (h.id !== "abcRemove" || (h.hov.clear && h.hov.bad))), JSON.stringify(sr77.hover));
+  check("  the Narrator's versions: a role=group named, three buttons, the one in hand (v1) pressed and drawn in the accent, the other two not; by day and by night",
+    sr77.vers.length === 2 && sr77.vers.every((v) => !v.err && v.role === "group" && !!v.label && v.n === 3 && v.pressed === "false,true,false" && v.amber === "false,true,false"), JSON.stringify(sr77.vers));
+}
+
 // HERESY 2241: a room kept home until it is turnkey brings its checks beside it (tools/claude-suite-*.mjs, which make-release leaves home), each
 // a default export given the suite's own hands; a release carries none, so nothing runs here
 {
   const { readdirSync } = await import("node:fs");
   for (const f of readdirSync(resolve(ROOT, "tools")).filter((n) => /^claude-suite-[a-z0-9-]+\.mjs$/.test(n)).sort())
     await (await import(resolve(ROOT, "tools", f))).default({ send, ev, waitFor, click, check, skip, section, sleep, BASE, mockGet });
+}
+
+// HERESY 3105 (Viktor 28.11.2026: «В окнах, когда что-то подгружается, что в Тренере, что в Музыканте, где у тебя маленькая волна и сообщение…
+// Сделай красиво отцентрованно, крупно и такой же красивой волной, как у нас на странице загрузки Студии»): HeresyWait.panel, the veil's trace large in
+// the middle of its box and the words under it, in three boxes as the rooms hold it (a window's column of flex under its head, the looks' grid, a list
+// of no height of its own), in the day and the night theme, still under reduced motion. Its boxes taken out after
+section("A window's wait (3105): the veil's trace, large, centred both ways in its box, its words under it; the day and the night; still under reduced motion");
+{
+  const wl = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, root = document.documentElement, theme0 = root.dataset.theme;
+    const host = document.createElement("div"); host.id = "zzWait3105";
+    host.style.cssText = "position:fixed;left:20px;top:20px;z-index:99999;display:flex;gap:12px;align-items:flex-start;background:var(--ground)";
+    host.innerHTML = '<div class="zz-win" style="display:flex;flex-direction:column;width:900px;height:520px;border:1px solid var(--line-a)"><div style="height:44px;flex:none">head</div>' + window.HeresyWait.panel("Asking Pianoteq…") + "</div>" +
+      '<div class="vdl-grid" style="width:600px;height:400px;flex:none">' + window.HeresyWait.panel("Reading the looks…") + "</div>" +
+      '<ul style="width:260px;margin:0;padding:0">' + window.HeresyWait.panel("Reading the runs of a narrow column, long words that wrap in the box") + "</ul>";
+    document.body.appendChild(host);
+    const box = (i) => host.children[i], pan = (i) => box(i).querySelector(".wait-panel");
+    try {
+      await wait(400);
+      o.boxes = [0, 1, 2].map((i) => {
+        const b = box(i).getBoundingClientRect(), p = pan(i).getBoundingClientRect(), cv = pan(i).querySelector("canvas.wait-scope").getBoundingClientRect(), s = pan(i).querySelector(".wait-say").getBoundingClientRect();
+        const content = { top: cv.top, bottom: s.bottom }, head = i === 0 ? 44 : 0;
+        return { role: pan(i).getAttribute("role"), cw: Math.round(cv.width), ch: Math.round(cv.height), pw: Math.round(p.width), ph: Math.round(p.height),
+          dx: Math.round((cv.left + cv.width / 2) - (b.left + b.width / 2)), dxs: Math.round((s.left + s.width / 2) - (b.left + b.width / 2)),
+          dy: Math.round((content.top + content.bottom) / 2 - (b.top + head + (b.height - head) / 2)), under: s.top >= cv.bottom, lines: Math.round(s.height / parseFloat(getComputedStyle(pan(i).querySelector(".wait-say")).lineHeight)),
+          inside: s.right <= b.right + 0.5 && s.left >= b.left - 0.5, font: getComputedStyle(pan(i).querySelector(".wait-say")).fontSize };
+      });
+      const cv = pan(0).querySelector("canvas"), g = cv.getContext("2d");
+      const shot = () => { const d = g.getImageData(0, 0, cv.width, cv.height).data; let a = 0, h = 0; for (let k = 3; k < d.length; k += 4) { a += d[k]; h = (h * 31 + d[k] + d[k - 3]) >>> 0; } return { a, h }; };
+      const f1 = shot(); await wait(300); const f2 = shot();
+      o.drawn = f1.a > 0; o.moves = f1.h !== f2.h; o.shown = window.HeresyWait.shown;
+      for (const th of ["igr-day", "igr-night"]) {
+        root.dataset.theme = th; cv._col = null; await wait(150);
+        const cs = getComputedStyle(cv);
+        o[th] = { lit: (cv._col || {}).lit === (cs.getPropertyValue("--amber") || "").trim(), amber: cs.getPropertyValue("--amber").trim(), say: getComputedStyle(pan(0).querySelector(".wait-say")).color };
+      }
+    } finally { if (theme0) root.dataset.theme = theme0; else delete root.dataset.theme; }
+    return o; })()`);
+  const B = wl.boxes || [];
+  check("HeresyWait.panel is a status with the veil's trace 34 px high, 420 px wide in a window and the looks' grid, 86 % of a narrow column, its words 15 px under it",
+    B.length === 3 && B.every((b) => b.role === "status" && b.ch === 34 && b.under && b.font === "15px") && B[0].cw === 420 && B[1].cw === 420 && Math.abs(B[2].cw - (B[2].pw - 40) * 0.86) <= 1, JSON.stringify(B));
+  check("  centred both ways: under a window's head, in the looks' grid that lays from the top, in a list of no height (220 px at least); a long line wraps inside its box",
+    B.length === 3 && B.every((b) => Math.abs(b.dx) <= 1 && Math.abs(b.dxs) <= 1 && Math.abs(b.dy) <= 2 && b.inside) && B[0].ph >= 470 && B[1].ph >= 370 && B[2].ph >= 220 && B[2].lines >= 2, JSON.stringify(B));
+  check("  drawn and moving (the beam sweeps), in the theme's accent by day and by night", wl.drawn && wl.moves && wl.shown >= 3 && wl["igr-day"].lit && wl["igr-night"].lit && wl["igr-day"].amber !== wl["igr-night"].amber,
+    JSON.stringify({ drawn: wl.drawn, moves: wl.moves, shown: wl.shown, day: wl["igr-day"], night: wl["igr-night"] }));
+  let still = null;
+  try {
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    still = await ev(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), host = document.getElementById("zzWait3105");
+      host.insertAdjacentHTML("beforeend", window.HeresyWait.panel("Still"));
+      const cv = host.lastElementChild.querySelector("canvas"); await wait(300);
+      const g = cv.getContext("2d"), shot = () => { const d = g.getImageData(0, 0, cv.width, cv.height).data; let a = 0, h = 0; for (let k = 3; k < d.length; k += 4) { a += d[k]; h = (h * 31 + d[k] + d[k - 3]) >>> 0; } return { a, h }; };
+      const f1 = shot(); await wait(400); const f2 = shot();
+      return { drawn: f1.a > 0, same: f1.h === f2.h }; })()`);
+  } finally {
+    try { await send("Emulation.setEmulatedMedia", { features: [] }); } catch (e) { /* as it was */ }
+    await ev(`(() => { const h = document.getElementById("zzWait3105"); if (h) h.remove(); return true; })()`);
+  }
+  check("  under reduced motion the trace stands lit and still", !!still && still.drawn && still.same, JSON.stringify(still));
+}
+
+// HERESY 3107 (Viktor 28.11.2026: «добавь в список дублей мусорки информационно статусы кнопок лайков/дизлайков и заметок, чтобы можно было быстренько
+// глянуть, что и как, прежде чем что удалять»): the lab's GET /trash given in the page with four takes' marks (an older lab's row without them too); the
+// Library's Trash shows only the marks each has, a note on one line whole in its tip, nothing to press; at 1920 and in the night and day themes
+section("The trash list shows each take's marks (3107): 👍 👎 🔥 💎 ⭐, the reaction, the note on one line whole in its tip; read only");
+{
+  const tm = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), real = window.fetch, root = document.documentElement, theme0 = root.dataset.theme, o = {};
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+    const note = "Хороший дубль, но второй куплет плывёт; оставить на сравнение с ремастером " + "и ещё ".repeat(40);
+    const it = (name, x) => Object.assign({ name, day: "2026-11-23", title: "zz Trash " + name, seconds: 190, trashed: 1764000000, bytes: 4.2e7, favorite: false }, x);
+    const items = [it("t1", { rating: 1, fire: true, gem: true, favorite: true, react: "love", note: "", }), it("t2", { rating: -1, fire: false, gem: false, react: "", note }),
+      it("t3", { rating: 0, fire: false, gem: false, react: "", note: "" }), { name: "t4", day: "2026-11-23", title: "zz Trash t4", seconds: 60, trashed: 1764000000, bytes: 1e6 }];
+    window.fetch = (u, opt) => { const s = String(u && u.url || u); if (s.startsWith("/lab/trash") && !(opt && opt.method === "POST"))
+      return Promise.resolve(new Response(JSON.stringify({ items }), { status: 200, headers: { "Content-Type": "application/json" } })); return real(u, opt); };
+    try {
+      document.querySelector('.topbar [data-tab="collection"]').click(); await wait(300);
+      document.querySelector('#collSide [data-place="__trash"]').click();
+      await until(() => document.querySelectorAll("#collGrid .coll-card").length === 4, 3000); await wait(150);
+      const cards = [...document.querySelectorAll("#collGrid .coll-card")], row = (i) => cards[i].querySelector(".coll-tmarks");
+      o.marks = cards.map((c) => [...c.querySelectorAll(".coll-tmark")].map((m) => m.className.replace(/.*coll-tmark-/, "")).join(","));
+      o.react = (cards[0].querySelector(".coll-tmark-react") || {}).textContent || "";
+      o.reactTip = (cards[0].querySelector(".coll-tmark-react") || { dataset: {} }).dataset.tip || "";
+      const nt = cards[1].querySelector(".coll-tnote"), ns = nt && nt.querySelector("span");
+      o.noteTipWhole = !!nt && nt.dataset.tip === note.trim(); o.noteOneLine = !!ns && ns.getBoundingClientRect().height < 22 && ns.scrollWidth > ns.clientWidth;
+      o.noteInside = !!nt && nt.getBoundingClientRect().right <= cards[1].getBoundingClientRect().right + 0.5;
+      o.none = [2, 3].map((i) => !row(i));
+      o.buttons = cards.reduce((n, c) => n + c.querySelectorAll(".coll-tmarks button, .coll-tmarks input, .coll-tmarks [tabindex]").length, 0);
+      o.oldRow = cards[3].querySelector(".coll-meta").textContent;
+      const colour = (i, k) => getComputedStyle(cards[i].querySelector(".coll-tmark-" + k)).color;
+      for (const th of ["igr-night", "igr-day"]) { root.dataset.theme = th; await wait(120); o[th] = { fire: colour(0, "fire"), gem: colour(0, "gem"), like: colour(0, "like"), dislike: colour(1, "dislike"), h: Math.round(cards[0].getBoundingClientRect().height) }; }
+      o.inBar = cards.every((c) => { const b = c.querySelector(".coll-body").getBoundingClientRect(), m = c.querySelector(".coll-tmarks"); return !m || m.getBoundingClientRect().right <= b.right + 0.5; });
+    } finally {
+      window.fetch = real; if (theme0) root.dataset.theme = theme0; else delete root.dataset.theme;
+      document.querySelector('#collSide [data-place=""]').click(); await wait(200);
+      document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+    }
+    return o; })()`);
+  check("each take shows only the marks it has: 👍 🔥 💎 ⭐ and its reaction's face; 👎 and a note; none on a take without marks or from an older lab",
+    tm.marks && tm.marks[0] === "like,fire,gem,star,react" && tm.marks[1] === "dislike" && tm.react === "❤️‍🔥" && tm.reactTip === "Burning love" && tm.none.every(Boolean) && /0:60|1:00/.test(tm.oldRow) === true, JSON.stringify(tm));
+  check("  the note on one line, cut by its box inside the card, whole in its tip; nothing in the marks to press (read only)",
+    tm.noteTipWhole && tm.noteOneLine && tm.noteInside && tm.buttons === 0 && tm.inBar, JSON.stringify({ whole: tm.noteTipWhole, one: tm.noteOneLine, inside: tm.noteInside, buttons: tm.buttons, inBar: tm.inBar }));
+  check("  the Library's colours by night and by day: 🔥 orange, 💎 teal, 👍 and 👎 the theme's good and bad; the row's height the same",
+    !!tm["igr-night"] && tm["igr-night"].fire === "rgb(232, 116, 42)" && tm["igr-night"].gem === "rgb(63, 182, 200)" && tm["igr-day"].fire === "rgb(232, 116, 42)" &&
+    tm["igr-night"].like !== tm["igr-night"].dislike && tm["igr-night"].h === tm["igr-day"].h, JSON.stringify({ night: tm["igr-night"], day: tm["igr-day"] }));
+}
+
+// HERESY 3131 (Viktor 01.12.2026: the backbone's list by sections, each under a row naming it in full; the grown 4.6B first and in a light semi-bold)
+section("The backbone's list by sections (3131; 3147): YuE2-RS-FTW (the grown models), Tsunami Wave, First Wave, Misc, the original YuE2-3B at the end, each under a row naming it; the grown ones semi-bold; ☰ and Compute alike, the Studio's own overlay");
+const ms31 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, T = window.RuachI18n.t;
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const all = ["Q5_K_M", "IRA-Q8_0", "RS-FW-2.4x0.75-Q8_0", "BF16", "RS-TW-2.0x0.9-BF16", "RS-FTW-4.6B-Q8_0", "4.6B-BF16", "Q8_0", "RS-TW-2.0x0.75-BF16", "Mine-Q8_0", "RS-FTW-4.6B-BF16",
+    "IRAEv3-Q6_K", "RS-FW-0.7x0.75-BF16", "RS-FTW-4.6B-Q6_K", "RS-TW-2.0x0.75-Q6_K", "IRAE-IR-BF16", "Q6_K", "RS-FW-2.4x0.75-BF16"];
+  o.order = window.ruachModelOrder(all).join();
+  const open = async (id) => {
+    const sel = document.getElementById(id), keep = sel.innerHTML, was = sel.value, dis = sel.disabled;
+    sel.innerHTML = window.ruachModelOrder(all).map((m) => '<option value="' + m + '">' + window.ruachModelLabel(m) + "</option>").join(""); sel.value = "RS-TW-2.0x0.75-BF16"; sel.disabled = false;
+    sel.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+    const back = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving)"));
+    const r = { native: !back };
+    if (back) {
+      const box = back.querySelector(".hd-box"), list = back.querySelector(".hd-list");
+      r.models = box.classList.contains("is-models");
+      r.rows = [...list.children].map((e) => e.classList.contains("hd-head") ? "#" + e.textContent : e.querySelector(".hd-item-label").textContent.replace(/ · .*$/, "") + (e.classList.contains("is-grown") ? "*" : ""));
+      const g = list.querySelector(".hd-item.is-grown .hd-item-label"), p = [...list.querySelectorAll(".hd-item:not(.is-grown) .hd-item-label")][0], heads = [...list.querySelectorAll(".hd-head")];
+      r.weight = [g ? getComputedStyle(g).fontWeight : "", p ? getComputedStyle(p).fontWeight : ""].join("/");
+      r.lines = heads.map((h) => getComputedStyle(h).borderTopStyle).join();
+      r.current = (list.querySelector(".hd-item.is-current .hd-item-label") || {}).textContent || "";
+      const f = back.querySelector(".hd-filter");
+      if (f) { f.value = "ftw"; f.dispatchEvent(new Event("input", { bubbles: true })); await wait(80);
+        r.found = [...list.querySelectorAll(".hd-item")].filter((x) => !x.hidden).length; r.headsShown = heads.filter((h) => !h.hidden).length; }
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      await until(() => !document.querySelector(".hd-back.is-on:not(.is-leaving)"));
+    }
+    sel.innerHTML = keep; sel.value = was; sel.disabled = dis;
+    return r;
+  };
+  try {
+    o.bar = await open("modelPick");
+    o.compute = await open("setModel");
+    await window.RuachI18n.set("ru"); await wait(300);
+    o.ru = ["YuE2-RS-FTW · grown models", "Tsunami Wave", "First Wave", "Misc · other merges and fine-tunes", "The original YuE2-3B"].map(T).join(" | ");
+    await window.RuachI18n.set("ja"); await wait(300);
+    o.ja = T("The original YuE2-3B");
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally { if (window.RuachI18n.lang() !== "en") { await window.RuachI18n.set("en"); await wait(300); } }
+  return o; })()`);
+const MS31 = ["#YuE2-RS-FTW · grown models", "YuE2 RS-FTW-4.6B BF16*", "YuE2 RS-FTW-4.6B Q8_0*", "YuE2 RS-FTW-4.6B Q6_K*", "YuE2 4.6B BF16*", "#Tsunami Wave", "YuE2 RS-TW-2.0x0.75 BF16",
+  "YuE2 RS-TW-2.0x0.75 Q6_K", "YuE2 RS-TW-2.0x0.9 BF16", "#First Wave", "YuE2 RS-FW-0.7x0.75 BF16", "YuE2 RS-FW-2.4x0.75 BF16", "YuE2 RS-FW-2.4x0.75 Q8_0", "#Misc · other merges and fine-tunes",
+  "YuE2 IRA Q8_0", "YuE2 IRAEv3 Q6_K", "YuE2 IRAE-IR BF16", "YuE2 Mine Q8_0", "#The original YuE2-3B", "YuE2 BF16", "YuE2 Q8_0", "YuE2 Q6_K", "YuE2 Q5_K_M"].join("|");
+check("the order: the grown models (RS-FTW-4.6B in its formats, a YuE2-4.6B of one's own), the Tsunami Wave, the First Wave, Misc (the IRA line, then any other), m-a-p's own YuE2-3B at the end",
+  !ms31.err && ms31.order === "RS-FTW-4.6B-BF16,RS-FTW-4.6B-Q8_0,RS-FTW-4.6B-Q6_K,4.6B-BF16,RS-TW-2.0x0.75-BF16,RS-TW-2.0x0.75-Q6_K,RS-TW-2.0x0.9-BF16,RS-FW-0.7x0.75-BF16,RS-FW-2.4x0.75-BF16,RS-FW-2.4x0.75-Q8_0,IRA-Q8_0,IRAEv3-Q6_K,IRAE-IR-BF16,Mine-Q8_0,BF16,Q8_0,Q6_K,Q5_K_M", JSON.stringify(ms31));
+check("  ☰ → Model opens the Studio's own list (no native popup): a row naming each section before its models, a hairline over each but the first; the grown ones semi-bold (600 against 400); the model in use ticked",
+  !!ms31.bar && !ms31.bar.native && ms31.bar.models && (ms31.bar.rows || []).join("|") === MS31 && ms31.bar.weight === "600/400" && ms31.bar.lines === "none,solid,solid,solid,solid" &&
+  ms31.bar.current === "YuE2 RS-TW-2.0x0.75 BF16 · 7.2 GB", JSON.stringify(ms31.bar));
+check("  the filter finds names alone, the sections' rows step aside (ftw: the three RS-FTW-4.6B)", !!ms31.bar && ms31.bar.found === 3 && ms31.bar.headsShown === 0, JSON.stringify(ms31.bar));
+check("  Engine → Compute's Model: the same sections and the same list", !!ms31.compute && !ms31.compute.native && (ms31.compute.rows || []).join("|") === MS31 && ms31.compute.weight === "600/400", JSON.stringify(ms31.compute));
+check("  the sections' names in Russian and Japanese", ms31.ru === "YuE2-RS-FTW · выращенные модели | Tsunami Wave | Первая волна | Прочее · другие слияния и файнтюны | Исходная YuE2-3B" && ms31.ja === "オリジナルの YuE2-3B", JSON.stringify({ ru: ms31.ru, ja: ms31.ja }));
+
+// HERESY 3132 (Viktor 01.12.2026, his screenshot of the compare window: a row's trash asked «В мусорку семплов: 4?», the Librarian's checked behind it)
+section("A row of the compare window acts on its own take alone (3132): its menu holds no «checked» head, its trash names the take and moves it alone; a checked card's menu in the Librarian still speaks for all checked");
+const cr32 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, $ = (id) => document.getElementById(id), HC = window.HeresyCollection, real = window.fetch, sent = [];
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const card = (n) => document.querySelector('#collGrid .coll-card[data-name="' + CSS.escape(n) + '"]');
+  const menu = () => { const ms = document.querySelectorAll(".hm-menu"); const m = ms[0]; return m ? { head: [...m.querySelectorAll(".hm-head")].map((h) => h.textContent).join("|"),
+    trash: ([...m.querySelectorAll(".hm-item .hm-label")].map((l) => l.textContent).find((t) => /trash/.test(t)) || "") } : null; };
+  const trashBtn = () => [...document.querySelectorAll(".hm-menu .hm-item")].find((b) => /trash/.test(b.querySelector(".hm-label").textContent));
+  // the Librarian's rows made of three takes of the Musician's list (the mock's lab keeps no catalog of its own), three made when it has fewer
+  const json0 = (x) => Promise.resolve(new Response(JSON.stringify(x), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const fetch0 = window.fetch;
+  let LIB = [...document.querySelectorAll("#libList .take[data-name]:not(.is-running-row)")].map((x) => x.dataset.name).filter((n, i, a) => n && a.indexOf(n) === i);
+  for (let k = LIB.length; k < 3; k++) {
+    const j = await (await fetch0("/synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Takes 313x " + k, style: "test", lyrics: "[Verse]\\nla", duration: 30, output_format: "wav16" }) })).json();
+    for (let i = 0; i < 400; i++) { const st = await (await fetch0("/job?id=" + j.id)).json(); if (st.status === "done") { if ((st.takes || [])[0]) LIB.push(st.takes[0]); break; } await wait(50); }
+  }
+  LIB = LIB.slice(0, 3);
+  const row0 = (n) => ({ name: n, title: "take " + n.slice(-6), created: Math.floor(Date.now() / 1000) - 600, seconds: 60, favorite: false, kind: "generated", cot: "off",
+    derived: [], hidden: false, workspaces: [], rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false });
+  const catalog0 = (u) => String(u).startsWith("/lab/catalog") ? json0({ takes: LIB.map(row0), workspaces: [], trash_days: 0, locks: {}, pins: {}, frozen: [] }) : null;
+  window.fetch = (u, opt) => { const s = String(u); if (s.startsWith("/lab/trash") && opt && opt.method === "POST") { sent.push(JSON.parse(opt.body)); return json0({ moved: [] }); } return catalog0(u) || real(u, opt); };
+  try {
+    document.querySelector('.topbar [data-tab="collection"]').click(); HC.reload();
+    await until(() => !$("view-collection").classList.contains("is-hidden"), 3000); await wait(400);
+    const allWs = document.querySelector('#collSide [data-place=""]'); if (allWs) allWs.click(); await wait(300);
+    await until(() => document.querySelectorAll("#collGrid .coll-card[data-name] input[data-sel]").length >= 3, 6000);
+    $("collSelNone").click(); await wait(100);
+    const names = [...document.querySelectorAll("#collGrid .coll-card[data-name]")].map((c) => c.dataset.name).filter((n, i, x) => x.indexOf(n) === i).slice(0, 3);
+    if (names.length < 3) return { err: "fewer than three takes", names };
+    for (const n of names) { const c = card(n) && card(n).querySelector("input[data-sel]"); if (c) c.click(); await wait(100); }
+    o.checked = HC.selected().length;
+    window.HeresyCompare.takes(names.slice(0, 2));
+    const box = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000);
+    if (!box) return Object.assign(o, { err: "no compare window" });
+    await wait(600);
+    const li = box.querySelector('[data-cmp-li="0"]'), r = li.getBoundingClientRect();
+    li.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + 8 }));
+    await until(() => document.querySelector(".hm-menu"), 2000);
+    o.row = menu();
+    const tb = trashBtn(); if (tb) tb.click();
+    const ask = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-title"), 2000);
+    o.ask = ask ? ask.textContent : "";
+    for (let k = 0; k < 3 && !sent.length; k++) { const yes = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes"), 800); if (yes) yes.click(); await wait(250); }
+    await until(() => sent.length, 2000); await wait(300);
+    o.sent = sent.map((b) => (b.names || []).length);
+    o.sentName = sent[0] && sent[0].names ? sent[0].names[0] === names[0] : false;
+    o.still = HC.selected().length;
+    if (window.HeresyMenu) window.HeresyMenu.close();
+    const cl = box.querySelector('[data-cmp="close"]'); if (cl) cl.click(); await wait(400);
+    // the checked card's own menu in the Librarian: still for all checked
+    const c0 = card(names[1]), r0 = c0.getBoundingClientRect();
+    c0.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r0.left + 20, clientY: r0.top + 10 })); await wait(200);
+    o.card = menu();
+    if (window.HeresyMenu) window.HeresyMenu.close();
+    $("collSelNone").click(); await wait(100);
+    o.names = names;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally { window.fetch = real; if (window.HeresyMenu) window.HeresyMenu.close(); HC.reload(); document.querySelector('.topbar [data-tab="create"]').click(); await wait(200); }
+  return o; })()`);
+check("with three takes checked in the Librarian, a row's menu in the compare window: no «3 checked» head; «Move to the trash…»; asked about that take by its title; the lab sent that one take alone",
+  !cr32.err && cr32.checked === 3 && !!cr32.row && !/checked/.test(cr32.row.head) && cr32.row.trash === "Move to the trash…" && /^Move “.+” to the trash\?$/.test(cr32.ask) &&
+  cr32.sent.join() === "1" && cr32.sentName && cr32.still === 3, JSON.stringify(cr32));
+check("  a checked card's own menu in the Librarian still speaks for all checked: «3 checked: …» at its head, «Move 3 to the trash…»",
+  !!cr32.card && /^3 checked/.test(cr32.card.head) && cr32.card.trash === "Move 3 to the trash…", JSON.stringify(cr32.card));
+
+// HERESY 3133 (Viktor 01.12.2026: a thin «crease» exactly at zero between the two channels, in the player and in the compare window)
+section("The stereo wave's crease (3133): a thin line of the theme's ink at zero between the left channel and the right, over the wave, in the player and the compare window, by day and by night; a mono take none");
+const sc33 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {};
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const post = (body) => real("/synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  const env = (g, seed) => Array.from({ length: 900 }, (_, i) => +(g * (0.6 + 0.4 * Math.abs(Math.sin(i * 0.05 + seed)))).toFixed(3));
+  const L = env(0.9, 0.3), R = env(0.25, 1.7), mono = env(0.8, 0.9), louder = L.map((v, i) => Math.max(v, R[i]));
+  const who = (s, p) => { if (!s.startsWith(p)) return ""; const n = decodeURIComponent(s.slice(p.length).split("&")[0]); return /-(stereo|mono)-3133$/.test(n) ? n : ""; };
+  const isS = (n) => /-stereo-3133$/.test(n);
+  window.fetch = (u, opt) => { const s = String(u && u.url || u); let n;
+    if ((n = who(s, "/library/peaks?name="))) return json(isS(n) ? { peaks: louder, seconds: 30 } : { peaks: mono, seconds: 30, channels: [mono] });
+    if ((n = who(s, "/lab/take/peaks?name="))) return json(isS(n) ? { peaks: louder, seconds: 30, channels: [L, R] } : { peaks: mono, seconds: 30, channels: [mono] });
+    return real(u, opt); };
+  const names = [];
+  for (const t of ["Stereo 3133", "Mono 3133"]) {
+    const j = await post({ title: t, style: "test", lyrics: "[Verse]\\nla", duration: 30, output_format: "wav16" });
+    for (let i = 0; i < 400; i++) { const s = await (await real("/job?id=" + j.id)).json(); if (s.status === "done") { if ((s.takes || [])[0]) names.push(s.takes[0]); break; } await wait(50); }
+  }
+  if (names.length !== 2) return { err: "no takes", names };
+  const [S, M] = names;
+  const rgb = (v) => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = v; const m = /^#(..)(..)(..)$/.exec(c.fillStyle); return m ? [1, 2, 3].map((i) => parseInt(m[i], 16)) : [0, 0, 0]; };
+  // the crease as drawn: where (its rows, the canvas's height), the ink in the wave's gaps (the compare window's bars leave every third column clear), and,
+  // over the wave, the crease's rows against the rows two beyond it (the colour seen over the panel)
+  const read = (c) => {
+    if (!c || !c.width) return null;
+    const cr = c.dataset.crease || "", H = c.height, W = c.width, d = c.getContext("2d").getImageData(0, 0, W, H).data, css = getComputedStyle(document.documentElement);
+    const panel = rgb(css.getPropertyValue("--panel").trim() || "#fff"), ink = rgb(css.getPropertyValue("--ink").trim() || "#000");
+    const seen = (x, y) => { const k = (y * W + x) * 4, a = d[k + 3] / 255; return [0, 1, 2].reduce((s, j) => s + (d[k + j] * a + panel[j] * (1 - a)), 0) / 3; };
+    const r = { crease: cr, H };
+    if (!cr) return r;
+    const [y, t] = cr.split(",").map(Number); r.y = y; r.t = t; r.mid = y + t / 2 === H / 2;
+    let a = 0, b = 0, n = 0;
+    for (let x = 0; x < W; x++) { for (let k = 0; k < t; k++) a += seen(x, y + k); b += (seen(x, Math.max(0, y - 2)) + seen(x, Math.min(H - 1, y + t + 1))) / 2 * t; n += t; }
+    r.over = Math.round((a - b) / n);                       // the crease against the wave beside it: < 0 darker, > 0 lighter
+    // the gaps' share that is the ink at the crease and clear two rows above it (the playhead and a flag may stand on a few)
+    const gap = []; for (let x = 2; x < W; x += 3) { const k = (y * W + x) * 4, k0 = ((y - 2) * W + x) * 4; gap.push([d[k + 3], d[k0 + 3], Math.abs(d[k] - ink[0]) + Math.abs(d[k + 1] - ink[1]) + Math.abs(d[k + 2] - ink[2])]); }
+    const al = gap.map((g) => g[0]).sort((p, q) => p - q), share = (f) => Math.round(100 * gap.filter(f).length / Math.max(1, gap.length)) / 100;
+    r.gapA = al[Math.floor(al.length / 2)]; r.gapInk = share((g) => g[2] <= 6); r.gapClear = share((g) => g[1] === 0);
+    return r;
+  };
+  const was = YueThemes.current();
+  try {
+    await window.ruachRefreshLibrary(); await wait(300);
+    document.getElementById("audio").pause();
+    const ear = localStorage.getItem("yue2.waveEar");
+    localStorage.setItem("yue2.waveEar", "off");
+    const cmp = async (list) => {
+      window.HeresyCompare.takes(list);
+      let box = null; for (let i = 0; i < 60 && !box; i++) { box = document.querySelector(".cmp-back .cmp-box"); await wait(50); }
+      if (!box) return { err: "no window" };
+      await wait(1500);
+      if (box.querySelector(".cmp-play").getAttribute("aria-label") === "Pause") box.querySelector('[data-cmp="play"]').click();
+      await wait(400);
+      const r = read(box.querySelector(".cmp-wave"));
+      box.querySelector('[data-cmp="close"]').click(); await wait(400);
+      return r;
+    };
+    for (const theme of ["igr-day", "igr-night"]) {
+      YueThemes.set(theme); await wait(300);
+      const k = theme === "igr-day" ? "day" : "night";
+      window.ruachOpenTake(S); await wait(1500);
+      o[k] = { tone: document.documentElement.dataset.tone, player: read(document.getElementById("wave")) };
+      window.ruachOpenTake(M); await wait(1200);
+      o[k].playerMono = read(document.getElementById("wave"));
+      o[k].compare = await cmp([S, M]);
+      o[k].compareMono = await cmp([M, S]);
+    }
+    if (ear === null) localStorage.removeItem("yue2.waveEar"); else localStorage.setItem("yue2.waveEar", ear);
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally { window.fetch = real; YueThemes.set(was); await wait(200); }
+  return o; })()`);
+const crease33 = (r, light) => !!r && r.mid && r.t >= 1 && r.t <= 2 && (light ? r.over <= -8 : r.over >= 8);
+check("the player: a stereo take's wave has its crease exactly at zero (one or two device rows about the middle), darker than the wave by day, lighter by night; a mono take none",
+  !sc33.err && !!sc33.day && sc33.day.tone === "light" && crease33(sc33.day.player, true) && sc33.day.playerMono && sc33.day.playerMono.crease === "" &&
+  !!sc33.night && sc33.night.tone === "dark" && crease33(sc33.night.player, false) && sc33.night.playerMono && sc33.night.playerMono.crease === "", JSON.stringify(sc33));
+check("  the compare window: the same at zero; in the bars' gaps it is the theme's own ink, faint (0.26 by day, 0.3 by night), nothing above it; a mono take none",
+  !!sc33.day && crease33(sc33.day.compare, true) && Math.abs(sc33.day.compare.gapA - 66) <= 4 && sc33.day.compare.gapInk >= 0.9 && sc33.day.compare.gapClear >= 0.9 && sc33.day.compareMono && sc33.day.compareMono.crease === "" &&
+  !!sc33.night && crease33(sc33.night.compare, false) && Math.abs(sc33.night.compare.gapA - 77) <= 4 && sc33.night.compare.gapInk >= 0.9 && sc33.night.compare.gapClear >= 0.9 && sc33.night.compareMono && sc33.night.compareMono.crease === "",
+  JSON.stringify({ day: sc33.day && [sc33.day.compare, sc33.day.compareMono], night: sc33.night && [sc33.night.compare, sc33.night.compareMono] }));
+
+// HERESY 3134 (Viktor 01.12.2026: after a search inside a workspace the field kept its focus, and the keys meant for the checked takes were typed into it)
+section("The Librarian's search lets go of its focus when takes are checked (3134): a take's box, Shift and Ctrl on a card, Select all; then the bar's letter keys act; a click into the field types there again");
+const ls34 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, $ = (id) => document.getElementById(id), HC = window.HeresyCollection;
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const card = (n) => document.querySelector('#collGrid .coll-card[data-name="' + CSS.escape(n) + '"]');
+  const s = $("collSearch"), on = () => document.activeElement === s;
+  const tap = (el, mods) => { const r = el.getBoundingClientRect(), x = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + 8, button: 0, shiftKey: !!mods.shift, ctrlKey: !!mods.ctrl };
+    el.dispatchEvent(new MouseEvent("mousedown", x)); document.dispatchEvent(new MouseEvent("mouseup", x)); el.dispatchEvent(new MouseEvent("click", x)); };
+  const like = $("collLike"), liked = [];
+  // the Librarian's rows made of three takes of the Musician's list (the mock's lab keeps no catalog of its own), three made when it has fewer
+  const json0 = (x) => Promise.resolve(new Response(JSON.stringify(x), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const fetch0 = window.fetch;
+  let LIB = [...document.querySelectorAll("#libList .take[data-name]:not(.is-running-row)")].map((x) => x.dataset.name).filter((n, i, a) => n && a.indexOf(n) === i);
+  for (let k = LIB.length; k < 3; k++) {
+    const j = await (await fetch0("/synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Takes 313x " + k, style: "test", lyrics: "[Verse]\\nla", duration: 30, output_format: "wav16" }) })).json();
+    for (let i = 0; i < 400; i++) { const st = await (await fetch0("/job?id=" + j.id)).json(); if (st.status === "done") { if ((st.takes || [])[0]) LIB.push(st.takes[0]); break; } await wait(50); }
+  }
+  LIB = LIB.slice(0, 3);
+  const row0 = (n) => ({ name: n, title: "take " + n.slice(-6), created: Math.floor(Date.now() / 1000) - 600, seconds: 60, favorite: false, kind: "generated", cot: "off",
+    derived: [], hidden: false, workspaces: [], rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false });
+  const catalog0 = (u) => String(u).startsWith("/lab/catalog") ? json0({ takes: LIB.map(row0), workspaces: [], trash_days: 0, locks: {}, pins: {}, frozen: [] }) : null;
+  window.fetch = (u, opt) => catalog0(u) || fetch0(u, opt);
+  try {
+    document.querySelector('.topbar [data-tab="collection"]').click(); HC.reload();
+    await until(() => !$("view-collection").classList.contains("is-hidden"), 3000); await wait(400);
+    const allWs = document.querySelector('#collSide [data-place=""]'); if (allWs) allWs.click(); await wait(300);
+    await until(() => document.querySelectorAll("#collGrid .coll-card[data-name] input[data-sel]").length >= 3, 6000);
+    $("collSelNone").click(); await wait(100);
+    const names = [...document.querySelectorAll("#collGrid .coll-card[data-name]")].map((c) => c.dataset.name).filter((n, i, x) => x.indexOf(n) === i).slice(0, 3);
+    if (names.length < 3) return { err: "fewer than three takes", names };
+    const [A, B, C] = names;
+    s.focus(); o.focused = on();
+    card(A).querySelector("input[data-sel]").click(); await wait(150);
+    o.box = { free: !on(), n: HC.selected().length };
+    s.focus(); tap(card(C), { shift: true }); await wait(150);
+    o.shift = { free: !on(), n: HC.selected().length };
+    s.focus(); tap(card(B), { ctrl: true }); await wait(150);
+    o.ctrl = { free: !on(), n: HC.selected().length };
+    s.focus(); $("collSelAll").click(); await wait(150);
+    o.all = { free: !on(), n: HC.selected().length };
+    // the bar's L with the focus let go: Like on the checked
+    like.click = function () { liked.push("bar"); };
+    await until(() => !$("collBulk").hidden && like.offsetParent, 2000);
+    (document.activeElement || document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "l", code: "KeyL", bubbles: true, cancelable: true }));
+    o.key = liked.length;
+    // a click into the field: it types there, the key is a letter of the search
+    s.focus();
+    s.dispatchEvent(new KeyboardEvent("keydown", { key: "l", code: "KeyL", bubbles: true, cancelable: true }));
+    o.typing = { focused: on(), liked: liked.length };
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally { window.fetch = fetch0; delete like.click; s.blur(); $("collSelNone").click(); await wait(100); HC.reload(); document.querySelector('.topbar [data-tab="create"]').click(); await wait(200); }
+  return o; })()`);
+check("a take's box lets go of the search field; so do Shift and Ctrl on a card (the range, one off again) and Select all",
+  !ls34.err && ls34.focused && ls34.box.free && ls34.box.n === 1 && ls34.shift.free && ls34.shift.n === 3 && ls34.ctrl.free && ls34.ctrl.n === 2 && ls34.all.free && ls34.all.n >= 3, JSON.stringify(ls34));
+check("  then the bar's L likes the checked at once; a click back into the field and L is a letter of the search again, not the bar's", ls34.key === 1 && ls34.typing.focused && ls34.typing.liked === 1, JSON.stringify(ls34));
+
+// HERESY 3135 (Viktor 01.12.2026: the Librarian's ZIP fetched whole into memory before the browser asked where; two ZIPs «Сохранено · 74.5 МБ» never saved)
+section("Downloads as Chrome's own (3135): the place and the name asked first, the file written there as it comes, «Saved» only once written, under the name given; the save window closed: «Not saved», nothing fetched or kept; a stop writes nothing; a saved file gone said; the ZIP asked at its click; the old way «Handed to the browser»");
+const dl35 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, posts = [], asked = [], files = {}, removed = [], $ = (id) => document.getElementById(id);
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 25; i++) { const v = fn(); if (v) return v; await wait(25); } return null; };
+  const stream = (n, size, gap, sig) => new ReadableStream({ async pull(c) {
+    if (sig && sig.aborted) return c.error(new DOMException("stopped", "AbortError"));
+    if (!n--) return c.close();
+    await wait(gap); if (sig && sig.aborted) return c.error(new DOMException("stopped", "AbortError"));
+    c.enqueue(new Uint8Array(size)); } });
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  // the Librarian's rows made of three takes of the Musician's list (the mock's lab keeps no catalog of its own), three made when it has fewer
+  const json0 = (x) => Promise.resolve(new Response(JSON.stringify(x), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const fetch0 = window.fetch;
+  let LIB = [...document.querySelectorAll("#libList .take[data-name]:not(.is-running-row)")].map((x) => x.dataset.name).filter((n, i, a) => n && a.indexOf(n) === i);
+  for (let k = LIB.length; k < 3; k++) {
+    const j = await (await fetch0("/synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Takes 313x " + k, style: "test", lyrics: "[Verse]\\nla", duration: 30, output_format: "wav16" }) })).json();
+    for (let i = 0; i < 400; i++) { const st = await (await fetch0("/job?id=" + j.id)).json(); if (st.status === "done") { if ((st.takes || [])[0]) LIB.push(st.takes[0]); break; } await wait(50); }
+  }
+  LIB = LIB.slice(0, 3);
+  const row0 = (n) => ({ name: n, title: "take " + n.slice(-6), created: Math.floor(Date.now() / 1000) - 600, seconds: 60, favorite: false, kind: "generated", cot: "off",
+    derived: [], hidden: false, workspaces: [], rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false });
+  const catalog0 = (u) => String(u).startsWith("/lab/catalog") ? json0({ takes: LIB.map(row0), workspaces: [], trash_days: 0, locks: {}, pins: {}, frozen: [] }) : null;
+  window.fetch = (u, opt) => { const url = new URL(String(u), location.href), s = url.pathname + url.search, sig = opt && opt.signal;
+    if (catalog0(s)) return catalog0(s);
+    if (s.startsWith("/lab/history") && opt && opt.method === "POST") { posts.push(JSON.parse(opt.body)); return Promise.resolve(new Response("{}", { status: 200 })); }
+    if (s.startsWith("/lab/history")) return json({ keep: { plays: { days: 30, most: 2000 }, downloads: { days: 90, most: 1000 } }, plays: [], downloads: [] });
+    if (s.startsWith("/dl-3135/") || s.startsWith("/lab/export")) asked.push(s);
+    if (s.startsWith("/dl-3135/slow") || s.startsWith("/lab/exportfile?id=z3135")) return wait(200).then(() => new Response(stream(8, 65536, 120, sig), { status: 200, headers: { "Content-Type": "application/octet-stream", "Content-Length": String(8 * 65536) } }));
+    if (s.startsWith("/dl-3135/stop")) return Promise.resolve(new Response(stream(1000, 65536, 150, sig), { status: 200, headers: { "Content-Type": "application/octet-stream" } }));
+    if (s === "/lab/export" && opt && opt.method === "POST") return json({ id: "z3135" });
+    if (s === "/lab/export?id=z3135") return json({ status: "done", file: "ruach-studio-librarian-20261202-1200-z3135.zip", bytes: 8 * 65536, done: 1, total: 1 });
+    return real(u, opt); };
+  let mode = "keep", rename = "";
+  const handle = (name) => ({ name, kind: "file",
+    createWritable: async () => { const f = files[name] = { got: 0, closed: false, aborted: false, gone: false, t: Date.now() };
+      return new WritableStream({ write(c) { f.got += c.byteLength; }, close() { f.closed = true; }, abort() { f.aborted = true; } }); },
+    getFile: async () => { const f = files[name] || { got: 0, closed: false, t: Date.now() }; if (f.gone) throw new DOMException("not there", "NotFoundError");
+      return new File([new Uint8Array(f.closed ? f.got : 0)], name, { lastModified: f.t }); },
+    queryPermission: async () => "granted", remove: async () => { removed.push(name); } });
+  const fsaWas = Object.getOwnPropertyDescriptor(window, "showSaveFilePicker");
+  window.showSaveFilePicker = async (opts) => { asked.push("pick:" + opts.suggestedName + ":" + (opts.types ? Object.keys(opts.types[0].accept)[0] : "")); await wait(80);
+    if (mode === "cancel") throw new DOMException("The user aborted a request.", "AbortError");
+    return handle(rename || opts.suggestedName); };
+  const act = (v) => Object.defineProperty(navigator, "userActivation", { configurable: true, value: { isActive: v, hasBeenActive: true } });
+  act(true);
+  const H = window.HeresyHistory;
+  let b = null;
+  const link = (href, file, place) => { const a = document.createElement("a"); a.href = href; a.download = file; if (place) a.ruachSaveTo = place; document.body.appendChild(a); a.click(); a.remove(); };
+  const rowOf = (file) => [...b.querySelectorAll(".hist-row")].find((x) => (x.querySelector(".hist-sub") || {}).textContent === file);
+  const live = (file) => { const r = rowOf(file), l = r && r.querySelector(".hist-live");
+    return l ? { state: l.dataset.live, text: l.querySelector(".hist-live-t").textContent, tip: l.querySelector(".hist-live-t").dataset.tip || "", stop: !l.querySelector(".hist-stop").hidden,
+      seen: getComputedStyle(l.querySelector(".hist-stop")).display !== "none" } : null; };
+  const toasted = (re) => [...document.querySelectorAll("#toasts .toast")].some((t) => re.test(t.textContent));
+  try {
+    H.close(); await wait(50); H.open("downloads"); await wait(200); b = $("histBack");
+    // the save window closed
+    mode = "cancel";
+    link("/dl-3135/slow?c", "closed-3135.flac");
+    o.pick = await until(() => { const v = live("closed-3135.flac"); return v && v.state === "pick" ? v : null; }, 2000);
+    o.cancel = await until(() => { const v = live("closed-3135.flac"); return v && v.state === "cancel" ? v : null; }, 3000);
+    o.cancelFetched = asked.filter((s) => s.startsWith("/dl-3135/slow?c")).length; o.cancelKept = posts.filter((p) => p.file === "closed-3135.flac").length;
+    // a place and a new name
+    mode = "keep"; rename = "My mix 3135.flac";
+    link("/dl-3135/slow?k", "kept-3135.flac");
+    o.run = await until(() => { const v = live("My mix 3135.flac"); return v && v.state === "run" && /%/.test(v.text) ? v : null; }, 4000);   // the name given, on its row from the save window on
+    o.keptEarly = posts.filter((p) => /3135/.test(p.file || "")).length;
+    o.done = await until(() => { const v = live("My mix 3135.flac"); return v && v.state === "done" ? v : null; }, 6000);
+    o.file = Object.assign({}, files["My mix 3135.flac"]); o.kept = posts.filter((p) => p.op === "download" && /3135/.test(p.file || "")).map((p) => p.file + "|" + p.title + "|" + p.fmt);
+    o.picks = asked.filter((s) => s.startsWith("pick:"));
+    // stopped while written
+    rename = "";
+    link("/dl-3135/stop?s", "stop-3135.bin");
+    o.stopRun = await until(() => { const v = live("stop-3135.bin"); return v && v.state === "run" ? v : null; }, 4000);
+    rowOf("stop-3135.bin").querySelector(".hist-stop").click();
+    o.stopped = await until(() => { const v = live("stop-3135.bin"); return v && v.state === "stop" ? v : null; }, 3000);
+    await wait(400);
+    o.stopFile = Object.assign({}, files["stop-3135.bin"]); o.removed = removed.slice(); o.stopKept = posts.filter((p) => p.file === "stop-3135.bin").length;
+    // the saved file gone from where it was saved: said when the window is drawn again
+    files["My mix 3135.flac"].gone = true;
+    H.close(); await wait(50); H.open("downloads");
+    o.gone = await until(() => { const r = rowOf("My mix 3135.flac"), g = r && r.querySelector(".hist-gone"); return g ? g.textContent : null; }, 3000);
+    // the old way: no click of the user's at hand, no place: «Handed to the browser», never «Saved»
+    act(false);
+    link("/dl-3135/slow?h", "handed-3135.flac");
+    o.handed = await until(() => { const v = live("handed-3135.flac"); return v && v.state === "handed" ? v : null; }, 6000);
+    o.handedKept = posts.filter((p) => p.file === "handed-3135.flac").length;
+    H.close(); await wait(50);
+    // the Librarian's ZIP: the place asked at its click; closed, nothing packed; chosen, packed and written there without asking again
+    act(true);
+    document.querySelector('.topbar [data-tab="collection"]').click(); window.HeresyCollection.reload();
+    await until(() => !$("view-collection").classList.contains("is-hidden"), 3000); await wait(400);
+    const allWs = document.querySelector('#collSide [data-place=""]'); if (allWs) allWs.click(); await wait(300);
+    await until(() => document.querySelector("#collGrid .coll-card[data-name] input[data-sel]"), 6000);
+    $("collSelNone").click(); await wait(100);
+    const c = document.querySelector("#collGrid .coll-card[data-name] input[data-sel]"); if (c) c.click(); await wait(150);
+    o.zipChecked = window.HeresyCollection.selected().length;
+    mode = "cancel";
+    await window.HeresyCollection.exportChecked({ format: "flac", derived: false }); await wait(200);
+    o.zipClosed = { packed: asked.filter((s) => s === "/lab/export").length, said: toasted(/Nothing packed: no place for the ZIP was chosen/) };
+    mode = "keep"; rename = "Chosen 3135.zip";
+    const pk = asked.filter((s) => s.startsWith("pick:")).length;
+    const go = window.HeresyCollection.exportChecked({ format: "flac", derived: false });
+    act(false);                                         // the packing takes its time: its link comes with no click at hand
+    await go;
+    o.zipAsk = asked.filter((s) => s.startsWith("pick:")).slice(pk).join();
+    H.open("downloads");
+    o.zip = await until(() => { const v = live("Chosen 3135.zip"); return v && v.state === "done" ? v : null; }, 6000);
+    o.zipBytes = files["Chosen 3135.zip"] && files["Chosen 3135.zip"].got;
+    o.zipSaid = toasted(/ZIP packed: it is written to “Chosen 3135\\.zip” as it comes/);
+    $("collSelNone").click(); await wait(100);
+    H.close();
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally { window.fetch = real; if (fsaWas) Object.defineProperty(window, "showSaveFilePicker", fsaWas); else delete window.showSaveFilePicker; delete navigator.userActivation;
+    window.HeresyCollection.reload(); document.querySelector('.topbar [data-tab="create"]').click(); await wait(200); }
+  return o; })()`);
+check("the save window closed: the row says «Asking where to save it…», then «Not saved: the save window was closed»; nothing fetched, nothing kept in the history",
+  !dl35.err && !!dl35.pick && dl35.pick.text === "Asking where to save it…" && !!dl35.cancel && dl35.cancel.text === "Not saved: the save window was closed" && !dl35.cancel.stop &&
+  dl35.cancelFetched === 0 && dl35.cancelKept === 0, JSON.stringify(dl35));
+check("  a place given a new name: asked with the link's name and its kind (audio/flac); the row under the name given from then on, the file written there as it comes (percent and bytes), kept in the history only once written, «Saved · 0.5 MB», the history under the name given; ✕ shown only while it comes",
+  !!dl35.run && /^\d+ % · [\d.]+ MB of 0\.5 MB$/.test(dl35.run.text) && dl35.keptEarly === 0 && !!dl35.done && dl35.done.text === "Saved · 0.5 MB" && !dl35.done.stop && !dl35.done.seen && dl35.run.seen &&
+  dl35.file.got === 8 * 65536 && dl35.file.closed && !dl35.file.aborted && dl35.kept.join() === "My mix 3135.flac|My mix 3135.flac|flac" && dl35.picks[1] === "pick:kept-3135.flac:audio/flac", JSON.stringify(dl35));
+check("  ✕ while it is written: «Stopped», nothing saved (the file aborted, the empty file the save window left taken away), not kept; a saved file since gone: «No longer where it was saved…» on its row",
+  !!dl35.stopped && dl35.stopped.text === "Stopped" && dl35.stopFile.aborted && !dl35.stopFile.closed && dl35.removed.join() === "stop-3135.bin" && dl35.stopKept === 0 &&
+  /^No longer where it was saved/.test(dl35.gone || ""), JSON.stringify({ stopped: dl35.stopped, stopFile: dl35.stopFile, removed: dl35.removed, gone: dl35.gone }));
+check("  no click of the user's at hand and no place: the old way, «Handed to the browser · 0.5 MB» (its tip says only the browser knows whether it saved it), kept as before",
+  !!dl35.handed && dl35.handed.text === "Handed to the browser · 0.5 MB" && /only the browser's own downloads say/.test(dl35.handed.tip) && dl35.handedKept === 1, JSON.stringify(dl35.handed));
+check("  the Librarian's ZIP: its place asked at the Export click with the lab's own name (ruach-studio-librarian-YYYYMMDD-HHMM.zip); closed, nothing packed and said so; chosen, packed and written into it, not asked again",
+  dl35.zipChecked === 1 && !!dl35.zipClosed && dl35.zipClosed.packed === 0 && dl35.zipClosed.said && /^pick:ruach-studio-librarian-\d{8}-\d{4}\.zip:application\/zip$/.test(dl35.zipAsk || "") &&
+  !!dl35.zip && dl35.zip.text === "Saved · 0.5 MB" && dl35.zipBytes === 8 * 65536 && dl35.zipSaid, JSON.stringify({ zipChecked: dl35.zipChecked, zipClosed: dl35.zipClosed, zipAsk: dl35.zipAsk, zip: dl35.zip, zipBytes: dl35.zipBytes, zipSaid: dl35.zipSaid }));
+
+// HERESY 3138 (the Compose room seen on 01.12.2026: at 1920 × 1080 with Takes unfolded under the canvas, Setup → Sampling had some 400 px)
+section("Setup's height (3138): from 1400 to 2400 px, Setup has 70 % of the canvas column over unfolded Takes (Takes 220 px at the least), the Passport 56 %; from 2400 px Takes a column of their own");
+const sh38at = async (w, h) => {
+  await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(500);
+  return ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id);
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(150);
+    const lib = $("library"), folded = () => lib.classList.contains("is-folded");
+    if (folded() && $("libFold") && $("libFold").checkVisibility()) { $("libFold").click(); await wait(250); }
+    else if (folded() && $("libUnfold")) { $("libUnfold").click(); await wait(250); }
+    const wsEl = document.querySelector(".workspace"), kt = wsEl.style.getPropertyValue("--k-take"); wsEl.style.removeProperty("--k-take");   // the line's own share, dragged before, aside
+    const r = (e) => e.getBoundingClientRect(), read = () => { const ws = r(document.querySelector(".workspace")), cv = r($("canvas")), lb = r(lib), sub = document.querySelector("#cvSetup .cv-sub.is-on");
+      return { ws: Math.round(ws.height), canvas: Math.round(cv.height), takes: Math.round(lb.height), under: lb.top >= cv.bottom - 2, sub: sub && sub.checkVisibility() ? Math.round(r(sub).height) : 0 }; };
+    window.ruachCv("setup", "smp"); await wait(350);
+    const setup = read();
+    window.ruachCv("pass"); await wait(350);
+    const pass = read();
+    window.ruachCv("setup", "plan"); await wait(150);
+    if (kt) wsEl.style.setProperty("--k-take", kt);
+    return { folded: folded(), setup, pass }; })()`);
+};
+const sh38 = { a: await sh38at(1920, 1080), b: await sh38at(1600, 900), c: await sh38at(2560, 1440) };
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await sleep(400);
+check("at 1920 × 1080, Takes unfolded under the canvas: Setup's canvas 70 % of the column (Sampling about 500 px, was about 400), Takes the rest; the Passport 56 % as before",
+  !sh38.a.folded && sh38.a.setup.under && Math.abs(sh38.a.setup.canvas - sh38.a.setup.ws * 0.7) <= 2 && sh38.a.setup.sub >= 480 && sh38.a.setup.takes >= 220 &&
+  Math.abs(sh38.a.pass.canvas - sh38.a.pass.ws * 0.56) <= 2, JSON.stringify(sh38.a));
+check("  at 1600 × 900 Takes keep 220 px under it; at 2560 × 1440 Takes are their own column, the canvas the room's height",
+  sh38.b.setup.takes >= 219 && sh38.b.setup.under && !sh38.c.setup.under && Math.abs(sh38.c.setup.canvas - sh38.c.setup.ws) <= 2, JSON.stringify({ b: sh38.b, c: sh38.c }));
+
+// HERESY 3139 (the full passport seen on 01.12.2026 offering «Standard / + Legacy / + Blend»): the Studio's default decoder on every take's row
+section("The take's decoder row offers the Studio's default decoder (3139): RS x3 v1, the engine's default, whatever Engine → Defaults' pick leaves out; first, as the default");
+const dv39 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, key = "yue2.vaesActive", was = localStorage.getItem(key);
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const props0 = await (await real("/props")).json();
+  const rs = { name: "rs-x3-v1", label: "RS x3 v1", repo: "Ruach Studio/YuE2-VAE-RS-x3_v1" };
+  const row = () => [...document.querySelectorAll("#decodeSwitch .chip")].map((b) => b.textContent.trim() + (b.classList.contains("is-on") ? "*" : "")).join("|");
+  const name = [...document.querySelectorAll("#libList .take[data-name]:not(.is-running-row)")].map((x) => x.dataset.name)[0];
+  try {
+    window.fetch = (u, opt) => String(u).startsWith("/props") ? json(Object.assign({}, props0, { vaes: props0.vaes.concat([rs]), default_vae: "rs-x3-v1" })) : real(u, opt);
+    localStorage.setItem(key, "standard,legacy,blend");          // a pick of before, from when the Studio had no decoder of its own
+    window.dispatchEvent(new Event("ruach-wake")); await wait(900);
+    window.ruachOpenTake(name); await wait(900);
+    o.picked = row();
+    localStorage.removeItem(key);                                 // no pick: the Studio's own choices (the props told again, in another order, so the page reads them)
+    window.fetch = (u, opt) => String(u).startsWith("/props") ? json(Object.assign({}, props0, { vaes: [rs].concat(props0.vaes), default_vae: "rs-x3-v1" })) : real(u, opt);
+    window.dispatchEvent(new Event("ruach-wake")); await wait(900);
+    window.ruachOpenTake(name); await wait(700);
+    o.ours = row();
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real;
+    if (was === null) localStorage.removeItem(key); else localStorage.setItem(key, was);
+    window.dispatchEvent(new Event("ruach-wake")); await wait(900);
+  }
+  o.after = row(); o.name = name;
+  return o; })()`);
+check("a take made with Standard, Engine → Defaults' pick «Standard, Legacy, Blend» from before: RS x3 v1 offered first, then the picked ones, the take's own lit",
+  !dv39.err && dv39.picked === "+ RS x3 v1|Standard*|+ Legacy|+ Blend", JSON.stringify(dv39));
+check("  with no pick: the take's own and RS x3 v1 (the Studio's choices are its own decoders); the mock's decoders again after", /^Standard\*\|\+ RS x3 v1/.test(dv39.ours) && dv39.after === "Standard*|+ Legacy|+ Blend", JSON.stringify(dv39));
+
+// HERESY 3141 (Viktor 01.12.2026, night: «будет свёртываться одно большое пространство, не занимая вертикального пространства в списке»)
+// HERESY 3148 (Viktor 02.12.2026: «"YuE2 vs Others" смести ниже остальных 💎 пространств»): the Ring a root of its own, folded the same, at the tree's very foot
+section("The 💎 sets under their models' roots (3141): a root (💎 YuE2-3B, 💎 FTW-4.6B) folded in the column until opened, kept open; the instruments' sheet reads a set under its root by its own name; the Ring, 💎 YuE2 vs Others, a root of its own below every other 💎 top (3148)");
+const dr41 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), real = window.fetch, o = {}, HC = window.HeresyCollection;
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const H = window.HeresyInstruments.setHead;
+  o.heads = [H("💎 YuE2-3B / Musical Styles / Pop"), H("💎 FTW-4.6B / Instrumental Probe"), H("💎 Musical Styles / Pop"), H("Musical Styles"), H("Mine / Musical Styles")].join("|");
+  const G = "💎", lib = [...document.querySelectorAll("#libList .take[data-name]:not(.is-running-row)")].map((x) => x.dataset.name).slice(0, 2);
+  const W = [G + " YuE2-3B", G + " YuE2-3B / Musical Styles", G + " YuE2-3B / Musical Styles / Pop", G + " FTW-4.6B", G + " FTW-4.6B / Keys Probe", "Mine 3141", "Mine 3141 / A"];
+  const R = [G + " YuE2 vs Others", G + " YuE2 vs Others / 01 · x", G + " Voice Types LoRA"];   /* HERESY 3148: the Ring and a 💎 … LoRA top of before */
+  const row = (n) => ({ name: n, title: "take " + n.slice(-6), created: Math.floor(Date.now() / 1000) - 600, seconds: 60, favorite: false, kind: "generated", cot: "off",
+    derived: [], hidden: false, workspaces: [], rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false });
+  window.fetch = (u, opt) => String(u).startsWith("/lab/catalog") ? json({ takes: lib.map(row), workspaces: W.concat(R), trash_days: 0, locks: {}, pins: {}, frozen: [] }) : real(u, opt);
+  const keep = { open: localStorage.getItem("yue2.collSecOpen"), fold: localStorage.getItem("yue2.collSecFold") };
+  const seen = (w) => { const e = document.querySelector('#collSide [data-place="' + CSS.escape(w) + '"]'); return !!e && e.checkVisibility(); };
+  try {
+    localStorage.removeItem("yue2.collSecOpen"); localStorage.removeItem("yue2.collSecFold");
+    document.querySelector('.topbar [data-tab="collection"]').click(); HC.reload();
+    await until(() => seen(W[0]), 4000); await wait(300);
+    o.first = W.map((w) => seen(w) ? 1 : 0).join("");
+    const h = document.querySelector('#collSide [data-sec-fold="' + CSS.escape(W[0]) + '"]');
+    o.handle = h ? h.getAttribute("aria-expanded") : "none";
+    if (h) { h.click(); await wait(300); }
+    o.opened = W.map((w) => seen(w) ? 1 : 0).join("");
+    o.kept = localStorage.getItem("yue2.collSecOpen");
+    HC.reload(); await wait(500);
+    o.again = W.map((w) => seen(w) ? 1 : 0).join("");
+    o.ringFirst = R.map((w) => seen(w) ? 1 : 0).join("");
+    o.tops = [...document.querySelectorAll("#collSide [data-place]")].map((e) => e.dataset.place).filter((p) => W.concat(R).indexOf(p) >= 0 && p.indexOf(" / ") < 0).join("|");
+    const rh = document.querySelector('#collSide [data-sec-fold="' + CSS.escape(R[0]) + '"]');
+    o.ringHandle = rh ? rh.getAttribute("aria-expanded") : "none";
+    if (rh) { rh.click(); await wait(300); }
+    o.ringOpened = R.map((w) => seen(w) ? 1 : 0).join(""); o.ringKept = localStorage.getItem("yue2.collSecOpen");
+    o.az = window.ruachTreeOrder(W.concat(R), "az").filter((w) => w.indexOf(" / ") < 0).join("|");
+    o.count = window.ruachTreeOrder(W.concat(R), "count", (w) => w.indexOf("vs Others") >= 0 ? 99 : 1).filter((w) => w.indexOf(" / ") < 0).pop();
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real;
+    ["open", "fold"].forEach((k) => { const key = k === "open" ? "yue2.collSecOpen" : "yue2.collSecFold"; if (keep[k] === null) localStorage.removeItem(key); else localStorage.setItem(key, keep[k]); });
+    HC.reload(); document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+  }
+  return o; })()`);
+check("the instruments' sheet reads a set under its root by its own name (Musical Styles, Instrumental Probe), a set of before as before, a user's own by its top",
+  dr41.heads === "Musical Styles|Instrumental Probe|Musical Styles|Musical Styles|Mine", JSON.stringify(dr41));
+check("  the Librarian's column: each 💎 model root shown folded at first, its sets out of sight; a user's own sections shown; the root's handle opens it, kept open when read again",
+  !dr41.err && dr41.first === "1001011" && dr41.handle === "false" && dr41.opened === "1111011" && /YuE2-3B/.test(dr41.kept || "") && dr41.again === "1111011", JSON.stringify(dr41));
+check("  the Ring (3148): «💎 YuE2 vs Others» folded at first as the models' roots are, its handle opens it and it is kept open; below every other 💎 top, a 💎 … LoRA one of before too, in the tree's order, A to Z and by most takes",
+  !dr41.err && dr41.ringFirst === "101" && dr41.ringHandle === "false" && dr41.ringOpened === "111" && /YuE2 vs Others/.test(dr41.ringKept || "") &&
+  dr41.tops === "Mine 3141|💎 FTW-4.6B|💎 YuE2-3B|💎 Voice Types LoRA|💎 YuE2 vs Others" && /\|💎 YuE2 vs Others$/.test(dr41.az || "") && dr41.count === "💎 YuE2 vs Others",
+  JSON.stringify(dr41 && [dr41.ringFirst, dr41.ringHandle, dr41.ringOpened, dr41.ringKept, dr41.tops, dr41.az, dr41.count]));
+
+// HERESY 3150 (Viktor 01.12.2026: «FAD и SONICS… можно в Огранщика единой… нодой ИИ-детектора, и вынести её из Pro в паблик код»): the AI detector,
+// the Studio's own look on a file: the ensemble's verdict, SONICS alone, the FAD to real music
+section("Refiner → AI detector (3150): the Studio's own look beside Before and after, its one choice (FMA-Pop by default, the workspace «FAD reference», no FAD) sent with the run; its report, its JSON and its picture in the tree in the page's words; in Russian");
+const ad50 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-3150-take", sent = [];
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const TIP = "What the file's sound is held against: FMA-Pop, real songs of the Free Music Archive (the reference fadtk's authors recommend for generated music), or the takes of the Library workspace «FAD reference», real recordings you import there (measured once and kept)";
+  const plugs = { plugins: [{ id: "ruach", name: "Ruach Studio", builtin: true, steps: [
+    { id: "report", label: "Before and after", say: "any two sounds measured against each other", tip: "t", gpu: false, input: "file", prefer: [], group: "look", after: "inspectPanel", params: [] },
+    { id: "detector", label: "AI detector", say: "the verdict, SONICS, FAD to real music", tip: "t", gpu: false, input: "file", prefer: [], group: "look", after: "inspectPanel",
+      params: [{ key: "reference", label: "FAD against", type: "select", tip: TIP, default: "fma-pop",
+        options: [["fma-pop", "FMA-Pop: real music"], ["workspace", "the workspace «FAD reference»"], ["none", "no FAD"]] }] }] }], errors: [] };
+  const P = "derived/plugin-ruach-detector-1/";
+  const derived = [{ id: "plugin-ruach-detector-1", kind: "plugin", plugin: "ruach", step: "detector", label: "AI detector", builtin: true, source: "the take", created: "2026-12-02 15:00",
+    summary: "human · P(AI) 0.03 · SONICS 120 s 0.12, 5 s 0.55/0.77 · FAD 0.21 to FMA-Pop", measure: { verdict: "human", p_ai: 0.03, sonics_120s: 0.12, fad: 0.21, fad_reference: "FMA-Pop" },
+    files: [{ name: "AI detector report", file: "report.txt", path: P + "report.txt", kind: "text" }, { name: "AI detector report · JSON", file: "report.json", path: P + "report.json", kind: "text" },
+      { name: "SONICS over the take (picture)", file: "sonics.svg", path: P + "sonics.svg", kind: "image" }] }];
+  window.fetch = (u, opt) => { u = String(u);
+    if (u === "/lab/plugins") return json(plugs);
+    if (u === "/lab/plugin/run") { sent.push(JSON.parse(opt.body)); return json({ status: "queued", id: "plugin-ruach-detector-2" }, 202); }
+    if (u.startsWith("/lab/derived?name=" + T)) return json({ name: T, derived: derived, running: [], marks: {} });
+    if (u.startsWith("/lab/chain?name=")) return json({ status: "none" });
+    return real(u, opt); };
+  const was = window.RuachI18n.lang();
+  try {
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    HeresyPost.unplug(); HeresyPost.plugins(); await wait(400);
+    HeresyPost.setTake({ name: T, label: "Take 3150", seconds: 10 });
+    HeresyDerived.setTake({ name: T, label: "Take 3150", seconds: 10 }); await wait(600);
+    const panel = document.getElementById("pl-ruach-detectorPanel");
+    o.panel = !!panel && panel.classList.contains("is-step");
+    o.near = !!panel && [panel.previousElementSibling, panel.nextElementSibling].some((e) => e && e.id === "pl-ruach-reportPanel");
+    o.name = panel ? panel.querySelector(".sum-name").textContent + "|" + panel.querySelector(".sum-say").textContent : "";
+    const sel = panel && panel.querySelector('[data-pl-key="reference"]');
+    o.opts = sel ? [...sel.options].map((x) => x.value + "=" + x.textContent).join("|") : "";
+    o.def = sel ? sel.value : "";
+    o.tip = sel ? sel.closest(".field").dataset.tip === TIP : false;
+    o.gpu = panel ? !panel.querySelector(".pl-gpu") : false;
+    HeresyPost.select("pl-ruach-detectorPanel"); await wait(150);
+    panel.querySelector(".pl-run").click(); await wait(300);
+    o.sent = JSON.stringify(sent[0] || null);
+    sel.value = "none"; panel.querySelector(".pl-run").disabled = false; panel.querySelector(".pl-run").click(); await wait(300);
+    o.sentNone = JSON.stringify((sent[1] || {}).params || null);
+    sel.value = "fma-pop";
+    HeresyPost.select("treePanel"); await wait(200);
+    const tree = document.getElementById("derivedTree");
+    o.names = [...tree.querySelectorAll(".dv-node .dv-name")].filter((n) => /AI detector|SONICS/.test(n.textContent)).map((n) => n.textContent.replace(/^↳\\s*/, "").trim()).join("|");
+    o.pic = !!tree.querySelector('.dv-node.is-image img[src*="sonics.svg"]');
+    o.summary = [...tree.querySelectorAll(".dv-say")].map((e) => e.textContent).join("|");
+    await window.RuachI18n.set("ru"); await wait(400);
+    HeresyPost.select("pl-ruach-detectorPanel"); await wait(150);
+    o.ru = { name: panel.querySelector(".sum-name").textContent, say: panel.querySelector(".sum-say").textContent, label: sel.closest(".field").querySelector(".label").textContent,
+      opts: [...sel.options].map((x) => x.textContent).join("|") };
+    HeresyPost.select("treePanel"); await wait(200);
+    o.ru.names = [...tree.querySelectorAll(".dv-node .dv-name")].filter((n) => /ИИ-детектор|SONICS/.test(n.textContent)).map((n) => n.textContent.replace(/^↳\\s*/, "").trim()).join("|");
+    const L = window.RuachI18n, KEYS = ["AI detector", "the verdict, SONICS, FAD to real music", "FAD against", "FMA-Pop: real music", "the workspace «FAD reference»", "no FAD", TIP,
+      "AI detector report", "AI detector report · JSON", "SONICS over the take (picture)"];
+    o.missing = [];
+    for (const lang of ["ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja", "zh", "he"]) for (const k of KEYS) {
+      const v = L.look(k, lang);
+      if (!v || v === k || (/«FAD reference»/.test(k) && v.indexOf("FAD reference") < 0)) o.missing.push(lang + ":" + k.slice(0, 24));
+    }
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    await window.RuachI18n.set(was || "en"); await wait(300);
+    window.fetch = real;
+    HeresyPost.unplug(); HeresyPost.plugins(); await wait(300);
+    HeresyPost.select("spectrumPanel");
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+  }
+  return o; })()`);
+check("the AI detector: the Studio's own look on a file, beside Before and after, on the processor (no GPU mark), its name and its few words",
+  !ad50.err && ad50.panel && ad50.near && ad50.gpu && ad50.name === "AI detector|the verdict, SONICS, FAD to real music", JSON.stringify(ad50));
+check("  its one choice: FMA-Pop by default, the workspace «FAD reference», no FAD, its tip saying what each is",
+  ad50.opts === "fma-pop=FMA-Pop: real music|workspace=the workspace «FAD reference»|none=no FAD" && ad50.def === "fma-pop" && ad50.tip, ad50.opts + " / " + ad50.def);
+check("  run on the take with the choice: FMA-Pop sent, then «none»",
+  /"source":"","plugin":"ruach","step":"detector","params":\{"reference":"fma-pop"\}/.test(ad50.sent) && ad50.sentNone === '{"reference":"none"}', ad50.sent + " / " + ad50.sentNone);
+check("  its branch in the tree: the report, its JSON and the picture of SONICS over the take, in the page's words; the summary as the step wrote it",
+  ad50.names === "AI detector report|AI detector report · JSON|SONICS over the take (picture)" && ad50.pic && /human · P\(AI\) 0\.03/.test(ad50.summary), ad50.names + " / " + ad50.summary);
+check("  in Russian: «ИИ-детектор», «Эталон FAD», its three choices and its files",
+  ad50.ru && ad50.ru.name === "ИИ-детектор" && ad50.ru.say === "вердикт, SONICS, FAD к живой музыке" && ad50.ru.label === "Эталон FAD" &&
+  ad50.ru.opts === "FMA-Pop: живая музыка|пространство «FAD reference»|без FAD" && /Отчёт ИИ-детектора\|Отчёт ИИ-детектора · JSON\|SONICS по семплу \(картинка\)/.test(ad50.ru.names), JSON.stringify(ad50.ru));
+check("  its ten words in the twelve catalogs, each translated, the workspace's own name «FAD reference» kept as it is", ad50.missing && ad50.missing.length === 0, (ad50.missing || []).slice(0, 6).join(", "));
+
+// HERESY 3169 (the Compose room's phase 2, step 3; Viktor 29.11.2026 on the mockup: the score gets its own seed, «Сид партитуры»; the passport names the
+// preset its take was sung with instead of the nearest by its numbers): the engine's 3156, the page's half
+section("The score's own seed and the take's preset (3169): Score seed in Sampling's Score, the music's in Music, each with its dice and mode; the three sent, a blank score seed drawn, none for a score of yours; the take keeps both, its passport names them; a take made before: its music seed and ≈");
+// HERESY 3187 (the 2.1.0 cut: its round 4 whole suite stopped here with «Promise was collected», after round 2's regex and round 3's songs never sent): no
+// promise of the page is awaited in this section. Each step is a plain expression (a click, a read) and every wait is Node's: waitFor on the page, the
+// mock's own log and its library read from Node. The probe that opened a take returned in the same breath as the work the opening set off; DevTools holds
+// the promise it awaits only weakly, and a collection between its settling and its answer lost it (suite-promise-collected). Its own state only: its songs
+// by their titles in the mock's log, its takes by name in the Passport; an ask answered, never removed (a removed ask keeps HeresyDialog's queue, and the
+// workspace's question with it, waiting for good: round 3's songs); the form (the page's own draft of it, then each field the section touches), the
+// canvas, the take in hand and the room put back as the section found them, and said
+const SS_IDS = ["title", "titleVersion", "style", "lyrics", "abc", "abcSeed", "lmSeed", "soundSeed", "versions", "variations", "cfg", "cfgLyrics", "odeSteps", "odeSolver",
+  "narDecode", "narLong", "maxLength", "outFormat", "mp3Bitrate", "instrumental", "allModes", "abcOpening", "planEndFloor", "planRetry"];
+// the form as the page holds it: each field above, the sampling's knobs, the mode, the guidance's touch, the score's drawer, Chords
+const ssFields = `((ids) => { const $ = (id) => document.getElementById(id), f = {}, knobs = {};
+  ids.forEach((id) => { const e = $(id); if (e) f[id] = e.type === "checkbox" ? e.checked : e.value; });
+  document.querySelectorAll("input[data-group]").forEach((i) => { knobs[i.dataset.group + "." + i.dataset.key] = i.value; });
+  const cot = document.querySelector('input[name="cot"]:checked');
+  return { f, knobs, cot: cot ? cot.value : "", touched: $("cfg").dataset.touched || "", chosen: $("narLong").dataset.chosen || "", drawer: !!($("scoreDrawer") && $("scoreDrawer").open),
+    harmony: window.HeresyHarmony ? window.HeresyHarmony.level() : null }; })(${JSON.stringify(SS_IDS)})`;
+await ev(`(() => { const $ = (id) => document.getElementById(id), cv = window.ruachCv();
+  window.__ss = { room: document.body.dataset.tab || "", cv: cv ? { tab: cv.tab, sub: cv.sub, pass: cv.pass } : null, pick: $("setupLib").value,
+    pickKept: localStorage.getItem("yue2.presetPick"), askScore: localStorage.getItem("yue2.askScore") };
+  document.querySelector('.topbar [data-tab="create"]').click(); return true; })()`);
+await sleep(700);   // the room's work done, and the page's own draft of the form written (400 ms after the click, as after any click)
+const ss0 = await ev(`(() => { const $ = (id) => document.getElementById(id), o = {}, k = window.__ss;
+  k.draft = localStorage.getItem("yue2.draft"); k.form = ${ssFields};
+  window.ruachCv("setup", "smp");
+  const fld = (id) => $(id).closest(".seedfield");
+  o.place = !!$("abcSeed").closest("#smpScore") && !!$("lmSeed").closest("#smpMusic") && !!$("soundSeed").closest("#smpSound") && !document.querySelector("#smpMusic .smp-link");
+  o.dice = ["rollAbcSeed", "rollLmSeed", "rollSoundSeed"].every((id) => !!$(id)) && ["abcSeed", "lmSeed", "soundSeed"].every((id) => !!fld(id).querySelector(".seed-mode"));
+  o.label = fld("abcSeed").querySelector(".label").textContent.trim();
+  o.tip = (document.getElementById("tip-seeds").content.textContent || "").replace(/\\s+/g, " ");
+  return o; })()`);
+await sleep(250);   // Setup's Sampling brought forward
+check("Sampling's Score holds the score's own seed, Music the music's (no «the same music seed ↑»), Sound the sound's; each with its dice and its mode; the (i) says three seeds",
+  ss0.place && ss0.dice && /^Score seed/.test(ss0.label) && /Three seeds/.test(ss0.tip) && /keep the score's seed and draw the music again/.test(ss0.tip), JSON.stringify(ss0));
+const ssForm = (o) => ev(`(() => { const $ = (id) => document.getElementById(id), set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
+  localStorage.setItem("yue2.askScore", "off");
+  const o = ${JSON.stringify(o)};
+  set("title", o.title); set("style", "dark synthwave, 100 BPM"); set("lyrics", "[Verse]\\nneon rain on the glass\\n\\n[Chorus]\\nwe run"); set("abc", o.abc || ""); set("versions", "1");
+  set("abcSeed", o.sc); set("lmSeed", o.lm); set("soundSeed", "7");
+  document.querySelector('input[name="cot"][value="full"]').click(); $("instrumental").checked = false; $("allModes").checked = false; $("abcOpening").checked = false;
+  $("setupLib").value = "b0"; window.HeresyPresets.fresh();   // the Studio's own preset in hand, its numbers as they stand
+  if (o.cfg) set("cfg", o.cfg);
+  // an ask still open is answered with its Cancel, never removed: a removed one keeps HeresyDialog's queue waiting for good (round 3)
+  let left = 0; document.querySelectorAll(".hd-back.is-on:not(.is-leaving)").forEach((b) => { const no = b.querySelector(".hd-no") || b.querySelector(".hd-yes"); if (no) { no.click(); left++; } });
+  return left; })()`);
+// where the sections before left no workspace in hand that takes new takes (a run from a later section), the page asks where the takes land: the first
+// that takes them is answered
+const ssLandAsk = `(() => { const it = document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-choose .hd-item:not(.is-muted)"); if (!it) return false; it.click(); return true; })()`;
+// a song of its own: the mock's log cleared, the form filled, Generate clicked; its body found in the mock's log by its title (read from Node, the suite's
+// synthAfter is the LoRAs section's, missing in a run from a later section), the workspace's question answered on the way; then its take in the Library
+const ssSong = async (o) => {
+  await mockClear();
+  const left = await ssForm(o);
+  await ev(`(document.getElementById("generateBtn").click(), true)`);
+  let body = null, landed = false;
+  const end = Date.now() + 20000;
+  while (!body && Date.now() < end) {
+    if (await ev(ssLandAsk)) landed = true;
+    body = (await synthBodies()).map((b) => { try { return JSON.parse(b); } catch { return null; } }).find((b) => b && b.title === o.title) || null;
+    if (!body) await sleep(150);
+  }
+  const name = body ? await waitFor(`(() => { const t = (window.ruachTakes() || []).find((x) => x.title === ${JSON.stringify(o.title)}); return t ? t.name : null; })()`, 15000, 100) : null;
+  const ask = body ? "" : await ev(`(() => { const b = document.querySelector(".hd-back.is-on:not(.is-leaving)"); return b ? b.innerText.replace(/\\s+/g, " ").slice(0, 160) : ""; })()`);
+  return { body, name, landed, left, ask };
+};
+// a take of its own in the Passport: opened by a plain click of the page's own, its fields waited for under its own name and title; its request from Node
+const ssPassport = `(() => { const f = Object.fromEntries([...document.querySelectorAll("#metaGrid [data-field]")].map((d) => [d.dataset.field, d.dataset.value]));
+  const pc = document.querySelector('#metaGrid [data-field="Preset"] dd');
+  return { score: f["Score seed"], music: f["Music seed"], preset: f["Preset"], cls: pc ? pc.className : "", moved: !!document.querySelector('#metaGrid [data-field="Music numbers"] em'),
+    pass: (window.ruachCv() || {}).pass || "", title: document.getElementById("takeTitle").textContent }; })()`;
+const ssTake = async (name, title) => {
+  if (!name) return { none: true };
+  const rq = await mockGet("library/request?name=" + encodeURIComponent(name));
+  await ev(`(window.ruachCv("pass"), window.ruachOpenTake(${JSON.stringify(name)}), true)`);
+  const p = await waitFor(`(() => { const p = ${ssPassport}; return p.pass === ${JSON.stringify(name)} && p.title === ${JSON.stringify(title)} && p.score && p.score !== "—" && p.preset && p.preset !== "…" ? p : null; })()`, 8000, 100)
+    || await ev(ssPassport);
+  return { name, rq: { abc_seed: rq.abc_seed, lm_seed: rq.lm_seed, preset: rq.preset, changed: rq.preset_changed }, score: p.score, music: p.music, preset: p.preset, cls: p.cls, moved: p.moved, pass: p.pass === name };
+};
+// 1. both seeds fixed, the preset in hand as it stands
+const ss1g = await ssSong({ title: "Seed Song", sc: "4242", lm: "111" }), ss1s = ss1g.body;
+const ss1run = await waitFor(`(() => { const t = document.getElementById("runSeeds").textContent; return t === "score seed 4242 · music seed 111 · sound seed 7" ? t : null; })()`, 8000, 100)
+  || await ev(`document.getElementById("runSeeds").textContent`);
+const ss1 = await ssTake(ss1g.name, "Seed Song");
+check("both fixed: the song goes with abc_seed 4242 and lm_seed 111, the preset in hand by name and not changed; the run says «score seed 4242 · music seed 111 · sound seed 7»",
+  !!ss1s && ss1s.abc_seed === 4242 && ss1s.lm_seed === 111 && ss1s.preset === "Music · up to 8:00" && !("preset_changed" in ss1s) && ss1run === "score seed 4242 · music seed 111 · sound seed 7",
+  JSON.stringify({ sent: ss1s && { sc: ss1s.abc_seed, lm: ss1s.lm_seed, preset: ss1s.preset, ch: ss1s.preset_changed }, run: ss1run, landed: ss1g.landed, left: ss1g.left, ask: ss1g.ask }));
+check("  its take keeps both (abc_seed 4242, the preset), and its passport names them: Score seed 4242 beside Music seed 111, Preset «Music · up to 8:00» with no ≈",
+  !ss1.none && ss1.rq.abc_seed === 4242 && ss1.rq.preset === "Music · up to 8:00" && ss1.score === "4242" && ss1.music === "111" && ss1.preset === "Music · up to 8:00" && /is-exact/.test(ss1.cls), JSON.stringify(ss1));
+// 2. the score's seed blank (drawn as it goes), a number moved from the preset
+const ss2g = await ssSong({ title: "Seed Song B", sc: "", lm: "111", cfg: "3.4" }), ss2s = ss2g.body;
+const ss2 = await ssTake(ss2g.name, "Seed Song B");
+check("a blank score seed is drawn as the run goes (1000…999 999 999) and sent; a number moved: preset_changed; the passport «Music · up to 8:00 · changed», Guidance stands out",
+  !!ss2s && Number.isInteger(ss2s.abc_seed) && ss2s.abc_seed >= 1000 && ss2s.abc_seed <= 999999999 && ss2s.preset_changed === true && !ss2.none &&
+  ss2.rq.abc_seed === ss2s.abc_seed && ss2.score === String(ss2s.abc_seed) && ss2.preset === "Music · up to 8:00 · changed" && /is-moved/.test(ss2.cls) && ss2.moved,
+  JSON.stringify({ sent: ss2s && { sc: ss2s.abc_seed, ch: ss2s.preset_changed }, ss2, landed: ss2g.landed, left: ss2g.left, ask: ss2g.ask }));
+// 3. a score of yours: no score seed to name; its take landed and the run over before the section goes on
+const ss3g = await ssSong({ title: "Seed Song C", sc: "4242", lm: "", abc: "X:1\nL:1/8\nM:4/4\nK:C\nQ:1/4=90\nV:Vocal\nCDEF GABc|cBAG FEDC|\n" }), ss3s = ss3g.body;
+check("a score of yours sung as given: no abc_seed sent (no seed drew it), the music's drawn as before", !!ss3s && !("abc_seed" in ss3s) && Number.isInteger(ss3s.lm_seed) && !!ss3s.abc,
+  JSON.stringify({ keys: ss3s && Object.keys(ss3s), take: ss3g.name, ask: ss3g.ask }));
+await waitFor(`!document.querySelector("#libList .is-running-row")`, 15000);
+// 4. a take made before the score had its own seed (the mock's demo takes): its music seed said as its score's, ≈ the nearest preset; into the form, the
+// score's field the music's. Found from Node, its request read as text (63 bits)
+const ss4 = {};
+for (const t of ((await mockGet("library")).takes || [])) {
+  if (t.cot === "off" || t.provided_score || /^Seed Song/.test(t.title || "")) continue;
+  const txt = await (await fetch(BASE + "library/request?name=" + encodeURIComponent(t.name))).text(), lm = txt.match(/"lm_seed":\s*(\d+)/);
+  if (/"abc_seed"|"preset"/.test(txt) || !lm) continue;
+  ss4.name = t.name; ss4.lm = lm[1]; break;
+}
+if (ss4.name) {
+  await ev(`(window.ruachCv("pass"), window.ruachOpenTake(${JSON.stringify(ss4.name)}), true)`);
+  const p4 = await waitFor(`(() => { const p = ${ssPassport}; return p.pass === ${JSON.stringify(ss4.name)} && p.preset && p.preset !== "…" && p.score !== undefined ? p : null; })()`, 8000, 100)
+    || await ev(ssPassport);
+  ss4.score = p4.score; ss4.preset = p4.preset;
+  Object.assign(ss4, await ev(`(() => { const $ = (id) => document.getElementById(id), o = {};
+    window.ruachLoadRequest({ title: "x", style: "x", lyrics: "", lm_seed: "5555", seed: "6" }); o.oldForm = $("abcSeed").value;
+    window.ruachLoadRequest({ title: "x", style: "x", lyrics: "", lm_seed: "5555", seed: "6", abc_seed: "7777" }); o.newForm = $("abcSeed").value;
+    window.ruachLoadRequest({ title: "x", style: "x", lyrics: "", lm_seed: "5555", seed: "6", abc_seed: -1 }); o.freshForm = $("abcSeed").value;
+    return o; })()`));
+}
+check("a take made before: its Score seed is its music seed (one seed drew both), its Preset the nearest by its numbers; a request of before into the form: the score's field its music seed, a request of now its own, -1 empty",
+  !!ss4.name && ss4.score === ss4.lm && !!ss4.preset && ss4.preset !== "—" && ss4.oldForm === "5555" && ss4.newForm === "7777" && ss4.freshForm === "", JSON.stringify(ss4));
+// the form back: the page's own draft of it (Chords, Free tempo, the vocal line, the decoder, the sliders, the LoRAs, the title's version), then each field
+// the section touched as it was, the preset in hand and the ask of the score's; then the take in hand, the canvas and the room
+await ev(`(() => { const k = window.__ss, w = k.form, $ = (id) => document.getElementById(id), set = (id, v) => { if ($(id) && v !== undefined) { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); } };
+  if (k.draft) { try { window.ruachLoadRequest(JSON.parse(k.draft)); } catch (e) { k.draftErr = String(e); } }
+  Object.keys(w.f).forEach((id) => { const e = $(id), v = w.f[id]; if (!e) return; if (e.type === "checkbox") e.checked = v; else if (e.tagName !== "SELECT" || [...e.options].some((x) => x.value === v)) e.value = v; });
+  document.querySelectorAll("input[data-group]").forEach((i) => { const v = w.knobs[i.dataset.group + "." + i.dataset.key]; if (v !== undefined) i.value = v; });
+  const cot = w.cot && document.querySelector('input[name="cot"][value="' + w.cot + '"]'); if (cot) cot.checked = true;
+  $("cfg").dataset.touched = w.touched; if (w.chosen) $("narLong").dataset.chosen = w.chosen; else delete $("narLong").dataset.chosen;
+  if ($("scoreDrawer")) $("scoreDrawer").open = w.drawer;
+  if (window.HeresyHarmony && w.harmony !== null) window.HeresyHarmony.set(w.harmony);
+  ["title", "style", "lyrics", "abc", "abcSeed", "lmSeed", "soundSeed", "versions", "variations"].forEach((id) => set(id, w.f[id]));
+  if ([...$("setupLib").options].some((x) => x.value === k.pick)) $("setupLib").value = k.pick;
+  if (k.pickKept === null) localStorage.removeItem("yue2.presetPick"); else localStorage.setItem("yue2.presetPick", k.pickKept);
+  window.HeresyPresets.paint();
+  if (k.askScore === null) localStorage.removeItem("yue2.askScore"); else localStorage.setItem("yue2.askScore", k.askScore);
+  return true; })()`);
+await ev(`(() => { const k = window.__ss, cv = k.cv;
+  if (cv && cv.pass && (window.ruachTakes() || []).some((t) => t.name === cv.pass) && window.ruachCv().pass !== cv.pass) window.ruachOpenTake(cv.pass);
+  if (cv) window.ruachCv(cv.tab, cv.sub);
+  if (k.room && document.body.dataset.tab !== k.room) { const b = document.querySelector('.topbar [data-tab="' + k.room + '"]'); if (b) b.click(); }
+  return true; })()`);
+await sleep(400);   // the room's and the canvas' work done before the last look
+const ssEnd = await ev(`(() => { const k = window.__ss, now = ${ssFields}, cv = window.ruachCv(), off = [];
+  Object.keys(k.form.f).forEach((id) => { if (now.f[id] !== k.form.f[id]) off.push(id + ": " + JSON.stringify(k.form.f[id]) + " → " + JSON.stringify(now.f[id])); });
+  Object.keys(k.form.knobs).forEach((x) => { if (now.knobs[x] !== k.form.knobs[x]) off.push(x + ": " + k.form.knobs[x] + " → " + now.knobs[x]); });
+  ["cot", "touched", "drawer", "harmony"].forEach((x) => { if (now[x] !== k.form[x]) off.push(x + ": " + JSON.stringify(k.form[x]) + " → " + JSON.stringify(now[x])); });
+  if (document.getElementById("setupLib").value !== k.pick) off.push("preset " + k.pick + " → " + document.getElementById("setupLib").value);
+  if (localStorage.getItem("yue2.askScore") !== k.askScore) off.push("askScore");
+  if (k.cv && cv && (cv.tab !== k.cv.tab || cv.sub !== k.cv.sub)) off.push("canvas " + k.cv.tab + "/" + k.cv.sub + " → " + cv.tab + "/" + cv.sub);
+  if (k.cv && cv && k.cv.pass && (window.ruachTakes() || []).some((t) => t.name === k.cv.pass) && cv.pass !== k.cv.pass) off.push("take in hand " + k.cv.pass + " → " + cv.pass);
+  if (k.room && document.body.dataset.tab !== k.room) off.push("room " + k.room + " → " + document.body.dataset.tab);
+  const ask = document.querySelector(".hd-back.is-on:not(.is-leaving)"), running = !!document.querySelector("#libList .is-running-row");
+  if (ask) { const no = ask.querySelector(".hd-no") || ask.querySelector(".hd-yes"); if (no) no.click(); }
+  const o = { off, ask: ask ? ask.innerText.replace(/\\s+/g, " ").slice(0, 120) : "", running, draft: !!k.draft, draftErr: k.draftErr || "" };
+  delete window.__ss; return o; })()`);
+check("  and leaves the page as it found it: the form's fields, its mode, Chords and the preset in hand, the canvas, the take in hand and the room; no ask open, no song running",
+  ssEnd.off.length === 0 && !ssEnd.ask && !ssEnd.running && ssEnd.draft && !ssEnd.draftErr, JSON.stringify(ssEnd));
+
+// DAW Ф5 · 07 (the DAW vision of 28.11.2026: «возврат из хоста… версия дорожки в Студии»; «микс наружу»): the bridge's way back and the mix out, dark
+// until 2.1.1 behind Engine → Defaults → «DAW: next features (2.1.1)» (3172), which this section turns on in its own page and puts back. Off: no
+// «Bring a stem back…» in a lane's menu and the projects' bodies as before (no daw). On: the menu offers it, the file goes to POST /lab/daw/version
+// with the take, the set and the lane, the set read again and the lane playing the returned version, its chip naming it; a refusal said in the bar's
+// words; the REAPER project asked with the DAW's mix (its set, its ruach.mix/1, the versions it plays) and its toast counting the lanes and what did not go
+section("Bring a stem back and the DAW's mix out (DAW Ф5 · 07, DAW: next features): off, no menu item and no mix sent; on, a stem from another DAW lands as a version of its lane, its chip names it, a refusal said; the REAPER project carries the DAW's mix and says what did not go");
+const f07 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, realClick = HTMLAnchorElement.prototype.click, o = {}, sent = [], asked = [];
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const A = "derived/stems-eight", R = "derived/return-1/guitar.flac";
+  let back = false, refuse = false;
+  const strips = () => ["lead_vocal", "guitar"].map((n) => ({ name: n, title: n === "guitar" ? "Guitar" : "Lead vocal", path: A + "/" + n + ".flac",
+    versions: [{ id: "", label: "as split", path: A + "/" + n + ".flac" }].concat(n === "guitar" && back ? [{ id: "return-1", label: "From REAPER \\u00b7 Guitar", path: R, created: "2026-12-02 16:40" }] : []) }));
+  const row = document.querySelector("#libList .take[data-name]"), T = row && row.dataset.name;
+  const flagWas = localStorage.getItem("yue2.daw.next");
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/daw/set")) return json({ set: A, mode: "eight", source: "audio.wav", seconds: 40, rate: 48000, channels: 2, strips: strips(), rest: "rest", rest_of: "eight", splits: [] });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, (_, i) => Math.abs(Math.sin(i / 30)) * 0.8), seconds: 40 });
+    if (u.startsWith("/lab/daw/mixes") || u.startsWith("/lab/daw/mix")) return json({ working: null, named: [] });
+    if (u.startsWith("/lab/daw/version?")) { asked.push({ u, body: opt && opt.body, type: opt && opt.headers && opt.headers["Content-Type"] });
+      if (refuse) return json({ error: "the stem is 0:40.060 long, the lane 0:40.000: a version is the lane's length within 0.05 s (render from 0:00.000 to 0:40.000, the song's start to its end)" }, 400);
+      back = true; return json({ id: "return-1", kind: "return", lane: "guitar", set: A, files: [{ file: "guitar.flac", path: R, name: "From REAPER \\u00b7 Guitar", source: A + "/guitar.flac" }] }); }
+    if (u === "/lab/daw") return json({ daws: [{ id: "bitwig", name: "Bitwig Studio", by: "Bitwig", state: "first", here: false, licence: "", install: "" },
+      { id: "reaper", name: "REAPER", by: "Cockos", state: "second", here: false, licence: "", install: "" }] });
+    if (u.startsWith("/lab/derived?name=")) return json({ name: T, running: [], derived: [{ id: "stems-eight", kind: "stems", mode: "eight", created: "2026-12-02 10:00",   // the tree the set stands in, read again after a return
+      files: ["lead_vocal", "guitar"].map((n) => ({ name: n, file: n + ".flac", path: A + "/" + n + ".flac" })) }].concat(back ? [{ id: "return-1", kind: "return", source: A + "/guitar.flac",
+      label: "From REAPER \u00b7 Guitar", created: "2026-12-02 16:40", files: [{ file: "guitar.flac", path: R, name: "From REAPER \u00b7 Guitar", source: A + "/guitar.flac" }] }] : []) });
+    if (u === "/lab/daw/reaper" || u === "/lab/dawproject") {
+      const b = JSON.parse(opt.body); sent.push({ u, b });
+      return json(Object.assign({ tracks: ["Mix"], bpm: 120, meter: "4/4", bytes: 1048576, path: "derived/x/x.zip", marks: 0, said: ["1 audio track", "no score", "lyrics: 2 lines, 2 sections"] },
+        b.daw ? { mix: { lanes: 3, untranslated: ["Guitar: compressor"], set: b.daw.set } } : {}));
+    }
+    return real(u, opt); };
+  HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute("download")) return; return realClick.call(this); };
+  const lane = (n) => document.querySelector('#mxLanes .mx-lane[data-strip="' + n + '"]');
+  const menuWas = HeresyMenu.open; let items = null;
+  const menuOf = (n) => { items = null; HeresyMenu.open = (x, y, it) => { items = it; }; lane(n).querySelector(".mx-name").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+    HeresyMenu.open = menuWas; return (items || []).filter(Boolean); };
+  const backItem = (n) => menuOf(n).filter((x) => x.label === "Bring a stem back\\u2026")[0];
+  const toastText = () => [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent).join(" | ");
+  const stateText = () => (document.getElementById("mxState") || {}).textContent || "";
+  const stateBad = () => !!(document.getElementById("mxState") && document.getElementById("mxState").classList.contains("is-bad"));
+  const exportBy = async (attr) => {
+    HeresyDaw.open(); await wait(300);
+    o.dwMix = (o.dwMix || "") + (document.querySelector(".dw-mix") ? "1" : "0");
+    const b = document.querySelector("[" + attr + "]"); if (!b || b.disabled) { HeresyDaw.close(); return false; }
+    const n = sent.length; b.click();
+    for (let i = 0; i < 40 && sent.length === n; i++) await wait(100);
+    await wait(300); HeresyDaw.close(); return sent.length > n;
+  };
+  const wav = () => { const sr = 48000, n = 4800, b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o2, x) => { for (let i = 0; i < x.length; i++) v.setUint8(o2 + i, x.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const give = async (name) => {
+    for (let i = 0; i < 20 && !document.getElementById("mxReturnIn"); i++) await wait(50);
+    const inp = document.getElementById("mxReturnIn");
+    if (!inp) return false;
+    const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(wav())], name, { type: "audio/wav" }));
+    inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); return true; };
+  try {
+    localStorage.removeItem("yue2.daw.next");
+    o.take = !!T;
+    row.click(); await wait(400);
+    for (let i = 0; i < 30 && (HeresyMixer.state().take !== T); i++) await wait(100);
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    document.getElementById("dawPanel").open = true;
+    window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [{ kind: "stems", source: A + "/lead_vocal.flac", label: "↳ Lead Vocal" }] } }));
+    for (let i = 0; i < 40 && !lane("guitar"); i++) await wait(100);
+    o.lanes = !!lane("guitar");
+    // off
+    o.offItem = !!backItem("guitar");
+    o.offSent = await exportBy("data-dw-reaper");
+    o.offBody = sent.length ? ("daw" in sent[sent.length - 1].b) : "none";
+    // on
+    localStorage.setItem("yue2.daw.next", "1");
+    const it = backItem("guitar");
+    o.onItem = !!it; o.hint = it ? it.hint : "";
+    o.restItem = !!(lane("rest") && backItem("rest"));
+    if (it) it.action();
+    o.input = await give("Guitar.wav");
+    const chip = () => { const l = lane("guitar"), v = l && l.querySelector(".mx-verb"); return v ? v.textContent : ""; };
+    o.said0 = stateText(); o.head = !!document.getElementById("mxHead");
+    for (let i = 0; i < 60 && !/From REAPER/.test(chip()); i++) await wait(100);
+    await wait(200);
+    const a = asked[0] || { u: "" }, qs = new URLSearchParams(a.u.split("?")[1] || "");
+    o.ask = { name: qs.get("name") === T, set: qs.get("set"), lane: qs.get("lane"), file: qs.get("file"), file2: a.body instanceof File && a.body.name, type: a.type };
+    o.chip = chip();
+    o.vers = ((HeresyMixer.k.info() || { strips: [] }).strips.filter((s) => s.name === "guitar")[0] || { versions: [] }).versions.map((v) => v.label).join(" | ");
+    o.playing = (HeresyMixer.state().versions || {}).guitar;
+    o.said = stateText();
+    // a refusal, in the bar's words
+    refuse = true;
+    const it2 = backItem("guitar"); if (it2) it2.action();
+    await give("Guitar long.wav");
+    for (let i = 0; i < 40 && !/did not come back/.test(stateText()); i++) await wait(100);
+    o.refused = stateText(); o.bad = stateBad();
+    // the mix out
+    o.onSent = await exportBy("data-dw-reaper");
+    const d = sent.length ? sent[sent.length - 1].b.daw : null;
+    o.daw = d ? { set: d.set, schema: d.mix && d.mix.schema, guitar: (d.versions || {}).guitar } : null;
+    for (let i = 0; i < 30 && !/the DAW's mix as it plays/.test(toastText()); i++) await wait(100);
+    o.toast = toastText();
+  } catch (e) { o.err = String(e && e.stack || e); } finally {
+    window.fetch = real; HTMLAnchorElement.prototype.click = realClick; HeresyMenu.open = menuWas;
+    if (flagWas == null) localStorage.removeItem("yue2.daw.next"); else localStorage.setItem("yue2.daw.next", flagWas);
+    HeresyMixer.setTake(null); if (T) Object.keys(localStorage).filter((k) => k.indexOf("yue2.mixer:" + T + ":") === 0).forEach((k) => localStorage.removeItem(k));
+    try { HeresyDaw.close(); } catch (e) { /* closed */ }
+    const ri = document.getElementById("mxReturnIn"); if (ri) ri.remove();
+    document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+  }
+  return JSON.stringify(o); })()`);
+const F07 = JSON.parse(f07);
+check("off: a lane's menu offers no «Bring a stem back…», the REAPER project is asked without the DAW's mix, the DAW window says nothing of it",
+  F07.take && F07.lanes && !F07.offItem && F07.offSent && F07.offBody === false && /^0/.test(F07.dwMix || ""), f07);
+check("  on: the lane's menu offers it (none on the Rest), its hint the rule: the lane's length within 0.05 s, its sample rate",
+  F07.onItem && !F07.restItem && /within 0\.05 s/.test(F07.hint) && /sample rate/.test(F07.hint), f07);
+check("  the file goes to POST /lab/daw/version with the take, the set and the lane, as itself",
+  F07.input && F07.ask && F07.ask.name && F07.ask.set === "derived/stems-eight" && F07.ask.lane === "guitar" && F07.ask.file === "Guitar.wav" && F07.ask.file2 === "Guitar.wav" && F07.ask.type === "application/octet-stream", f07);
+check("  the set read again: the lane plays the returned version, its chip names it (From REAPER · Guitar, 2/2), the bar says it came back",
+  F07.playing === "derived/return-1/guitar.flac" && /From REAPER · Guitar/.test(F07.chip) && /2\/2/.test(F07.chip) && /Guitar\.wav came back as a version of Guitar/.test(F07.said),
+  JSON.stringify({ err: F07.err, head: F07.head, playing: F07.playing, chip: F07.chip, vers: F07.vers, said0: F07.said0, said: F07.said, input: F07.input, ask: F07.ask }));
+check("  a refusal said in the bar in the lab's words (the lengths, what to render), marked bad",
+  /The stem did not come back: the stem is 0:40\.060 long/.test(F07.refused) && F07.bad, JSON.stringify({ err: F07.err, refused: F07.refused, bad: F07.bad }));
+check("  the REAPER project asked with the DAW's mix: its set, its ruach.mix/1, the version each lane plays; the toast counts the lanes and what did not go; the DAW window says what goes",
+  F07.onSent && F07.daw && F07.daw.set === "derived/stems-eight" && F07.daw.schema === "ruach.mix/1" && F07.daw.guitar === "derived/return-1/guitar.flac" &&
+  /the DAW's mix as it plays: 3 lanes · not carried over: 1 \(the project's notes say what\)/.test(F07.toast) && /1$/.test(F07.dwMix || ""),
+  JSON.stringify({ err: F07.err, onSent: F07.onSent, daw: F07.daw, toast: (F07.toast || "").slice(-200), dwMix: F07.dwMix }));
+
+// DAW Ф5 · 07, the skeptic's round trip (02.12.2026): a stem rendered from the project the Studio sent out already carries what the lane prints
+// there (trim, polarity, width, shift, silences, moves). With DAW: next features on, «Bring a stem back…» sends the lane's settings as «printed»,
+// «Bring back a stem of the bare lane…» (only on a lane that prints something) sends none; the version the lab answers carries the print, and
+// while it plays the lane is heard with its settings less it (k.heard: the trim and the shift by their difference, the polarity when it changed,
+// the width by its ratio, the silences and moves drawn since), its settings untouched; the lane's own stem hears them whole; the bar says so and
+// says a hot stem's peak
+section("A stem back carries what the lane printed (DAW Ф5 · 07, the skeptic's round trip): the export's print asked, the version heard less it, the bare lane's stem without, the bar says what and a hot stem's peak; none on record said; a refusal with no words said as its status");
+const f07p = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, asked = [];
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const A = "derived/stems-eight", R = "derived/return-p/guitar.flac", R2 = "derived/return-b/guitar.flac";
+  const EXPORTED = { trim_db: -6, invert: true, width: 0.5, offset_s: 0.01, muted: [[1, 2]], edits: [{ op: "move", a: 2.5, b: 3, to: 0.2 }] };   // what the lab kept of the export
+  let printed = null, back = 0;
+  const strips = () => ["lead_vocal", "guitar"].map((n) => ({ name: n, title: n === "guitar" ? "Guitar" : "Lead vocal", path: A + "/" + n + ".flac",
+    versions: [{ id: "", label: "as split", path: A + "/" + n + ".flac" }].concat(n === "guitar" && back > 0 ? [Object.assign({ id: "return-p", label: "From REAPER \\u00b7 Guitar", path: R, created: "2026-12-02 20:40" }, printed ? { printed: printed } : {})] : [])
+      .concat(n === "guitar" && back > 1 ? [{ id: "return-b", label: "Returned \\u00b7 Guitar bare", path: R2, created: "2026-12-02 20:41" }] : []) }));
+  const row = document.querySelector("#libList .take[data-name]"), T = row && row.dataset.name;
+  const flagWas = localStorage.getItem("yue2.daw.next");
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/daw/set")) return json({ set: A, mode: "eight", source: "audio.wav", seconds: 40, rate: 48000, channels: 2, strips: strips(), rest: "rest", rest_of: "eight", splits: [] });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, (_, i) => Math.abs(Math.sin(i / 30)) * 0.8), seconds: 40 });
+    if (u.startsWith("/lab/daw/mixes") || u.startsWith("/lab/daw/mix")) return json({ working: null, named: [] });
+    if (u.startsWith("/lab/daw/version?")) { const qs = new URLSearchParams(u.split("?")[1]); asked.push({ from: qs.get("printed_from"), printed: qs.get("printed"), scope: qs.get("scope") });
+      if (back === 3) { back = 4; return Promise.resolve(new Response("", { status: 414 })); }
+      if (back === 2) { back = 3; return json({ id: "return-n", kind: "return", lane: "guitar", set: A, returned: { from: "file" }, printed_from: { export: null }, files: [{ file: "guitar.flac", path: "derived/return-n/guitar.flac", source: A + "/guitar.flac" }] }); }
+      if (back === 0) { printed = qs.get("printed_from") === "export" ? EXPORTED : null; back = 1;
+        return json(Object.assign({ id: "return-p", kind: "return", lane: "guitar", set: A, returned: { from: "file", peak_dbfs: 2.34 }, files: [{ file: "guitar.flac", path: R, source: A + "/guitar.flac" }] }, printed ? { printed: printed } : {})); }
+      back = 2; return json({ id: "return-b", kind: "return", lane: "guitar", set: A, returned: { from: "file" }, files: [{ file: "guitar.flac", path: R2, source: A + "/guitar.flac" }] }); }
+    if (u.startsWith("/lab/derived?name=")) return json({ name: T, running: [], derived: [{ id: "stems-eight", kind: "stems", mode: "eight", created: "2026-12-02 10:00",
+      files: ["lead_vocal", "guitar"].map((n) => ({ name: n, file: n + ".flac", path: A + "/" + n + ".flac" })) }] });
+    return real(u, opt); };
+  const lane = (n) => document.querySelector('#mxLanes .mx-lane[data-strip="' + n + '"]');
+  const menuWas = HeresyMenu.open; let items = null;
+  const menuOf = (n) => { items = null; HeresyMenu.open = (x, y, it) => { items = it; }; lane(n).querySelector(".mx-name").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+    HeresyMenu.open = menuWas; return (items || []).filter(Boolean).map((x) => x.label); };
+  const item = (n, label) => { items = null; HeresyMenu.open = (x, y, it) => { items = it; }; lane(n).querySelector(".mx-name").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+    HeresyMenu.open = menuWas; return (items || []).filter(Boolean).filter((x) => x.label === label)[0]; };
+  const stateText = () => (document.getElementById("mxState") || {}).textContent || "";
+  const wav = () => { const sr = 48000, n = 4800, b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o2, x) => { for (let i = 0; i < x.length; i++) v.setUint8(o2 + i, x.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const give = async (name) => {
+    for (let i = 0; i < 20 && !document.getElementById("mxReturnIn"); i++) await wait(50);
+    const inp = document.getElementById("mxReturnIn");
+    if (!inp) return false;
+    const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(wav())], name, { type: "audio/wav" }));
+    inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); return true; };
+  const K = HeresyMixer.k;
+  const pick = (h) => h ? { trim: h.trim_db, inv: h.invert, width: h.width, off: h.offset_s, muted: h.muted.length, edits: h.edits.length } : null;
+  try {
+    localStorage.setItem("yue2.daw.next", "1");
+    o.take = !!T;
+    row.click(); await wait(400);
+    for (let i = 0; i < 30 && (HeresyMixer.state().take !== T); i++) await wait(100);
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    document.getElementById("dawPanel").open = true;
+    window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [{ kind: "stems", source: A + "/lead_vocal.flac", label: "↳ Lead Vocal" }] } }));
+    for (let i = 0; i < 40 && !lane("guitar"); i++) await wait(100);
+    o.lanes = !!lane("guitar");
+    K.S.strips.guitar = { trim_db: -6, invert: true, width: 0.5, offset_s: 0.01, muted: [[1, 2]], edits: [{ op: "move", a: 2.5, b: 3, to: 0.2 }], gain_db: -3, pan: 0.3 };
+    o.menuG = menuOf("guitar").filter((l) => /stem/.test(l));
+    o.menuV = menuOf("lead_vocal").filter((l) => /stem/.test(l));
+    o.print = K.lanePrint("guitar");
+    const it = item("guitar", "Bring a stem back\\u2026"); if (it) it.action();
+    o.input = await give("Guitar.wav");
+    for (let i = 0; i < 60 && K.versionOf("guitar") !== R; i++) await wait(100);
+    await wait(200);
+    o.sent = asked[0] || null; o.pageScope = new URLSearchParams(location.search).get("scope");
+    o.playing = K.versionOf("guitar");
+    o.said = stateText();
+    o.heard = pick(K.heard("guitar")); o.strip = pick(K.strip("guitar"));
+    K.set("guitar", "trim_db", -8); K.S.strips.guitar.muted = [[1, 2], [3.2, 3.4]];
+    o.heard2 = pick(K.heard("guitar"));
+    K.setVersion("guitar", A + "/guitar.flac");
+    o.heardOwn = pick(K.heard("guitar")); o.same = K.heard("guitar") !== null && JSON.stringify(K.heard("guitar")) === JSON.stringify(K.strip("guitar"));
+    const it2 = item("guitar", "Bring back a stem of the bare lane\\u2026"); if (it2) it2.action();
+    o.input2 = await give("Guitar bare.wav");
+    for (let i = 0; i < 60 && asked.length < 2; i++) await wait(100);
+    await wait(300);
+    o.sent2 = asked.length > 1 ? asked[1] : "none";
+    o.said2 = stateText();
+    o.heardBare = pick(K.heard("guitar")); o.playing2 = K.versionOf("guitar");
+    for (const [k, name] of [[3, "Guitar again.wav"], [4, "Guitar long.wav"]]) {
+      const it3 = item("guitar", "Bring a stem back\u2026"); if (it3) it3.action();
+      o["input" + k] = await give(name);
+      for (let i = 0; i < 60 && asked.length < k; i++) await wait(100);
+      for (let i = 0; i < 30 && HeresyMixer.k.S.returnBusy; i++) await wait(100);
+      await wait(200);
+      o["said" + k] = stateText();
+    }
+  } catch (e) { o.err = String(e && e.stack || e); } finally {
+    window.fetch = real; HeresyMenu.open = menuWas;
+    if (flagWas == null) localStorage.removeItem("yue2.daw.next"); else localStorage.setItem("yue2.daw.next", flagWas);
+    HeresyMixer.setTake(null); if (T) Object.keys(localStorage).filter((k) => k.indexOf("yue2.mixer:" + T + ":") === 0).forEach((k) => localStorage.removeItem(k));
+    const ri = document.getElementById("mxReturnIn"); if (ri) ri.remove();
+    document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+  }
+  return JSON.stringify(o); })()`);
+const F7P = JSON.parse(f07p);
+check("a lane that prints something offers both «Bring a stem back…» and «Bring back a stem of the bare lane…»; a lane that prints nothing only the first",
+  F7P.take && F7P.lanes && JSON.stringify(F7P.menuG) === JSON.stringify(["Bring a stem back…", "Bring back a stem of the bare lane…"]) && JSON.stringify(F7P.menuV) === JSON.stringify(["Bring a stem back…"]), f07p);
+check("  «Bring a stem back…» asks the lab for what the exported project printed (printed_from=export), sends none of the lane's settings in the address, and names this page's scope",
+  F7P.input && F7P.sent && F7P.sent.from === "export" && F7P.sent.printed === null && F7P.sent.scope === F7P.pageScope, JSON.stringify({ err: F7P.err, sent: F7P.sent, scope: F7P.pageScope }));
+check("  the version plays and the bar says it carries the lane's own settings and the hot stem's peak (+2.3 dBFS, kept in floating point)",
+  F7P.playing === "derived/return-p/guitar.flac" && /Guitar\.wav came back as a version of Guitar; it carries this lane's own trim, polarity, width, silences and moves: they are set aside while it plays; it peaks at \+2\.3 dBFS: kept in floating point, nothing clipped/.test(F7P.said),
+  JSON.stringify({ err: F7P.err, playing: F7P.playing, said: F7P.said }));
+check("  while it plays the lane is heard less its print (trim 0, polarity as it came, width 1, no shift, no silence, no move), its settings untouched",
+  JSON.stringify(F7P.heard) === JSON.stringify({ trim: 0, inv: false, width: 1, off: 0, muted: 0, edits: 0 }) && JSON.stringify(F7P.strip) === JSON.stringify({ trim: -6, inv: true, width: 0.5, off: 0.01, muted: 1, edits: 1 }),
+  JSON.stringify({ heard: F7P.heard, strip: F7P.strip }));
+check("  a trim moved to −8 dB and a silence drawn since are heard on it as −2 dB and that one silence",
+  JSON.stringify(F7P.heard2) === JSON.stringify({ trim: -2, inv: false, width: 1, off: 0, muted: 1, edits: 0 }), JSON.stringify(F7P.heard2));
+check("  the lane's own stem hears every setting whole (heard is strip itself)",
+  F7P.same && JSON.stringify(F7P.heardOwn) === JSON.stringify({ trim: -8, inv: true, width: 0.5, off: 0.01, muted: 2, edits: 1 }), JSON.stringify({ heardOwn: F7P.heardOwn, same: F7P.same }));
+check("  «Bring back a stem of the bare lane…» sends no «printed»; that version hears the lane's settings whole, the bar says nothing of a print",
+  F7P.input2 && F7P.sent2 && F7P.sent2.from === null && F7P.sent2.printed === null && F7P.playing2 === "derived/return-b/guitar.flac" && JSON.stringify(F7P.heardBare) === JSON.stringify({ trim: -8, inv: true, width: 0.5, off: 0.01, muted: 2, edits: 1 })
+  && /Guitar bare\.wav came back as a version of Guitar/.test(F7P.said2) && !/carries|peaks/.test(F7P.said2), JSON.stringify({ err: F7P.err, sent2: F7P.sent2, playing2: F7P.playing2, heardBare: F7P.heardBare, said2: F7P.said2 }));
+check("  no export on record: the bar says nothing is set aside",
+  F7P.input3 && /Guitar again\.wav came back as a version of Guitar; no project exported from this set with the DAW's mix is on record, so nothing is set aside/.test(F7P.said3), JSON.stringify({ err: F7P.err, said3: F7P.said3 }));
+check("  a refusal with no words (a proxy's empty 414) is said as its status, not as a JSON error",
+  F7P.input4 && /The stem did not come back: heresy-lab answered 414/.test(F7P.said4) && !/JSON/.test(F7P.said4), JSON.stringify({ err: F7P.err, said4: F7P.said4 }));
+
+// HERESY 3186 (Viktor 02.12.2026: «Идея по обмену между Студиями…»; 2.2.0, In the Making): a WAV or FLAC carries its take's card and an import with one
+// makes the take whole, only with Engine → Defaults → «Take cards in WAV and FLAC (2.2.0, experimental)» on, which this section turns on in its own page
+// and puts back. Off: the take's links, the import and the ZIP ask the lab nothing new (2.1.0's); on: the WAV and FLAC links ask card=1 (the MP3 never),
+// the import asks card=1 and says the card's Studio or why it was not taken, the ZIP asks «card»; a take imported with a card says the other Studio in its
+// passport. The lab's Content Credentials state, the import's answer and the ZIP's packing are stood in; a take of the mock written with such a request
+section("Take cards in WAV and FLAC (3186, 2.2.0): off, the links, the import and the ZIP as 2.1.0's and the switch shown only with Expert; on, WAV and FLAC links ask card=1 (never the MP3), the import asks it and says the card's Studio or why not, the ZIP asks «card»; a take imported with a card names the other Studio in its passport; Russian");
+const N3186 = "20261202-235900-01-import-take-card-3186";
+{
+  const { readdirSync: ls86, copyFileSync: cp86, writeFileSync: wf86, mkdirSync: md86, existsSync: ex86 } = await import("node:fs");
+  const src = ls86(mockOutputs).find((n) => ex86(mockOutputs + "/" + n + "/meta.json") && ex86(mockOutputs + "/" + n + "/audio.wav"));
+  if (src) {
+    md86(mockOutputs + "/" + N3186, { recursive: true });
+    cp86(mockOutputs + "/" + src + "/audio.wav", mockOutputs + "/" + N3186 + "/audio.wav");
+    const sm = JSON.parse(readFileSync(mockOutputs + "/" + src + "/meta.json", "utf8"));
+    wf86(mockOutputs + "/" + N3186 + "/meta.json", JSON.stringify({ title: "Card 3186", created: Math.floor(Date.now() / 1000) - 60, seconds: sm.seconds, format: "wav24",
+      favorite: false, truncated: false, render_seconds: 753.5, song: 0, variation: 0, provided_score: false, model: "RS-FTW-4.6B-Q8_0" }));
+    wf86(mockOutputs + "/" + N3186 + "/request.json", JSON.stringify({ title: "Card 3186", style: "Russian, male vocal, heavy rock", lyrics: "[Verse]\nla la", cot: "full",
+      lm_seed: 758172462, seed: 665721913, abc_seed: 758172462, backbone: "RS-FTW-4.6B-Q8_0", vae: "rs-x3-v1", steps: 48, solver: "multistep", cfg_scale: 1.6, cfg_lyrics: -1,
+      loras: [], sliders: [], imported: { file: "Card 3186.flac", bytes: 1000, at: "2026-12-02 23:59",
+        card: { schema: "ruach.take-card/1", studio: "2.1.0", take: "20261202-190032-take-card-source", made: "2026-12-02 19:00", masked: 0 } } }));
+  }
+}
+const tc86 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, RealXHR = window.XMLHttpRequest, HC = window.HeresyCollection, o = {}, sent = [], xs = [];
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const kept = { cards: localStorage.getItem("yue2.takeCards"), expert: localStorage.getItem("yue2.samplingExpert") };
+  const tabWas = document.body.dataset.tab || "create", landWas = HC.landable;
+  const A = ([...document.querySelectorAll("#libList .take[data-name]:not(.is-fav):not([data-run])")].map((r) => r.dataset.name).filter((n) => n !== ${JSON.stringify(N3186)}))[0];
+  const row = { name: A, title: "take " + String(A).slice(-6), created: Math.floor(Date.now() / 1000) - 600, seconds: 60, favorite: false, kind: "generated", cot: "off",
+    derived: [], hidden: false, workspaces: [], rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false };
+  let reply = null, inCat = false;
+  window.fetch = (u, opt) => { u = String(u);
+    if (u === "/lab/c2pa") return json({ on: false, available: true, signer: "own" });
+    if (inCat && u.startsWith("/lab/catalog")) return new Promise(() => {});
+    if (inCat && u.startsWith("/lab/collection") && !u.startsWith("/lab/collection/diamonds") && opt && opt.body) return json({ takes: [row], workspaces: [], trash_days: 0, locks: {}, pins: {}, frozen: [] });
+    if (u.startsWith("/lab/export") && opt && opt.method === "POST") { sent.push(JSON.parse(opt.body)); return json({ id: "zz3186" }, 202); }
+    if (u.startsWith("/lab/export?id=")) return json({ status: "failed", error: "a check: nothing packed" });
+    return real(u, opt); };
+  function FakeXHR() { this.upload = {}; }
+  FakeXHR.prototype.open = function (m, u) { this.u = u; };
+  FakeXHR.prototype.setRequestHeader = function () {};
+  FakeXHR.prototype.send = function () { const x = this; xs.push(x.u); x.status = 200; x.statusText = "OK"; x.responseText = JSON.stringify(reply);
+    setTimeout(() => { if (x.upload.onload) x.upload.onload(); if (x.onload) x.onload(); }, 30); };
+  const links = () => ({ wav: (document.getElementById("dlTakeAudio") || {}).href || "", flac: (document.getElementById("dlTakeFlac") || {}).href || "", mp3: (document.getElementById("dlTakeMp3") || {}).href || "" });
+  const toastText = () => [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent).join(" | ");
+  const toastBad = (re) => [...document.querySelectorAll("#toasts .toast")].some((t) => re.test(t.textContent) && /bad/.test(t.className));
+  const flip = (key, on) => { const c = document.querySelector('#defaultsCard [data-def-check="' + key + '"]'); if (!c) return false; c.checked = on; c.dispatchEvent(new Event("change", { bubbles: true })); return true; };
+  const label = () => { const c = document.querySelector('#defaultsCard [data-def-check="yue2.takeCards"]'); return c && c.closest("label"); };
+  const importOnce = async (name) => {
+    const n = xs.length;
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(250);
+    const inp = document.getElementById("impFile"); if (!inp) return false;
+    const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array([102, 76, 97, 67, 0, 0, 0, 34])], name, { type: "audio/flac" }));
+    inp.files = dt.files; document.getElementById("impTitle").value = "";
+    document.getElementById("impRun").click();
+    await until(() => xs.length > n, 4000); await wait(500);
+    return xs.length > n ? xs[xs.length - 1] : "";
+  };
+  try {
+    localStorage.removeItem("yue2.takeCards");
+    HC.landable = () => "\\ud83d\\udea8 IMPORTED \\u00b7 claude";
+    window.XMLHttpRequest = FakeXHR;
+    await window.HeresyC2pa.reload(); await wait(100);
+    o.take = !!A;
+    window.ruachOpenTake(A); await wait(400);
+    // off
+    o.offLinks = links();
+    o.expertOff = (() => { const card = document.getElementById("defaultsCard"), l = label(); if (!l || !card) return "none"; flip("yue2.samplingExpert", false);
+      return getComputedStyle(l).display; })();
+    flip("yue2.samplingExpert", true); await wait(100);
+    o.expertOn = label() ? getComputedStyle(label()).display : "none";
+    reply = { name: A, title: "Song", seconds: 40, workspace: "\\ud83d\\udea8 IMPORTED \\u00b7 claude", card: { studio: "2.1.0", take: "x", masked: 0, ignored: 0 } };
+    o.offImport = await importOnce("Song.flac");
+    o.offToast = toastText();
+    inCat = true;
+    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(500);
+    const all = document.querySelector('#collSide [data-place=""]'); if (all) all.click(); await wait(150);
+    await HC.act({ op: "hide", names: [] }, null, true); await wait(400);
+    const box = document.querySelector("#collGrid .coll-card .coll-check input");
+    if (box && !box.checked) { box.click(); await wait(150); }
+    HC.exportChecked({ format: "flac", derived: false }); await wait(500);
+    o.offZip = sent.length ? ("card" in sent[sent.length - 1]) : "none";
+    // on, by its own switch in Engine → Defaults
+    o.flipped = flip("yue2.takeCards", true); await wait(150);
+    o.stored = localStorage.getItem("yue2.takeCards");
+    HC.exportChecked({ format: "wav", derived: false }); await wait(500);
+    o.onZip = sent.length ? sent[sent.length - 1].card : "none";
+    const b2 = document.querySelector("#collGrid .coll-card .coll-check input:checked"); if (b2) { b2.click(); await wait(100); }
+    inCat = false;
+    window.ruachOpenTake(A); await wait(400);
+    o.onLinks = links();
+    o.onImport = await importOnce("Song.flac");
+    o.onToast = toastText();
+    reply = { name: A, title: "Broken", seconds: 40, workspace: "\\ud83d\\udea8 IMPORTED \\u00b7 claude", card: { error: "its card is not JSON (Expecting value)" } };
+    o.badImport = await importOnce("Broken.flac");
+    o.badToast = toastBad(/Its card did not read \\(its card is not JSON \\(Expecting value\\)\\): brought in as a plain take/);
+    // the passport of a take brought in with a card, and of one without
+    await window.ruachRefreshLibrary(); await wait(300);
+    window.ruachOpenTake(${JSON.stringify(N3186)}); await wait(300);
+    const cell = await until(() => document.querySelector('#metaGrid [data-field="Imported"]'), 4000);
+    o.passport = cell ? cell.dataset.value : "";
+    o.model = ((document.querySelector('#metaGrid [data-field="Model"]') || {}).dataset || {}).value || "";
+    window.ruachOpenTake(A); await wait(500);
+    o.plain = !!document.querySelector('#metaGrid [data-field="Imported"]');
+    o.ru = ["Take cards in WAV and FLAC (2.2.0, experimental)", "Its card came along: made in Ruach Studio {0}, its passport whole", "Its card did not read ({0}): brought in as a plain take",
+      "from another Studio: Ruach Studio {0}"].map((k) => window.RuachI18n.t ? (() => { const was = window.RuachI18n.lang ? window.RuachI18n.lang() : "en"; window.RuachI18n.set("ru");
+        const v = window.RuachI18n.t(k); window.RuachI18n.set(was); return v; })() : "");
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real; window.XMLHttpRequest = RealXHR; HC.landable = landWas;
+    if (kept.cards === null) localStorage.removeItem("yue2.takeCards"); else localStorage.setItem("yue2.takeCards", kept.cards);
+    if (kept.expert === null) localStorage.removeItem("yue2.samplingExpert"); else localStorage.setItem("yue2.samplingExpert", kept.expert);
+    if (window.ruachPaintDefaults) window.ruachPaintDefaults();
+    await window.HeresyC2pa.reload();
+    document.querySelector('.topbar [data-tab="' + tabWas + '"]').click(); await wait(300);
+  }
+  return o; })()`);
+{
+  const { rmSync: rm86 } = await import("node:fs");
+  rm86(mockOutputs + "/" + N3186, { recursive: true, force: true });
+  await ev(`window.ruachRefreshLibrary().then(() => true, () => true)`);
+}
+check("off: the take's WAV and FLAC links go through the lab with no card asked; the switch stands only with Expert sampling on",
+  !tc86.err && tc86.take && /\/lab\/c2pa\/file\?/.test(tc86.offLinks.wav) && /\/lab\/c2pa\/file\?/.test(tc86.offLinks.flac) && !/card=1/.test(tc86.offLinks.wav + tc86.offLinks.flac + tc86.offLinks.mp3) &&
+  tc86.expertOff === "none" && tc86.expertOn !== "none", JSON.stringify({ err: tc86.err, off: tc86.offLinks, expertOff: tc86.expertOff, expertOn: tc86.expertOn }));
+check("  off: the import asks no card and says nothing of one; the ZIP's body has no «card» (2.1.0's)",
+  /^\/lab\/import\?file=Song\.flac/.test(tc86.offImport || "") && !/card=1/.test(tc86.offImport || "") && !/Its card/.test(tc86.offToast || "") && tc86.offZip === false,
+  JSON.stringify({ imp: tc86.offImport, toast: (tc86.offToast || "").slice(-160), zip: tc86.offZip }));
+check("on (its own switch in Engine → Defaults): kept as yue2.takeCards=1; the WAV and FLAC links ask card=1, the MP3 never; the ZIP asks «card»: true",
+  tc86.flipped && tc86.stored === "1" && /&card=1$/.test(tc86.onLinks.wav) && /&card=1$/.test(tc86.onLinks.flac) && !/card=1/.test(tc86.onLinks.mp3) && tc86.onZip === true,
+  JSON.stringify({ stored: tc86.stored, on: tc86.onLinks, zip: tc86.onZip }));
+check("  on: the import asks card=1 and says the card's Studio; a card that did not read is said, in the bad colour, the take a plain import",
+  /&card=1$/.test(tc86.onImport || "") && /Its card came along: made in Ruach Studio 2\.1\.0, its passport whole/.test(tc86.onToast || "") && /&card=1$/.test(tc86.badImport || "") && tc86.badToast,
+  JSON.stringify({ imp: tc86.onImport, toast: (tc86.onToast || "").slice(-200), bad: tc86.badImport, badToast: tc86.badToast }));
+check("a take imported with a card names the other Studio in its passport (its model the card's); a take without one has no such row",
+  tc86.passport === "from another Studio: Ruach Studio 2.1.0" && tc86.model === "RS-FTW-4.6B-Q8_0" && tc86.plain === false, JSON.stringify({ passport: tc86.passport, model: tc86.model, plain: tc86.plain }));
+check("  in Russian: the switch, the import's two words and the passport's row",
+  JSON.stringify(tc86.ru) === JSON.stringify(["Карточки семплов в WAV и FLAC (2.2.0, экспериментально)", "Карточка пришла вместе с ним: сделан в Ruach Studio {0}, паспорт целиком",
+    "Карточка не прочиталась ({0}): импортирован как простой семпл", "из другой Студии: Ruach Studio {0}"]), JSON.stringify(tc86.ru));
+
+// DAW Ф1 · 01 and Ф3 · 08 (the DAW vision of 28.11.2026): three sections over a stub of the lab, the DAW opened on a take of their own (never the
+// mock's), every lab call answered in the page, the page's settings put back. (1) 3111's notes and words lanes as 2.1.0 has them (nothing switched
+// on); (2) the note lane and its editor, dark until «DAW: next features» (3172's switch, turned on in this page and put back); (3) Ф1 · 01's tails:
+// the words placed by sections drawn dashed, MuScriptor's notes beside the score's.
+section("The DAW's notes and words lanes (3111, as 2.1.0 has them): drawn under the chords, a note's click and a line's, double-clicks loop, the two switches kept, a Hebrew line drawn right to left, 204 said in words, 400 hides the words");
+// the three sections' stub of the lab and their DAW opened on a take of their own (the mini runs keep this first section in)
+const f08Open = `
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, D = { asked: [], posts: [], timing: "200" };
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const SECS = 40, beats = Array.from({ length: 81 }, (_, i) => i / 2), bars = Array.from({ length: 20 }, (_, i) => i * 2);
+  const GRID = { beats, bars, bar_numbers: bars.map((_, i) => i + 1), num: 4, den: 4, bpm: 120, level: 1, level_auto: 1, phase: 0, phase_how: "heard", phase_sure: true, phases: [], score: true,
+    said: "120 bpm heard", chords: [[0, 8, "Am"], [8, 16, "F"], [16, 24, "C"], [24, 40, "G"]], keys: [[0, "A minor"]],
+    notes: { Vocal: [[1, 1.5, 64], [2, 2.5, 67], [3, 3.5, 69], [12, 13, 76], [21, 22, 71]], Ins: [[0, 2, 45], [8, 10, 41]] } };
+  const ROWS = [{ text: "light comes over the hill", start: 1, end: 4.5, heard: 1, guessed: false, tt: [[1, 1.4], [1.5, 1.9], [2, 2.4], [2.5, 2.9], [3, 3.4]] },
+    { text: "\\u05e9\\u05dc\\u05d5\\u05dd \\u05e2\\u05dc\\u05d9\\u05db\\u05dd", start: 5, end: 9, heard: 1, guessed: false, tt: [[5, 6], [7, 8]] },
+    { text: "again the light again", start: 9, end: 14, heard: 0, guessed: true, tt: [null, null, null, null] },
+    { text: "we rise with the morning", start: 14, end: 19.5, heard: 0, guessed: true, tt: [null, null, null, null, null] },
+    { text: "dust on the road behind", start: 20, end: 24, heard: 1, guessed: false, tt: [[20, 20.5], [21, 21.5], [22, 22.5], [23, 23.5], [23.6, 24]] }];
+  const wav = (secs) => { const sr = 48000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
+  const A = "derived/stems-two", NLD = "derived/notelane-piano-20261203-010000";
+  let strips = ["vocals", "other"].map((n) => ({ name: n, title: n[0].toUpperCase() + n.slice(1), path: A + "/" + n + ".flac", versions: [{ id: "", label: "as split", path: A + "/" + n + ".flac" }] }));
+  const route = {}, q = (s) => document.querySelector(s);
+  window.fetch = (u, opt) => { u = String(u && u.url || u); const m = (opt && opt.method) || "GET";
+    for (const k of Object.keys(route)) if (u.startsWith(k)) { const r = route[k](u, opt); if (r) return r; }
+    if (u.startsWith("/lab/daw/set")) return json({ set: A, mode: "two", source: "audio.wav", seconds: SECS, rate: 48000, channels: 2, strips, rest: "rest", rest_of: "two", splits: [] });
+    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, (_, i) => Math.abs(Math.sin(i / 30)) * 0.8), seconds: SECS });
+    if (u.startsWith("/lab/daw/chunk")) return Promise.resolve(new Response(wav(4), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(wav(0.2), { status: 200, headers: { "Content-Type": "audio/wav" } }));
+    if (u.startsWith("/lab/daw/mixes")) return json({ named: [], working: null });
+    if (u.startsWith("/lab/daw/grid")) { D.asked.push("grid"); return json(GRID); }
+    if (u.startsWith("/lab/timing?")) { D.asked.push("timing:" + D.timing); return D.timing === "200" ? json({ rows: ROWS }) : D.timing === "204" ? Promise.resolve(new Response(null, { status: 204 })) : json({ error: "no lyrics to time" }, 400); }
+    if (u.startsWith("/lab/derived?name=")) return json({ derived: [], running: [] });
+    if (u.startsWith("/lab/perf/beat")) return json({});   // HERESY 3218: the page's own heartbeat once a minute (heresy-perf.js), never written by these
+    if (m !== "GET" && u.startsWith("/lab/")) { D.posts.push(u); return json({}); }
+    return real(u, opt); };
+  const T = "zz-f08-take-" + Date.now() % 100000, own = HeresyMixer.setTake;
+  HeresyMixer.setTake = (t) => (t && t.name.indexOf("zz-f08-") !== 0 ? undefined : own(t));   // the mock's own takes stay out of the DAW while these run
+  const flagWas = localStorage.getItem("yue2.daw.next"), lanesWas = ["yue2.mixer.notes", "yue2.mixer.words", "yue2.mixer.chords"].map((k) => [k, localStorage.getItem(k)]);
+  const open = async (name) => {
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(250);
+    const st = document.querySelector('#postSteps [data-step-panel="dawPanel"]'); if (st) { st.click(); await wait(150); }
+    const node = document.querySelector('#postCanvas .pcv-node[data-node="dawPanel"]'); if (node && !document.getElementById("postCanvas").hidden) { node.click(); await wait(300); }
+    own(null); await wait(150); own({ name, label: "Take F08", seconds: SECS });
+    window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name, files: [{ kind: "stems", source: A + "/vocals.flac", label: "↳ Vocals (Stems)" }] } }));
+    for (let i = 0; i < 60 && document.querySelectorAll("#mxLanes .mx-lane").length < 2; i++) await wait(100);
+    for (let i = 0; i < 40 && !(document.querySelector(".mx-noteslane") && !document.querySelector(".mx-noteslane").hidden); i++) await wait(100);
+    if (!document.body.classList.contains("daw-full") && q("#mxFull")) q("#mxFull").click();   // the DAW on the whole window: the lanes wide enough to read a line
+    await wait(500); };
+  const restore = async () => {
+    window.fetch = real; HeresyMixer.setTake = own;
+    if (flagWas == null) localStorage.removeItem("yue2.daw.next"); else localStorage.setItem("yue2.daw.next", flagWas);
+    lanesWas.forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); });
+    if (window.HeresyNoteLane) HeresyNoteLane.close();
+    if (document.body.classList.contains("daw-full") && q("#mxFull")) q("#mxFull").click();
+    own(null); Object.keys(localStorage).filter((k) => k.indexOf("zz-f08-") >= 0).forEach((k) => localStorage.removeItem(k));
+    const nn = document.getElementById("nlNew"); if (nn) nn.remove();
+    document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(300); };
+  const R = (e) => e.getBoundingClientRect(), st = () => HeresyMixer.state();
+  const xOf = (c, t) => { const r = R(c), s = st(); return r.left + (t - s.t0) / (SECS / s.zoom) * r.width; }, yMid = (c) => R(c).top + R(c).height / 2;
+  const fire = (c, type, x, y, extra) => { const o = Object.assign({ clientX: x, clientY: y, button: 0, buttons: type === "pointerdown" ? 1 : 0, bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: "mouse" }, extra || {});
+    return c.dispatchEvent(/^pointer/.test(type) ? new PointerEvent(type, o) : new MouseEvent(type, o)); };
+  const texts = []; const fillWas = CanvasRenderingContext2D.prototype.fillText, dashWas = CanvasRenderingContext2D.prototype.setLineDash; let dashes = 0;
+  CanvasRenderingContext2D.prototype.fillText = function (t, x, y) { texts.push({ t: String(t), dir: this.direction, align: this.textAlign }); return fillWas.apply(this, arguments); };
+  CanvasRenderingContext2D.prototype.setLineDash = function (a) { if (a && a.length) dashes++; return dashWas.apply(this, arguments); };
+  const unpatch = () => { CanvasRenderingContext2D.prototype.fillText = fillWas; CanvasRenderingContext2D.prototype.setLineDash = dashWas; };
+`;
+
+const f08a = await ev(`(async () => { ${f08Open} const o = {};
+  try {
+    localStorage.removeItem("yue2.daw.next"); ["yue2.mixer.notes", "yue2.mixer.words", "yue2.mixer.chords"].forEach((k) => localStorage.removeItem(k));
+    await open(T);
+    o.loopWas = st().loopOn; if (o.loopWas && q("#mxLoop")) q("#mxLoop").click();   // HERESY 3218: the line's click is checked on the loop off, as found or not
+    const nl = q(".mx-noteslane"), wl = q(".mx-wordslane"), cl = q(".mx-chordlane:not(.mx-lanelet)"), nc = q("canvas[data-mx-notes]"), wc = q("canvas[data-mx-words]");
+    o.shown = !!nl && !nl.hidden && !!wl && !wl.hidden; o.order = !!(cl && nl && wl) && R(cl).bottom <= R(nl).top + 1 && R(nl).bottom <= R(wl).top + 1;
+    o.range = (q(".mx-notes-ctl .mx-lanelet-say") || {}).textContent;
+    fire(nc, "pointerdown", xOf(nc, 12.5), yMid(nc)); fire(nc, "pointerup", xOf(nc, 12.5), yMid(nc)); document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); await wait(200);
+    o.noteAt = st().at;
+    fire(wc, "pointerdown", xOf(wc, 2.5), yMid(wc)); fire(wc, "pointerup", xOf(wc, 2.5), yMid(wc)); document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); await wait(200);
+    o.lineLoop = st().loop; o.lineOn = st().loopOn; o.lineAt = st().at;
+    fire(wc, "dblclick", xOf(wc, 2.5), yMid(wc)); await wait(150); o.dblLine = [st().loopOn, st().loop];
+    fire(nc, "dblclick", xOf(nc, 2.2), yMid(nc)); await wait(150); o.dblNote = [st().loopOn, st().loop];
+    if (st().loopOn && q("#mxLoop")) q("#mxLoop").click();
+    const openMenu = async () => { const lane = q(".mx-ruler-row canvas[data-mx-ruler]"), r = R(lane);
+      lane.dispatchEvent(new MouseEvent("contextmenu", { clientX: r.left + 40, clientY: r.top + 8, bubbles: true, cancelable: true })); await wait(250);
+      return [...document.querySelectorAll(".hm-menu")].slice(-1)[0]; };
+    const item = (m, re) => m ? [...m.querySelectorAll(".hm-item")].find((b) => re.test(b.textContent)) : null;
+    let m = await openMenu(); const ni = item(m, /notes lane/i); if (ni) ni.click(); await wait(200);
+    o.nHidden = q(".mx-noteslane").hidden; o.keptN = localStorage.getItem("yue2.mixer.notes");
+    m = await openMenu(); const wi = item(m, /words lane/i); if (wi) wi.click(); await wait(200);
+    o.wHidden = q(".mx-wordslane").hidden; o.keptW = localStorage.getItem("yue2.mixer.words");
+    texts.length = 0;
+    m = await openMenu(); const n2 = item(m, /notes lane/i); if (n2) n2.click(); await wait(150);
+    m = await openMenu(); const w2 = item(m, /words lane/i); if (w2) w2.click(); await wait(150);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    o.back = !q(".mx-noteslane").hidden && !q(".mx-wordslane").hidden;
+    await wait(300);   // the lanes drawn again at the whole window's width by the switches
+    o.rtl = texts.filter((x) => /[\\u0590-\\u05ff]/.test(x.t)).map((x) => x.dir + "/" + x.align);
+    o.ltr = texts.filter((x) => /^light/.test(x.t))   /* cut to the lane: «light c…» at 607 px */.map((x) => x.dir);
+    o.textsN = texts.length; o.sample = texts.filter((x) => !/^[0-9:]+$/.test(x.t)).slice(-14).map((x) => x.t.slice(0, 24)); o.wc = (() => { const c = q("canvas[data-mx-words]"); return c ? [c.width, Math.round(R(c).width), c.parentNode.hidden, document.body.classList.contains("daw-full")] : null; })();
+    texts.length = 0; D.timing = "204"; await open(T + "b");
+    o.n204 = !q(".mx-wordslane").hidden && texts.some((x) => /Not timed yet/.test(x.t));
+    D.timing = "400"; await open(T + "c");
+    o.n400 = q(".mx-wordslane").hidden && !q(".mx-noteslane").hidden;
+    o.posts = D.posts.slice();
+  } catch (e) { o.err = String(e && e.stack || e); } finally { unpatch(); if (o.loopWas && !st().loopOn && q("#mxLoop")) q("#mxLoop").click(); await restore(); }
+  return JSON.stringify(o); })()`);
+const F8A = JSON.parse(f08a);
+check("the notes and words lanes under the chord lane, in order, the voice's range said (E4–E5)", F8A.shown && F8A.order && F8A.range === "E4–E5", f08a);
+check("  a click on a note moves the playhead to its start", Math.abs((F8A.noteAt || 0) - 12) < 0.02, f08a);
+check("  a click on a line marks its stretch, the loop off, the playhead at its start", F8A.lineLoop && F8A.lineLoop[0] === 1 && F8A.lineLoop[1] === 4.5 && F8A.lineOn === false && Math.abs(F8A.lineAt - 1) < 0.02, f08a);
+check("  a double-click loops the line; on a note, the note", F8A.dblLine && F8A.dblLine[0] === true && F8A.dblLine[1][0] === 1 && F8A.dblNote && F8A.dblNote[0] === true && F8A.dblNote[1][0] === 2 && F8A.dblNote[1][1] === 2.5, f08a);
+check("  the grid menu's two switches hide their lanes and are kept (yue2.mixer.notes, yue2.mixer.words), and back", F8A.nHidden && F8A.wHidden && /^(0|false)$/.test(String(F8A.keptN)) && /^(0|false)$/.test(String(F8A.keptW)) && F8A.back, f08a);
+check("  a Hebrew line drawn right to left, a Latin one left to right", F8A.rtl && F8A.rtl.length > 0 && F8A.rtl.every((x) => x === "rtl/right") && F8A.ltr && F8A.ltr.length > 0 && F8A.ltr.every((x) => x !== "rtl"),
+  JSON.stringify({ rtl: F8A.rtl, ltr: F8A.ltr, n: F8A.textsN, sample: F8A.sample, wc: F8A.wc, err: F8A.err }));
+check("  not timed (204): the words lane says so in words; no lyrics (400): it is hidden, the notes lane stays; nothing written", F8A.n204 && F8A.n400 && (F8A.posts || []).length === 0 && !F8A.err, f08a);
+
+section("The note lane (DAW Ф3 · 08, DAW: next features): off, no ♪ and no editor; on, the editor's notes and chips (one that cannot play says why), one note dragged is one render of the 5 s pieces it touches, Ctrl+Z brings the notes and the version back, a chip re-renders with its instrument, the Oxygen's notes land on the beats and nothing sounds until the render, a new lane made");
+const f08b = await ev(`(async () => { ${f08Open} const o = {}, edits = [], made = [];
+  const NOTES = { [NLD + "/v001.flac"]: [[2, 2.5, 60, 90], [11.0, 11.5, 64, 90], [21, 22, 67, 90]] }; let vn = 1;
+  strips = strips.concat([{ name: "notes_piano", title: "Piano", path: NLD + "/v001.flac", added: true, note_lane: true, versions: [{ id: "", label: "SF2 · Piano · 1", path: NLD + "/v001.flac", note: true }] }]);
+  route["/lab/daw/notelane/instruments"] = () => json({ windows: true, instruments: [
+    { id: "pianoteq:NY Steinway D Classical", kind: "pianoteq", preset: "NY Steinway D Classical", label: "Pianoteq · Steinway D (New York)", ok: true, why: "", licence: "Pianoteq (Modartt): its sound is not for training" },
+    { id: "sfz:user:Duduk:Duduk.sfz", kind: "sfz", label: "SFZ · Duduk", ok: false, why: "an SFZ instrument does not play on Windows yet (sfizz_render is not in the Windows package): choose an SF2 one, or the General MIDI bank" },
+    { id: "sf2:0", kind: "sf2", program: 0, label: "SF2 · Piano", ok: true, why: "" }] });
+  route["/lab/daw/notelane/edit"] = (u, opt) => { const b = JSON.parse(opt.body); edits.push(b); vn++;
+    const path = NLD + "/v00" + vn + ".flac"; NOTES[path] = b.notes;
+    strips.filter((s) => s.name === "notes_piano")[0].versions.push({ id: "notelane-piano-20261203-010000", label: (b.instrument ? b.instrument.label : "SF2 · Piano") + " · " + vn, path, note: true });
+    return json({ same: false, version: { path, label: "v" + vn }, pieces: b.instrument ? [0, 1, 2, 3, 4, 5, 6, 7] : [2], span: b.instrument ? [0, 40] : [10, 15], whole: !!b.instrument, said: "ok" }); };
+  route["/lab/daw/notelane?"] = (u) => { const p = new URLSearchParams(u.split("?")[1]).get("path"); return json({ path: p, notes: NOTES[p] || [], instrument: { id: "sf2:0", kind: "sf2", label: "SF2 · Piano" }, pedal: false }); };
+  route["/lab/daw/notelane"] = (u, opt) => { if (!opt || opt.method !== "POST") return null; const b = JSON.parse(opt.body); made.push(b);
+    strips = strips.concat([{ name: "notes_duduk", title: "Duduk", path: "derived/notelane-duduk-x/v001.flac", added: true, note_lane: true, versions: [{ id: "", label: "SF2 · Piano · 1", path: "derived/notelane-duduk-x/v001.flac", note: true }] }]);
+    NOTES["derived/notelane-duduk-x/v001.flac"] = []; return json({ track: "notes_duduk", version: { path: "derived/notelane-duduk-x/v001.flac" }, said: "0 notes played by SF2 · Piano in 0.1 s" }); };
+  route["/lab/daw/notes"] = () => json({ notes: { muscriptor: {} }, sets: [] });
+  const lane = (n) => q('#mxLanes .mx-lane[data-strip="' + n + '"]');
+  const menuWas = HeresyMenu.open; let items = null;
+  const menuOf = (n) => { items = null; HeresyMenu.open = (x, y, it) => { items = it; }; lane(n).querySelector(".mx-name").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+    HeresyMenu.open = menuWas; return (items || []).filter(Boolean); };
+  const editItem = (n) => menuOf(n).filter((x) => x.label === "Edit notes\\u2026")[0];
+  const kWas = { play: HeresyMixer.k.play, stop: HeresyMixer.k.stop }, played = [];
+  const midiWas = navigator.requestMIDIAccess;
+  try {
+    localStorage.removeItem("yue2.daw.next");
+    await open(T);
+    o.offBtn = !!q("#mxNoteLaneBtn"); o.offItem = !!(lane("notes_piano") && editItem("notes_piano"));
+    localStorage.setItem("yue2.daw.next", "1"); await open(T + "on");
+    o.onBtn = !!q("#mxNoteLaneBtn"); const it = editItem("notes_piano"); o.onItem = !!it; o.stemItem = !!editItem("vocals");
+    if (it) it.action();
+    for (let i = 0; i < 40 && !(q("#nlPanel .nl-chip") && HeresyNoteLane.state().notes.length); i++) await wait(100);
+    await wait(300);
+    const S0 = HeresyNoteLane.state(); o.notes0 = S0.notes; o.path0 = S0.path;
+    o.chips = [...document.querySelectorAll("#nlPanel .nl-chip")].map((b) => [b.textContent, b.disabled, b.dataset.tip || ""]);
+    // one note dragged 0.3 s later: one render of the piece it touches (10–15 s)
+    const c = q("#nlPanel canvas.nl-roll"), a = HeresyNoteLane.at(11.2, 64), b2 = HeresyNoteLane.at(11.5, 64);
+    o.dbg = { a, b2, cr: c && [Math.round(R(c).left), Math.round(R(c).width), Math.round(R(c).height)], view: HeresyMixer.k.view ? HeresyMixer.k.view() : null, panel: q("#nlPanel") && Math.round(R(q("#nlPanel")).width) };
+    fire(c, "pointerdown", a.x, a.y); fire(c, "pointermove", b2.x, b2.y); fire(c, "pointermove", b2.x + 0.5, b2.y); fire(c, "pointerup", b2.x + 0.5, b2.y);
+    for (let i = 0; i < 40 && (edits.length < 1 || HeresyNoteLane.state().busy); i++) await wait(100);
+    await wait(300);
+    o.edits1 = edits.length; o.span1 = edits[0] && edits[0].span; o.moved = edits[0] && edits[0].notes.filter((n) => n[2] === 64)[0];
+    o.from1 = edits[0] && edits[0].path; o.ver1 = (st().versions || {}).notes_piano; o.said1 = HeresyNoteLane.state().said;
+    // Ctrl+Z: the notes and the version before, no render
+    q("#nlPanel canvas.nl-roll").dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true })); await wait(300);
+    o.undoNotes = HeresyNoteLane.state().notes; o.undoVer = (st().versions || {}).notes_piano; o.editsAfterUndo = edits.length;
+    // a chip: the whole lane with its instrument
+    const chip = [...document.querySelectorAll("#nlPanel .nl-chip")].filter((b) => /Steinway/.test(b.textContent))[0]; if (chip) chip.click();
+    for (let i = 0; i < 40 && (edits.length < 2 || HeresyNoteLane.state().busy); i++) await wait(100);
+    await wait(300);
+    o.chipEdit = edits[1] ? { inst: edits[1].instrument && edits[1].instrument.id, span: edits[1].span } : null; o.chipOn = HeresyNoteLane.state().inst; o.ver2 = (st().versions || {}).notes_piano;
+    // the Oxygen 61, faked: what is played lands at the song's time on the beats; nothing renders until Record stops
+    const inp = new EventTarget(); inp.name = "Oxygen 61";
+    navigator.requestMIDIAccess = () => Promise.resolve({ inputs: new Map([["o61", inp]]), onstatechange: null });
+    HeresyMixer.k.play = (t) => { played.push(t); }; HeresyMixer.k.stop = () => { played.push("stop"); };
+    let clockT = 1.9; HeresyNoteLane.clock(() => clockT); HeresyNoteLane.quantise("1");
+    const midi = (bytes) => { const e = new Event("midimessage"); Object.defineProperty(e, "data", { value: new Uint8Array(bytes) }); inp.dispatchEvent(e); };
+    const nEdits = edits.length; q('#nlPanel [data-nl="rec"]').click(); await wait(300);
+    o.recOn = HeresyNoteLane.state().rec;
+    clockT = 2.04; midi([0x90, 72, 100]); clockT = 2.49; midi([0x80, 72, 0]); clockT = 3.02; midi([0x90, 74, 80]); clockT = 3.30; midi([0x90, 74, 0]);
+    await wait(200); o.recEdits = edits.length - nEdits; o.got = HeresyNoteLane.state().got; o.played = played.slice();
+    clockT = 3.4; q('#nlPanel [data-nl="rec"]').click();
+    for (let i = 0; i < 40 && (edits.length < nEdits + 1 || HeresyNoteLane.state().busy); i++) await wait(100);
+    o.recNotes = edits[nEdits] ? edits[nEdits].notes.filter((n) => n[2] === 72 || n[2] === 74) : null; o.recCount = edits.length - nEdits; o.played2 = played.slice();
+    HeresyNoteLane.clock(null); HeresyNoteLane.quantise("off");
+    // a new note lane from the head's ♪
+    HeresyNoteLane.close(); q("#mxNoteLaneBtn").click();
+    for (let i = 0; i < 30 && !q("#nlNew .nl-chip"); i++) await wait(100);
+    await wait(300);
+    o.srcs = [...document.querySelectorAll("#nlNew .nn-src option")].map((x) => x.value);
+    const sf = [...document.querySelectorAll("#nlNew .nl-chip")].filter((b) => /SF2/.test(b.textContent))[0]; if (sf) sf.click();
+    q("#nlNew .nn-src").value = "score:Ins"; q('#nlNew [data-nn="make"]').click();
+    for (let i = 0; i < 40 && !(HeresyNoteLane.state().lane === "notes_duduk"); i++) await wait(100);
+    o.made = made[0] ? { inst: made[0].instrument && made[0].instrument.id, src: made[0].source, set: made[0].set } : null; o.madeOpen = HeresyNoteLane.state().lane;
+  } catch (e) { o.err = String(e && e.stack || e); } finally {
+    HeresyMenu.open = menuWas; HeresyMixer.k.play = kWas.play; HeresyMixer.k.stop = kWas.stop; navigator.requestMIDIAccess = midiWas;
+    if (window.HeresyNoteLane) { HeresyNoteLane.clock(null); HeresyNoteLane.quantise("off"); }
+    unpatch(); await restore(); }
+  return JSON.stringify(o); })()`);
+const F8B = JSON.parse(f08b);
+check("off: no ♪ in the DAW's head and no «Edit notes…» on a note lane", !F8B.offBtn && !F8B.offItem && !F8B.err, f08b);
+check("  on: the ♪ and «Edit notes…» on the note lane only; the editor's notes loaded from its version", F8B.onBtn && F8B.onItem && !F8B.stemItem && F8B.notes0 && F8B.notes0.length === 3 && /v001\.flac$/.test(F8B.path0 || ""), f08b);
+check("  the chips from the lab; one that cannot play here disabled, its tip the lab's words (SFZ_NOT_HERE)", F8B.chips && F8B.chips.length === 3 && F8B.chips[1][1] === true && /does not play on Windows yet/.test(F8B.chips[1][2]) && F8B.chips[0][1] === false, f08b);
+check("  one note dragged: one render request, its span the one 5 s piece it touches (10–15 s), the note moved, from the version playing", F8B.edits1 === 1 && F8B.span1 && F8B.span1[0] === 10 && F8B.span1[1] === 15 &&
+  F8B.moved && Math.abs(F8B.moved[0] - 11.3) < 0.05 && /v001\.flac$/.test(F8B.from1 || ""), JSON.stringify({ edits1: F8B.edits1, span1: F8B.span1, moved: F8B.moved, from1: F8B.from1, dbg: F8B.dbg, err: F8B.err }));
+check("  the lane plays the new version, the editor says what was re-rendered", /v002\.flac$/.test(F8B.ver1 || "") && /0:10.*0:15/.test(F8B.said1 || ""), f08b);
+check("  Ctrl+Z: the note back and the version before, no render", F8B.undoNotes && F8B.undoNotes.some((n) => n[2] === 64 && n[0] === 11) && /v001\.flac$/.test(F8B.undoVer || "") && F8B.editsAfterUndo === 1,
+  JSON.stringify({ undoNotes: F8B.undoNotes, undoVer: F8B.undoVer, n: F8B.editsAfterUndo, err: F8B.err }));
+check("  a chip switch: one render with its instrument, the whole lane, the chip on", F8B.chipEdit && F8B.chipEdit.inst === "pianoteq:NY Steinway D Classical" && !F8B.chipEdit.span && F8B.chipOn === "pianoteq:NY Steinway D Classical" && /v003\.flac$/.test(F8B.ver2 || ""), f08b);
+check("  the Oxygen (a fake MIDIAccess): Record plays the song from the playhead, the keys land as notes, nothing renders while it records", F8B.recOn && F8B.got === 2 && F8B.recEdits === 0 && F8B.played && F8B.played.length === 1 && typeof F8B.played[0] === "number", f08b);
+check("  Record again: the song stops and one render lays them on the heard beats (2.0–2.5 s, 3.0–3.5 s)", F8B.recCount === 1 && F8B.recNotes && JSON.stringify(F8B.recNotes) === JSON.stringify([[2, 2.5, 72, 100], [3, 3.5, 74, 80]]) && F8B.played2.indexOf("stop") > 0, f08b);
+check("  a new note lane from the ♪: its notes' sources (the score's voices, the Oxygen), the chip chosen sent, the editor opens on it", F8B.srcs && F8B.srcs.indexOf("score:Vocal") >= 0 && F8B.srcs.indexOf("rec") >= 0 &&
+  F8B.made && F8B.made.inst === "sf2:0" && F8B.made.src === "score:Ins" && F8B.made.set === "derived/stems-two" && F8B.madeOpen === "notes_duduk" && !F8B.err, f08b);
+
+section("The words placed by sections and MuScriptor's notes (DAW Ф1 · 01's tails, DAW: next features): off, neither asked; on, the lines Whisper did not hear placed by the lab and drawn dashed, their tip «timing guessed from sections»; the chip switches the notes lane to MuScriptor's notes without asking the grid again");
+const f08c = await ev(`(async () => { ${f08Open} const o = {}, placed = [];
+  route["/lab/timing/sections"] = (u, opt) => { const b = JSON.parse(opt.body); placed.push(b);
+    return json({ placed: 2, rows: ROWS.map((r) => r.guessed ? Object.assign({}, r, r.text.indexOf("again") === 0 ? { start: 10, end: 13.5, placed: "sections" } : { start: 14.5, end: 19, placed: "sections" }) : r) }); };
+  route["/lab/daw/notes"] = () => { D.asked.push("ms"); return json({ notes: { muscriptor: { lead_vocal: [[1, 2, 50], [3, 4, 55]], piano: [[0, 1, 40]] } }, sets: [{ id: "midi-small-1", stem: "lead_vocal" }] }); };
+  try {
+    localStorage.removeItem("yue2.daw.next");
+    await open(T);
+    o.offPlaced = placed.length; o.offMs = D.asked.filter((a) => a === "ms").length; o.offChip = !!(q("[data-mx-nsrc]") && !q("[data-mx-nsrc]").hidden);
+    localStorage.setItem("yue2.daw.next", "1"); dashes = 0; await open(T + "on");
+    for (let i = 0; i < 30 && !placed.length; i++) await wait(100);
+    await wait(400);
+    o.asked = placed[0] ? { name: placed[0].name, secs: (placed[0].sections || []).length } : null; o.dashes = dashes;
+    const wc = q("canvas[data-mx-words]"); fire(wc, "pointermove", xOf(wc, 11), yMid(wc)); await wait(100); o.tip = wc.title;
+    fire(wc, "pointermove", xOf(wc, 2), yMid(wc)); await wait(100); o.tipHeard = wc.title;
+    const chip = q("[data-mx-nsrc]"); o.chipShown = !!chip && !chip.hidden; o.chipWord = chip && chip.textContent;
+    o.range0 = (q(".mx-notes-ctl .mx-lanelet-say") || {}).textContent; const grids = D.asked.filter((a) => a === "grid").length;
+    if (chip) chip.click(); await wait(300);
+    o.range1 = (q(".mx-notes-ctl .mx-lanelet-say") || {}).textContent; o.chipWord1 = chip && chip.textContent; o.gridAgain = D.asked.filter((a) => a === "grid").length - grids;
+    if (chip) chip.click(); await wait(200); o.range2 = (q(".mx-notes-ctl .mx-lanelet-say") || {}).textContent;
+  } catch (e) { o.err = String(e && e.stack || e); } finally { unpatch(); await restore(); }
+  return JSON.stringify(o); })()`);
+const F8C = JSON.parse(f08c);
+check("off: no placement asked, no MuScriptor notes asked, no chip", F8C.offPlaced === 0 && F8C.offMs === 0 && !F8C.offChip && !F8C.err, f08c);
+check("  on: the take's sections sent to POST /lab/timing/sections, the lines it placed drawn dashed", F8C.asked && F8C.asked.secs >= 0 && F8C.dashes > 0, f08c);
+check("  a placed line's tip says «timing guessed from sections»; a heard line's says nothing of it", /timing guessed from sections/.test(F8C.tip || "") && !/guessed/.test(F8C.tipHeard || ""), f08c);
+check("  the chip shows with MuScriptor's notes and switches the lane's source (E4–E5 → D3–G3 and back) without asking the grid again", F8C.chipShown && F8C.range0 === "E4–E5" && F8C.range1 === "D3–G3" && F8C.chipWord1 === "MuScriptor" &&
+  F8C.gridAgain === 0 && F8C.range2 === "E4–E5", f08c);
+
+// HERESY 3210 (the 2.1.0 Windows soak, round 7: in a window about 930 px wide the bar's right end fell onto the system bar, the Narrator's tab had gone into
+// ☰ and Ctrl+Alt+2 opened its room with no room lit, the Musician's «Compose» shrank to «C…»; measured in ten languages, from 1151 to about 1360 px the right
+// end left the window in nine of them and from 1660 px the rooms ran under the logo, in English at 1660 px too): each width in three languages, each room
+// opened by its keys
+section("The bar holds at every width (3210): from 800 to 2560 px in English, Russian and Greek nothing in the bar sits over the system bar, past the window or under the logo; the room Ctrl+Alt+1 or 2 opens has its tab shown, lit and in view");
+{
+  const vp = JSON.parse(await ev(`JSON.stringify([innerWidth, innerHeight, document.body.dataset.tab || "create"])`));
+  const barAt = `JSON.stringify((() => {
+    const box = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+    const shown = (e) => !!e && e.getClientRects().length > 0 && e.offsetWidth > 0 && getComputedStyle(e).visibility !== "hidden";
+    const bar = box(document.querySelector(".topbar")), sb = document.getElementById("sysBar"), sys = sb && !sb.hidden && shown(sb) ? box(sb) : null;
+    const nav = document.getElementById("tabs"), nb = box(nav), lg = document.querySelector(".topbar .brand .brand-full");
+    const items = [...document.querySelectorAll(".topbar #tabs button[data-tab], .topbar #tabsSide button, .topbar .ws-current, .topbar .engine-chip .lamp, .topbar .head-actions > *")].filter(shown)
+      .map((e) => { const r = box(e); if (e.closest("#tabs")) { r[0] = Math.max(r[0], nb[0]); r[2] = Math.min(r[2], nb[2]); } return { id: e.id || e.dataset.tab || e.className.split(" ")[0], r }; })
+      .filter((x) => x.r[2] - x.r[0] > 1);
+    if (lg && shown(lg) && getComputedStyle(document.querySelector(".topbar .brand")).display !== "none") items.push({ id: "LOGO", r: box(lg) });
+    const o = { over: [], out: [], hits: [] };
+    items.forEach((x, i) => {
+      if (sys && x.id !== "LOGO" && x.r[3] > sys[1] + 1) o.over.push(x.id);
+      if (x.r[0] < -1 || x.r[2] > innerWidth + 1 || x.r[3] > bar[3] + 1) o.out.push(x.id);
+      items.slice(i + 1).forEach((y) => { if (x.r[0] < y.r[2] - 1 && y.r[0] < x.r[2] - 1 && x.r[1] < y.r[3] - 1 && y.r[1] < x.r[3] - 1) o.hits.push(x.id + "/" + y.id); });
+    });
+    const lit = [...document.querySelectorAll(".topbar [data-tab].is-active")].filter(shown);
+    o.lit = lit.map((b) => b.dataset.tab).join();
+    o.inView = lit.length === 1 && (!lit[0].closest("#tabs") || (box(lit[0])[0] >= nb[0] - 1 && box(lit[0])[2] <= nb[2] + 1));
+    o.room = document.body.dataset.tab || "create";
+    const h2 = document.querySelector("#view-compose > .col-head > h2");
+    o.title = shown(h2) ? h2.scrollWidth - h2.clientWidth : 0;
+    return o; })())`;
+  const keyRoom = async (n) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: String(n), code: "Digit" + n, modifiers: 3, windowsVirtualKeyCode: 48 + n }); };
+  const bad = [];
+  let n3210 = 0;
+  try {
+    for (const lang of ["en", "ru", "el"]) {
+      await ev(`(() => { window.RuachI18n.set(${JSON.stringify(lang)}); return 1; })()`);
+      for (const w of [800, 930, 1150, 1280, 1660, 1920, 2560]) {
+        await send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: false });
+        for (const [k, room] of [[2, "read"], [1, "create"]]) {
+          await keyRoom(k);
+          await waitFor(`document.body.dataset.tab === ${JSON.stringify(room)}`, 3000, 50);
+          await sleep(350);
+          await barStill();
+          const m = JSON.parse(await ev(barAt)); n3210++;
+          if (m.over.length || m.out.length || m.hits.length || m.lit !== room || !m.inView || m.room !== room || (room === "create" && m.title > 1)) bad.push(lang + " " + w + " " + room + " " + JSON.stringify(m));
+        }
+      }
+    }
+  } finally {
+    await ev(`(() => { window.RuachI18n.set("en"); return 1; })()`);
+    await send("Emulation.setDeviceMetricsOverride", { width: vp[0], height: vp[1], deviceScaleFactor: 1, mobile: false });
+    await keyRoom({ create: 1, read: 2, write: 3, post: 4, artist: 5, video: 6, train: 7, collection: 8 }[vp[2]] || 1);
+    await sleep(400);
+  }
+  check(`${n3210} measures of the bar: none with a button over the system bar or out of the window, none overlapping another or the logo, the room in hand lit and in view («Compose» whole)`,
+    n3210 === 42 && bad.length === 0, bad.slice(0, 3).join(" ‖ ") || "none");
+}
+
+// HERESY 3227 (the 2.1.0 Windows soak, round 9: in Russian at 1200 px the Musician's canvas tabs crowded, the Generation icon over «Настройка», its clock on
+// the Passport icon; English fit): each tab whole, none over another, in the six longest languages and English, a run's clock and a take's title in them
+section("The Musician's canvas tabs hold at 1200 px in every language (3227): Setup, Generation with its clock and Passport with the take's title, none over another");
+{
+  const vp = JSON.parse(await ev(`JSON.stringify([innerWidth, innerHeight, document.body.dataset.tab || "create"])`));
+  const tabsAt = `JSON.stringify((() => {
+    const cv = document.getElementById("canvas"), clock = document.getElementById("cvClock"), say = document.getElementById("cvPassSay");
+    const was = [cv.classList.contains("cv-live"), clock.textContent, say.textContent];
+    cv.classList.add("cv-live"); clock.textContent = "16:17"; say.textContent = "Снег над Саскатуном (2.1.0 r9)";
+    if (window.ruachCvFit) window.ruachCvFit();
+    const o = { tabs: [], hits: [], cut: [], out: [] };
+    try {
+      const row = cv.querySelector(".cv-tabs").getBoundingClientRect();
+      const tabs = [...cv.querySelectorAll(".cv-tabs .cv-tab")].filter((t) => t.offsetWidth > 0);
+      const parts = tabs.map((t) => [...t.children].filter((c) => c.offsetWidth > 0 && !c.classList.contains("cv-say")).map((c) => c.getBoundingClientRect()));
+      tabs.forEach((t, i) => {
+        const b = t.getBoundingClientRect(), name = t.querySelector(".cv-name");
+        o.tabs.push(t.dataset.cv + ":" + Math.round(b.width) + "/" + t.scrollWidth);
+        if (t.scrollWidth > t.clientWidth + 1) o.cut.push(t.dataset.cv + " spills " + (t.scrollWidth - t.clientWidth));
+        if (name && name.scrollWidth > name.clientWidth + 1) o.cut.push(t.dataset.cv + " name cut");
+        if (b.right > row.right + 1 || b.left < row.left - 1) o.out.push(t.dataset.cv);
+        parts[i].forEach((r) => { if (r.left < b.left - 1 || r.right > b.right + 1) o.hits.push(t.dataset.cv + " part past its tab"); });
+        tabs.slice(i + 1).forEach((u) => { const c = u.getBoundingClientRect(); if (b.left < c.right - 1 && c.left < b.right - 1) o.hits.push(t.dataset.cv + "/" + u.dataset.cv); });
+      });
+      o.row = Math.round(row.width);
+    } finally { cv.classList.toggle("cv-live", was[0]); clock.textContent = was[1]; say.textContent = was[2]; if (window.ruachCvFit) window.ruachCvFit(); }
+    return o; })())`;
+  const bad = [], seen = [];
+  let n3227 = 0;
+  try {
+    await send("Emulation.setDeviceMetricsOverride", { width: 1200, height: 900, deviceScaleFactor: 1, mobile: false });
+    await ev(`(() => { document.querySelector('.topbar [data-tab="create"]').click(); return 1; })()`);
+    for (const lang of ["en", "ru", "uk", "be", "el", "de"]) {
+      await ev(`(() => { window.RuachI18n.set(${JSON.stringify(lang)}); return 1; })()`);
+      await sleep(350);
+      const m = JSON.parse(await ev(tabsAt)); n3227++;
+      seen.push(lang + " " + m.row + " " + m.tabs.join(","));
+      if (m.tabs.length !== 3 || m.hits.length || m.cut.length || m.out.length) bad.push(lang + " " + JSON.stringify(m));
+    }
+  } finally {
+    await ev(`(() => { window.RuachI18n.set("en"); return 1; })()`);
+    await send("Emulation.setDeviceMetricsOverride", { width: vp[0], height: vp[1], deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+  }
+  check(`the canvas tabs at 1200 px in English, Russian, Ukrainian, Belarusian, Greek and German: each whole, none over another or past the row (${n3227} measures)`,
+    n3227 === 6 && bad.length === 0, bad.slice(0, 3).join(" ‖ ") || seen.join(" ‖ "));
+}
+
+// HERESY 3211 (the 2.1.0 Windows soak, round 7: Engine → Updates kept «looked 2 min ago» for 90 minutes; an open Librarian kept its «N min ago» and never showed
+// a take the API finished until it was left and entered again)
+section("Times that say how long ago stay true (3211): the cards' times said again when the page is seen and each minute, Updates' «looked …» too; an open Librarian picks up a take made elsewhere");
+{
+  const r3211 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {};
+    const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const realNow = Date.now;
+    try {
+      const card = document.querySelector("#libList .when[data-when]");
+      o.card = !!card;
+      if (card) {
+        const was = card.dataset.when;
+        card.dataset.when = String(Math.floor(Date.now() / 1000) - 7260);
+        document.dispatchEvent(new Event("visibilitychange"));
+        o.cardSays = card.textContent;
+        card.dataset.when = was;
+        document.dispatchEvent(new Event("visibilitychange"));
+        o.cardBack = card.textContent;
+      }
+      const t0 = Math.floor(Date.now() / 1000) - 120;
+      window.fetch = (u, opt) => { const s = String(u); if (s.startsWith("/lab/update")) return json({ current: "2.1.0", latest: { version: "2.1.0" }, newer: false, checked: t0, can_run: true }); return real(u, opt); };
+      window.ruachOpenEngineAt("about");
+      await wait(200);
+      await window.HeresyUpdates.refresh();
+      await wait(100);
+      o.line0 = document.getElementById("updLine").textContent;
+      Date.now = () => realNow() + 90 * 60000;
+      if (window.HeresyUpdates.retell) window.HeresyUpdates.retell();
+      await wait(100);
+      Date.now = realNow;
+      o.line1 = document.getElementById("updLine").textContent;
+    } catch (e) { o.err = String(e && e.stack || e); } finally {
+      Date.now = realNow; window.fetch = real;
+      if (!document.getElementById("view-engine").classList.contains("is-hidden")) document.getElementById("engineBack").click();
+    }
+    // a take the API makes while the Librarian is open (its catalog stubbed from the mock's library: the mock has no Librarian; given back after, 2912b)
+    const HC = window.HeresyCollection, keep = HC.keepState();
+    let reloads = 0, asks = 0, asks0 = 0;
+    const count = () => { reloads++; };
+    window.addEventListener("ruach-catalog", count);
+    window.fetch = async (u, opt) => { const s = String(u);
+      if (s.startsWith("/lab/catalog")) { asks++; const lib = await (await real("/library")).json();
+        return json({ takes: (lib.takes || []).map((x) => Object.assign({ kind: "generated", derived: [], hidden: false, workspaces: [], rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false, parent: "" }, x)),
+          workspaces: [], trash_days: 0, locks: {}, pins: {}, frozen: [] }); }
+      if (s.startsWith("/lab/sung/marks") || s.startsWith("/lab/tail/marks")) return json({ marks: {} });
+      return real(u, opt); };
+    try {
+      document.querySelector('.topbar [data-tab="collection"]').click();
+      for (let i = 0; i < 40 && !asks; i++) await wait(100);
+      await wait(400);
+      asks0 = asks;
+      const j = await (await real("/synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "From elsewhere 3211", style: "test", lyrics: "[Verse]\\nla la", duration: 20 }) })).json();
+      let st = null;
+      for (let i = 0; i < 300; i++) { st = await (await real("/job?id=" + j.id)).json(); if (st.status === "done" || st.status === "failed") break; await wait(100); }
+      o.made = st && st.status === "done" ? (st.takes || [])[0] : null;
+      const inLib = () => !!o.made && HC.keepState().s.rows.some((r) => r.name === o.made);
+      for (let i = 0; i < 80 && !inLib(); i++) await wait(100);
+      o.inLibrarian = inLib(); o.reloads = reloads; o.asks = asks - asks0; o.room = document.body.dataset.tab;
+    } catch (e) { o.err2 = String(e && e.stack || e); } finally {
+      window.removeEventListener("ruach-catalog", count); window.fetch = real;
+      document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+      if (!keep.s.rows) keep.s.rows = [];
+      HC.putState(keep);
+    }
+    return JSON.stringify(o); })()`);
+  const res3211 = JSON.parse(r3211);
+  check("a card's «how long ago» is said again when the page is seen (a take of 2 h 1 min reads «2 h ago», and back)", res3211.card && res3211.cardSays === "2 h ago" && res3211.cardBack !== "2 h ago", r3211);
+  check("  Engine → Updates says «looked 2 min ago», and 90 minutes on its minute's retelling says «looked 92 min ago», nothing asked of the lab", /looked 2 min ago$/.test(res3211.line0 || "") && /looked 92 min ago$/.test(res3211.line1 || "") && !res3211.err, r3211);
+  check("  a take made through the API while the Librarian is open is in its catalog without leaving the room (said landed, ruach-catalog; the catalog asked anew)", res3211.inLibrarian && res3211.reloads >= 1 && res3211.asks >= 1 && res3211.room === "collection" && !res3211.err2,
+    JSON.stringify({ in: res3211.inLibrarian, reloads: res3211.reloads, asks: res3211.asks, room: res3211.room, err: res3211.err2, made: res3211.made }));
+}
+
+// HERESY 3225 (the 2.1.0 Windows soak, round 9: a take made through the API while the Librarian was open showed under «Not in a workspace»; the lab files it
+// into the workspace its API was asked for 1–3 s after it lands, and nothing read the catalog after that)
+section("A take the API files into a workspace shows there in an open Librarian (3225): the catalog read once more after the lab has filed it, no polling");
+{
+  const r3225 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {};
+    const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+    // the catalog stubbed from the mock's library (the mock has no Librarian), the lab filing the take into WS 2 s after its run is done; given back after (2912b)
+    const HC = window.HeresyCollection, keep = HC.keepState(), WS = "Soak 3225";
+    let asks = 0, made = "", filedAt = 0, doneAt = 0;
+    const askedAt = [];
+    window.fetch = async (u, opt) => { const s = String(u);
+      if (s.startsWith("/lab/catalog")) { asks++; askedAt.push(Date.now()); const lib = await (await real("/library")).json();
+        return json({ takes: (lib.takes || []).map((x) => Object.assign({ kind: "generated", derived: [], hidden: false, workspaces: [], rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false, parent: "" }, x,
+          { workspaces: x.name === made && filedAt && Date.now() >= filedAt ? [WS] : [] })), workspaces: [WS], trash_days: 0, locks: {}, pins: {}, frozen: [] }); }
+      if (s.startsWith("/lab/sung/marks") || s.startsWith("/lab/tail/marks")) return json({ marks: {} });
+      return real(u, opt); };
+    try {
+      document.querySelector('.topbar [data-tab="collection"]').click();
+      for (let i = 0; i < 40 && !asks; i++) await wait(100);
+      await wait(400);
+      const j = await (await real("/synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Filed elsewhere 3225", style: "test", lyrics: "[Verse]\\nla la", duration: 20 }) })).json();
+      let st = null;
+      for (let i = 0; i < 300; i++) { st = await (await real("/job?id=" + j.id)).json(); if (st.status === "done" || st.status === "failed") break; await wait(100); }
+      made = st && st.status === "done" ? (st.takes || [])[0] || "" : "";
+      doneAt = Date.now(); filedAt = doneAt + 2000;
+      const row = () => HC.keepState().s.rows.find((r) => r.name === made);
+      const filed = () => { const r = row(); return !!r && (r.workspaces || []).indexOf(WS) >= 0; };
+      for (let i = 0; i < 90 && !filed(); i++) await wait(100);
+      o.made = made; o.inLibrarian = !!row(); o.filed = filed(); o.after = Date.now() - doneAt;
+      await wait(Math.max(0, 12000 - (Date.now() - doneAt)));
+      o.asks = askedAt.filter((t) => t >= doneAt - 1000).length; o.room = document.body.dataset.tab;
+    } catch (e) { o.err = String(e && e.stack || e); } finally {
+      window.fetch = real;
+      document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+      if (!keep.s.rows) keep.s.rows = [];
+      HC.putState(keep);
+    }
+    return JSON.stringify(o); })()`);
+  const res3225 = JSON.parse(r3225);
+  check("a take the API made lands in an open Librarian, and once the lab has filed it (2 s after) it shows in its workspace, not under «Not in a workspace», the room never left", res3225.made && res3225.inLibrarian && res3225.filed && res3225.room === "collection" && !res3225.err, r3225);
+  check("  no polling: the catalog asked at most three times in the 12 s after the run (the landing's read and the one after the filing)", res3225.asks >= 1 && res3225.asks <= 3, r3225);
+}
+
+// HERESY 3212 (the 2.1.0 Windows soak, round 7: the Studio's window on Windows is Edge's, and Engine → Defaults told it to open chrome://settings/performance)
+section("Defaults name the browser's own settings (3212): Chrome's address and words in Chrome, Edge's (edge://settings/system, its Performance) in Edge; in Russian too");
+{
+  const r3212 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+    const tip = document.getElementById("awakeTip");
+    const shown = () => [...tip.querySelectorAll("[data-awake-for]")].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.dataset.awakeFor);
+    const look = () => ({ for: [...new Set(shown())].join(), label: [...tip.querySelectorAll(".label")].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.textContent).join("|"),
+      codes: [...tip.querySelectorAll("ol li")].filter((e) => getComputedStyle(e).display !== "none").map((li) => (li.querySelector("code") || {}).textContent || "-").join(),
+      copy: [...tip.querySelectorAll("ol li")].filter((e) => getComputedStyle(e).display !== "none").map((li) => (li.querySelector("[data-awake-copy]") || { dataset: {} }).dataset.awakeCopy || "-").join(),
+      steps: [...tip.querySelectorAll("ol li")].filter((e) => getComputedStyle(e).display !== "none").length });
+    try {
+      window.ruachOpenEngineAt("defaults");
+      await wait(150);
+      o.here = window.ruachAwakeFor ? window.ruachAwakeFor("") : "none";
+      o.chrome = look();
+      o.edgeSaid = window.ruachAwakeFor ? window.ruachAwakeFor("edge") : "none";
+      o.edge = look();
+      window.RuachI18n.set("ru");
+      await wait(150);
+      o.edgeRu = look().label + " | " + ([...tip.querySelectorAll("ol li")].filter((e) => getComputedStyle(e).display !== "none")[1] || {}).textContent;
+      window.RuachI18n.set("en");
+      await wait(100);
+      o.back = window.ruachAwakeFor ? window.ruachAwakeFor("") : "none";
+      o.after = look().for;
+    } catch (e) { o.err = String(e && e.stack || e); } finally {
+      window.RuachI18n.set("en");
+      if (window.ruachAwakeFor) window.ruachAwakeFor("");
+      if (!document.getElementById("view-engine").classList.contains("is-hidden")) document.getElementById("engineBack").click();
+    }
+    return JSON.stringify(o); })()`);
+  const res3212 = JSON.parse(r3212);
+  check("this headless Chrome is told Chrome's: its words only, three steps, chrome://settings/performance and the Studio's address", res3212.here === "chrome" && res3212.chrome.for === "chrome" && res3212.chrome.steps === 3 &&
+    /^chrome:\/\/settings\/performance,-,http/.test(res3212.chrome.codes) && /^When Chrome puts/.test(res3212.chrome.label), r3212);
+  check("  as Edge: Edge's words only, three steps, edge://settings/system (its copy button too), its Performance and «Always keep these sites active»", res3212.edgeSaid === "edge" && res3212.edge.for === "edge" && res3212.edge.steps === 3 &&
+    /^edge:\/\/settings\/system,-,http/.test(res3212.edge.codes) && /^edge:\/\/settings\/system,-,origin$/.test(res3212.edge.copy) && res3212.edge.label === "When Edge puts the Studio to sleep", r3212);
+  check("  in Russian", res3212.edgeRu === "Когда Edge усыпляет Студию | Там открой «Производительность» и рядом с «Всегда держать эти сайты активными» (в старом Edge — «Никогда не переводить эти сайты в спящий режим») нажми «Добавить»", res3212.edgeRu);
+  check("  and back to the browser's own (Chrome here)", res3212.back === "chrome" && res3212.after === "chrome" && !res3212.err, r3212);
+}
+
+// HERESY 3226 (the 2.1.0 Windows soak, round 9: «generating now — click to watch» stayed English on a Russian page): the run's line in the Takes column is
+// .take-style, the user's own words that the translation keeps, so the page says it in its language itself
+section("A run's line in the Takes column in the page's language (3226)");
+{
+  const r3226 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+    let id = "";
+    try {
+      window.RuachI18n.set("ru");
+      document.querySelector('.topbar [data-tab="create"]').click();
+      const j = await (await fetch("/synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Run line 3226", style: "run line MOCK-HOLD", lyrics: "[Verse]\\nla la", duration: 20 }) })).json();
+      id = String(j.id);
+      const line = () => document.querySelector('#libList .is-running-row[data-run="' + id + '"] .take-style');
+      for (let i = 0; i < 100 && !line(); i++) await wait(100);
+      o.ru = line() ? line().textContent : null;
+    } catch (e) { o.err = String(e && e.stack || e); } finally {
+      window.RuachI18n.set("en");
+      if (id) await fetch("/job?id=" + encodeURIComponent(id) + "&cancel=1", { method: "POST" }).catch(() => {});
+    }
+    return JSON.stringify(o); })()`);
+  await waitFor(`!document.querySelector("#libList .is-running-row")`, 15000);
+  const res3226 = JSON.parse(r3226);
+  check("a run from elsewhere on a Russian page: its line reads «генерируется сейчас — нажми, чтобы смотреть» (or «в очереди — …»), not English", ["генерируется сейчас — нажми, чтобы смотреть", "в очереди — нажми, чтобы смотреть"].includes(res3226.ru) && !res3226.err, r3226);
+}
+
+// HERESY 3213 (the 2.1.0 Windows soak, round 7: opening a Direct take asked the lab for the score written from its sound; a take with none was answered 404,
+// a red line in the browser's console every time)
+section("A Direct take with no score from its sound asks with cached=1 and takes 204 as «none» (3213): the write-it button shown, nothing thrown");
+{
+  const r3213 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = { asked: [] }, rej = [];
+    const onRej = (e) => rej.push(String(e.reason && e.reason.message || e.reason));
+    window.addEventListener("unhandledrejection", onRej);
+    try {
+      const lib = await (await real("/library")).json();
+      const t = (lib.takes || []).find((x) => !x.has_score && !x.session);
+      o.take = !!t;
+      window.fetch = (u, opt) => { const s = String(u);
+        if (s.startsWith("/lab/score?") && !(opt && opt.method === "POST")) { o.asked.push(s.replace(/name=[^&]*/, "name=…")); return Promise.resolve(new Response(null, { status: 204, headers: { "X-Ruach-Not-Yet": "no score from the sound yet" } })); }
+        return real(u, opt); };
+      if (t) { window.ruachOpenTake(t.name); await wait(900); }
+      const box = document.getElementById("scoreFromSound"), btn = document.getElementById("scoreFromSoundBtn");
+      o.box = !!box && !box.hidden; o.btn = !!btn && !btn.hidden;
+    } catch (e) { o.err = String(e && e.stack || e); } finally { window.fetch = real; await wait(100); window.removeEventListener("unhandledrejection", onRej); }
+    o.rej = rej;
+    return JSON.stringify(o); })()`);
+  const res3213 = JSON.parse(r3213);
+  check("asked once or more, every GET with cached=1; a 204 leaves the «write it from its sound» button there and throws nothing", res3213.take && res3213.asked.length >= 1 && res3213.asked.every((a) => /[?&]cached=1(&|$)/.test(a)) &&
+    res3213.box && res3213.btn && !res3213.rej.length && !res3213.err, r3213);
+}
+
+// HERESY 3215 (the 2.1.0 Windows soak, round 7: «Our decoders: 0 here, 1 not» beside the default v1, here and in use; fetch-heresy since 3207 lists v2 as
+// «optional … not here, optional: …», state missing)
+section("Our decoders as the install promises them (3215): v1 here and v2 optional read «1 here · 1 optional», the part whole (no «Fetch what is missing» for it), v2's row «optional» with its why in words, the part's Fetch kept");
+{
+  const r3215 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, now = Math.floor(Date.now() / 1000);
+    const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const last = { mode: "check", at: now - 60, counts: { here: 1, unknown: 0, differs: 0, fetched: 0, missing: 0, failed: 0 }, parts: [
+      { part: "extras", label: "Our decoders: YuE2-VAE-RS x3 v1, the Studio's default, and v2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)", size: "1.6 GB",
+        rows: [{ state: "here", text: "models/engine/vae/YuE2-VAE-RS-x3_v1-F32.gguf (our default decoder) (goldhub/YuE2-RS-Finetunes @ 1a2b3c4)" },
+               { state: "missing", text: "models/engine/vae/YuE2-VAE-RS-x3_v2-F32.gguf (our second decoder) (goldhub/YuE2-RS-Finetunes @ 1a2b3c4): not here, optional: the Studio sings with v1, its default; this part's Fetch brings v2" }] }] };
+    window.fetch = (u, opt) => { const s = String(u); if (s.startsWith("/lab/weights/fetch")) return json({ ok: false }); if (s.startsWith("/lab/weights")) return json({ script: true, last, extras: [], parts: {}, job: null, now }); return real(u, opt); };
+    try {
+      window.ruachOpenEngineAt("models");
+      await window.HeresyWeights.load();
+      await wait(200);
+      const p = document.querySelector('#wtParts .wt-part[data-part="extras"]');
+      const look = () => ({ sum: p.querySelector(".wt-sum").textContent, whole: p.classList.contains("is-whole"), fetch: !!p.querySelector("[data-wt-part]"),
+        rows: [...p.querySelectorAll(".wt-row")].map((r) => r.querySelector(".wt-st").textContent + " · " + ((r.querySelector(".wt-why") || {}).textContent || "-")), all: !document.getElementById("wtFetch").hidden });
+      o.en = look();
+      window.RuachI18n.set("ru"); await window.HeresyWeights.load(); await wait(150);
+      o.ru = look();
+    } catch (e) { o.err = String(e && e.stack || e); } finally {
+      window.RuachI18n.set("en"); window.fetch = real;
+      if (!document.getElementById("view-engine").classList.contains("is-hidden")) document.getElementById("engineBack").click();
+      if (window.HeresyWeights.load) await window.HeresyWeights.load().catch(() => {});
+    }
+    return JSON.stringify(o); })()`);
+  const res3215 = JSON.parse(r3215);
+  check("«1 here · 1 optional», the part whole and its Fetch kept, no «Fetch what is missing»; v2's row «optional» and its why", res3215.en && res3215.en.sum === "1 here · 1 optional" && res3215.en.whole && res3215.en.fetch && !res3215.en.all &&
+    res3215.en.rows.join() === "optional · the Studio sings with v1, its default; this part's Fetch brings v2" && !res3215.err, r3215);
+  check("  in Russian", res3215.ru && res3215.ru.sum === "есть 1 · по желанию 1" && res3215.ru.rows.join() === "по желанию · Студия поёт с v1, своим декодером по умолчанию; «Скачать» этой части приносит v2", r3215);
+}
+
+// HERESY 3217 (the 2.1.0 Windows soak, round 7; the lab's half 3206: a fetch ended from outside is the job's «stopped»): the line and the toast say stopped
+section("A fetch stopped from outside says «stopped» (3217): the line and its toast in the page's words, neither red nor a count of failures; in Russian too");
+{
+  const r3217 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, now = Math.floor(Date.now() / 1000);
+    const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+    let job = { kind: "fetch", what: "our decoders", status: "running", started: now - 30, ended: null, rc: null, counts: null, restart: false, lines: [] };
+    window.fetch = (u, opt) => { const s = String(u); if (s.startsWith("/lab/weights")) return json({ script: true, last: null, extras: [], parts: {}, job, now }); return real(u, opt); };
+    const toasts = () => [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent + (t.classList.contains("bad") || t.classList.contains("is-bad") ? " [bad]" : ""));
+    try {
+      window.ruachOpenEngineAt("models");
+      await window.HeresyWeights.load();
+      const t0 = toasts().length;
+      job = Object.assign({}, job, { status: "failed", ended: now, rc: -1, stopped: true, counts: { here: 0, unknown: 0, differs: 0, fetched: 1, missing: 1, failed: 0 },
+        lines: ["stopped: the download was ended from outside (exit -1), not a failure of its own; what came stays, and pressing again goes on from it"] });
+      await window.HeresyWeights.load();
+      await wait(200);
+      o.toast = toasts().slice(t0).join(" | ");
+      const line = document.getElementById("wtLine");
+      o.line = line.textContent; o.red = line.classList.contains("is-bad");
+      window.RuachI18n.set("ru"); await window.HeresyWeights.load(); await wait(150);
+      o.ru = line.textContent;
+    } catch (e) { o.err = String(e && e.stack || e); } finally {
+      window.RuachI18n.set("en"); window.fetch = real;
+      [...document.querySelectorAll("#toasts .toast")].forEach((t) => t.remove());
+      if (!document.getElementById("view-engine").classList.contains("is-hidden")) document.getElementById("engineBack").click();
+    }
+    return JSON.stringify(o); })()`);
+  const res3217 = JSON.parse(r3217);
+  check("the line «Our decoders: stopped after 1 fetched; what came stays, and Fetch goes on from it.», not red; its toast the same, not bad", res3217.line === "Our decoders: stopped after 1 fetched; what came stays, and Fetch goes on from it." && !res3217.red &&
+    /^Our decoders: stopped after 1 fetched; what came stays, and Fetch goes on from it\./.test(res3217.toast || "") && !/\[bad\]/.test(res3217.toast) && !res3217.err, r3217);
+  check("  in Russian", /остановлено, скачано 1; что пришло, остаётся, и «Скачать» продолжит с этого места\.$/.test(res3217.ru || ""), res3217.ru);
 }
 
 section("page health");

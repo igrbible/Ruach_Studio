@@ -215,6 +215,23 @@ FIRST_VISIT = """<script>
 NB = " "
 SKIP_TAGS = ("script", "style", "svg", "title", "code", "pre", "textarea")
 POST = r"(?:же|ли|бы|ль|ж|б|жа|лі|би)"
+# HERESY 3155 (Viktor 02.12.2026: «На главной визитке тоже проблемы с жёсткими переносами строк»): the ties of 1168 had chained into
+# unbreakable pieces («до⍽38⍽и⍽с⍽3.63⍽до⍽4.64⍽миллиарда», «MiniMax-Music3⍽и⍽ACE-Step⍽1.5⍽XL⍽на⍽Ринге»), and the line before such a piece broke
+# far short of its end. Now a number (standing alone, not across its own comma) keeps its unit but not the little word after it; a number is
+# never a little word itself; two letters with a capital that are not a capitalised word (XL, dB, GB, AI) are a name, not a little word;
+# a digit after a comma, colon or slash belongs to its number; a vowel point (Hebrew, a combining accent) is inside its word.
+UNITS = {"s", "ms", "h", "m", "с", "мс", "ч", "хв", "г", "кг", "км", "см", "мм", "kg", "km", "cm", "mm"}   # lower-case units a number keeps
+def little_word(tok):
+    """A word of one or two lower-case letters that is not a unit (и, с, до, y, e, of, το): a number does not tie itself to it."""
+    w = tok.rstrip(".,;:!?»)…”\"'")
+    return len(w) <= 2 and w.isalpha() and w.islower() and w not in UNITS
+def tie_little(m):
+    w = m.group(1)
+    if w.isdigit():                                           # a number: the number rule below decides
+        return m.group(0)
+    if len(w) == 2 and any(c.isupper() for c in w) and not w.istitle():
+        return w + " "                                        # XL, dB, GB: a name, it may end a line
+    return w + NB
 def typeset(page, code):
     parts = re.split(r"(<!--.*?-->|<[^>]+>)", page, flags=re.S)
     depth = 0
@@ -227,9 +244,9 @@ def typeset(page, code):
         if depth > 0 or not p.strip():
             continue
         t = re.sub(r"[ \t\r\n]+(?=" + POST + r"(?!\w))", NB, p)
-        t = re.sub(r"(?<![\w'’\-.&#;])(?!" + POST + r"(?!\w))(\w{1,2})[ \t\r\n]+(?=\S|$)", lambda m: m.group(1) + NB, t)
+        t = re.sub(r"(?<![\w'’\-.&#;,:/×%+\u0300-\u036f\u0591-\u05c7])(?!" + POST + r"(?!\w))(\w{1,2})[ \t\r\n]+(?=\S|$)", tie_little, t)
         t = re.sub(r"[ \t\r\n]+(?=[—–](?:\s|$))", NB, t)
-        t = re.sub(r"(\d[\d.,:+%×]*)[ \t\r\n]+(?=\S)", lambda m: m.group(1) + NB, t)
+        t = re.sub(r"(?<!\w)(\d(?:[\d.,:+%×]*[\d%])?)[ \t\r\n]+(?=(\S+))", lambda m: m.group(1) + (" " if little_word(m.group(2)) else NB), t)
         t = re.sub(r"(\b[A-ZА-ЯЁ][\w.+-]*)[ \t\r\n]+(?=\d)", lambda m: m.group(1) + NB, t)
         if code == "fr":                                # HERESY 1383: French keeps its space before : ; ! ? » and after «
             t = re.sub(r"[ \t\r\n]+(?=[:;!?»])", NB, re.sub(r"«[ \t\r\n]+", "«" + NB, t))
@@ -338,7 +355,8 @@ if __name__ == "__main__":
         shots = here / "assets" / "shots" / code
         if code != "en" and shots.is_dir():
             page = re.sub(r"assets/shots/([\w.-]+\.webp)", lambda m: "assets/shots/%s/%s" % (code, m.group(1)) if (shots / m.group(1)).is_file() else m.group(0), page)
-        page = typeset(page, code)
+        # HERESY 3158 (Viktor 02.12.2026: «пусти всё одной строкой без шаманских бубнов»): no ties any more, the box wraps the text
+        # as it comes (typeset() of 1168/3155 is kept below for the record, not called); Hebrew's bidi isolation stays
         if code in RTL:
             page = isolate_numbers(page)
         out = here / ("index.html" if code == "en" else code + "/index.html")

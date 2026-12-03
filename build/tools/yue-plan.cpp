@@ -32,6 +32,7 @@ static void print_usage(const char * prog) {
             "                         (default: best available)\n"
             "  --out <path>           Output score (default: score.abc)\n"
             "  --lm-seed <N>          Token sampling seed (default: random)\n"
+            "  --score-seed <N>       The score's own seed (default: the request's abc_seed, else --lm-seed)\n"
             "\n"
             "Debug:\n"
             "  --max-seq <N>          KV cache size (default: model context)\n"
@@ -84,6 +85,8 @@ int main(int argc, char ** argv) {
             out_path = argv[++i];
         } else if (!strcmp(argv[i], "--lm-seed") && !last) {
             r.lm_seed = atoll(argv[++i]);
+        } else if (!strcmp(argv[i], "--score-seed") && !last) {   // HERESY 3156
+            r.abc_seed = atoll(argv[++i]);
         } else if (!strcmp(argv[i], "--max-seq") && !last) {
             max_seq = atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--dump-tokens") && !last) {
@@ -161,7 +164,7 @@ int main(int argc, char ** argv) {
 
     // One plan: the batch counters of the request belong to the song pipeline
     std::vector<Yue2Generation> plans;
-    if (!yue2_generate(&lm, &kv, std::vector<std::vector<int>>(1, prefix), {}, 1.0f, r.abc_sampling, r.lm_seed,
+    if (!yue2_generate(&lm, &kv, std::vector<std::vector<int>>(1, prefix), {}, 1.0f, r.abc_sampling, request_score_seed(r),
                        YUE2_PHASE_ABC, &plans)) {
         qw3lm_kv_free(&kv);
         qw3lm_free(&lm);
@@ -179,6 +182,6 @@ int main(int argc, char ** argv) {
     qw3lm_kv_free(&kv);
     qw3lm_free(&lm);
     fprintf(stderr, "[Plan] Prefix %zu tokens, score %zu tokens%s, seed %lld -> %s\n", prefix.size(),
-            plan.tokens.size(), plan.truncated ? " (truncated)" : "", (long long) r.lm_seed, out_path);
+            plan.tokens.size(), plan.truncated ? " (truncated)" : "", (long long) request_score_seed(r), out_path);
     return 0;
 }

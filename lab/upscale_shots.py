@@ -57,6 +57,15 @@ def ready(kit, model="7b"):
     return {"ready": not missing, "missing": missing}
 
 
+def not_here(kit, model="7b"):
+    """HERESY 3157: the words when this SeedVR2 is not here, "" when it is (or when the model is none of ours: start() says that), said before a
+    card is asked for, as MiniMax H3's (h3_shots.not_here)."""
+    if model not in MODELS:
+        return ""
+    r = ready(kit, model)
+    return "" if r["ready"] else "SeedVR2 is not here: " + ", ".join(r["missing"]) + " (Engine → Models and LoRAs fetches them)"   # HERESY 2962: no command line
+
+
 def put_in(src, link):
     """HERESY 2934: a shot's video set into a job's in/ by a link, as on Linux; where the system refuses one (Windows makes a link only in
     Developer Mode) by a hard link, else a copy."""
@@ -95,9 +104,9 @@ def start(kit, name, shots, model="7b", res=1080, free_cards=()):
     """The shots asked for (their indices; those without a video left out), dealt among the free cards by their frames; a job a card."""
     if model not in MODELS or int(res) not in RES:
         raise ValueError(", ".join(MODELS) + "; 720, 1080 or 1440")
-    r = ready(kit, model)
-    if not r["ready"]:
-        raise FileNotFoundError("SeedVR2 is not here: " + ", ".join(r["missing"]) + " (Engine → Models and LoRAs fetches them)")   # HERESY 2962: no command line
+    gone = not_here(kit, model)                     # HERESY 3157: its words in one place
+    if gone:
+        raise FileNotFoundError(gone)
     plan = vg.get(kit, name)
     items = []
     for i in shots:

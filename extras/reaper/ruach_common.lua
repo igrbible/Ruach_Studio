@@ -132,6 +132,27 @@ function R.call(method, path, body)
   return code, ok and data or text
 end
 
+-- DAW Ф5 · 07: a file sent as the request's body itself (a stem, not JSON) with the token as R.call sends it; status, decoded answer. The address
+-- goes to curl in a config file of its own (-K): a long query (what a lane carries) never meets Windows' 8191-character command line
+function R.upload(path, file, ctype)
+  local out, cfg = scratch(), scratch()
+  local k = io.open(cfg, "wb"); k:write('url = "' .. R.url() .. '/api/v1' .. path .. '"\n'); k:close()
+  local cmd = 'curl -s -m 600 -X POST -o "' .. out .. '" -w "%{http_code}"'
+  local token = R.setting("token", "")
+  if token ~= "" then cmd = cmd .. ' -H "Authorization: Bearer ' .. token .. '"' end
+  cmd = cmd .. ' -H "Content-Type: ' .. (ctype or "application/octet-stream") .. '" --data-binary @"' .. file .. '" -K "' .. cfg .. '"'
+  local p = io.popen(cmd)
+  local code = tonumber(p:read("*a")) or 0
+  p:close()
+  local text = ""
+  local f = io.open(out, "rb")
+  if f then text = f:read("*a"); f:close() end
+  os.remove(out)
+  os.remove(cfg)
+  local ok, data = pcall(R.decode, text)
+  return code, ok and data or text
+end
+
 -- a take's audio into the project's folder; the file's path or nil and why
 function R.fetch(name, label)
   local dir = reaper.GetProjectPath("") .. "/Ruach"

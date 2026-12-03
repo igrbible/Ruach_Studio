@@ -141,8 +141,32 @@ def _transcriber(kit, transcriber="sheetsage2"):
     return exe, gguf
 
 
-def _transcribe(exe, gguf, wav, target, cot, transcriber="sheetsage2"):
-    """One recording's sheet into target; (True, characters) or (False, why), the why kept as target.fail."""
+# HERESY 3099 (PLAN «Аккорды набора — по тональности», for the next set): a set whose first sheet is made from now on has its chords spelled by
+# the key (lab/chord_spelling.py: A# → Bb in a flat key), said by this file in its cache, written with its first sheet; a set that had sheets
+# before keeps SheetSage2's sharps in every sheet it gets later, so no set mixes the two spellings. The sheets already made are never rewritten.
+BY_KEY = "chords-by-key.json"
+
+
+def chords_by_key(set_folder):
+    """HERESY 3099: whether this set's sheets get their chords spelled by the key: yes when the set says so, or has no sheet yet (then it says so
+    from now on); no for a set whose sheets were written before."""
+    import json
+    cache = os.path.join(set_folder, "_ruach_cache")
+    mark = os.path.join(cache, BY_KEY)
+    if os.path.isfile(mark):
+        return True
+    os.makedirs(cache, exist_ok=True)
+    with os.scandir(cache) as it:
+        if any(e.name.endswith(".abc") for e in it):
+            return False
+    with open(mark, "w", encoding="utf-8") as f:
+        json.dump({"chords": "spelled by the key (lab/chord_spelling.py)", "since": time.strftime("%Y-%m-%d %H:%M:%S"), "heresy": 3099}, f)
+    return True
+
+
+def _transcribe(exe, gguf, wav, target, cot, transcriber="sheetsage2", by_key=False):
+    """One recording's sheet into target; (True, characters) or (False, why), the why kept as target.fail. `by_key` (HERESY 3099): its chords
+    spelled by the key before it is kept."""
     r = subprocess.run([exe, "--model", gguf, "--audio", wav, "--out", target + ".part"] + SHEET_FLAGS[cot], capture_output=True, text=True, timeout=900,
                        env=_angles_env(transcriber), encoding="utf-8", errors="replace")
     text = open(target + ".part", encoding="utf-8").read() if os.path.isfile(target + ".part") else ""
@@ -153,6 +177,13 @@ def _transcribe(exe, gguf, wav, target, cot, transcriber="sheetsage2"):
         if os.path.isfile(target + ".part"):
             os.remove(target + ".part")
         return False, why
+    if by_key:                                           # HERESY 3099
+        import chord_spelling
+        spelled, _n = chord_spelling.respell(text)
+        if not chord_spelling.check(text, spelled):      # a respelling that would change more than names is not kept: the sheet as written
+            text = spelled
+            with open(target + ".part", "w", encoding="utf-8") as f:
+                f.write(text)
     os.replace(target + ".part", target)
     return True, len(text)
 
@@ -194,6 +225,7 @@ def stems(set_folder, kit, cot="off", device="cuda", only=None, transcriber="she
     if not todo:
         return 0
     exe, gguf = _transcriber(kit, transcriber) if cot != "off" else (None, None)
+    by_key = chords_by_key(set_folder) if cot != "off" else False   # HERESY 3099
     cache_dir = os.path.join(set_folder, "_ruach_cache")
     work = os.path.join(cache_dir, ".stems-work")
     os.makedirs(work, exist_ok=True)
@@ -224,7 +256,7 @@ def stems(set_folder, kit, cot="off", device="cuda", only=None, transcriber="she
                 t = torch.cat([t, t[-1:].repeat(n - t.shape[0])])
             out[f"tokens_{name}"] = t[:n].to(torch.int32).cpu()
             if cot != "off":
-                ok, what = _transcribe(exe, gguf, path, stem_sheet_path(set_folder, stem, name, cot, transcriber), cot, transcriber)
+                ok, what = _transcribe(exe, gguf, path, stem_sheet_path(set_folder, stem, name, cot, transcriber), cot, transcriber, by_key)
                 said.append(f"{name} sheet {what} characters" if ok else f"{name}: no sheet ({what})")
         target = stems_path(set_folder, stem)
         save_file(out, target + ".part", metadata={"filename": stem + ".wav", "separator": ROFORMER, "latent_space_version": VERSION,
@@ -258,10 +290,11 @@ def sheets(set_folder, cot, kit, only=None, transcriber="sheetsage2"):
     exe, gguf = _transcriber(kit, transcriber)
     os.makedirs(os.path.join(set_folder, "_ruach_cache"), exist_ok=True)
     todo = only or missing_sheets(set_folder, cot, transcriber)
+    by_key = chords_by_key(set_folder) if todo else False   # HERESY 3099: a new set's chords by the key, an older set's as before
     t0, made = time.time(), 0
     for i, stem in enumerate(todo):
         with tracks.as_file(set_folder, stem) as wav:    # HERESY 1626
-            ok, what = _transcribe(exe, gguf, wav, sheet_path(set_folder, stem, cot, transcriber), cot, transcriber)
+            ok, what = _transcribe(exe, gguf, wav, sheet_path(set_folder, stem, cot, transcriber), cot, transcriber, by_key)
         if not ok:
             print(f"sheet: {i + 1}/{len(todo)} {stem}: no score ({what}); it trains as Direct", flush=True)
             continue

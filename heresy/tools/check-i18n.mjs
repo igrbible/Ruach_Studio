@@ -179,7 +179,7 @@ check("back to English from Hebrew: <html dir> ltr, nothing swapped, every rule 
   const lut = langs.filter((l) => "Look: {0}" in cats[l] || ("LUT: {0}" in cats[l] && !/^LUT\s?[:：]/.test(cats[l]["LUT: {0}"])) || cats[l]["Look"] === "Лук");
   check("the LUT button reads LUT in every language, «Look» no longer its key (ru «Look» = «" + (cats.ru || {})["Look"] + "»)", langs.length >= 12 && !lut.length, lut.join(", "));
   const KEEP = ["LUT", "LoRA", "VAE", "DAW", "MIDI", "BPM", "LUFS", "GPU", "CPU", "VRAM", "RAM", "ABC", "SFZ", "FX", "EQ", "NAR", "AR", "YuE2", "SheetSage2",
-    "Higgs", "Pianoteq", "ComfyUI", "SeedVR2", "MiniMax", "Qwen", "FLAC", "MP3", "WAV", "ZIP", "Civitai", "Hugging Face"];
+    "Pianoteq", "ComfyUI", "SeedVR2", "MiniMax", "Qwen", "FLAC", "MP3", "WAV", "ZIP", "Civitai", "Hugging Face"];
   const word = (t) => new RegExp("(^|[^A-Za-z0-9_])" + t.replace(/ /g, " ") + "(?![A-Za-z0-9_])");
   const lost = [];
   for (const l of langs) for (const [k, v] of Object.entries(cats[l])) for (const t of KEEP) {

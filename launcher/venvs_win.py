@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""HERESY 2989 (Viktor 25.11.2026: «По всем моделям и по не ASCII путям с пробелами всё зафикси в Windows порте»): the Studio's two other
-Pythons on Windows, made by the uv and the Python 3.12 the install brought (launcher/install.ps1: tmp/uv, tmp/python), as Linux makes them:
+"""HERESY 2989 (Viktor 25.11.2026: «По всем моделям и по не ASCII путям с пробелами всё зафикси в Windows порте»): the Studio's other
+Python on Windows, made by the uv and the Python 3.12 the install brought (launcher/install.ps1: tmp/uv, tmp/python), as Linux makes them:
 
     art    .venv-art, the Artist's and the Videographer's: lab/requirements-art.txt, as lab/install-venv.sh --art makes it
-    read   .venv-read, the Narrator's Higgs TTS 3: torch and torchaudio at TORCH, transformers at TRANSFORMERS, as tools/narrator-higgs-setup.sh
-           --python makes it (lab/test_win_tools_2989.py holds the pins equal to that script's)
+           (read, .venv-read for the Narrator's Higgs TTS 3, left with Higgs in HERESY 3094)
 
 PyTorch for the card (CUDA 12.8 wheels) when nvidia-smi answers with a card of compute 7.5 or newer, the oldest PyTorch's CUDA 12.8 wheels
 run on (HERESY 2686, as install.ps1 decides for .venv); for the processor otherwise. A Python that went in whole carries the mark ruach-made,
 and only then is it «here» (a cut install is made again where it stopped, uv keeping what came).
 
-    python launcher/venvs_win.py art|read [--cpu] [--check] [--plan]
+    python launcher/venvs_win.py art [--cpu] [--check] [--plan]
 Exit 0 when it is here (or was made), 1 when not, 2 for arguments it does not take.
 """
 import json
@@ -25,13 +24,10 @@ ROOT = Path(os.path.abspath(__file__)).parent.parent
 NT = os.name == "nt"
 CUDA_INDEX = "https://download.pytorch.org/whl/cu128"
 CPU_INDEX = "https://download.pytorch.org/whl/cpu"
-TORCH, TRANSFORMERS = "2.11.0", "5.19.0"                # tools/narrator-higgs-setup.sh's (11.11.2026: Whisper heard its three test pieces word for word)
 MADE = "ruach-made"
 ENVS = {
     "art": {"dir": ".venv-art", "what": "the Artist's and the Videographer's Python",
             "check": "import torch, transformers, diffusers, gguf"},
-    "read": {"dir": ".venv-read", "what": "the Narrator's Python for Higgs TTS 3",
-             "check": "import torch, torchaudio, soundfile, numpy, safetensors, transformers"},
 }
 
 
@@ -88,13 +84,8 @@ def plan(name, root=ROOT, dev="cuda", uv="uv", nt=None):
     d, py = root / ENVS[name]["dir"], python_of(name, root, nt)
     cmds = [] if py.is_file() else [[uv, "venv", "--python", "3.12", "--seed", str(d)]]
     pip = [uv, "pip", "install", "--python", str(py)]
-    if name == "art":
-        req = root / "tmp" / f"requirements-art-{dev}.txt"
-        cmds.append(pip + ["--index-strategy", "unsafe-best-match", "-r", str(req)])
-    else:
-        idx = CUDA_INDEX if dev == "cuda" else CPU_INDEX
-        cmds.append(pip + [f"torch=={TORCH}", f"torchaudio=={TORCH}", "--index-url", idx])
-        cmds.append(pip + [f"transformers=={TRANSFORMERS}", "soundfile", "numpy", "safetensors", "accelerate"])
+    req = root / "tmp" / f"requirements-art-{dev}.txt"
+    cmds.append(pip + ["--index-strategy", "unsafe-best-match", "-r", str(req)])
     cmds.append([str(py), "-c", ENVS[name]["check"]])
     return cmds
 
@@ -142,7 +133,7 @@ def make(name, root=ROOT, dev=None, out=None, run=subprocess.run, uv=None, nt=No
 def main(argv):
     names = [a for a in argv if a in ENVS]
     if len(names) != 1 or any(a not in ENVS and a not in ("--cpu", "--check", "--plan") for a in argv):
-        print("python launcher/venvs_win.py art|read [--cpu] [--check] [--plan]", file=sys.stderr)
+        print("python launcher/venvs_win.py art [--cpu] [--check] [--plan]", file=sys.stderr)
         return 2
     n = names[0]
     dev = "cpu" if "--cpu" in argv else None

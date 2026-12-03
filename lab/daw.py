@@ -18,7 +18,13 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+import stem_engines
+
 PARTS = {"instrumental": ("drums", "bass", "other", "guitar", "piano", "winds"), "vocals": ("lead_vocal", "backing_vocals")}
+KIT = ("kick", "snare", "toms", "hihat", "ride", "crash")   # HERESY 3085: the drum kit's pieces beside the whole drums: these wait while the drums play
+# HERESY 3097 (Viktor 28.11.2026, «и да, и нет»): beside the whole drums the kit's pieces are lanes of their own, muted wherever a mix says nothing
+# of them (the whole drums play, nothing doubles); unmuting one is the user's choice. They are no part of the rest: the whole drums are taken from
+# the source already, so a neutral mix is the source again with them or without them.
 REST = "rest"
 SOURCE = "source"                                    # HERESY 1755: what the set was split from, the DAW's reference
 MAX_CHUNK = 30.0
@@ -29,6 +35,43 @@ def _inside(d, rel):
     if Path(d).resolve() not in p.parents:
         raise ValueError(f"{rel} is not inside the take")
     return p
+
+
+def split_label(man):
+    """HERESY 3116: a set of stems in words, its mode and engines, and its source when that is not the take itself."""
+    src = man.get("source") or "the take"
+    return stem_engines.label(man.get("mode"), man.get("engines")) + ("" if src == "the take" else " \u00b7 " + Path(src).name)
+
+
+def other_splits(d, rel_set, seconds, rate):
+    """HERESY 3116 (DAW Ф1 · 03, Viktor 28.11.2026: «Сепаратор наш не всегда хорошо стемит»): the take's other sets of stems, each stem of the take's
+    length and rate a version of the lane of the same name in this one ({name: [version]}), so a voice of another engine is heard, compared and comped
+    on the same lane; and the sets themselves ([{set, label}]). A stem of a name this set has not (the kit beside a set without it) is no lane here."""
+    root = Path(d).resolve()
+    by_name, sets = {}, []
+    for mp in sorted(root.glob("derived/stems-*/manifest.json")):
+        od = mp.parent
+        orel = od.relative_to(root).as_posix()
+        if orel == rel_set or od.name.endswith(".part"):
+            continue
+        try:
+            man = json.load(open(mp, encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if man.get("kind") != "stems":
+            continue
+        lab = split_label(man)
+        sets.append({"set": orel, "label": lab, "created": man.get("created", "")})
+        for f in man.get("files", []):
+            p = od / str(f.get("file", ""))
+            try:
+                fi = sf.info(str(p))
+            except (OSError, RuntimeError, ValueError):
+                continue
+            if abs(fi.frames / fi.samplerate - seconds) < 0.05 and fi.samplerate == rate:
+                by_name.setdefault(f.get("name"), []).append({"id": "split:" + orel, "label": "\u2194 " + lab, "path": f"{orel}/{f['file']}",
+                                                               "created": man.get("created", ""), "split": orel})
+    return by_name, sets
 
 
 def set_info(d, rel, derived):
@@ -51,15 +94,19 @@ def set_info(d, rel, derived):
     info = sf.info(str(Path(d) / source))
     seconds = info.frames / info.samplerate
     rel_set = sd.relative_to(Path(d).resolve()).as_posix()
+    others, splits = other_splits(d, rel_set, seconds, info.samplerate)   # HERESY 3116: another split's stems, versions of these lanes
     strips = []
     for f in parts:
         own = f"{rel_set}/{f['file']}"
-        versions = [{"id": "", "label": "as split", "path": own}]
-        known, taken, grew = {own}, set(), True
+        versions = [{"id": "", "label": "as split", "path": own}] + others.get(f["name"], [])
+        known, taken, grew = {v["path"] for v in versions}, set(), True   # 3116: a branch made from another split's stem is its version too
         while grew:                                  # HERESY 1553: a version of a version is a version of the stem
             grew = False
             for m in derived:
                 if not m.get("files") or m.get("id") in taken:
+                    continue
+                if inner(m):                                   # HERESY 3122: a link inside an insert's chain, not a version of its own
+                    taken.add(m.get("id"))
                     continue
                 mine = [x for x in m["files"] if x.get("source") in known]   # a branch's file that names this stem (or a version of it)
                 if not mine and str(m.get("source", "")) not in known:
@@ -72,15 +119,77 @@ def set_info(d, rel, derived):
                 except (OSError, RuntimeError, ValueError):
                     continue
                 if abs(fi.frames / fi.samplerate - seconds) < 0.05 and fi.samplerate == info.samplerate:
-                    versions.append({"id": m["id"], "label": (first.get("name") if mine else None) or m.get("label") or m.get("kind") or m["id"], "path": path,
-                                     "created": m.get("created", "")})
+                    versions.append(printed_of(m, insert_of(m, {"id": m["id"], "label": (first.get("name") if mine else None) or m.get("label") or m.get("kind") or m["id"], "path": path,
+                                                             "created": m.get("created", "")})))
                     known.add(path)
                     grew = True
         versions[1:] = sorted(versions[1:], key=lambda v: v.get("created", ""))
         strips.append({"name": f["name"], "title": f.get("title") or f["name"].replace("_", " ").capitalize(), "path": own, "versions": versions})
+        if f.get("family"):                            # HERESY 3118: a MIDI part's family, the orchestra's offer for it
+            strips[-1]["family"] = f["family"]
+        if f["name"] in KIT and "drums" in names:      # HERESY 3097: a piece of the kit beside the whole drums waits, muted
+            strips[-1]["kit"] = True
     strips += added_strips(d, derived, seconds, info.samplerate, {s["name"] for s in strips})
-    return {"set": rel_set, "mode": man.get("mode"), "source": source, "seconds": round(seconds, 3), "rate": info.samplerate,
-            "channels": info.channels, "strips": strips, "rest": REST}
+    # HERESY 3116: the rest is this set's: the source less ITS parts as split, whichever version a lane plays; «rest_of» says whose, «splits» the others
+    out = {"set": rel_set, "mode": man.get("mode"), "source": source, "seconds": round(seconds, 3), "rate": info.samplerate,
+           "channels": info.channels, "strips": strips, "rest": REST, "rest_of": split_label(man), "splits": splits}
+    if man.get("mode") == "project":                   # HERESY 3123: a DAW project's set holds no stem and has no rest; its tempo, meter and length
+        import daw_project
+        out.update(rest=None, rest_of="", project=daw_project.of(d) or {})
+    return out
+
+
+def inner(m):
+    """HERESY 3122 (DAW Ф1 · 05): a branch made by a link of an insert's chain that is not its last: in the tree, never a version of a lane."""
+    ins = m.get("insert")
+    return isinstance(ins, dict) and not ins.get("final")
+
+
+def insert_of(m, v):
+    """HERESY 3122: a version rendered by an insert's chain named by its chain («INS · Dirty guitar», or its links), and what it was made from, so a
+    render of the lane's chain is made again from the same version, never from itself."""
+    ins = m.get("insert")
+    if not isinstance(ins, dict) or not ins.get("final"):
+        return v
+    links = [str(x) for x in ins.get("links") or []][:12]
+    return dict(v, label="INS \u00b7 " + (str(ins.get("label") or "") or " \u2192 ".join(links) or v["label"]),
+                insert={"from": str(ins.get("from") or ""), "label": str(ins.get("label") or ""), "links": links, "id": str(ins.get("id") or "")})
+
+
+def printed_of(m, v):
+    """DAW Ф5 · 07 (the skeptic's round trip, 02.12.2026): a stem come back from a host carries what the project the Studio sent out printed into its
+    lane (daw_return.version's «printed»): said on the version, so whatever plays it sets those settings aside (daw_return.unprinted)."""
+    pr = m.get("printed")
+    return dict(v, printed=pr) if isinstance(pr, dict) and pr else v
+
+
+def in_rest(s):
+    """HERESY 3097: whether a strip is taken from the source to make the rest: a part of the set, not a lane a step added (1929) nor a piece of
+    the kit beside the whole drums (the drums hold it already)."""
+    return not s.get("added") and not s.get("kit")
+
+
+def waiting(info):
+    """HERESY 3097: the strips muted wherever a mix says nothing of them: the kit's pieces beside the whole drums."""
+    return [s["name"] for s in info["strips"] if s.get("kit")]
+
+
+def kit_waits(info, mix):
+    """HERESY 3097: ``mix`` (ruach.mix/1 or plenio.stem_mix/1) with each waiting strip muted where it does not say its mute; a copy, the
+    value given untouched. A piece the user unmuted says mute: false and plays."""
+    names = waiting(info)
+    if not names or not isinstance(mix, dict) or not isinstance(mix.get("strips", {}), dict):
+        return mix
+    out = dict(mix)
+    strips = dict(mix.get("strips") or {})
+    for n in names:
+        s = strips.get(n)
+        if s is None:
+            strips[n] = {"mute": True}
+        elif isinstance(s, dict) and "mute" not in s:
+            strips[n] = dict(s, mute=True)
+    out["strips"] = strips
+    return out
 
 
 def added_strips(d, derived, seconds, rate, taken):
@@ -100,11 +209,40 @@ def added_strips(d, derived, seconds, rate, taken):
             if abs(fi.frames / fi.samplerate - seconds) >= 0.05 or fi.samplerate != rate:
                 continue
             v = {"id": m.get("id", ""), "label": f.get("name") or m.get("label") or tr, "path": path, "created": m.get("created", "")}
+            if f.get("note_lane"):                     # DAW Ф3 · 08: a note lane's version, its notes beside it (note_lanes.py)
+                v["note"] = True
             if tr in out:
                 out[tr]["versions"].append(v)
             else:
                 out[tr] = {"name": tr, "title": f.get("title") or tr.replace("_", " ").capitalize(), "path": path, "added": True,
                            "versions": [dict(v, id="")]}
+                if f.get("family"):                    # HERESY 3118: a MIDI part's family, the orchestra's offer for it
+                    out[tr]["family"] = f["family"]
+                if f.get("note_lane"):                 # DAW Ф3 · 08: the page offers its note editor on it
+                    out[tr]["note_lane"] = True
+    for lane in out.values():                          # HERESY 3118: a branch made from a lane's file (the orchestra's) is its version too
+        known, grew = {v["path"] for v in lane["versions"]}, True
+        while grew:
+            grew = False
+            for m in sorted(derived, key=lambda m: m.get("created", "")):
+                if inner(m):                           # HERESY 3122: a link inside an insert's chain
+                    continue
+                sound = [f for f in m.get("files") or [] if not f.get("track") and f.get("kind") not in ("text", "image", "midi")]
+                for f in m.get("files") or []:
+                    path = f.get("path") or f"derived/{m.get('id')}/{f.get('file')}"
+                    # HERESY 3122: a step or the gateway run on the lane's file (the console's one-step insert) names it as the branch's source, as a stem's do
+                    src = f.get("source") or (str(m.get("source") or "") if m.get("kind") in ("plugin", "gate") and sound and f is sound[0] else "")
+                    if f.get("track") or src not in known or path in known:
+                        continue
+                    try:
+                        fi = sf.info(str(_inside(d, path)))
+                    except (OSError, RuntimeError, ValueError):
+                        continue
+                    if abs(fi.frames / fi.samplerate - seconds) < 0.05 and fi.samplerate == rate:
+                        lane["versions"].append(insert_of(m, {"id": m.get("id", ""), "label": f.get("name") or m.get("label") or m.get("kind") or m.get("id", ""),
+                                                              "path": path, "created": m.get("created", "")}))
+                        known.add(path)
+                        grew = True
     return list(out.values())
 
 
@@ -128,7 +266,7 @@ def chunk(d, info, strip, path, start, seconds):
     elif strip == REST:
         x = _slice(_inside(d, info["source"]), a, n, ch).astype(np.float64)
         for s in info["strips"]:
-            if not s.get("added"):                    # HERESY 1929: an added strip is no part of the set
+            if in_rest(s):                            # HERESY 1929: an added strip is no part of the set; 3097: nor the kit beside the drums
                 x -= _slice(_inside(d, s["path"]), a, n, ch)
     else:
         s = next((s for s in info["strips"] if s["name"] == strip), None)
@@ -187,7 +325,7 @@ def peaks(d, info, strip, path, n=1200):
             raise ValueError(f"{path} is not a version of {strip}")
         files = [(_inside(d, path), 1.0)]
     else:
-        files = [(_inside(d, info["source"]), 1.0)] + [(_inside(d, s["path"]), -1.0) for s in info["strips"] if not s.get("added")]   # 1929
+        files = [(_inside(d, info["source"]), 1.0)] + [(_inside(d, s["path"]), -1.0) for s in info["strips"] if in_rest(s)]   # 1929, 3097
     out = np.zeros(n)
     block = step * 64
     handles = [(sf.SoundFile(str(p)), k) for p, k in files]

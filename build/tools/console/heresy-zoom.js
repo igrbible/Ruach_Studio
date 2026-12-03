@@ -20,6 +20,7 @@
     view.innerHTML =
       '<div class="hz-bar">' +
         '<span class="hz-title"></span><div class="spacer"></div>' +
+        '<span class="hz-tools" hidden></span>' +   // HERESY 3032: a caller's own tools (the score read as notation: its paper, PDF, Print)
         '<span class="hz-hint">Ctrl + wheel: zoom · drag or wheel: scroll · 0: fit · Esc: close</span>' +
         '<button type="button" class="btn ghost small" data-hz="out" aria-label="Zoom out">−</button>' +
         '<span class="hz-level mono">100%</span>' +
@@ -122,7 +123,8 @@
   }
 
   // opts: { title, render(w, h) → element, aspect (height / width) or fill: true,
-  //         vector: true for SVG, maxPixels: the longest canvas side allowed, onClick(x, y, w, h) }
+  //         vector: true for SVG, maxPixels: the longest canvas side allowed, onClick(x, y, w, h),
+  //         tools: elements for the bar, before the zoom's own (HERESY 3032), gone when it closes }
   function open(opts) {
     if (!view) build();
     cur = { title: opts.title, render: opts.render, aspect: opts.aspect || 0.5, fill: !!opts.fill,
@@ -130,6 +132,10 @@
             wheelZoom: !!opts.wheelZoom };
     view.classList.toggle("hz-boxed", !!opts.boxed);   // HERESY 2641: 97 % × 98 % of the tab, the page around it
     view.querySelector(".hz-title").textContent = opts.title || "";
+    var tools = view.querySelector(".hz-tools");   // HERESY 3032
+    tools.textContent = "";
+    (opts.tools || []).forEach(function (el) { tools.appendChild(el); });
+    tools.hidden = !tools.firstChild;
     view.hidden = false;
     document.documentElement.classList.add("hz-open");
     var scroller = view.querySelector(".hz-scroll");
@@ -143,6 +149,8 @@
     if (!view || view.hidden) return;
     view.hidden = true;
     view.querySelector(".hz-stage").textContent = "";
+    view.querySelector(".hz-tools").textContent = "";   // HERESY 3032
+    view.querySelector(".hz-tools").hidden = true;
     document.documentElement.classList.remove("hz-open");
     cur = null;
   }

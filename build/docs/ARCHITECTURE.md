@@ -631,6 +631,12 @@ both stages from a single seed; splitting them is ours, and it buys
 re-rendering the same codes under another noise. Both are resolved before
 the job starts and returned with the track, so a replay reproduces it.
 
+**`abc_seed`** (int64, not said by default) (HERESY 3156)
+The score's own seed: the planning stage draws the score on it, the music on `lm_seed`. `-1` is random. Not said (a request made before it, the API's), the score is drawn on `lm_seed`, as it always was. The same score seed with the same inputs plans the same score; song `i` of a batch plans on `abc_seed + i`, and a score planned again after its guard (`plan_retries`) on the seeds derived from it. A take whose score was planned keeps the seed it was drawn on; a take of a supplied score keeps none (unless the page planned that score itself first, `score_planned`, and says it).
+
+**`preset`** (string, default `""`), **`preset_changed`** (bool) (HERESY 3156)
+The Musician's preset the take was sung under, as the page names it, and whether a number of the form had left it. The pipeline never reads them; they travel with the take, so its passport names the preset.
+
 **`steps`** (int, default `32`)
 Midpoint steps of the flow matching ODE. Minimum 1.
 

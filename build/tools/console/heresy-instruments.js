@@ -70,7 +70,12 @@
   }
   // HERESY 1152 (Viktor, 03.10.2026): an approved workspace that goes to the repository and into a fresh studio is named
   // with 💎 first («чтобы нам не путаться»): the name counts with or without it
-  function isKept(w) { return KEPT_NAMES.indexOf(String(w || "").replace(/^\s*\uD83D\uDC8E\s*/, "").split(" / ")[0]) >= 0; }   // a section of it too (1161)
+  // HERESY 3141: a 💎 set under its model's root («💎 YuE2-3B / Instrumental Probe / …», «💎 FTW-4.6B / Musical Styles») counts by the set's own name
+  function setHead(w) {
+    var s = String(w || ""), gem = /^\s*\uD83D\uDC8E/.test(s), p = s.replace(/^\s*\uD83D\uDC8E\s*/, "").split(" / ");
+    return gem && p.length > 1 && /^(YuE2|FTW)-[\d.]+B$/.test(p[0]) ? p[1] : p[0];
+  }
+  function isKept(w) { return KEPT_NAMES.indexOf(setHead(w)) >= 0; }   // a section of it too (1161)
   function kept(p) { return ["a", "b"].some(function (k) { return p[k] && p[k].workspaces.some(isKept); }); }
 
   // HERESY 1069b (Viktor 02.10): the ear's verdict. Kept in "Instrumental Probe": heard. A verdict of his
@@ -188,7 +193,7 @@
   // HERESY 1156 (Viktor: «Их в шпаргалку можно в новую вкладку стилей. Это оркестр»): what a probe gave instead of its
   // instrument, kept as a style of its own: the word that brings it, how it sounds, its probes
   // a style is heard once one of its probes stands in his approved styles ("Musical Styles", with or without its 💎)
-  function styleKept(p) { return ["a", "b"].some(function (k) { return p[k] && p[k].workspaces.some(function (w) { return String(w).replace(/^\s*\uD83D\uDC8E\s*/, "").split(" / ")[0] === "Musical Styles"; }); }); }
+  function styleKept(p) { return ["a", "b"].some(function (k) { return p[k] && p[k].workspaces.some(function (w) { return setHead(w) === "Musical Styles"; }); }); }   // HERESY 3141: under its root too
   // HERESY 1167 (Viktor 05.10.2026: «Сразу гони их в 💎 Musical Styles без моей прослушки»): a style kept there that no
   // ear has heard yet (the source's sixth field, False) says so, in the sheet, under the Style prompt and to the Writer
   function styleState(s) {
@@ -898,6 +903,7 @@
   }
   window.HeresyInstruments = { init: init, open: open, attachStyle: attachStyle, heardTags: heardTags, notHeardTags: notHeardTags, paintArts: paintArts, data: function () { return DATA; },
     styleLines: styleLines, styleProbed: styleProbed, voices: voices, adapters: adapters,   // HERESY 1166: the Writer's charter
+    setHead: setHead,                                  // HERESY 3141: for the checks
     lyricTags: function () { return LYRIC_TAGS; },     // HERESY 1168: the tags offered under a «[» in the lyrics (heresy-complete.js)
     vocabs: function (again) { if (again) { VOC = null; vocP = null; } return vocabs(); } };   // HERESY 2109: the vocabularies, loaded again when asked
 })();

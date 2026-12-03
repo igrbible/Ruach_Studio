@@ -29,7 +29,7 @@ try:
 except ValueError:
     bad = True
 check("  a merge that is not one refused (2.9 failed, never merged)", bad)
-check("  the part, by its name", weights._args({"part": "fw"}) == (["--only", "fw"], "Ruach Studio's own fine-tune"), weights._args({"part": "fw"}))
+check("  the part, by its name (HERESY 3140: the Studio's default model, the 4.6B once its repo is pinned)", weights._args({"part": "fw"}) == (["--only", "fw"], "the Studio's default model"), weights._args({"part": "fw"}))
 with tempfile.TemporaryDirectory() as d:
     k = Path(d)
     def put(name, data=b""):                      # HERESY 2330: an engine's GGUF where the Studio keeps it
@@ -52,13 +52,13 @@ with tempfile.TemporaryDirectory() as d:
     ex = next(e for e in weights._extras(k) if e["name"] == "fw")
     here = [v["id"] for v in ex["variants"] if v.get("here")]
     check("  a merge's file here: its variant said here, the others not", here == ["2.4x0.75-BF16"], here)
-# HERESY 2074: RS-TW beside it, two merges at three quants each, 2.0x0.75's three said the Studio's default; fetched as an extra with --tw
+# HERESY 2074: RS-TW beside it, two merges at three quants each, 2.0x0.75's three said the Studio's default (until 3140: the 4.6B); fetched as an extra with --tw
 tw = next((e for e in weights.EXTRAS if e and e["name"] == "tw"), None)
 tids = [v["id"] for v in tw["variants"]] if tw else []
 check("the extra «tw» (2074): 2.0x0.75 and 2.0x0.9 at BF16, Q8_0 and Q6_K, each its own file, a restart asked", len(tids) == 6 and tw["label"] == "RS-TW merge" and
       tw["restart"] is True and all(v["files"] == [str(paths.engine_gguf(f"YuE2-3B-RS-TW-{v['id']}.gguf", ".")).removeprefix("./")] for v in tw["variants"]), tids)
-check("  the default's three said so, no other", [v["id"] for v in tw["variants"] if v.get("note")] == ["2.0x0.75-BF16", "2.0x0.75-Q8_0", "2.0x0.75-Q6_K"] and
-      all(v["note"] == "the Studio's default" for v in tw["variants"] if v.get("note")), tw)
+check("  none said the Studio's default any more (HERESY 3140: YuE2-RS-FTW-4.6B is, the extra «ftw»)", not [v["id"] for v in tw["variants"] if v.get("note")]
+      and any(v.get("note") == "the Studio's default" for e in weights.EXTRAS if e and e["name"] == "ftw" for v in e["variants"]), tw)
 got = weights._args({"tw": "2.0x0.75-Q8_0"}), weights._which({"tw": "2.0x0.9-Q6_K"})
 check("  a variant fetched as an extra: fetch-heresy.sh --tw, its size expected", got[0] == (["--only", "none", "--tw", "2.0x0.75-Q8_0", "--yes"], "the RS-TW merge 2.0x0.75-Q8_0") and
       got[1][0] == {"extra": "tw", "variant": "2.0x0.9-Q6_K"} and round(got[1][1]) == 2900000000, got)

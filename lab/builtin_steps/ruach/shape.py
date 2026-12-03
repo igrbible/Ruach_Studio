@@ -62,6 +62,9 @@ def main():
     names = parts or [n for n in ("vocals",) if n in files]
     if p.get("voices", "all") == "lead":
         names = names[:1]
+    one = p.get("_lane") if isinstance(p.get("_lane"), dict) else None   # HERESY 3122: the DAW's insert: one lane's file alone, whatever its stem
+    if one:
+        names = [str(one["name"])]
     if not names:
         raise SystemExit("this set has no voice stem: split the take into stems first")
     given = p.get("_versions") or {}
@@ -70,7 +73,7 @@ def main():
     set_rel = rel.relative_to(take).as_posix()
     out, measure, said = [], {}, []
     for n in names:
-        x, sr = sf.read(given.get(n) or str(sdir / files[n]["file"]), dtype="float64", always_2d=True)
+        x, sr = sf.read(str(one["file"]) if one else given.get(n) or str(sdir / files[n]["file"]), dtype="float64", always_2d=True)
         y, g_db, d, live = shape(x, sr, attack, body)
         pk = float(np.max(np.abs(y))) if len(y) else 0.0
         if pk > 0.999:
@@ -80,8 +83,8 @@ def main():
         starts = int(np.sum(on[1:] & ~on[:-1]))
         measure[n] = {"word_starts": starts, "attack_mean_db": round(float(g_db[(d > 0) & live].mean()) if ((d > 0) & live).any() else 0.0, 2),
                       "body_mean_db": round(float(g_db[(d < 0) & live].mean()) if ((d < 0) & live).any() else 0.0, 2)}
-        title = files[n].get("title") or n
-        out.append({"name": f"{title} (attack and body)", "file": f"{n}.flac", "seconds": round(len(y) / sr, 2), "source": f"{set_rel}/{files[n]['file']}"})
+        title = str(one.get("title") or n) if one else files[n].get("title") or n
+        out.append({"name": f"{title} (attack and body)", "file": f"{n}.flac", "seconds": round(len(y) / sr, 2), "source": str(one["source"]) if one else f"{set_rel}/{files[n]['file']}"})
         said.append(f"{title}: {starts} beginnings lifted by {measure[n]['attack_mean_db']} dB on average, the dying away by {measure[n]['body_mean_db']} dB")
     print(json.dumps({"files": out, "measure": dict(measure, attack_db=attack, body_db=body), "summary": "; ".join(said), "took": round(time.time() - t0, 1)}))
 

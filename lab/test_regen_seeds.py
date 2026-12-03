@@ -25,7 +25,7 @@ def check(what, ok, got=""):
 tmp = Path(tempfile.mkdtemp())
 for n, seeds in (("a", (5555555555555555555, 4444444444444444444)), ("b", (11, 12))):
     (tmp / n).mkdir()
-    json.dump({"title": "Song " + n, "style": "x", "lyrics": "", "lm_seed": seeds[0], "seed": seeds[1]}, open(tmp / n / "request.json", "w"))
+    json.dump({"title": "Song " + n, "style": "x", "lyrics": "", "lm_seed": seeds[0], "seed": seeds[1], "abc_seed": seeds[0] + 7}, open(tmp / n / "request.json", "w"))   # HERESY 3169
     json.dump({"model": "BF16"}, open(tmp / n / "meta.json", "w"))
 sent = []
 lab.take_dir = lambda name: tmp / name
@@ -43,9 +43,10 @@ ok = all(isinstance(b.get("lm_seed"), int) and isinstance(b.get("seed"), int) an
 check("new seeds: both drawn by the lab, each within 1000…999 999 999 (40 takes)", len(sent) == 40 and ok, [(b.get("lm_seed"), b.get("seed")) for b in sent][:4])
 check("  not the take's own", not any(b["lm_seed"] in (5555555555555555555, 11) for b in sent), [b["lm_seed"] for b in sent][:4])
 check("  each take its own draw", len({b["lm_seed"] for b in sent}) > 30, len({b["lm_seed"] for b in sent}))
+check("  the take's own score seed left with its old seeds: the score drawn anew on the new music seed (HERESY 3169)", not any("abc_seed" in b for b in sent), [b.get("abc_seed") for b in sent][:4])
 del sent[:]
 lab.regen(["a", "b"], same_seeds=True)
-check("same seeds: the take's own stay as they were, long or short", [(b["lm_seed"], b["seed"]) for b in sent] == [(5555555555555555555, 4444444444444444444), (11, 12)],
+check("same seeds: the take's own stay as they were, long or short, its score seed too", [(b["lm_seed"], b["seed"], b.get("abc_seed")) for b in sent] == [(5555555555555555555, 4444444444444444444, 5555555555555555562), (11, 12, 18)],
       [(b.get("lm_seed"), b.get("seed")) for b in sent])
 print("test_regen_seeds:", "FAILED " + ", ".join(bad) if bad else "all passed")
 sys.exit(1 if bad else 0)

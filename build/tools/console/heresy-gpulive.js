@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   var KEEP = 120, COLORS = ["#3f9a4a", "#e0b030", "#c8372d"];          // the level meter's green, yellow and red
-  var S = { rings: {}, names: {}, roles: null, since: 0, busy: false, error: "", seen: false, asked: 0 }, IDLE_EVERY = 50000;   // HERESY 2727
+  var S = { rings: {}, names: {}, roles: null, since: 0, busy: false, error: "", seen: false, asked: 0, na: {}, src: {} }, IDLE_EVERY = 50000;   // HERESY 2727
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function tr(s) { return window.RuachI18n ? window.RuachI18n.t(s) : s; }
@@ -65,22 +65,36 @@
     g.font = "9px " + (cs.getPropertyValue("--mono").trim() || "monospace");      // the lanes' names, small, at their left
     g.fillStyle = cs.getPropertyValue("--muted").trim() || "#888";
     g.textBaseline = "top";
-    g.fillText(tr("load"), 3, 2);
-    g.fillText("VRAM", 3, lane + 4);
+    // HERESY 3114: a lane whose number this card's reader cannot give says so («load —»), never an empty lane that reads as idle
+    var noUtil = n > 0 && ring.every(function (s) { return s[1] == null; }), noMem = n > 0 && ring.every(function (s) { return s[2] == null; });
+    g.fillText(tr("load") + (noUtil ? " —" : ""), 3, 2);
+    g.fillText("VRAM" + (noMem ? " —" : ""), 3, lane + 4);
   }
-  function nums(ring) {
+  // HERESY 3114: what a card's reader cannot tell, and why, in the page's language: {field: why} from the lab («na»)
+  var NA_FIELDS = { util: "load", used: "VRAM in use", total: "VRAM size", temp: "temperature", power: "power" };
+  function naTip(i) {
+    var na = S.na[i];
+    if (!na) return "";
+    return Object.keys(NA_FIELDS).filter(function (k) { return na[k]; }).map(function (k) { return tr(NA_FIELDS[k]) + ": " + tr(na[k]); }).join(" · ");
+  }
+  function naOf(i, k) { var na = S.na[i]; return na && na[k] ? tr(na[k]) : ""; }
+  function nums(ring, i) {
     var s = ring[ring.length - 1];
     if (!s) return '<span class="gl-wait">' + esc(tr("waiting for the first second…")) + "</span>";
-    return '<span class="gl-util">' + esc(tr("load")) + " <b>" + Math.round(s[1] || 0) + "%</b></span>" +
-      '<span class="gl-mem">VRAM <b>' + gb(s[2]) + "</b> / " + gb(s[3]) + " GB</span>" +
+    // HERESY 3114: a number not read is a dash with its why, never 0 %: nvidia-smi's [N/A] as much as a reader that has no such number
+    var dash = function (k) { var why = naOf(i, k) || tr("not read"); return '<b data-tip="' + esc(why) + '">—</b>'; };
+    var tip = naTip(i);
+    return '<span class="gl-util">' + esc(tr("load")) + " " + (s[1] == null ? dash("util") : "<b>" + Math.round(s[1]) + "%</b>") + "</span>" +
+      '<span class="gl-mem">VRAM ' + (s[2] == null ? dash("used") : "<b>" + gb(s[2]) + "</b>") + " / " + gb(s[3]) + " GB</span>" +
       (s[4] != null ? '<span class="gl-temp">' + Math.round(s[4]) + " °C</span>" : "") +
-      (s[5] != null ? '<span class="gl-watt">' + Math.round(s[5]) + " W</span>" : "");
+      (s[5] != null ? '<span class="gl-watt">' + Math.round(s[5]) + " W</span>" : "") +
+      (tip ? '<span class="gl-na" data-tip="' + esc(tip) + '">' + esc(tr("not read here")) + "</span>" : "");
   }
   function paintEngine() {
     Array.prototype.forEach.call(document.querySelectorAll("#gpuRoles .gpu-live[data-gpu]"), function (box) {
       var i = +box.dataset.gpu, ring = S.rings[i] || [];
       if (!box.firstChild) box.innerHTML = '<canvas class="gl-graph gl-wide" aria-hidden="true"></canvas><div class="gl-nums mono"></div>';
-      box.querySelector(".gl-nums").innerHTML = nums(ring);
+      box.querySelector(".gl-nums").innerHTML = nums(ring, i);
       draw(box.querySelector("canvas"), ring, true);
     });
   }
@@ -89,7 +103,8 @@
   // the whole page: an NVIDIA card GPUn · its model (GPU0 · RTX 3090, GPU · A100), an Intel Arc XPUn · its model (XPU0 · Arc Pro B50: the lab
   // numbers them from 100, shown from 0), an AMD Radeon GPUn · Radeon its model (a family of its own), the processor CPU; the backend by its
   // own name where it is said (CUDA, SYCL, Vulkan, ROCm, Metal, CPU). Only what is shown: the lab's indices (0, 1, 100) and the engine's
-  // devices (CUDA0, SYCL0) stay what they are underneath
+  // devices (CUDA0, SYCL0) stay what they are underneath. HERESY 3114: the cards the lab reads besides nvidia-smi and the Arc's reader (an AMD
+  // card, any card on Windows, the engine's Vulkan GPU) are numbered from 200: GPU0 · Radeon RX 7900 XTX among themselves, an Intel one XPU
   function procModel(name) {
     return String(name || "").replace(/\((R|TM|tm)\)/g, "").replace(/^\s*NVIDIA\s+(GeForce\s+)?/i, "").replace(/^\s*Intel\s+/i, "").replace(/^\s*AMD\s+/i, "")
       .replace(/\s+Graphics\b.*$/i, "").replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+/g, " ").trim();   // a driver's own word in brackets goes
@@ -102,6 +117,7 @@
     if (/^(arc|xpu)$/i.test(s)) return "XPU";
     var i = parseInt(s, 10);
     if (isNaN(i)) return s;
+    if (i >= 200) return (/\b(Arc|Intel)\b/i.test(String(name || "")) ? "XPU" : "GPU") + (i - 200);   // HERESY 3114
     return i >= 100 ? "XPU" + (i - 100) : (/\b(Arc|Intel)\b/i.test(String(name || "")) ? "XPU" : "GPU") + i;
   }
   function gpuLabel(i, name) { var m = procModel(name); return procShort(i, name) + (m ? " · " + m : ""); }
@@ -140,7 +156,7 @@
       card.classList.toggle("is-main", i === main);
       card.querySelector(".gl-role").textContent = roleOf(i) || tr("No role");
       card.querySelector(".gl-name").textContent = gpuLabel(i, S.names[i]);   // HERESY 1680: an Intel card as Arc0
-      card.querySelector(".gl-nums").innerHTML = nums(ring);
+      card.querySelector(".gl-nums").innerHTML = nums(ring, i);
       draw(card.querySelector("canvas"), ring, false);
     });
     return true;
@@ -186,6 +202,7 @@
         (c.samples || []).forEach(function (s) { ring.push(s); if (s[0] > S.since) S.since = s[0]; });
         if (ring.length > KEEP) ring.splice(0, ring.length - KEEP);
         S.names[c.index] = c.name;
+        S.na[c.index] = c.na || null; S.src[c.index] = c.source || "";   // HERESY 3114: what its reader cannot tell, and which reader it is
       });
       if (d.roles && !d.roles.error) S.roles = d.roles;
       paint(on);

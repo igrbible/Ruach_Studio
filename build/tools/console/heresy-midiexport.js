@@ -61,7 +61,7 @@
       // written from its sound before (/lab/score), else the transcriber offered first, its time and its card said
       return fromParent.then(function (pr) {
         if (pr) return pr;
-        return fetch("/lab/score?name=" + encodeURIComponent(take.name)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (d) {
+        return fetch("/lab/score?name=" + encodeURIComponent(take.name) + "&cached=1").then(function (r) { return r.status === 200 ? r.json() : null; })   /* HERESY 3213: none is 204 */.catch(function () { return null; }).then(function (d) {
           if (d && d.abc && !reads(d.abc)) return { abc: d.abc, from: "sound" };
           return { abc: "", why: bad, sound: !!H.transcribe };
         });
@@ -173,7 +173,8 @@
       if (m) note = tr("Made {0}: it downloads at once.").replace("{0}", m.created) + " " + note;
     }
     if (W.way === "stems" && st && !P.stems && P.cards === 0) note = tr("No card for the stems here: MuScriptor on the mix runs on the processor.") + " " + note;
-    $(".mxe-note").textContent = note;
+    $(".mxe-note").textContent = W.error && !W.running ? W.error : note;   // HERESY 3019: the last refusal, until the next try
+    $(".mxe-note").classList.toggle("is-bad", !!(W.error && !W.running));
     $(".mxe-again").hidden = !m || W.running || W.fetching;
     $(".mxe-stop").hidden = !W.running;
     var go = $(".mxe-go");
@@ -251,23 +252,23 @@
   }
   function ask(again) {
     return "/lab/midi/export?name=" + encodeURIComponent(W.name) + "&way=" + W.way + "&size=" + encodeURIComponent(W.size) + "&quantize=" + encodeURIComponent(W.q) +
-      (again ? "&again=1" : "") + "&title=" + encodeURIComponent(W.title);
+      (again ? "&again=1" : "") + "&title=" + encodeURIComponent(W.title) + (W.hw ? "&hw=" + W.hw : "");
   }
   function start(again) {
-    W.running = true; paint(); run(tr("Waits its turn"), 0);
+    W.running = true; W.error = ""; paint(); run(tr("Waits its turn"), 0);
     get(ask(again)).then(function (x) { take(x, again); }).catch(function (e) { fail(e.message); });
   }
   function follow() { W.running = true; paint(); get(ask(false)).then(function (x) { take(x, false); }).catch(function (e) { fail(e.message); }); }
   function take(x, again) {
     if (!W) return;
     var d = x.d || {};
-    if (x.code >= 400) return fail(d.error || "HTTP " + x.code);
+    if (x.code >= 400) return fail(d.error || "HTTP " + x.code, d.busy);   // HERESY 3020: a refusal with the lab's offer
     if (d.status === "queued" || d.status === "running") {
       run(stage(d), d.progress || 0);
       W.timer = setTimeout(function () { if (W) get(ask(false)).then(function (y) { take(y, false); }).catch(function (e) { fail(e.message); }); }, 1500);
       return;
     }
-    if (d.status === "failed" || d.status === "cancelled") return fail(d.status === "cancelled" ? tr("stopped") : d.error || tr("failed"));
+    if (d.status === "failed" || d.status === "cancelled") return fail(d.status === "cancelled" ? tr("stopped") : d.error || tr("failed"), d.busy);
     W.running = false; run("", 1);
     download(d);
     toast(tr("MIDI: {0} parts, {1} notes, on the take's beats ({2})").replace("{0}", (d.parts || []).length).replace("{1}", d.notes || 0)
@@ -276,17 +277,39 @@
   }
   function stage(d) {
     var s = d.stage || "Waits its turn", step = d.steps > 1 ? " · " + d.step + "/" + d.steps : "";
+    // HERESY 3020: the stems wait for a card (the user chose it): said in the stage, with the export's Stop
+    if (d.waiting) return tr("Waits for a card") + " · " + Math.round((d.progress || 0) * 100) + " %";
     return tr(s) + step + " · " + Math.round((d.progress || 0) * 100) + " %" + (d.notes ? " · " + tr("{0} notes").replace("{0}", d.notes) : "");
   }
-  function fail(why) {
+  function fail(why, busy) {
     if (!W) return;
-    W.running = false; run("", 0);
-    // the stems need a card with room (a training may hold all three): said so, and the mix offered, which runs on the processor
+    W.running = false; W.hw = ""; run("", 0);
+    // HERESY 3020: the cards busy (a training may hold all three): the lab's offer asked in the Studio's dialog (the processor where the stems split
+    // there, a wait for a card, or Cancel); the choice runs the same export again
+    if (busy && window.HeresyDialog && window.HeresyDialog.cardsBusy) {
+      var back = W.back;
+      paint();
+      return window.HeresyDialog.cardsBusy(busy).then(function (hw) {
+        if (!W || W.back !== back) return;
+        if (hw) { W.hw = hw; return start(false); }
+        say(tr("No MIDI: {0}").replace("{0}", why));
+      });
+    }
+    // HERESY 3019 (26.11.2026: the refusal went by in a toast and the window looked as if it waited still): the reason stays in the window, where its
+    // run was, until the next try; a toast as well. A lab that sends no offer: the stems need a card with room (a training may hold all three), and
+    // the mix, which runs on the processor, is offered as before
     if (W.way === "stems" && /no card/i.test(why || "")) {
-      W.way = "mix"; paint();
+      W.way = "mix";
+      say(tr("No MIDI: {0}").replace("{0}", why));
       return toast(tr("The stems need a card with room, and none has it now: MuScriptor on the mix runs on the processor, or ask for the stems later.") + " (" + why + ")", true);
     }
-    paint(); toast(tr("No MIDI: {0}").replace("{0}", why), true);
+    say(tr("No MIDI: {0}").replace("{0}", why));
+    toast(tr("No MIDI: {0}").replace("{0}", why), true);
+  }
+  function say(text) {
+    if (!W) return;
+    W.error = text;
+    paint();
   }
   function stop() { if (W) post("/lab/midi/export/cancel", { name: W.name }).catch(function (e) { toast(e.message, true); }); }
   function download(m) {

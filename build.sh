@@ -36,16 +36,17 @@ if [ -n "${NO_COLOR:-}" ] || [ ! -t 1 ]; then G=""; R=""; Y=""; D=""; X=""; fi
 cd "$ROOT"
 step() { echo -e "${G}── $1${X}"; }
 
-PATCHES=0; SERVER=0; SYCL=0; RESTART=1
+PATCHES=0; SERVER=0; SYCL=0; VULKAN=0; RESTART=1
 for a in "$@"; do
     case "$a" in
         --status)     heresy/apply.sh --status; exit 0 ;;
         --patches)    PATCHES=1 ;;
         --server)     SERVER=1 ;;
         --sycl)       SYCL=1 ;;                         # HERESY 1656: the engine for Intel Arc (beta)
+        --vulkan)     VULKAN=1 ;;                       # HERESY 3109: the Vulkan engine, AMD and other Vulkan GPUs (beta)
         --no-restart) RESTART=0 ;;
         --page)       ;;                                # the old key: the page is always built
-        *) echo -e "${R}keys: --server · --sycl · --patches · --no-restart · --status · none: the page (and the server when needed)${X}"; exit 1 ;;
+        *) echo -e "${R}keys: --server · --sycl · --vulkan · --patches · --no-restart · --status · none: the page (and the server when needed)${X}"; exit 1 ;;
     esac
 done
 
@@ -369,6 +370,46 @@ sycl_build() {
 studio_on_sycl() {
     [ ! -f "$ROOT/build/build/yue-server" ] || systemctl --user show -p Environment --value ruach-studio 2>/dev/null | grep -q "YUE2_ENGINE=sycl"
 }
+# ── HERESY 3109 (issue #19, an AMD card on Windows that got only CUDA or the processor; Viktor 28.11.2026: «Можем как бета поддержку закоммитить
+#    в main и пусть чел потестит для следующего среза»): the Vulkan engine (beta). --vulkan builds the engine with ggml's Vulkan backend into
+#    build/build-vulkan, the CUDA and SYCL ones left as they are; start.sh runs it with YUE2_ENGINE=vulkan or Engine → GPUs → Compute engine, and by
+#    itself where no NVIDIA card answers and a Vulkan GPU does. One build for AMD (Mesa's RADV or AMD's driver), Intel and NVIDIA, no SDK beyond the
+#    Vulkan headers: measured 12.11.2026 on the Arc (2450), every op of our graphs on the card. An install with a Vulkan engine and no other goes
+#    this way by itself; one with the CUDA engine rebuilds a configured Vulkan one beside it, and a failure there is said, never stops the CUDA way
+vulkan_build() {                  # $1 the step's mark, $2 «soft»: a failure is said and the build goes on
+    step "${1:-③} the Vulkan engine (beta: AMD and other Vulkan GPUs)"
+    local TS1 need="the Vulkan headers and loader, glslc and the SPIR-V headers (Ubuntu and Debian: sudo apt install libvulkan-dev glslc spirv-headers; Fedora: vulkan-devel glslc spirv-headers-devel; Arch: vulkan-headers vulkan-icd-loader shaderc spirv-headers)"
+    if ! command -v glslc >/dev/null 2>&1; then
+        echo -e "${R}⛔ glslc (the shader compiler) is not here: $need${X}"; [ "${2:-}" = soft ] && return 1; exit 1
+    fi
+    if [ ! -f "$ROOT/build/build-vulkan/CMakeCache.txt" ]; then
+        local GEN=(); ninja --version >/dev/null 2>&1 && GEN=(-G Ninja)
+        echo -e "  configuring cmake (the first time): Vulkan, Release"
+        if ! cmake -S "$ROOT/build" -B "$ROOT/build/build-vulkan" "${GEN[@]}" -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DGGML_CUDA=OFF -DGGML_SYCL=OFF >/dev/null; then
+            echo -e "${R}⛔ cmake did not configure for Vulkan: it needs $need; build/build-vulkan/CMakeFiles/CMakeError.log says more${X}"
+            rm -f "$ROOT/build/build-vulkan/CMakeCache.txt"        # configured anew next time, not half
+            [ "${2:-}" = soft ] && return 1; exit 1
+        fi
+    fi
+    TS1=$(date +%s)
+    nice -n 10 cmake --build build/build-vulkan -j "$(nproc)" --target yue-server 2>&1 | grep -E "error|Linking CXX executable yue-server|no work" || true
+    if [ "${PIPESTATUS[0]}" != 0 ]; then
+        echo -e "${R}⛔ the Vulkan build failed: cmake --build build/build-vulkan says why${X}"; [ "${2:-}" = soft ] && return 1; exit 1
+    fi
+    echo -e "  built in $(( $(date +%s) - TS1 )) s: build/build-vulkan/yue-server"
+}
+# the Studio runs the Vulkan engine: start.sh would take it (YUE2_ENGINE=vulkan in its unit, Engine → GPUs → Compute engine, or no other engine)
+studio_on_vulkan() {
+    { [ ! -f "$ROOT/build/build/yue-server" ] && [ ! -f "$ROOT/build/build-sycl/yue-server" ]; } \
+        || systemctl --user show -p Environment --value ruach-studio 2>/dev/null | grep -q "YUE2_ENGINE=vulkan" \
+        || grep -q '"engine": *"vulkan"' "$ROOT/user/gpus.json" 2>/dev/null
+}
+[ $VULKAN = 0 ] && [ $SYCL = 0 ] && [ ! -f "$ROOT/build/build/CMakeCache.txt" ] && [ ! -f "$ROOT/build/build-sycl/CMakeCache.txt" ] && [ -f "$ROOT/build/build-vulkan/CMakeCache.txt" ] && VULKAN=1
+if [ $VULKAN = 1 ]; then
+    vulkan_build
+    echo -e "${Y}  AMD and other Vulkan GPUs (beta, no guarantees): YUE2_ENGINE=vulkan ./start.sh, or Engine → GPUs → Compute engine; where no NVIDIA card answers, start.sh tries it by itself${X}"
+    if [ $SYCL = 0 ] && { [ $RESTART = 0 ] || ! studio_on_vulkan; }; then exit 0; fi
+fi
 [ $SYCL = 0 ] && [ ! -f "$ROOT/build/build/CMakeCache.txt" ] && [ -f "$ROOT/build/build-sycl/CMakeCache.txt" ] && SYCL=1
 if [ $SYCL = 1 ]; then
     sycl_build
@@ -378,20 +419,20 @@ fi
 
 # ── ③ сервер: только если его C++ новее бинаря (или --server)
 BIN="$ROOT/build/build/yue-server"
-if [ $SYCL = 1 ]; then :          # HERESY 1661: the SYCL way ran; on to the restart
+if [ $SYCL = 1 ] || [ $VULKAN = 1 ]; then :          # HERESY 1661: the SYCL way ran (3109: or the Vulkan one); on to the restart
 elif [ $SERVER = 0 ] && [ -x "$BIN" ] && [ -z "$(find "$ROOT/build/tools" "$ROOT/build/src" "$ROOT/build/CMakeLists.txt" \
         \( -name "*.cpp" -o -name "*.h" -o -name "*.hpp" -o -name "*.c" -o -name "*.cu" -o -name CMakeLists.txt \) -newer "$BIN" 2>/dev/null | head -1)" ]; then
     echo -e "${G}  done: reload the browser tab (the server reads the page from disk)${X}"
     exit 0
 fi
-if [ $SYCL = 0 ]; then
+if [ $SYCL = 0 ] && [ $VULKAN = 0 ]; then
     step "③ the server"
     if [ ! -f "$ROOT/build/build/CMakeCache.txt" ]; then                 # a fresh clone: configure once, as Forge's was
         GEN=(); ninja --version >/dev/null 2>&1 && GEN=(-G Ninja)   # HERESY 1259: a ninja that answers (a pip wrapper without its module is on a PATH too)
         NVCC="$(command -v nvcc || echo "$CUDA_HOME/bin/nvcc")"
         echo -e "  configuring cmake (the first time): CUDA ($NVCC), flash attention, Release"
         cmake -S "$ROOT/build" -B "$ROOT/build/build" "${GEN[@]}" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_CUDA_FA=ON \
-              -DCMAKE_CUDA_COMPILER="$NVCC" -DCMAKE_CUDA_ARCHITECTURES=native >/dev/null || { echo -e "${R}⛔ cmake did not configure: it needs the CUDA toolkit 12.8 (nvcc); an Intel Arc card: ./build.sh --sycl${X}"; exit 1; }
+              -DCMAKE_CUDA_COMPILER="$NVCC" -DCMAKE_CUDA_ARCHITECTURES=native >/dev/null || { echo -e "${R}⛔ cmake did not configure: it needs the CUDA toolkit 12.8 (nvcc); an Intel Arc card: ./build.sh --sycl; an AMD card: ./build.sh --vulkan (beta)${X}"; exit 1; }
     fi
     TS1=$(date +%s)
     nice -n 10 cmake --build build/build -j "$(nproc)" 2>&1 | grep -E "error|Linking CXX executable yue-server|no work" || true
@@ -399,6 +440,8 @@ if [ $SYCL = 0 ]; then
     echo -e "  built in $(( $(date +%s) - TS1 )) s"
     # HERESY 1661: the Intel Arc engine beside it, on the same code
     if [ -f "$ROOT/build/build-sycl/CMakeCache.txt" ]; then sycl_build "③b"; fi
+    # HERESY 3109: a configured Vulkan engine beside it, on the same code; its failure said, the CUDA way going on
+    if [ -f "$ROOT/build/build-vulkan/CMakeCache.txt" ]; then vulkan_build "③c" soft || echo -e "${Y}  the Vulkan engine stays as it was${X}"; fi
 fi
 
 [ $RESTART = 1 ] || { echo -e "${Y}  not restarted: systemctl --user restart ruach-studio${X}"; exit 0; }

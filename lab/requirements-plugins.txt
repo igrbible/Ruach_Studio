@@ -1,0 +1,6 @@
+# The plugins of others (DAW Ф4 · 06, the Refiner's step «Plugin (VST3, LV2)», 2.2.0, In the Making): installed into the Studio's .venv by hand while the step is dark, and into lab/requirements.txt with 2.2.0. 2.1.0's installers read neither this file nor its pins: lab/install-venv.sh and launcher/setup_win.py install lab/requirements.txt, and lab/venv_check.py looks only at what that file names.
+#
+#   .venv/bin/pip install --no-deps -r lab/requirements-plugins.txt
+#
+# pedalboard (Spotify, GPL-3.0; the Studio's AGPL-3.0 takes it by section 13 of both licences; NOTICE) hosts VST3 on Linux and Windows, VST3 and AU on macOS. It needs numpy alone, which the .venv has; --no-deps keeps every pin of lab/requirements-lock.txt where it is. LV2 needs no package (ffmpeg's own lv2 filter); CLAP is not hosted yet.
+pedalboard==0.9.26

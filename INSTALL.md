@@ -47,7 +47,8 @@ heresy/fetch-heresy.sh --artwork         # the covers' helpers: the prompt write
 heresy/fetch-heresy.sh --qwen 2512-q4    # the Artist's Qwen-Image 2512 at Q4 with Lightning (Apache-2.0), 31 GB, a 16 GB card (2512-q6: 34.5 GB, 24 GB; 2.1: 33 GB, research licence)
 heresy/fetch-heresy.sh --trainer bf16    # the base the LoRA trainer trains on, with MERT-v2-FullSong and the tokenizer head, 10.5 GB (int8: 6.7 GB)
 heresy/fetch-heresy.sh --backbone BF16   # the full backbone beside a Q8_0 one, 7.2 GB
-heresy/fetch-heresy.sh --fw 3.4x0.75-Q8_0   # another merge of Ruach Studio's own fine-tune (seven, each at BF16, Q8_0 and Q6_K); the Studio's default, RS-TW 2.0x0.75, comes with the install
+heresy/fetch-heresy.sh --ftw BF16       # the Studio's default model, YuE2-RS-FTW-4.6B, whole (9.2 GB), beside the Q8_0 the install brings (Q6_K: 3.8 GB)
+heresy/fetch-heresy.sh --fw 3.4x0.75-Q8_0   # another merge of Ruach Studio's own fine-tune (seven, each at BF16, Q8_0 and Q6_K); --tw 2.0x0.75-Q8_0 the default from 2.0.6 until 2.1.0
 ./fetch-models.sh --check                # what is here, what is missing; downloads nothing
 ```
 
@@ -81,6 +82,24 @@ YUE2_ENGINE=sycl ./start.sh   # or plain ./start.sh, where there is no CUDA engi
 ```
 
 With systemd and both kinds of engine on one machine: `systemctl --user edit ruach-studio`, and under `[Service]` the line `Environment=YUE2_ENGINE=sycl`. Several Intel GPUs: `ONEAPI_DEVICE_SELECTOR=level_zero:0` picks one. The kernels are compiled at each start (a few seconds before the first song): oneAPI's kernel cache stays off, because with it libsycl 2026.1 fails at the first kernel.
+
+## AMD (beta, Vulkan)
+
+An AMD Radeon card runs the engine through ggml's Vulkan backend, as a beta with no guarantees: no ROCm, only the card's Vulkan driver (Mesa's RADV, or AMD's own) and the Vulkan loader. It is built and run on the Forge (on an Intel Arc, where every operation of a song stays on the card, and on Mesa's lavapipe, Vulkan on the processor), but **not yet on an AMD card**. The same engine runs on an Intel or NVIDIA card too, slower there than their own engines. Training, the Artist and the Refiner's GPU steps still want an NVIDIA card.
+
+It needs the Vulkan headers and loader, the shader compiler and the SPIR-V headers: on Ubuntu and Debian `sudo apt install libvulkan-dev glslc spirv-headers mesa-vulkan-drivers vulkan-tools`, then `vulkaninfo --summary` lists your card. Then, in the steps above, instead of `./build.sh --server`:
+
+```bash
+./build.sh --vulkan             # the Vulkan engine, in build/build-vulkan (a CUDA or SYCL engine beside it stays as it is)
+./start.sh                      # where no NVIDIA card answers, Auto asks the Vulkan engine which GPUs it sees and starts on one, and says so
+YUE2_ENGINE=vulkan ./start.sh   # or chosen by hand; Engine → Hardware → GPUs → Compute engine keeps the choice in user/gpus.json
+```
+
+What is known so far: one song a pass by default (`YUE2CPP_BATCH=2` for two on a card with room); with several Vulkan GPUs the first one sings, and `GGML_BACKEND=Vulkan1` names another; a GPU that fails the engine's self-test at start leaves the song to the processor, said in the log. On the Intel Arc the sound stage was faster through Vulkan with its flash attention off: `./start.sh --no-fa-nar` tries that (more memory on long songs).
+
+**What the monitors show** (3114). Engine → GPUs, the server log's column, the system bar, Engine → Performance, the first start's scan and Topology read an AMD card from amdgpu's own files under `/sys`, with nothing to install (no amd-smi, no rocm-smi): its load (`gpu_busy_percent`), its memory in use and its size (`mem_info_vram_used`, `mem_info_vram_total`), its temperature (hwmon's edge sensor) and its power (`power1_average`, or `power1_input` on newer kernels), and the programs that hold it (the kernel's DRM fdinfo); its name from the board, else from the engine's own Vulkan device on it, else from pci.ids. A file that a kernel or a card does not have (no hwmon on an APU, no `gpu_busy_percent` on an old kernel) shows as a dash with its reason in the tip, never 0 %. A Vulkan GPU that amdgpu does not drive shows the engine's own report of its memory (from the driver's VK_EXT_memory_budget: a driver without it says that all of its memory is free, and that is shown as not told), with no load, temperature or power. These readers run only where no NVIDIA card answers or the Studio runs its Vulkan engine: a machine with a working `nvidia-smi` keeps its monitors as they were. `curl -s localhost:41870/gpus/read` shows what each reader read and saw.
+
+To report: the start's `engine` and `gpu` lines and the engine's log of one song, with your card, its driver and your system, and what `curl -s localhost:41870/gpus/read` says, to [issue #19](https://github.com/igrbible/Ruach_Studio/issues/19). A song that fails, sounds wrong or is slower than on the processor is as welcome as one that works.
 
 ## After an update
 

@@ -46,6 +46,10 @@ seen = []                                       # what the stand-in engine read:
 events_closed = threading.Event()
 stop_events = threading.Event()
 SLOW = 0.3
+# HERESY 3022 (the lab tests run five at a time on 26.11.2026: «they ran side by side» red at 1.63 s against 1.5): side by side measured on its own
+# condition, how many /n/ requests the stand-in engine held at once, not on the time a loaded machine stretches
+INFLIGHT = {"now": 0, "most": 0}
+INFLIGHT_LOCK = threading.Lock()
 
 
 class Engine(http.server.BaseHTTPRequestHandler):
@@ -88,7 +92,12 @@ class Engine(http.server.BaseHTTPRequestHandler):
                 events_closed.set()
             self.close_connection = True
         elif p.startswith("/n/"):
+            with INFLIGHT_LOCK:
+                INFLIGHT["now"] += 1
+                INFLIGHT["most"] = max(INFLIGHT["most"], INFLIGHT["now"])
             time.sleep(SLOW)
+            with INFLIGHT_LOCK:
+                INFLIGHT["now"] -= 1
             self.send(200, json.dumps({"n": p[3:]}).encode())
         elif p == "/big":
             rng = self.headers.get("Range")
@@ -245,11 +254,12 @@ async def through_httpx():
 
 
 seen.clear()
+INFLIGHT.update(now=0, most=0)
 o = asyncio.run(through_httpx())
 check("forty requests at once on HTTP/2 while an event stream stays open: all 200 over HTTP/2, each its own answer",
       sorted(o["rs"], key=lambda x: int(x[2])) == [(200, "HTTP/2", str(i)) for i in range(40)], o["rs"])
-check(f"  they ran side by side ({o['dt']:.2f} s for 40 × {SLOW} s; six HTTP/1.1 connections would need {40 / 6 * SLOW:.1f} s), the stream still open",
-      o["dt"] < 40 / 6 * SLOW * 0.75 and o["open"], (o["dt"], o["open"]))
+check(f"  they ran side by side ({INFLIGHT['most']} at once at the engine, more than six HTTP/1.1 connections could carry; {o['dt']:.2f} s for 40 × {SLOW} s), the stream still open",
+      INFLIGHT["most"] > 6 and o["open"], (INFLIGHT["most"], o["dt"], o["open"]))
 check("  the event stream itself over HTTP/2, ticking before and after", o["events"][0] == "HTTP/2" and o["events"][1] == "text/event-stream" and
       o["events"][2].startswith(b"data: tick") and o["events"][3].startswith(b"data: tick"), o["events"])
 check("  every one of them on one connection to the door", o["visits"] == 1, o["visits"])

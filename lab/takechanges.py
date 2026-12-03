@@ -8,7 +8,7 @@ diagonal, peaking where what came before is unlike what comes after. The peaks a
 middle (a median plus a share of its spread) and above FAINT are the changes, each with its strength (0–1, the strongest 1); none within EDGE seconds of the song's own
 start or end (the self-similarity mirrored past them). Kept beside the take (changes.json) for its audio's time and size.
 
-spectrogram(): a mel spectrogram of the stretch (64 bands, 20 Hz–16 kHz) in decibels against the stretch's own loudest, drawn in a
+spectrogram(): a mel spectrogram of the stretch (64 bands, 20 Hz up to the sound's own top, 11 025 Hz at SR: HERESY 3205) in decibels against the stretch's own loudest, drawn in a
 dark-to-amber map W × H, as a PNG; kept in the lab's cache by the take, its audio's time and the stretch."""
 import hashlib, io, json, os
 from pathlib import Path
@@ -96,7 +96,7 @@ def spectrogram(take_dir, t0, t1, w=320, h=80, cache=None):
     if not (0 <= t0 < t1 and t1 - t0 <= 600 and 64 <= w <= 1200 and 32 <= h <= 400):
         raise ValueError("a stretch of up to ten minutes, 64 to 1200 by 32 to 400 pixels")
     st = wav.stat()
-    key = hashlib.sha1(f"{d.name}|{int(st.st_mtime)}|{st.st_size}|{t0:.2f}|{t1:.2f}|{w}|{h}".encode()).hexdigest()[:24]
+    key = hashlib.sha1(f"{d.name}|{int(st.st_mtime)}|{st.st_size}|{t0:.2f}|{t1:.2f}|{w}|{h}|top{SR // 2}".encode()).hexdigest()[:24]
     if cache:
         hit = Path(cache) / (key + ".png")
         if hit.is_file():
@@ -107,7 +107,9 @@ def spectrogram(take_dir, t0, t1, w=320, h=80, cache=None):
     if not len(y):
         raise ValueError("the stretch is past the take's end")
     hop = max(64, int(len(y) / w))
-    m = librosa.feature.melspectrogram(y=y, sr=SR, n_mels=64, fmin=20, fmax=16000, hop_length=hop, n_fft=2048)
+    # HERESY 3205 (the 2.1.0 Windows soak, round 7: librosa's «Empty filters detected in mel frequency basis» on every /spectrogram): the bands went
+    # up to 16 kHz over a sound read at 22 050 Hz, whose top is 11 025 Hz, so the five highest held no bin and drew as dark rows; now up to its top
+    m = librosa.feature.melspectrogram(y=y, sr=SR, n_mels=64, fmin=20, fmax=SR / 2, hop_length=hop, n_fft=2048)
     db = librosa.power_to_db(m, ref=np.max)
     x = (np.clip(db, -70, 0) + 70) / 70
     img = Image.fromarray(_map(x[::-1])).resize((w, h), Image.BILINEAR)

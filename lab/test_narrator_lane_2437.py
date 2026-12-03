@@ -100,8 +100,8 @@ mid = reader.pieces("[calm] Он встал и сказал: [determined] хва
 check("a mood said inside a piece is the one carried on", mid[-1]["text"].startswith("[determined] "), [p["text"][:20] for p in mid])
 dia = reader.pieces("Alpha: [calm] Раз. " + "Длинная реплика, очень длинная реплика, " * 8 + "конец.\nBeta: Два.", "dialog", "sentence", eng, True, 0.35, 0.45, 0.9)
 check("in a dialog the mood stays inside its turn", dia[1]["text"].startswith("[calm] ") and not dia[-1]["text"].startswith("["), [p["text"][:16] for p in dia])
-higgs = dict(eng, tags={"open": "<|", "close": "|>", "groups": []})
-check("an engine without bracket tags carries nothing", not reader.pieces(text, "narration", "sentence", higgs, True, 0.35, 0.45, 0.9)[1]["text"].startswith("["))
+angled = dict(eng, tags={"open": "<|", "close": "|>", "groups": []})
+check("an engine without bracket tags carries nothing", not reader.pieces(text, "narration", "sentence", angled, True, 0.35, 0.45, 0.9)[1]["text"].startswith("["))
 check("tags off: nothing carried, the plain words", reader.pieces(text, "narration", "sentence", eng, False, 0.35, 0.45, 0.9)[1]["text"] == ps[1]["plain"])
 
 print("2446 · a run of this lab is never «restarted»")

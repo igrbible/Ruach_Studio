@@ -64,6 +64,14 @@ struct Yue2PipelineParams {
     const char * adapters_dir = nullptr;  // the adapters requests can stack, none without it
 };
 
+// HERESY 3121: what the fit check of the music stage's cache did in a run (pipeline_kv_fit), for the log, the job and the take
+struct Yue2KvFit {
+    bool        unloaded    = false;   // the idle models left the card first (the take the same)
+    bool        q8          = false;   // the cache in Q8_0 for this run (2633b's path; the Engine's F16 again after it)
+    bool        two_streams = false;   // the lyrics sung at the guidance: two streams where three were asked
+    std::string said;                  // the words for the job and the take when the take changed, empty otherwise
+};
+
 struct Yue2Pipeline {
     ModelStore *       store = nullptr;   // borrowed, owned by the tool
     std::string        model_path;        // the backbone GGUF, both halves and the tokenizer
@@ -93,6 +101,7 @@ struct Yue2Pipeline {
     LoraRtSet                 lora_rt[2];
     std::string              last_error;
     std::string              broken_score;  // HERESY 1087: the score a run was stopped for, shown to the user
+    std::vector<Yue2PlanTry> broken_tries;  // HERESY 3108: its plans, each broken, when it was planned again (empty: refused at once)
     DebugDumper        dumper;
 
     // The cache, bound at configure to its config with the context override
@@ -100,6 +109,7 @@ struct Yue2Pipeline {
     Qw3lmKvCache kv;
     BackendPair  kv_backend;
     bool         configured = false;
+    Yue2KvFit    kv_fit;   // HERESY 3121: the run's, cleared at its start
 };
 
 struct Yue2Song {
@@ -111,6 +121,9 @@ struct Yue2Song {
     int                T_lat;      // semantic frames
     bool               truncated;  // a stage hit its budget before its end token
     std::string        score_warning;  // HERESY 2433: sung by its score as written with this to say (no key line), "" when whole
+    bool                     planned_here = false;   // HERESY 3108: its score planned in this run (not supplied)
+    std::vector<Yue2PlanTry> plan_retried;           // HERESY 3108: its broken plans, planned again (empty: the first came whole)
+    int64_t                  plan_seed    = -1;      // HERESY 3108: the seed of the plan it sang, when not its own
     double             window_held = 0.0;   // HERESY 2509: the seconds one window of the sound half held the song to (0: it ended by itself)
     // HERESY 2830: the music's floor lowered to its plan's end (seconds: the floor asked, the one it ran under, the plan's end; 0: not lowered)
     double             floor_lowered_from = 0.0, floor_lowered_to = 0.0, floor_plan = 0.0;
@@ -129,6 +142,9 @@ struct Yue2Song {
     float  lyrics_guidance = 0.0f;   // the lyrics' own (HERESY 1397)
     double sound_seconds   = 0.0;    // the acoustic stage
     double vae_seconds     = 0.0;    // this track's decoding
+    std::string kv_fit;              // HERESY 3121: what the music cache's fit check changed in the take (empty: nothing)
+    std::string kv_fit_cache;        // and the cache's type the music ran with then
+    int         kv_fit_streams = 0;  // and the streams it ran
 };
 
 // HERESY 2830, 2831: what the music's floor did in a run, for the log, the take's meta and the job's status
@@ -243,27 +259,167 @@ static const char * pipeline_kv_q8_refusal(ggml_backend_t be, const Qwen3LMConfi
 
 // HERESY 2633b: the cache's type, asked at boot (--kv-q8) or by the Engine (settings.json "kv_q8"). The cache must be free (none allocated):
 // the next run allocates it in this type. Q8_0 only where every reader takes it; otherwise F16, and the log says why.
-static void pipeline_kv_q8_set(Yue2Pipeline * p, bool want) {
+// HERESY 3121: why this engine keeps the cache F16 whatever is asked (nullptr: Q8_0 runs here), 2633b's words, for the switch and for the
+// fit check of a run alike
+static const char * pipeline_kv_q8_why(const Yue2Pipeline * p) {
     const Qwen3LMConfig & cfg = p->kv.cfg;
-    p->kv.type                = GGML_TYPE_F16;
+    if (!p->kv_backend.has_gpu) {
+        return "the cache is on the processor";
+    }
+    if (p->params.no_fa || p->params.no_fa_lm) {
+        return "flash attention is off in the music half";
+    }
+    if (cfg.head_dim % (int) ggml_blck_size(GGML_TYPE_Q8_0) != 0) {
+        return "the head size is not whole Q8_0 blocks";
+    }
+    return pipeline_kv_q8_refusal(p->kv_backend.backend, cfg);
+}
+
+static void pipeline_kv_q8_set(Yue2Pipeline * p, bool want) {
+    p->kv.type = GGML_TYPE_F16;
     if (!want) {
         return;
     }
-    const char * why = nullptr;
-    if (!p->kv_backend.has_gpu) {
-        why = "the cache is on the processor";
-    } else if (p->params.no_fa || p->params.no_fa_lm) {
-        why = "flash attention is off in the music half";
-    } else if (cfg.head_dim % (int) ggml_blck_size(GGML_TYPE_Q8_0) != 0) {
-        why = "the head size is not whole Q8_0 blocks";
-    } else {
-        why = pipeline_kv_q8_refusal(p->kv_backend.backend, cfg);
-    }
+    const char * why = pipeline_kv_q8_why(p);   // HERESY 3121: the same tests, in one place
     if (why) {
         fprintf(stderr, "[Pipeline] --kv-q8 asked, the music cache stays F16: %s\n", why);
     } else {
         p->kv.type = GGML_TYPE_Q8_0;
         fprintf(stderr, "[Pipeline] the music cache in Q8_0 (--kv-q8), about half the F16 one\n");
+    }
+}
+
+// HERESY 3121: the free and total memory of the card the music cache is on; false when it is not judged (the cache on the processor, or a
+// device that tells no memory: CUDA's failed query says 0 of 0). In the kitchen's build only (-DYUE2_KV_TEST, never the Studio's, as
+// YUE2_VAE_TEST), YUE2_KV_TEST_FREE_MB=<n> makes it a card of n MiB holding the store's models and the cache, on the processor too: the
+// fit check's ladder on a machine with no card (heresy/MISC/claude-arc/day-2026-11-29/kvfit)
+static bool pipeline_kv_card_memory(Yue2Pipeline * p, size_t * free_b, size_t * total_b) {
+    *free_b  = 0;
+    *total_b = 0;
+#ifdef YUE2_KV_TEST
+    const char * forced = getenv("YUE2_KV_TEST_FREE_MB");
+    if (forced && *forced) {
+        const size_t mb = (size_t) atoll(forced) << 20, held = store_vram_bytes(p->store) + qw3lm_kv_held(&p->kv);
+        *total_b        = mb;
+        *free_b         = mb > held ? mb - held : 0;
+        return true;
+    }
+#endif
+    if (!p->kv_backend.has_gpu) {
+        return false;
+    }
+    ggml_backend_dev_t dev = ggml_backend_get_device(p->kv_backend.backend);
+    if (!dev) {
+        return false;
+    }
+    ggml_backend_dev_memory(dev, free_b, total_b);
+    return *total_b > 0;
+}
+
+// HERESY 3121: what the music stage's sets need beside them on the card: the desktop's share (VAE_CARD_HEADROOM) and 1 GB for the stage's
+// own buffers (the prefill and the decode graphs), as the decoder keeps room before it decodes
+static constexpr size_t YUE2_KV_FIT_ROOM = VAE_CARD_HEADROOM + ((size_t) 1 << 30);
+
+// HERESY 3121 (the defaults of 3112 sing every song on three streams: three sets of the whole context, 10.9 GB in F16 beside the 4.6B on
+// the Arc's 16 GB, spilled 5 GB into the computer's memory, stalled and left the decoder no room): before the music stage allocates its
+// sets, whether they fit the card beside what it holds, with YUE2_KV_FIT_ROOM left. Where they do not: the idle models leave the card
+// first (the take the same, the sound half loads its model again); then the cache in Q8_0 for this run where this engine reads it
+// (2633b: about half, a different take of the same seeds); then the lyrics at the guidance, two streams where three were asked (split
+// false: the caller sings them so). Each step said in the log, and a changed take in p->kv_fit.said for the job and the take's meta. A
+// cache that already holds the sets, a card that tells no memory and a cache on the processor are not judged: the run goes as before.
+static void pipeline_kv_fit(Yue2Pipeline * p, const std::vector<std::vector<int>> & prefixes, const std::vector<std::vector<int>> & negatives,
+                            const std::vector<std::vector<int>> * lyricless, float guidance, int max_tokens, bool * split) {
+    const int B       = (int) prefixes.size();
+    const int context = p->kv.cfg.max_seq_len;
+    bool      three   = split && *split && lyricless && (int) lyricless->size() == B;
+    auto      sets_of = [&]() { return three ? 3 * B : (guidance != 1.0f && (int) negatives.size() == B) ? 2 * B : B; };
+    auto      rows_of = [&]() {
+        size_t longest = 0;
+        for (int i = 0; i < B; i++) {
+            longest = std::max(longest, prefixes[i].size());
+            if (sets_of() > B) {
+                longest = std::max(longest, negatives[i].size());
+            }
+            if (three) {
+                longest = std::max(longest, (*lyricless)[i].size());
+            }
+        }
+        return qw3lm_kv_rows_for(&p->kv, yue2_stage_rows(longest, max_tokens, context));
+    };
+    auto want = [&]() { return qw3lm_kv_bytes(&p->kv, sets_of(), rows_of(), p->kv.type); };
+    if (B < 1 || (p->kv.buf && sets_of() <= p->kv.n_sets && rows_of() <= p->kv.rows)) {
+        return;   // held already: qw3lm_kv_reserve keeps it, nothing is allocated
+    }
+    size_t free_b = 0, total_b = 0;
+    if (!pipeline_kv_card_memory(p, &free_b, &total_b)) {
+        return;
+    }
+    // the cache held now goes before the new one is allocated (qw3lm_kv_alloc frees it first)
+    auto room = [&]() { return free_b + qw3lm_kv_held(&p->kv); };
+    auto fits = [&]() { return want() + YUE2_KV_FIT_ROOM <= room(); };
+    auto gb = [](size_t bytes) { return (double) bytes / 1073741824.0; };
+    if (fits()) {
+        return;
+    }
+    const size_t first_want = want();
+    const int    first_sets = sets_of(), first_rows = rows_of();
+    fprintf(stderr, "[LM-KV] The music's cache, %d sets of %d rows (%.2f GB, %s), with %.2f GB for the stage and the desktop, does not fit the "
+                    "%.2f GB the card has for it (%.2f of %.2f GB free, %.2f GB in the cache now)\n", first_sets, first_rows,
+            gb(first_want), ggml_type_name(p->kv.type), gb(YUE2_KV_FIT_ROOM), gb(room()), gb(free_b), gb(total_b),
+            gb(qw3lm_kv_held(&p->kv)));
+    const size_t freed = store_unload_idle(p->store);
+    if (freed > 0) {
+        p->kv_fit.unloaded = true;
+        pipeline_kv_card_memory(p, &free_b, &total_b);
+        fprintf(stderr, "[LM-KV] The idle models left the card (%.2f GB; the take the same, the sound half loads its model again): %.2f GB for "
+                        "the cache now\n", gb(freed), gb(room()));
+        if (fits()) {
+            return;
+        }
+    }
+    if (p->kv.type == GGML_TYPE_F16) {
+        const char * why = pipeline_kv_q8_why(p);
+        if (why) {
+            fprintf(stderr, "[LM-KV] Q8_0 is not for this cache here: %s\n", why);
+        } else {
+            qw3lm_kv_free(&p->kv);
+            p->kv.type   = GGML_TYPE_Q8_0;
+            p->kv_fit.q8 = true;
+            pipeline_kv_card_memory(p, &free_b, &total_b);
+            fprintf(stderr, "[LM-KV] The music's cache in Q8_0 for this run (2633b), %.2f GB: a different take of the same seeds; F16 again after it\n",
+                    gb(want()));
+        }
+    }
+    if (!fits() && three) {
+        three                 = false;
+        *split                = false;
+        p->kv_fit.two_streams = true;
+        fprintf(stderr, "[LM-KV] The lyrics sung at the guidance %.2f, two streams where three were asked: %d sets of %d rows, %.2f GB\n",
+                (double) guidance, sets_of(), rows_of(), gb(want()));
+    }
+    const bool over = !fits();
+    if (over) {
+        fprintf(stderr, "[LM-KV] WARNING: still %.2f GB over: the music stage runs so, and the card may spill into the computer's memory\n",
+                gb(want() + YUE2_KV_FIT_ROOM - room()));
+    }
+    if (p->kv_fit.q8 || p->kv_fit.two_streams || over) {
+        std::string did;
+        if (p->kv_fit.q8) {
+            did = "this take's music ran with the cache in 8 bits (Q8_0)";
+        }
+        if (p->kv_fit.two_streams) {
+            did += std::string(did.empty() ? "" : ", and ") + "the lyrics were sung at the guidance (two streams, not three)";
+        }
+        if (over) {
+            did += std::string(did.empty() ? "" : "; ") + "the music stage still ran over it and may have spilled into the computer's memory";
+        }
+        char msg[600];
+        snprintf(msg, sizeof msg,
+                 "The music's cache (%d set%s, %.1f GB in F16) did not fit the card beside the model (%.1f GB of the card's %.1f GB left for "
+                 "it): %s. A shorter Max tokens, the Music cache in 8 bits (Engine → Compute) or a smaller copy of the model leaves it room.",
+                 first_sets, first_sets == 1 ? "" : "s", gb(qw3lm_kv_bytes(&p->kv, first_sets, first_rows, GGML_TYPE_F16)), gb(room()),
+                 gb(total_b), did.c_str());
+        p->kv_fit.said = msg;
     }
 }
 
@@ -744,7 +900,7 @@ static bool pipeline_tokenize(Yue2Pipeline *     p,
 
 // The cache of one generate: the stages grow it to the sets they need, a
 // replay to the one set its prefill fills. Freed on every exit under the
-// strict policy, kept under the other.
+// strict policy, kept under the other (HERESY 3121: a run that reaches the decoder frees it there under either).
 struct KvScope {
     Yue2Pipeline * p;
 
@@ -829,6 +985,7 @@ static bool pipeline_continue_codes(Yue2Pipeline *           p,
         negatives[0].insert(negatives[0].end(), section.begin(), section.end());
     }
     std::vector<Yue2Generation> drawn;
+    pipeline_kv_fit(p, prefixes, negatives, nullptr, guidance, sampling.max_tokens, nullptr);   // HERESY 3121: two streams at most here
     if (!yue2_generate(lm, &p->kv, prefixes, negatives, guidance, sampling, r.lm_seed, YUE2_PHASE_SEMANTIC, &drawn,
                        cancelled, cancel_data)) {
         return false;
@@ -1106,7 +1263,20 @@ static bool pipeline_generate(Yue2Pipeline *          p,
             }
         }
     } kv_trim{ &p->kv };
+    // HERESY 3121: a run whose fit check put the cache in Q8_0 leaves it as the Engine has it, F16, freed for the next run to allocate
+    p->kv_fit = {};
+    struct KvTypeBack {
+        Yue2Pipeline * p;
+        ~KvTypeBack() {
+            if (p->kv_fit.q8 && p->kv.type != GGML_TYPE_F16) {
+                qw3lm_kv_free(&p->kv);
+                p->kv.type = GGML_TYPE_F16;
+                fprintf(stderr, "[LM-KV] The music's cache F16 again, as the Engine has it\n");
+            }
+        }
+    } kv_type_back{ p };
     p->broken_score.clear();
+    p->broken_tries.clear();   // HERESY 3108
     if (!r.loras.empty()) {
         std::string error;
         if (!pipeline_open_loras(p, r.loras, r.lora_groups, &error)) {
@@ -1150,6 +1320,8 @@ static bool pipeline_generate(Yue2Pipeline *          p,
     std::vector<std::string>      scores(B);
     std::vector<bool>             truncated(B, false);
     std::vector<std::string>      score_warn(B);   // HERESY 2433
+    std::vector<std::vector<Yue2PlanTry>> plan_tries(B);   // HERESY 3108
+    std::vector<int64_t>          plan_seeds(B, -1);
     bool                          has_score = cot != YUE2_COT_OFF;
     bool                          planned   = has_score && (r.abc.empty() || r.abc_continue);   // HERESY 1608: an opening is planned on from
 
@@ -1195,7 +1367,9 @@ static bool pipeline_generate(Yue2Pipeline *          p,
                     (double) r.harmony.outside_bonus, (double) r.harmony.outside_limit, (double) r.harmony.section_strength,
                     r.harmony.section_open, r.harmony.follow.size());
         }
-        if (!yue2_generate(lm, &p->kv, std::vector<std::vector<int>>(B, open), {}, 1.0f, r.abc_sampling, r.lm_seed,
+        const int64_t score_seed = request_score_seed(r);   // HERESY 3156: the score's own seed (the music's when the request names none, as before)
+        fprintf(stderr, "[Pipeline] The score drawn on seed %lld%s\n", (long long) score_seed, r.abc_seed >= 0 ? ", its own" : ", the music's");
+        if (!yue2_generate(lm, &p->kv, std::vector<std::vector<int>>(B, open), {}, 1.0f, r.abc_sampling, score_seed,
                            YUE2_PHASE_ABC, &plans, cancelled, cancel_data, nullptr, -1.0f, r.harmony.active() ? &harmony : nullptr)) {
             return false;
         }
@@ -1208,23 +1382,47 @@ static bool pipeline_generate(Yue2Pipeline *          p,
             truncated[i] = plans[i].truncated;
             score_tokens[i] = (int) plans[i].tokens.size();   // HERESY 1399
         }
-        score_seconds = score_timer.ms() / 1000.0;
         // HERESY 1087 (Viktor, 02.10.2026): adapters pushed past their limits make the AR write garbage for a
         // score (no key, no meter, colons in runs). The music would be built on it; the run stops here instead.
         // HERESY 2433: a missing key line alone is a warning, said in the log, the take's meta and the job's status, guard on or off
         for (int i = 0; i < B; i++) {
-            std::string why = yue2_score_broken(scores[i], &score_warn[i]);
-            // HERESY 2631 (after timoncool/yue2.cpp 11551dc, MIT): asked, a score whose fault is its header gets the learnt defaults and is sung
-            if (r.score_fill && (!why.empty() || !score_warn[i].empty())) {
-                std::string filled = yue2_score_fill_header(scores[i]), warn2;
-                if (filled != scores[i] && yue2_score_broken(filled, &warn2).empty() && warn2.empty()) {
-                    fprintf(stderr, "[Pipeline] the score of song %d had a broken header (%s): M:/L:/K: filled in with the learnt defaults\n", i,
-                            why.empty() ? score_warn[i].c_str() : why.c_str());
-                    scores[i]  = filled;
-                    abc_ids[i] = encode(scores[i]);
-                    why.clear();
-                    score_warn[i] = "header filled: M:4/4, L:1/16, K:C where they were missing or not values";
+            auto judge = [&]() {
+                std::string why = yue2_score_broken(scores[i], &score_warn[i]);
+                // HERESY 2631 (after timoncool/yue2.cpp 11551dc, MIT): asked, a score whose fault is its header gets the learnt defaults and is sung
+                if (r.score_fill && (!why.empty() || !score_warn[i].empty())) {
+                    std::string filled = yue2_score_fill_header(scores[i]), warn2;
+                    if (filled != scores[i] && yue2_score_broken(filled, &warn2).empty() && warn2.empty()) {
+                        fprintf(stderr, "[Pipeline] the score of song %d had a broken header (%s): M:/L:/K: filled in with the learnt defaults\n", i,
+                                why.empty() ? score_warn[i].c_str() : why.c_str());
+                        scores[i]  = filled;
+                        abc_ids[i] = encode(scores[i]);
+                        why.clear();
+                        score_warn[i] = "header filled: M:4/4, L:1/16, K:C where they were missing or not values";
+                    }
                 }
+                return why;
+            };
+            // HERESY 3108: a plan the guard refuses planned again on the song's derived seeds, as the request asks (guard on only: off, the
+            // score is sung as written and nothing is planned again); the opening (1608) and the chords (1606) as the first time
+            auto replan = [&](int64_t seed) {
+                std::vector<Yue2Generation> again;
+                if (!yue2_generate(lm, &p->kv, { open }, {}, 1.0f, r.abc_sampling, seed, YUE2_PHASE_ABC, &again, cancelled, cancel_data, nullptr, -1.0f,
+                                   r.harmony.active() ? &harmony : nullptr) || again.empty()) {
+                    return false;
+                }
+                if (!opening.empty()) {
+                    again[0].tokens.insert(again[0].tokens.begin(), opening.begin(), opening.end());
+                }
+                abc_ids[i]      = again[0].tokens;
+                scores[i]       = bpe_decode(tok, abc_ids[i]);
+                truncated[i]    = again[0].truncated;
+                score_tokens[i] = (int) again[0].tokens.size();
+                return true;
+            };
+            std::string why;
+            if (!yue2_plan_until_whole(i, B, score_seed, r.score_guard ? std::max(0, std::min(8, r.plan_retries)) : 0, judge, replan, &why, &plan_tries[i],
+                                       &plan_seeds[i])) {
+                return false;
             }
             if (!score_warn[i].empty() && score_warn[i] == YUE2_SCORE_NO_KEY) {
                 fprintf(stderr, "[Pipeline] WARNING: the score of song %d has no key line (K:): sung as written\n", i);
@@ -1234,10 +1432,12 @@ static bool pipeline_generate(Yue2Pipeline *          p,
             if (r.score_guard && !why.empty()) {
                 fprintf(stderr, "[Pipeline] FATAL: the score of song %d is broken: %s\n", i, why.c_str());
                 p->broken_score = scores[i];
+                p->broken_tries = plan_tries[i];   // HERESY 3108: each plan tried, when it was planned again
                 p->last_error   = "Broken score: " + why;
                 return false;
             }
         }
+        score_seconds = score_timer.ms() / 1000.0;   // HERESY 3108: the plans planned again counted in the plan's time
     }
 
     // HERESY 1416: free tempo: the music stage reads the score without its tempo and a plan asked alone is returned without it (Viktor: «чтобы руками не чистить»)
@@ -1272,6 +1472,9 @@ static bool pipeline_generate(Yue2Pipeline *          p,
             (*songs)[(size_t) i].score     = scores[i];
             (*songs)[(size_t) i].truncated = truncated[i];
             (*songs)[(size_t) i].score_warning = score_warn[i];   // HERESY 2433
+            (*songs)[(size_t) i].planned_here  = planned;         // HERESY 3108
+            (*songs)[(size_t) i].plan_retried  = plan_tries[i];
+            (*songs)[(size_t) i].plan_seed     = plan_seeds[i];
             (*songs)[(size_t) i].T_audio   = 0;
             (*songs)[(size_t) i].T_lat     = 0;
         }
@@ -1435,6 +1638,12 @@ static bool pipeline_generate(Yue2Pipeline *          p,
         lora_span          = (int) keep.size() + semantic.max_tokens;
         Timer music_timer;                           // HERESY 1399
         music_kept       = (int) keep.size();
+        // HERESY 3121: the sets fit the card, or the run takes the fit check's steps (the third stream may go: the lyrics at the guidance)
+        pipeline_kv_fit(p, gen_prefixes, gen_negatives, split ? &gen_lyricless : nullptr, guidance, semantic.max_tokens, &split);
+        if (!split && p->kv_fit.two_streams) {
+            lyrics_guidance = guidance;
+            gen_lyricless.clear();
+        }
         bool semantic_ok = yue2_generate(lm, &p->kv, gen_prefixes, gen_negatives, guidance, semantic, r.lm_seed,
                                          YUE2_PHASE_SEMANTIC, &codes, cancelled, cancel_data, split ? &gen_lyricless : nullptr,
                                          lyrics_guidance);
@@ -1498,6 +1707,9 @@ static bool pipeline_generate(Yue2Pipeline *          p,
             Yue2Song & song = (*songs)[(size_t) i * M + j];
             song.score      = scores[i];
             song.score_warning = score_warn[i];   // HERESY 2433
+            song.planned_here  = planned;         // HERESY 3108
+            song.plan_retried  = plan_tries[i];
+            song.plan_seed     = plan_seeds[i];
             song.T_lat      = T_lat;
             // HERESY 2831: a floor at the cap never let the song end, so neither the window nor the song ended it: window_held is said only
             // of a song free to end before the window (2509), and floor_bound of one held there by a cap the request did not set (the window,
@@ -1552,7 +1764,16 @@ static bool pipeline_generate(Yue2Pipeline *          p,
     // the prefill of a chunk
     std::optional<ModelHandle> nar_hold;
     Yue2NAR *                  nar = nullptr;
-    if (!qw3lm_kv_sets(&p->kv, 1)) {
+    // HERESY 3121: the sound half reads set i for song i, rows [0, ar_len) of a chunk (the prefix, the chunk's codes, the end token: no more
+    // than the prefix, the song and its end, within the context), and writes none; a chunk past the first is prefilled into the same set
+    // from its prefix. So it keeps sets 0..B-1 with those rows, as they are; the guidance's sets (B and up) and the rows past the longest
+    // song go back to the card before it. A replay, which ran no music stage, gets its one set here
+    long long sound_rows = 1;
+    for (int i = 0; i < B; i++) {
+        sound_rows = std::max(sound_rows, std::min((long long) prefixes[i].size() + (long long) codes[i].tokens.size() + 1, (long long) context));
+    }
+    if (!qw3lm_kv_keep(&p->kv, B, sound_rows)) {
+        p->last_error = "the music's cache could not be kept for the sound half";
         return false;
     }
     Timer sound_timer;                               // HERESY 1399
@@ -1748,6 +1969,13 @@ static bool pipeline_generate(Yue2Pipeline *          p,
 
     nar_hold.reset();
     sound_seconds = sound_timer.ms() / 1000.0;      // HERESY 1399
+    // HERESY 3121: the decoder reads no cache: it leaves the card before the decoder loads, whatever the policy keeps (it stood through the
+    // decode before: «Out of GPU memory for decoding the sound: 0.0 of 15.9 GB free» under three sets); the next run allocates its own
+    if (p->kv.buf) {
+        fprintf(stderr, "[LM-KV] Released %d sets (%.1f MB) before the decoder, which reads none\n", p->kv.n_sets,
+                (double) qw3lm_kv_held(&p->kv) / (1024 * 1024));
+        qw3lm_kv_free(&p->kv);
+    }
     VAEGGML * vae = require_vae(p, vae_path);
     if (!vae) {
         return false;
@@ -1778,6 +2006,11 @@ static bool pipeline_generate(Yue2Pipeline *          p,
         song.guidance        = guidance;
         song.lyrics_guidance = lyrics_guidance;
         song.sound_seconds   = sound_seconds;
+        if (!p->kv_fit.said.empty()) {   // HERESY 3121: what the fit check changed, with the cache and the streams the music ran
+            song.kv_fit         = p->kv_fit.said;
+            song.kv_fit_cache   = ggml_type_name(p->kv.type);
+            song.kv_fit_streams = !continued && split ? 3 : guidance != 1.0f ? 2 : 1;
+        }
         if (t == 0 && p->dumper.enabled) {
             // Interleaved [T_audio, 2] like the torch reference dump
             std::vector<float> interleaved((size_t) 2 * song.T_audio);

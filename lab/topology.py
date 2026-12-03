@@ -4,8 +4,10 @@ most (its root port's) and its PCI address. The link is the one into the slot: a
 not at the x1 inside the card, and the switch is named. NVIDIA's matrix (nvidia-smi topo -m: X PIX PXB PHB NODE SYS NV#) and its P2P reads
 (nvidia-smi topo -p2p r) where the driver tells them; an Intel card by its sysfs alone. Looked at once and kept; looked at again when asked fresh (the
 Engine opened), no more often than every FRESH_S.
-   state(fresh=False, arc=None) · gather(run=None, sysfs="/sys", arc=None)   (arc: [(index, bdf, name)] or a function giving it; run and sysfs: the
-   suite's mock and the test give their own nvidia-smi and sysfs)"""
+   state(fresh=False, arc=None, other=None) · gather(run=None, sysfs="/sys", arc=None, other=None)   (arc: [(index, bdf, name)] or a function giving
+   it; run and sysfs: the suite's mock and the test give their own nvidia-smi and sysfs)
+HERESY 3114: other, the cards gpu_live reads besides (an AMD card on Linux, by its sysfs alone as an Intel one), [(index, bdf, name)] or a function
+giving it; kind «amd», labelled GPU0 from the lab's 200"""
 import os
 import re
 import subprocess
@@ -107,7 +109,7 @@ def _bdf(bus):
     return (dom[-4:] + ":" + rest).lower()
 
 
-def gather(run=None, sysfs="/sys", arc=None):
+def gather(run=None, sysfs="/sys", arc=None, other=None):
     run = run or _smi
     out = {"cards": [], "nvidia": True, "error": "", "matrix": None, "raw": "", "p2p": None, "p2p_error": ""}
     try:
@@ -136,6 +138,12 @@ def gather(run=None, sysfs="/sys", arc=None):
         intel = []
     for i, bdf, name in intel:
         out["cards"].append(dict(card(sysfs, bdf), kind="intel", index=i, label="Arc%d" % (i - 100), name=name))
+    try:                                               # HERESY 3114: the AMD cards
+        more = other() if callable(other) else (other or [])
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        more = []
+    for i, bdf, name in more:
+        out["cards"].append(dict(card(sysfs, bdf), kind="amd", index=i, label="GPU%d" % (i - 200), name=name))
     return out
 
 
@@ -143,11 +151,11 @@ STATE = {"value": None, "at": 0.0}
 LOCK = threading.Lock()
 
 
-def state(fresh=False, arc=None, run=None, sysfs="/sys"):
+def state(fresh=False, arc=None, run=None, sysfs="/sys", other=None):
     """gather()'s look as it was kept; fresh: looked at again when the kept one is FRESH_S old or more (a burst of asks, one look)"""
     with LOCK:
         if STATE["value"] is None or (fresh and time.time() - STATE["at"] >= FRESH_S):
-            STATE["value"] = gather(run=run, sysfs=sysfs, arc=arc)
+            STATE["value"] = gather(run=run, sysfs=sysfs, arc=arc, other=other)
             STATE["at"] = time.time()
         return dict(STATE["value"], probed=round(STATE["at"], 3), age_s=round(time.time() - STATE["at"], 3))
 

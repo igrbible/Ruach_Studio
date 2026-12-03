@@ -21,6 +21,8 @@ The full description, for tools that read it: `GET /api/v1/openapi.json` (OpenAP
 | GET | `/api/v1/takes/NAME/audio` | its audio (a redirect to the file the engine serves) |
 | POST | `/api/v1/takes/NAME/marks` | `{rating: 1 / -1 / 0, favorite: true/false, note: "…"}` |
 | POST | `/api/v1/takes/NAME/reaper` | the take as a REAPER project (see the guide's DAW tab); answers where to fetch the ZIP |
+| GET | `/api/v1/takes/NAME/lanes` | **2.2.0, experimental**: answers only with Engine → Defaults → *DAW: next features* on in the Studio (otherwise 403, in words). `?set=`: the lanes a stem may come back to, of the set named or of each set of stems the newest first, with its length and sample rate |
+| POST | `/api/v1/takes/NAME/version` | **2.2.0, experimental**: answers only with Engine → Defaults → *DAW: next features* on in the Studio (otherwise 403, in words). `?lane=&set=&file=&from=reaper&printed_bytes=N`: a stem worked on in another DAW, **the sound file as the body** (not JSON, up to 1 GB, two at a time, the token asked before the body is read), as a new version of the lane (by its name or title; no set named, the newest set that has it); refused in words unless it is the lane's length within 0.05 s and at its sample rate, a file of another length or rate refused before it is decoded. `printed_bytes=N`: the body's first N bytes are the JSON after `Ruach printed LANE: ` in the notes of the project the Studio exported, the stem after them; it is what that audio already carries of the lane (trim, polarity, width, shift, silences, moves), and the Studio sets those settings aside while that version plays (in the body, as an address stops at 8 KB; a short one may still come as `printed=`). A stem over full scale is kept in floating point and its peak said |
 | GET | `/api/v1/takes/NAME/artwork` | its artwork (a redirect to the JPEG, 768 px), 404 until it has one |
 | POST | `/api/v1/takes/NAME/artwork` | draw it: `{again, seed}`; answers `202 {status}` while drawing (ask again), then the prompt and the seed |
 | GET | `/api/v1/takes/NAME/derived` | the Refiner's tree: every branch made from the take, its files (each with a `url`), and what runs |
@@ -50,10 +52,11 @@ POST /api/v1/songs
 - `mode`: `direct` (fastest), `full` (a score first: melody and chords, then the song), `melody`. With a score of your own (`abc`, or a MIDI file) and no mode, the score's kind picks it: `full` when it has chord symbols, `melody` when not. `direct` with a score is refused (`400`): direct makes the music without one, and the score would be dropped.
 - `instrumental: true` makes it without a voice (the lyrics are then left out).
 - `music_seed`, `sound_seed`: to make a take again; left out, both are random.
+- `score_seed`: the score's own seed, the plan drawn on it while the music is drawn on `music_seed`; left out, the score is drawn on the music seed, as it always was (a take made before 2.1.0 is made again by its `music_seed` alone). A take keeps it as `abc_seed`.
 - `abc`: your own score, in YuE2's two-voice dialect (what the Creator's score drawer holds).
 - `midi_b64`: a standard MIDI file, base64, as the song's melody (below). `midi_key`: the key to write it in when the file has none (`Em`, `Bb`, `F#m`…); `midi_ins`: `auto`, `keep` or `none` (below).
 - `duration`: seconds; left out, 180, or the MIDI file's own length.
-- Also passed on as they are: `loras`, `vae`, `steps`, `solver`, `cfg_scale`, `cfg_lyrics` (the lyrics' own guidance), `output_format` (WAV 24-bit unless asked otherwise).
+- Also passed on as they are: `loras`, `vae`, `steps`, `solver`, `cfg_scale`, `cfg_lyrics` (the lyrics' own guidance; left out, the engine's 1.6 for the guidance and the lyrics as it, where the Studio's page sends its own two, 2.4 and 1.6), `output_format` (WAV 24-bit unless asked otherwise).
 - `workspace`: the take lands there when it is done.
 
 ### A melody as a MIDI file
@@ -82,7 +85,7 @@ curl -sL -o cello.wav $B/takes/$T/audio
 
 ## For agents: the MCP server
 
-`extras/ruach-mcp.py` puts the API before any MCP client (Claude Desktop, Claude Code, others) as twelve tools (`generate_song` takes a MIDI file on the agent's machine as `midi_file`): `generate_song`, `job_status`, `cancel_job`, `list_takes`, `get_take`, `mark_take`, `list_workspaces`, `file_takes`, `export_reaper`, `draw_artwork`, `refine_take`, `studio_health`. It runs where the agent runs and talks HTTP to the Studio.
+`extras/ruach-mcp.py` puts the API before any MCP client (Claude Desktop, Claude Code, others) as twelve tools (`generate_song` takes a MIDI file on the agent's machine as `midi_file`): `generate_song`, `job_status`, `cancel_job`, `list_takes`, `get_take`, `mark_take`, `list_workspaces`, `file_takes`, `export_reaper`, `draw_artwork`, `refine_take`, `studio_health`. It runs where the agent runs and talks HTTP to the Studio. The whole guide to it, every tool with its arguments and an example, the configuration for Claude Code, Claude Desktop and other clients on Linux, macOS and Windows, and what to mind: [MCP.md](MCP.md).
 
 ```bash
 pip install mcp          # once; the SDK's v1 and v2 both do

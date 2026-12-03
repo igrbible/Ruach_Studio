@@ -129,9 +129,8 @@ with tempfile.TemporaryDirectory() as d:
 kit = Path(__file__).resolve().parent.parent
 names = {e["name"]: e for e in weights._extras(kit)}
 check("H3 says its licence and the repos it pulls", names["h3"]["licence"]["url"].endswith("/LICENSE") and len(names["h3"]["access"]) == 3)
-check("Higgs TTS 3 comes from Boson's own repos (the loader's three files from the port), its licence beside it",
-      [a[0] for a in names["higgs"]["access"]][:2] == ["bosonai/higgs-tts-3-4b", "bosonai/higgs-audio-v2-tokenizer"] and "Non-Commercial" in names["higgs"]["licence"]["name"])
-check("  each repo it pulls is pinned", all(len(weights._pin(kit, r)) == 40 for r, _ in names["higgs"]["access"] + names["h3"]["access"]))
+check("  each repo it pulls is pinned", all(len(weights._pin(kit, r)) == 40 for r, _ in names["h3"]["access"]))
+check("Higgs TTS 3 is no part of Engine → Models (HERESY 3094)", "higgs" not in names)
 srv.shutdown()
 print(f"{'all passed' if not fails else str(fails) + ' failed'}")
 sys.exit(1 if fails else 0)

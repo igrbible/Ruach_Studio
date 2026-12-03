@@ -152,7 +152,8 @@ def main():
     high = max(low * 2, min(20000.0, float(p.get("high", 12000))))
     man = json.load(open(sdir / "manifest.json", encoding="utf-8"))
     files = {f["name"]: f for f in man.get("files", [])}
-    names = voices(files, p.get("voices", "all"))
+    one = p.get("_lane") if isinstance(p.get("_lane"), dict) else None   # HERESY 3122: the DAW's insert: one lane's file alone, whatever its stem
+    names = [str(one["name"])] if one else voices(files, p.get("voices", "all"))
     if not names:
         raise SystemExit("this set has no voice stem: split the take into stems first")
     given = p.get("_versions") or {}                    # the stems as the chain left them (the lab's word), else as split
@@ -161,7 +162,7 @@ def main():
     set_rel = rel.relative_to(take).as_posix()
     out, measure, said = [], {}, []
     for n in names:
-        x, sr = sf.read(given.get(n) or str(sdir / files[n]["file"]), dtype="float64", always_2d=True)
+        x, sr = sf.read(str(one["file"]) if one else given.get(n) or str(sdir / files[n]["file"]), dtype="float64", always_2d=True)
         y, red, f, db = tame(x, sr, depth, threshold, low, high, keep=p.get("colour", "keep") != "all")
         pk = float(np.max(np.abs(y))) if len(y) else 0.0
         if pk > 0.999:
@@ -173,8 +174,8 @@ def main():
         e_in, e_out = float(np.sum(x * x)), float(np.sum(y * y))
         measure[n] = {"held_share_pct": round(100 * float(active.mean()), 1), "mean_db": round(float(red[active].max(axis=1).mean()) if active.any() else 0.0, 2),
                       "deepest_db": round(float(red.max()), 2), "where_hz": top, "level_change_db": round(10 * np.log10((e_out + 1e-12) / (e_in + 1e-12)), 2)}
-        title = files[n].get("title") or n
-        out.append({"name": f"{title} (tamed)", "file": f"{n}.flac", "seconds": round(len(y) / sr, 2), "source": f"{set_rel}/{files[n]['file']}"})
+        title = str(one.get("title") or n) if one else files[n].get("title") or n
+        out.append({"name": f"{title} (tamed)", "file": f"{n}.flac", "seconds": round(len(y) / sr, 2), "source": str(one["source"]) if one else f"{set_rel}/{files[n]['file']}"})
         said.append(f"{title}: held {measure[n]['held_share_pct']} % of the time, {measure[n]['mean_db']} dB there, most at "
                     + (", ".join(f"{h / 1000:.1f} kHz" if h >= 1000 else f"{h} Hz" for h in top[:3]) or "nowhere"))
     print(json.dumps({"files": out, "measure": dict(measure, depth_db=depth, threshold_db=threshold, low_hz=low, high_hz=high, colour=p.get("colour", "keep")),

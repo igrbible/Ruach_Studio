@@ -23,6 +23,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -198,7 +199,12 @@ static void vae_ggml_load(VAEGGML * m, const char * path) {
     m->n_pre        = (int) key_u32("yue2-vae.decoder_pre_units", 0);
     int n_extra     = (int) key_u32("yue2-vae.decoder_extra_units", 0);
     m->halo         = (int) key_u32("yue2-vae.halo_frames", 0);
-    m->f32          = f32_idx >= 0 && gguf_get_val_bool(gf.gguf, f32_idx);
+    // HERESY 3080 (Viktor 27.11.2026: «Standard VAE переведи в F32, пусть будет качественный»): every decoder keeps its weights F32, Standard
+    // too (its F16 weights decoded −53 dB from its own float32, the order of error 2304 forbade for VAE-RS); the encoder (vae-enc.h) stays F16,
+    // as the latents of every set were made with it. The file's own key is still read and said
+    const bool f32_key = f32_idx >= 0 && gguf_get_val_bool(gf.gguf, f32_idx);
+    m->f32          = true;
+    (void) f32_key;
     if (m->n_pre < 0 || m->n_pre > 3 || n_extra < 0 || n_extra > 3) {
         fprintf(stderr, "[VAE] FATAL: %s: %d pre units, %d extra units a block (at most 3 and 3)\n", path, m->n_pre, n_extra);
         exit(1);
@@ -297,7 +303,7 @@ static void vae_ggml_load(VAEGGML * m, const char * path) {
         fprintf(stderr, "[VAE] Loaded: VAE-RS, %d units at the latent rate, %d units a block, %s weights, halo %d\n", m->n_pre,
                 3 + n_extra, m->f32 ? "F32" : "F16", m->halo);
     } else {
-        fprintf(stderr, "[VAE] Loaded: 6 blocks, upsample=1920x, F32 activations\n");
+        fprintf(stderr, "[VAE] Loaded: 6 blocks, upsample=1920x, F32 activations, %s weights\n", m->f32 ? "F32" : "F16");   // HERESY 3080
     }
     gf_close(&gf);
 }
@@ -319,6 +325,16 @@ static struct ggml_tensor * vae_snake(struct ggml_context * ctx,
     return ggml_add(ctx, x, d);
 }
 
+// After ServeurpersoCom/yue2.cpp e646d52 (MIT), on CUDA and the CPU only (the review of 27.11.2026): our ggml's SYCL and Metal CONV_2D are
+// naive one-output-per-thread kernels, slower there than im2col + the GEMM, and Vulkan's is unmeasured: those keep ggml_conv_1d byte for byte
+static bool vae_conv_direct(const struct ggml_tensor * w) {
+    if (!w->buffer) {
+        return false;
+    }
+    const char * n = ggml_backend_buft_name(ggml_backend_buffer_get_type(w->buffer));
+    return n && (strncmp(n, "CUDA", 4) == 0 || strncmp(n, "CPU", 3) == 0);
+}
+
 // Conv1d + bias: data [T, IC] -> [T_out, OC]
 static struct ggml_tensor * vae_conv1d(struct ggml_context * ctx,
                                        struct ggml_tensor *  w,  // [K, IC, OC] (F16, pre-cast at load)
@@ -338,11 +354,18 @@ static struct ggml_tensor * vae_conv1d(struct ggml_context * ctx,
         ggml_prec_set_src(y, GGML_PREC_F32, 1);
         y = ggml_reshape_3d(ctx, y, col->ne[1], col->ne[2], w->ne[2]);
         y = ggml_cont(ctx, ggml_permute(ctx, y, 0, 2, 1, 3));
+        y = ggml_reshape_2d(ctx, y, y->ne[0], y->ne[1]);
+    } else if (vae_conv_direct(w)) {
+        // After ServeurpersoCom/yue2.cpp e646d52 (MIT): implicit GEMM conv of a one row image, the patches only expand in
+        // shared memory: [T, IC] -> [T_out, OC]. Every F16-weight conv: Standard's decoder and every encoder
+        y = ggml_conv_2d_direct(ctx, ggml_reshape_4d(ctx, w, w->ne[0], 1, w->ne[1], w->ne[2]),
+                                ggml_reshape_4d(ctx, x, x->ne[0], 1, x->ne[1], 1), stride, 1, padding, 0, dilation, 1);
+        y = ggml_reshape_2d(ctx, y, y->ne[0], y->ne[2]);
     } else {
         y = ggml_conv_1d(ctx, w, x, stride, padding, dilation);
+        // ggml_conv_1d returns [OL, OC, N=1], squeeze to 2d
+        y = ggml_reshape_2d(ctx, y, y->ne[0], y->ne[1]);
     }
-    // ggml_conv_1d returns [OL, OC, N=1], squeeze to 2d
-    y                      = ggml_reshape_2d(ctx, y, y->ne[0], y->ne[1]);
     if (b) {
         // bias [OC] -> [1, OC] for broadcast over OL dimension
         struct ggml_tensor * b2d = ggml_reshape_2d(ctx, b, 1, b->ne[0]);
@@ -457,36 +480,142 @@ static bool vae_no_sound(const float * a, size_t n, const char * where) {
     fprintf(stderr, "[VAE] FATAL: %s\n", msg);
     return true;
 }
-static void vae_out_of_memory(VAEGGML * m, int T_latent) {
-    size_t             free_b = 0, total_b = 0;
-    ggml_backend_dev_t dev    = ggml_backend_get_device(m->backend);
+// After timoncool/yue2.cpp PR #29 (MIT): a tile whose graph has no room on the device is not an error of the decode: the whole decode
+// goes again in tiles half the size (vae_ggml_decode_tiled), down to VAE_MIN_CORE frames, and only then the words of HERESY 1169
+static constexpr int    VAE_GRAPH_NO_FIT  = -2;
+static constexpr int    VAE_MIN_CORE      = 64;
+static constexpr size_t VAE_CARD_HEADROOM = (size_t) 768 * 1024 * 1024;   // what the desktop, a browser and the CUDA context hold of a card
+// The last tile that had no room: why, for the log, and the device's free and total memory and the tile's frames with their context,
+// for HERESY 1169's words
+struct VAENoFit {
+    std::string why;
+    size_t      free_b   = 0;
+    size_t      total_b  = 0;
+    int         T_latent = 0;
+};
+inline VAENoFit g_vae_no_fit;
+
+static bool vae_is_card(ggml_backend_t backend) {
+    ggml_backend_dev_t dev = ggml_backend_get_device(backend);
+    return dev && ggml_backend_dev_type(dev) != GGML_BACKEND_DEVICE_TYPE_CPU;
+}
+
+// A device's free and total memory as the decoder judges them. In the kitchen's build only (-DYUE2_VAE_TEST, never the Studio's, as
+// YUE2_SEAM_TEST), YUE2_VAE_TEST_FREE_MB=<n> makes every device of the decoder report n MiB free less what its scheduler already holds
+// there, as a card does after the earlier tiles: the no-room path on the processor (heresy/MISC/claude-arc/day-2026-11-27/vae-retile)
+static void vae_device_memory(VAEGGML * m, ggml_backend_t backend, size_t * free_b, size_t * total_b) {
+    *free_b                = 0;
+    *total_b               = 0;
+    ggml_backend_dev_t dev = ggml_backend_get_device(backend);
     if (dev) {
-        ggml_backend_dev_memory(dev, &free_b, &total_b);
+        ggml_backend_dev_memory(dev, free_b, total_b);
     }
-    char msg[400];
-    snprintf(msg, sizeof msg,
-             "Out of GPU memory for decoding the sound: %.1f of %.1f GB free for a tile of %d frames. A smaller copy of the "
-             "model (Q8_0) or fewer probes at once leaves it room.",
-             free_b / 1073741824.0, total_b / 1073741824.0, T_latent);
-    g_vae_error = msg;
-    fprintf(stderr, "[VAE] %s\n", msg);
+#ifdef YUE2_VAE_TEST
+    const char * forced_mb = getenv("YUE2_VAE_TEST_FREE_MB");
+    if (forced_mb && *forced_mb) {
+        const long long mb     = atoll(forced_mb);
+        const size_t    forced = mb > 0 ? (size_t) mb * 1048576 : 0, held = ggml_backend_sched_get_buffer_size(m->sched, backend);
+        *free_b             = forced > held ? forced - held : 0;
+    }
+#else
+    (void) m;
+#endif
+}
+
+// After timoncool/yue2.cpp PR #29 (MIT): whether a tile's graph fits the devices, asked before anything is allocated: a card given a
+// graph it has no room for fails the allocation or, on Windows with the NVIDIA driver's default, spills into the computer's memory and
+// runs many times slower. Measured on a scheduler of its own (reserve_size changes the allocator's books, and the live one must not come
+// to think a buffer it never allocated is there); what the live one already holds for an earlier tile is room the new graph reuses. A
+// device that reports no memory (CUDA's failed query says 0 of 0) is not judged here: its allocation is
+static bool vae_graph_fits(VAEGGML * m, struct ggml_cgraph * graph, int T_latent) {
+    const int                               count = ggml_backend_sched_get_n_backends(m->sched);
+    std::vector<ggml_backend_t>             backends(count);
+    std::vector<ggml_backend_buffer_type_t> bufts(count);
+    for (int i = 0; i < count; ++i) {
+        backends[i] = ggml_backend_sched_get_backend(m->sched, i);
+        bufts[i]    = ggml_backend_sched_get_buffer_type(m->sched, backends[i]);
+    }
+    ggml_backend_sched_t measure = ggml_backend_sched_new(backends.data(), bufts.data(), count, 8192, false, true);   // as the live one
+    if (!measure) {
+        fprintf(stderr, "[VAE] A tile of %d frames could not be measured: its allocation decides\n", T_latent);
+        return true;
+    }
+    std::vector<size_t> sizes(count);
+    ggml_backend_sched_reserve_size(measure, graph, sizes.data());
+    ggml_backend_sched_free(measure);
+    bool fits = true;
+    for (int i = 0; i < count; ++i) {
+        size_t free_b = 0, total_b = 0;
+        vae_device_memory(m, backends[i], &free_b, &total_b);
+        // the driver tells a process the room it has itself, not what the desktop and other programs hold on the card: a card's graph
+        // leaves them VAE_CARD_HEADROOM, or it would be taken as fitting and spill
+        const bool   card = vae_is_card(backends[i]);
+        const size_t held = ggml_backend_sched_get_buffer_size(m->sched, backends[i]);
+        const size_t room = card ? (free_b > VAE_CARD_HEADROOM ? free_b - VAE_CARD_HEADROOM : 0) : free_b;
+        if (total_b && sizes[i] > held && sizes[i] - held > room) {
+            char kept[64] = "";
+            if (card) {
+                snprintf(kept, sizeof kept, ", %.2f GB kept for the desktop", (double) VAE_CARD_HEADROOM / 1073741824.0);
+            }
+            char why[256];
+            snprintf(why, sizeof why, "one of %d frames with its context needs %.2f GB on %s, %.2f GB is left for it (%.2f of %.2f GB free%s)",
+                     T_latent, (double) sizes[i] / 1073741824.0, ggml_backend_name(backends[i]), (double) (room + held) / 1073741824.0,
+                     (double) free_b / 1073741824.0, (double) total_b / 1073741824.0, kept);
+            g_vae_no_fit = { why, free_b, total_b, T_latent };
+            fprintf(stderr, "[VAE] No room for a tile: %s\n", why);
+            fits = false;
+        }
+    }
+    return fits;
+}
+
+// HERESY 1169: after a failed allocation the scheduler is renewed, as the NAR's is: the next request asserted in the old one
+static void vae_sched_renew(VAEGGML * m) {
     ggml_backend_sched_free(m->sched);
     BackendPair bp = { m->backend, m->cpu_backend, m->backend != m->cpu_backend };
     m->sched       = backend_sched_new(bp, 8192);
 }
 
+// HERESY 1169: the words, once even the smallest tiles had no room, for the last tile that had none. They stay as they were, word for
+// word: the console's twelve catalogs translate this one template, and its /^Out of GPU memory/ offers the next smaller copy of the
+// model; what that tile needed and what was left goes to the log
+static void vae_out_of_memory(int core_frames) {
+    fprintf(stderr, "[VAE] No room even in tiles of %d frames: %s\n", core_frames, g_vae_no_fit.why.c_str());
+    char msg[400];
+    snprintf(msg, sizeof msg,
+             "Out of GPU memory for decoding the sound: %.1f of %.1f GB free for a tile of %d frames. A smaller copy of the "
+             "model (Q8_0) or fewer probes at once leaves it room.",
+             (double) g_vae_no_fit.free_b / 1073741824.0, (double) g_vae_no_fit.total_b / 1073741824.0, g_vae_no_fit.T_latent);
+    g_vae_error = msg;
+    fprintf(stderr, "[VAE] %s\n", msg);
+}
+
+// After timoncool/yue2.cpp PR #29 (MIT): the cached graph, let go once the scheduler no longer uses its tensors
+static void vae_graph_clear(VAEGGML * m) {
+    ggml_backend_sched_reset(m->sched);
+    if (m->graph_ctx) {
+        ggml_free(m->graph_ctx);
+    }
+    free(m->graph_buf);
+    m->graph_ctx    = NULL;
+    m->graph_buf    = NULL;
+    m->graph        = NULL;
+    m->graph_input  = NULL;
+    m->graph_output = NULL;
+    m->graph_T      = 0;
+}
+
+// Returns T_audio, -1 on an error, or VAE_GRAPH_NO_FIT when the graph of this window has no room on the device (measured first unless
+// `measure` is false, the second building of a graph that was measured)
 static int vae_ggml_compute(VAEGGML *     m,
-                            const float * latent,    // [T_full, 64] time-major
-                            int           T_latent,  // window length to decode
-                            int           win_start = 0) {     // offset into latent
+                            const float * latent,          // [T_full, 64] time-major
+                            int           T_latent,        // window length to decode
+                            int           win_start = 0,   // offset into latent
+                            bool          measure   = true) {
 
     // Build graph only when T_latent changes (cached for tiled decode reuse)
     if (m->graph_T != T_latent) {
-        if (m->graph_ctx) {
-            ggml_backend_sched_reset(m->sched);
-            ggml_free(m->graph_ctx);
-            free(m->graph_buf);
-        }
+        vae_graph_clear(m);
 
         // Graph context (generous fixed allocation)
         size_t ctx_size = ggml_tensor_overhead() * 4096 + ggml_graph_overhead_custom(8192, false);   // 2304: VAE-RS ~2.3x the nodes
@@ -498,6 +627,7 @@ static int vae_ggml_compute(VAEGGML *     m,
         }
         struct ggml_init_params p   = { ctx_size, m->graph_buf, true };
         struct ggml_context *   ctx = ggml_init(p);
+        m->graph_ctx                = ctx;
 
         m->graph_input = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, T_latent, 64);
         ggml_set_name(m->graph_input, "vae_input");
@@ -510,19 +640,27 @@ static int vae_ggml_compute(VAEGGML *     m,
         m->graph = ggml_new_graph_custom(ctx, 8192, false);
         ggml_build_forward_expand(m->graph, m->graph_output);
 
+        if (measure) {
+            // After timoncool/yue2.cpp PR #29 (MIT): measuring may rewrite the graph's edges (the measuring scheduler's copies
+            // between devices, freed with it), so the graph that is computed is built afresh
+            const bool fits = vae_graph_fits(m, m->graph, T_latent);
+            vae_graph_clear(m);
+            return fits ? vae_ggml_compute(m, latent, T_latent, win_start, false) : VAE_GRAPH_NO_FIT;
+        }
         if (!ggml_backend_sched_alloc_graph(m->sched, m->graph)) {
-            fprintf(stderr, "[VAE] FATAL: graph alloc failed for T=%d\n", T_latent);
-            ggml_free(ctx);
-            free(m->graph_buf);
-            m->graph_ctx = NULL;
-            m->graph_buf = NULL;
-            m->graph_T   = 0;
-            vae_out_of_memory(m, T_latent);
-            return -1;
+            size_t free_b = 0, total_b = 0;   // measured as fitting, and still no room: smaller tiles too
+            vae_device_memory(m, m->backend, &free_b, &total_b);
+            char why[256];
+            snprintf(why, sizeof why, "one of %d frames with its context could not be allocated (%s: %.2f of %.2f GB free)", T_latent,
+                     ggml_backend_name(m->backend), (double) free_b / 1073741824.0, (double) total_b / 1073741824.0);
+            g_vae_no_fit = { why, free_b, total_b, T_latent };
+            fprintf(stderr, "[VAE] No room for a tile: %s\n", why);
+            vae_graph_clear(m);
+            vae_sched_renew(m);
+            return VAE_GRAPH_NO_FIT;
         }
 
-        m->graph_ctx = ctx;
-        m->graph_T   = T_latent;
+        m->graph_T = T_latent;
         fprintf(stderr, "[VAE] Graph: %d nodes, T_latent=%d, working buffer %.1f MB\n", ggml_graph_n_nodes(m->graph), T_latent,
                 ggml_backend_sched_get_buffer_size(m->sched, m->backend) / 1048576.0);   // HERESY 2304: what a tile costs
     }
@@ -552,7 +690,7 @@ static int vae_ggml_compute(VAEGGML *     m,
 }
 
 // Decode API: latent [T_latent, 64] -> audio [2, T_audio] flat.
-// Returns T_audio (or -1 on error).
+// Returns T_audio (or -1 on error, VAE_GRAPH_NO_FIT when the song has no room whole).
 static int vae_ggml_decode(VAEGGML * m, const float * latent, int T_latent, float * audio_out, int max_T_audio) {
     int T_audio = T_latent * 1920 - 64;
     if (T_audio > max_T_audio) {
@@ -563,7 +701,7 @@ static int vae_ggml_decode(VAEGGML * m, const float * latent, int T_latent, floa
     Timer decode_timer;
     int   T_out = vae_ggml_compute(m, latent, T_latent, 0);
     if (T_out < 0) {
-        return -1;
+        return T_out;
     }
 
     ggml_backend_tensor_get(m->graph_output, audio_out, 0, T_out * 2 * sizeof(float));
@@ -580,16 +718,16 @@ static int vae_ggml_decode(VAEGGML * m, const float * latent, int T_latent, floa
 // Each tile decodes [start - halo, end + halo) and keeps only its core samples,
 // so every output sample carries the full receptive field of the untiled
 // decoder. There is no crossfade and no zero padding: the concatenated cores
-// are the waveform. Returns T_audio (samples per channel) or -1 on error.
-static int vae_ggml_decode_tiled(VAEGGML *     m,
+// are the waveform. Returns T_audio (samples per channel), -1 on error, or VAE_GRAPH_NO_FIT when a tile has no room.
+static int vae_ggml_decode_tiles(VAEGGML *     m,
                                  const float * latent,     // [T_latent, 64] flat time-major
                                  int           T_latent,
                                  float *       audio_out,  // [2, T_audio] flat (caller allocs)
                                  int           max_T_audio,
-                                 int           core_frames = 1024,
-                                 int           halo_frames = 16,
-                                 bool (*cancel)(void *)    = nullptr,
-                                 void * cancel_data        = nullptr) {
+                                 int           core_frames,
+                                 int           halo_frames,
+                                 bool (*cancel)(void *),
+                                 void * cancel_data) {
     int total = T_latent * 1920 - 64;
     if (total > max_T_audio) {
         fprintf(stderr, "[VAE] T_audio %d exceeds max %d\n", total, max_T_audio);
@@ -623,6 +761,9 @@ static int vae_ggml_decode_tiled(VAEGGML *     m,
         int right = (end + halo_frames > T_latent) ? T_latent : end + halo_frames;
 
         int tile_T = vae_ggml_compute(m, latent, right - left, left);
+        if (tile_T == VAE_GRAPH_NO_FIT) {   // after timoncool/yue2.cpp PR #29 (MIT): the caller decodes again in smaller tiles
+            return VAE_GRAPH_NO_FIT;
+        }
         if (tile_T < 0) {
             fprintf(stderr, "[VAE] FATAL: tile %d decode failed\n", i);
             return -1;
@@ -656,6 +797,40 @@ static int vae_ggml_decode_tiled(VAEGGML *     m,
             (float) total / 48000.0f, decode_timer.ms());
 
     return total;
+}
+
+// After timoncool/yue2.cpp PR #29 (MIT): decodes in tiles of core_frames, and when a tile's graph has no room on the device, decodes the
+// whole of it again in tiles half the size, down to VAE_MIN_CORE frames: nothing of a pass that did not fit is kept. An error or a cancel
+// is not retried. The halo stays what the decoder needs (HERESY 2304), so a smaller tile is the same sound: byte for byte on the CPU,
+// Standard and VAE-RS x3, tiles of 512, 256, 128 and 64 (heresy/MISC/claude-arc/day-2026-11-27/vae-retile). The signature is the one
+// every caller had; -1 when even the smallest tiles had no room, with the words in g_vae_error (HERESY 1169).
+static int vae_ggml_decode_tiled(VAEGGML *     m,
+                                 const float * latent,     // [T_latent, 64] flat time-major
+                                 int           T_latent,
+                                 float *       audio_out,  // [2, T_audio] flat (caller allocs)
+                                 int           max_T_audio,
+                                 int           core_frames = 1024,
+                                 int           halo_frames = 16,
+                                 bool (*cancel)(void *)    = nullptr,
+                                 void * cancel_data        = nullptr) {
+    for (;;) {
+        const int result = vae_ggml_decode_tiles(m, latent, T_latent, audio_out, max_T_audio, core_frames, halo_frames, cancel,
+                                                 cancel_data);
+        if (result != VAE_GRAPH_NO_FIT) {
+            return result;
+        }
+        const int frames = T_latent < core_frames ? T_latent : core_frames;
+        if (frames <= VAE_MIN_CORE) {
+            vae_out_of_memory(frames);
+            return -1;
+        }
+        core_frames = frames / 2 < VAE_MIN_CORE ? VAE_MIN_CORE : frames / 2;
+        if (cancel && cancel(cancel_data)) {
+            fprintf(stderr, "[VAE] Cancelled before decoding again in tiles of %d frames\n", core_frames);
+            return -1;
+        }
+        fprintf(stderr, "[VAE] No room for the decoder: decoding again in tiles of %d frames\n", core_frames);
+    }
 }
 
 // Free

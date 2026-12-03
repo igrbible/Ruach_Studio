@@ -17,7 +17,7 @@ import (
 const ReportLogMax = 4 << 20
 
 // ReportNotice is what the tester reads before the report is made, and what report.txt says of itself.
-const ReportNotice = "The report gathers the Studio's logs (the launcher's, the lab's and the engine's, the last 4 MB of each), the package's BUILD.txt, and this computer's Windows version, processor, memory, free disk and NVIDIA card. No songs, no lyrics files, no models; the logs may name your takes and their titles. It is saved as one .zip and nothing is sent anywhere: you send it yourself."
+const ReportNotice = "The report gathers the Studio's logs (the launcher's, the lab's and the engine's, the last 4 MB of each), the package's BUILD.txt, and this computer's Windows version, processor, memory, free disk and graphics cards (an NVIDIA card's nvidia-smi, and the lab's look at every card it reads, AMD and Intel ones too). No songs, no lyrics files, no models; the logs may name your takes and their titles. It is saved as one .zip and nothing is sent anywhere: you send it yourself."
 
 // Summary is report.txt's text: what runs where, as one page a person reads first. --status prints it too.
 func (s *Studio) Summary(ctx context.Context) string {
@@ -48,14 +48,14 @@ func (s *Studio) Summary(ctx context.Context) string {
 		row("Python", "not installed yet (the first start brings it into .venv)")
 	}
 	var eng []string
-	for _, k := range []string{"cuda", "cpu"} {
+	for _, k := range []string{"cuda", "vulkan", "cpu"} { // HERESY 3109: engine\vulkan, the beta for AMD and other Vulkan GPUs
 		p := filepath.Join(l.Root, "engine", k, "yue-server.exe")
 		if st, err := os.Stat(p); err == nil {
 			eng = append(eng, fmt.Sprintf("%s %.1f MB", rel(l, p), float64(st.Size())/(1<<20)))
 		}
 	}
 	if len(eng) == 0 {
-		eng = []string{"none in engine\\cuda or engine\\cpu"}
+		eng = []string{"none in engine\\cuda, engine\\vulkan or engine\\cpu"}
 	}
 	row("engines", strings.Join(eng, " · "))
 	for _, t := range BundledTools { // HERESY 3006: one row a program the package brings, its path and the first line it says of its version
@@ -70,7 +70,7 @@ func (s *Studio) Summary(ctx context.Context) string {
 			row(k, strings.TrimSpace(line))
 		}
 	} else {
-		row("card", "nvidia-smi does not answer ("+errOrEmpty(err)+"): no NVIDIA card or driver, so the engine runs on the processor")
+		row("card", "nvidia-smi does not answer ("+errOrEmpty(err)+"): no NVIDIA card or driver, so the engine runs on the processor, or on Vulkan (beta) where engine\\vulkan is here and finds a GPU; engine.log's start says which, and the lab's look at the cards below names each card it reads")
 	}
 	for _, v := range s.Services() {
 		code, body, err := s.Get(ctx, v.Health)
@@ -84,11 +84,17 @@ func (s *Studio) Summary(ctx context.Context) string {
 	if said := engineSays(filepath.Join(l.Logs(), "engine.log")); said != "" {
 		b.WriteString("\nThe engine's last start said:\n" + said)
 	}
-	for _, p := range []struct{ name, url string }{{"The lab's health", s.Cfg.LabURL() + "health"}, {"The engine's hardware", s.Cfg.URL() + "hardware"}} {
+	// HERESY 3114: the lab's look at the cards (GET /gpus/read): which reader reads which card here (nvidia-smi, amdgpu's sysfs, Windows' GPU counters,
+	// the engine's memory report), what each number it cannot give and why, and what the readers saw (the registry's adapters, the DRM cards)
+	for _, p := range []struct {
+		name, url string
+		max       int
+	}{{"The lab's health", s.Cfg.LabURL() + "health", 3000}, {"The engine's hardware", s.Cfg.URL() + "hardware", 3000},
+		{"The lab's look at the cards", s.Cfg.LabURL() + "gpus/read", 12000}} {
 		if code, body, err := s.Get(ctx, p.url); err == nil && code == 200 {
 			t := strings.TrimSpace(string(body))
-			if len(t) > 3000 {
-				t = t[:3000] + " …"
+			if len(t) > p.max {
+				t = t[:p.max] + " …"
 			}
 			fmt.Fprintf(&b, "\n%s (%s):\n%s\n", p.name, p.url, t)
 		}

@@ -63,7 +63,8 @@ MAP = (
     (r"^models/(YuE2-3B-RS-(FW|TW)-(.+)-(" + QUANTS + r")\.gguf)$", r"models/engine/finetunes/RS-\2-\3/\1"),
     (r"^models/(YuE2-3B-IRA[^/]*\.gguf)$", r"models/engine/finetunes/legacy/\1"),
     (r"^models/(YuE2-3B-[^/]*\.gguf)$", r"models/engine/finetunes/own/\1"),   # a merge of the user's own, as start.sh offered it
-    (r"^models/(YuE2-4\.6B-[^/]*\.gguf)$", r"models/engine/finetunes/4.6B/\1"),   # HERESY 2660: a grown backbone (38 layers)
+    (r"^models/(YuE2-[0-9]\.[0-9]B-[^/]*\.gguf)$", r"models/engine/yue2/\1"),   # HERESY 2660, 3129, 3130: a grown backbone of any size, a model of its own beside YuE2-3B
+    (r"^models/(YuE2-RS-FTW-[^/]*\.gguf)$", r"models/engine/yue2/\1"),   # HERESY 3129, 3130: the release's own name (YuE2-RS-FTW-4.6B-Q8_0.gguf), beside YuE2-3B
     (r"^models/(YuE2-(Vae|VAE)[^/]*\.gguf)$", r"models/engine/vae/\1"),
     (r"^models/(yue2-mothersuperior-realaudio-tokenizer[^/]*\.gguf)$", r"models/engine/tokenizers/\1"),
     (r"^models/((MERT|SheetSage)[^/]*\.gguf)$", r"models/misc/\1"),
@@ -153,9 +154,9 @@ def narrator_file(rel, kit=None):
 
 
 def backbones(kit=None):
-    """Every YuE2-3B-*.gguf the engine may sing with: m-a-p's and every merge's, sorted by name; HERESY 2660: and every grown YuE2-4.6B-*.gguf."""
+    """Every YuE2-3B-*.gguf the engine may sing with: m-a-p's and every merge's, sorted by name; HERESY 2660: and every grown YuE2-4.6B-*.gguf; HERESY 3129: a grown one of any size, YuE2-<n.n>B-*.gguf, and the release's YuE2-RS-FTW-*.gguf."""
     base = Path(kit or ROOT)
-    found = [f for pat in ("YuE2-3B-*.gguf", "YuE2-4.6B-*.gguf") for f in list((base / ENGINE_YUE2).glob(pat)) + list((base / ENGINE_FINETUNES).glob("*/" + pat))]
+    found = [f for pat in ("YuE2-3B-*.gguf", "YuE2-[0-9].[0-9]B-*.gguf", "YuE2-RS-FTW-*.gguf") for f in list((base / ENGINE_YUE2).glob(pat)) + list((base / ENGINE_FINETUNES).glob("*/" + pat))]
     return sorted(found, key=lambda p: p.name)
 
 
@@ -199,9 +200,9 @@ def shell():
         '  while [[ $a == */* && $b == */* && ${a##*/} == "${b##*/}" ]]; do a="${a%/*}"; b="${b%/*}"; done',
         '  printf \'%s/\\t%s\\n\' "$a" "$b"',
         "}",
-        "# rs_backbones: every YuE2-3B-*.gguf (and grown YuE2-4.6B-*.gguf) the engine may sing with, a path a line, sorted by name (lab/paths.py backbones)",
+        "# rs_backbones: every YuE2-3B-*.gguf (and every grown YuE2-<n.n>B-*.gguf, the release's YuE2-RS-FTW-*.gguf) the engine may sing with, a path a line, sorted by name (lab/paths.py backbones)",
         "rs_backbones() {",
-        '  local f; for f in "$RS_ENGINE_YUE2"/YuE2-3B-*.gguf "$RS_ENGINE_FINETUNES"/*/YuE2-3B-*.gguf "$RS_ENGINE_YUE2"/YuE2-4.6B-*.gguf "$RS_ENGINE_FINETUNES"/*/YuE2-4.6B-*.gguf; do [ -f "$f" ] && printf \'%s\\t%s\\n\' "${f##*/}" "$f"; done | LC_ALL=C sort | cut -f2',
+        '  local f; for f in "$RS_ENGINE_YUE2"/YuE2-3B-*.gguf "$RS_ENGINE_FINETUNES"/*/YuE2-3B-*.gguf "$RS_ENGINE_YUE2"/YuE2-[0-9].[0-9]B-*.gguf "$RS_ENGINE_FINETUNES"/*/YuE2-[0-9].[0-9]B-*.gguf "$RS_ENGINE_YUE2"/YuE2-RS-FTW-*.gguf "$RS_ENGINE_FINETUNES"/*/YuE2-RS-FTW-*.gguf; do [ -f "$f" ] && printf \'%s\\t%s\\n\' "${f##*/}" "$f"; done | LC_ALL=C sort | cut -f2',
         "}",
     ]
     return "\n".join(out) + "\n"

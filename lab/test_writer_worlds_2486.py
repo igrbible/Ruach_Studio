@@ -46,8 +46,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("reader: the charter names no transliteration and capital stresses", "Never transliterate" in r["charter"] and "capital letter" in r["charter"])
     check("reader: system = charter while the SOUL is empty", r["system"] == r["charter"])
     check("reader: the schema asks for text, voice, cast", r["schema"]["required"] == ["title", "text", "voice", "notes", "cast"])
-    check("reader: the engines' tags read from engine.json", "drama3" in r["tags"] and "sighs" in r["tags"]["drama3"]["inline"]
-          and r["tags"]["higgs"]["open"] == "<|", list(r.get("tags", {})))
+    check("reader: the engines' tags read from engine.json, Drama 3's alone (HERESY 3094)", "drama3" in r["tags"] and "sighs" in r["tags"]["drama3"]["inline"]
+          and "higgs" not in r["tags"], list(r.get("tags", {})))
     check("reader: its built-in templates carry a request", all(t["request"].strip() for t in r["templates"] if t["builtin"]))
     check("a bad realm refused", raises(lambda: post({"op": "world", "realm": "both"})))
 

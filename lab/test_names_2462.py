@@ -34,7 +34,7 @@ def refused(fn, *a, has=""):
     return False
 
 
-NAMES = ["A/B", "🧪 Чтец · ok", ".hidden", "Крик.", "x\x07y", "Psalm 23: Shepherd", "a" * 90, " спокойно ", "Где Ты?", "🗣 Drama 3 / Higgs",
+NAMES = ["A/B", "🧪 Чтец · ok", ".hidden", "Крик.", "x\x07y", "Psalm 23: Shepherd", "a" * 90, " спокойно ", "Где Ты?", "🗣 Drama 3 / Fusion",
          "x\u2028y", "back\\slash", "star*", "tilde~", "<tag>", 'say "hi"', "pipe|", "👨\u200d👩\u200d👧 семья", "🧪 Чтец · A/B вслепую", "", "...",
          "Tsunami Wave 1.5 эп · 0.6/0.5", "ФОСФОРИДА. Манифест. Крик.", "ok\u200dzwj", "\u202eevil"]
 OPTS = [(80, False), (56, False), (60, True), (0, False)]
@@ -81,14 +81,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check("ws-add into «?» refused", refused(post, {"op": "ws-add", "workspace": "Why?", "names": ["t1"]}, has="cannot hold ?"))
     check("ws-move into «*» refused", refused(post, {"op": "ws-move", "workspace": "star*", "names": ["t1"]}, has="cannot hold *"))
     post({"op": "ws-create", "workspace": "Drama 3"})
-    post({"op": "ws-create", "workspace": "Drama 3 / Higgs"})
-    check("« / » stays the section mark: «Drama 3 / Higgs» a section", "Drama 3 / Higgs" in C.load(cfg)["workspaces"])
+    post({"op": "ws-create", "workspace": "Drama 3 / Fusion"})
+    check("« / » stays the section mark: «Drama 3 / Fusion» a section", "Drama 3 / Fusion" in C.load(cfg)["workspaces"])
     check("a section's own / refused", refused(post, {"op": "ws-create", "workspace": "Drama 3 / A/B"}, has="cannot hold /"))
-    check("a section renamed to «x~y» refused", refused(post, {"op": "ws-rename", "workspace": "Drama 3 / Higgs", "to": "Drama 3 / x~y"}, has="cannot hold ~"))
+    check("a section renamed to «x~y» refused", refused(post, {"op": "ws-rename", "workspace": "Drama 3 / Fusion", "to": "Drama 3 / x~y"}, has="cannot hold ~"))
     check("a top renamed to «.x» refused", refused(post, {"op": "ws-rename", "workspace": "Drama 3", "to": ".x"}, has="begin with a dot"))
-    post({"op": "ws-rename", "workspace": "Drama 3", "to": "Drama 3 · Higgs"})
-    check("a good rename goes, its section with it", "Drama 3 · Higgs / Higgs" in C.load(cfg)["workspaces"])
-    check("a merge into «a|b» refused", refused(post, {"op": "ws-merge", "workspace": "Drama 3 · Higgs / Higgs", "to": "a|b"}, has="cannot hold |"))
+    post({"op": "ws-rename", "workspace": "Drama 3", "to": "Drama 3 · Fusion"})
+    check("a good rename goes, its section with it", "Drama 3 · Fusion / Fusion" in C.load(cfg)["workspaces"])
+    check("a merge into «a|b» refused", refused(post, {"op": "ws-merge", "workspace": "Drama 3 · Fusion / Fusion", "to": "a|b"}, has="cannot hold |"))
     # a name already there (made before the rule) keeps its takes, its sections and its renames away
     d = C.load(cfg)
     d["workspaces"]["🧪 Чтец · A/B вслепую"] = ["t1"]

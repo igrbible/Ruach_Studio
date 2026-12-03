@@ -530,7 +530,7 @@
       st.atWanted = null;
     }
     paintAll();
-    if (first) focusPick();
+    if (first) { focusPick(); lightLyrics(true); }   // HERESY 3103: the block picked at the start in sight in the lyrics too
   }
   function blockAt(t) { var at = -1; st.blocks.forEach(function (b) { if (b.a <= t + 0.01) at = b.i; }); return at; }
   function pct(t) { return st.len > 0 ? Math.max(0, Math.min(100, t / st.len * 100)) : 0; }
@@ -918,10 +918,67 @@
     if (now === null) { box.textContent = was; return; }
     var d = window.HeresyVersions && window.HeresyVersions.diff ? window.HeresyVersions.diff(was.split(/\r?\n/), now.split(/\r?\n/)) : null;
     if (!d) { box.textContent = now; return; }
+    var w = 0;                                       // HERESY 3103: each row of the lyrics as written keeps its line's number there (data-w), for the lit section
     box.innerHTML = d.map(function (x) {
       var cls = x[0] < 0 ? " is-del" : x[0] > 0 ? " is-add" : /^\s*\[/.test(x[1]) ? " is-tag" : "";
-      return '<div class="se-l' + cls + '">' + (esc(x[1]) || "&nbsp;") + "</div>";
+      return '<div class="se-l' + cls + '"' + (x[0] <= 0 ? ' data-w="' + (w++) + '"' : "") + ">" + (esc(x[1]) || "&nbsp;") + "</div>";
     }).join("");
+    lightLyrics(false);
+  }
+  // HERESY 3103 (Viktor 28.11.2026: «Было бы ещё круто, если бы при распознанных секциях при клике на одну выделяло в блоке с текстом сам блок с
+  // лирикой»): the picked section's own block lit in «The lyrics as they will be sung», its tag line and its lines, and brought into sight when a click
+  // or ← → picks it. The block is found as Replace finds it: the ear's sections are the lyrics' own blocks in order, so by its name and its words
+  // (H.lyricBlock), the second Verse the second [Verse]; a Verse resumed after a Break lights the block it began. What the lyrics have no block for
+  // lights nothing, never another: a Break, an Intro or an Outro the ear laid in a silence, and a score's mark whose name the lyrics tag a different
+  // number of times. [first, end) in the lines of the take's lyrics as written, or null
+  function lyrRange(b) {
+    if (!b || !st.take || !b.item) return null;
+    var item = b.item, raw = String(st.take.lyrics || "").split(/\r?\n/), j;
+    if (item.heard === "no voice") return null;      // laid by the ear in a silence (1358): no block of the lyrics is its
+    if (Array.isArray(item.lines)) {
+      var key = item.name + "\n" + item.lines.join("\n"), occ = 0, blk = null;
+      for (j = 0; j < b.i; j++) { var o = st.list[j]; if (o && !o.resumed && o.name + "\n" + (o.lines || []).join("\n") === key) occ++; }
+      if (item.resumed) occ--;                       // the copy laid after a Break counts the block it began among those before it
+      if (occ < 0) return null;
+      try { blk = H.lyricBlock(st.take.lyrics, item.name, item.lines, occ); } catch (e) { blk = null; }
+      if (!blk) return null;
+      return [blk.from > 0 && /^\s*\[/.test(raw[blk.from - 1]) ? blk.from - 1 : blk.from, Math.max(blk.to, blk.from)];
+    }
+    // a score's marks (a take never timed): the n-th mark of a name is the n-th tag of that name, when both count the name alike
+    var low = function (s) { return String(s || "").trim().toLowerCase(); }, name = low(item.name), nth = 0, tagsAt = [];
+    for (j = 0; j < b.i; j++) if (st.list[j] && low(st.list[j].name) === name) nth++;
+    var marks = st.list.filter(function (s) { return low(s.name) === name; }).length;
+    raw.forEach(function (l, k) { var m = l.trim().match(/^\[([^\]]+)\]/); if (m && low(m[1]) === name) tagsAt.push(k); });
+    if (!name || tagsAt.length !== marks || nth >= tagsAt.length) return null;
+    var a = tagsAt[nth], z = a + 1;
+    while (z < raw.length && !/^\s*\[[^\]]+\]/.test(raw[z])) z++;
+    while (z > a + 1 && !raw[z - 1].trim()) z--;
+    return [a, z];
+  }
+  function lightLyrics(scroll) {
+    var box = q1(".se-lyrics");
+    if (!box) return;
+    var rg = lyrRange(st.blocks[st.pick]), on = false, lit = [];
+    Array.prototype.forEach.call(box.querySelectorAll(".se-l"), function (row) {
+      var w = row.dataset.w;
+      if (w != null) on = !!rg && +w >= rg[0] && +w < rg[1];
+      else if (on && (!row.textContent.trim() || /^\s*\[/.test(row.textContent))) on = false;   // an added blank or tag: a block of its own after it
+      row.classList.toggle("is-lit", on);
+      if (on) lit.push(row);
+    });
+    box.dataset.lit = lit.length ? String(st.pick) : "";
+    if (!scroll || !lit.length) return;
+    var sc = null;
+    for (var el = box; el && el !== st.back; el = el.parentElement) {
+      var oy = getComputedStyle(el).overflowY;
+      if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 1) { sc = el; break; }
+    }
+    if (!sc) return;
+    var s = sc.getBoundingClientRect(), top = lit[0].getBoundingClientRect().top, bot = lit[lit.length - 1].getBoundingClientRect().bottom;
+    if (top >= s.top + 4 && bot <= s.bottom - 4) return;    // in sight already
+    var room = s.height - (bot - top), by = top - s.top - (room > 48 ? Math.min(room / 3, 48) : 8);
+    var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    sc.scrollTo({ top: sc.scrollTop + by, behavior: still ? "auto" : "smooth" });
   }
 
   // ------------------------------------------------------------------ the queue and its foot
@@ -1204,6 +1261,7 @@
     var w = q1(".se-why");
     if (w) w.textContent = "";
     paintStrip(); paintActs(); paintForm();
+    lightLyrics(true);                                // HERESY 3103: its block in the lyrics lit and in sight
     focusPickEl();
     var el = q1("#seB" + i), box = q1(".se-stripbox");
     if (el && box) { var r = el.getBoundingClientRect(), bb = box.getBoundingClientRect(); if (r.left < bb.left || r.right > bb.right) box.scrollLeft += r.left - bb.left - 24; }

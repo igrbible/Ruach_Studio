@@ -630,6 +630,17 @@ body:has(#view-engine:not(.is-hidden)) #engineToggle { background: var(--amber);
 /* HERESY 1984: By room, a tier a row: its room, its size and its Fetch; what it brings under it, what is here dimmed; no room said in red */
 .wt-free { margin: 0 0 4px; font-size: 12.5px; color: var(--muted); }
 .wt-tiers { display: flex; flex-direction: column; }
+/* HERESY 3096: the installed weights' marks: ours green, named as ours but not ours red, not read yet amber, not in the registry grey */
+.wt-sums { display: flex; flex-direction: column; gap: 4px; }
+.wt-sums-g > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.wt-sums-g .wt-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--dim); }
+.wt-sums-g.is-ours .wt-dot { background: var(--good); }
+.wt-sums-g.is-pretend .wt-dot { background: var(--bad); }
+.wt-sums-g.is-unread .wt-dot { background: var(--amber); }
+.wt-sums-g.is-pretend > summary { color: var(--bad); }
+.wt-sums-g ul { margin: 4px 0 6px 18px; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+.wt-sums-g li { overflow-wrap: anywhere; }
+.wt-sums-acts { display: flex; justify-content: flex-end; margin-top: 6px; }
 .wt-tier { padding: 7px 0; border-top: 1px solid var(--line-soft); }
 .wt-tier:first-child { border-top: 0; }
 .wt-tier.is-whole .wt-sum { color: var(--good); }
@@ -748,26 +759,52 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
 
 /* ---------------------------------------------------------------- buttons */
 
+/* HERESY 3077 (Viktor 26.11.2026: the text buttons in the Musician and the other rooms «очень плохо различимы»; a button that reads as a button
+   without «кислотно», by day and by night): the Studio's one secondary button. A text button that is not a room's main act, .btn and .btn.ghost
+   alike (Read as notation, Write a bed, Remove score, Check again, a dialog's second choice), stands on a faint fill of its theme's ink and inside a
+   hairline of its --dim, the line the Studio's checkbox draws, at 80 %: 3.3:1 to 3.7:1 against every surface of igr-day, 4.0:1 to 5.0:1 against
+   igr-night's (3.28:1 at least in every theme; half of --dim, the first take, had left 2.1:1 by day), where the ghost's 40 % of --line had left it
+   at 1.0–1.2:1; its words in the ink (10:1 and more). The hover: the accent's ground and a line half the accent and half --dim (with the default
+   hover=accent), never fainter than the resting hairline in any theme (the accent's 55 % alone was 2.6:1 by night under a 4:1 rest); a danger
+   button's hover its red words on no ground (the accent's tint had taken them under 4.5:1 by night) inside a line half --bad and half --dim. The
+   focus ring (the accent's, as the checkbox's) and disabled (.45) are the Studio's own. Icon buttons, tabs and segments and the bar's quiet buttons
+   keep the frame and the hover they had (below); the primary buttons, chips and links are not .btn's look and stay as they are. */
+:root {
+  --btn2-fill: color-mix(in oklab, var(--ink) 2.5%, transparent);   /* Viktor 27.11.2026, his eye on the mock-ups: «Бекграунд сделай более прозрачным» (5 % → 2.5 %) */
+  --btn2-line: color-mix(in oklab, var(--dim) 80%, transparent);
+  --btn2-bad-line: color-mix(in oklab, var(--bad) 50%, var(--dim));
+}
+html[data-hover="accent"] { --btn2-hover-line: color-mix(in oklab, var(--amber) 50%, var(--dim)); }
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 8px 14px;
   border-radius: var(--r-md);
-  border: 1px solid var(--line-a);
-  background: var(--raise);
+  border: 1px solid var(--btn2-line);
+  background: var(--btn2-fill);
   color: var(--ink);
   font-size: 13px;
   cursor: pointer;
   text-decoration: none;
   transition: border-color .13s ease, background .13s ease, transform .08s ease;
 }
-.btn:hover { border-color: var(--hover-line, var(--dim)); background: var(--hover); }
+.btn:hover { border-color: var(--btn2-hover-line, var(--hover-line, var(--dim))); background: var(--hover); }
 .btn:active { transform: translateY(1px); }
-.btn.ghost { background: transparent; color: var(--muted); }
 .btn.ghost:hover { color: var(--ink); }
+/* HERESY 3077: the frame they had: a button of an icon (its class; HeresyIcons' data-ui on it, or its one child an SVG or a data-ui; 1593's
+   .btn-icon) or of a sign alone (a close ✕, the roll; the Librarian's filter with its count; the Refiner's ⤢), a plain one raised and a ghost one
+   clear with muted lines; a tab, or a segment (a toggle among its fellows in a role=group: its look is its group's; a toggle alone, as Listen
+   beside Transcribe, is a secondary button: the review's fix); a menu's rows (☰); the bar's buttons (1632: no frame, no ground); each with the
+   hover's line and the danger's line it had. :where keeps each at the weight of the rule it stands for, so a room's own rule and .is-on still win
+   as they did. (An SVG with its words beside it as bare text would count as an icon here; the page has none such) */
+.btn:where(.icon-only, .icon-btn, .btn-icon, .icon-act, [data-ui], :has(> svg:only-child, > [data-ui]:only-child), .roll-btn, .coll-filter-btn, .dw-close, .ptq-close, .ptq-b-close, .vdl-x, .mxl-x, .tr-logdock-x, .run-cancel, #pcvZoomFit,
+  [role="tab"], [aria-selected], [role="group"] > [aria-pressed], [role="menu"] *) { border-color: var(--line-a); background: var(--raise); --btn2-hover-line: var(--hover-line, var(--dim)); --btn2-bad-line: var(--bad-line); }
+.btn.ghost:where(.icon-only, .icon-btn, .btn-icon, .icon-act, [data-ui], :has(> svg:only-child, > [data-ui]:only-child), .roll-btn, .coll-filter-btn, .dw-close, .ptq-close, .ptq-b-close, .vdl-x, .mxl-x, .tr-logdock-x, .run-cancel, #pcvZoomFit,
+  [role="tab"], [aria-selected], [role="group"] > [aria-pressed], [role="menu"] *, .topbar .head-actions *) { background: transparent; color: var(--muted); --btn2-hover-line: var(--hover-line, var(--dim)); --btn2-bad-line: var(--bad-line); }
 .btn.small { padding: 5px 10px; font-size: 12px; }
-.btn.danger:hover { color: var(--bad); border-color: var(--bad-line); }
+.btn.danger:hover { color: var(--bad); border-color: var(--btn2-bad-line, var(--bad-line)); }
+.btn.danger:where(:not(.primary, .danger-fill)):hover { background: transparent; }   /* HERESY 3077 (the review): red words on no ground, 4.5:1 and more in every theme */
 .btn.is-on { color: var(--amber); border-color: var(--amber-dim); }
 
 .btn.primary {
@@ -2264,6 +2301,9 @@ body[data-tab="read"] .col-grip.left { display: none; }
 body.card-lean #takeTools { display: none; }   /* HERESY 1488: the card's buttons live in the take's menu («⋯») */
 .take-more { font-size: 18px; line-height: 1; padding: 2px 9px; }
 #derivedTree .dv-group[data-depth] { margin-left: calc(14px + var(--dv-depth) * 22px); }   /* HERESY 1486: under its source */
+#derivedTree .dv-group.dv-inlink { border-left-style: dashed; opacity: .92; }   /* HERESY 3164: a link inside a chain, opened under its last */
+.dv-link-of { font-size: 11px; color: var(--dim); }
+.dv-group-head .dv-inner { margin-left: 6px; }
 .dv-player { display: flex; align-items: center; gap: 6px; min-width: 0; }   /* HERESY 1487: the tree's own players */
 .dv-player audio { display: none; }
 .dv-play { flex: none; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid color-mix(in oklab, currentColor 30%, transparent); background: transparent; color: inherit; display: inline-grid; place-items: center; cursor: pointer; }
@@ -2463,6 +2503,15 @@ body[data-tab="collection"] .library, body[data-tab="collection"] #gripRight { d
 .coll-title-text:hover { color: var(--amber); }
 .coll-meta { font-size: 12px; color: var(--muted); }
 .coll-meta .coll-soon { color: var(--amber); }   /* HERESY 2130: a take the trash's own term takes within two days */
+/* HERESY 3107: a trashed take's marks and note, read only, in the Library's colours; the note one line, cut by its box, whole in its tip */
+.coll-tmarks { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); font-size: 12px; }
+.coll-tmark { display: inline-flex; flex: none; line-height: 1; }
+.coll-tmark .ui-ico { width: 15px; height: 15px; fill: currentColor; fill-opacity: .28; }
+.coll-tmark-like { color: var(--good); } .coll-tmark-dislike { color: var(--bad); } .coll-tmark-fire { color: #e8742a; } .coll-tmark-gem { color: #3fb6c8; } .coll-tmark-star { color: var(--amber); }
+.coll-tmark-react { font-size: 14px; }
+.coll-tnote { display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; }
+.coll-tnote .ui-ico { flex: none; width: 14px; height: 14px; }
+.coll-tnote > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coll-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .coll-grid.list .coll-badges { margin-top: 0; }
 .coll-grid.list .coll-body { display: flex; gap: 12px; align-items: baseline; }
@@ -2958,6 +3007,23 @@ select { padding-top: 6px; padding-bottom: 6px; }
 
 /* HERESY 1062 (Viktor): the staff on white pages, as printed, in every theme and full screen */
 #scoreStaff.paper, .hz-paper { --paper: #ffffff; --paper-ink: #111111; --paper-line: #d0d0d0; background: #fff; box-shadow: inset 0 0 0 1px #e4e4e4; }
+/* HERESY 3032 (review): the staff read full screen in the paper's ink, as the take's card draws it (.paper): its words (the voices' names) took
+   the theme's own ink, white on white in the dark themes */
+.hz-paper { color: var(--paper-ink); }
+.hz-paper path, .hz-paper text { fill: var(--paper-ink); }
+/* HERESY 3032 (review): the browser's own print of the page prints #printPage alone (app.js fillPrintPage fills it just before): a score read
+   as notation, paged as its Print pages it, or words; never the Studio's screen */
+#printPage { display: none; }
+@media print {
+  html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; color: #000 !important; }
+  body { display: block !important; padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  body > :not(#printPage) { display: none !important; }
+  #printPage { display: block !important; font: 12px/1.4 "IBM Plex Sans", sans-serif; color: #000; background: #fff; }
+  #printPage h1 { font: 600 16px/1.3 "IBM Plex Sans", sans-serif; margin: 0 0 10px; color: #000; }
+  #printPage .sys { break-inside: avoid; page-break-inside: avoid; margin: 0 0 4px; }
+  #printPage .sys svg { display: block; width: 100%; height: auto; max-width: none; }
+  #printPage .print-words { margin: 0; font-size: 14px; }
+}
 
 /* HERESY 1063: Train */
 .train-col { grid-column: 1 / -1; }
@@ -4273,17 +4339,17 @@ body[data-frame="compose"] .k-plan #setupLibRow { flex-wrap: wrap; }
    in the Writer, the Artist, the Trainer and the Engine, and in the Creator while a frame is lifted or its lyrics are over
    everything. From 1660 px: below it every room has had one row since 1150 */
 @media (min-width: 1660px) {
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) { --playbar-h: 70px; }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar { flex-direction: row; align-items: center; gap: 14px; padding: 8px 18px; }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar .pb-row { display: contents; }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar .playbar-id { order: 1; flex: 0 1 360px; }
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) { --playbar-h: 70px; }
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar { flex-direction: row; align-items: center; gap: 14px; padding: 8px 18px; }
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar .pb-row { display: contents; }
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar .playbar-id { order: 1; flex: 0 1 360px; }
   /* a long name wraps to two lines here too, never cut (HERESY 1106) */
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar .pb-names strong {
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar .pb-names strong {
     white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25;
   }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar #wave { order: 2; flex: 1 1 160px; width: auto; min-width: 120px; height: 40px; }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar .pb-ctrl { order: 3; flex: none; }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar .pb-side { order: 4; flex: none; }
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar #wave { order: 2; flex: 1 1 160px; width: auto; min-width: 120px; height: 40px; }
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar .pb-ctrl { order: 3; flex: none; }
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar .pb-side { order: 4; flex: none; }
 }
 
 /* HERESY 1167 (Viktor 05.10.2026: «У нас наш лимит в 80 символов не вмещается полностью в карточке. Что если заголовок
@@ -4543,10 +4609,6 @@ select option, select optgroup { background-color: var(--panel); color: var(--in
 .run-cancel:hover { color: var(--bad); border-color: var(--bad-line); }
 /* HERESY 1167 (Viktor: «Чего-то снова WORKSPACE лейбл отображается в баре. Мы же удалили этот маркер»): gone at every width */
 .ws-current .ws-cap { display: none !important; }
-/* «В TEXT PROFILE очень длинный селектор. Undo перескакивает на следующую строку»: the select gives way, its note below */
-#tpRow { flex-wrap: wrap; }
-#tpRow select { flex: 0 1 210px; min-width: 120px; max-width: 210px; }
-#tpRow #tpNote { flex-basis: 100%; }
 /* the 👍 👎 filters beside ★ */
 .lib-toggle.lib-rate-f { display: inline-grid; place-items: center; padding-left: 7px; padding-right: 7px; }
 .lib-toggle.lib-rate-f svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -4650,6 +4712,9 @@ body:not([data-tab="train"]) .tr-logdock { display: none; }
 .hd-item.is-muted:hover { background: transparent; }
 .hd-head { padding: 8px 10px 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .hd-head[hidden] { display: none; }
+/* HERESY 3131 (Viktor 01.12.2026): the backbone's list by sections: a hairline over each section's row but the first, the grown models in a light semi-bold */
+.hd-box.is-models .hd-head:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--line-soft, var(--line)); padding-top: 10px; }
+.hd-box.is-models .hd-item.is-grown .hd-item-label { font-weight: 600; }
 /* HERESY 2956: the petal of a workspace's sections, beside its row in the same overlay */
 .hd-list:not(.is-filtering) :is(.hd-item, .hd-row).is-kid { display: none; }
 .hd-petal { position: fixed; z-index: 3; min-width: 240px; max-width: min(380px, calc(100vw - 16px)); max-height: 70vh; overflow: auto; padding: 4px; display: flex; flex-direction: column; gap: 2px;
@@ -4893,8 +4958,6 @@ body[data-frame="compose"] #view-compose, body[data-frame="take"] #view-take {
 .tc-keys { color: var(--dim); }
 .tc-mirror { position: fixed; left: -10000px; top: 0; visibility: hidden; pointer-events: none; white-space: pre-wrap;
   overflow-wrap: break-word; word-break: normal; }
-/* HERESY 1168: the text profile is for readings: dimmed, its controls off, while the Creator's profile is music */
-#tpRow.is-off { opacity: .5; }
 
 /* HERESY 1169 (Viktor 07.10.2026, the rc3 list «One shape for the icon buttons»: «Б. Все в рамке, как сейчас инструменты в
    шапке… При наведении меняется цвет рамки. 2px закругление. При наведении можно зумить иконку на малость, скажем процентов
@@ -4926,6 +4989,13 @@ body[data-frame="compose"] #view-compose, body[data-frame="take"] #view-take {
 .dv-actions .dv-src { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; }
 .dv-actions .dv-src .label { margin: 0; }
 .dv-actions .dv-src select { width: auto; max-width: 320px; }
+/* HERESY 3085: the stemmer's engines, a row of their own under the node's buttons, each a label above its picker */
+.dv-actions .dv-engines { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 0; }
+.dv-actions .dv-engines[hidden] { display: none; }
+#stEngines .field { flex: 1 1 220px; min-width: 0; margin: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; }   /* a label in two lines keeps the pickers level */
+.dv-engines .dv-eng-say { flex: 1 1 100%; margin: 0; }
+.dv-engines .dv-eng-say[hidden] { display: none; }
+.dv-eng { color: var(--muted); }
 /* HERESY 1169 (Viktor 07.10.2026: «в Музыканте… съехали не кнопки его, а именно <> и X»; «В композиторе по высоте вся полоса
    идеальна»; «иконки кнопок мелкие во втором фрейме»): over the room, the take's ⇆ and ⤡ stand in its head's row as Compose's
    do, level with the take's buttons and ending where the frame's content ends (the top right corner stays theirs in the room,
@@ -5272,6 +5342,7 @@ body[data-frame] :is(#view-compose, #view-take) { scrollbar-gutter: stable; }
   border-bottom: 1px solid var(--line-a); }
 .plan-head > .label { margin: 0; }
 .plan-head .instrumental-check { margin: 0; flex: none; }
+.plan-head .plan-checks { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 16px; }   /* HERESY 3030: All modes beside Instrumental */
 /* «Блок с обеими SEEDs… в блок Sampling and Denoising»: the seeds the drawer's first part */
 .seed-sub { margin-bottom: 16px; }
 /* «Секции кнопок под DOWNLOADS, MAKE AGAIN, REFINER определи в собственные обрамлённые приятные в UIX блоки»: each group framed,
@@ -6244,6 +6315,12 @@ body[data-frame="compose"] #view-compose, body[data-frame="take"] #view-take { -
 :is(.about-project h4, .engine-title, .col-head h2, .take-empty .take-empty-title, .card h3, .lib-head h3, .panel-head h3, .title-edit, .hub-name, .hg-title, .hg-body h3, #playbar .pb-names strong, .boot-words, .post-head .post-take, .lyr-over-head) { --fs: calc(var(--fs-g) + var(--fs-frame) + var(--fsr-heading, 1pt)); }
 .tabs button { --fs: calc(var(--fs-g) + var(--fs-frame) + var(--fsr-rooms, 0pt)); }
 :is(.btn, .lyr-tog, .menu-pop button, .chip, .head-more-row button) { --fs: calc(var(--fs-g) + var(--fs-frame) + var(--fsr-buttons, 2pt)); }
+/* HERESY 3077, Viktor's eye 27.11.2026: «Полужирность снять… я бы отталкивался от кегля текста в action кнопках и уменьшил бы на второстепенных на 2
+   пункта… Второстепенные текстовые кнопки визуально должны выглядеть меньше и легче, чем акционные, но не теряться на общем полотне». A secondary
+   text button: the action buttons' size (the buttons' step of Look → Fonts) less 2 pt, regular weight; the action buttons (.primary, the filled danger,
+   the Writer's) keep their size and weight; the buttons of an icon or a sign, tabs, segments and the menu's rows keep theirs (the list of 3077) */
+.btn:not(.primary, .danger-fill, .writer):not(:where(.icon-only, .icon-btn, .btn-icon, .icon-act, [data-ui], :has(> svg:only-child, > [data-ui]:only-child), .roll-btn, .coll-filter-btn, .dw-close, .ptq-close, .ptq-b-close, .vdl-x, .mxl-x, .tr-logdock-x, .run-cancel, #pcvZoomFit,
+  [role="tab"], [aria-selected], [role="group"] > [aria-pressed], [role="menu"] *, .topbar .head-actions *)) { --fs: calc(var(--fs-g) + var(--fs-frame) + var(--fsr-buttons, 2pt) - 2pt); font-weight: 400; }
 html.fonts-buttons :is(.btn, .lyr-tog, .menu-pop button, .chip, .head-more-row button) { font-family: var(--buttons); }
 .font-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .font-row > select { flex: 1 1 auto; min-width: 0; }
@@ -6512,6 +6589,23 @@ body:has(#view-engine:not(.is-hidden)) :is(.topbar, #playbar) { z-index: 37; }
 /* HERESY 1471: the Refiner's DAW: lanes of a set of stems, the wave's upper half and the whole one under the pointer */
 #dawPanel .mx-body { display: flex; flex-direction: column; gap: 10px; }
 .mx-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+/* HERESY 3116: the split from the DAW: alone where the take has no stems, under the head for a second split */
+.mx-split { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; margin: 8px 0; border: 1px solid var(--line-soft); border-radius: 10px; }
+.mx-split[hidden] { display: none; }
+.mx-split.is-first { margin-top: 0; }
+.mx-split > p { margin: 0; }
+.mx-split > p[hidden] { display: none; }
+.mx-split-row { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.mx-split-row .field { flex: 1 1 200px; min-width: 0; margin: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.mx-split-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mx-head .mx-mixed { align-self: center; }
+.mx-head .mx-mixed[hidden] { display: none; }   /* HERESY 3123: 3116's «two splits» shown only while a lane plays another split (.beta-badge's display hid its hidden) */
+.mx-head .mx-midi.is-disabled { opacity: .5; pointer-events: none; }   /* HERESY 3118 */
+/* HERESY 3123: a project of one's own: the way to it where no set is open, the sound file's button, the project's badge, its lanes not yet laid */
+.mx-proj-or { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 0; }
+.mx-head .mx-audio.is-disabled { opacity: .5; pointer-events: none; }
+.mx-head .mx-proj-badge { align-self: center; }
+.mx-proj-empty { margin: 10px 2px; }
 .mx-head .mx-set select { min-width: 200px; }
 .mx-head .mx-bus select { min-width: 90px; }
 .mx-time { font-size: 13px; color: var(--muted); min-width: 92px; align-self: center; }
@@ -7174,6 +7268,26 @@ body:not(.has-monitor) .dv-mon { display: none; }
 #mxDock .dv-ins { margin-top: 4px; align-items: center; }
 #mxDock .dv-ins .dv-ins-k { font-size: 11px; opacity: .7; margin-right: 4px; }
 #mxDock .dv-ins-say:empty, #mxDock .dv-print-say:empty { display: none; }
+/* HERESY 3122: the Refiner's node chain as an insert: its links, each with its bypass and its settings */
+#mxDock .dv-insc { flex: 1 1 340px; }
+#mxDock .dv-insc .dv-vname input { flex: 1 1 auto; min-width: 0; }
+#mxDock .dv-links { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+#mxDock .dv-link { display: flex; flex-direction: column; gap: 6px; padding: 4px 6px; border: 1px solid var(--line-soft); border-radius: 6px; background: color-mix(in srgb, var(--ink) 3%, transparent); }
+#mxDock .dv-link.is-off { opacity: .55; }
+#mxDock .dv-link-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+#mxDock .dv-link-n { flex: none; min-width: 14px; font-size: 11px; color: var(--dim); text-align: right; }
+#mxDock .dv-link-name { flex: none; font-size: 12px; }
+#mxDock .dv-link-say { flex: 1 1 120px; min-width: 0; margin: 0; }
+#mxDock .dv-link-set { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 14px; padding: 2px 0 2px 20px; }
+#mxDock .dv-prm { display: flex; flex-direction: column; gap: 3px; }
+#mxDock .dv-caps { flex: 1 1 100%; }
+#mxDock .dv-caps .mc-chips { align-items: center; }
+#mxDock .dv-lnum { width: 84px; }
+#mxDock .dv-vstk { width: 84px; }                       /* DAW Ф4 · 06 (2.2.0): a plugin's number knob, and the box a knob is found by */
+#mxDock .dv-vstq { width: 240px; max-width: 100%; }
+#mxDock .dv-insc-say { margin: 0; }
+#mxDock .dv-insc-say:empty { display: none; }
+#mxDock .dv-print-chain { margin-top: 6px; }
 /* HERESY 1562: the batch's line under the chain's row */
 .post-chain .pc-batch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }
 .post-chain .pc-batch .pc-bar { flex: 0 0 160px; }
@@ -7471,7 +7585,7 @@ html.fonts-buttons .topbar .ws-btn { font-family: var(--rooms, var(--sans)); }
 .lora-kind:hover { color: var(--ink); border-color: var(--lk); }
 .lora-kind.is-on { color: var(--ink); border-color: var(--lk); background: color-mix(in srgb, var(--lk) 16%, transparent); }
 .lora-find-n { margin-left: auto; color: var(--dim); font-size: 11.5px; }
-.lora-chips { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); max-height: 800px; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+.lora-chips { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); max-height: 800px; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }   /* HERESY 3128: chips from 220 px, two columns in the song's 30 % at 1920 */
 .lora-pick { position: relative; padding-left: 15px; }
 .lora-pick::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: var(--r-sm) 0 0 var(--r-sm); background: var(--lk, var(--line-soft)); }
 .lora-pick[data-kind="voice"] { padding-left: 19px; }
@@ -8713,6 +8827,9 @@ body.daw-full #dawPanel.has-dock .mx-lanes { --mx-lanes-max: calc(100vh - 150px 
 #dawPanel[data-dock="pin"][data-dock-room].has-dock #mxBody { display: grid; grid-template-columns: minmax(0, 1fr) var(--mx-dock-w); column-gap: 10px; align-items: start; }
 #dawPanel[data-dock="pin"][data-dock-room].has-dock #mxBody > .mx-head, #dawPanel[data-dock="pin"][data-dock-room].has-dock #mxBody > .mx-note { grid-column: 1 / -1; }
 #dawPanel[data-dock="pin"][data-dock-room].has-dock #mxBody > .mx-lanes { grid-column: 1; grid-row: 2; }
+/* HERESY 3123: a new project's box, open, spans the row under the head; the lanes and the console go under it */
+#dawPanel[data-dock="pin"][data-dock-room].has-dock #mxBody > .mx-proj { grid-column: 1 / -1; grid-row: 2; }
+#dawPanel[data-dock="pin"][data-dock-room].has-dock #mxBody > .mx-proj:not([hidden]) ~ .mx-lanes, #dawPanel[data-dock="pin"][data-dock-room].has-dock #mxBody > .mx-proj:not([hidden]) ~ .mx-dock { grid-row: 3; }
 #dawPanel[data-dock="pin"][data-dock-room].has-dock #mxBody > .mx-dock { grid-column: 2; grid-row: 2; border-top: 0; border-left: 1px solid var(--line-soft); padding: 0 0 0 10px;
   max-height: var(--mx-lanes-max, 62vh); overflow: auto; }
 #dawPanel[data-dock="hover"][data-dock-room] #mxBody { position: relative; overflow-x: clip; }   /* the console slid away is no width of the window's or the page's */
@@ -8996,6 +9113,14 @@ html.booting .boot-veil .boot-words { bottom: 202px; }
   animation: wait-swell 1.4s ease-in-out var(--d) infinite alternate; }
 @keyframes wait-swell { from { transform: scaleY(.35); opacity: .55; } to { transform: scaleY(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .wait-wave b { animation: none; } }
+/* HERESY 3105: a window's or a panel's wait (heresy-wait.js panel()): the veil's trace, large, and its words under it, centred both ways in the box the
+   content will fill (it takes the rest of a column of flex, a grid's whole row); the words wrap in the box, never cut */
+.wait-panel { box-sizing: border-box; flex: 1 1 auto; align-self: stretch; grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; width: 100%; height: 100%; min-height: 220px; margin: 0; padding: 28px 20px; text-align: center; list-style: none; }
+.wait-panel .wait-scope { display: block; flex: none; width: min(420px, 86%); height: 34px; }
+.wait-panel .wait-say { color: var(--muted); font: 500 15px/1.45 var(--sans, inherit); letter-spacing: .01em; overflow-wrap: anywhere; }
+.vdl-grid:has(> .wait-panel) { align-content: stretch; }       /* the looks' grid lays its tiles from the top: its wait the whole grid */
+.mxl-wait:has(> .wait-panel) { height: 100%; padding: 0; }      /* the shelf's list item: the list's whole height */
 .hd-guard { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; padding: 10px 12px; border: 1px solid color-mix(in oklab, var(--amber) 45%, var(--line-a)); border-radius: var(--r-md); background: color-mix(in oklab, var(--amber) 8%, transparent); }
 .hd-guard-say { color: var(--ink); font-weight: 500; }
 .hd-guard .hd-acts { margin: 0; }
@@ -9469,11 +9594,11 @@ html.by-pointer .mode input:focus-visible + .mode-body { outline: none; }
   #playbar[data-fit~="5"] #wave { min-width: 60px; }
 }
 @media (min-width: 1660px) {
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar .playbar-id,
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar .playbar-id,
   body[data-tab="video"] #playbar .playbar-id { flex: 0 1 auto; }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar .pb-names,
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar .pb-names,
   body[data-tab="video"] #playbar .pb-names { flex: 0 1 auto; width: 360px; }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar[data-fit~="5"] #wave,
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar[data-fit~="5"] #wave,
   body[data-tab="video"] #playbar[data-fit~="5"] #wave { min-width: 60px; }
 }
 /* below 1150 px the take's group had gone whole (1059): its marks stay, as icons when the room is short */
@@ -9488,9 +9613,9 @@ html.by-pointer .mode input:focus-visible + .mode-body { outline: none; }
   :root.pl-on #playbar .pl-strip { position: absolute; left: 18px; right: 18px; bottom: 8px; }
 }
 @media (min-width: 1660px) {
-  :root.pl-on body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) { --playbar-h: 98px; }
-  :root.pl-on body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar { padding-bottom: 36px; }
-  :root.pl-on body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden))) #playbar .pl-strip {
+  :root.pl-on body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) { --playbar-h: 98px; }
+  :root.pl-on body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar { padding-bottom: 36px; }
+  :root.pl-on body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden))) #playbar .pl-strip {
     position: absolute; left: 18px; right: 18px; bottom: 8px; }
 }
 /* the steps past the marks: what the bar can spare, the least asked for first; the title goes whole rather than a sliver */
@@ -9622,6 +9747,13 @@ html[data-motion="reduced"] .sb-job.is-open .sb-jbar > i { animation: none; }
 .mx-ruler-row .mx-chord-ctl[hidden], .mx-ruler-row .mx-chordlane[hidden] { display: none; }
 .mx-chord-ctl { gap: 8px; font-size: 11px; color: var(--muted); }
 .mx-chord-key { font-weight: 600; color: var(--ink); }
+/* DAW Ф1 · 01 (28.11.2026): the notes and the words under the chords */
+.mx-ruler-row .mx-lanelet-ctl[hidden], .mx-ruler-row .mx-lanelet[hidden] { display: none; }
+.mx-ruler-row.has-lanelets { row-gap: 2px; }
+#dawPanel .mx-ruler-row .mx-wave.mx-ruler.mx-chordlane.mx-noteslane, body.daw-full #dawPanel .mx-ruler-row .mx-wave.mx-ruler.mx-chordlane.mx-noteslane { height: 40px; }
+#dawPanel .mx-ruler-row .mx-wave.mx-ruler.mx-chordlane.mx-wordslane, body.daw-full #dawPanel .mx-ruler-row .mx-wave.mx-ruler.mx-chordlane.mx-wordslane { height: 22px; }
+.mx-lanelet-ctl { gap: 8px; font-size: 11px; color: var(--muted); }
+.mx-lanelet-say { font-weight: 600; color: var(--ink); }
 .mx-ms.mx-ref.is-other { box-shadow: inset 0 -2px 0 var(--amber); }
 .mx-lane.is-audition { outline: 2px solid var(--amber); outline-offset: -2px; }
 .mx-fadebox.mx-shapebox, .mx-fadebox { z-index: 80; }   /* over a floating console (70), under the menus (90) */
@@ -9757,6 +9889,7 @@ html[data-motion="reduced"] .sb-job.is-open .sb-jbar > i { animation: none; }
 .wr-guide li { margin: 3px 0; }
 .wr-guide-last { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .wr-guide-last .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.wr-guide-last:has(> .btn:empty) { display: none; }   /* HERESY 3077 (the review): a last document with no title draws no empty framed box */
 /* HERESY 2480: the document's world beside its title; a song's lyrics near and past the Musician's 10 000 */
 .wr-realm { display: inline-flex; border: 1px solid var(--line-a); border-radius: var(--r-sm); overflow: hidden; }
 .wr-realm-btn { padding: 3px 10px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; line-height: 20px; cursor: pointer; }
@@ -9966,9 +10099,9 @@ select.hc-src[data-hc-pick="1"] + .hc-box { display: block; min-width: 0; }
 .sysbar[data-tight="4"] .sb-item[data-sb^="disk:"] .sb-dico { display: inline-flex; }
 /* HERESY 2524 (№8): one row of the player: the title takes its own width first (two lines only when the row is short), the small wave the rest */
 @media (min-width: 1660px) {
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden)), :has(#playbar.is-empty)) #playbar .playbar-id { flex: 0 1 auto; width: auto; max-width: 46%; }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden)), :has(#playbar.is-empty)) #playbar #wave { flex: 1 1 0; }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#seBack), :has(#view-engine:not(.is-hidden)), :has(#playbar.is-empty)) #playbar .pb-names { width: auto; max-width: 700px; }
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden)), :has(#playbar.is-empty)) #playbar .playbar-id { flex: 0 1 auto; width: auto; max-width: 46%; }
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden)), :has(#playbar.is-empty)) #playbar #wave { flex: 1 1 0; }
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden)), :has(#playbar.is-empty)) #playbar .pb-names { width: auto; max-width: 700px; }
 }
 
 /* HERESY 2542–2547 (the UIX fix pass of 13.11.2026, the Musician's lane; Viktor 12.11.2026: «Максимум компактности, минимум текстового кнопочного клаттера») */
@@ -9978,8 +10111,8 @@ select.hc-src[data-hc-pick="1"] + .hc-box { display: block; min-width: 0; }
 /* №25 · №27: the Writer's card a row of icons at the bar's height; the rows of saved styles, text profiles and profiles at the field's height
    (HERESY 2530's scale): the picker and every button beside it, Apply, Save, Delete, Undo, the octaves */
 .lib-row > .mu-ico { width: var(--ctl-h, 36px); height: var(--ctl-h, 36px); }
-#styleLibRow > .btn, #tpRow > .btn, #setupLibRow > .btn { box-sizing: border-box; height: var(--ctl-h, 36px); }
-#styleLibRow > .style-ico, #tpRow > .btn-icon, #setupLibRow > .btn-icon { width: var(--ctl-h, 36px); min-width: 0; padding: 0; justify-content: center; }
+#styleLibRow > .btn, #setupLibRow > .btn { box-sizing: border-box; height: var(--ctl-h, 36px); }
+#styleLibRow > .style-ico, #setupLibRow > .btn-icon { width: var(--ctl-h, 36px); min-width: 0; padding: 0; justify-content: center; }
 /* №26: the pick buttons as the Studio's picker: a field's height (more with a lifted frame's larger text), the caret drawn */
 .pick-btn { box-sizing: border-box; min-height: var(--ctl-h, 36px); padding-top: 0; padding-bottom: 0; gap: 8px; }
 .pick-btn .pick-caret { display: inline-flex; }
@@ -10285,6 +10418,12 @@ input[type="radio"]:not(.pcv-face input, .icon-check > input, .ar-shape input):c
 .sty-neg-say a { color: inherit; text-decoration: underline; }
 .neg-box .hd-html { white-space: normal; }
 .neg-box .hd-html p { margin: 0 0 8px; }
+/* HERESY 3143: the 4.6B's word to an updated Studio: its paragraphs, and the model's page as a link of the accent */
+.hd-box.ftw-notice { width: min(680px, 100%); }   /* HERESY 3143: room for «Keep <its model>» and «Switch to the 4.6B» on one row */
+.ftw-notice .hd-html { white-space: normal; }
+.ftw-notice .hd-html p { margin: 0 0 8px; }
+.ftw-notice .ftw-page a { color: var(--amber); text-decoration: none; }
+.ftw-notice .ftw-page a:hover { text-decoration: underline; }
 .neg-box .neg-style { white-space: pre-wrap; overflow-wrap: break-word; max-height: 10em; overflow: auto; padding: 8px 10px; margin: 0 0 10px; border-radius: 6px; background: var(--field); color: var(--ink); }
 .neg-box mark.neg-word { white-space: nowrap; background: color-mix(in srgb, var(--amber) 30%, transparent); color: var(--ink); border-radius: 3px; padding: 0 2px; text-decoration: underline wavy var(--amber); text-underline-offset: 3px; }
 .neg-box .neg-guide { color: var(--amber); text-decoration: underline; }
@@ -10315,7 +10454,9 @@ input[type="radio"]:not(.pcv-face input, .icon-check > input, .ar-shape input):c
 
 /* HERESY 2810: the Section editor (heresy-seceditor.js; Viktor 18.11.2026: «Редактор по секциям делай на 2.1.0 как описал»): a popup overlay over the
    whole room, kept to the page's centred block (--page-x, 2271) between the bar and the player, which stay over it (their menus open over it, as over
-   the Engine view) and fold the player to one row (the :has(#seBack) beside each :has(#lyrOver) above, 1258). The strip runs in time left to right in
+   the Engine view); HERESY 3104 (Viktor 28.11.2026: «Оставь полный двустрочный, плиз»): the player stays whole, its wave over its controls, as in the
+   Musician without the editor (it was folded to one row, 1258's :has(#seBack) beside each :has(#lyrOver)); the box ends at its top whatever its height
+   (--playbar-h). The strip runs in time left to right in
    every language (heresy-rtl.js keeps .se-strip and .se-ruler so: every rule of its parts is written under .se-strip); fields and buttons at
    --ctl-h (2793); the grid by the box's own width: three columns from 1600 px, two from 1100, one below; a phone's box touches the room's edges */
 .se-back { position: fixed; left: var(--page-x); right: var(--page-x); top: var(--bar-h); bottom: var(--playbar-h); z-index: 30;
@@ -10440,6 +10581,11 @@ body:has(#seBack) :is(.topbar, #playbar) { z-index: 31; }
 .se-lyrics .se-l.is-tag { color: var(--amber); font-weight: 600; }
 .se-lyrics .se-l.is-add { background: color-mix(in srgb, var(--good) 14%, var(--field)); color: var(--good); }
 .se-lyrics .se-l.is-del { background: color-mix(in srgb, var(--bad) 12%, var(--field)); color: var(--bad); text-decoration: line-through; }
+/* HERESY 3103: the picked section's block in the lyrics, its tag line and its lines, lit in the accent with a bar at its start (its added and gone lines
+   keep their own colours) */
+.se-lyrics .se-l.is-lit { background: color-mix(in srgb, var(--amber) 14%, var(--field)); box-shadow: inset 3px 0 0 var(--amber); margin-inline: -10px; padding-inline: 10px; }
+.se-lyrics .se-l.is-lit.is-add { background: color-mix(in srgb, var(--good) 18%, color-mix(in srgb, var(--amber) 10%, var(--field))); }
+.se-lyrics .se-l.is-lit.is-del { background: color-mix(in srgb, var(--bad) 16%, color-mix(in srgb, var(--amber) 10%, var(--field))); }
 .se-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .se-qi { display: grid; grid-template-columns: 22px 18px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 4px 4px 4px 8px; border: 1px solid var(--line-a);
   border-radius: var(--r-md); background: var(--field); cursor: pointer; font-size: 12.5px; }
@@ -10563,10 +10709,10 @@ html body :is(.pl-play, .coll-play, .ln-play, .cmp-play):hover, html body .art-c
 .hm-kbd, .hist-kbd { flex: none; font: 500 10.5px/1 var(--mono); color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
 .hist-defs-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .hist-defs-row .btn { gap: 6px; }
-/* the window: the whole height, 800 px wide, over everything but the dialogs, the reaction palette and the toasts */
-.hist-back { position: fixed; inset: 0; z-index: 115; display: flex; justify-content: center; background: color-mix(in srgb, var(--ground) 55%, transparent); backdrop-filter: blur(3px); }
+/* the window: 95 % of the height with air above and below (HERESY 3070, Viktor 26.11.2026: «оверлей истории/скачиваний по высоте уменьши до 95%, чтобы был воздух сверху и снизу»), 800 px wide, over everything but the dialogs, the reaction palette and the toasts */
+.hist-back { position: fixed; inset: 0; z-index: 115; display: flex; justify-content: center; align-items: center; background: color-mix(in srgb, var(--ground) 55%, transparent); backdrop-filter: blur(3px); }
 .hist-back[hidden] { display: none; }
-.hist-box { width: min(800px, calc(100vw - 32px)); height: 100%; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-inline: 1px solid var(--line-strong-a); box-shadow: 0 20px 60px var(--shadow-lg); }
+.hist-box { width: min(800px, calc(100vw - 32px)); height: 95%; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border: 1px solid var(--line-strong-a); border-radius: var(--r-md, 12px); overflow: hidden; box-shadow: 0 20px 60px var(--shadow-lg); }
 .hist-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 10px 20px; }
 .hist-tabs { display: flex; gap: 4px; flex: 1; min-width: 0; }
 .hist-tab { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: 600 18px/1.3 var(--heading, inherit); cursor: pointer; }
@@ -10598,6 +10744,22 @@ html body :is(.pl-play, .coll-play, .ln-play, .cmp-play):hover, html body .art-c
 .hist-fmt { margin-right: 6px; padding: 2px 6px; border: 1px solid var(--line-strong-a); border-radius: 4px; font-size: 11px; color: var(--muted); }
 .hist-more { display: block; margin: 12px auto 0; }
 .hist-empty { padding: 40px 20px; text-align: center; color: var(--dim); }
+/* HERESY 3084: a download the page reads itself: the bar as the Engine's fetch draws its own (1302), the words, ✕ while it runs */
+.hist-live { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.hist-bar { flex: 0 1 220px; min-width: 60px; height: 4px; border-radius: var(--r-pill); background: var(--line-soft, var(--line)); overflow: hidden; }
+.hist-bar > i { display: block; height: 100%; width: 0; border-radius: var(--r-pill); background: var(--amber); transition: width .25s linear; }
+.hist-live[data-live="wait"] .hist-bar > i, .hist-live[data-live="run"] .hist-bar > i:not([style*="width"]) { width: 28%; animation: wt-slide 1.6s ease-in-out infinite; }
+.hist-live:not([data-live="wait"]):not([data-live="run"]) .hist-bar { display: none; }
+.hist-live-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hist-live[data-live="done"] .hist-live-t { color: var(--good); }
+.hist-live[data-live="fail"] .hist-live-t { color: var(--bad); white-space: normal; }
+/* HERESY 3135: a save window closed, a file handed to the browser (its end not the page's to say), a saved file no longer where it was saved */
+.hist-live[data-live="cancel"] .hist-live-t { color: var(--dim); }
+.hist-stop[hidden] { display: none; }   /* ✕ only while a file comes: .hist-act's own display drew it on a row done (Saved, Stopped) */
+.hist-sub.hist-gone { color: var(--muted); font-style: italic; white-space: normal; }
+.hist-stop { flex: none; padding: 2px; }
+.hist-stop svg { width: 14px; height: 14px; }
+@media (prefers-reduced-motion: reduce) { .hist-live .hist-bar > i { animation: none; } }
 .hist-foot { margin: 0; padding: 8px 20px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); }
 
 /* HERESY 2913: the take's MIDI window: three ways, the model and the grid, its run */
@@ -10612,6 +10774,7 @@ html body :is(.pl-play, .coll-play, .ln-play, .cmp-play):hover, html body .art-c
 .mxe-sub { grid-column: 2; font-size: 13px; color: var(--muted); }
 .mxe-opts { display: flex; flex-wrap: wrap; gap: 12px; }
 .mxe-note { margin: 0; font-size: 12px; color: var(--dim); }
+.mxe-note.is-bad { color: var(--bad); }   /* HERESY 3019: the last refusal stays in the window */
 .mxe-stage { font-size: 12px; color: var(--muted); }
 .mxe-bar { height: 4px; margin-top: 4px; overflow: hidden; border-radius: 2px; background: var(--line); }
 .mxe-bar i { display: block; width: 0; height: 100%; background: var(--amber); transition: width .3s ease; }
@@ -10634,6 +10797,8 @@ html body :is(.pl-play, .coll-play, .ln-play, .cmp-play):hover, html body .art-c
 .follow-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 6px 0 2px; }
 .follow-say { font-size: 12px; color: var(--dim); }
 .follow-say.is-risk { color: var(--amber); }
+.plan-end-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 4px 0 2px; }   /* HERESY 3041: the floor at the plan's end, under Follow my sections */
+.plan-end-row .info { margin-left: 2px; }
 .follow-row .chip[aria-pressed="true"] { border-color: var(--amber); color: var(--ink); background: color-mix(in srgb, var(--amber) 16%, var(--panel)); }   /* as the Chords chips pressed */
 
 /* HERESY 2919 (Viktor 20.11.2026: «слева единой ровной колонкой выстроить все эмоджи и наш "пустой" с блинами. А в подпространствах на своём сдвиге вправо
@@ -10686,12 +10851,464 @@ html body :is(.pl-play, .coll-play, .ln-play, .cmp-play):hover, html body .art-c
 .wse-none-say { font-size: 12px; color: var(--muted); }
 .wse-foot { margin-top: 9px; font-size: 11px; line-height: 1.35; color: var(--dim); }
 
-/* HERESY 3010 (Viktor 25.11.2026: «Прикрути дублем живую волну… шириной в пикселов 800»): the player's live spectrum again in the compare window's head,
-   in the room between the title and ×2 / +dB: up to 800 px, centred in what the title leaves, less in a narrower window, out of sight under 160 px */
-.cmp-head > .cmp-head-t { flex: 0 1 auto; }
-.cmp-live { flex: 1 1 0; min-width: 0; max-width: 800px; height: 44px; margin: 0 auto; align-self: center; pointer-events: none;
+/* HERESY 3010 (Viktor 25.11.2026: «Прикрути дублем живую волну… шириной в пикселов 800»), 3082 (27.11.2026: «Сделай фиксированную тут и там на 600
+   пикселов»; «в той высокой жирной шапке сравнителя прямо в z-index бекграунда живую волну спектра проигрываемого трека в сравнителе. Тот же спектр
+   дублируем из самого плеера»): the player's live spectrum the background of the compare window's head, 600 px wide, centred, from the head's foot to
+   5 px under its top, behind the title and the buttons (z-index −1 in the head's own stacking context), taking no click; the same frame as the
+   player's (heresy-livespec.js mirror: the take's spectrogram at the playhead, never a tap of the sound, 2849); a head narrower than 600 px narrows it */
+.cmp-head { position: relative; isolation: isolate; }
+.cmp-live { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 600px; max-width: 100%; height: calc(100% - 5px); z-index: -1;
+  pointer-events: none;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 .cmp-live[hidden] { display: none; }
 /* HERESY 3012: the Amp (NAM) step's «Add capture…» under its list */
 .nam-add-row { margin: 4px 0 0; }
+/* HERESY 3113: the Trainer's «Trends»: its button under the run's curves; its overlay in the Studio's dialog frame, the words 2 pt over the page's */
+.tr-trow { display: flex; align-items: center; gap: 10px; }
+.tr-trow .tr-trends { display: inline-flex; align-items: center; gap: 6px; }
+.tr-trow .tr-trends .ui-ico { width: 15px; height: 15px; }
+.hd-box.hd-trends { width: min(1120px, 100%); max-height: calc(100vh - 32px); font-size: calc(1em + 2pt); line-height: 1.5; }
+.hd-box.hd-trends > .hd-title { font-size: calc(16px + 2pt); }
+.hd-trends .tt-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
+.hd-trends .tt-read { margin: 0; color: var(--dim); font-size: .85em; }
+.hd-trends .tt-sec { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-soft, var(--line)); }
+.hd-trends .tt-h { margin: 0; font-size: .78em; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.hd-trends .tt-sec p { margin: 0; color: var(--muted); }
+.hd-trends .tt-m { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px; border: 1px solid var(--line-soft, var(--line)); border-radius: var(--r-md); background: var(--ground); }
+.hd-trends .tt-mh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.hd-trends .tt-mh b, .hd-trends .tt-g b { color: var(--ink); font-weight: 600; }
+.hd-trends .tt-sec p.tt-line { color: var(--ink); font-variant-numeric: tabular-nums; }
+.hd-trends .tt-sec p.tt-warn { color: var(--bad); }
+.hd-trends .tt-v { display: inline-block; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--r-pill, 999px); font-size: .82em; white-space: nowrap; }
+.hd-trends .tt-v.is-good { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+.hd-trends .tt-v.is-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.hd-trends .tt-v.is-flat { color: var(--amber); border-color: var(--amber-dim); }
+.hd-trends .tt-v.is-dim { color: var(--dim); }
+.hd-trends .tt-groups { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.hd-trends .tt-sec p.tt-sub { color: var(--dim); font-size: .85em; }
+.hd-trends .tt-g { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hd-trends .tt-g b { min-width: 3.2em; }
+.hd-trends .tt-gs { color: var(--dim); font-size: .9em; }
+.hd-trends .tt-list { display: flex; flex-direction: column; gap: 3px; margin: 0; padding-left: 1.1em; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* HERESY 3124 (Viktor 29.11.2026 on the Compose room's mockup: «Ахуй дизайнерский. Просто супер. Жги.»; «Да, всё так как ты описал»): the Musician's
+   Sampling with the preset at its head, the numbers by stage (Score, Music, Sound), each on a road of its own with its light, the wide ranges and the other
+   knobs behind Expert; drawn as the mockup draws them, in the Studio's own tokens */
+.smp-body { display: flex; flex-direction: column; gap: 14px; }
+.smp-preset { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; }
+.smp-preset > .label { margin: 0; }
+.smp-pick { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--ctl-h, 36px); padding: 0 10px 0 12px; border: 1px solid var(--line);
+  border-radius: var(--r-md); background: var(--field); color: var(--ink); font: 600 14px/1.2 var(--sans); text-align: left; cursor: pointer; }
+.smp-pick:hover { border-color: var(--line-strong); }
+.smp-pick:focus-visible, .smp-pick[aria-expanded="true"] { outline: none; border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber-dim); }
+.smp-pick-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 0 auto; max-width: 62%; }
+.smp-pick-mod { flex: none; font-weight: 500; color: var(--amber); white-space: nowrap; }
+.smp-pick-nums { flex: 1 1 0; text-align: right; margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 11px var(--mono); color: var(--dim); }
+.smp-pick-nums .smp-nl { font-family: var(--sans); }
+.smp-pick-nums em, .smp-pnums em { font-style: normal; color: #7a5a06; background: #fbf3da; border-radius: 3px; padding: 0 3px; }
+.smp-pick-caret { flex: none; display: inline-flex; color: var(--muted); }
+.smp-pick-caret svg { width: 14px; height: 14px; }
+.smp-back { color: var(--amber); }
+/* the list of presets, over the page as the Studio's lists are (hc-pop) */
+.smp-plist { padding: 6px; gap: 2px; overflow-y: auto; border-radius: var(--r-lg); box-shadow: 0 22px 50px -18px var(--shadow-lg); }
+.smp-pgrp { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px 4px; font: 600 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.smp-pgrp.is-mine { border-top: 1px solid var(--line-soft); margin-top: 4px; }
+.smp-pkey { margin-left: auto; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--dim); text-align: right; }
+.smp-pi { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 2px 10px; align-items: start; width: 100%; padding: 7px 10px; border: 0;
+  border-radius: var(--r-md); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.smp-pi:hover, .smp-pi:focus-visible { outline: none; background: color-mix(in srgb, var(--amber) 8%, transparent); }
+.smp-pi.is-on { background: var(--hover); }
+.smp-rd { width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; border: 1.5px solid var(--dim); }
+.smp-pi.is-on .smp-rd { border-color: var(--amber); background: radial-gradient(circle, var(--amber) 0 3px, transparent 3.5px); }
+.smp-pi b { font-weight: 600; font-size: 13.5px; }
+.smp-pnote { grid-column: 2; font-size: 12px; color: var(--dim); }
+.smp-pnums { grid-column: 2 / -1; font: 11px var(--mono); color: var(--muted); }
+.smp-pnums .smp-nl { font-family: var(--sans); }
+.smp-pill { grid-column: 3; grid-row: 1; display: inline-flex; align-items: center; padding: 0 7px; border: 1px solid var(--line); border-radius: var(--r-pill);
+  font: 500 10.5px/18px var(--sans); white-space: nowrap; color: var(--dim); }
+.smp-pill.is-ok, .smp-pill.is-mine { border-color: var(--good-line); color: var(--good); background: color-mix(in srgb, var(--good) 7%, transparent); }
+.smp-pill.is-ear { border-style: dashed; }
+.smp-pill.is-blind { border-style: dashed; border-color: var(--amber-dim); color: var(--amber); }
+.smp-pill.is-beyond { border-color: #d9b54a; color: #7a5a06; background: #fbf3da; }
+.smp-pill.is-over { border-color: var(--bad-line); color: var(--bad-ink); background: color-mix(in srgb, var(--bad) 6%, transparent); }
+.smp-pfoot { padding: 8px 10px 4px; border-top: 1px solid var(--line-soft); margin-top: 4px; font-size: 11.5px; color: var(--dim); }
+.smp-pfoot em { font-style: normal; color: #7a5a06; background: #fbf3da; border-radius: 3px; padding: 0 3px; }
+/* a stage: Score, Music, Sound */
+.smp-stage { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 12px 14px; border: 1px solid var(--line-soft); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--panel) 55%, var(--ground)); }
+.smp-stage.out-sub { margin-top: 0; border-top: 1px solid var(--line-soft); }
+.smp-stage > h4 { margin: 0; font: 600 11px/1.4 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 7px; }
+.smp-sub { font-weight: 500; letter-spacing: .04em; text-transform: none; font-size: 11.5px; color: var(--dim); }
+.smp-stage .smp-seed { width: auto; }
+.smp-link { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 12px; color: var(--dim); }
+.smp-link-name { min-width: 110px; font-size: 12.5px; color: var(--ink); }
+.smp-link-say { display: inline-flex; align-items: center; gap: 6px; }
+.smp-link-say svg { width: 13px; height: 13px; }
+/* the rows: name | road | number | light, one grid a stage; the Music's guidances in it, in the model's order */
+.smp-stage .knobs[data-group="abc"], .smp-grid { display: grid; grid-template-columns: minmax(110px, max-content) minmax(70px, 1fr) 84px 12px; gap: 8px 10px; align-items: center; }
+#smpBody .smp-grid > .knobs, #smpBody .smp-grid > .field-row.cfg-rows { display: contents; }
+.smp-stage .knob, #smpBody .smp-grid .cfg-slide { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; gap: 0 10px; margin: 0; }
+.smp-stage .knob > span:first-child, #smpBody .smp-grid .cfg-slide > .label { grid-column: 1; min-width: 0; }
+.smp-stage .knob > .knob-road, #smpBody .smp-grid .cfg-slide > input.cfg-range { grid-column: 2; width: 100%; min-width: 0; order: 0; }
+.smp-stage .knob > input[type="number"], .smp-stage .knob > .knob-secs, #smpBody .smp-grid .cfg-slide > input[type="number"] { grid-column: 3; width: 100%; order: 0; }
+.smp-stage .knob > .knob-light, #smpBody .smp-grid .cfg-slide > .cfg-light { grid-column: 4; order: 0; margin: 0; }
+#smpBody .smp-grid .cfg-slide > .label { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--dim); }
+#smpBody .smp-grid .k-temperature { order: 1; } #smpBody .smp-grid .k-top_p { order: 2; } #smpBody .smp-grid .cfg-slide[for="cfg"] { order: 3; }
+#smpBody .smp-grid .cfg-slide[for="cfgLyrics"] { order: 4; } .smp-grid .k-max_tokens { order: 5; } .smp-grid .smp-x { order: 6; }
+.smp-stage .smp-vae { gap: 6px; }
+.smp-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; justify-self: start; align-self: flex-start; background: var(--sunk); border: 1px solid var(--line-a); border-radius: var(--r-md); }
+.smp-seg > button { padding: 4px 11px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--dim); font: 500 13px/1.35 var(--buttons, var(--sans)); white-space: nowrap; cursor: pointer; }
+.smp-seg > button:hover { color: var(--ink); }
+.smp-seg > button[aria-checked="true"] { background: var(--field); color: var(--amber); box-shadow: 0 0 0 1px var(--amber-dim), 0 1px 2px var(--shadow-md); }
+/* the roads: amber from a0, green g0 to g1, amber to a1, red past it (none on a narrow road); the guidances' too (1400's zones) */
+.cfg-range.smp-road::-webkit-slider-runnable-track { height: 6px; border-radius: var(--r-pill); background: linear-gradient(to right, #c8372d 0, #c8372d var(--a0), #e0b030 var(--a0),
+  #e0b030 var(--g0), #3f9a4a var(--g0), #3f9a4a var(--g1), #e0b030 var(--g1), #e0b030 var(--a1), #c8372d var(--a1), #c8372d 100%); }
+.cfg-range.smp-road::-moz-range-track { height: 6px; border-radius: var(--r-pill); background: linear-gradient(to right, #c8372d 0, #c8372d var(--a0), #e0b030 var(--a0),
+  #e0b030 var(--g0), #3f9a4a var(--g0), #3f9a4a var(--g1), #e0b030 var(--g1), #e0b030 var(--a1), #c8372d var(--a1), #c8372d 100%); }
+/* the amber light is the road's own amber in every theme (Viktor 29.11.2026, the mockup's question: the day theme's accent is brick, next to its red) */
+.cfg-light.is-amber { background: #e0b030; box-shadow: 0 0 0 1px #b8901f; }
+/* Expert: what is Expert's stays hidden until it is on */
+.smp-body:not(.is-expert) .smp-x { display: none !important; }
+#defaultsCard:not(.is-expert) .def-x { display: none !important; }   /* the 2.1.0 cut: «DAW: next features (2.1.1)» only beside Expert sampling */
+.smp-expert { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 9px 12px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); background: var(--field); }
+.smp-expert > b { font-size: 13.5px; }
+.smp-expert > .row-hint { margin: 0; flex: 1 1 220px; min-width: 0; }
+.smp-switch { position: relative; flex: none; width: 34px; height: 19px; padding: 0; border: 0; border-radius: 10px; background: var(--line-strong); cursor: pointer; }
+.smp-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px var(--shadow-md); transition: left .12s; }
+.smp-switch[aria-checked="true"] { background: var(--amber); }
+.smp-switch[aria-checked="true"]::after { left: 17px; }
+.smp-switch:focus-visible { outline: 2px solid color-mix(in srgb, var(--amber) 45%, transparent); outline-offset: 2px; }
+.knob-secs.is-changed { border-color: var(--amber); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 45%, transparent); background-color: color-mix(in srgb, var(--amber) 8%, transparent); }
+/* the run bar: Probes 1–2 × Variations 1–4 as segments, a click each (no sliders) */
+.rb-count { display: inline-flex; align-items: center; gap: 8px; }
+.rb-name { display: inline-flex; flex-direction: column; line-height: 1.2; }
+.rb-lbl { font-size: 13px; color: var(--ink); white-space: nowrap; }
+.rb-sub { font: 500 9.5px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+.rb-seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--sunk); border: 1px solid var(--line-a); border-radius: var(--r-md); }
+.rb-seg > button { min-width: 28px; padding: 3px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--dim); font: 600 13px/1.35 var(--mono); cursor: pointer; }
+.rb-seg > button:hover { color: var(--ink); }
+.rb-seg > button[aria-pressed="true"] { background: var(--field); color: var(--amber); box-shadow: 0 0 0 1px var(--amber-dim), 0 1px 2px var(--shadow-md); }
+.rb-times { font: 600 15px var(--mono); color: var(--dim); }
+.count-slider.rb-count.is-off .rb-seg { opacity: .45; }
+/* the take's card: the preset found by its numbers and the numbers, where the Shape band was */
+.meta-rows.preset-trio { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); justify-content: stretch; gap: 6px 16px; }
+.meta-rows.preset-trio > div { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.meta-rows.preset-trio dd, .meta-rows.preset-trio dd.num { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }   /* the numbers whole: a narrow column wraps them */
+.meta-rows.preset-trio dd.is-near { color: var(--muted); }
+.meta-rows.preset-trio .pp-near { color: var(--amber); font-weight: 700; }
+.meta-rows.preset-trio .pp-mod { color: var(--amber); white-space: nowrap; }   /* HERESY 3169: the preset it was sung with, a number changed from it */
+.meta-rows.preset-trio em { font-style: normal; color: var(--amber); font-weight: 700; border-bottom: 1px dashed var(--amber); }
+.smp-stage .knob > .knob-road { padding: 0; height: 18px; border: 0; background: transparent; text-align: left; }
+/* the window when the card ran out of memory (showOom) */
+.hd-box.oom-box { width: min(620px, 100%); border-top: 3px solid var(--bad); }
+.oom-box .hd-title { display: flex; align-items: center; gap: 9px; }
+.oom-box .hd-title svg { flex: none; width: 18px; height: 18px; color: var(--bad); }
+.oom-box .hd-fact { margin: 4px 0 10px; padding: 8px 10px; border-radius: var(--r-md); background: var(--sunk); font-size: 12px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.oom-box .hd-acts { flex-wrap: wrap; }
+.rb-sub.is-held { color: var(--amber); cursor: pointer; text-decoration: underline dotted; }
+/* HERESY 3125 (Viktor 30.11.2026: «при изменении количества сдвигаются элементы по горизонтали. Нужно зафиксировать»): the counts' numbers tabular, the total and
+   the Probes' sub-label as wide as their widest words (reserveBar sets it), the total's words from its left edge */
+.submit-bar .cs-total, .submit-bar .rb-sub, .rb-seg > button { font-variant-numeric: tabular-nums; }
+.submit-bar .cs-total { text-align: start; }
+#smpBody #cfgLyrics { min-width: 0; }                       /* in the stage's column of fields, as wide as the others (its placeholder «= 2.4» fits) */
+
+/* HERESY 3127 (Viktor 29.11.2026 on the Compose room's mockup, phase 2): the third column a canvas of two levels of tabs. The form keeps the song (its name,
+   style, adapters) and the lyrics, wider (about 820 and 1082 px at 2560); the canvas about 600 px at 2560 and 500 at 1920; Takes its fourth tab from 2400 px */
+@media (min-width: 1400px) {
+  /* HERESY 3128 (Viktor 30.11.2026 ~14:10: «Выставь по всем трём колонкам ширины 30/40/30, и для 2K дополнительно четвёртую колонку»): the song 30 %, its lyrics
+     40 %, the canvas 30 % of the room, fixed (the line that dragged the frames gone: it moved nothing here); from 2400 px Takes a fourth column (below) */
+  body[data-tab="create"] .workspace { grid-template-columns: minmax(0, 70fr) minmax(0, 30fr); }
+  body[data-tab="create"] #canvas { grid-column: 2; grid-row: 1; }
+  body[data-tab="create"] .compose { grid-template-columns: minmax(0, 3fr) minmax(0, 4fr); }
+  body[data-tab="create"] .workspace.lib-folded { grid-template-columns: minmax(0, 70fr) minmax(0, 30fr) 40px !important; }
+  body[data-tab="create"] .workspace.lib-folded #canvas { grid-row: 1; }
+  body[data-tab="create"] .k-vsplit { display: none; }
+}
+/* from 2400 px (a 2K screen) four columns: the song 22.5 %, its lyrics 35 % (still the widest), the canvas 25 %, Takes 17.5 %, each the room's height; folded, Takes
+   are the strip at the right edge they always were */
+@media (min-width: 2400px) {
+  body[data-tab="create"] .workspace { grid-template-columns: minmax(0, 57.5fr) minmax(0, 25fr) minmax(0, 17.5fr); grid-template-rows: minmax(0, 1fr); }
+  body[data-tab="create"] .compose { grid-template-columns: minmax(0, 22.5fr) minmax(0, 35fr); }
+  body[data-tab="create"] #view-compose, body[data-tab="create"] #canvas { grid-row: 1; }
+  body[data-tab="create"] .library { grid-column: 3; grid-row: 1; }
+  body[data-tab="create"] .k-split { display: none; }
+  body[data-tab="create"] .workspace.lib-folded { grid-template-columns: minmax(0, 57.5fr) minmax(0, 25fr) 40px !important; }
+}
+#canvas { padding: 0; gap: 0; overflow: hidden; min-width: 0; min-height: 0; background: var(--take-bg); }
+.cv-tabs { display: flex; align-items: flex-end; gap: 2px; flex: none; padding: 8px 14px 0; border-bottom: 1px solid var(--line-a); min-width: 0; }
+.cv-tab { display: inline-flex; align-items: center; gap: 7px; min-width: 0; margin-bottom: -1px; padding: 9px 11px 10px; border: 0; border-bottom: 2px solid transparent;
+  background: transparent; color: var(--dim); font: 500 14px/1.2 var(--sans); cursor: pointer; white-space: nowrap; }
+.cv-tab:hover { color: var(--ink); }
+.cv-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--amber); }
+.cv-tab .cv-ico { display: inline-grid; flex: none; }
+.cv-tab .cv-ico .ui-ico, .cv-tab .cv-ico svg { width: 15px; height: 15px; }
+.cv-tab .cv-say { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: var(--dim); }
+.cv-tab[data-cv="pass"] { flex: 0 1 auto; }
+/* HERESY 3227 (the 2.1.0 Windows soak, round 9: in Russian at 1200 px the Generation icon ran into «Настройка» and its clock onto the Passport icon): every tab
+   shrank below its words, which ran over the next one. Setup and Generation keep their width and the take's title in Passport gives way, cut to …; when even
+   Passport's own word has no room, the tabs draw closer (cv-tight, app.js cvFitTabs, measured without it: a row that fits stays as it was), and in a column
+   narrower still (the four columns from 1400 px) that word gives way last, the title gone (cv-tighter) */
+.cv-tab[data-cv="setup"], .cv-tab[data-cv="run"] { flex: none; }
+.cv-tabs.cv-tight .cv-tab { padding-inline: 6px; }
+.cv-tabs.cv-tighter .cv-tab[data-cv="pass"] .cv-say { display: none; }
+.cv-tabs.cv-tighter .cv-tab[data-cv="pass"] .cv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cv-tab .cv-live { font-size: 11px; color: var(--amber); font-variant-numeric: tabular-nums; }
+#canvas.cv-live .cv-tab[data-cv="run"] .cv-ico { color: var(--amber); }
+#canvas.cv-live .cv-tab[data-cv="run"]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); flex: none; }
+/* what each tab shows; the take column under Generation and Passport, and over the room whatever the tab when lifted */
+#canvas:not([data-cv="setup"]) > #cvSetup { display: none; }
+#canvas:not([data-cv="run"]):not([data-cv="pass"]) > #view-take, #canvas.cv-none > #view-take { display: none; }
+body[data-frame="take"] #canvas > #view-take { display: flex !important; }
+#canvas > #view-take { flex: 1 1 auto; min-height: 0; }
+.cv-empty { margin: 22px 18px; color: var(--dim); font-size: 13px; }
+/* Setup: Plan · Score · Sampling, a card each with its number, its name and its state in a word */
+.cv-setup { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.cv-subs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: none; padding: 12px 14px 10px; }
+.cv-sub-tab { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; min-width: 0; padding: 7px 10px; text-align: start;
+  border: 1px solid var(--line-a); border-radius: var(--r-md); background: var(--field); color: var(--ink); cursor: pointer; }
+.cv-sub-tab:hover { border-color: var(--amber-dim); }
+.cv-sub-tab > b { grid-row: 1 / 3; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--sunk); color: var(--dim); font: 600 11px/1 var(--mono); }
+.cv-sub-tab .cv-sn { font: 600 13px/1.25 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv-sub-tab .cv-ss { font-size: 11px; line-height: 1.3; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.3em; }
+.cv-sub-tab[aria-selected="true"] { border-color: var(--amber-dim); background: color-mix(in srgb, var(--amber) 9%, var(--field)); box-shadow: 0 1px 2px var(--shadow-md); }
+.cv-sub-tab[aria-selected="true"] > b { background: var(--amber); color: var(--ground); }
+.cv-sub { display: none; }
+.cv-sub.is-on { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 2px 14px 28px; }
+.cv-sub > .cv-next { align-self: flex-end; }
+#cvSetup .k-card.k-more { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+/* the form's marks and folds, for the fields that left it */
+#cvSetup input.is-changed:not([type="range"]), #cvSetup select.is-changed { border-color: var(--amber-dim); }
+#cvSetup [data-fold].is-folded > .label { background: var(--raise); border: 1px solid color-mix(in srgb, var(--line) 55%, var(--line-strong)); color: var(--ink); }
+#cvSetup [data-fold].is-folded > .label:hover { border-color: var(--amber-dim); }
+#cvSetup [data-fold] > .label .fold-chev { border-left-color: var(--amber); }
+/* Passport: the take at its informative minimum (its head, marks, numbers, seeds, note, the three ways again and the downloads); Full passport lifts it */
+#cvFull { display: none; }
+body:not([data-frame="take"]) #canvas[data-cv="pass"] #cvFull { display: inline-flex; align-items: center; gap: 6px; }
+body:not([data-frame="take"]) #canvas[data-cv="pass"] #view-take :is(.tg-edit, .tg-refine, .tg-files, #regenFrom, #extendTake, #transcribeTake, #trimToText, #endAt, #fadeIn,
+  #decodeSwitch, #soundSwitch, .word-row, #scorePanel) { display: none !important; }
+/* Generation: its queue under the run, a row each with its ✕ */
+.cv-queue:empty { display: none; }
+.cv-queue { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; }
+.cvq-head { display: flex; gap: 8px; align-items: baseline; margin: 0 0 4px; font: 500 10.5px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.cvq-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 5px 8px; border: 1px solid var(--line-a); border-radius: var(--r-md); background: var(--field); cursor: pointer; }
+.cvq-row:hover { border-color: var(--amber-dim); }
+.cvq-n { color: var(--dim); font-size: 11px; }
+.cvq-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.cvq-state { font-size: 11px; color: var(--dim); }
+.cvq-state[data-s="running"] { color: var(--amber); }
+body:not([data-frame="take"]) #canvas[data-cv="pass"] #metaGrid :is(.meta-row.seeds ~ *, [data-field="Licence"]) { display: none !important; }
+/* the lyrics alone in the second column, the whole of its height (as over everything, 1168) */
+@media (min-width: 1400px) {
+  body[data-tab="create"] .workspace:not(.k-wide) .compose > .k-right { display: flex; flex-direction: column; }
+  /* HERESY 3128 (Viktor 30.11.2026 14:00: «удалить схлопывание блока и вытянуть его по высоте без прокрутки»): the editor is the column's height exactly, no fold,
+     no handle; its lines scroll inside it only when the song is longer than the column */
+  body[data-tab="create"] .workspace:not(.k-wide) .compose > .k-right > .k-lyrics { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  body[data-tab="create"] .workspace:not(.k-wide) .k-lyrics > .field[data-fold="lyrics"] { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  body[data-tab="create"] .workspace:not(.k-wide) .k-lyrics .lyr-wrap { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  body[data-tab="create"] .workspace:not(.k-wide) .k-lyrics #lyrics { flex: 1 1 0; min-height: 0; height: auto !important; max-height: none; resize: none; overflow-y: auto; }
+  body[data-tab="create"] .workspace:not(.k-wide) .k-lyrics > [data-fold="lyrics"] > .label .fold-chev { display: none; }
+  body[data-tab="create"] .workspace:not(.k-wide) .k-lyrics > [data-fold="lyrics"] > .label { cursor: default; }
+  body[data-tab="create"] #cvSetup #modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* two by two in the canvas: each name on its line */
+}
+/* the Passport's head: Full passport before ⤢, the marks only (the shield, the Librarian, the family, rename and delete in the full one) */
+body:not([data-frame="take"]) #canvas[data-cv="pass"] #view-take > .col-head > #cvFull { order: 4; margin-left: auto; }
+body:not([data-frame="take"]) #canvas[data-cv="pass"] #view-take > .col-head > .frame-tools { margin-left: 6px; order: 5; }
+body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTake, #libTake, #treeTake, #renameTake, #deleteTake) { display: none; }
+.cv-tab[hidden] { display: none; }
+/* under 2400 px Takes stay under the canvas; folded (») they are a strip under it, their word lying down, and the canvas has the column's height (the mockup at 1920) */
+@media (min-width: 1400px) and (max-width: 2399.98px) {
+  body[data-tab="create"] .workspace.lib-folded:not(.cv-lib-in) { grid-template-columns: minmax(0, 70fr) minmax(0, 30fr) !important; grid-template-rows: minmax(0, 1fr) 40px; }
+  body[data-tab="create"] .workspace.lib-folded:not(.cv-lib-in) .library { grid-column: 2; grid-row: 2; }
+  body[data-tab="create"] .workspace.lib-folded:not(.cv-lib-in) #view-compose { grid-row: 1 / 3; }   /* HERESY 3128 (Viktor 30.11.2026 14:00: «Полоса генерации не прижимается к полу»): the form, its run bar on the floor */
+  body[data-tab="create"] .workspace.lib-folded:not(.cv-lib-in) .lib-unfold { flex-direction: row; justify-content: center; gap: 10px; }
+  body[data-tab="create"] .workspace.lib-folded:not(.cv-lib-in) .lib-unfold-name { writing-mode: horizontal-tb; }
+  body[data-tab="create"] .workspace.lib-folded:not(.cv-lib-in) .library.is-folded.is-peek { width: auto; margin-left: 0; height: min(60vh, 640px); margin-top: calc(40px - min(60vh, 640px)); z-index: 8; }
+}
+/* HERESY 3138 (the Compose room seen on 01.12.2026: at 1920 × 1080 with Takes unfolded under the canvas, Setup → Sampling had some 400 px): from 1400 to
+   2400 px, while the canvas shows Setup (Plan, Score, Sampling, its longest pages) it has 70 % of the column's height and Takes the rest, 220 px at the least;
+   Generation and the Passport keep their 56 %; the line between them dragged (--k-take) is the user's in every tab. The run bar stays on the floor (the form
+   spans both rows), the columns their 30 / 40 / 30 %, and from 2400 px Takes their column of their own */
+@media (min-width: 1400px) and (max-width: 2399.98px) {
+  body[data-tab="create"] .workspace:not(.lib-folded):has(> #canvas[data-cv="setup"]) { grid-template-rows: var(--k-take, max(480px, min(70%, 100% - 220px))) minmax(0, 1fr); }
+}
+/* the Preset band's numbers never broken: their columns as wide as they are, the preset's name the rest; in a narrow card (the canvas's Passport) one under another */
+.meta-rows.preset-trio { grid-template-columns: minmax(0, 1fr) max-content max-content; }
+@container (max-width: 640px) { .meta-rows.preset-trio { grid-template-columns: minmax(0, 1fr); } }
+/* HERESY 3128: Score's source switch, the parts by it, the two old drawers without their heads; Plan's card over a backing */
+.src-switch { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; flex: none; padding: 2px; background: var(--sunk); border: 1px solid var(--line-a); border-radius: var(--r-md); }
+.src-switch > button { min-width: 0; padding: 6px 6px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--dim); font: 500 12.5px/1.25 var(--sans); text-align: center; cursor: pointer; }
+.src-switch > button:hover { color: var(--ink); }
+.src-switch > button[aria-checked="true"] { background: var(--field); color: var(--amber); box-shadow: 0 0 0 1px var(--amber-dim), 0 1px 2px var(--shadow-md); }
+#cvSetup .src-part:not(.src-on) { display: none !important; }
+#cvSetup .src-drawer > summary { display: none; }
+#cvSetup #coverDrawer:not(:has(.src-part.src-on)) { display: none; }
+#cvSetup .src-model { gap: 10px; }
+#cvSetup .src-model .row-hint { margin: 0; }
+#cvSetup .src-model .src-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.back-card { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; text-align: start; border: 1px solid var(--line-a); border-radius: var(--r-md); background: var(--field); color: var(--ink); cursor: pointer; }
+.back-card:hover { border-color: var(--amber-dim); }
+.back-card .bk-ico { display: inline-grid; flex: none; color: var(--dim); }
+.back-card .bk-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.back-card small { color: var(--dim); font-size: 11.5px; }
+.back-card[aria-pressed="true"] { border-color: var(--amber-dim); background: color-mix(in srgb, var(--amber) 9%, var(--field)); }
+.back-card[aria-pressed="true"] .bk-ico { color: var(--amber); }
+#backCard:not(.is-on) > #backPart { display: none; }
+#backCard > #backPart { margin: 0; }
+/* HERESY 3166 · 3167: Engine → Disk space: the outputs' watchdog beside the folder's sunburst; the watchdog's mark in the player's bar */
+#view-engine .engine-grid > .card.eg-storage { flex: 1 1 420px; max-width: 760px; }
+#view-engine .engine-grid > .card.eg-sunburst { flex: 2 1 620px; }
+.eg-storage .st-line { margin: 0 0 8px; font-size: 13px; line-height: 1.5; }
+.eg-storage .st-line b { font-weight: 600; }
+.eg-storage .st-path { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.st-meter { position: relative; display: flex; height: 12px; margin: 4px 0 12px; border-radius: var(--r-pill); overflow: hidden; background: var(--sunk); border: 1px solid var(--line-soft, var(--line)); }
+.st-seg { display: block; height: 100%; flex: none; }
+.st-else { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+.st-out { background: var(--amber); }
+.st-out.is-over { background: var(--bad); }
+.st-free { background: color-mix(in srgb, var(--good) 24%, transparent); }
+.st-free.is-low { background: color-mix(in srgb, var(--bad) 30%, transparent); }
+.st-mark { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
+.st-mark.st-floor { background: var(--bad); }
+.st-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0 0 8px; }
+.st-form .field-inline input[type="number"] { width: 7em; }
+.st-form .field-inline .unit { color: var(--muted); font-size: 12px; }
+.eg-storage .st-say { margin: 0 0 12px; }
+.eg-storage .st-say.is-bad { color: var(--bad); }
+.eg-storage .st-say.is-good { color: var(--good); }
+.st-ways { display: flex; flex-direction: column; margin: 2px 0 8px; }
+.st-way { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 14px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line-soft, var(--line)); }
+.st-way:first-child { border-top: 0; }
+.st-way-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.st-way-name b { font-weight: 600; overflow-wrap: anywhere; }
+.st-way-name span, .st-when { font-size: 12px; color: var(--muted); }
+.st-way-size { font-size: 12.5px; color: var(--muted); text-align: right; white-space: nowrap; }
+.st-way-acts { display: inline-flex; gap: 6px; justify-content: flex-end; }
+.st-way.st-way-head { display: flex; align-items: baseline; gap: 10px; padding-top: 12px; }
+@media (max-width: 760px) { .st-way { grid-template-columns: minmax(0, 1fr) auto; } .st-way-acts { grid-column: 1 / -1; justify-content: flex-start; } }
+/* the sunburst: the rings on the left, the way, the part under the pointer and the middle's parts on the right */
+.eg-sunburst .pane-head { display: flex; align-items: center; gap: 10px; }
+.eg-sunburst .sun-when { font-size: 12px; color: var(--muted); }
+.sun-body { position: relative; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-start; }
+.sun-svg { flex: 2 1 380px; width: 100%; min-width: 280px; max-width: min(100%, 78vh); aspect-ratio: 1; height: auto; display: block; }
+.sun-side { flex: 1 1 300px; min-width: 260px; display: flex; flex-direction: column; gap: 10px; }
+.sun-part { cursor: default; transition: opacity .12s ease; }
+.sun-part.has-kids { cursor: zoom-in; }
+.sun-svg.is-hovering .sun-part:not(.is-on) { opacity: .42; }
+.sun-lab { font: 600 9px var(--font, sans-serif); fill: #fff; paint-order: stroke; stroke: rgb(0 0 0 / .38); stroke-width: 2.2px; pointer-events: none; }
+.sun-lab .sun-lab-b { font-weight: 400; font-size: 8px; }
+.sun-center { cursor: default; outline: none; }
+.sun-center:focus-visible .sun-mid { stroke: var(--amber); stroke-width: 2px; }
+.sun-mid-t { font: 600 10.5px var(--font, sans-serif); fill: var(--ink); }
+.sun-mid-b { font: 500 13px var(--mono, monospace); fill: var(--ink); }
+.sun-mid-up { font: 10px var(--font, sans-serif); fill: var(--muted); cursor: zoom-out; }
+.sun-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12.5px; }
+.sun-crumb { border: 0; background: none; padding: 2px 4px; border-radius: var(--r-sm, 4px); color: var(--muted); font: inherit; cursor: pointer; }
+.sun-crumb:last-child { color: var(--ink); font-weight: 600; cursor: default; }
+.sun-crumb:hover, .sun-crumb:focus-visible { background: var(--hover); color: var(--ink); outline: none; }
+.sun-sep { color: var(--dim); }
+.sun-read { display: flex; flex-direction: column; gap: 3px; min-height: 76px; padding: 8px 10px; border-radius: var(--r-md, 6px); background: var(--sunk); border: 1px solid var(--line-soft, var(--line)); font-size: 12.5px; }
+.sun-read-n { font-weight: 600; overflow-wrap: anywhere; }
+.sun-read-p { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.sun-read-x { color: var(--muted); }
+.sun-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sun-leg { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 3.6em; gap: 8px; align-items: center; width: 100%; padding: 5px 6px; border: 0; border-radius: var(--r-sm, 4px);
+  background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-align: left; cursor: zoom-in; }
+.sun-leg[data-leaf] { cursor: default; }
+.sun-leg:hover, .sun-leg:focus-visible { background: var(--hover); outline: none; }
+.sun-dot { width: 12px; height: 12px; border-radius: 3px; }
+.sun-leg-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sun-out { color: var(--muted); font-size: 11px; }
+.sun-leg-b, .sun-leg-p { color: var(--muted); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sun-tip { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 2px; max-width: 420px; padding: 6px 9px; border-radius: var(--r-md, 6px); pointer-events: none;
+  background: var(--panel); border: 1px solid var(--line-strong); box-shadow: var(--shadow-md); font-size: 12px; color: var(--ink); }
+.sun-tip[hidden] { display: none; }
+.sun-tip span { color: var(--muted); overflow-wrap: anywhere; }
+.eg-sunburst .sun-note { margin-top: 6px; color: var(--bad); }
+.eg-sunburst .sun-note:empty { display: none; }
+/* the mark in the player's bar: amber past the outputs' line, red under the disk's floor; hidden while all is well */
+.store-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--amber-dim, var(--amber));
+  border-radius: var(--r-pill); background: color-mix(in srgb, var(--amber) 10%, var(--panel)); color: var(--amber); cursor: pointer; }
+.store-mark[data-s="low"] { border-color: var(--bad-line, var(--bad)); background: color-mix(in srgb, var(--bad) 12%, var(--panel)); color: var(--bad); }
+.store-mark[hidden] { display: none; }
+.store-mark .ui-ico { width: 15px; height: 15px; }
+.store-mark:hover, .store-mark:focus-visible { outline: none; border-color: currentColor; }
+/* HERESY 3168: Engine → Defaults, when Chrome puts the Studio to sleep: the steps, each address with its copy button */
+.awake-tip .row-hint { margin: 0 0 6px; }
+.awake-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; }
+.awake-copy { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; }
+.awake-copy code { font: 12px var(--mono, monospace); padding: 2px 6px; border-radius: var(--r-sm, 4px); background: var(--sunk); border: 1px solid var(--line-soft, var(--line)); -webkit-user-select: all; user-select: all; }
+.awake-copy .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; }
+.awake-copy .icon-btn svg { width: 15px; height: 15px; }
+/* HERESY 3173 (DAW Ф2·02, behind «DAW: next features (2.1.1)»): Re-sing a stretch, its question and its job's panel */
+.mx-fadebox.mx-rsbox { width: 360px; }
+.mx-fadebox.mx-rspanel { width: 420px; max-height: calc(100vh - 24px); overflow: auto; }
+/* DAW Ф3 · 08: the note lane's editor under the lanes (heresy-notelane.js); its left and width follow the lanes' waves, set by the page */
+.mx-fadebox.nl-panel { top: auto; bottom: 8px; width: auto; max-width: none; padding: 8px; }
+.nl-head, .nl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; }
+.nl-head .nl-x { margin-left: auto; }
+.nl-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.nl-chip.mx-ms { width: auto; min-width: 0; padding: 0 8px; }
+.nl-chip.is-on, .nl-rec.is-on { background: var(--amber); color: var(--on-amber); border-color: var(--amber); }
+.nl-bar .mx-ms { width: auto; min-width: 30px; padding: 0 8px; }
+.nl-say.is-bad { color: var(--bad-ink); }
+.nl-roll { display: block; width: 100%; height: 180px; border: 1px solid var(--line-a); border-radius: var(--r-sm, 4px); cursor: crosshair; touch-action: none; }
+.nl-new-body { display: grid; gap: 8px; padding: 4px 2px; }
+.nn-say.is-bad { color: var(--bad-ink); }
+.mx-rs-span { margin: 0 0 8px; color: var(--muted); }
+.mx-rs-words { display: grid; gap: 4px; margin: 0 0 8px; color: var(--muted); }
+.mx-rs-words input { width: 100%; box-sizing: border-box; }
+.mx-rs-n { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; color: var(--muted); }
+.mx-rs-n > span { margin-right: 6px; }
+.mx-rs-n .mx-ms[aria-checked="true"], .mx-rs-lane .mx-ms[aria-pressed="true"] { background: var(--amber); color: var(--on-amber); border-color: var(--amber); }
+.mx-rs-lane .mx-ms { width: auto; min-width: 34px; padding: 0 6px; }
+.mx-rs-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mx-rs-err { margin: 6px 0 0; color: var(--bad-ink); }
+.mx-rs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mx-rs-vs { margin: 0 0 6px; padding: 0; list-style: none; }
+.mx-rs-v { margin: 2px 0; color: var(--muted); }
+.mx-rs-v b { display: inline-block; min-width: 18px; color: var(--ink); }
+.mx-rs-v.is-failed { color: var(--bad-ink); }
+.mx-rs-ok { margin: 4px 0; color: var(--good); }
+.mx-rs-line { margin: 3px 0; color: var(--ink); }
+.mx-rs-line.is-dim { color: var(--dim); }
+.mx-rs-lane { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; }
+.mx-rs-ln { min-width: 96px; color: var(--muted); }
+
+/* HERESY 3210 (the 2.1.0 Windows soak, round 7: in a window about 930 px wide the language, day and night, the unload and ☰ fell out of the bar onto the
+   system bar, the Narrator's tab had gone into ☰ (from 1150 px down) and its room opened with no room lit in the bar, and the Musician's «Compose» shrank to
+   «C…»; measured then in ten languages: from 1151 to about 1360 px the bar's right end ran out of the window in nine of them, ☰ beyond reach, and from
+   1660 px the Trainer's name (the Videographer's too in Greek and Belarusian) ran under the centred logo, in English at 1660 px as well). At every width from
+   761 px the buttons at the bar's right, the lamp, the workspace and the Librarian never give way; the rooms' row takes what is left (by the logo, up to
+   16 px short of it) and, where a language's names are wider than that, slides sideways (app.js: the room in hand always in view, the wheel slides it, an
+   end with more behind it fades). The row's padding holds its lines (the glide and the rooms' marks) where they were. From 761 to 1150 px the bar is one
+   row at its own height, its spacing tighter, and the Narrator keeps its microphone in the row (heresy-reader.js). A room's title keeps its words, and the
+   two-line note beside it gives way */
+@media (min-width: 761px) {
+  .topbar > #tabs { flex: 0 1 auto; min-width: 0; padding: 3px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .topbar > #tabs::-webkit-scrollbar { display: none; }
+  .topbar > #tabs .tab-glide { bottom: 0; }
+  .topbar > #tabs.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .topbar > #tabs.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px); mask-image: linear-gradient(90deg, transparent, #000 28px); }
+  .topbar > #tabs.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+  .topbar > #tabsSide, .topbar > .ws-current, .topbar > .engine-chip, .topbar > .head-actions { flex: none; }
+  .topbar > #tabs button { flex: none; }
+}
+@media (min-width: 1660px) {   /* the logo centred: the row ends 16 px short of it (its start: the bar's 20 px and the row's own 18) */
+  .topbar > #tabs { max-width: calc(50% - var(--logo-h) / 2 * var(--logo-aspect, 9.7216) - 34px); }
+}
+@media (min-width: 761px) and (max-width: 1150px) {
+  .topbar { flex-wrap: nowrap; height: var(--top-h); padding: 0 12px; gap: 10px; }
+  .topbar > #tabs { margin-left: 0; }
+  .topbar .tabs button { padding: 5px 5px; letter-spacing: .02em; }
+  .topbar .ws-btn, .topbar.ws-tight .ws-btn, .topbar.ws-tighter .ws-btn { max-width: 120px; }
+  .col-head > h2:has(+ .col-note-two) { flex-shrink: 0; }
+  .col-note.col-note-two { min-width: 0; }
+}
+@media (min-width: 761px) and (max-width: 1000px) {   /* narrower still: the rooms a point smaller and closer, the workspace's pill shorter */
+  .topbar .tabs button { --fs: calc(var(--fs-g) + var(--fs-frame) + var(--fsr-rooms, 0pt) - 1pt); padding: 5px 3px; letter-spacing: 0; }
+  .topbar .ws-btn, .topbar .ws-btn.is-set, .topbar .ws-btn.is-none { padding-left: 10px; padding-right: 10px; }
+  .topbar .ws-btn, .topbar.ws-tight .ws-btn, .topbar.ws-tighter .ws-btn { max-width: 104px; }
+}
+.awake-tip [data-awake-for][hidden] { display: none !important; }   /* HERESY 3212: the browser's pair of words shown, the other one hidden */

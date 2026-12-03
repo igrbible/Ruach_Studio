@@ -88,7 +88,8 @@ echo "endpoint=${HF_ENDPOINT:-hf} xet_off=${HF_HUB_DISABLE_XET:-0} ${files[*]}" 
 mode=${FAKE_HF_MODE:-ok}; [ -n "${HF_ENDPOINT:-}" ] && mode=${FAKE_EP_MODE:-fail}
 src="$FAKE_MIRROR/${repo//\//__}"
 for f in "${files[@]}"; do
-  case "$mode" in fail) echo "503 Server Error: Service Unavailable for url: https://huggingface.co/$repo/resolve/$rev/$f" >&2; exit 1 ;; esac
+  case "$mode" in fail) echo "503 Server Error: Service Unavailable for url: https://huggingface.co/$repo/resolve/$rev/$f" >&2; exit 1 ;;
+    stall) mkdir -p "$dir/.cache/huggingface/download/$(dirname "$f")"; : > "$dir/.cache/huggingface/download/$(dirname "$f")/x.$(basename "$f").incomplete"; exec sleep 60 ;; esac   # HERESY 3206: Xet at 0 bytes
   mkdir -p "$dir/$(dirname "$f")" "$dir/.cache/huggingface/download/$(dirname "$f")"
   n=$(stat -c %s "$src/$f"); m=$mode
   [ -n "${FAKE_HF_SPOIL:-}" ] && [ -z "${HF_ENDPOINT:-}" ] && [[ $f == *"$FAKE_HF_SPOIL"* ]] && mode=flip
@@ -98,7 +99,7 @@ for f in "${files[@]}"; do
 done
 STUB
 chmod +x "$T/hf"
-export YUE2_HF="$T/hf" YUE2_HF_EXPECTED="$T/expected" YUE2_HF_MANIFEST="$T/manifest.tsv" FAKE_MIRROR="$M" FAKE_CALLS="$T/hf-calls.log"
+export YUE2_HF="$T/hf" YUE2_HF_EXPECTED="$T/expected" YUE2_HF_MANIFEST="$T/manifest.tsv" FAKE_MIRROR="$M" FAKE_CALLS="$T/hf-calls.log" HF_XET_CACHE="$T/xet"   # 3224: Xet's logs, the scratch's own
 chans() { printf '%s\n' "$@" | sed "s|@H@|$H|g; s|@CA@|$CA|g; s|@M@|$M|g" | tr '|' '\t' > "$T/channels.tsv"; export YUE2_HF_CHANNELS="$T/channels.tsv"; }
 guard() { "$PY" "$S/tools/hf_guard.py" "$@"; }
 fresh() { I="$T/install-$1"; mkdir -p "$I"; : > "$T/server.log"; : > "$FAKE_CALLS"; }
@@ -132,6 +133,9 @@ check "an endpoint channel: hf download again with HF_ENDPOINT and Xet off, chec
   "$([ $rc = 0 ] && [ "$(sha "$I/$B")" = "$TRUE" ] && grep -q "delivered by ep" <<< "$out" && grep -q "^endpoint=http://127.0.0.1:9/ep xet_off=1 models/backbone.gguf" "$FAKE_CALLS"; echo $?)" "$out"   # paths: repo (a fake repo laid out as ours)
 fresh d2; out=$(FAKE_HF_MODE=fail FAKE_EP_MODE=flip guard download goldhub/Models $B --revision $REV1 --local-dir "$I" --quiet); rc=$?
 check "an endpoint that sends wrong bytes: refused like any channel" "$([ $rc = 1 ] && [ ! -e "$I/$B" ] && grep -q "ep: its SHA-256 is not the pinned one" <<< "$out"; echo $?)" "$out"
+fresh st; t0=$(date +%s); out=$(FAKE_HF_MODE=stall FAKE_EP_MODE=ok YUE2_HF_STALL=2 guard download goldhub/Models $B --revision $REV1 --local-dir "$I" --quiet); rc=$?; t=$(( $(date +%s) - t0 ))
+check "HERESY 3206: hf standing still at 0 bytes is stopped after 2 s and the file handed to the plain channel (Xet off), checked, named with why" \
+  "$([ $rc = 0 ] && [ $t -lt 15 ] && [ "$(sha "$I/$B")" = "$TRUE" ] && grep -q "delivered by ep.*stood still: not a byte more on disk in 2 s" <<< "$out" && grep -q "^endpoint=http://127.0.0.1:9/ep xet_off=1 models/backbone.gguf" "$FAKE_CALLS"; echo $?)" "$out ($t s)"   # paths: repo (a fake repo laid out as ours)
 
 chans "cut|url|@H@/cut/{sha256}|0"
 fresh e; out=$(FAKE_HF_MODE=fail guard download goldhub/Models $B --revision $REV1 --local-dir "$I" --quiet); rc=$?

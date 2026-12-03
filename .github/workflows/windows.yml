@@ -24,6 +24,10 @@ on:
         description: "HERESY 3015: with engines_from, build the natives (llama.cpp, audio.cpp, muscriptor) here anyway (true) instead of taking the earlier run's (false)"
         required: false
         default: "false"
+      vulkan:
+        description: "HERESY 3109: build engine\\vulkan (the beta for AMD and other Vulkan GPUs, issue #19) in this run, with engines_from too (true), or leave it out (false)"
+        required: false
+        default: "true"
       soak:
         description: "HERESY 3013: soak the package on GitHub's Windows (install, every GET route, a song on the processor, the light parts one at a time); false leaves it out"
         required: false
@@ -123,6 +127,69 @@ jobs:
           path: ruach-engine-windows-x64-cuda12.zip
           retention-days: 14
 
+  vulkan:
+    # HERESY 3109 (issue #19: an AMD card on Windows got only CUDA or the processor; Viktor 28.11.2026: «Можем как бета поддержку закоммитить в main
+    # и пусть чел потестит для следующего среза»): the engine with ggml's Vulkan backend, packed as engine\vulkan, a beta for AMD and any other Vulkan
+    # GPU. LunarG's Vulkan SDK gives the headers, the loader's import library and glslc; the loader itself (vulkan-1.dll) is the GPU driver's, as
+    # nvcuda.dll is NVIDIA's, so nothing of Vulkan's own is shipped and a computer without a Vulkan driver only fails the launcher's probe (Auto then
+    # takes engine\cpu). Built in every run, engines_from or not (no CUDA in it); a failure here warns in the package, never stops it
+    name: Engine · windows-x64 · Vulkan (beta)
+    if: ${{ inputs.vulkan != 'false' }}
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      VULKAN_VERSION: "1.4.313.2"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vulkan SDK
+        shell: pwsh
+        run: |
+          $sdk = "C:\VulkanSDK\$env:VULKAN_VERSION"
+          curl.exe -fsSL -o "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkansdk-windows-X64-$env:VULKAN_VERSION.exe"
+          if ($LASTEXITCODE) { throw "the Vulkan SDK $env:VULKAN_VERSION did not come down" }
+          Start-Process -FilePath "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" -ArgumentList "--accept-licenses", "--default-answer", "--confirm-command", "install" -Wait -NoNewWindow
+          if (-not (Test-Path "$sdk\Bin\glslc.exe")) { throw "no glslc.exe in $sdk\Bin after the install" }
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=$sdk"
+          Add-Content $env:GITHUB_PATH "$sdk\Bin"
+      - name: Configure and build (Vulkan)
+        shell: pwsh
+        run: |
+          glslc --version | Select-Object -First 1
+          cmake -S build -B build-vulkan -G "Visual Studio 17 2022" -A x64 -DGGML_VULKAN=ON -DGGML_CUDA=OFF -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
+          cmake --build build-vulkan --config Release -j $env:NUMBER_OF_PROCESSORS --target yue-server yue-synth quantize -- /v:minimal
+      - name: Smoke test (the runner has no GPU and maybe no Vulkan loader, so its files and the DLLs it asks for)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem build-vulkan -Recurse -Filter yue-server.exe | Where-Object { $_.FullName -match '\\Release\\' } | Select-Object -First 1
+          if (-not $exe) { throw "no yue-server.exe" }
+          Get-ChildItem $exe.DirectoryName -Include *.exe, *.dll -Recurse | Select-Object Name, Length
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1).FullName
+          $deps = Get-ChildItem $exe.DirectoryName -Include *.exe, *.dll -Recurse | ForEach-Object { & $dumpbin /nologo /dependents $_.FullName } | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[\w.-]+\.dll$' } | Sort-Object -Unique
+          "DLLs asked for: $($deps -join ', ')"
+          if ($deps -notcontains "vulkan-1.dll") { throw "nothing here loads vulkan-1.dll: the Vulkan backend is not in this build" }
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist | Out-Null
+          # HERESY 3174 (the 2.1.0 Windows soak, run 46965245209: check-windows failed on «no activeCodePage UTF-8 in: engine\vulkan\vulkan-shaders-gen.exe»):
+          # vulkan-shaders-gen.exe is ggml's build-time tool that writes the shaders into the engine; it is built under a Release folder too, and
+          # nothing runs it after the build, so it stays out of the package
+          Get-ChildItem build-vulkan -Recurse -Include *.exe, *.dll | Where-Object { $_.FullName -match '\\Release\\' -and $_.Name -ne 'vulkan-shaders-gen.exe' } | Copy-Item -Destination dist
+          # HERESY 2649: the MSVC runtime and its OpenMP beside the exe, as for the other two; vulkan-1.dll stays the driver's
+          $vs = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\*\VC\Redist\MSVC\*\x64" -Directory | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $vs) { throw "no Visual C++ redistributable folder on the runner" }
+          Copy-Item (Join-Path $vs.FullName "Microsoft.VC143.CRT\*.dll") dist
+          Copy-Item (Join-Path $vs.FullName "Microsoft.VC143.OpenMP\*.dll") dist
+          Remove-Item dist\vulkan-1.dll -ErrorAction SilentlyContinue
+          Get-ChildItem dist | Select-Object Name, Length | Format-Table -AutoSize | Out-String
+          Compress-Archive -Path dist\* -DestinationPath ruach-engine-windows-x64-vulkan.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ruach-engine-windows-x64-vulkan
+          path: ruach-engine-windows-x64-vulkan.zip
+          retention-days: 14
+
   lab:
     name: Lab · windows-x64 · starts and answers
     runs-on: windows-2022
@@ -135,6 +202,10 @@ jobs:
         run: python -m compileall -q lab
       - name: What the lab imports at its start (numpy and soundfile; the jobs bring their own with the installer)
         run: python -m pip install -q numpy soundfile psutil
+      # HERESY 3114: the GPU monitors' reader for a card nvidia-smi does not see (an AMD or Intel one on Windows) runs in Windows PowerShell: the
+      # script must run and say the registry's adapters first (the runner has no GPU: its counters, whatever they say, are printed for the record)
+      - name: The GPU counters' reader (HERESY 3114) runs in Windows PowerShell and says the registry's adapters
+        run: python -I -c "import sys, subprocess; sys.path.insert(0, 'lab'); import gpu_other as g; r = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', g.WIN_PS_ONCE], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180); print(r.stdout[:8000]); print(r.stderr[:2000]); looks = [o for o in map(g.parse_ps_line, r.stdout.splitlines()) if o]; print('looks:', [sorted(o) for o in looks]); assert looks and 'adapters' in looks[0], 'the script said no registry line'; print('cards:', g.wddm(looks[1] if len(looks) > 1 else {}, looks[0]))"
       - name: The lab starts on Windows and answers /health (its own standard library only)
         shell: pwsh
         run: |
@@ -176,6 +247,13 @@ jobs:
         run: |
           $env:PYTHONUTF8 = "1"
           foreach ($t in "test_places.py", "test_paths.py", "test_utf8_law_2998.py") { "== $t"; python lab/$t 2>&1 | Select-Object -Last 15 }
+      - name: Pianoteq, Organteq and Airteq on Windows (HERESY 3040)
+        # the review of 3040: a step of its own that fails the job when the test fails (the step above may not), as the brief asks of the Windows zip
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = "1"
+          python lab/test_modartt_places.py
+          if ($LASTEXITCODE) { throw "lab/test_modartt_places.py failed on Windows (its FAIL lines above)" }
 
   macos:
     # 16.11.2026 (a tester on an Apple M1): the engine on Apple Silicon with Metal, after timoncool/yue2.cpp's macOS job (MIT)
@@ -183,6 +261,9 @@ jobs:
     runs-on: macos-15                    # macos-14 retired by GitHub ("macos-14-arm64 is not supported", 17.11.2026)
     steps:
       - uses: actions/checkout@v4
+      - name: Pianoteq, Organteq and Airteq on a real Mac (HERESY 3040)
+        # the review of 3040: the finder, the preferences folders and the server's stand-in on a real macOS (Python's standard library only)
+        run: python3 lab/test_modartt_places.py
       - name: Configure and build (Metal)
         run: |
           # HERESY 2687 (18.11.2026): without a deployment target the runner's SDK set the floor at macOS 15.0, and a Mac on 13 or 14 would refuse
@@ -368,7 +449,7 @@ jobs:
     # built above; engine\cuda (CUDA 12.8) and engine\cpu (AVX2) side by side, launcher\start.py picking by nvidia-smi (HERESY 2686). Its one
     # folder is called RuachStudio, short on purpose: Windows' 260-character paths reach into .venv's deepest files
     name: Package · windows-x64 · one zip
-    needs: [cpu, cuda, page, natives]
+    needs: [cpu, cuda, page, natives, vulkan]   # HERESY 3109: vulkan's failure or absence warns, as a natives leg's does
     # HERESY 2992: a natives leg that failed does not stop the package (its room then says so on Windows); the engines and the page do
     if: ${{ !cancelled() && needs.cpu.result != 'failure' && needs.cuda.result != 'failure' && needs.page.result != 'failure' }}
     runs-on: ubuntu-24.04
@@ -397,6 +478,11 @@ jobs:
           path: engines
           run-id: ${{ inputs.engines_from }}
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        if: ${{ needs.vulkan.result == 'success' }}
+        with:
+          name: ruach-engine-windows-x64-vulkan     # HERESY 3109: this run's own, first (an earlier run's in engines/ only when this one did not build)
+          path: engines-vulkan
       - name: Assemble
         id: pack
         env:
@@ -420,6 +506,15 @@ jobs:
           unzip -q "$(find engines -name ruach-engine-windows-x64-cuda12.zip | head -1)" -d "$S/engine/cuda"
           unzip -q "$(find engines -name ruach-engine-windows-x64-cpu.zip | head -1)" -d "$S/engine/cpu"
           for k in cuda cpu; do test -f "$S/engine/$k/yue-server.exe" || { echo "no engine/$k/yue-server.exe"; exit 1; }; done
+          # HERESY 3109 (issue #19): engine\vulkan, the beta for AMD and other Vulkan GPUs, from this run's vulkan job (else an earlier run's); a leg
+          # that did not build is warned and named in BUILD.txt, the package going on with CUDA and the processor
+          vz=$(find engines-vulkan engines -name ruach-engine-windows-x64-vulkan.zip 2>/dev/null | head -1 || true)
+          vk="none (the vulkan leg did not build)"
+          if [ -n "$vz" ]; then
+            mkdir -p "$S/engine/vulkan"; unzip -q "$vz" -d "$S/engine/vulkan"
+            test -f "$S/engine/vulkan/yue-server.exe" || { echo "no engine/vulkan/yue-server.exe in $vz"; exit 1; }
+            vk="engine\\vulkan: Vulkan (beta: AMD, Intel and other Vulkan GPUs; vulkan-1.dll is the GPU driver's)"
+          else echo "::warning::no Vulkan engine in this package: the AMD beta (issue #19) is not in it"; fi
           # HERESY 2992: the natives job's programs beside the engine, each zip into engine\cpu or engine\cuda, never over a file the engine
           # brought (unzip -n: the same MSVC and CUDA runtime); a leg that did not build is warned here and named in BUILD.txt, and its room says so
           nat=""
@@ -454,8 +549,9 @@ jobs:
           printf 'Ruach Studio %s, the native Windows package (beta)\ncommit   %s (%s)\nbuilt    %s by %s\nengines  %s\n         engine\\cuda: CUDA 12.8, compute 6.1 (Pascal) to 12.0 (Blackwell) · engine\\cpu: x64 with AVX2\n' \
             "$ver" "$(git rev-parse HEAD)" "$ref" "$when" "$run" "$src" > "$S/BUILD.txt"
           printf 'natives %s\n' "${nat:- none}" >> "$S/BUILD.txt"   # HERESY 2992: the natives job's legs in this package
+          printf 'vulkan  %s\n' "$vk" >> "$S/BUILD.txt"             # HERESY 3109
           (cd stage && zip -q -r "../$file" RuachStudio)
-          ls -la "$file"; unzip -l "$file" | tail -1; du -sh "$S" "$S/engine/cuda" "$S/engine/cpu"
+          ls -la "$file"; unzip -l "$file" | tail -1; du -sh "$S" "$S/engine/cuda" "$S/engine/cpu" $( [ -d "$S/engine/vulkan" ] && echo "$S/engine/vulkan" )
           echo "file=$file" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
@@ -515,6 +611,32 @@ jobs:
           python -I -c "import sys; sys.path.insert(0, sys.argv[1]); import start; c, n = start.engine_bin(True), start.engine_bin(False); print('a card answers:', c); print('no card:       ', n); print('this runner:    nvidia-smi', start.smi(), '· a card answers:', start.card_answers(start.smi())); assert c.parent.name == 'cuda' and c.is_file() and n.parent.name == 'cpu' and n.is_file()" "$R\launcher"
           if ($LASTEXITCODE) { throw "start.py does not pick the package's engines" }
           Get-Content "$R\BUILD.txt"
+      - name: engine\vulkan (HERESY 3109) has every DLL but the driver's loader, and Auto leaves it alone on a computer with no Vulkan GPU
+        shell: pwsh
+        run: |
+          $R = (Resolve-Path unpacked\RuachStudio).Path
+          $dir = "$R\engine\vulkan"
+          if (-not (Test-Path "$dir\yue-server.exe")) { "::warning::no engine\vulkan in this package (the AMD beta, issue #19)"; exit 0 }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1).FullName
+          $seen = @{}; $todo = [System.Collections.Queue]::new(); $todo.Enqueue("yue-server.exe"); $missing = @(); $own = @(); $driver = @()
+          while ($todo.Count) {
+            $n = $todo.Dequeue()
+            if ($seen.ContainsKey($n.ToLower())) { continue }
+            $seen[$n.ToLower()] = 1; $own += $n
+            foreach ($d in (& $dumpbin /nologo /dependents (Join-Path $dir $n) | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^[\w.-]+\.dll$' })) {
+              if (Test-Path (Join-Path $dir $d)) { $todo.Enqueue($d) }
+              elseif ($d -ieq "vulkan-1.dll") { $driver += $n }
+              elseif ($d -notmatch '^(api|ext)-ms-' -and -not (Test-Path (Join-Path $env:SystemRoot "System32\$d"))) { $missing += "$n needs $d" }
+            }
+          }
+          "== engine\vulkan: yue-server.exe loads {0} files of its own ({1}); vulkan-1.dll, the GPU driver's, from {2}" -f $own.Count, ($own -join ", "), ($driver -join ", ")
+          if ($missing) { throw "engine\vulkan is missing: $($missing -join '; ')" }
+          if (-not $driver) { throw "engine\vulkan loads no vulkan-1.dll: it is no Vulkan engine" }
+          # this runner has no GPU: the probe sees none (or the engine cannot load a Vulkan loader at all), and Auto takes engine\cpu
+          $env:PYTHONUTF8 = "1"
+          python -I -c "import sys, os; sys.path.insert(0, os.path.join(sys.argv[1], 'lab')); import engine_kind as k; g = k.probe_vulkan(os.path.join(sys.argv[1], 'engine', 'vulkan', 'yue-server.exe')); print('the probe:', g); kind, exe, be, gpus, say = k.pick(sys.argv[1], env=dict(os.environ, YUE2_ENGINE=''), package=True); print('Auto here:', kind, exe, '|', say); assert kind in ('cpu', 'cuda') and not g, kind" $R
+          if ($LASTEXITCODE) { throw "Auto would start the Vulkan beta on a computer without a Vulkan GPU" }
       - name: The programs beside the Studio (HERESY 2989) start, have what the Studio asks of them, and take a path with a space and Cyrillic
         shell: pwsh
         run: |

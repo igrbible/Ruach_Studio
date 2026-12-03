@@ -15,7 +15,7 @@
   [dir="rtl"] .stereo-table thead tr:first-child th:first-child { font-family: "Tektur", "GFS Didot", "David CLM", "Noto Sans Hebrew", "Noto Sans", system-ui, sans-serif; }
   [dir="rtl"] code { direction: ltr; unicode-bidi: isolate; }
 
-  /* the logo «נפחות רוח» (MISC/claude-i18n/he/logo, final 06.11.2026): taller than the Latin line, so the hero's and the bar's are held to the
+  /* the logo «נפחות רוח» (final 06.11.2026): taller than the Latin line, so the hero's and the bar's are held to the
      Latin one's weight */
   [dir="rtl"] .hero .logo { max-width: 520px; }
   [dir="rtl"] .bar .mark svg { height: 30px; }
@@ -42,11 +42,10 @@
   [dir="rtl"] footer .links { margin-left: 0; margin-right: auto; }
   [dir="rtl"] .lb .lb-x { right: auto; left: 18px; }
 
-  /* the tables: the words from the right; the numbers stay flush right, as they are in every language; ours behind the amber line on its right */
+  /* the tables: the words from the right; the numbers stay flush right, as they are in every language. 02.12.2026: the ring's amber line between ours
+     (first since the release of FTW 4.6B) and theirs is drawn by the card's own logical borders, which turn by themselves */
   [dir="rtl"] th, [dir="rtl"] td { text-align: right; }
   [dir="rtl"] .stereo-table thead tr:first-child th:first-child { text-align: right; }
-  [dir="rtl"] .ring-table thead th.ours, [dir="rtl"] .ring-table .ours-row th:first-child, [dir="rtl"] .ring-table tbody td:nth-child(5) {
-    border-left: 0; border-right: 2px solid var(--amber); }
 
   /* the ring's list */
   [dir="rtl"] .ring-name b { margin-right: 0; margin-left: 4px; }

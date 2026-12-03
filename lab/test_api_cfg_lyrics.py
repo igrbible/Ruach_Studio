@@ -35,7 +35,12 @@ check("cfg_lyrics goes to the engine as it is", sent and sent.get("cfg_lyrics") 
 check("cfg_scale still goes", sent and sent.get("cfg_scale") == 1.6, sent)
 code, out, sent = song()
 check("left out, it is not sent (the engine's own: as the guidance)", sent is not None and "cfg_lyrics" not in sent, sent)
+code, out, sent = song(music_seed=111, sound_seed=7, score_seed=4242)   # HERESY 3169: the score's own seed
+check("score_seed goes to the engine as abc_seed, beside lm_seed and seed", sent and sent.get("abc_seed") == 4242 and sent.get("lm_seed") == 111 and sent.get("seed") == 7, sent)
+code, out, sent = song(music_seed=111)
+check("  left out, none is sent (the score drawn on the music's seed, as before)", sent is not None and "abc_seed" not in sent, sent)
 props = api.openapi()["paths"]["/songs"]["post"]["requestBody"]["content"]["application/json"]["schema"]["properties"]
+check("  the OpenAPI names it", props.get("score_seed") == {"type": "integer"}, props.get("score_seed"))
 check("the OpenAPI names both guidances", props.get("cfg_lyrics") == {"type": "number"} and props.get("cfg_scale") == {"type": "number"}, sorted(props))
 print("all good" if not bad else f"{len(bad)} failed")
 sys.exit(1 if bad else 0)

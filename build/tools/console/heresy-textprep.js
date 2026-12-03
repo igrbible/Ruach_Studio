@@ -6,7 +6,8 @@
 // numbers in superscript taken out, a ceiling of characters. Profiles are the user's own (the lab
 // keeps them beside the styles); two come built in: plain reading, and LCV reading — the rules of
 // Viktor's VibeVoice script (prepare_LCV_texts_for_inference.sh), as an example of what one holds.
-// They are applied by the Lyrics field (Apply, Undo) and edited in the Write tab with a live preview.
+// They are edited in the Write tab with a live preview. HERESY 3106 (Viktor 28.11.2026: «мы вырезали из Музыканта текстовые наррации и решили не
+// использовать это, потому как не работает»): the Musician's row that applied them to its Lyrics (pick, Apply, Undo) is gone with readings there (2942).
 (function () {
   "use strict";
 
@@ -117,7 +118,7 @@
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  var hooks = null, undoText = null, editing = null;
+  var hooks = null, editing = null;
   function toast(t, bad) { if (hooks) hooks.toast(t, bad ? "bad" : ""); }
 
   function paintPickers() {
@@ -125,24 +126,8 @@
       return '<optgroup label="built in">' + BUILT_IN.map(function (p) { return "<option" + (p.name === cur ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</optgroup>" +
         (saved.length ? '<optgroup label="yours">' + saved.map(function (p) { return "<option" + (p.name === cur ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join("") + "</optgroup>" : "");
     };
-    if ($("tpPick")) $("tpPick").innerHTML = opts($("tpPick").value || BUILT_IN[0].name);
     if ($("tpEdPick")) $("tpEdPick").innerHTML = opts(editing ? editing.name : BUILT_IN[0].name);
     if ($("tpEdPick") && !editing) openEditor($("tpEdPick").value);
-  }
-
-  // ---- the Lyrics field
-  function applyToLyrics() {
-    var p = find($("tpPick").value);
-    if (!p) return;
-    var area = hooks.lyrics(), before = area.value;
-    if (!before.trim()) return toast("Paste the text into Lyrics first", true);
-    var r = run(before, p);
-    undoText = before;
-    hooks.setLyrics(r.text);
-    $("tpUndo").disabled = false;
-    var note = r.log.slice(-3).join(" · ") + " · " + r.chars + " / " + r.max;   // HERESY 1169 · 1247: a ⚠ in it drawn
-    if (window.ruachSigned) window.ruachSigned($("tpNote"), note); else $("tpNote").textContent = note;
-    toast("Text made ready with “" + p.name + "”: " + r.log.length + " step" + (r.log.length === 1 ? "" : "s") + " (Undo gives the text back)");
   }
 
   // ---- the editor in Write
@@ -200,13 +185,6 @@
 
   function init(h) {
     hooks = h;
-    if ($("tpApply")) {
-      $("tpApply").addEventListener("click", applyToLyrics);
-      $("tpUndo").addEventListener("click", function () {
-        if (undoText === null) return;
-        hooks.setLyrics(undoText); undoText = null; this.disabled = true; $("tpNote").textContent = ""; toast("The text is back as it was");
-      });
-    }
     if ($("tpRules")) {
       $("tpEdPick").addEventListener("change", function () { openEditor(this.value); });
       if (window.HeresyChoices) window.HeresyChoices.enhance($("tpEdPick"));   // HERESY 2569 (the UIX audit, item 58): the profile to edit in the Studio's picker
@@ -233,7 +211,7 @@
         if (why) return window.HeresyNames.ask(name, { max: 120 }).then(function (v) { if (v) { $("tpEdName").value = v; $("tpEdSave").click(); } });
         send({ op: "put", kind: "textprofile", name: name, data: { shape: editing.shape, rules: editing.rules } })
           .then(function () { editing.name = name; editing.builtin = false; toast("Text profile “" + name + "” saved on Forge"); return load(); })
-          .then(function () { $("tpEdPick").value = name; if ($("tpPick")) $("tpPick").value = name; })
+          .then(function () { $("tpEdPick").value = name; })
           .catch(function (e) { toast("Not saved: " + e.message, true); });
       });
       $("tpEdDel").addEventListener("click", function () {

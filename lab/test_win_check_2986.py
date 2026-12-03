@@ -192,7 +192,7 @@ with tempfile.TemporaryDirectory() as d:
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
 src = (HERE / "lab.py").read_text(encoding="utf-8")
 body = src[src.index("def stems_async("):src.index("def _backing_card(")]
-check("the Refiner's stems: refused before their turn", body.index("need_stems(mode)") < body.index("with turn(job)"))
+check("the Refiner's stems: refused before their turn", body.index("need_stems(mode)") < body.index("with card_turn(job"))   # HERESY 3020: its turn in card_turn
 body = src[src.index("def _backing_split("):]
 check("a backing's split: refused before its turn", body.index('need_stems("vocals")') < body.index("with turn(job)"))
 check("the upscale's manifest: «processor» when the job says it ran there", 'r.get("device") == "cpu" else gpu' in src)

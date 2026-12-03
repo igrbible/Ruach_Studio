@@ -2,7 +2,7 @@
 names, refused when it is no TrueType/OpenType; the ASS styles name that family; libass, handed the render's fonts folder, really draws with it (the
 frame differs from the Studio's DejaVu Sans); a plan keeps the choice and refuses a made-up id; a font laid for a render that was taken away raises.
 The light copy: 720 p, beside the clip, never listed as a clip, said by clip_info only when it is of this very clip. python3 lab/test_video_fonts_2394.py"""
-import json, shutil, subprocess, sys, tempfile, time
+import io, json, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -19,6 +19,26 @@ def check(what, ok, got=""):
 
 
 SERIF = Path("/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf")
+SANS = Path("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf")
+
+
+def probe_font():
+    """HERESY 3018: a font no fontconfig has, painted here: Liberation Sans renamed with a typographic family of its own (16 «Ruach Probe», 17
+    «Thin») over a legacy one (1 «Ruach Probe Thin»), the shape of a Montserrat Thin; None without fontTools or Liberation Sans."""
+    try:
+        from fontTools.ttLib import TTFont
+        t = TTFont(str(SANS))
+    except Exception:                                  # noqa: BLE001  no fontTools, no Liberation Sans: the check is skipped aloud
+        return None
+    nt = t["name"]
+    nt.names = [r for r in nt.names if r.nameID not in (1, 2, 3, 4, 6, 16, 17)]
+    for i, v in ((1, "Ruach Probe Thin"), (2, "Regular"), (3, "Ruach Probe Thin 3018"), (4, "Ruach Probe Thin"), (6, "RuachProbe-Thin"), (16, "Ruach Probe"), (17, "Thin")):
+        nt.setName(v, i, 3, 1, 0x409)
+    b = io.BytesIO()
+    t.save(b)
+    return b.getvalue()
+
+
 kit = Path(tempfile.mkdtemp(prefix="vdfont-"))
 try:
     data = SERIF.read_bytes()
@@ -62,19 +82,28 @@ try:
     check("libass draws the title in the laid font: its frame differs from DejaVu Sans's", isinstance(serif, bytes) and isinstance(plain, bytes) and serif != plain,
           (str(serif)[:200], str(plain)[:200]))
 
-    # the folder itself: a font the system does not have (a Montserrat out of fontconfig's sight, where this machine has one) is drawn only through it
-    mont = Path.home() / "Documents/AI/Ruach_Studio/heresy/MISC/claude-probes/dove/Montserrat.ttf"
+    # the folder itself: a font the system does not have (a Montserrat out of fontconfig's sight, where this machine has one) is drawn only through it.
+    # HERESY 3018: the Montserrat is this Studio's own kitchen's, never one found through $HOME; where there is none (a clean clone, any other
+    # Studio) or fontconfig sees it, the font is painted here (probe_font), and which of the two is said in a line
+    mont = Path(__file__).resolve().parent.parent / "heresy/MISC/claude-probes/dove/Montserrat.ttf"
     known = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True).stdout.lower()
+    fdata, typo, legacy = None, "", ""
     if mont.is_file() and "montserrat" not in known:
-        m = F.save(kit, mont.read_bytes(), "Montserrat")
+        fdata, typo, legacy = mont.read_bytes(), "Montserrat", "Montserrat Thin"
+        print("  the folder-only font: the kitchen's Montserrat")
+    elif "ruach probe" not in known:
+        fdata, typo, legacy = probe_font(), "Ruach Probe", "Ruach Probe Thin"
+        print("  the folder-only font: one painted here (Liberation Sans named «Ruach Probe Thin», typographic family «Ruach Probe»)")
+    if fdata:
+        m = F.save(kit, fdata, typo)
         F.lay(kit, [m["id"]], work / "fonts")
         V.titles_ass(work / "m.ass", 6.0, 640, 360, title="Ruach Studio Ab", style="centre", font=F.family(kit, m["id"]))
-        check("a typographic family (Montserrat) named in the ASS by the name libass matches (Montserrat Thin)", m["family"] == "Montserrat" and F.family(kit, m["id"]) == "Montserrat Thin", m)
+        check(f"a typographic family ({typo}) named in the ASS by the name libass matches ({legacy})", m["family"] == typo and F.family(kit, m["id"]) == legacy, m)
         with_dir, without = frame("m.ass", True), frame("m.ass", False)
         check("a font out of the system's sight: drawn through the render's folder, not without it", isinstance(with_dir, bytes) and isinstance(without, bytes) and with_dir != without,
               (m["family"], str(with_dir)[:120], str(without)[:120]))
     else:
-        print("  skip  the folder-only font (no Montserrat out of fontconfig's sight here)")
+        print("  skip  the folder-only font (no Montserrat out of fontconfig's sight here, and none could be painted: no fontTools or Liberation Sans)")
 
     # the plan keeps the choice
     plan = {"name": "t1", "title": "t", "seconds": 6, "shots": [{"t0": 0, "t1": 6, "words": "", "section": "verse", "scene": {}}], "look": {k: "" for k in V.LOOK_KEYS}}

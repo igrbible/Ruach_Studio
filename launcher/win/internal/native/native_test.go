@@ -413,6 +413,54 @@ func TestLogRotatesAndTails(t *testing.T) {
 	}
 }
 
+// HERESY 3179 (the 2.1.0 Windows soak, round 1: 2 min 46 s on «starting the Studio» while the venv check put a package back): the engine's
+// venv check line is the status while it is the engine's newest, longer than the engine's limit without a timeout, and the start's own
+// status comes back after it; a line of the start before this one is not taken for it
+func TestVenvCheckSaidOnTheStatusLine(t *testing.T) {
+	f, ui := newFake(), &fakeUI{}
+	f.roles["engine"] = role{say: "venv check · .venv: put back as its lock pins: an older start's line", up: false}
+	s := studio(t, f, ui, false)
+	s.Cfg.EngineWait = 400 * time.Millisecond
+	_, engine := s.services()
+	line := "venv check · .venv: putting back 1 package as its lock pins (a large one takes minutes): onnxruntime 1.22.0 (missing)"
+	go func() {
+		time.Sleep(150 * time.Millisecond) // after the launcher's own «started» mark
+		fmt.Fprintln(engine.Out(), line)
+		time.Sleep(900 * time.Millisecond) // more than twice the engine's limit
+		fmt.Fprintln(engine.Out(), "venv check · .venv: put back as its lock pins: onnxruntime 1.22.0 (missing)")
+		time.Sleep(100 * time.Millisecond)
+		fmt.Fprintln(engine.Out(), "Ruach Studio 2.1.0 · RuachStudio  http://127.0.0.1:7777")
+		time.Sleep(100 * time.Millisecond)
+		f.mu.Lock()
+		f.up["engine"] = true
+		f.mu.Unlock()
+	}()
+	if err := s.Start(context.Background()); err != nil {
+		t.Fatalf("the venv check's time counted as the model load's: %v", err)
+	}
+	ui.mu.Lock()
+	st := append([]string{}, ui.status...)
+	ui.mu.Unlock()
+	want := []string{"starting the Studio (the first model load takes a minute or more)",
+		"starting the Studio · its Python packages: .venv: putting back 1 package as its lock pins (a large one takes minutes): onnxruntime 1.22.0 (missing)",
+		"starting the Studio · its Python packages: .venv: put back as its lock pins: onnxruntime 1.22.0 (missing)",
+		"starting the Studio (the first model load takes a minute or more)", "running at http://127.0.0.1:7777/"}
+	if strings.Join(st, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("the status said:\n%s", strings.Join(st, "\n"))
+	}
+	l := OpenLog(filepath.Join(t.TempDir(), "engine.log"), 0)
+	fmt.Fprintln(l, "venv check · .venv: putting back 1 package")
+	l.Mark("started by the launcher (pid 9)")
+	if l.Last() != "" {
+		t.Fatalf("a line of the start before taken for this one's: %q", l.Last())
+	}
+	fmt.Fprint(l, "  engine       engine\\cuda\n\nprogress 10%\rprogress 90%\n")
+	l.Mark("it ended (exit 1)")
+	if l.Last() != "progress 90%" || (&Log{}).Last() != "" {
+		t.Fatalf("Last: %q", l.Last())
+	}
+}
+
 func TestEngineSaysTheLastStart(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "engine.log")
 	_ = os.WriteFile(p, []byte("Ruach Studio 2.0.9 · RuachStudio  http://10.0.0.2:7777\n  gpu          old card\n"+
@@ -575,5 +623,25 @@ func TestReportToolRows(t *testing.T) {
 	}
 	if len(BundledTools) != 7 {
 		t.Errorf("%d tools: ffmpeg, ffprobe, fluidsynth (2989), llama-server, llama-mtmd-cli, ruach-muscriptor, audiocpp_server (2992)", len(BundledTools))
+	}
+}
+
+// HERESY 3114 (Viktor 29.11.2026: «По Vulkan GPUs не проеби аналог nvidia-smi для наших мониторов видео ресурсов и подобного»): the report carries
+// the lab's look at the cards beside its health and the engine's hardware, so a tester on an AMD or Intel card shows what the readers saw.
+func TestReportLabCards(t *testing.T) {
+	f := newFake()
+	s := studio(t, f, &fakeUI{}, false)
+	f.mu.Lock()
+	f.up["lab"], f.up["engine"] = true, true
+	f.mu.Unlock()
+	r := s.Summary(context.Background())
+	for _, want := range []string{"The lab's look at the cards (http://127.0.0.1:41870/gpus/read):\n{\"status\":\"ok\",\"name\":\"lab\"}\n",
+		"The engine's hardware (http://127.0.0.1:7777/hardware):", "The lab's health (http://127.0.0.1:41870/health):"} {
+		if !strings.Contains(r, want) {
+			t.Errorf("the report lacks %q:\n%s", want, r)
+		}
+	}
+	if !strings.Contains(ReportNotice, "the lab's look at every card it reads, AMD and Intel ones too") {
+		t.Errorf("the notice does not say the cards are read: %s", ReportNotice)
 	}
 }

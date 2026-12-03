@@ -64,6 +64,12 @@
         if (k.indexOf(PREFIX) !== 0 || KEEP_LOCAL[k]) return;
         if (!(k in local) || diskNewer) s.setItem(k, keys[k]);
       });
+      // HERESY 3023 (the review, 26.11.2026: a draft taken out of the claude scope's file came back from a probe page's storage, sent as new): a key the
+      // file says was removed on purpose after this browser last wrote goes from this browser too, never sent back; one written here since stays
+      var gone = disk.removed_at || {};
+      Object.keys(local).forEach(function (k) {
+        if (!(k in keys) && typeof gone[k] === "number" && gone[k] > mine) s.removeItem(k);
+      });
       known = keys;
       if (keys["yue2.theme"] && (diskNewer || !("yue2.theme" in local))) document.documentElement.dataset.theme = keys["yue2.theme"];   // the head script ran first
     } catch (e) { ok = false; }

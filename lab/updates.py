@@ -11,7 +11,12 @@ runs. Anywhere else (a development tree, a copy without git) the answer says why
     GET  /update                       the version here, the last check, the release candidates' choice, can it run here
     POST /update {"check": true, "rc": true}      ask GitHub now (rc: release candidates count too)
     POST /update {"run": "2.0.0-rc3"}  update to that release (409 while a job runs or where it cannot run)
-    GET  /update/log                   the running update's words"""
+    GET  /update/log                   the running update's words
+
+HERESY 3183 (the 2.1.0 Windows soak, round 1, 02.12.2026: after the update Engine → Updates showed 2.1.0-rc2's check of 25.11 as this version's,
+«up to date, looked 7 days ago», until a new check ran): each check keeps the version that made it (asked_by); a check made by another version, or
+by one before this rule, is not shown as this one's: status() answers as if none was made («not looked yet»), so the page's schedule asks GitHub at
+its next look (unless it is set to never) and Check now does at once."""
 import json, os, re, shutil, subprocess, time, urllib.request
 from pathlib import Path
 
@@ -90,7 +95,7 @@ def check(root, config_dir, rc=None):
         with urllib.request.urlopen(req, timeout=20) as r:
             rels = json.loads(r.read().decode("utf-8"))
     except Exception as e:                                   # said, never an empty «no updates»
-        state.update({"checked": int(time.time()), "error": str(e)[:200]})
+        state.update({"checked": int(time.time()), "error": str(e)[:200], "asked_by": here})   # HERESY 3183: the version that asked
         _save(config_dir, state)
         return status(root, config_dir)
     found = [x for x in rels if not x.get("draft") and version_key(x.get("tag_name")) and (want_rc or not x.get("prerelease"))]
@@ -100,13 +105,15 @@ def check(root, config_dir, rc=None):
         latest = {"tag": best["tag_name"], "version": best["tag_name"].lstrip("v"), "name": best.get("name") or best["tag_name"],
                   "notes": (best.get("body") or "")[:20000], "url": best.get("html_url") or "", "published": best.get("published_at") or "",
                   "candidate": bool(best.get("prerelease")) or version_key(best["tag_name"])[3] == 0}
-    state.update({"checked": int(time.time()), "error": "", "latest": latest, "rc": want_rc})
+    state.update({"checked": int(time.time()), "error": "", "latest": latest, "rc": want_rc, "asked_by": here})   # HERESY 3183
     _save(config_dir, state)
     return status(root, config_dir)
 
 
 def status(root, config_dir):
     here, state = current(root), _load(config_dir)
+    if state.get("asked_by") != here:                        # HERESY 3183: made by another version (before an update): not this one's look
+        state = {"rc": state.get("rc")} if "rc" in state else {}
     latest = state.get("latest")
     newer = bool(latest and version_key(latest["tag"]) and version_key(here) and version_key(latest["tag"]) > version_key(here))
     ok, why = can_run(root)

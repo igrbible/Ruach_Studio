@@ -40,10 +40,14 @@
 #                                      HERESY 1794: also a merge of Ruach Studio's own fine-tune, from goldhub/YuE2-RS-Finetunes;
 #                                      2.4x0.75, the safest of the First Wave, comes with the install as the part «fw» only where the
 #                                      repo has no RS-TW 2.0x0.75 at its pin yet (HERESY 2065, 2074: that is the default the part brings)
+#   heresy/fetch-heresy.sh --ftw Q8_0|Q6_K|BF16 [--yes]
+#                                      HERESY 3140: YuE2-RS-FTW-4.6B, the Studio's default from 2.1.0 (Q8_0; Q6_K for a smaller card; BF16 the
+#                                      whole), from its own repo goldhub/YuE2-RS-FTW-4.6B at its pin into models/engine/yue2/, asked first with
+#                                      its size; the part «fw» brings it at the card's quant once its repo is pinned (RS-TW 2.0x0.75 until then)
 #   heresy/fetch-heresy.sh --tw 2.0x0.75-BF16|Q8_0|Q6_K [--yes]   (and 2.0x0.9)
 #                                      HERESY 2071: also a merge of RS-TW, the Tsunami Wave, trained on RS-FW 2.4x0.75 and folded back into
 #                                      it at epoch 2.0: x0.75 the safe balance, x0.9 the boldest; from the same repo, asked first with its size
-#   heresy/fetch-heresy.sh --only extras,whisper,transcriber,stems,upscale,loras,fw
+#   heresy/fetch-heresy.sh --only extras,whisper,transcriber,stems,stemmers,upscale,loras,fw   (stemmers: HERESY 3085)
 #                                      HERESY 1289: those parts of what the install brings, the others left alone; with
 #                                      none, only what the options above ask for (the Engine's Models card fetches so)
 #
@@ -63,7 +67,7 @@
 # Needs: python3, git, the lab venv for audio-separator (lab/install-venv.sh), ~8 GB of disk.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODE=fetch; LISTENER=""; TRAINER=""; ARTWORK=0; ARTQ8=0; YES=0; BACKBONE=""; ONLY=""; QWEN=""; QFINE=""; ARTLORAS=""; IRA=""; IRAE=""; FW=""; TW=""; WRITER=""; MUSC=""; H3=""; UPSCALER=""; FLASHSR=""; NARRATOR=""; HIGGS=""; REFINED=""   # HERESY 1794: FW; 2071: TW; 1811: WRITER; 1834; 1867: H3: MUSC; 1876a: UPSCALER; 1984: FLASHSR; 2374: NARRATOR; 2388: REFINED
+MODE=fetch; LISTENER=""; TRAINER=""; ARTWORK=0; ARTQ8=0; YES=0; BACKBONE=""; ONLY=""; QWEN=""; QFINE=""; ARTLORAS=""; IRA=""; IRAE=""; FW=""; TW=""; FTW=""; WRITER=""; MUSC=""; H3=""; UPSCALER=""; FLASHSR=""; NARRATOR=""; REFINED=""   # HERESY 1794: FW; 2071: TW; 3140: FTW; 1811: WRITER; 1834; 1867: H3: MUSC; 1876a: UPSCALER; 1984: FLASHSR; 2374: NARRATOR; 2388: REFINED
 while [ $# -gt 0 ]; do
   case "$1" in
     --check) MODE=check ;; --replace) MODE=replace ;; --yes) YES=1 ;;
@@ -74,13 +78,14 @@ while [ $# -gt 0 ]; do
     --irae) IRAE="${2:-}"; shift ;;                 # HERESY 1689
     --fw) FW="${2:-}"; shift ;;                     # HERESY 1794
     --tw) TW="${2:-}"; shift ;;                     # HERESY 2071
+    --ftw) FTW="${2:-}"; shift ;;                   # HERESY 3140
     --writer) WRITER="${2:-}"; shift ;;             # HERESY 1811
     --muscriptor) MUSC="${2:-}"; shift ;;           # HERESY 1834
     --h3) H3="${2:-int8}"; shift ;;                 # HERESY 1867
     --upscaler) UPSCALER="${2:-7b}"; shift ;;       # HERESY 1876a
     --flashsr) FLASHSR="${2:-all}"; shift ;;        # HERESY 1984
     --narrator) NARRATOR="${2:-Q4_K}"; shift ;;     # HERESY 2374
-    --higgs) HIGGS="${2:-bf16}"; shift ;;          # night 11→12.11.2026: the Narrator's second engine, from Boson's own repos
+    --higgs) echo "${R}--higgs: Higgs TTS 3 was taken out of the Studio on 28.11.2026; the Narrator reads with Drama 3 (--narrator)${X}"; exit 2 ;;   # HERESY 3094 (Viktor 28.11.2026: «Higgs снимай из Студии полностью»)
     --refined) REFINED="${2:-F16}"; shift ;;        # HERESY 2388
     --only) ONLY=",${2:-},"; shift ;;
     --artwork) ARTWORK=1 ;;
@@ -88,7 +93,7 @@ while [ $# -gt 0 ]; do
     --qwen) QWEN="${2:-}"; shift ;;
     --qwen-fine) QFINE="${2:-}"; shift ;;           # HERESY 1347
     --art-loras) ARTLORAS="${2:-all}"; shift ;;
-    *) echo "--check, --replace, --h3 int8|all|bf16, --upscaler 3b|7b|all, --muscriptor small|medium|large, --flashsr all, --narrator Q4_K|Q6_K|Q8_0, --higgs bf16, --refined F16, --writer quality|compact, --listener Q8_0|Q5_K_M|Q4_K_M|bf16, --trainer bf16|int8, --backbone BF16|Q8_0|Q6_K|Q5_K_M, --ira BF16|Q8_0|Q6_K, --irae IRAE|IRAEv2|IRAEv3-BF16|Q8_0|Q6_K, --fw 2.4x0.75-BF16|Q8_0|Q6_K (and 0.7x0.75, 1.5x0.75, 3.4x0.7, 3.4x0.75, 4.0x0.65, 4.0x0.7), --tw 2.0x0.75-BF16|Q8_0|Q6_K (and 2.0x0.9), --artwork, --artwork-q8, --qwen 2512-q4|2512-q6|2.1, --qwen-fine jibmix-v6|intorealism-v1|real-v2|base-fp8, --art-loras all, --only extras,whisper,stems,upscale,loras|none, --yes"; exit 2 ;;
+    *) echo "--check, --replace, --h3 int8|all|bf16, --upscaler 3b|7b|all, --muscriptor small|medium|large, --flashsr all, --narrator Q4_K|Q6_K|Q8_0, --refined F16, --writer quality|compact, --listener Q8_0|Q5_K_M|Q4_K_M|bf16, --trainer bf16|int8, --backbone BF16|Q8_0|Q6_K|Q5_K_M, --ira BF16|Q8_0|Q6_K, --irae IRAE|IRAEv2|IRAEv3-BF16|Q8_0|Q6_K, --fw 2.4x0.75-BF16|Q8_0|Q6_K (and 0.7x0.75, 1.5x0.75, 3.4x0.7, 3.4x0.75, 4.0x0.65, 4.0x0.7), --tw 2.0x0.75-BF16|Q8_0|Q6_K (and 2.0x0.9), --ftw Q8_0|Q6_K|BF16, --artwork, --artwork-q8, --qwen 2512-q4|2512-q6|2.1, --qwen-fine jibmix-v6|intorealism-v1|real-v2|base-fp8, --art-loras all, --only extras,whisper,stems,upscale,loras|none, --yes"; exit 2 ;;
   esac
   shift
 done
@@ -111,6 +116,7 @@ say_odd()  { echo "${Y}differs${X}   $1 ${D}$2${X}"; odd=$((odd+1)); note differ
 say_miss() { echo "${Y}missing${X}   $1 ${D}$2${X}"; miss=$((miss+1)); note missing "$1" "$2"; }
 say_got()  { echo "${G}fetched${X}   $1 ${D}$2${X}"; got=$((got+1)); note fetched "$1" "$2"; }
 say_unknown() { echo "${Y}unknown${X}   $1 ${D}$2${X}"; unknown=$((unknown+1)); note unknown "$1" "$2"; }
+say_opt()  { echo "${D}optional${X}  $1 ${D}$2${X}"; note missing "$1" "$2"; }   # HERESY 3207: not here and not promised: listed (its part's Fetch brings it), not counted
 say_fail() { echo "${R}failed${X}    $1 ${D}$2${X}"; failed=$((failed+1)); note failed "$1" "$2"; }
 
 # HERESY 1285 (Viktor 09.10.2026, his first install through Pinokio: «Некоторые вещи не скачались. Смотри в логе»): a download
@@ -227,6 +233,7 @@ hf_into() {
     2) say_unknown "$what" "$tag — the pinned file list could not be read (offline?)"; return ;;
   esac
   wrong=$(printf '%s\n' "$out" | sed -n 's/^[[:space:]]*\(.*\): [0-9]* bytes, expected [0-9]* (incomplete or wrong)$/\1/p')
+  if [ $MODE = check ] && [ -n "${OPTIONAL:-}" ]; then say_opt "$what" "$tag: not here, optional: $OPTIONAL"; return; fi   # HERESY 3207
   if [ $MODE = check ]; then say_miss "$what" "$tag: $(printf '%s\n' "$out" | head -1 | sed 's/^[^:]*: //')"; return; fi
   if [ -n "$wrong" ] && [ $MODE != replace ]; then
     say_odd "$what" "$tag — kept: $(printf '%s\n' "$wrong" | wc -l | tr -d ' ') here differ from the pin, the first $(printf '%s\n' "$wrong" | head -1) (--replace fetches them)"
@@ -332,9 +339,13 @@ fi
 
 if want extras; then
   # HERESY 1449: the sliders no more (Viktor 15.10.2026: «Нахер убирай это слайдерное говно из нашей Студии»)
+  # HERESY 3207 (the 2.1.0 Windows soak, round 7: «Our decoders: 0 here, 1 not» beside the default v1, here and in use): every install brings v1
+  # alone (launcher/fetch_models.py; fetch-models.sh v2 only where it is here already), and the check held v1 and v2 as one row. v1 a row of its own,
+  # what the install promises; v2 a row of its own, fetched with the part as before, and in a check said as optional: listed, not counted missing
   part extras "Our decoders: YuE2-VAE-RS x3 v1, the Studio's default, and v2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"
-  hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v1-F32.gguf and _v2 (our decoders)" goldhub/YuE2-RS-Finetunes \
-          "VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf" "VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"
+  hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v1-F32.gguf (our default decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf"
+  OPTIONAL="the Studio sings with v1, its default; this part's Fetch brings v2" \
+    hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v2-F32.gguf (our second decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"
 fi
 
 # 08.11.2026: the transcriber (covers from a recording) is a part of its own, no longer fetched with every install: SheetSage2's head
@@ -372,6 +383,60 @@ if want stems; then
             model_bs_roformer_ep_317_sdr_12.9755.ckpt model_bs_roformer_ep_317_sdr_12.9755.yaml
   sep_model htdemucs_ft.yaml "$RS_REFINER_SEPARATION/demucs" htdemucs_ft.yaml \
             f7e0c4bc-ba3fe64a.th d12395a8-e57c48e6.th 92cfc3b6-ef3bcb9c.th 04573f0d-f3cf25b2.th
+fi
+
+# HERESY 3085 (Viktor 28.11.2026: «давай заберём все сепараторы, которых у нас нет, в ноду стеммера Огранщика»): the stemmer node's other engines,
+# a part of their own (4.6 GB with six and eight's own since HERESY 3093), fetched when asked (Engine → Models and LoRAs): BS-Roformer-Leap Xe from its author's repo at its pin (pcunwa/BS-Roformer-
+# Leap, Xe/: no licence stated, so never mirrored), the karaoke Mel-Band Roformer of aufr33 and viperx and MDX23C DrumSep (aufr33, jarredou) through
+# audio-separator's own list (no licence stated either), HTDemucs 6s (Meta, MIT) from our models repo once it holds it at its own pin
+# (goldhub/Ruach_Studio_Models_v2#stemmers in hf-revisions.txt), until then through audio-separator from Meta. What audio-separator brings is held to
+# the SHA-256 of the copies the Studio was checked with (lab/stem_engines.py lists them); the pinned downloads are held by the pin
+if want stemmers; then
+  part stemmers "Stemmer engines: six and eight stems (BS-Roformer-SW, becruily's karaoke, the winds) and the Refiner's other separators, BS-Roformer-Leap Xe, the aufr33 karaoke, MDX23C DrumSep and HTDemucs 6s (4.6 GB)"
+  held() {   # held FILE SHA256: a file here that is not the copy the Studio was checked with is said, never used quietly
+    [ $MODE = check ] || [ ! -s "$1" ] && return 0
+    [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || say_odd "${1#"$ROOT"/}" "(not the SHA-256 of the copy the Studio was checked with: --replace after deleting it fetches it again)"
+  }
+  # HERESY 3091: six and eight's own, which the Studio split with on the Forge alone; HERESY 3093: in this opt-in part, never at start: BS-Roformer-SW (its author's repo is gone: audio-separator's copy),
+  # becruily's karaoke (the bytes of his own repo at 93a5634), UVR's 17_HP-Wind_Inst (UVR's release) with the VR models' data audio-separator reads
+  # beside it; none states a licence, so none is mirrored; each held to the SHA-256 of the copy the Studio splits with (lab/stem_engines.py's BASE)
+  sep_model BS-Roformer-SW.ckpt "$RS_REFINER_SEPARATION/roformer" BS-Roformer-SW.ckpt BS-Roformer-SW.yaml
+  held "$RS_REFINER_SEPARATION/roformer/BS-Roformer-SW.ckpt" 24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e
+  sep_model mel_band_roformer_karaoke_becruily.ckpt "$RS_REFINER_SEPARATION/roformer" mel_band_roformer_karaoke_becruily.ckpt config_mel_band_roformer_karaoke_becruily.yaml
+  held "$RS_REFINER_SEPARATION/roformer/mel_band_roformer_karaoke_becruily.ckpt" d3aa262ac01df870b9fc033e9c7b6cad33fe04fc9c148b6c40841326a515a0e0
+  sep_model 17_HP-Wind_Inst-UVR.pth "$RS_REFINER_SEPARATION/vr" 17_HP-Wind_Inst-UVR.pth
+  held "$RS_REFINER_SEPARATION/vr/17_HP-Wind_Inst-UVR.pth" acc6d472b4b478da9c9ab5af45b167749e05a7f65b30c7d5988b3700a513aeee
+  # the VR models' data (no pin: its authors' list moves on), so the winds' first split needs no network; not a verdict, said when it does not come
+  if [ $MODE != check ] && [ -s "$RS_REFINER_SEPARATION/vr/17_HP-Wind_Inst-UVR.pth" ] && [ -x "$ROOT/.venv/bin/python" ]; then
+    "$ROOT/.venv/bin/python" -I - "$RS_REFINER_SEPARATION/vr" <<'PY' || echo "${D}          the VR models' data did not come: the winds' first split fetches it${X}"
+import json, os, sys, urllib.request
+d = sys.argv[1]
+for name, url in (("vr_model_data.json", "https://raw.githubusercontent.com/TRvlvr/application_data/main/vr_model_data/model_data_new.json"),
+                  ("mdx_model_data.json", "https://raw.githubusercontent.com/TRvlvr/application_data/main/mdx_model_data/model_data_new.json")):
+    p = os.path.join(d, name)
+    if os.path.isfile(p) and os.path.getsize(p) > 0:
+        continue
+    data = urllib.request.urlopen(url, timeout=60).read()
+    json.loads(data)
+    open(p + ".part", "wb").write(data)
+    os.replace(p + ".part", p)
+PY
+  fi
+  hf_into_at "${RS_REFINER_SEPARATION#"$ROOT"/}/roformer/Xe (pcunwa's BS-Roformer-Leap Xe, its vocal and its instrumental model; no licence stated: from its author, never mirrored)" \
+             pcunwa/BS-Roformer-Leap "$RS_REFINER_SEPARATION/roformer" Xe/bs_leap_xe_voc.ckpt Xe/leap_xe_config_voc.yaml Xe/bs_leap_xe_inst.ckpt Xe/leap_xe_config_inst.yaml
+  sep_model mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt "$RS_REFINER_SEPARATION/roformer" \
+            mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956_config.yaml
+  held "$RS_REFINER_SEPARATION/roformer/mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt" 1de20d459332fe8869aeb01327a31df0032262706e1365114e852dc271779813
+  mkdir -p "$RS_REFINER_SEPARATION/mdxc"
+  [ -s "$RS_REFINER_SEPARATION/mdxc/download_checks.json" ] || cp "$RS_REFINER_SEPARATION/roformer/download_checks.json" "$RS_REFINER_SEPARATION/mdxc/" 2>/dev/null
+  sep_model MDX23C-DrumSep-aufr33-jarredou.ckpt "$RS_REFINER_SEPARATION/mdxc" MDX23C-DrumSep-aufr33-jarredou.ckpt config_drumsep_mdx23c.yaml
+  held "$RS_REFINER_SEPARATION/mdxc/MDX23C-DrumSep-aufr33-jarredou.ckpt" d2a4aa53eb584d21eead358a4e66d1882ad182911be018f052b5da73be9096d0
+  SREV=$(awk -v k="goldhub/Ruach_Studio_Models_v2#stemmers" '$1 == k {print $2; exit}' "$PINS" 2>/dev/null)   # its own pin, once uploaded
+  if [ -n "$SREV" ]; then PIN_AS="$SREV" hf_into "${RS_REFINER_SEPARATION#"$ROOT"/}/demucs (HTDemucs 6s, Meta, MIT)" goldhub/Ruach_Studio_Models_v2 "separation/demucs/5c90dfd2-34c22ccb.th" "separation/demucs/htdemucs_6s.yaml"   # paths: repo
+  else
+    sep_model htdemucs_6s.yaml "$RS_REFINER_SEPARATION/demucs" htdemucs_6s.yaml 5c90dfd2-34c22ccb.th
+    held "$RS_REFINER_SEPARATION/demucs/5c90dfd2-34c22ccb.th" 34c22ccb381c6f9fdbf324f04e1e2fe21aaaf293f5ded163a162697ff9a02ddd
+  fi
 fi
 
 if want upscale; then
@@ -503,20 +568,6 @@ if [ -n "$NARRATOR" ]; then
   elif [ $MODE = check ]; then say_miss "audio.cpp's server" "→ bash tools/narrator-setup.sh builds it from build/audio.cpp"
   elif again bash "$ROOT/tools/narrator-setup.sh" --build; then say_got "audio.cpp's server" "($(bash "$ROOT/tools/narrator-setup.sh" --where 2>/dev/null))"
   else say_fail "audio.cpp's server" "(tools/narrator-setup.sh: $(why))"; fi
-fi
-
-# night 11→12.11.2026 (Viktor 11.11.2026: «оба движка дал бы в паблик… дальше ответственность и пальцедвижения пользователя»; Higgs v3 in the 2.0.8 cut):
-# the Narrator's second engine, Boson AI's Higgs TTS 3 (Higgs Audio v3), fetched by the user's own hand from Boson's own repos at their pins, never from
-# ours (we mirror none of it); the transformers loader's three small files (config with its auto_map, configuration and modeling) from multimodalart's
-# port, whose weights are Boson's byte for byte (model.safetensors 2f796526…). A gated repo needs the user's token: Engine → Models asks it once
-# (HF_TOKEN in this run's environment alone, never kept). Its licences and where each file goes: docs/NARRATOR-HIGGS.md; its Python: tools/narrator-higgs-setup.sh
-if [ -n "$HIGGS" ]; then
-  asked higgs "The Narrator's second engine: Boson AI's Higgs TTS 3 ($HIGGS) from Boson's own repos, under the Boson Higgs TTS 3 Research and Non-Commercial License (your own published works carry «This audio was created with Boson AI's Higgs Audio»)"
-  [ "$HIGGS" = bf16 ] || { echo "${R}--higgs takes bf16${X}"; exit 2; }
-  HD="$RS_NARRATOR/higgs-tts-3-4b"; TD="$RS_NARRATOR/higgs-audio-v2-tokenizer"
-  hf_into_at "narrator/higgs-tts-3-4b (Boson AI's Higgs TTS 3 and its LICENSE)" bosonai/higgs-tts-3-4b "$HD"              model.safetensors model.safetensors.index.json tokenizer.json tokenizer_config.json chat_template.jinja LICENSE README.md PROMPTING.md
-  hf_into_at "narrator/higgs-tts-3-4b (its transformers loader, from multimodalart's port)" multimodalart/higgs-audio-v3-tts-4b-transformers "$HD"              config.json configuration_higgs_multimodal_qwen3.py modeling_higgs_multimodal_qwen3.py
-  hf_into_at "narrator/higgs-audio-v2-tokenizer (Boson AI's audio tokenizer and its LICENSE)" bosonai/higgs-audio-v2-tokenizer "$TD"              config.json model.safetensors preprocessor_config.json LICENSE README.md
 fi
 
 # HERESY 1834 (Viktor 28.10.2026: «забирай large модель muscriptor, и пропишешь все три размера в Engine»): the weights of the sound-to-MIDI
@@ -807,6 +858,7 @@ fi
 # safest of the First Wave, only where the pinned repo has no RS-TW yet; there is no Q5_K_M of either, so a Q5_K_M install keeps m-a-p's alone.
 # --fw fetches any of the seven, asked.
 FW_REPO=goldhub/YuE2-RS-Finetunes
+FTW_REPO=goldhub/YuE2-RS-FTW-4.6B   # HERESY 3140: the Studio's default from 2.1.0, from its own repo (its GGUFs at the root), into models/engine/yue2/
 # HERESY 2065 (Viktor 04.11.2026: «выставляй дефолтную модель в Студии — RS-TW-2.0 для среза 2.0.6. Она у нас лучшая и безопасная по силе слияния»): the part brings RS-TW 2.0x0.75
 # at that quant when it is here already or the repo has it at its pin; RS-FW 2.4x0.75, as before, where the pinned repo has no RS-TW yet (said aloud).
 # Offline (the pinned file list unread) it is RS-TW, as on any other day: the row then says «unknown», as RS-FW's would
@@ -814,17 +866,45 @@ if want fw; then
   FWQ=""; for q in BF16 Q8_0 Q6_K; do [ -s "$(rs_engine_gguf "YuE2-3B-$q.gguf")" ] && { FWQ=$q; break; }; done
   # 08.11.2026: an install of 2.0.7 brings the default merge alone, without m-a-p's backbone beside it: its quant then
   [ -z "$FWQ" ] && for q in BF16 Q8_0 Q6_K; do for m in RS-TW-2.0x0.75 RS-FW-2.4x0.75; do [ -s "$(rs_engine_gguf "YuE2-3B-$m-$q.gguf")" ] && { FWQ=$q; break 2; }; done; done
+  # HERESY 3140 (Viktor 01.12.2026: «включать нашу 4.6B модель + x3 v1 декодер основными по дефолту»): the part is the Studio's default model:
+  # YuE2-RS-FTW-4.6B at Q8_0 (Q6_K where the backbone here is Q6_K) once heresy/hf-revisions.txt pins its repo and the pinned list holds it;
+  # RS-TW 2.0x0.75 as before until then (said aloud)
+  FTWQ=""; case "$FWQ" in BF16|Q8_0) FTWQ=Q8_0 ;; Q6_K) FTWQ=Q6_K ;; esac
+  # HERESY 3182: with no BF16, Q8_0 or Q6_K here, a 4.6B asked for by --ftw is the Studio's default all the same (lab/default_model.py's DEFAULTS)
+  if [ -z "$FWQ" ]; then for q in Q8_0 Q6_K BF16; do [ -s "$(rs_engine_gguf "YuE2-RS-FTW-4.6B-$q.gguf")" ] && { FTWQ=$q; break; }; done; fi
   FWM=RS-TW-2.0x0.75
+  if [ -n "$FTWQ" ] && [ "$(pin $FTW_REPO)" != main ]; then
+    if [ -s "$(rs_engine_gguf "YuE2-RS-FTW-4.6B-$FTWQ.gguf")" ]; then FWM=RS-FTW-4.6B
+    else
+      case "$(hf_complete $FTW_REPO "$(pin $FTW_REPO)" "$RS_ENGINE_YUE2" --include "YuE2-RS-FTW-4.6B-$FTWQ.gguf" 2>&1)" in *"no files matched"*) ;; *) FWM=RS-FTW-4.6B ;; esac
+    fi
+  fi
+  if [ $FWM = RS-FTW-4.6B ]; then
+    part fw "The Studio's default model: YuE2-RS-FTW-4.6B $FTWQ"
+    hf_into_at "${RS_ENGINE_YUE2#"$ROOT"/}/YuE2-RS-FTW-4.6B-$FTWQ.gguf (YuE2-RS-FTW-4.6B, the Studio's default)" $FTW_REPO "$RS_ENGINE_YUE2" "YuE2-RS-FTW-4.6B-$FTWQ.gguf"
+  elif [ -z "$FWQ" ]; then
+    # HERESY 3182 (the 2.1.0 Windows soak, round 1, 02.12.2026: a CPU VM's Engine → Models titled this part «Ruach Studio's own fine-tune: RS-TW
+    # 2.0x0.75, the Studio's default», all here with no row, where no RS-TW was and none could come): no BF16, Q8_0 or Q6_K backbone or merge here is
+    # a Q5_K_M machine (the processor, a card under 4.5 GB), and there is no 4.6B or fine-tune below Q6_K (3140): its default is m-a-p's YuE2-3B
+    # Q5_K_M, the install's own, said as such with its row; with no backbone at all, the row says so (launcher/fetch_heresy.py's fwpart, its twin)
+    B5="$(rs_engine_gguf YuE2-3B-Q5_K_M.gguf)"
+    if [ -s "$B5" ]; then part fw "The Studio's default model: m-a-p's YuE2-3B Q5_K_M (no YuE2-RS-FTW-4.6B or fine-tune below Q6_K)"
+      say_here "${B5#"$ROOT"/} (m-a-p's YuE2-3B, the Studio's default here)" "(the install's, at this machine's quant)"
+    else part fw "The Studio's default model: m-a-p's YuE2-3B (not here yet: the install brings it)"
+      say_miss "${RS_ENGINE_YUE2#"$ROOT"/} (m-a-p's YuE2-3B)" "(no backbone here: the install brings the one this machine takes)"
+    fi
+  else
   if [ -n "$FWQ" ] && [ ! -s "$(rs_engine_gguf "YuE2-3B-$FWM-$FWQ.gguf")" ]; then
     case "$(hf_complete $FW_REPO "$(pin $FW_REPO)" "$RS_ENGINE_FINETUNES/$FWM" --include "YuE2-3B-$FWM-$FWQ.gguf" 2>&1)" in *"no files matched"*) FWM=RS-FW-2.4x0.75 ;; esac
   fi
   if [ $FWM = RS-TW-2.0x0.75 ]; then part fw "Ruach Studio's own fine-tune: RS-TW 2.0x0.75, the Studio's default"
+    [ -n "$FTWQ" ] && echo "${D}          YuE2-RS-FTW-4.6B is not pinned in this Studio's heresy/hf-revisions.txt yet, or not in its repo at the pin: RS-TW 2.0x0.75, as before${X}"
   else
     part fw "Ruach Studio's own fine-tune: RS-FW 2.4x0.75, the Studio's default"
     echo "${D}          RS-TW 2.0x0.75 is not in $FW_REPO at its pin yet: RS-FW 2.4x0.75, as before${X}"
   fi
-  if [ -z "$FWQ" ]; then echo "${D}          no BF16, Q8_0 or Q6_K backbone here: m-a-p's alone (there is no Q5_K_M of the fine-tune)${X}"
-  else hf_into_at "${RS_ENGINE_FINETUNES#"$ROOT"/}/$FWM/YuE2-3B-$FWM-$FWQ.gguf (Ruach Studio's own fine-tune, the default)" $FW_REPO "$RS_ENGINE_FINETUNES/$FWM" "YuE2-3B-$FWM-$FWQ.gguf"; fi
+  hf_into_at "${RS_ENGINE_FINETUNES#"$ROOT"/}/$FWM/YuE2-3B-$FWM-$FWQ.gguf (Ruach Studio's own fine-tune, the default)" $FW_REPO "$RS_ENGINE_FINETUNES/$FWM" "YuE2-3B-$FWM-$FWQ.gguf"
+  fi
 fi
 if [ -n "$FW" ]; then
   case "$FW" in 0.7x0.75-*|1.5x0.75-*|2.4x0.75-*|3.4x0.7-*|3.4x0.75-*|4.0x0.65-*|4.0x0.7-*) ;; *) FW=none ;; esac
@@ -852,6 +932,23 @@ if [ -n "$TW" ]; then
     read -r answer; case "$answer" in y|Y|yes|да|Да) ;; *) go=0; echo "${D}          not downloaded${X}" ;; esac
   fi
   [ $go = 1 ] && hf_into_at "${RS_ENGINE_FINETUNES#"$ROOT"/}/RS-TW-${TW%-*}/YuE2-3B-RS-TW-$TW.gguf (Ruach Studio's RS-TW $TW merge)" $FW_REPO "$RS_ENGINE_FINETUNES/RS-TW-${TW%-*}" "YuE2-3B-RS-TW-$TW.gguf"
+fi
+
+# HERESY 3140 (Viktor 01.12.2026: «модель 4.6B тянем из её собственного репо»): YuE2-RS-FTW-4.6B at a quant, from its own repo at its pin, asked
+if [ -n "$FTW" ]; then
+  case "$FTW" in Q8_0) FTW_SIZE="4.9 GB" ;; Q6_K) FTW_SIZE="3.8 GB" ;; BF16) FTW_SIZE="9.2 GB" ;;
+    *) echo "${R}--ftw takes Q8_0, Q6_K or BF16${X}"; exit 2 ;; esac
+  asked ftw "YuE2-RS-FTW-4.6B $FTW (the Studio's default model, m-a-p's YuE2-3B grown to 38 layers: $FTW_REPO)"
+  if [ "$(pin $FTW_REPO)" = main ]; then
+    say_fail "${RS_ENGINE_YUE2#"$ROOT"/}/YuE2-RS-FTW-4.6B-$FTW.gguf" "($FTW_REPO is not pinned in heresy/hf-revisions.txt: a repo of ours is fetched only at a pin)"
+  else
+    go=1
+    if [ $MODE = fetch ] && [ $YES = 0 ] && [ ! -s "$(rs_engine_gguf "YuE2-RS-FTW-4.6B-$FTW.gguf")" ]; then
+      printf "%s" "Download $FTW_SIZE? The Studio's Engine (Compute) chooses it beside the other backbones after its next start. [y/N] "
+      read -r answer; case "$answer" in y|Y|yes|да|Да) ;; *) go=0; echo "${D}          not downloaded${X}" ;; esac
+    fi
+    [ $go = 1 ] && hf_into_at "${RS_ENGINE_YUE2#"$ROOT"/}/YuE2-RS-FTW-4.6B-$FTW.gguf (YuE2-RS-FTW-4.6B $FTW)" $FTW_REPO "$RS_ENGINE_YUE2" "YuE2-RS-FTW-4.6B-$FTW.gguf"
+  fi
 fi
 
 # HERESY 1285 (Viktor 09.10.2026: «LoRA пока что не скачались. Только Standard VAE»): the LoRAs the 💎 sets were made with come

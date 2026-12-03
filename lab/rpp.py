@@ -13,6 +13,10 @@ rest happens outside the Studio). What the Studio knows of a song and no plain s
   · HERESY 2226: the timed lyrics once more as MIDI lyric events, a word each (REAPER's MIDI editor and notation show them)
   · HERESY 2227: the score's chord symbols on a Chords track, a MIDI item a chord, named by it and carrying it as a text event
 
+  · DAW Ф5 · 07 (the mix out, asked with the DAW's mix): the lanes as the DAW plays them in place of the stems, each the version it plays
+    printed with what lies on the lane, its fader, pan, mute, solo and their automation REAPER's own (daw_out.py), the rest a lane, the take as
+    it came muted, the master's fader and fade; what has no counterpart in the notes
+
 Packed as derived/reaper/TITLE.zip in the take (the engine hands it over): TITLE/TITLE.RPP beside TITLE/audio/.
 REAPER reads plain-text projects; the format here was checked by REAPER itself (7.81), not only written."""
 import base64, json, re, subprocess, time, uuid, zipfile
@@ -28,6 +32,7 @@ COLORS = {"mix": (217, 157, 16), "vocals": (224, 93, 93), "instrumental": (93, 1
 # HERESY 1475: what waits, muted, when the project opens: the mix beside stems; a set's instrumental or whole voice beside its own
 # parts; every set less detailed than the most detailed one the take has (its parts would double the same sound)
 PARTS = {"instrumental": ("drums", "bass", "other", "guitar", "piano", "winds"), "vocals": ("lead_vocal", "backing_vocals")}
+KIT = ("kick", "snare", "toms", "hihat", "ride", "crash")   # HERESY 3085: the drum kit's pieces beside the whole drums: these wait while the drums play
 RANK = {"vocals": 0, "four": 1, "six": 2, "eight": 3}
 
 
@@ -41,7 +46,7 @@ def waiting(sources, modes):
         if mode == "mix":
             out.append(len(sources) > 1)
         else:
-            out.append(RANK.get(mode, 0) < top or any(n in have[mode] for n in PARTS.get(kind, ())))
+            out.append(RANK.get(mode, 0) < top or any(n in have[mode] for n in PARTS.get(kind, ())) or (kind in KIT and "drums" in have[mode]))
     return out
 
 def _q(s):
@@ -255,9 +260,65 @@ def chords_said(chords, why, abc):
     return f"chords: {len(chords)} as chord symbols" if chords else "no chord symbols in the score"
 
 
-def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Score"):   # HERESY 2913: «MuScriptor» for a transcription
+def _env(tag, pts):
+    """DAW Ф5 · 07: an envelope as REAPER 7.81 saves one, its points straight lines (shape 0)."""
+    return [f"<{tag}", "ACT 1 -1", "VIS 1 1 1", "LANEHEIGHT 0 0", "ARM 0", "DEFSHAPE 0 -1 -1", *(f"PT {a:.6f} {v:.10f} 0" for a, v in pts), ">"]
+
+
+def derived_of(d):
+    """The take's branch manifests, as daw_job.py reads them."""
+    out = []
+    for m in sorted((Path(d) / "derived").glob("*/manifest.json")):
+        try:
+            out.append(json.load(open(m, encoding="utf-8")))
+        except ValueError:
+            pass
+    return out
+
+
+def mix_tracks(work, p, ref, bpm):
+    """DAW Ф5 · 07: the DAW's mix (daw_out.plan) as REAPER tracks: the take as it came, muted, the reference (a project's silence left out); each
+    lane printed as the version it plays (24-bit at the set's rate, 32-bit float when it goes over full scale), its fader, pan (dual pan at the −3 dB law: the Studio's panner), mute,
+    solo and their automation REAPER's own; the note lanes (Ф3 · 08) as MIDI tracks."""
+    import numpy as np
+    import soundfile as sf
+    import daw_out
+    tracks = []
+    if ref is not None and not p["project"]:
+        label, kind, src = ref
+        wav = work / "audio" / f"{len(tracks):02d}-{kind}.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-ar", "48000", "-c:a", "pcm_s24le", str(wav)], check=True, timeout=600)
+        tracks.append(["<TRACK", f"NAME {_q(label)}", f"PEAKCOL {_col(kind)}", "MUTESOLO 1 0 0", "<ITEM", "POSITION 0", f"LENGTH {_seconds(wav):.6f}",
+                       f"NAME {_q(label)}", "<SOURCE WAVE", f"FILE {_q('audio/' + wav.name)}", ">", ">", ">"])
+    for ln in p["lanes"]:
+        kind = "other" if ln["rest"] else ln["name"]
+        safe = re.sub(r"[^\w.-]+", "_", ln["name"])
+        wav = work / "audio" / f"{len(tracks):02d}-{safe}.wav"
+        y = np.asarray(ln["audio"]).T.astype(np.float32)
+        sf.write(str(wav), y, p["rate"], subtype="PCM_24" if float(np.abs(y).max(initial=0.0)) <= 1.0 else "FLOAT")   # over full scale (its width, its trim): floating point
+        label = ln["title"] + (" \u00b7 " + ln["version"] if ln["version"] else "")
+        left, right = (0.0, 0.0) if ln["pans"] else daw_out.dual(ln["pan"])   # REAPER adds the knob to a pan envelope: the knob at the centre then
+        t = ["<TRACK", f"NAME {_q(label)}", f"PEAKCOL {_col(kind)}", "PANMODE 6", f"VOLPAN {ln['gain']:.10f} 0 {daw_out.PAN_LAW} {left:.6f} {right:.6f}",
+             f"MUTESOLO {int(ln['mute'])} {2 if ln['solo'] else 0} 0"]
+        if ln["vol"]:
+            t += _env("VOLENV2", ln["vol"])
+        if ln["pans"]:                                  # REAPER draws left up: its dual pan envelopes hold the pans' negatives
+            t += _env("DUALPANENVL2", [(a, -x) for a, x, _y in ln["pans"]]) + _env("DUALPANENV2", [(a, -y) for a, _x, y in ln["pans"]])
+        t += ["<ITEM", "POSITION 0", f"LENGTH {p['frames'] / p['rate']:.6f}", f"NAME {_q(label)}", "<SOURCE WAVE", f"FILE {_q('audio/' + wav.name)}", ">", ">", ">"]
+        tracks.append(t)
+    for title, data in p["notes"]:                      # Ф3 · 08's note lanes, a MIDI track each (daw_out.note_lanes)
+        div, voices = midi_tracks(data)
+        for v in voices:
+            lines, end = _midi_chunk(div, v)
+            tracks.append(["<TRACK", f"NAME {_q(title + ' · ' + v['name'])}", f"PEAKCOL {_col('score')}", "MUTESOLO 0 0 0", "<ITEM", "POSITION 0",
+                           f"LENGTH {end / PPQ * 60.0 / bpm:.6f}", f"NAME {_q(title)}", "<SOURCE MIDI", *lines, ">", ">", ">"])
+    return tracks
+
+
+def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Score", daw=None):   # HERESY 2913: «MuScriptor» for a transcription
     """The take NAME as derived/reaper/TITLE.zip; returns its path and what went in. MARKS: the markers of your own
-    (HERESY 2201), as user_marks reads them."""
+    (HERESY 2201), as user_marks reads them. DAW (Ф5 · 07): the DAW's mix ({set, mix, versions}, daw_out.plan): the lanes as they play in place
+    of the stems; None, the take's stems as ever."""
     from dawproject import tempo_meter                   # the score's Q: and M: (or the style's bpm), as there
     d = outputs / name
     if "/" in name or name.startswith(".") or not (d / "meta.json").is_file():
@@ -297,7 +358,14 @@ def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Sco
     work = out_dir / f".{safe}-{uuid.uuid4().hex[:8]}"
     (work / "audio").mkdir(parents=True)
     said, tracks, length = [], [], 0.0
-    for (label, kind, src), muted in zip(sources, mutes):
+    mixp = None
+    if daw is not None:                                  # DAW Ф5 · 07: the DAW's mix out
+        import daw_out
+        mixp = daw_out.plan(d, daw, derived_of(d))
+        tracks = mix_tracks(work, mixp, sources[0], bpm)
+        length = mixp["seconds"]
+        said.append(mixp["said"][0] + (f"; not carried over: {len(mixp['untranslated'])} (the project's notes say what)" if mixp["untranslated"] else ""))
+    for (label, kind, src), muted in (() if mixp else zip(sources, mutes)):
         wav = work / "audio" / f"{len(tracks):02d}-{kind}.wav"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-ar", "48000", "-c:a", "pcm_s24le", str(wav)], check=True, timeout=600)
         secs = _seconds(wav); length = max(length, secs)
@@ -305,7 +373,8 @@ def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Sco
         tracks.append([f"<TRACK", f"NAME {_q(label)}", f"PEAKCOL {_col(kind)}", f"MUTESOLO {mute} 0 0",
                        "<ITEM", "POSITION 0", f"LENGTH {secs:.6f}", f"NAME {_q(label)}",
                        "<SOURCE WAVE", f"FILE {_q('audio/' + wav.name)}", ">", ">", ">"])
-    said.append(f"{len(sources)} audio track{'s' if len(sources) > 1 else ''}")
+    if mixp is None:
+        said.append(f"{len(sources)} audio track{'s' if len(sources) > 1 else ''}")
     if midi:
         div, voices = midi_tracks(midi)
         for v in voices:
@@ -358,16 +427,20 @@ def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Sco
         said.append(marks_said(mine, refused))
     notes = [title, f"Made in Ruach Studio, {time.strftime('%Y-%m-%d %H:%M')}: {name}", "",
              "Style: " + (req.get("style") or "").replace("\n", " "),
-             f"Seeds: music {req.get('lm_seed', '?')} · sound {req.get('seed', '?')}",
+             (f"Seeds: score {req['abc_seed']} · " if req.get("abc_seed") is not None else "Seeds: ") + f"music {req.get('lm_seed', '?')} · sound {req.get('seed', '?')}",   # HERESY 3169
              f"Tempo {bpm:g} bpm, {num}/{den}, " + ("from the score (the song as sung may drift from it)" if re.search(r"^Q:", req.get("abc") or "", re.M)
                  else "from the style" if re.search(r"\d{2,3}(?:\.\d+)?\s*bpm", req.get("style") or "", re.I) else "not given: a placeholder")]
     # the tempo as REAPER itself saves it (read back from a project REAPER wrote, 02.10.2026): the TEMPO line and the
     # tempo envelope's first point, which carries the tempo and the meter ((den << 16) | num). REAPER applies the map
     # a few UI cycles after loading: a script that asks at once still hears the default 120.
+    if mixp:
+        notes += daw_out.notes(mixp)
     rpp = [f'<REAPER_PROJECT 0.1 "7.81/linux-x86_64" {int(time.time())} 0', "<NOTES 0 2", *("|" + n for n in notes), ">",
            f"TEMPO {bpm:g} {num} {den} 0",
            "<TEMPOENVEX", "ACT 1 -1", "VIS 1 0 1", "LANEHEIGHT 0 0", "ARM 0", "DEFSHAPE 1 -1 -1",
            f'PT 0.000000000000 {bpm:.10f} 1 {(den << 16) | num} 0 1 0 "" 0 9 0 AB', ">", *markers]
+    if mixp:                                             # DAW Ф5 · 07: the master's fader and the song's fade
+        rpp += [f"MASTER_VOLUME {mixp['master']['gain']:.10f} 0 -1 -1 1"] + (_env("MASTERVOLENV2", mixp["master"]["vol"]) if mixp["master"]["vol"] else [])
     for t in tracks:
         rpp += t
     rpp.append(">")
@@ -389,5 +462,9 @@ def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Sco
     for f in sorted(work.rglob("*"), reverse=True):        # the build folder is ours, made a moment ago
         f.unlink() if f.is_file() else f.rmdir()
     work.rmdir()
-    return z, {"tracks": [t[1][5:].strip('"\'`') for t in tracks], "bpm": round(bpm, 2), "meter": f"{num}/{den}", "said": said, "marks": len(mine),
-                "lyric_events": len(words) if rows else 0, "chords": len(chords)}
+    out = {"tracks": [t[1][5:].strip('"\'`') for t in tracks], "bpm": round(bpm, 2), "meter": f"{num}/{den}", "said": said, "marks": len(mine),
+           "lyric_events": len(words) if rows else 0, "chords": len(chords)}
+    if mixp:                                             # DAW Ф5 · 07: what went as the host's own, what has no counterpart
+        out["mix"] = {"lanes": len(mixp["lanes"]), "untranslated": mixp["untranslated"], "set": mixp["set"],
+                      "printed": {ln["name"]: ln["printed"] for ln in mixp["lanes"] if not ln.get("rest")}}   # what each lane carries, kept by the lab
+    return z, out

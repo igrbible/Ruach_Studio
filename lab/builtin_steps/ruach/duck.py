@@ -63,7 +63,10 @@ def main():
     if "bass" not in files or "drums" not in files:
         raise SystemExit("this set has no bass and drums apart: split the take into four stems or more")
     given = p.get("_versions") or {}
-    bass, sr = sf.read(given.get("bass") or str(sdir / files["bass"]["file"]), dtype="float64", always_2d=True)
+    one = p.get("_lane") if isinstance(p.get("_lane"), dict) else None   # HERESY 3122: the DAW's insert on the bass lane: its version in hand
+    if one and one.get("name") != "bass":
+        raise SystemExit("Bass under the kick works on the bass lane only")
+    bass, sr = sf.read(str(one["file"]) if one else given.get("bass") or str(sdir / files["bass"]["file"]), dtype="float64", always_2d=True)
     drums, sr2 = sf.read(given.get("drums") or str(sdir / files["drums"]["file"]), dtype="float64", always_2d=True)
     if sr != sr2:
         raise SystemExit("the bass and the drums are at different rates")
@@ -80,7 +83,7 @@ def main():
     rel = sdir.resolve()
     take = rel.parent.parent if rel.parent.name == "derived" else rel.parent
     set_rel = rel.relative_to(take).as_posix()
-    print(json.dumps({"files": [{"name": "Bass (under the kick)", "file": "bass.flac", "seconds": round(len(y) / sr, 2), "source": f"{set_rel}/{files['bass']['file']}"}],
+    print(json.dumps({"files": [{"name": "Bass (under the kick)", "file": "bass.flac", "seconds": round(len(y) / sr, 2), "source": str(one["source"]) if one else f"{set_rel}/{files['bass']['file']}"}],
                       "measure": {"kicks": kicks, "depth_db": depth, "freq_hz": freq, "release_ms": release, "mean_while_kick_db": round(during, 2),
                                   "low_band_change_db": round(10 * np.log10((e_out + 1e-12) / (e_in + 1e-12)), 2)},
                       "summary": f"{kicks} kicks found; the bass under {freq:g} Hz lowered by {during:.1f} dB on average while they sound, as it was between them",

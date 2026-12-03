@@ -251,6 +251,12 @@
         chain.started = "";
         chain.hooks && chain.hooks.toast && chain.hooks.toast("The chain stopped at " + (job.error || "a step"), "bad");
         if (window.RuachChime) window.RuachChime.ring(false);   // HERESY 1275
+        // HERESY 3020 (the review: the way's stems or a card step refused by busy cards ended the way, offering nothing): who holds the cards, and what
+        // its card steps can do instead (the processor where they run there, a wait for a card); the choice runs the same way again
+        var body = chain.lastBody;
+        if (job.busy && body && body.name === name && window.HeresyDialog && window.HeresyDialog.cardsBusy) {
+          window.HeresyDialog.cardsBusy(job.busy).then(function (hw) { if (hw && state.take && state.take.name === name) startChain(Object.assign({}, body, { hw: hw })); });
+        }
       }
     }).catch(function () { /* the lab will answer on the next take */ });
   }
@@ -258,6 +264,7 @@
     var D = window.HeresyDerived, body = {
       name: state.take ? state.take.name : "", debuzz: $("pcDebuzz").checked, strength: parseFloat($("pcStrength").value),   // 1562: a batch has none
       upscale: $("pcUpscale").checked, upscale_mode: $("pcUpMode").value, stems: $("pcStems").checked, stems_mode: $("pcStemsMode").value,
+      stems_engines: D && D.stemEngines ? D.stemEngines($("pcStemsMode").value) : "",   // HERESY 3085: the stemmer node's engines
       // HERESY 1148, 1169: the de-esser as the Remaster step has it when the chain splits stems (a voice of its own); without
       // them a single file has none, and the record says off instead of a de-ess that never ran
       remaster: D && D.remasterSettings ? Object.assign(D.remasterSettings(), { deess: $("pcStems").checked && !!D.chainDeess && D.chainDeess() }) : {},
@@ -376,12 +383,16 @@
     if (!b || b.status === "none" || !b.items) { box.hidden = true; box.innerHTML = ""; return; }
     var items = b.items, done = items.filter(function (x) { return x.status === "done"; }).length, bad = items.filter(function (x) { return x.status === "failed"; }).length,
         cur = items.filter(function (x) { return x.status === "running"; })[0], run = b.status === "running";
+    var left = (b.left || []).length, held = !run && !!b.busy && left > 0;   // HERESY 3074: stopped where the cards were busy, what is left kept for one answer
+    BATCH.last = b;
     box.hidden = false;
     box.innerHTML = '<span class="pc-bar' + (run ? " is-running" : bad ? " is-failed" : "") + '"><i style="width:' + Math.round(100 * (done + bad) / Math.max(1, items.length)) + '%"></i></span>' +
       "<span>" + esc(run ? tr("Batch: {0} of {1} done").replace("{0}", done + bad).replace("{1}", items.length) : b.status === "stopped" ? tr("Batch stopped: {0} of {1} done").replace("{0}", done + bad).replace("{1}", items.length)
         : tr("Batch done: {0} takes").replace("{0}", items.length)) + "</span>" +
       (bad ? '<span class="is-bad"> \u00b7 ' + esc(tr("{0} failed").replace("{0}", bad)) + "</span>" : "") +
       (cur ? '<span> \u00b7 ' + esc(tr("now:")) + ' <b translate="no">' + esc(titleOf(cur.name)) + "</b></span>" : "") +
+      (held ? '<span class="is-bad"> \u00b7 ' + esc(tr("the cards are busy: {0} left").replace("{0}", left)) + '</span> <button type="button" class="btn ghost small" id="pcBatchBusy">' +
+        esc(tr("Choose…")) + "</button>" : "") +
       (run && !b.stop ? ' <button type="button" class="btn ghost small" id="pcBatchStop">' + esc(tr("Stop")) + "</button>" : "");
   }
   function watchBatch() {
@@ -391,6 +402,11 @@
       if (b.status === "running") { BATCH.was = b.id; BATCH.timer = setTimeout(watchBatch, 3000); return; }
       if (BATCH.was && BATCH.was === b.id) {           // the end of the one watched: said once
         BATCH.was = "";
+        if (b.busy && (b.left || []).length) {         // HERESY 3074: a way refused by busy cards: one question for it and the takes after it
+          if (window.HeresyDerived) window.HeresyDerived.refresh();
+          batchBusy(b);
+          return;
+        }
         var bad = (b.items || []).filter(function (x) { return x.status === "failed"; }).length;
         chain.hooks.toast && chain.hooks.toast(tr("Batch done: {0} takes").replace("{0}", (b.items || []).length) + (bad ? " \u00b7 " + tr("{0} failed").replace("{0}", bad) : ""), bad ? "bad" : "");
         if (window.RuachChime) window.RuachChime.ring(!bad);
@@ -398,6 +414,25 @@
       }
     }).catch(function () { /* an older lab: no batches */ });
   }
+  // HERESY 3074 (the batch passed no card choice to its ways, and a way refused by busy cards failed with no offer, the next takes failing the same way):
+  // the batch stopped where a way was refused, its offer and what is left kept; asked once in the Studio's dialog, the choice (the processor, a wait
+  // for a card) runs what is left, the same way as sent, with it (POST /lab/chain/batch/again); Cancel leaves them, said on the batch's line
+  function batchBusy(b) {
+    if (!b || !b.busy || !(b.left || []).length || BATCH.asking || !window.HeresyDialog || !window.HeresyDialog.cardsBusy) return;
+    BATCH.asking = true;
+    var n = b.left.length, first = titleOf(b.left[0]);
+    var more = n > 1 ? tr("The batch stopped at “{0}”: your choice goes for it and the takes after it ({1} in all).").replace("{0}", first).replace("{1}", n)
+      : tr("The batch stopped at “{0}”: your choice goes for it.").replace("{0}", first);
+    window.HeresyDialog.cardsBusy(b.busy, { more: more }).then(function (hw) {
+      BATCH.asking = false;
+      if (hw !== "cpu" && hw !== "wait") return;
+      fetch("/lab/chain/batch/again", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hw: hw }) })
+        .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error || r.status); return x; }); })
+        .then(function (x) { paintBatch(x); watchBatch(); })
+        .catch(function (e) { chain.hooks.toast && chain.hooks.toast(tr("The batch did not start: {0}").replace("{0}", e.message), "bad"); });
+    }, function () { BATCH.asking = false; });
+  }
+  window.ruachBatchBusy = batchBusy;                   // for the checks
 
   // ---- HERESY 1553: the chain's profiles. The pipelines the Studio ships and the plugins bring (the lab's GET /refiner/profiles,
   // «pipelines»), checked there against the steps that are here; the one chosen and its bypassed steps kept in this browser
@@ -528,6 +563,7 @@
       var s = JSON.parse(JSON.stringify(x));
       if (s.step === "daw" && s.mix === "current") s.mix = dawNow();
       if (s.step === "remaster") s.settings = Object.assign(D && D.remasterSettings ? D.remasterSettings() : {}, s.settings || {});   // the profile's preset over the step's own settings
+      if (s.step === "stems" && !s.set && D && D.stemEngines && D.stemEngines(s.mode || "eight")) s.engines = D.stemEngines(s.mode || "eight");   // HERESY 3085: the node's engines
       if (untilNode && pipeNode(x) === untilNode) until = out.length;
       out.push(s);
     });
@@ -539,6 +575,7 @@
     return body;
   }
   function startChain(body) {
+    chain.lastBody = body;                           // HERESY 3020 (the review): run again with the card steps' choice
     $("pcRun").disabled = true;
     fetch("/lab/chain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || r.status); return b; }); })
@@ -588,6 +625,7 @@
     $("pcBatch").addEventListener("click", function () { bucketOpen(); });  // HERESY 1562; 1955: the bucket
     bucketRecall(); bucketCount();
     $("pcWayNew").addEventListener("click", wayNew);   // HERESY 1598
+    $("postChain").addEventListener("click", function (e) { if (e.target.closest("#pcBatchBusy")) batchBusy(BATCH.last); });   // HERESY 3074: asked again from its line
     $("postChain").addEventListener("click", function (e) {
       if (!e.target.closest("#pcBatchStop")) return;
       e.target.disabled = true;
@@ -1375,6 +1413,10 @@
   // the reason where it does not. Nothing runs. The target: the node the chain runs up to and the test goes to, ◎ on it
   var STEM_NAMES = { four: ["vocals", "drums", "bass", "other", "instrumental"], six: ["vocals", "drums", "bass", "guitar", "piano", "other", "instrumental"],
                      eight: ["lead_vocal", "backing_vocals", "drums", "bass", "guitar", "piano", "winds", "other", "instrumental"], vocals: ["vocals", "instrumental"] };
+  function kitOf(set) {                              // HERESY 3085: the drum kit's pieces, when the stemmer node splits the drums once more
+    var D = window.HeresyDerived, e = D && D.engines ? D.engines() : null;
+    return e && /(^|,)drums=kit(,|$)/.test(D.stemEngines(set)) ? e.kit || [] : [];
+  }
   function wayCheck(untilId, gate) {
     var way = wayNow(), end = untilId ? lastAt(way, untilId) : way.length - 1, set = null, out = [];
     if (untilId && end < 0) return { off: true, steps: [] };
@@ -1385,7 +1427,7 @@
       else if (st.step === "plugin") {
         if (spec.input === "stems" && set === null) why = tr("it works on a set of stems: put Stems before it");
         else if (st.stem && set === null) why = tr("it takes the stem {0}: put Stems before it").replace("{0}", st.stem);
-        else if (st.stem && set && STEM_NAMES[set] && STEM_NAMES[set].indexOf(st.stem) < 0) why = tr("{0}: no {1} among them").replace("{0}", tr(PIPE_MODE[set] || set)).replace("{1}", st.stem);
+        else if (st.stem && set && STEM_NAMES[set] && STEM_NAMES[set].concat(kitOf(set)).indexOf(st.stem) < 0) why = tr("{0}: no {1} among them").replace("{0}", tr(PIPE_MODE[set] || set)).replace("{1}", st.stem);
         else if (spec.hardware && gate !== true) why = gate && gate.failed ? tr("the gateway's interfaces could not be read: {0}").replace("{0}", gate.failed)   // HERESY 2339
           : tr("it goes through the gateway: choose its interfaces in Audio I/O");
       }
@@ -2783,8 +2825,9 @@
     }).join("") + "</ul>" : '<p class="row-hint">None.</p>';
     $("auSaid").textContent = (d.said || []).map(tr).join(" \u00b7 ");
     var ins = [], outs = [];
-    (d.physical || []).forEach(function (p) { var lab = p.card_name + " \u00b7 " + p.name; if (p.out) outs.push([p.alsa, lab, p.formats && p.formats.out]); if (p.in) ins.push([p.alsa, lab, p.formats && p.formats.in]); });
-    v.forEach(function (x) { var a = x.alsa || x.name, lab = x.kind + " \u00b7 " + a; if (x.out) outs.push([a, lab]); if (x.in) ins.push([a, lab]); });   // 1514: by its ALSA address
+    // HERESY 3016: Windows' devices are shown by their own names, but the gateway and the monitor are Linux's: no choice is made of them
+    if (!d.linux_only) (d.physical || []).forEach(function (p) { var lab = p.card_name + " \u00b7 " + p.name; if (p.out) outs.push([p.alsa, lab, p.formats && p.formats.out]); if (p.in) ins.push([p.alsa, lab, p.formats && p.formats.in]); });
+    if (!d.linux_only) v.forEach(function (x) { var a = x.alsa || x.name, lab = x.kind + " \u00b7 " + a; if (x.out) outs.push([a, lab]); if (x.in) ins.push([a, lab]); });   // 1514: by its ALSA address
     var g = d.gateway || {};
     function fill(sel, list, want) {
       sel.innerHTML = '<option value="">\u2014 none \u2014</option>' + list.map(function (o) { return '<option value="' + esc(o[0]) + '" translate="no">' + esc(o[1]) + "</option>"; }).join("");

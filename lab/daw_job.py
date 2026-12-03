@@ -28,6 +28,11 @@ for m in sorted((d / "derived").glob("*/manifest.json")):
         pass
 info = daw.set_info(d, spec["set"], derived)
 picked = spec.get("versions") or {}
+if spec.get("mix") is not None:
+    spec["mix"] = daw.kit_waits(info, spec["mix"])   # HERESY 3097: the kit's pieces beside the whole drums muted where the mix says nothing of them
+    if (spec.get("mix") or {}).get("schema") == daw_mix.SCHEMA:   # DAW Ф5 · 07: a version come back printed hears only what changed on its lane since
+        import daw_return
+        spec["mix"] = daw_return.unprinted(spec["mix"], info, picked)
 
 
 def read(rel):
@@ -48,7 +53,7 @@ def fit(x):
 names, signals, residual, used = [], [], source.copy(), {}
 for s in info["strips"]:
     own = fit(read(s["path"]))
-    if not s.get("added"):                            # HERESY 1929: an added strip (an ambient layer) is no part of the set
+    if daw.in_rest(s):                                # HERESY 1929: an added strip (an ambient layer) is no part of the set; 3097: nor the kit
         residual -= own                               # the rest: what the source holds beyond the set's own parts
     path = picked.get(s["name"]) or s["path"]
     if path not in [v["path"] for v in s["versions"]]:
@@ -89,7 +94,8 @@ if spec.get("bounce"):                                 # HERESY 2316: what the m
     sys.exit(0)
 if (spec.get("mix") or {}).get("schema") == daw_mix.SCHEMA:     # HERESY 1531: the Refiner's mixer
     mixed, report, printed = daw_mix.render(info["rate"], [(n, x.astype(np.float64)) for n, x in zip(names, signals)] + [(daw.REST, residual)],
-                                           spec["mix"], keep=bool(spec.get("print")), alts=alts)   # HERESY 2948
+                                           spec["mix"], keep=bool(spec.get("print")), alts=alts,
+                                           waiting=daw.waiting(info))   # HERESY 2948; 3097: a neutral mix is still one with the kit waiting
     lowered = report["lowered_db"]
     if printed:
         (out / "stems").mkdir(exist_ok=True)
@@ -98,7 +104,7 @@ if (spec.get("mix") or {}).get("schema") == daw_mix.SCHEMA:     # HERESY 1531: t
             files.append({"name": n, "file": f"stems/{n}.flac", "seconds": round(frames / info["rate"], 2)})
 else:
     stems = pst.Stems(info["rate"], tuple(names), tuple(signals), residual.astype(np.float32), source=info["set"])
-    settings = pst.parse_mix(json.dumps(spec.get("mix") or {"schema": pst.MIX_SCHEMA, "strips": {}}))
+    settings = pst.parse_mix(json.dumps(daw.kit_waits(info, spec.get("mix") or {"schema": pst.MIX_SCHEMA, "strips": {}})))   # 3097
     mixed, report = pst.mix(stems, settings, effects=effects_for(settings.buses))
     peak = float(np.max(np.abs(mixed))) if mixed.size else 0.0
     lowered = 0.0

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Ruach Studio · fetch-models.sh — the models a song needs, each said with its size before anything comes.
 #
-#   ./fetch-models.sh                  the whole of YuE2 (HERESY 2952): the Studio's default backbone and m-a-p's own at this card's quant,
+#   ./fetch-models.sh                  the whole of YuE2 (HERESY 2952): the Studio's default backbone (3140: YuE2-RS-FTW-4.6B) and m-a-p's own,
 #                                      the decoders (m-a-p's Standard, which also encodes, and our YuE2-VAE-RS x3 v1, the default: HERESY 2329),
 #                                      the transcriber (SheetSage2 with MERT-v2-FullSong, F32) and its Refined mode (anime-song's, CC BY-NC 4.0)
 #   ./fetch-models.sh --quant Q8_0     the backbone at another quant: BF16, Q8_0, Q6_K, or Q5_K_M (m-a-p's own: no fine-tune at it)
@@ -60,9 +60,12 @@ fi
 # shellcheck source=tools/hf-env.sh
 source "$ROOT/tools/hf-env.sh"
 V2=goldhub/Ruach_Studio_Models_v2      # HERESY 1445: m-a-p's GGUFs (Serveurperso's, byte for byte), the decoders, Whisper, UniverSR…
-FT=goldhub/YuE2-RS-Finetunes           # HERESY 1794: Ruach Studio's own fine-tunes; 2065: RS-TW 2.0x0.75, the Studio's default
+FT=goldhub/YuE2-RS-Finetunes           # HERESY 1794: Ruach Studio's own fine-tunes; 2065: RS-TW 2.0x0.75, the Studio's default until 2.1.0
+# HERESY 3140 (Viktor 01.12.2026: «включать нашу 4.6B модель + x3 v1 декодер основными по дефолту»; «модель 4.6B тянем из её собственного репо»):
+# YuE2-RS-FTW-4.6B, the Studio's default from 2.1.0, from its own repo (its GGUFs at the root), so its counter says who takes it
+FTW=goldhub/YuE2-RS-FTW-4.6B
 RS=$FT                                 # HERESY 2329: our decoders, YuE2-VAE-RS x3 v1 (the Studio's default, 2306) and v2, float32; HERESY 2330 (11.11.2026): public now, in goldhub/YuE2-RS-Finetunes under VAE-RS/ (the private goldhub/YuE2-VAE-RS no more)
-V2R=$(hf_rev $V2); FTR=$(hf_rev $FT); RSR=$(hf_rev $RS)
+V2R=$(hf_rev $V2); FTR=$(hf_rev $FT); RSR=$(hf_rev $RS); FTWR=$(hf_rev $FTW)
 V2REF=$(awk -v k="$V2#refined" '$1 == k {print $2; exit}' "$ROOT/heresy/hf-revisions.txt" 2>/dev/null)   # HERESY 2388: the Refined mode's own pin
 if [ -z "$QUANT" ]; then   # this card's, as launcher/install.sh and the AppImage take it (launcher/env.sh's ruach_quant)
   QUANT=$(bash -c '. "$1/launcher/env.sh" >/dev/null 2>&1; ruach_quant' _ "$ROOT" 2>/dev/null); QUANT=${QUANT:-BF16}
@@ -80,10 +83,19 @@ has() { [[ ",$want," == *",$1,"* ]]; }
 # the repo's path name where 2.0.6 kept it, lab/paths.py's map says where it lands now (models_plan.py and the download below read it so)
 E="$ROOT/tmp/fetch-models.entries"; mkdir -p "$ROOT/tmp"; : > "$E"
 add() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-.}" "$5" >> "$E"; }   # «.»: the Studio's own folder (a tab-separated read drops an empty field)
-# the Studio's default backbone (start.sh starts it when settings.json names no model): RS-TW 2.0x0.75 at the quant; RS-FW 2.4x0.75
+ftw_quant() { case "$1" in BF16|Q8_0) echo Q8_0 ;; Q6_K) echo Q6_K ;; esac; }   # HERESY 3140: the 4.6B's quant for the card's (lab/default_model.py's ftw_quant)
+# the Studio's default backbone (start.sh starts it when settings.json names no model): HERESY 3140: YuE2-RS-FTW-4.6B (above); else RS-TW 2.0x0.75 at the quant; RS-FW 2.4x0.75
 # where the pinned repo has no RS-TW at it; m-a-p's own at Q5_K_M (there is no fine-tune at it) or where the repo has neither
 backbone() {
-  local m out
+  local m out fq
+  # HERESY 3140: the 4.6B first, at Q8_0 (Q6_K where the card takes Q6_K; BF16 is offered beside it in Engine -> Models and LoRAs), once
+  # heresy/hf-revisions.txt pins its repo: a repo of ours is fetched only at a pin our manifest holds (tools/hf_guard.py), so until then the
+  # install takes RS-TW 2.0x0.75 as before; none at Q5_K_M (no 4.6B below Q6_K: m-a-p's YuE2-3B there, as before)
+  fq=$(ftw_quant "$QUANT")
+  if [ -n "$fq" ] && [ "$FTWR" != main ]; then
+    out=$(printf '%s\t%s\t%s\t%s\t%s\n' $FTW "$FTWR" "YuE2-RS-FTW-4.6B-$fq.gguf" models song | "$HPY" "$ROOT/tools/models_plan.py" "$ROOT" 2>/dev/null)
+    case "$out" in gone*|"#offline"*|"") ;; *) add $FTW "$FTWR" "YuE2-RS-FTW-4.6B-$fq.gguf" models song; return ;; esac
+  fi
   if [ "$QUANT" != Q5_K_M ]; then
     for m in RS-TW-2.0x0.75 RS-FW-2.4x0.75; do
       out=$(printf '%s\t%s\t%s\t%s\t%s\n' $FT "$FTR" "YuE2-3B-$m-$QUANT.gguf" models song | "$HPY" "$ROOT/tools/models_plan.py" "$ROOT" 2>/dev/null)
@@ -114,7 +126,9 @@ pack_entries() {
   # HERESY 2625: the transcriber in F32 (Viktor 15.11.2026: «Форсионно переводи обе модели в F32»); an install that has the Q8_0 pair keeps it as the lighter choice
   if has transcriber; then add $V2 "$V2R" "models/SheetSage2-F32.gguf" "" transcriber; add $V2 "$V2R" "models/MERT-v2-FullSong-F32.gguf" "" transcriber; fi   # paths: repo
   if has upscale; then add $V2 "$V2R" "universr/*" "" upscale; add $V2 "$V2R" "models/upbundle/apollo/*" "" upscale; fi   # paths: repo
-  if has fw && [ "$QUANT" != Q5_K_M ]; then add $FT "$FTR" "YuE2-3B-RS-TW-2.0x0.75-$QUANT.gguf" models fw; fi
+  # HERESY 3140: the part «fw» is the Studio's default model: the 4.6B once its repo is pinned here, RS-TW 2.0x0.75 before
+  if has fw && [ -n "$(ftw_quant "$QUANT")" ] && [ "$FTWR" != main ]; then add $FTW "$FTWR" "YuE2-RS-FTW-4.6B-$(ftw_quant "$QUANT").gguf" models fw
+  elif has fw && [ "$QUANT" != Q5_K_M ]; then add $FT "$FTR" "YuE2-3B-RS-TW-2.0x0.75-$QUANT.gguf" models fw; fi
   if has loras; then   # the Studio's own and the Kit's library as v2 holds them (loras/<folder>/<file>), and the Kit's three from their authors
     add $V2 "$V2R" "loras/*" . loras
     local e folder repo sub files f
@@ -130,6 +144,13 @@ if [ $UPDATE = 1 ]; then
   # every file the Studio can have from these repos, at every quant: models_plan.py --update keeps only those here that changed
   for q in BF16 Q8_0 Q6_K Q5_K_M; do add $V2 "$V2R" "models/YuE2-3B-$q.gguf" "" song; done   # paths: repo
   for q in BF16 Q8_0 Q6_K; do for m in RS-TW-2.0x0.75 RS-TW-2.0x0.9 RS-FW-2.4x0.75; do add $FT "$FTR" "YuE2-3B-$m-$q.gguf" models song; done; done
+  # HERESY 3140: the 4.6B is the Studio's default from 2.1.0, so an update brings it once at the card's quant («newdefault», as our decoder in
+  # 2.0.7), first (models_plan.py keeps a repo path's first line), then any quant of it here that changed; lab/default_model.py switches an
+  # old default to it at the next start. Only once heresy/hf-revisions.txt pins its repo
+  if [ "$FTWR" != main ]; then
+    [ -n "$(ftw_quant "$QUANT")" ] && add $FTW "$FTWR" "YuE2-RS-FTW-4.6B-$(ftw_quant "$QUANT").gguf" models newdefault
+    for q in Q8_0 Q6_K BF16; do add $FTW "$FTWR" "YuE2-RS-FTW-4.6B-$q.gguf" models song; done
+  fi
   add $V2 "$V2R" "models/YuE2-Vae-F32.gguf" "" song   # paths: repo
   # HERESY 2329: our decoder is the Studio's default from 2.0.7, so an update brings it once («newdefault»: wanted though not here);
   # v2 only where it is here already (a newer pin)
@@ -150,7 +171,7 @@ offline=$(awk -F'\t' '$1 == "#offline" {print $2}' "$P" | sort -u | tr '\n' ' ')
 # the packs whose own downloaders fetch them (no pinned file list to size them by): their measured size (lab/weights.py's PARTS)
 approx=""; aprx_bytes=0; aprx_n=0
 if [ $UPDATE = 0 ]; then
-  STEMS=("$RS_REFINER_SEPARATION/roformer/model_bs_roformer_ep_317_sdr_12.9755.ckpt" "$RS_REFINER_SEPARATION/demucs/htdemucs_ft.yaml" "$RS_REFINER_SEPARATION/demucs/f7e0c4bc-ba3fe64a.th")
+  STEMS=("$RS_REFINER_SEPARATION/roformer/model_bs_roformer_ep_317_sdr_12.9755.ckpt" "$RS_REFINER_SEPARATION/demucs/htdemucs_ft.yaml" "$RS_REFINER_SEPARATION/demucs/f7e0c4bc-ba3fe64a.th")   # HERESY 3093: six and eight's own are opt-in (stemmers)
   stems_here=1; for f in "${STEMS[@]}"; do [ -s "$f" ] || stems_here=0; done
   if has stems && [ $stems_here = 0 ]; then
     if [ -x "$ROOT/.venv/bin/audio-separator" ]; then approx+="stems (the separation models, through audio-separator) ≈ 1.0 GB"$'\n'; aprx_bytes=$((aprx_bytes + 1000000000)); aprx_n=$((aprx_n + 1))

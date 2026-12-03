@@ -6,6 +6,7 @@
 // slices, sampling presets, frame rate) live in the pipeline, not here.
 
 #include "harmony.h"   // HERESY 1606
+#include "plan-try.h"   // HERESY 3108
 #include "sampling.h"
 
 #include <cstdint>
@@ -76,6 +77,10 @@ struct Yue2Request {
     // after rd().
     int64_t lm_seed;  // -1 = random
     int64_t seed;     // -1 = random
+    // HERESY 3156 (the Compose room's phase 2, Viktor 29.11.2026 on the mockup: a strong music seed kept while the score is asked anew, or the score
+    // kept while the music is drawn again): the score's own seed, the plan (the ABC stage) drawn on it and the music on lm_seed. -1 random;
+    // YUE2_SCORE_SEED_MUSIC, the default of a request that does not say (the API, an older page, a take made before), the music's own, as before
+    int64_t abc_seed;
     int     steps;    // 48 (HERESY 2663), the steps of the flow matching ODE
 
     // HERESY 1004: the flow matching solver. "midpoint" is the release (two
@@ -148,6 +153,10 @@ struct Yue2Request {
     // Local additions (console): the pipeline reads vae, sliders and
     // plan_only; title and parent only travel with the take.
     std::string                   title;      // ""
+    // HERESY 3156: the Musician's preset the take was sung under, as the page names it ("" not said), and whether a number of the form had left it
+    // when it was sent; only travels with the take, so its passport names the preset instead of the nearest by its numbers
+    std::string                   preset;          // ""
+    bool                          preset_changed;  // false
     std::string                   vae;        // "" = the server's default decoder
     std::vector<Yue2SliderChoice> sliders;    // applied while the music tokens are written
     std::vector<Yue2LoraChoice>   loras;      // merged into the weights for the whole run (1447: or run with the graph)
@@ -155,6 +164,12 @@ struct Yue2Request {
     bool                          plan_only;  // false; stop after the score
     bool                          score_guard;  // true; a broken score stops the run before the music (HERESY 1087)
     bool                          score_fill;   // false; HERESY 2631: a score whose fault is its header gets M:4/4, L:1/16, K:C and is sung
+    // HERESY 3108: a planned score the guard refuses planned again this many times (0..8; 0, refused at once as before), on seeds derived from
+    // the song's own (score-guard.h); and what the take keeps of it: each broken plan's seed and fault, and the seed of the plan it sang (-1:
+    // its own). The engine writes the two for a score it planned; a score the page planned brings them in its request (sung as given)
+    int                           plan_retries;   // 0
+    std::vector<Yue2PlanTry>      plan_retried;   // empty: the first plan came whole, or no retry was asked
+    int64_t                       plan_seed;      // -1
     std::string                   parent;     // "" or the library take this re-renders
     std::string                   decode_from;  // "" or a take whose kept latents another decoder makes again (HERESY 1168)
 
@@ -175,6 +190,14 @@ struct Yue2Request {
     Yue2Harmony harmony;  // off
     std::string harmony_error;  // HERESY 1606: why the harmony object was refused, the server's 400
 };
+
+// HERESY 3156: abc_seed not said: the score is drawn on the music's seed, lm_seed, as it always was
+static constexpr int64_t YUE2_SCORE_SEED_MUSIC = -2;
+
+// HERESY 3156: the seed a request's score is drawn on (song i of a batch: + i): its own, else the music's (after request_resolve_seed)
+inline int64_t request_score_seed(const Yue2Request & r) {
+    return r.abc_seed >= 0 ? r.abc_seed : r.lm_seed;
+}
 
 // fills every field with its default
 void request_init(Yue2Request * r);

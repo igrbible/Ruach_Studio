@@ -9,8 +9,9 @@
   "use strict";
 
   // HERESY 1706 (Viktor 22.10.2026: «метку `created` замени на `raw / сырец`»): a take straight from the model is «raw»; its key stays «generated»
-  var KINDS = { generated: "raw", imported: "imported", regenerated: "regenerated", rerendered: "re-rendered" };
-  var DERIVED = { stems: "stems", debuzz: "debuzz", remaster: "remaster", upscale: "upscale", daw: "DAW mix", gate: "Digital Gateway", plugin: "plugin" };   // 1802: every kind
+  var KINDS = { generated: "raw", imported: "imported", regenerated: "regenerated", rerendered: "re-rendered", project: "DAW project", projectmix: "from a DAW project", dawmix: "from a DAW mix" };   // HERESY 3123; 3161: a take's mix asked as a take
+  var DERIVED = { stems: "stems", debuzz: "debuzz", remaster: "remaster", upscale: "upscale", daw: "DAW mix", gate: "Digital Gateway", plugin: "plugin",   // 1802: every kind
+    bounce: "bounced in place", midi: "MIDI notes", "midi-export": "MIDI export", "midi-lanes": "MIDI lanes", orchestra: "MIDI orchestra", "audio-lane": "audio lanes" };   // HERESY 3119: the lab's other kinds; 3123: a sound file as a lane
   var VIEW_KEY = "yue2.collView", SORT_KEY = "yue2.collSort", WS_KEY = "yue2.workspace";
   // HERESY 2294 (Viktor 09.11.2026: «для Чтеца будет та же Библиотека, но со своими пространствами, древами и т.п. Кнопка на баре в полосе, где
   // пространство пишется, и где поле поиска. Она переключает библиотекаря между Творец, ОБА, Чтец. Каждый трек принадлежит своему оригиналу Творца
@@ -159,9 +160,31 @@
   }
   // HERESY 1685 (Viktor 21.10.2026: «прикрути ручку для сворачивания подкатегорий»): the workspaces whose sections are folded out of the column
   var SECFOLD_KEY = "yue2.collSecFold";
-  function secFolded() { try { var v = JSON.parse(recall(SECFOLD_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  // HERESY 3141 (Viktor 01.12.2026, night: «будет свёртываться одно большое пространство, не занимая вертикального пространства в списке»): a 💎 model's
+  // root (💎 YuE2-3B, 💎 FTW-4.6B: its sets under it) is folded until it is opened, and kept open once it is (yue2.collSecOpen)
+  var SECOPEN_KEY = "yue2.collSecOpen", DIAMOND_ROOT = /^\s*\uD83D\uDC8E\s*(YuE2|FTW)-[\d.]+B$/;
+  // HERESY 3148 (Viktor 02.12.2026: «"YuE2 vs Others" смести ниже остальных 💎 пространств»): the Ring, «💎 YuE2 vs Others», a song a section (the battle's
+  // library_placement.py adds the other engines' takes there), stays a root of its own, left out of 3141's nesting (lab/diamond.py): folded as the models'
+  // roots are, and at the very foot of the tree, below every other 💎 top (treeRank)
+  var DIAMOND_RING = /^\s*\uD83D\uDC8E\s*YuE2 vs Others$/;
+  function isDiamondRoot(w) { return DIAMOND_ROOT.test(w) || DIAMOND_RING.test(w); }
+  function secOpened() { try { var v = JSON.parse(recall(SECOPEN_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function diamondRoots() { return (state.ws || []).filter(isDiamondRoot); }
+  function secStored() { try { var v = JSON.parse(recall(SECFOLD_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function secFolded() {
+    var v = secStored(), open = secOpened();
+    return v.concat(diamondRoots().filter(function (w) { return open.indexOf(w) < 0 && v.indexOf(w) < 0; }));
+  }
   function secFold(w) {
-    var shut = secFolded(), i = shut.indexOf(w);
+    if (isDiamondRoot(w)) {                          // HERESY 3141: a 💎 root opens and shuts by its own list (3148: the Ring too)
+      var op = secOpened(), k = op.indexOf(w);
+      if (k < 0) op.push(w); else op.splice(k, 1);
+      store(SECOPEN_KEY, JSON.stringify(op));
+      store(SECFOLD_KEY, JSON.stringify(secStored().filter(function (x) { return x !== w; })));
+      paintSide();
+      return;
+    }
+    var shut = secStored(), i = shut.indexOf(w);
     if (i < 0) shut.push(w); else shut.splice(i, 1);
     store(SECFOLD_KEY, JSON.stringify(shut));
     paintSide();
@@ -430,7 +453,10 @@
   // глобально публичные»): the 💎 workspaces (the public sets) at the tree's foot, in their own order by name without the 💎
   // «И суфиксные `💎 ... LoRA` гони в самый низ как вечное правило. Мы на будущее проектируем»: a 💎 one named «… LoRA» lower still
   var DIAMOND = /^\s*\uD83D\uDC8E\s*/, LORA_END = /\bLoRAs?\s*$/i;
-  function treeRank(top) { return !DIAMOND.test(top) ? 0 : LORA_END.test(top) ? 2 : 1; }
+  // HERESY 3081 (Viktor 27.11.2026: «Пространства IMPORTED — это наши системные. Опусти их прямо к алмазам»): the 🚨 workspaces (IMPORTED, IMPORTED ·
+  // claude: the Studio's own, where the lab lands what comes from outside) right above the 💎 sets, below every workspace of one's own, in every order
+  var SYSTEM = /^\s*\uD83D\uDEA8\s*/;
+  function treeRank(top) { return DIAMOND_RING.test(top) ? 4 : DIAMOND.test(top) ? (LORA_END.test(top) ? 3 : 2) : SYSTEM.test(top) ? 1 : 0; }   // HERESY 3148: the Ring lowest
   // HERESY 2919 (Viktor 20.11.2026: «Не сортировка, а сортировочная группировка по эмоджи как и сейчас, и за ними сортировка по первой букве алфавитно по
   // возрастанию… Наши 💎 пространства так и остаются внизу»): each level of the tree grouped by the emoji it shows (none first, then each emoji as the names'
   // first signs ordered them before), A to Z inside a group (case and accents aside, numbers as numbers: 1.0.9 before 1.0.10, Latin before Cyrillic as
@@ -567,14 +593,24 @@
   // HERESY 1169 · 1241 (Viktor 08.10.2026: «трансформируй полосу фильтров показа карточек… Идея фильтра SUNO, с чекбоксами, логикой AND, OR, NOR»): what can be ticked, and how a take answers each
   // HERESY 1873: a take's reactions, by their emotional zones (the lab's own order): [key, face, word, zone]; 2027 (Viktor: «Добавь ещё в ленту emoji 🔥 и 💥»): two more
   var REACTS = [["love", "❤️‍🔥", "Burning love", "Love"], ["adore", "🥰", "Tenderness", "Love"], ["hundred", "💯", "Spot on", "A hit"], ["party", "🎉", "A win", "A hit"], ["hot", "🔥", "Hot", "A hit"], ["lol", "🤣", "Hilarious", "Laughter"], ["mindblown", "🤯", "Mind blown", "Wonder"], ["wow", "😮", "Wow", "Wonder"], ["boom", "💥", "Explosive", "Wonder"], ["tears", "😭", "To tears", "Tears"], ["think", "🤔", "Makes me think", "Thought"], ["look", "👀", "Worth a closer look", "Thought"], ["nerd", "🤓", "Clever", "Thought"], ["peek", "🫣", "Awkward to hear", "Awkward"], ["melt", "🫠", "Melting away", "Awkward"], ["poop", "💩", "Crap", "Refusal"]];
+  // HERESY 3119 (Viktor 29.11.2026: «В Библиотекаре обнови глобальные фильтры в пространствах, чтобы и по DAW проектам можно было фильтровать, и по тому,
+  // что мы упустили из этих AND, OR, NOR фильтров»): the Reader's speech among how a take was made, never for training among the marks, what a take is
+  // (an instrumental, a part of a Narrator's book), the MIDI the lab keeps (notes heard or brought in, an export) and a group of what the DAW made
+  // (its mix, a bounce, MIDI lanes, the MIDI orchestra's renders): every kind a take's derived/ can hold now has a tick
   var FILTERS = [
-    { label: "Made", items: [["generated", "raw", "sparkles"], ["imported", "imported", "import"], ["regenerated", "regenerated", "refresh"], ["rerendered", "re-rendered", "waveform"]] },
-    { label: "Marked", items: [["__liked", "liked", "like"], ["__disliked", "disliked", "dislike"], ["__starred", "favourites", "star"], ["__unrated", "no like or dislike", "filter-x"], ["__note", "with a note", "note"], ["__art", "with artwork", "image"], ["__protected", "protected", "shield"], ["__fire", "on fire", "flame"], ["__gem", "gems", "gem"]] },
-    { label: "Has", items: [["stems", "stems", "layers"], ["debuzz", "debuzz", "eraser"], ["remaster", "remaster", "sliders"], ["upscale", "upscale", "chevrons-up"], ["daw", "DAW mix", "music"], ["gate", "Digital Gateway", "gauge"], ["plugin", "plugin", "braces"]] }
+    // HERESY 3123 (DAW Ф2 · 01, Viktor 29.11.2026: «В Библиотекаре обнови глобальные фильтры в пространствах, чтобы и по DAW проектам можно было фильтровать»):
+    // a DAW project of its own and a take made from a project's mix, each how a take was made; a sound file laid as a lane among what the DAW made
+    { label: "Made", items: [["generated", "raw", "sparkles"], ["imported", "imported", "import"], ["regenerated", "regenerated", "refresh"], ["rerendered", "re-rendered", "waveform"], ["narrated", "narrated", "mic-vocal"],
+      ["project", "DAW project", "layout-grid"], ["projectmix", "from a DAW project", "file-down"], ["dawmix", "from a DAW mix", "sliders-horizontal"]] },   // HERESY 3161
+    { label: "Marked", items: [["__liked", "liked", "like"], ["__disliked", "disliked", "dislike"], ["__starred", "favourites", "star"], ["__unrated", "no like or dislike", "filter-x"], ["__note", "with a note", "note"], ["__art", "with artwork", "image"], ["__protected", "protected", "shield"], ["__fire", "on fire", "flame"], ["__gem", "gems", "gem"], ["__notrain", "never for training", "eye-off"]] },
+    { label: "What it is", items: [["__instrumental", "instrumentals", "disc"], ["__book", "a Narrator's book", "book-open"]] },
+    { label: "Has", items: [["stems", "stems", "layers"], ["debuzz", "debuzz", "eraser"], ["remaster", "remaster", "sliders"], ["upscale", "upscale", "chevrons-up"], ["gate", "Digital Gateway", "gauge"], ["plugin", "plugin", "braces"], ["midi", "MIDI notes", "piano"], ["midi-export", "MIDI export", "file-music"]] },
+    { label: "In the DAW", items: [["daw", "DAW mix", "music"], ["bounce", "bounced in place", "merge"], ["midi-lanes", "MIDI lanes", "rows-2"], ["audio-lane", "audio lanes", "mic"], ["orchestra", "MIDI orchestra", "music-4"]] }
   ];
   // HERESY 1802 (Viktor 27.10.2026: «На карточках наш Огранщик рисует свои прометки, но что это - одному Клоду известно»): this map was named DERIVED
   // too, declared again over the names above in the same scope, so a card said «1» where it meant stems, Debuzz, a remaster or an upscale
-  var HAS = { stems: 1, debuzz: 1, remaster: 1, upscale: 1, daw: 1, gate: 1, plugin: 1 }, LOGIC_KEY = "yue2.collLogic";
+  var HAS = { stems: 1, debuzz: 1, remaster: 1, upscale: 1, daw: 1, gate: 1, plugin: 1, bounce: 1, midi: 1, "midi-export": 1, "midi-lanes": 1, orchestra: 1, "audio-lane": 1 },   // 3119: the lab's other kinds; 3123
+    LOGIC_KEY = "yue2.collLogic";
   function filterTest(v) {
     if (HAS[v]) return function (r) { return (r.derived || []).indexOf(v) >= 0; };
     if (v === "__liked") return function (r) { return r.rating > 0; };
@@ -583,11 +619,17 @@
     if (v === "__starred") return function (r) { return !!r.favorite; };
     if (v === "__note") return function (r) { return !!r.note; };
     if (v === "__protected") return function (r) { return !!r.protected; };   // HERESY 1368
+    if (v === "__notrain") return function (r) { return !!r.no_train; };   // HERESY 3119: 2241's mark (the Reader's takes carry it)
+    if (v === "__instrumental") return function (r) { return !!r.instrumental; };   // HERESY 3119: 2058 and 2170's instrumental
+    if (v === "__book") return function (r) { return !!r.book; };   // HERESY 3119: a part of a Narrator's book (2402)
     if (v === "__fire" || v === "__gem") return function (r) { return markOf(r.name, v.slice(2)); };   // HERESY 1802
     if (v === "__art") return function (r) { return !!(window.HeresyArt && window.HeresyArt.url(r.name)); };
     return function (r) { return r.kind === v; };
   }
-  function filterOn() { return Object.keys(state.kinds).concat(Object.keys(state.derived)); }
+  // HERESY 3119b (Viktor 29.11.2026: «„не для обучения“ удали из фильтров или деактивируй по умолчанию и в дефолты юзера в Движке добавь эту опцию»): the
+  // tick is offered only when Engine → Defaults turns it on (yue2.filterNoTrain); off, a tick left from before joins nothing
+  function notrainOffered() { return recall("yue2.filterNoTrain") === "1"; }
+  function filterOn() { return Object.keys(state.kinds).concat(Object.keys(state.derived)).filter(function (v) { return v !== "__notrain" || notrainOffered(); }); }
   function passes(r, on, logic) {
     if (!on.length) return true;
     var hits = on.filter(function (v) { return filterTest(v)(r); }).length;
@@ -1430,7 +1472,7 @@
   function openFilter() {
     var inPlace = placeRows();
     var groups = FILTERS.map(function (g) {
-      return { label: g.label, items: g.items.map(function (it) {
+      return { label: g.label, items: g.items.filter(function (it) { return it[0] !== "__notrain" || notrainOffered(); }).map(function (it) {   // HERESY 3119b
         return { value: it[0], label: it[1], icon: ico(it[2]), note: String(inPlace.filter(filterTest(it[0])).length), checked: !!(state.kinds[it[0]] || state.derived[it[0]]) };
       }) };
     });
@@ -1725,8 +1767,21 @@
       var key = it.day + "/" + it.name, sel = !!state.tsel[key];
       return '<article class="coll-card' + (sel ? " is-sel" : "") + '"><label class="coll-check"><input type="checkbox" data-tsel="' + esc(key) + '"' + (sel ? " checked" : "") + " /></label>" +
         '<div class="coll-body"><div class="coll-title" translate="no">' + esc(it.title) + '</div><div class="coll-meta"><span>in the trash since ' + esc(it.day) + "</span>" + trashLeft(it) +
-        (it.seconds ? " · <span>" + clock(it.seconds) + "</span>" : "") + " · <span>" + (it.bytes / 1e6).toFixed(0) + " MB</span></div></div></article>";
+        (it.seconds ? " · <span>" + clock(it.seconds) + "</span>" : "") + " · <span>" + (it.bytes / 1e6).toFixed(0) + " MB</span></div>" + trashMarks(it) + "</div></article>";
     }).join("") : '<p class="row-hint coll-empty">' + (state.trashErr ? esc("The trash could not be read: " + state.trashErr) : "The trash is empty.") + "</p>";   // HERESY 2130
+  }
+  // HERESY 3107 (Viktor 28.11.2026: «добавь в список дублей мусорки информационно статусы кнопок лайков/дизлайков и заметок, чтобы можно было
+  // быстренько глянуть, что и как, прежде чем что удалять»): a take's marks as the lab keeps them while it is in the trash (GET /trash, 2866), only
+  // the ones it has, in the Library's own icons and colours: 👍 or 👎, 🔥, 💎, ⭐, its reaction's face, and its note on one line, whole in its tip.
+  // Read only: nothing here is a button; a lab older than this sends no marks and the row is as before
+  function trashMarks(it) {
+    var mk = function (k, icon, tip) { return '<span class="coll-tmark coll-tmark-' + k + '" role="img" aria-label="' + esc(tr(tip)) + '" data-tip="' + esc(tr(tip)) + '">' + ico(icon) + "</span>"; };
+    var re = it.react ? reactRow(it.react) : null, note = String(it.note || "").trim();
+    var h = (it.rating > 0 ? mk("like", "like", "Liked") : "") + (it.rating < 0 ? mk("dislike", "dislike", "Disliked") : "") + (it.fire ? mk("fire", "flame", "On fire") : "") +
+      (it.gem ? mk("gem", "gem", "A gem") : "") + (it.favorite ? mk("star", "star", "Favourite") : "") +
+      (re ? '<span class="coll-tmark coll-tmark-react" role="img" aria-label="' + esc(tr(re[2])) + '" data-tip="' + esc(tr(re[2])) + '">' + re[1] + "</span>" : "") +
+      (note ? '<span class="coll-tnote" translate="no" data-tip="' + esc(note) + '">' + ico("note") + "<span>" + esc(note.replace(/\s+/g, " ")) + "</span></span>" : "");
+    return h ? '<div class="coll-tmarks">' + h + "</div>" : "";
   }
 
   function loadTrash() {
@@ -1826,7 +1881,12 @@
   function names() { return Object.keys(state.sel); }
 
   // HERESY 1101: a card checked or unchecked by a click on it (Shift: the whole range from the last one)
+  // HERESY 3134 (Viktor 01.12.2026: after a search inside a workspace the field kept its focus, and the keys meant for the checked takes were typed into it):
+  // a take checked (its box, a click on a card with Shift or Ctrl, Select all, the rubber band) lets go of the search field, so the bar's keys and the
+  // Librarian's own (Ctrl+A, Esc, Delete, C H L D F P E) work at once; a click into the field types there again
+  function freeSearch() { var s = $("collSearch"); if (s && document.activeElement === s) s.blur(); }
   function toggleCard(name, range) {
+    freeSearch();                                    // HERESY 3134
     var rows = shown(), i = rows.findIndex(function (r) { return r.name === name; }), on = !state.sel[name];
     if (i < 0 || rows[i].frozen) return;           // HERESY 1166: a frozen take is not checked
     if (range && state.last !== null) {
@@ -1893,6 +1953,7 @@
     document.removeEventListener("mousemove", bandMove);
     cancelAnimationFrame(band.raf);
     if (band.on === true) {
+      freeSearch();                                  // HERESY 3134
       state.sel = band.picked || band.base; band.ate = true;
       setTimeout(function () { band.ate = false; }, 0);   // only the click this mouseup makes
       if (band.el) band.el.remove();
@@ -2255,18 +2316,33 @@
     var n = names(); if (!n.length) return;
     if (how && (how.format === "flac" || how.format === "wav")) { $("collExportFmt").value = how.format; $("collExportDer").checked = !!how.derived; }
     var fmt = $("collExportFmt").value, derived = $("collExportDer").checked;
-    toast("Packing " + n.length + " take" + (n.length > 1 ? "s" : "") + " as " + fmt.toUpperCase() + (derived ? " with what is made from them" : "") + "…");
     // HERESY 2877: the room it is asked from names the ZIP (ruach-studio-musician-…); the lab knows the eight
     var ROOM = { create: "musician", read: "reader", write: "writer", post: "refiner", artist: "artist", video: "videographer", train: "trainer", collection: "librarian" };
-    api("/export", { names: n, format: fmt, derived: derived, room: ROOM[document.body.dataset.tab] || "" }).then(function (j) {
+    // HERESY 3135 (Viktor 01.12.2026): where the browser can, the place and the name of the ZIP asked first, at this click (the lab's own name offered, its
+    // stamp to the minute), and the ZIP written there as it comes once packed; the save window closed packs nothing; elsewhere the browser's own way
+    var room = ROOM[document.body.dataset.tab] || "", d = new Date(), p2 = function (x) { return (x < 10 ? "0" : "") + x; }, HH = window.HeresyHistory;
+    var stamp = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "-" + p2(d.getHours()) + p2(d.getMinutes());
+    return (HH && HH.ask ? HH.ask("ruach-studio-" + (room || "library") + "-" + stamp + ".zip") : Promise.resolve(undefined)).then(function (place) {
+      if (place === null) { toast("Nothing packed: no place for the ZIP was chosen"); return null; }
+      return packZip(n, fmt, derived, room, place);
+    });
+  }
+  function packZip(n, fmt, derived, room, place) {   // HERESY 3135: the packing, then the ZIP fetched (into the place chosen, when there is one)
+    toast("Packing " + n.length + " take" + (n.length > 1 ? "s" : "") + " as " + fmt.toUpperCase() + (derived ? " with what is made from them" : "") + "…");
+    // HERESY 3186: with Engine → Defaults → «Take cards in WAV and FLAC» on (2.2.0), each WAV and FLAC of the ZIP carries its take's card
+    var body = { names: n, format: fmt, derived: derived, room: room };
+    if (window.ruachTakeCards && window.ruachTakeCards()) body.card = true;
+    return api("/export", body).then(function (j) {
       var id = j.id, poll = function () {
         return api("/export?id=" + id).then(function (s) {
           if (s.status === "running") { $("collSelCount").textContent = "packing " + s.done + " / " + s.total + "…"; return new Promise(function (r) { setTimeout(r, 1500); }).then(poll); }
           if (s.status !== "done") throw new Error(s.error || "the export failed");
           var a = document.createElement("a");
           a.href = "/lab/exportfile?id=" + id; a.download = s.file;
+          if (place) a.ruachSaveTo = place;              // HERESY 3135: into the place chosen at the click, not asked again
           document.body.appendChild(a); a.click(); a.remove();
-          toast("ZIP ready: " + s.file + " (" + (s.bytes / 1e6).toFixed(0) + " MB). The browser saves it where you tell it.");
+          if (place) toast("ZIP packed: it is written to “" + place.name + "” as it comes; Ctrl+J shows how far it has come");
+          else toast("ZIP ready: " + s.file + " (" + (s.bytes / 1e6).toFixed(0) + " MB). The browser saves it where you tell it.");
           if (s.missing) toast(s.done + " of " + s.total + " takes are in it: " + s.missing + " were no longer in the library while it packed (in the trash, or gone).", true);   // HERESY 1473
           if (s.no_song) toast(s.no_song + " of them had no song in their folder (audio.wav, .flac or .mp3): only what was made from them went in.", true);   // HERESY 2011 (C2)
           paintBulk(shown());
@@ -2532,6 +2608,7 @@
       if (e.target.closest("[data-ctree]")) { if (window.HeresyLineage) window.HeresyLineage.open(cname); return; }   // HERESY 1988
       if (e.target.closest("[data-cmenu]") && hooks.menu) { var rc = e.target.getBoundingClientRect(); hooks.menu(cname, rc.left, rc.bottom + 2); return; }
       if (cb) {
+        freeSearch();                                  // HERESY 3134
         var rows = shown(), i = rows.findIndex(function (r) { return r.name === cb.dataset.sel; });
         if (e.shiftKey && state.last !== null) {            // a range, from the last one clicked
           var a = Math.min(state.last, i), b = Math.max(state.last, i);
@@ -2629,7 +2706,7 @@
       if (!$("collDialog").hidden) closeDialog(); else if (!$("collSheet").hidden) closeSheet();
     });
 
-    $("collSelAll").addEventListener("click", function () { shown().forEach(function (r) { state.sel[r.name] = 1; }); paint(); });
+    $("collSelAll").addEventListener("click", function () { freeSearch(); shown().forEach(function (r) { state.sel[r.name] = 1; }); paint(); });   // HERESY 3134
     // HERESY 1135: the keyboard, as in a file manager: Ctrl+A every take shown, Esc none, Delete to the trash (asked),
     // Ctrl+Z the last change back. Only in the Librarian, never while typing or with a window open over it.
     document.addEventListener("keydown", function (e) {
@@ -3497,8 +3574,8 @@
       { icon: "❄", label: "Hide the frozen", checked: o.ice, hint: "Out of the tree until shown again; the one open stays", action: function () { put({ ice: !o.ice }); } },
       { icon: "∅", label: "Hide the empty ones", checked: o.empty, hint: "A workspace with no take in it or its sections; the one open and the one in hand stay", action: function () { put({ empty: !o.empty }); } },
       { sep: true },
-      { icon: "▸", label: "Fold every section", disabled: !folds.length, action: function () { store(SECFOLD_KEY, JSON.stringify(folds.concat(secFolded().filter(function (k) { return k === "__archived"; })))); paint(); } },
-      { icon: "▾", label: "Unfold every section", disabled: !folds.length, action: function () { store(SECFOLD_KEY, JSON.stringify(secFolded().filter(function (k) { return k === "__archived"; }))); paint(); } }
+      { icon: "▸", label: "Fold every section", disabled: !folds.length, action: function () { store(SECOPEN_KEY, "[]"); store(SECFOLD_KEY, JSON.stringify(folds.concat(secStored().filter(function (k) { return k === "__archived"; })))); paint(); } },   // HERESY 3141: the 💎 roots with them
+      { icon: "▾", label: "Unfold every section", disabled: !folds.length, action: function () { store(SECOPEN_KEY, JSON.stringify(diamondRoots())); store(SECFOLD_KEY, JSON.stringify(secStored().filter(function (k) { return k === "__archived"; }))); paint(); } }
     ]);
   }
   // HERESY 1808 (Viktor 28.10.2026: «добавь в функционал воркспейсов Move into ... Workspace > Move as a subfolder / Move just the samples»): another
@@ -3610,7 +3687,7 @@
   // was made with («IRAE-BF16», «Merge3-Q6_K»; the base one only its quant), the quant and the width it keeps in bits; none for imported sound
   var QUANT_BITS = { F32: 32, BF16: 16, F16: 16, Q8_0: 8, Q6_K: 6, Q5_K_M: 5, Q5_K_S: 5, Q5_0: 5, Q4_K_M: 4, Q4_K_S: 4, Q4_0: 4 };
   function modelLine(m) {
-    if (!m || m === "import") return null;
+    if (!m || m === "import" || m === "daw") return null;   // HERESY 3123: a DAW project and its mixes are made by no model
     var parts = String(m).split("-"), quant = QUANT_BITS[parts[parts.length - 1]] ? parts.pop() : "";
     return { name: parts.join("-") || "YuE2", quant: quant, bits: quant ? QUANT_BITS[quant] : 0 };
   }
@@ -3641,7 +3718,7 @@
       // HERESY 2512: a reading's passport speaks of a reading (its voice, engine, seed, ear), drawn by the Narrator (heresy-reader.js), never a song's
       if (q && q.reader && typeof q.reader === "object" && window.RuachReaderMirror) return window.RuachReaderMirror.passport(name, back, close, q, t);
       var r = rowOf(name) || {}, codes = String(q.semantic_tokens || "").split(",").filter(Boolean).length, keep = String(q.semantic_keep || "").split(",").filter(Boolean).length;
-      var known = { style: 1, lyrics: 1, abc: 1, cot: 1, duration: 1, lm_seed: 1, seed: 1, solver: 1, steps: 1, abc_sampling: 1, semantic_sampling: 1, semantic_tokens: 1, semantic_keep: 1,
+      var known = { style: 1, lyrics: 1, abc: 1, cot: 1, duration: 1, lm_seed: 1, seed: 1, abc_seed: 1, solver: 1, steps: 1, abc_sampling: 1, semantic_sampling: 1, semantic_tokens: 1, semantic_keep: 1,
                     cfg_scale: 1, output_format: 1, title: 1, vae: 1, sliders: 1, loras: 1, parent: 1, plan_only: 1, mp3_bitrate: 1, peak_clip: 1, lm_batch_size: 1, synth_batch_size: 1 };
       var rest = Object.keys(q).filter(function (k) { return !known[k] && (typeof q[k] !== "object" || q[k] === null); });
       back.querySelector(".ds-box").innerHTML =
@@ -3677,7 +3754,7 @@
         kv("music codes", codes ? codes + " (" + h.clock(codes / 25) + ")" : "") + kv("kept from the parent", keep ? keep + " codes (" + h.clock(keep / 25) + ")" : "") + "</div>" +
         '<div class="ds-group"><div class="peek-cap">Sound</div>' + kv("guidance", q.cfg_scale) + kv("steps", q.steps) + kv("solver", q.solver) +
         kv("batch", (q.lm_batch_size || 1) + " \u00d7 " + (q.synth_batch_size || 1)) + "</div>" +
-        '<div class="ds-group"><div class="peek-cap">Seeds</div>' + kv("music", q.lm_seed) + kv("sound", q.seed) + "</div>" +
+        '<div class="ds-group"><div class="peek-cap">Seeds</div>' + (q.abc_seed !== undefined ? kv("score", q.abc_seed) : "") + kv("music", q.lm_seed) + kv("sound", q.seed) + "</div>" +   // HERESY 3169: the score's own
         // HERESY 2692: what its sound half was fed, kept with it: its music codes and seed (the request), its latents; made again from them alone
         (q.semantic_tokens || t.latents ? '<div class="ds-group ds-kept"><div class="peek-cap">' + esc(tr("Kept for its sound")) + "</div>" +
           kv(tr("music codes"), q.edited ? (q.edited.op === "speed" ? tr("none: stretched by Speed ×{0}").replace("{0}", q.edited.factor) : tr("from «{0}», as it was edited: {1} pieces").replace("{0}", q.edited.from).replace("{1}", ((q.edited.op === "arrange" ? q.edited.spans : q.edited.kept) || []).length))
@@ -3725,8 +3802,8 @@
       }
       if (q.abc) drawScore(q.abc);
       // HERESY 2339 (the neutral-value pass): a 404 is «no score from the sound yet»; any other refusal is said in the sheet, never left as «A Direct take writes no score»
-      else fetch("/lab/score?name=" + encodeURIComponent(name)).then(function (r) {
-        if (r.status === 404) return null;
+      else fetch("/lab/score?name=" + encodeURIComponent(name) + "&cached=1").then(function (r) {   // HERESY 3213: none is 204 (an older lab: 404)
+        if (r.status === 404 || r.status === 204) return null;
         return r.json().then(function (b) { if (!r.ok) throw new Error((b && b.error) || "HTTP " + r.status); return b; }, function () { throw new Error("HTTP " + r.status); });
       }).then(function (d) {
         if (d && d.abc) showScore(d.abc, "written from its sound by " + (d.by || "the transcriber") + (d.made ? ", " + d.made : ""));
@@ -4700,7 +4777,7 @@
     document.head.appendChild(st);
   }
 
-  window.HeresyCollection = { init: init, reload: load, hubOpen: hubOpen, repaint: paint, paintArts: paintArts, isHidden: isHidden, isFresh: isFresh, markPlayed: markPlayed, takeLocked: takeLocked, cardExtras: cardExtras, matcher: matcher, landed: landed, inCurrent: inCurrent,
+  window.HeresyCollection = { init: init, reload: load, filterTest: filterTest /* HERESY 3119: the suite asks it */, hubOpen: hubOpen, repaint: paint, paintArts: paintArts, isHidden: isHidden, isFresh: isFresh, markPlayed: markPlayed, takeLocked: takeLocked, cardExtras: cardExtras, matcher: matcher, landed: landed, inCurrent: inCurrent,
                               current: function () { return currentIn("creator"); }, currentIn: currentIn, realm: realmNow, /* HERESY 2294: the Creator's own in hand */ landable: landable, closedWs: closedWs, firstWs: firstWs, absent: function () { return state.loadStatus === 404; }, readFailed: function () { return state.loadStatus === 404 ? "" : state.loadError || ""; }, chooseCurrent: chooseCurrent, setCurrent: setCurrent, rating: rating, rate: rate, rateMany: rateMany, markOf: markOf, setMark: setMark, reactLinked: linked, favMany: favMany, exportChecked: exportZip, exportHow: exportHow, note: note, setNote: setNote, editNote: editNote, playlist: function () { return (state.playlist || []).slice(); }, playlistOrder: plPlayOrder, playlistOnly: function () { return state.plOnly; }, playlistAdd: plAdd, openPlaylist: plOpen, paintPlaying: paintPlaying, loaded: function () { return state.loaded; },
                               order: function () { var b = bookOrder(); if (b) return b; return state.place === "__trash" ? [] : state.place === "__playlist" ? plList() : shown().map(function (r) { return r.name; }); },   // HERESY 2402: a book plays through its parts
                               bookOpen: bookOpen, bookParts: function (run) { return bookParts(run).map(function (r) { return r.name; }); }, books: function () { return books(state.rows).filter(function (x) { return x.bookCard; }).map(function (x) { return x.run; }); },
@@ -4724,5 +4801,7 @@
                               undoable: undoable, untrash: untrash, guard: guarded,   // HERESY 1474: the take's menu asks as the bar does
                               trash: function (names) { return api("/trash", { op: "move", names: names }).then(function (d) { saidProtected(d); saidSkipped(d); if (d && d.locked && d.locked.length) toast(d.locked.length + " stayed: their workspace locks its takes", true); ((d && d.moved) || names).forEach(function (n) { delete state.sel[n]; }); return load().then(function () { return d; }); }); },
                               // HERESY 1169 · 1239 (Viktor 08.10.2026: «Я переместил в корзину три трека, а блок так и остался раскрытым, и не исчез обратно в "тень"»): what the menu sends away leaves the choice, as with the bar's own buttons
+                              // HERESY 3166: Engine → Disk space opens a place here (a workspace in its own realm, the trash, the Artist's trash)
+                              open: function (place) { return (state.loaded ? Promise.resolve() : load()).then(function () { var m = realmNow(); if (place && place.charAt(0) !== "_" && m !== "both" && m !== "off" && wsRealm(place) !== m) setRealm(wsRealm(place)); openPlace(place); if (state.place === "__trash") loadTrash(); else if (state.place === "__trash_art") loadArtBin(); else paint(); }); },
                               unselect: function (names) { (names || []).forEach(function (n) { delete state.sel[n]; }); paint(); } };
 })();

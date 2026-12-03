@@ -36,7 +36,7 @@ def asked(argv):
 refined_pin = fm.rev(fm.V2 + "#refined")
 check(refined_pin != "main", "the Refined mode has its own pin in heresy/hf-revisions.txt (" + refined_pin[:8] + ")")
 full = asked(["--quant", "Q8_0"])
-want = ["YuE2-3B-RS-TW-2.0x0.75-Q8_0.gguf", "models/YuE2-Vae-F32.gguf", "VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf", "models/YuE2-3B-Q8_0.gguf",   # paths: repo (the repo's own layout, as the downloaders ask it)
+want = ["YuE2-RS-FTW-4.6B-Q8_0.gguf" if fm.rev(fm.FTW) != "main" else "YuE2-3B-RS-TW-2.0x0.75-Q8_0.gguf", "models/YuE2-Vae-F32.gguf", "VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf", "models/YuE2-3B-Q8_0.gguf",   # paths: repo (the repo's own layout, as the downloaders ask it)
         "models/SheetSage2-F32.gguf", "models/MERT-v2-FullSong-F32.gguf", "models/SheetSage2-Refined-F16.gguf",   # paths: repo (the repo's own layout, as the downloaders ask it)
         "models/SheetSage2-Refined/LICENSE", "models/SheetSage2-Refined/NOTICE.md"]   # paths: repo (the repo's own layout, as the downloaders ask it)
 check(full == want, "Windows and Mac, Q8_0: ours and m-a-p's backbone, both decoders, the transcriber in F32, Refined with LICENSE and NOTICE")

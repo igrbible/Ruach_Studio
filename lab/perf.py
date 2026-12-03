@@ -5,7 +5,9 @@
   minute; two pages, or two machines, in the same minute are one minute). Kind: «play» when it played, else «work».
 - The takes made: read from each take's meta.json (its length, how long it took, the stages' times, the model), cached by the file's time.
 - The machine: once a minute CPU and RAM from /proc, the NVIDIA cards' load and memory from one nvidia-smi query; kept per hour (averages, the memory's
-  highest). Nothing of a take or a run is read here, and no file is written but the database.
+  highest). Nothing of a take or a run is read here, and no file is written but the database. HERESY 3114: without nvidia-smi, the cards gpu_live
+  reads besides (an AMD card, any card on Windows, the engine's Vulkan GPU); a minute whose load or memory nobody could read counts in neither
+  average (gn, vn: the minutes that had each), so an hour never shows a 0 % that only means «not read».
 - The disks: the Studio's folders' sizes (links not followed: what lives on another disk is said by that disk) and the free space of each disk they are on,
   every six hours.
 """
@@ -32,6 +34,11 @@ def _db():
         c = sqlite3.connect(str(p), check_same_thread=False, timeout=10)
         c.execute("CREATE TABLE IF NOT EXISTS beats (minute INTEGER PRIMARY KEY, kind TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS hours (hour INTEGER PRIMARY KEY, n INTEGER, cpu REAL, ram REAL, gpu REAL, vram REAL, gpus INTEGER)")
+        for col in ("gn", "vn"):                       # HERESY 3114: the minutes with a load, with a memory read (NULL in an hour kept before)
+            try:
+                c.execute(f"ALTER TABLE hours ADD COLUMN {col} INTEGER")
+            except sqlite3.OperationalError:
+                pass                                   # there already
         c.commit()
         STATE["db"] = c
     return STATE["db"]
@@ -91,23 +98,38 @@ def _gpus():
     return rows or None
 
 
+def _others():
+    """HERESY 3114: the cards gpu_live reads besides nvidia-smi, [(load % or None, memory % or None)], None when there are none."""
+    try:
+        import gpu_live
+        return gpu_live.perf_rows()
+    except Exception:  # noqa: BLE001   not read this minute
+        return None
+
+
 def sample():
     """One minute's look at the machine, into its hour."""
     cpu, ram, g = _cpu(), _ram(), _gpus()
     if cpu is None:
         return None
-    gpu = sum(u for u, _ in g) / len(g) if g else None
-    vram = max(m for _, m in g) if g else None
+    if g is None:
+        g = _others()                                  # HERESY 3114
+    us = [u for u, _ in g if u is not None] if g else []
+    ms = [m for _, m in g if m is not None] if g else []
+    gpu = sum(us) / len(us) if us else None
+    vram = max(ms) if ms else None
     h = int(time.time() // 3600)
     with LOCK:
         c = _db()
-        row = c.execute("SELECT n, cpu, ram, gpu, vram FROM hours WHERE hour = ?", (h,)).fetchone()
+        row = c.execute("SELECT n, cpu, ram, gpu, vram, gn, vn FROM hours WHERE hour = ?", (h,)).fetchone()
         if row:
             n = row[0]
-            c.execute("UPDATE hours SET n = ?, cpu = ?, ram = ?, gpu = ?, vram = ?, gpus = ? WHERE hour = ?",
-                      (n + 1, row[1] + cpu, row[2] + ram, (row[3] or 0) + (gpu or 0), max(row[4] or 0, vram or 0), len(g) if g else 0, h))
+            c.execute("UPDATE hours SET n = ?, cpu = ?, ram = ?, gpu = ?, vram = ?, gpus = ?, gn = ?, vn = ? WHERE hour = ?",
+                      (n + 1, row[1] + cpu, row[2] + ram, (row[3] or 0) + (gpu or 0), max(row[4] or 0, vram or 0), len(g) if g else 0,
+                       None if row[5] is None and n else (row[5] or 0) + (gpu is not None), None if row[6] is None and n else (row[6] or 0) + (vram is not None), h))
         else:
-            c.execute("INSERT INTO hours (hour, n, cpu, ram, gpu, vram, gpus) VALUES (?, 1, ?, ?, ?, ?, ?)", (h, cpu, ram, gpu or 0, vram or 0, len(g) if g else 0))
+            c.execute("INSERT INTO hours (hour, n, cpu, ram, gpu, vram, gpus, gn, vn) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)",
+                      (h, cpu, ram, gpu or 0, vram or 0, len(g) if g else 0, int(gpu is not None), int(vram is not None)))
         c.commit()
     return {"cpu": cpu, "ram": ram, "gpu": gpu, "vram": vram}
 
@@ -213,7 +235,7 @@ def report(days=30):
         c = _db()
         beats = c.execute("SELECT minute, kind FROM beats WHERE minute >= ?", (int((now - days * 86400) // 60),)).fetchall()
         allb = c.execute("SELECT COUNT(*), SUM(kind = 'play'), MIN(minute) FROM beats").fetchone()
-        hours = c.execute("SELECT hour, n, cpu, ram, gpu, vram, gpus FROM hours WHERE hour >= ? ORDER BY hour", (int((now - 48 * 3600) // 3600),)).fetchall()
+        hours = c.execute("SELECT hour, n, cpu, ram, gpu, vram, gpus, gn, vn FROM hours WHERE hour >= ? ORDER BY hour", (int((now - 48 * 3600) // 3600),)).fetchall()
     per = {}
     for m, k in beats:
         d = per.setdefault(_day(m * 60), [0, 0])
@@ -245,8 +267,12 @@ def report(days=30):
                   "models": sorted(([m, len(v), rtf(v)] for m, v in models.items()), key=lambda x: -x[1])[:6],
                   "stages": {k: round(v) for k, v in stages.items()},
                   "days": [[d, tday.get(d, [0, 0])[0], round(tday.get(d, [0, 0])[1])] for d in (_day(now - i * 86400) for i in range(days - 1, -1, -1))]},
-        "machine": [{"hour": h * 3600, "cpu": round(cp / n, 1), "ram": round(ra / n, 1), "gpu": round(gp / n, 1) if g else None, "vram": round(vr, 1) if g else None}
-                    for h, n, cp, ra, gp, vr, g in hours],
+        # HERESY 3114: an hour kept since then averages its load over the minutes that had one (gn) and shows its memory only where one was read (vn);
+        # an hour kept before (gn NULL) as it always was
+        "machine": [{"hour": h * 3600, "cpu": round(cp / n, 1), "ram": round(ra / n, 1),
+                     "gpu": (round(gp / gn, 1) if gn else None) if gn is not None else (round(gp / n, 1) if g else None),
+                     "vram": (round(vr, 1) if vn else None) if vn is not None else (round(vr, 1) if g else None)}
+                    for h, n, cp, ra, gp, vr, g, gn, vn in hours],
         "disks": STATE["sizes"],                       # measured in the background; None until the first measure
         "measuring": STATE.get("measuring", False),
     }

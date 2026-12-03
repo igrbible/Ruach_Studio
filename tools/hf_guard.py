@@ -13,6 +13,9 @@ Viktor 11.11.2026: «Тройного сторожа на выгрузках и 
         A file Hugging Face did not give whole and right is asked of the second channels (heresy/hf-channels.tsv, tools/hf_channels.py)
         in their order, when its SHA-256 is known before it comes; what one sends is held to that SHA-256 as Hugging Face's would be,
         and its line («via») names the channel that delivered it, --quiet or not. When Hugging Face gives it, nothing here changes.
+        HERESY 3206: hf standing still, not a byte more on disk for YUE2_HF_STALL seconds (180) and (3224) not a byte more received by Xet as its
+        log counts, is stopped and the file asked of the second channels, each going on from its own unfinished part; hf ended from outside (exit -1 on Windows, a signal elsewhere) is said as stopped,
+        and nothing more is asked.
     hf_guard.py verify REPO --revision REV --local-dir DIR [FILE ...] [--include PATTERN ...] [--strip PREFIX]
         the same three checks on the files here, each hashed; nothing is downloaded
     hf_guard.py manifest REPO --revision REV [FILE ...] [--include PATTERN ...]
@@ -32,7 +35,7 @@ and older read them.
 
 Exit: 0 every file named is in place and checked; 1 something failed (each said on its line); 2 a pinned list could not be read
 (offline); 3 an upload refused before anything was sent. Standard library only, except «upload» (huggingface_hub's HfApi).
-YUE2_HF (another hf program), YUE2_HF_EXPECTED (fixture lists) and YUE2_HF_MANIFEST (another manifest) are for the tests
+YUE2_HF (another hf program), YUE2_HF_EXPECTED (fixture lists), YUE2_HF_MANIFEST (another manifest) and YUE2_HF_STALL are for the tests
 (tools/test_hf_guard.sh). (Claude, HERESY 2380, 11.11.2026)
 """
 import argparse
@@ -45,6 +48,8 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                                   # the Studio: this file is in its tools/
@@ -62,6 +67,15 @@ PIN = re.compile(r"[0-9a-f]{40}")
 PART = ".ruach-part"
 RECORDS = os.path.join(".cache", "huggingface", "download")   # where the pinned downloader keeps a file's record beside a --local-dir
 NT = os.name == "nt"
+# HERESY 3206 (the 2.1.0 Windows soak, round 7: hf through Xet stood at 0 bytes for 9.5 and 16 minutes on a slow link where the plain CDN ran 1.1 MB/s,
+# and the second channels are asked only after hf exits, which a stalled hf never does): seconds with not one byte more on disk under the part folder
+# before hf is stopped and the file asked of the second channels (the plain CDN first), each going on from its own unfinished part
+STALL = float(os.environ.get("YUE2_HF_STALL") or 180)
+LOOK = min(5.0, max(0.5, STALL / 4))
+# HERESY 3224 (the 2.1.0 Windows soak, round 9: in those 180 s Xet had received 296 MB, «observed bytes sent so far = 295575052» in its log, and written
+# not a byte yet, holding up to 400 MB a file in memory first; the guard stopped a working download and called it standing still): what Xet says it has
+# received counts as well. Its log is a new file for each process in HF_XET_CACHE's logs/ (hf-env.sh and fetch_heresy.py set tmp/hf/xet)
+XET_HEARD = re.compile(rb"observed bytes sent so far = (\d+)")
 
 
 def L(path, nt=NT, force=False):
@@ -79,6 +93,116 @@ def L(path, nt=NT, force=False):
 def hf_env():
     """HERESY 2983: hf's words in UTF-8 on Windows, read as UTF-8 (the system's code page made a Cyrillic folder «���» in a failure's reason)"""
     return dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1") if NT else None
+
+
+def signed(rc):
+    """HERESY 3206: an exit status as the signed number it was. Windows keeps it unsigned: a process ended from outside (Stop-Process,
+    TerminateProcess with -1) reads 4294967295."""
+    return rc - (1 << 32) if isinstance(rc, int) and rc >= 1 << 31 else rc
+
+
+def ended_from_outside(rc):
+    """HERESY 3206: words for an exit that was a stop, not a failure of hf's own: -1 on Windows, a signal elsewhere; None for any other."""
+    rc = signed(rc)
+    if not isinstance(rc, int) or rc >= 0:
+        return None
+    return "stopped from outside (exit -1)" if rc == -1 else f"stopped from outside (signal {-rc})"
+
+
+def on_disk(part):
+    """HERESY 3206: the bytes under the part folder that hf writes (its .incomplete files and what it finished), the channels' folders apart."""
+    n, top = 0, L(part, force=True)
+    for d, ds, fs in os.walk(top):
+        if d == top:
+            ds[:] = [x for x in ds if x != getattr(hf_channels, "SPOT", ".channels")]
+        for f in fs:
+            try:
+                n += os.path.getsize(os.path.join(d, f))
+            except OSError:
+                pass
+    return n
+
+
+def xet_logs():
+    """HERESY 3224: the folder hf_xet writes its logs into, its cache as huggingface_hub names it (HF_XET_CACHE, else HF_HOME's xet/), then logs/."""
+    home = os.environ.get("HF_HOME") or os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "huggingface")
+    return os.path.join(os.environ.get("HF_XET_CACHE") or os.path.join(home, "xet"), "logs")
+
+
+class XetHeard:
+    """HERESY 3224: the bytes Xet says it has received, read from the logs begun after this was made (one file for each of its processes); None
+    while no log of theirs has said a number (another hf_xet that logs otherwise, or no Xet at all: then the bytes on disk alone are counted)."""
+
+    def __init__(self, folder=None):
+        self.folder = folder or xet_logs()
+        self.old, self.at, self.said = set(self.names()), {}, {}
+
+    def names(self):
+        try:
+            return [n for n in os.listdir(L(self.folder)) if n.endswith(".log")]
+        except OSError:
+            return []
+
+    def bytes(self):
+        for n in self.names():
+            if n in self.old:
+                continue
+            try:
+                with open(L(os.path.join(self.folder, n)), "rb") as f:
+                    f.seek(self.at.get(n, 0))
+                    new = f.read()
+            except OSError:
+                continue
+            whole = new.rfind(b"\n") + 1              # whole lines only: a number half written is read at the next look
+            self.at[n] = self.at.get(n, 0) + whole
+            for m in XET_HEARD.finditer(new[:whole]):
+                self.said[n] = int(m.group(1))
+        return sum(self.said.values()) if self.said else None
+
+
+def stop(p):
+    """HERESY 3206: hf ended with what it started (on Windows hf.exe starts the venv's python, which starts the base one: the tree)."""
+    if NT:
+        try:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    else:
+        p.terminate()
+    try:
+        p.wait(15)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+
+
+def run_hf(cmd, part, stall=None):
+    """HERESY 3206: hf as subprocess.run ran it, its words and exit, and whether it was stopped for standing still: nothing more on disk
+    under PART for STALL seconds and (3224) nothing more received by Xet, as its log counts; «stalled» is the words for what was measured, or ""."""
+    stall = STALL if stall is None else stall
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace",
+                         env=hf_env(), encoding="utf-8" if NT else None)
+    words = []
+    reader = threading.Thread(target=lambda: words.append(p.stdout.read()), daemon=True)
+    reader.start()
+    heard = XetHeard()
+    size, got, since, stalled = on_disk(part), heard.bytes(), time.monotonic(), ""
+    while True:
+        try:
+            p.wait(LOOK)
+            break
+        except subprocess.TimeoutExpired:
+            pass
+        now, said = on_disk(part), heard.bytes()
+        if now != size or said != got:
+            size, got, since = now, said, time.monotonic()
+        elif time.monotonic() - since >= stall:
+            stalled = (f"not a byte more on disk in {stall:g} s, nor received by Xet (its log's count)" if got is not None else
+                       f"not a byte more on disk in {stall:g} s (Xet's log gave no count of bytes received)")
+            stop(p)
+            break
+    reader.join(10)
+    return "".join(words), p.returncode, stalled
 
 
 def ours(repo):
@@ -278,12 +402,11 @@ def cmd_download(a, verify_only=False):
     if a.quiet:
         cmd.append("--quiet")
     try:
-        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace",
-                           env=hf_env(), encoding="utf-8" if NT else None)
-        said, rc = p.stdout or "", p.returncode
+        said, rc, stalled = run_hf(cmd, part)
     except OSError as e:
-        said, rc = str(e), 127
+        said, rc, stalled = str(e), 127, ""
     last = " ".join(ln.strip() for ln in said.splitlines() if ln.strip() and "%|" not in ln)[-240:]
+    outside = None if stalled else ended_from_outside(rc)   # HERESY 3206: a stop is said as a stop, and no second channel is asked after it
     chans = hf_channels.load() if hf_channels else []
     for path in need:
         exp, rel, target = plan[path]
@@ -292,7 +415,9 @@ def cmd_download(a, verify_only=False):
         why = via = None
         if not os.path.isfile(L(got)):
             unfinished = any(n.endswith(".incomplete") for _, _, fs in os.walk(L(os.path.join(part, RECORDS), force=True)) for n in fs)
-            why = (f"the download did not complete (hf exit {rc}{': ' + last if last else ''})"
+            why = ((f"Hugging Face stood still: {stalled}, hf stopped" if stalled else
+                    f"the download was {outside}" if outside else
+                    f"the download did not complete (hf exit {signed(rc)}{': ' + last if last else ''})")
                    + (f"; its unfinished part stays in {os.path.relpath(part, top)}/ for the next run to go on from" if unfinished else ""))
             tail = "; what was here stays as it was" if os.path.exists(L(target)) else ""
         else:
@@ -304,7 +429,7 @@ def cmd_download(a, verify_only=False):
                 why = f"{bad}; the download is removed"
                 tail = "; what was here stays as it was" if os.path.exists(L(target)) else "; nothing was put in its place"
         tried = []
-        if why and chans and exp["sha"]:             # the second channel (Viktor 21.11.2026): only for a file whose SHA-256 is known before it comes
+        if why and chans and exp["sha"] and not outside:   # the second channel (Viktor 21.11.2026): only for a file whose SHA-256 is known before it comes
             via, delivered = hf_channels.deliver(repo, rev, path, exp["size"], exp["sha"], part, hf_program())
             if via:
                 got, rec = delivered, None

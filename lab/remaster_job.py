@@ -46,7 +46,9 @@ elif src:
     # their sum already and would count twice — it stays out
     names = [p.stem for p in sd.glob("*.flac")]
     use = [x for x in names if not (x == "instrumental" and {"drums", "bass", "other"} <= set(names))
-           and not (x == "vocals" and "lead_vocal" in names)]   # HERESY 1477: the whole voice beside its lead and backing, once
+           and not (x == "vocals" and "lead_vocal" in names)   # HERESY 1477: the whole voice beside its lead and backing, once
+           and not (x in ("kick", "snare", "toms", "hihat", "ride", "crash") and "drums" in names
+                    and x not in (cfg.get("levels") or {}))]   # HERESY 3085: the whole drums, not the kit too; 3097: a piece given a level comes in, the user's choice
     mixdir = outdir / ".stems"
     shutil.rmtree(mixdir, ignore_errors=True)
     mixdir.mkdir()

@@ -40,7 +40,6 @@ b = E.body("<|speaker:0|> Ты. <|speaker:1|> Я.", None, {"references": [{"text
 refs = json.loads(b["options"]["references"])
 check("the engine sends each voice's sample with its speaker's tag, no single voice_ref", [r["text"].split()[0] for r in refs] == ["<|speaker:0|>", "<|speaker:1|>"] and "voice_ref" not in b, b["options"])
 dr = reader._engine_of(LAB / "reader_engines" / "drama3", False)
-hg = reader._engine_of(LAB / "reader_engines" / "higgs", False)
-check("the lab's Drama 3 reads a scene of three voices; Higgs none", dr["scene"] == {"voices": 3} and hg["scene"] is None, (dr.get("scene"), hg.get("scene")))
+check("the lab's Drama 3 reads a scene of three voices", dr["scene"] == {"voices": 3}, dr.get("scene"))
 print("all ok" if not fails else f"{fails} failed")
 sys.exit(1 if fails else 0)

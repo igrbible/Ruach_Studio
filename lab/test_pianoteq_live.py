@@ -2,12 +2,17 @@
 on the silent device, the catalog (presets, small presets, free and locked parameters, scales in Pianoteq's own words, what plays in full
 here), one preset's values (its own, not the last one's), a state made a preset file with Pianoteq's own presets folder left as it was, a
 phrase heard with it and kept, a setting heard in the sound (a quieter volume plays quieter), the user's preferences untouched, the
-server's copy gone."""
+server's copy gone.
+HERESY 3040 (the check of the Windows VM round, 27.11.2026): the presets folder and the preferences are the platform's own (modartt_places:
+on Linux ~/.local/share/Modartt/Pianoteq/Presets and ~/.config/Modartt/Pianoteq*.prefs as they were; on Windows %APPDATA%\\Modartt), where the
+round's run looked at Linux's paths and said «ok» about folders that do not exist there; off Linux the engine runs on an output of the system
+(never ASIO, an exclusive mode or JACK), as it has no ALSA null sink there; and no preferences file written where there was none."""
 import shutil
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pianoteq_live as L
+import modartt_places as places
 
 KIT = Path(__file__).resolve().parents[1]
 ok = True
@@ -18,9 +23,10 @@ def check(what, cond):
 if L.find(KIT) is None:
     print("skip: no Pianoteq installed here")
     sys.exit(0)
-prefs = sorted(Path.home().glob(".config/Modartt/Pianoteq*.prefs"), key=lambda q: q.stat().st_mtime)
-m0 = prefs[-1].stat().st_mtime if prefs else None
-own = Path.home() / ".local/share/Modartt/Pianoteq/Presets"
+def prefs_now():                                   # HERESY 3040: every preferences file of Pianoteq's in the platform's own folder, with its time
+    return {str(q): q.stat().st_mtime for q in places.prefs_files(L.NAME)}
+m0 = prefs_now()
+own = places.data_dir(L.NAME) / "Presets"        # HERESY 3040: the platform's own (on Linux ~/.local/share/Modartt/Pianoteq/Presets, as it was)
 def tree():
     return sorted((str(p), p.stat().st_mtime) for p in own.rglob("*")) if own.is_dir() else []
 t0 = tree()
@@ -28,8 +34,12 @@ work = KIT / "tmp" / "pianoteq-test"
 try:
     dev = L.Server(KIT).call("getAudioDeviceInfo")
     dev = dev[0] if isinstance(dev, list) else dev
-    check("the engine runs on the silent device (ALSA's null sink of the server's own configuration)",
-          dev.get("audio_output_device_name") == L.SILENT and dev.get("status") == "running")
+    if places.system() == "linux":
+        check("the engine runs on the silent device (ALSA's null sink of the server's own configuration)",
+              dev.get("audio_output_device_name") == L.SILENT and dev.get("status") == "running")
+    else:
+        check("the engine runs on an output of the system, never ASIO, an exclusive mode or JACK (HERESY 3040: no note is ever sent to it)",
+              L._usable(dev))
     c = L.catalog(KIT)
     check("the catalog: presets, small presets of each kind, free and locked parameters",
           c["available"] and len(c["presets"]) > 10 and c["free"] > 20 and len(c["small"].get("reverb") or []) > 0 and "volume" in c["params"])
@@ -79,7 +89,7 @@ try:
     d = L._SRV["dir"]
     L.Server(KIT).stop()
     check("the server stopped and its copy of the preferences gone", L._SRV["proc"] is None and (d is None or not Path(d).exists()))
-    check("the user's preferences untouched", m0 is None or prefs[-1].stat().st_mtime == m0)
+    check("the user's preferences untouched (none changed, none written where there was none)", prefs_now() == m0)
 finally:
     L.Server(KIT).stop()
     shutil.rmtree(work, ignore_errors=True)

@@ -57,6 +57,7 @@
   },
   {
    "id": "tamer",
+   "lane": true,
    "label": "Voice tamer",
    "say": "the voice's harsh bulges lowered",
    "tip": "Where the voice's spectrum bulges over its own course at that moment (a resonance, a harsh overtone ringing over its neighbours: the wolf in the voice), the bulge is lowered by part of how far it stands out, a few dB at most, eased in and out; by default only what rises over the voice's own usual colour, and nothing under 2.5 kHz, where the vowels live. What does not stand out is not touched: the overtones keep their order, the colour and the breath stay, and a ringing «s» is softened where it rings, never cut short. One gain for both channels, so the voice stands where it stood. Only the voice stems; the rest of the mix is not touched. Each comes back as a version of its stem for the DAW. Shaumarov's soothe2 and SpecCraft, taken as a hint.",
@@ -166,6 +167,7 @@
   },
   {
    "id": "shape",
+   "lane": true,
    "label": "Voice attack and body",
    "say": "the words' beginnings and their dying away, a little",
    "tip": "Two envelopes of the voice, a quick one and a slow one: where the quick one rises over the slow one a word begins, and that moment is raised by up to the attack's dB; where it falls under it a sound is dying away, and that is raised by up to the body's dB. A held, steady vowel is left as it is, and the silence between phrases too. A little of each brings the voice forward without a compressor's squeeze. Only the voice stems, each back as a version for the DAW. Shaumarov's two transient compressors on the voice, taken as a hint.",
@@ -216,6 +218,7 @@
   },
   {
    "id": "duck",
+   "lane": ["bass"],
    "label": "Bass under the kick",
    "say": "the bass makes room for each kick",
    "tip": "The kick and the bass share the same low octave. The kick is found on the drum stem; the bass stem is split there, zero-phase, and only its low part goes down while a kick sounds, by up to the dB asked and as far as the kick is loud. Between the kicks, and above the split always, the bass is what it was. Needs a set with the drums and the bass apart; the bass comes back as a version of its stem. Shaumarov's soothe2 keyed from the kick, taken as a hint.",
@@ -1150,6 +1153,7 @@
   },
   {
    "id": "nam",
+   "lane": true,
    "label": "Amp (NAM)",
    "say": "a stem through an amp's capture",
    "tip": "A stem of the set played through a NAM capture (Neural Amp Modeler) of an amp, a pedal or a whole rig: the Studio's own set or your .nam files in user/nam/; the drive into it, its output and dry/wet, the result at the stem's loudness and length. A lane of its own in the DAW, or the stem's version.",
@@ -1266,6 +1270,191 @@
       ]
      ],
      "tip": "A lane of its own plays beside the stem; the stem's version plays in its place (the lane's version button)"
+    }
+   ]
+  },
+  {
+   "id": "ddsp",
+   "lane": true,
+   "next": true,
+   "label": "Instrument (DDSP)",
+   "say": "a lane played by an instrument of your own",
+   "tip": "A lane played by an instrument learnt from a recording of it (DDSP: its harmonics, its breath, the recording's room), led by the lane's own pitch and loudness (a voice sings, the instrument plays the phrase with its glides and vibrato) or by the lane's notes (a MIDI lane, a stem the orchestra transcribed). At the lane's length and loudness; in the DAW a lane of its own or the lane's version.",
+   "script": "ddsp.py",
+   "input": "stems",
+   "rate": 0.6,
+   "group": "mend",
+   "after": "pl-ruach-namPanel",
+   "params": [
+    {
+     "key": "stem",
+     "label": "Stem",
+     "type": "select",
+     "default": "vocals",
+     "options": [
+      [
+       "vocals",
+       "Vocals"
+      ],
+      [
+       "lead_vocal",
+       "Lead vocal"
+      ],
+      [
+       "other",
+       "Other"
+      ],
+      [
+       "bass",
+       "Bass"
+      ],
+      [
+       "instrumental",
+       "Instrumental"
+      ]
+     ],
+     "tip": "Which stem leads the instrument; a set without it gives the first it has of lead vocal, vocals, other, instrumental"
+    },
+    {
+     "key": "instrument",
+     "label": "Instrument",
+     "type": "text",
+     "default": "",
+     "tip": "The instrument that plays: the Studio's own, then yours from user/ddsp/, read anew each time the step opens; none chosen, the first one here"
+    },
+    {
+     "key": "lead",
+     "label": "Led by",
+     "type": "select",
+     "default": "auto",
+     "options": [
+      [
+       "auto",
+       "Auto: its notes when it has them"
+      ],
+      [
+       "sound",
+       "Its sound: pitch and loudness"
+      ],
+      [
+       "notes",
+       "Its notes"
+      ]
+     ],
+     "tip": "What the instrument follows: the lane's own pitch and loudness as they are sung or played, or the lane's notes as written (a MIDI lane, a stem the orchestra transcribed: one voice, the top note where they stack)"
+    },
+    {
+     "key": "transpose",
+     "label": "Transpose, semitones",
+     "type": "number",
+     "min": -24,
+     "max": 24,
+     "step": 1,
+     "default": 0,
+     "tip": "The pitch moved by semitones: a voice an octave under the instrument plays at home 12 up"
+    },
+    {
+     "key": "breath",
+     "label": "Breath (noise), %",
+     "type": "number",
+     "min": 0,
+     "max": 200,
+     "step": 5,
+     "default": 100,
+     "tip": "The breath and the reed's noise the instrument learnt, from none to twice as much"
+    },
+    {
+     "key": "vibrato",
+     "label": "Vibrato",
+     "type": "select",
+     "default": "voice",
+     "options": [
+      [
+       "voice",
+       "From the voice"
+      ],
+      [
+       "half",
+       "Half of it"
+      ],
+      [
+       "none",
+       "None"
+      ]
+     ],
+     "tip": "The lane's own vibrato as it is sung, half its depth, or none (the glides and the steps between notes stay); notes have none"
+    },
+    {
+     "key": "room",
+     "label": "Room",
+     "type": "select",
+     "default": "recorded",
+     "options": [
+      [
+       "recorded",
+       "The recording's room"
+      ],
+      [
+       "dry",
+       "Dry"
+      ]
+     ],
+     "tip": "The room the instrument was recorded in, learnt with it, or the instrument dry for a reverb of your own"
+    },
+    {
+     "key": "level",
+     "label": "Output, dB",
+     "type": "number",
+     "min": -24,
+     "max": 12,
+     "step": 1,
+     "default": 0,
+     "tip": "The result's level against the lane's own loudness: 0 dB keeps its place in the mix"
+    },
+    {
+     "key": "lay",
+     "label": "In the DAW",
+     "type": "select",
+     "default": "lane",
+     "options": [
+      [
+       "lane",
+       "A lane of its own"
+      ],
+      [
+       "version",
+       "The stem's version"
+      ]
+     ],
+     "tip": "A lane of its own plays beside the stem; the stem's version plays in its place (the lane's version button)"
+    }
+   ]
+  },
+  {
+   "id": "vst",
+   "next": true,
+   "label": "Plugin (VST3, LV2)",
+   "say": "a plugin of yours over the sound",
+   "tip": "One VST3 or LV2 plugin of yours over the sound, offline: found in user/audio-plugins/ and the system's plugin folders, checked before it loads, and run in a process of its own with no network. Its knobs are the plugin's own parameters; its sound keeps the length and the rate. A plugin that crashes makes nothing, and the Studio goes on.",
+   "script": "vst.py",
+   "input": "file",
+   "rate": 0.8,
+   "group": "finish",
+   "after": "remasterPanel",
+   "params": [
+    {
+     "key": "plugin",
+     "label": "Plugin",
+     "type": "text",
+     "default": "",
+     "tip": "The plugin that plays: one of yours from user/audio-plugins/ or the system's VST3 and LV2 folders, each checked before it loads"
+    },
+    {
+     "key": "state",
+     "label": "Knobs",
+     "type": "text",
+     "default": "",
+     "tip": "The plugin's own parameters, set here; the rest stay at its defaults"
     }
    ]
   },
@@ -1805,6 +1994,40 @@
      "type": "file",
      "blank": "what it was made from",
      "tip": "What this file is held against: what it was made from, or any file of this take's tree, or another take (an import: a print through gear, a reference)"
+    }
+   ]
+  },
+  {
+   "id": "detector",
+   "label": "AI detector",
+   "say": "the verdict, SONICS, FAD to real music",
+   "tip": "Three readings of this file on the processor, each said with what it can and cannot tell. The verdict of the Soulless ensemble (SONICS, a fakeprint of neural vocoders, the file's tags): human, AI after finishing or pure AI, with P(AI) over three stretches of the take. SONICS alone over the whole take: P(synthetic) for every 5-second window, and its 120-second model, the surest of its models. The Fréchet Audio Distance to real music by LAION-CLAP music: lower is nearer, a number to compare takes with each other. The weights come on the first run (about 1 GB), each file held to its SHA-256. A reading, never a target and never proof of origin: SONICS learned Suno and Udio of 2024.",
+   "script": "detector.py",
+   "input": "file",
+   "rate": 0.3,
+   "group": "look",
+   "after": "inspectPanel",
+   "params": [
+    {
+     "key": "reference",
+     "label": "FAD against",
+     "type": "select",
+     "default": "fma-pop",
+     "options": [
+      [
+       "fma-pop",
+       "FMA-Pop: real music"
+      ],
+      [
+       "workspace",
+       "the workspace «FAD reference»"
+      ],
+      [
+       "none",
+       "no FAD"
+      ]
+     ],
+     "tip": "What the file's sound is held against: FMA-Pop, real songs of the Free Music Archive (the reference fadtk's authors recommend for generated music), or the takes of the Library workspace «FAD reference», real recordings you import there (measured once and kept)"
     }
    ]
   },

@@ -531,13 +531,21 @@
   // HERESY 1561: inserts: a strip's version through a processor on Forge, the result its new version; the master printed through the gateway
   var CHARS = [["tape", "Tape"], ["console", "Console"], ["tube", "Tube"], ["transformer", "Transformer"], ["vinyl", "Vinyl"]];
   var INS = { plugins: null, run: {}, timer: 0, orch: {}, mode: {} };   // HERESY 1885: the orchestra's offer a stem, its mode a strip
-  function insPlugins() {
-    if (INS.plugins || !window.fetch) return;
-    INS.plugins = [];
-    fetch("/lab/plugins", { priority: "low" }).then(function (r) { return r.ok ? r.json() : { plugins: [] }; }).then(function (d) {
+  function dawNext() {                               // HERESY 3172: the one switch (app.js window.ruachDawNext); 3176: on, /lab/plugins?next=1
+    if (window.ruachDawNext) return window.ruachDawNext();
+    try { return localStorage.getItem("yue2.daw.next") === "1"; } catch (e) { return false; }
+  }
+  function insPlugins() {                            // HERESY 3184: the list kept for the switch it was asked under; the switch moved, it is asked again
+    var nx = !!dawNext();
+    if ((INS.plugins && INS.plNext === nx) || !window.fetch) return;
+    INS.plugins = []; INS.all = null; INS.plNext = nx;
+    var ask = INS.plAsk = (INS.plAsk || 0) + 1;
+    fetch("/lab/plugins" + (nx ? "?next=1" : ""), { priority: "low" }).then(function (r) { return r.ok ? r.json() : { plugins: [] }; }).then(function (d) {
+      if (ask !== INS.plAsk) return;                 // a later ask (the switch moved meanwhile) answers instead
       var out = [];
+      INS.all = (d.plugins || []).filter(function (pl) { return !window.HeresyPro || window.HeresyPro.keep(pl); });   // HERESY 3122: every step, for the chains
       (d.plugins || []).filter(function (pl) { return !window.HeresyPro || window.HeresyPro.keep(pl); }).forEach(function (pl) { (pl.steps || []).forEach(function (st) {   // HERESY 1599
-        if (st.input === "file" && !(pl.builtin && (st.id === "report" || st.id === "match"))) out.push({ pid: pl.id, sid: st.id, label: st.label, builtin: !!pl.builtin });
+        if (st.input === "file" && !(pl.builtin && (st.id === "report" || st.id === "match" || st.id === "vst"))) out.push({ pid: pl.id, sid: st.id, label: st.label, builtin: !!pl.builtin });
       }); });
       INS.plugins = out;
       if (out.length) paint();
@@ -593,11 +601,17 @@
   // Forge; what comes back is a version of the strip: instead of it, over it, or an octave away (the lab's orchestra.make_version)
   var ORCH_MODES = [["instead", "instead"], ["over", "over"], ["up", "an octave up"], ["down", "an octave down"]];
   var ORCH_STEMS = ["piano", "bass", "drums", "guitar", "winds", "other", "lead_vocal", "vocals"];
+  function orchStem(n) {                             // HERESY 3118: a stem's own kind, or the family a MIDI part's lane says
+    if (ORCH_STEMS.indexOf(n) >= 0) return n;
+    var M = K(), st = M && M.info && (M.info().strips || []).filter(function (x) { return x.name === n; })[0];
+    return st && st.family && ORCH_STEMS.indexOf(st.family) >= 0 ? st.family : "";
+  }
   function orchHtml(n, busy) {
-    if (ORCH_STEMS.indexOf(n) < 0) return "";
+    var os = orchStem(n);
+    if (!os) return "";
     if (INS.orch[n] === undefined && window.fetch) {
       INS.orch[n] = null;
-      fetch("/lab/orchestra/suggest?stem=" + encodeURIComponent(n), { priority: "low" }).then(function (r) { return r.ok ? r.json() : { offer: [] }; })
+      fetch("/lab/orchestra/suggest?stem=" + encodeURIComponent(os), { priority: "low" }).then(function (r) { return r.ok ? r.json() : { offer: [] }; })
         .then(function (d) { INS.orch[n] = d.offer || []; paint(); }).catch(function () { INS.orch[n] = []; });
     }
     var offer = INS.orch[n] || [], mode = INS.mode[n] || "instead";
@@ -656,6 +670,486 @@
       .then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || r.status); return b; }); })
       .then(function () { if (say) say.textContent = tr("Started: the mix through the Digital Gateway; it lands in the tree"); },
             function (e) { if (say) say.textContent = "\u2715 " + (e.message || e); });
+  }
+  // HERESY 3122 (DAW Ф1 · 05, Viktor 28–29.11.2026: «самолично ты погонишь DAW ересь», «Жги свою DAW Ересь»): the Refiner's node chain as an insert. A lane,
+  // a bus and the master each hold a chain of links: the Digital Gateway, the Refiner's steps on a file, the steps that work on one lane (the Voice tamer,
+  // Voice attack and body, Amp (NAM), Bass under the kick on the bass), each with its bypass and its own settings as the Refiner's node shows them, its
+  // defaults first; kept with the mix (Ctrl+Z, the mixes on Forge). Rendered on Forge by the chain runner (POST /lab/daw/insert), the lane gets one new
+  // version, the way back its versions; rendered again it starts from the version the render was made from. A bus is bounced in place first (2316)
+  // and its chain rendered on that lane; the master's chain is its Print (1561), the mix as the DAW holds it through the links, a branch in the tree.
+  // Saved as a pipeline (a profile the Refiner's canvas opens); a pipeline of the canvas, or its way in hand, loaded into the slot. The knobs are not
+  // live: a change is heard after the next render
+  var CH = { run: {}, open: {}, note: {}, caps: null, inst: null, pipes: null, pipesAsk: false, pipesOpen: {}, timer: 0, vst: null, vinfo: {}, vq: {} };   // HERESY 3176: inst, the DDSP instruments; DAW Ф4 · 06: vst, vinfo, vq (the plugins here, their knobs, a knob looked for)
+  var CH_HIDE = { stem: 1, lay: 1, voices: 1 };        // a step on one lane: the lane is the insert's, never the step's own choice
+  var CH_MAX = 12;
+  function chTitle(key) { var c = K().insOf(key); return tr("Chain") + (c && c.name ? " \u00ab" + c.name + "\u00bb" : ""); }
+  function chKind(key) { return key === "*" ? "master" : key.charAt(0) === "%" ? "bus" : "lane"; }
+  function chStep(pid, sid) {
+    var out = null;
+    (INS.all || []).forEach(function (pl) { (pl.steps || []).forEach(function (st) { if (pl.id === pid && st.id === sid) out = { pid: pl.id, sid: st.id, builtin: !!pl.builtin, st: st }; }); });
+    return out;
+  }
+  function chFits(st, kind, lane) {                  // a step that can be a link here: it makes sound of the same length from one lane's sound
+    if (st.group === "look" || st.realm === "reader") return false;   // a measure makes no sound; the Narrator's steps are for its takes
+    if ((st.params || []).some(function (p) { return p.type === "file" && !p.blank; })) return false;   // a file chosen from the tree: the Refiner's own
+    if (st.input === "file") return true;
+    if (kind === "master") return false;               // the mix printed is one file, not a set
+    return st.lane === true || (kind === "lane" && Array.isArray(st.lane) && st.lane.indexOf(lane) >= 0);
+  }
+  function chOffer(kind, lane) {
+    var out = [];
+    (INS.all || []).forEach(function (pl) { (pl.steps || []).forEach(function (st) { if (chFits(st, kind, lane)) out.push({ pid: pl.id, sid: st.id, builtin: !!pl.builtin, st: st }); }); });
+    return out;
+  }
+  function chGet(key) { var c = K().insOf(key); return c ? JSON.parse(JSON.stringify(c)) : { name: "", links: [] }; }
+  function chChar(v) { return tr((CHARS.filter(function (c) { return c[0] === v; })[0] || ["", "Tape"])[1]); }
+  function chName(l) {
+    if (l.gate) return tr("Digital Gateway") + " · " + chChar((l.params || {}).character || "tape");
+    var s = chStep(l.plugin, l.sid);
+    return s ? (s.builtin ? tr(s.st.label) : s.st.label) : l.sid;
+  }
+  function chParams(s) { return s ? s.st.params.filter(function (p) { return !(s.st.input === "stems" && CH_HIDE[p.key]) && (p.type !== "text" || (s.builtin && s.sid === "nam" && p.key === "capture") || chIsInst(s, p) || chIsVst(s, p)) && p.type !== "file"; }) : []; }
+  function chIsInst(s, p) { return !!(s && s.builtin && s.sid === "ddsp" && p.key === "instrument"); }   // HERESY 3176 (DAW Ф3 · 04): the DDSP step's instrument
+  function chIsVst(s, p) { return !!(s && s.builtin && s.sid === "vst" && (p.key === "plugin" || p.key === "state")); }   // DAW Ф4 · 06 (2.2.0): a plugin of the user's and its knobs
+  function chVstAsk(url) {                           // DAW Ф4 · 06: a lab that fails says it failed, never «none here»
+    return fetch(url, { priority: "low" }).then(function (r) {
+      return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || "HTTP " + r.status); return b; }, function () { throw new Error("HTTP " + r.status); });
+    });
+  }
+  function chVstLoad() {                             // the plugins here with their audit (GET /lab/vst/plugins), once a page
+    if (CH.vst !== null || !window.fetch) return;
+    CH.vst = false; CH.vstErr = "";
+    chVstAsk("/lab/vst/plugins").then(function (b) { CH.vst = b.plugins || []; paint(); }, function (e) { CH.vst = []; CH.vstErr = (e && e.message) || String(e); paint(); });
+  }
+  function chVstInfo(name) {                         // one plugin's knobs, read by the lab in the plugin's own sandboxed process (GET /lab/vst/info), kept a page
+    if (!name || !window.fetch) return null;
+    if (CH.vinfo[name] !== undefined) return CH.vinfo[name];
+    CH.vinfo[name] = false;
+    chVstAsk("/lab/vst/info?plugin=" + encodeURIComponent(name)).then(function (b) { CH.vinfo[name] = b; paint(); }, function (e) { CH.vinfo[name] = { err: (e && e.message) || String(e) }; paint(); });
+    return false;
+  }
+  function chVstState(l) { var t = (l.params || {}).state; try { var o = t ? JSON.parse(t) : {}; return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+  function chVstName(id) {
+    var parts = String(id || "").split("#"), hit = (CH.vst || []).filter(function (x) { return x.id === parts[0]; })[0];
+    return (hit ? hit.name : parts[0].replace(/^.*\//, "")) + (parts[1] ? " · " + parts[1].replace(/^.*\//, "") : "");
+  }
+  function chVstPrm(i, l, p, head, tip) {            // the plugins here as chips (a bundle's own plugins inside it); its knobs: those set first, the rest found by name
+    var bad = function (t) { return '<span class="row-hint" style="color:var(--bad,#c33)">' + esc(t) + "</span>"; };
+    var hint = function (t) { return '<span class="row-hint">' + esc(t) + "</span>"; };
+    var v = String((l.params || {}).plugin || ""), base = v.split("#")[0], box = function (inner) { return '<div class="dv-prm dv-caps"' + tip + ">" + head + inner + "</div>"; };
+    if (p.key === "plugin") {
+      chVstLoad();
+      if (!CH.vst) return box(hint(tr("Loading…")));
+      if (CH.vstErr) return box(bad(tr("The plugins did not load: {0}").replace("{0}", CH.vstErr)));
+      var ok = CH.vst.filter(function (x) { return x.ok && x.hosted; }), no = CH.vst.filter(function (x) { return !x.ok; }), off = CH.vst.filter(function (x) { return x.ok && !x.hosted; });
+      var chips = ok.length ? '<span class="mc-chips">' + ok.map(function (x) {
+        var on = x.id === base;
+        return '<button type="button" class="mc-chip' + (on ? " is-on" : "") + '" data-act="lnkprm" data-v="' + esc(i + "|plugin|" + x.id) + '" aria-pressed="' + on + '" translate="no" data-tip="' + esc(x.id) + '">' + esc(x.name) + ' <span class="dv-ins-k">' + esc(String(x.format).toUpperCase()) + "</span></button>"; }).join("") + "</span>" : "";
+      var bi = base ? chVstInfo(base) : null, names = bi && bi.names && bi.names.length > 1 ? bi.names : [];
+      var inner = names.length ? '<span class="mc-chips"><span class="dv-ins-k">' + esc(tr("Inside it")) + "</span>" + names.map(function (nm, j) {
+        var on = v === base + "#" + nm || (v === base && j === 0);
+        return '<button type="button" class="mc-chip' + (on ? " is-on" : "") + '" data-act="lnkprm" data-v="' + esc(i + "|plugin|" + base + "#" + nm) + '" aria-pressed="' + on + '" translate="no">' + esc(nm.replace(/^.*\//, "")) + "</button>"; }).join("") + "</span>" : "";
+      return box(chips + inner +
+        (no.length ? bad(tr("Never loaded, its audit refused it: {0}").replace("{0}", no.map(function (x) { return x.name + " (" + x.why + ")"; }).join("; "))) : "") +
+        (off.length ? hint(tr("Not played here: {0}").replace("{0}", off.map(function (x) { return x.name + " (" + x.not_hosted + ")"; }).join("; "))) : "") +
+        (!CH.vst.length ? hint(tr("No plugin here yet: put a VST3 or LV2 bundle into user/audio-plugins/ or the system's plugin folders")) : !base && ok.length ? hint(tr("choose a plugin")) : ""));
+    }
+    if (!base) return "";
+    var info = chVstInfo(v);
+    if (!info) return box(hint(tr("Loading…")));
+    if (info.err) return box(bad(tr("Its knobs did not load: {0}").replace("{0}", info.err)));
+    var st = chVstState(l), vals = st.values || {}, q = String(CH.vq[i] || "").toLowerCase(), all = info.params || [];
+    var set = all.filter(function (k) { return vals[k.key] !== undefined; });
+    var found = all.filter(function (k) { return vals[k.key] === undefined && (!q || (k.name + " " + k.key).toLowerCase().indexOf(q) >= 0); }).slice(0, q ? 12 : Math.max(0, 8 - set.length));   // unasked, eight in all
+    var knob = function (k) {
+      var isSet = vals[k.key] !== undefined, cur = isSet ? vals[k.key] : k.value;
+      var lab = '<span class="dv-sub" translate="no">' + esc(k.name + (k.unit ? ", " + k.unit : "")) + "</span>";
+      var back = isSet ? '<button type="button" class="mx-ms" data-act="lnkvstx" data-v="' + esc(i + "|" + k.key) + '" aria-label="' + esc(tr("Back to its default")) + '" data-tip="' + esc(tr("Back to its default")) + '">↺</button>' : "";
+      if (k.kind === "choice") return '<div class="dv-prm dv-vstp">' + lab + '<span class="mc-chips">' + (k.choices || []).map(function (c) {
+        var on = String(c[0]) === String(cur);
+        return '<button type="button" class="mc-chip' + (on ? " is-on" : "") + '" data-act="lnkvst" data-v="' + esc(i + "|" + k.key + "|" + c[0]) + '" aria-pressed="' + on + '" translate="no">' + esc(c[1]) + "</button>"; }).join("") + back + "</span></div>";
+      if (k.kind === "bool") {
+        var b = cur === true || cur === "true" || cur === 1 || cur === "1";
+        return '<div class="dv-prm dv-vstp"><span class="dv-sub">&nbsp;</span><span class="mc-chips"><button type="button" class="mc-chip' + (b ? " is-on" : "") + '" data-act="lnkvst" data-v="' + esc(i + "|" + k.key + "|" + (b ? "0" : "1")) + '" aria-pressed="' + b + '" translate="no">' + esc(k.name) + "</button>" + back + "</span></div>";
+      }
+      return '<label class="dv-prm dv-vstp">' + lab + '<span class="mc-chips"><input type="number" class="dv-vstk" data-lnk="' + esc(i + "|" + k.key) + '" min="' + k.min + '" max="' + k.max + '" step="' + (k.step || "any") + '" value="' + esc(cur) + '" aria-label="' + esc(k.name) + '" />' + back + "</span></label>";
+    };
+    return box('<input type="search" class="dv-vstq" data-i="' + i + '" value="' + esc(CH.vq[i] || "") + '" placeholder="' + esc(tr("Find a knob…")) + '" aria-label="' + esc(tr("Find a knob…")) + '" />' +
+      hint(tr("{0} of its {1} knobs here: find one by its name").replace("{0}", set.length + found.length).replace("{1}", all.length)) + (info.note ? hint(info.note) : "")) + set.concat(found).map(knob).join("");
+  }
+  function chInstLoad() {                            // HERESY 3176: the instruments here, the Studio's and the user's own (GET /lab/ddsp/instruments), once a page
+    if (CH.inst !== null || !window.fetch) return;
+    CH.inst = false; CH.instErr = "";
+    fetch("/lab/ddsp/instruments", { priority: "low" }).then(function (r) {   // HERESY 3184: a lab that fails says it failed, never «none here»
+      return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || "HTTP " + r.status); return b; }, function () { throw new Error("HTTP " + r.status); });
+    }).then(function (b) { CH.inst = b.instruments || []; paint(); }, function (e) { CH.inst = []; CH.instErr = (e && e.message) || String(e); paint(); });
+  }
+  function chInstOk() { return (CH.inst || []).filter(function (x) { return x.ok; }); }
+  function chInstName(id) {                          // an instrument by its id; none chosen, the first one here (the lab's own choice)
+    var ok = chInstOk(), hit = ok.filter(function (x) { return x.id === id; })[0] || (!id ? ok[0] : null);
+    return hit ? hit.name : String(id || "").replace(/^[a-z]+:/, "").replace(/^.*\//, "");
+  }
+  function chVal(l, p) { var v = (l.params || {})[p.key]; return v === undefined || v === null ? p.default : v; }
+  function chCapName(id) {
+    var hit = null;
+    (CH.caps || []).forEach(function (g) { (g.captures || []).forEach(function (c) { if (c.id === id) hit = c; }); });
+    return hit ? hit.name : String(id || "").replace(/^[a-z]+:/, "").replace(/^.*\//, "").replace(/\.nam$/, "");
+  }
+  function chCapFirst() {
+    var first = "";
+    (CH.caps || []).forEach(function (g) { (g.captures || []).forEach(function (c) { if (c.ok && !first) first = c.id; }); });
+    return first;
+  }
+  function chCapsLoad() {
+    if (CH.caps !== null || !window.fetch) return;
+    CH.caps = false;
+    fetch("/lab/nam/captures", { priority: "low" }).then(function (r) { return r.ok ? r.json() : { groups: [] }; })
+      .then(function (b) { CH.caps = b.groups || []; paint(); }, function () { CH.caps = []; paint(); });
+  }
+  function chSaid(l, s) {                            // what a link has of its own, in short; «its defaults» when nothing
+    if (l.gate || !s) return "";
+    var mine = chParams(s).filter(function (p) { var v = (l.params || {})[p.key]; return v !== undefined && v !== null && String(v) !== String(p.default); });
+    if (!mine.length) return tr("its defaults");
+    return mine.map(function (p) {
+      var v = chVal(l, p), lab = s.builtin ? tr(p.label) : p.label;
+      if (p.key === "capture") return chCapName(v);
+      if (chIsInst(s, p)) return chInstName(v);    // HERESY 3176
+      if (chIsVst(s, p)) return p.key === "plugin" ? chVstName(v) : tr("{0} knobs set").replace("{0}", Object.keys(chVstState(l).values || {}).length);   // DAW Ф4 · 06
+      if (p.type === "select") { var o = p.options.filter(function (x) { return String(x[0]) === String(v); })[0]; return lab + " " + (o ? (s.builtin ? tr(o[1]) : o[1]) : v); }
+      if (p.type === "check") return lab + " " + (v === true || v === "true" ? tr("on") : tr("off"));
+      return lab + " " + v;
+    }).join(" · ");
+  }
+  function chPrm(i, l, p, s) {
+    var v = chVal(l, p), lab = s.builtin ? tr(p.label) : p.label, no = s.builtin ? "" : ' translate="no"', tip = p.tip ? ' data-tip="' + esc(s.builtin ? tr(p.tip) : p.tip) + '"' : "";
+    var head = '<span class="dv-sub"' + no + ">" + esc(lab) + "</span>";
+    if (chIsVst(s, p)) return chVstPrm(i, l, p, head, tip);   // DAW Ф4 · 06 (2.2.0): a plugin of the user's, its knobs
+    if (chIsInst(s, p)) {                             // HERESY 3176 (DAW Ф3 · 04): the DDSP instruments here as chips; none chosen, the first one plays
+      chInstLoad();
+      var ok = chInstOk(), cur = v || (ok[0] ? ok[0].id : "");
+      var broken = (CH.inst || []).filter(function (x) { return !x.ok; });
+      return '<div class="dv-prm dv-caps"' + tip + ">" + head + (CH.inst ? (ok.length ? '<span class="mc-chips">' + ok.map(function (x) {
+        var on = x.id === cur;
+        return '<button type="button" class="mc-chip' + (on ? " is-on" : "") + '" data-act="lnkprm" data-v="' + esc(i + "|instrument|" + x.id) + '" aria-pressed="' + on + '" translate="no">' + esc(x.name) + "</button>"; }).join("") + "</span>"
+        : CH.instErr ? '<span class="row-hint" style="color:var(--bad,#c33)">' + esc(tr("The DDSP instruments did not load: {0}").replace("{0}", CH.instErr)) + "</span>"   // HERESY 3184
+        : broken.length ? '<span class="row-hint" style="color:var(--bad,#c33)">' + esc(tr("No DDSP instrument here reads: {0}").replace("{0}", broken.map(function (x) { return x.name + " (" + (x.why || "") + ")"; }).join("; "))) + "</span>"
+        : '<span class="row-hint">' + esc(tr("No DDSP instrument here yet: one is trained from a recording of an instrument (lab/ddsp_train.py) and put in user/ddsp/")) + "</span>")
+        : '<span class="row-hint">' + esc(tr("Loading…")) + "</span>") + "</div>";
+    }
+    if (p.key === "capture") {                        // Amp (NAM): the captures here, the Studio's and the user's (heresy-nam.js's list)
+      chCapsLoad();
+      return '<div class="dv-prm dv-caps"' + tip + ">" + head + (CH.caps ? CH.caps.map(function (g) {
+        var ok = (g.captures || []).filter(function (c) { return c.ok; });
+        return ok.length ? '<span class="mc-chips"><span class="dv-ins-k">' + esc(tr(g.label)) + "</span>" + ok.map(function (c) {
+          var on = c.id === v;
+          return '<button type="button" class="mc-chip' + (on ? " is-on" : "") + '" data-act="lnkprm" data-v="' + esc(i + "|capture|" + c.id) + '" aria-pressed="' + on + '" translate="no" data-tip="' + esc([c.gear, c.maker].filter(Boolean).join(" · ")) + '">' + esc(c.name) + "</button>"; }).join("") + "</span>" : ""; }).join("")
+        : '<span class="row-hint">' + esc(tr("Loading…")) + "</span>") + (CH.caps && !v ? '<span class="row-hint">' + esc(tr("choose a capture")) + "</span>" : "") + "</div>";
+    }
+    if (p.type === "select") {
+      return '<div class="dv-prm"' + tip + ">" + head + '<span class="mc-chips">' + p.options.map(function (o) {
+        var on = String(o[0]) === String(v);
+        return '<button type="button" class="mc-chip' + (on ? " is-on" : "") + '" data-act="lnkprm" data-v="' + esc(i + "|" + p.key + "|" + o[0]) + '" aria-pressed="' + on + '"' + no + ">" + esc(s.builtin ? tr(o[1]) : o[1]) + "</button>"; }).join("") + "</span></div>";
+    }
+    if (p.type === "check") {
+      var c2 = v === true || v === "true";
+      return '<div class="dv-prm"' + tip + '><span class="dv-sub">&nbsp;</span><button type="button" class="mc-chip' + (c2 ? " is-on" : "") + '" data-act="lnkprm" data-v="' + esc(i + "|" + p.key + "|" + (c2 ? "0" : "1")) + '" aria-pressed="' + c2 + '"' + no + ">" + esc(lab) + "</button></div>";
+    }
+    return '<label class="dv-prm"' + tip + ">" + head + '<input type="number" class="dv-lnum" data-lnk="' + esc(i + "|" + p.key) + '" min="' + p.min + '" max="' + p.max + '" step="' + p.step + '" value="' + esc(v) + '" aria-label="' + esc(lab) + '" /></label>';
+  }
+  function chLink(key, l, i, n, busy) {
+    var s = l.gate ? { builtin: true, sid: "gate", st: { input: "file", params: [{ key: "character", label: "Character", type: "select", options: CHARS, default: "tape" }] } } : chStep(l.plugin, l.sid);
+    var open = !!CH.open[key + "|" + i], dis = busy ? " disabled" : "";
+    return '<li class="dv-link' + (l.off ? " is-off" : "") + '" data-i="' + i + '"><div class="dv-link-head">' +
+      '<span class="dv-link-n mono">' + (i + 1) + "</span>" +
+      '<button type="button" class="mc-power' + (l.off ? "" : " is-on") + '" data-act="lnkoff" data-v="' + i + '" aria-pressed="' + !l.off + '" data-tip="' + esc(tr("Bypass: off, the link is left out of the render")) + '"' + dis + ">" + POWER + "</button>" +
+      '<b class="dv-link-name"' + (s && !s.builtin ? ' translate="no"' : "") + ">" + esc(chName(l)) + "</b>" +
+      (s && s.st.gpu ? '<span class="row-hint mono" data-tip="' + esc(tr("It runs on a card of the lab's jobs; when the cards are busy, the Studio asks")) + '">GPU</span>' : "") +
+      '<span class="row-hint dv-link-say"' + (s && !s.builtin ? ' translate="no"' : "") + ">" + esc(s ? chSaid(l, s) : tr("not here: its plugin is off or gone")) + "</span>" +
+      '<button type="button" class="mx-ms' + (open ? " is-on" : "") + '" data-act="lnkset" data-v="' + i + '" aria-expanded="' + open + '" aria-label="' + esc(tr("Its settings")) + '" data-tip="' + esc(tr("Its settings")) + '">⚙</button>' +
+      '<button type="button" class="mx-ms" data-act="lnkup" data-v="' + i + '"' + (i === 0 || busy ? " disabled" : "") + ' aria-label="' + esc(tr("Earlier in the chain")) + '" data-tip="' + esc(tr("Earlier in the chain")) + '">↑</button>' +
+      '<button type="button" class="mx-ms" data-act="lnkdown" data-v="' + i + '"' + (i === n - 1 || busy ? " disabled" : "") + ' aria-label="' + esc(tr("Later in the chain")) + '" data-tip="' + esc(tr("Later in the chain")) + '">↓</button>' +
+      '<button type="button" class="mx-ms" data-act="lnkdel" data-v="' + i + '"' + dis + ' aria-label="' + esc(tr("Remove")) + '" data-tip="' + esc(tr("Remove")) + '">✕</button></div>' +
+      (open && s ? '<div class="dv-link-set">' + (l.gate ? s.st.params : chParams(s)).map(function (p) { return chPrm(i, l, p, s); }).join("") + "</div>" : "") + "</li>";
+  }
+  function chSay(key) {
+    var r = CH.run[key];
+    if (!r) return CH.note[key] || "";
+    if (r.err) return "✕ " + r.err;
+    if (r.done) return "✓ " + r.said;
+    var el = Math.round((Date.now() - r.t0) / 1000), clock = el >= 60 ? Math.floor(el / 60) + ":" + ("0" + (el % 60)).slice(-2) : el + " s";
+    return (r.step || "") + "…" + (r.of && r.at ? " " + tr("{0} of {1}").replace("{0}", r.at).replace("{1}", r.of) : "") + " · " + clock;
+  }
+  function chTick() {
+    clearTimeout(CH.timer);
+    var any = false;
+    Object.keys(CH.run).forEach(function (k) {
+      var el = D().querySelector('#mxDock .dv-insc-say[data-insc="' + k + '"]');
+      if (el) el.textContent = chSay(k);
+      if (!CH.run[k].done) any = true;
+    });
+    if (any) CH.timer = setTimeout(chTick, 1000);
+  }
+  var CH_TIP = { lane: "The Refiner's steps in a row on this lane, as on its canvas: each link works on what the one before gave, its bypass leaves it out, its settings are its own. Rendered on Forge, the lane gets one new version, and its versions keep the way back. The knobs here are not live: a change is heard after the next render",
+    bus: "The bus is bounced in place into a lane of its own (its lanes muted, the mix as it was), then its chain is rendered on that lane as the lane's new version; rendered again, it renders on that lane",
+    master: "The mix as the DAW holds it (its versions, every knob), then each link on the printed file in turn: a branch in the tree, beside the DAW's own mixes" };
+  function chainHtml(key) {
+    insPlugins();
+    var M = K(), kind = chKind(key), c = chGet(key), r = CH.run[key], busy = !!(r && !r.done), offer = chOffer(kind, kind === "lane" ? key : ""), n = c.links.length;
+    if (CH.caps === null && offer.some(function (o) { return o.builtin && o.sid === "nam"; })) chCapsLoad();
+    var st = kind === "lane" ? (M.info().strips || []).filter(function (x) { return x.name === key; })[0] : null, cur = st ? M.versionOf(key) : "";
+    var vNow = st ? st.versions.filter(function (x) { return x.path === cur; })[0] : null, from = vNow && vNow.insert ? vNow.insert.from : "";
+    var gpu = c.links.some(function (l) { var s = !l.off && !l.gate && chStep(l.plugin, l.sid); return !!(s && s.st.gpu); });
+    var lane = kind === "bus" && c.lane && M.names().indexOf(c.lane) >= 0 ? c.lane : "";
+    var go = kind === "master" ? "Print through the chain" : kind === "bus" ? (lane ? "Render on its lane" : "Bounce and render") : "Render to a version";
+    return '<label class="dv-vname"><span class="dv-sub">' + esc(tr("Name")) + '</span><input type="text" class="dv-insname" maxlength="60" value="' + esc(c.name || "") + '" placeholder="' + esc(tr("A name for this chain")) + '" aria-label="' + esc(tr("A name for this chain")) + '" translate="no" /></label>' +
+      (n ? '<ol class="dv-links">' + c.links.map(function (l, i) { return chLink(key, l, i, n, busy); }).join("") + "</ol>"
+        : '<p class="row-hint">' + esc(tr("No links yet: add the Refiner's steps below, in the order they work")) + "</p>") +
+      (n < CH_MAX ? '<div class="dv-sub">' + esc(tr("Add a link")) + '</div><div class="mc-chips dv-ins dv-addlink" role="group" aria-label="' + esc(tr("Add a link")) + '">' +
+        '<button type="button" class="mc-chip" data-act="lnkadd" data-v="gate"' + (busy ? " disabled" : "") + ">" + esc(tr("Digital Gateway")) + "</button>" +
+        offer.map(function (o) {
+          return '<button type="button" class="mc-chip" data-act="lnkadd" data-v="' + esc(o.pid + "|" + o.sid) + '"' + (o.builtin ? "" : ' translate="no"') + (busy ? " disabled" : "") +
+            (o.st.say ? ' data-tip="' + esc(o.builtin ? tr(o.st.say) : o.st.say) + '"' : "") + ">" + esc(o.builtin ? tr(o.st.label) : o.st.label) + "</button>"; }).join("") + "</div>" : "") +
+      '<div class="dv-actions">' +
+        '<button type="button" class="btn primary small" data-act="insrender"' + (busy || !c.links.some(function (l) { return !l.off; }) ? " disabled" : "") + ">" + esc(tr(go)) + "</button>" +
+        (busy && !r.bounce ? '<button type="button" class="btn ghost small" data-act="insstop">' + esc(tr("Stop")) + "</button>" : "") +
+        (kind === "lane" ? '<button type="button" class="btn ghost small" data-act="insback"' + (from && !busy ? "" : " disabled") + ' data-tip="' + esc(tr("The lane plays the version this chain was rendered from: its versions keep every render")) + '">↶ ' + esc(tr("The version before")) + "</button>" : "") +
+        (lane ? '<button type="button" class="mc-chip" data-act="pick" data-v="' + esc(lane) + '" translate="no" data-tip="' + esc(tr("Its lane: the bus bounced in place, its chain rendered there")) + '">→ ' + esc(M.title(lane)) + "</button>" : "") +
+        (lane ? '<button type="button" class="btn ghost small" data-act="insbounce"' + (busy ? " disabled" : "") + ' data-tip="' + esc(tr("The bus bounced in place again, as its lanes sound now, into a new lane, and its chain rendered there; the lane before is muted and keeps its versions (Ctrl+Z gives it back)")) + '">' + esc(tr("Bounce again")) + "</button>" : "") +   // HERESY 3165
+        '<span class="row-hint">' + esc(tr(gpu ? "A link needs a card: when the cards are busy, the Studio asks" : "On the processor")) + "</span></div>" +
+      '<p class="row-hint dv-insc-say" data-insc="' + esc(key) + '"' + (r && r.err ? ' style="color:var(--bad,#c33)"' : "") + ">" + esc(chSay(key)) + "</p>" +
+      '<div class="dv-actions"><button type="button" class="btn ghost small" data-act="inspipes" aria-expanded="' + !!CH.pipesOpen[key] + '">' + esc(tr("Pipelines")) + (CH.pipesOpen[key] ? " ▾" : " ▸") + "</button>" +
+        '<button type="button" class="btn ghost small" data-act="inssave"' + (n ? "" : " disabled") + ' data-tip="' + esc(tr("This chain as a pipeline of the Refiner: a profile its canvas opens, and a chain any lane, bus or the master loads")) + '">' + esc(tr("Save as a pipeline…")) + "</button></div>" +
+      (CH.pipesOpen[key] ? chPipesHtml(key) : "") +
+      '<p class="row-hint">' + esc(tr(CH_TIP[kind])) + "</p>";
+  }
+  // a pipeline as links here: its steps that can be links, in their order (a set it splits is the lane already, a look makes no sound), each step's
+  // settings as its node keeps them in the profile, then as the way says them
+  function chFrom(pipeline, fields, kind, lane) {
+    var out = [], of = 0;
+    (pipeline || []).forEach(function (x) {
+      if (!x || x.step === "stems" || x.step === "inspect" || x.step === "spectrum" || x.step === "gloss") return;
+      of++;
+      if (x.step === "gate") { out.push({ gate: true, params: Object.assign({}, x.params || {}) }); return; }
+      if (x.step !== "plugin") return;
+      var s = chStep(x.plugin, x.sid);
+      if (!s || !chFits(s.st, kind, lane)) return;
+      var params = {}, pre = "pl:pl-" + x.plugin + "-" + x.sid + "Panel:";
+      Object.keys(fields || {}).forEach(function (k) { if (k.indexOf(pre) === 0) params[k.slice(pre.length)] = fields[k]; });
+      Object.keys(x.params || {}).forEach(function (k) { params[k] = x.params[k]; });
+      if (s.st.input === "stems") Object.keys(CH_HIDE).forEach(function (k) { delete params[k]; });
+      out.push({ plugin: x.plugin, sid: x.sid, params: params });
+    });
+    return { links: out.slice(0, CH_MAX), of: of };
+  }
+  function chPipeList(kind, lane) {                  // the canvas's way in hand, then the profiles that hold a way, each with a step that can be a link here
+    var out = [], P = window.HeresyPost && window.HeresyPost.canvas, own = P && P.way && P.way.own ? P.way.own() : null;
+    if (own && Array.isArray(own.pipeline) && own.pipeline.length) out.push({ name: "The canvas's way now", own: true, pipeline: own.pipeline, fields: null });
+    ((CH.pipes && CH.pipes.list) || []).forEach(function (p) { var w = p.setup && p.setup.own; if (w && Array.isArray(w.pipeline) && w.pipeline.length) out.push({ name: p.name, pipeline: w.pipeline, fields: p.setup.fields || {} }); });
+    return out.filter(function (x) { return chFrom(x.pipeline, x.fields, kind, lane).links.length; });
+  }
+  function chPipesLoad() {
+    if (CH.pipesAsk || !window.fetch) return;
+    CH.pipesAsk = true;
+    fetch("/lab/refiner/profiles", { priority: "low" }).then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error((b && b.error) || "HTTP " + r.status); return b; }); })
+      .then(function (d) { CH.pipes = { list: d.profiles || [] }; CH.pipesAsk = false; paint(); }, function (e) { CH.pipes = { list: [], err: e.message || String(e) }; CH.pipesAsk = false; paint(); });
+  }
+  function chPipesHtml(key) {
+    var kind = chKind(key);
+    if (!CH.pipes) { chPipesLoad(); return '<p class="row-hint">' + esc(tr("Loading…")) + "</p>"; }
+    var list = chPipeList(kind, kind === "lane" ? key : "");
+    return (CH.pipes.err ? '<p class="row-hint" style="color:var(--bad,#c33)">' + esc(tr("The pipelines did not load: {0}").replace("{0}", CH.pipes.err)) + "</p>" : "") +
+      (list.length ? '<div class="mc-chips dv-ins dv-pipes" role="group" aria-label="' + esc(tr("Pipelines")) + '">' + list.map(function (x, i) {
+        return '<button type="button" class="mc-chip" data-act="insload" data-v="' + i + '"' + (x.own ? "" : ' translate="no"') + ' data-tip="' + esc(tr("Its steps that can be links, in place of this chain (Ctrl+Z gives it back)")) + '">' + esc(x.own ? tr(x.name) : x.name) + "</button>"; }).join("") + "</div>"
+        : '<p class="row-hint">' + esc(tr("No pipeline with a step that can be a link here: compose one on the Refiner's canvas, or save this chain")) + "</p>");
+  }
+  function chLoad(key, i) {
+    var kind = chKind(key), lane = kind === "lane" ? key : "", x = chPipeList(kind, lane)[i], P = window.HeresyPost && window.HeresyPost.canvas;
+    if (!x) return;
+    var got = chFrom(x.pipeline, x.own && P && P.setup ? P.setup().fields : x.fields, kind, lane), c = chGet(key);
+    c.links = got.links;
+    if (!x.own) c.name = String(x.name).slice(0, 60);
+    K().insSet(key, c);
+    delete CH.run[key];
+    CH.note[key] = tr("{0}: {1} of its {2} steps are links here; the rest work on the whole take").replace("{0}", x.own ? tr(x.name) : x.name).replace("{1}", got.links.length).replace("{2}", got.of);
+    paint();
+  }
+  function chSetup(c, kind, key) {                   // the chain as a profile of the Refiner: its way and its nodes' settings
+    var fields = {}, pipe = [], on = c.links.filter(function (l) { return !l.off; }), mode = (K().info() || {}).mode;
+    if (on.some(function (l) { var s = !l.gate && chStep(l.plugin, l.sid); return !!(s && s.st.input === "stems"); })) pipe.push({ step: "stems", mode: ["four", "six", "eight", "vocals"].indexOf(mode) >= 0 ? mode : "eight" });
+    on.forEach(function (l) {
+      if (l.gate) { pipe.push({ step: "gate", params: Object.assign({}, l.params) }); return; }
+      var s = chStep(l.plugin, l.sid), params = Object.assign({}, l.params);
+      if (kind === "lane" && s && s.st.params.some(function (p) { return p.key === "stem"; })) params.stem = key;   // the canvas's step plays the lane's stem
+      Object.keys(params).forEach(function (k) { fields["pl:pl-" + l.plugin + "-" + l.sid + "Panel:" + k] = params[k]; });
+      pipe.push({ step: "plugin", plugin: l.plugin, sid: l.sid, params: params });
+    });
+    return { fields: fields, canvas: {}, clones: [], own: { pipeline: pipe, source: "take" }, target: "", names: {} };
+  }
+  function chSave(key) {
+    var c = chGet(key), kind = chKind(key), HD = window.HeresyDialog, P = window.HeresyPost && window.HeresyPost.canvas;
+    if (!c.links.length || !HD || !HD.prompt) return;
+    HD.prompt(tr("Save as a pipeline") + "\n\n" + tr("Its links become a way of the Refiner's canvas, with each node set as here; any lane, bus or the master loads it into its slot"), c.name || "", { name: { max: 60 }, ok: tr("Save") }).then(function (nm) {
+      nm = String(nm || "").replace(/\s+/g, " ").trim().slice(0, 60);
+      if (!nm) return;
+      (window.HeresyNames ? window.HeresyNames.ask(nm, { max: 60 }) : Promise.resolve(nm)).then(function (v) {
+        if (!v) return;
+        var had = ((CH.pipes && CH.pipes.list) || []).some(function (p) { return p.name === v; });
+        (had && HD.confirm ? HD.confirm(tr("A profile «{0}» is kept already: put this chain in its place?").replace("{0}", v), { ok: tr("Replace"), cancel: tr("Cancel") }) : Promise.resolve(true)).then(function (yes) {
+          if (yes !== true) return;
+          fetch("/lab/refiner/profiles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "save", name: v, setup: chSetup(c, kind, key) }) })
+            .then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || r.status); return b; }); })
+            .then(function (d) { CH.pipes = { list: d.profiles || [] }; delete CH.run[key]; CH.note[key] = tr("Kept as the pipeline «{0}»: the Refiner's canvas opens it among its profiles").replace("{0}", v); paint(); if (P && P.loadProfiles) P.loadProfiles(); },
+                  function (e) { delete CH.run[key]; CH.note[key] = "✕ " + tr("The pipeline could not be kept: {0}").replace("{0}", e.message || String(e)); paint(); });
+        });
+      });
+    });
+  }
+  function chEdit(key, act, v) {
+    var c = chGet(key), i = parseInt(v, 10), l = c.links[i];
+    if (act === "lnkadd") {
+      if (c.links.length >= CH_MAX) return;
+      if (v === "gate") c.links.push({ gate: true, params: { character: "tape" } });
+      else {
+        var pp = String(v).split("|"), nl = { plugin: pp[0], sid: pp.slice(1).join("|"), params: {} }, s0 = chStep(nl.plugin, nl.sid);
+        if (s0 && s0.builtin && s0.sid === "nam" && chCapFirst()) nl.params.capture = chCapFirst();   // its first capture here: «choose a capture» is no sound
+        c.links.push(nl);
+      }
+      CH.open[key + "|" + (c.links.length - 1)] = true;   // its settings open as it comes, its defaults first
+    } else if (!l) return;
+    else if (act === "lnkoff") l.off = !l.off;
+    else if (act === "lnkdel" || act === "lnkup" || act === "lnkdown") {
+      var j = act === "lnkup" ? i - 1 : i + 1;
+      if (act === "lnkdel") c.links.splice(i, 1);
+      else if (j >= 0 && j < c.links.length) { c.links[i] = c.links[j]; c.links[j] = l; }
+      Object.keys(CH.open).forEach(function (k) { if (k.indexOf(key + "|") === 0) delete CH.open[k]; });
+    } else if (act === "lnkprm") {
+      var a = String(v).split("|"), pk = a[1], val = a.slice(2).join("|"), s = l.gate ? null : chStep(l.plugin, l.sid);
+      var p = s ? s.st.params.filter(function (x) { return x.key === pk; })[0] : null;
+      l.params = l.params || {};
+      l.params[pk] = p && p.type === "check" ? val === "1" : val;
+      if (s && s.builtin && s.sid === "vst" && pk === "plugin") { l.params.state = ""; CH.vq[i] = ""; }   // DAW Ф4 · 06: another plugin, its own knobs
+    } else if (act === "lnkvst" || act === "lnkvstn" || act === "lnkvstx") {   // DAW Ф4 · 06: a plugin's knob set (a choice or a switch as its text, a number as a number), or back to its default
+      var kb = String(v).split("|"), kst = chVstState(l), kv = kst.values = kst.values || {}, kval = kb.slice(2).join("|");
+      if (act === "lnkvstx") delete kv[kb[1]]; else kv[kb[1]] = act === "lnkvstn" ? parseFloat(kval) : kval;
+      l.params = l.params || {};
+      l.params.state = Object.keys(kv).length || kst.raw ? JSON.stringify(kst) : "";
+    }
+    K().insSet(key, c);
+    paint();
+  }
+  function chHeld() {                                // the versions the DAW plays of the other lanes (a link that listens to them: the kick under the bass)
+    var M = K(), out = {};
+    (M.info().strips || []).forEach(function (s) { var v = M.versionOf(s.name); if (v && v !== s.path && /^derived\//.test(v)) out[s.name] = v; });
+    return out;
+  }
+  function chAsk(url, body) {
+    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) {
+      var old = tr("This lab was started before the chain insert came: restart the lab for it");   // a lab before 3122 knows no such door
+      return r.json().then(function (b) { if (r.status === 404 && (!b || b.error === "unknown path")) throw new Error(old); if (!r.ok) throw new Error((b && b.error) || r.status); return b; },
+        function () { throw new Error(r.status === 404 ? old : String(r.status)); });
+    });
+  }
+  function chRender(key, hw) {
+    var M = K(), kind = chKind(key), c = chGet(key);
+    if (!M.S.take || !M.S.set || (CH.run[key] && !CH.run[key].done)) return;
+    var on = c.links.filter(function (l) { return !l.off; });
+    if (!on.length) return;
+    var nam = on.filter(function (l) { return !l.gate && l.plugin === "ruach" && l.sid === "nam" && !(l.params || {}).capture; })[0];
+    if (nam) { delete CH.run[key]; CH.note[key] = "✕ " + tr("Amp (NAM)") + ": " + tr("choose a capture"); paint(); return; }
+    if (kind === "lane") return chLane(key, key, c, hw);
+    if (kind === "master") return chPrint(key, c, hw);
+    var bx = subOf2(key), lane = c.lane && M.names().indexOf(c.lane) >= 0 ? c.lane : "";
+    if (!bx) return;
+    if (lane) return chOnLane(key, lane, c, hw);       // rendered into its lane before: again there, from the bounce as it was made
+    chBounce(key, bx, "", hw);
+  }
+  // HERESY 3165 (the DAW follow-ups of 02.12.2026, 3122's open question «Bounce again on a bus»): a bus bounced once keeps rendering its chain on that
+  // bounce, made as its lanes sounded then. Bounce again bounces it anew as its lanes sound now (those the first bounce muted heard again, those muted
+  // before it still muted), into a new lane; its chain goes there and renders; the lane before is muted with its versions kept, Ctrl+Z gives it back
+  function chBounce(key, bx, again, hw) {
+    var M = K(), held = again ? (chGet(key).held || []) : bx.members.filter(function (n) { return !!(M.S.strips[n] && M.S.strips[n].mute); });   // muted by hand before it
+    var run = CH.run[key] = { t0: Date.now(), take: M.S.take.name, step: tr("Bounce in place"), err: "", done: false, bounce: true };
+    delete CH.note[key];
+    paint(); chTick();
+    window.HeresyMixer.bounce(bx.members.slice(), bx.name, function (track, why) {
+      if (CH.run[key] !== run) return;
+      if (!track) { run.err = why || tr("failed"); run.done = true; paint(); return; }
+      var c2 = chGet(key); c2.lane = track; c2.held = held;
+      K().insSet(key, c2);
+      delete CH.run[key];
+      chOnLane(key, track, c2, hw);
+    }, again ? { again: again, held: held } : null);
+  }
+  function chRebounce(key) {
+    var M = K(), c = chGet(key), bx = subOf2(key), old = c.lane && M.names().indexOf(c.lane) >= 0 ? c.lane : "";
+    if (!bx || !old || !M.S.take || !M.S.set || (CH.run[key] && !CH.run[key].done)) return;
+    chBounce(key, bx, old);
+  }
+  function chOnLane(key, lane, c, hw) {              // a bus's chain copied onto its lane and rendered there, its line on the bus's card
+    var lc = chGet(lane);
+    lc.links = JSON.parse(JSON.stringify(c.links)); lc.name = c.name || "";
+    K().insSet(lane, lc);
+    chLane(key, lane, lc, hw);
+  }
+  function chLane(key, lane, c, hw) {
+    var M = K(), body = { name: M.S.take.name, set: M.S.set, lane: lane, version: M.versionOf(lane), links: c.links, label: c.name || "", versions: chHeld() };
+    if (hw) body.hw = hw;
+    var run = CH.run[key] = { t0: Date.now(), take: M.S.take.name, lane: lane, step: "", at: 0, of: c.links.filter(function (l) { return !l.off; }).length, err: "", done: false };
+    delete CH.note[key];
+    paint(); chTick();
+    chAsk("/lab/daw/insert", body).then(function () { chWatch(key, run, "/lab/daw/insert?name=", function (hw2) { chLane(key, lane, chGet(lane), hw2); }); },
+      function (e) { run.err = e.message || String(e); run.done = true; paint(); });
+  }
+  function chPrint(key, c, hw) {                     // HERESY 1561's Print, through the chain: the set, the DAW's mix and its versions, then each link on the file
+    var M = K(), versions = Object.assign({}, M.S.versions || {});
+    Object.keys(versions).forEach(function (k2) { if (!/^derived\//.test(versions[k2])) delete versions[k2]; });
+    var body = { name: M.S.take.name, pipeline: [{ step: "stems", set: M.S.set }, { step: "daw", mix: window.HeresyMixer.value(), versions: versions }] };
+    c.links.filter(function (l) { return !l.off; }).forEach(function (l) { body.pipeline.push(l.gate ? { step: "gate", params: Object.assign({}, l.params) } : { step: "plugin", plugin: l.plugin, sid: l.sid, params: Object.assign({}, l.params) }); });
+    if (hw) body.hw = hw;
+    var run = CH.run[key] = { t0: Date.now(), take: M.S.take.name, step: "", at: 0, of: body.pipeline.length, err: "", done: false, print: true };
+    delete CH.note[key];
+    paint(); chTick();
+    chAsk("/lab/chain", body).then(function (job) {
+      var mine = (job.steps || []).length === body.pipeline.length && (job.steps[1] || {}).step === "daw";
+      if (!mine) { run.err = tr("The Refiner's chain runs on this take now: print when it ends"); run.done = true; paint(); return; }
+      chWatch(key, run, "/lab/chain?name=", function (hw2) { chPrint(key, chGet(key), hw2); });
+    }, function (e) { run.err = e.message || String(e); run.done = true; paint(); });
+  }
+  function chStepWord(s) { return s.label ? (s.step === "plugin" ? chName({ plugin: s.plugin, sid: s.sid }) : tr(s.label)) : s.step === "gate" ? tr("Digital Gateway") : s.step === "daw" ? tr("DAW mix") : s.step === "stems" ? tr("Stems") : s.step; }
+  function chWatch(key, run, url, again) {
+    if (CH.run[key] !== run) return;
+    fetch(url + encodeURIComponent(run.take), { priority: "low" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (CH.run[key] !== run) return;
+      var steps = (j.steps || []).filter(function (s) { return s.step !== "lane"; }), now = steps.filter(function (s) { return s.status === "running"; })[0];
+      if (j.status === "running") {
+        run.step = now ? chStepWord(now) : ""; run.of = steps.length; run.at = steps.filter(function (s) { return s.status === "done"; }).length + (now ? 1 : 0);
+        setTimeout(function () { chWatch(key, run, url, again); }, 1500);
+        return;
+      }
+      if (j.status === "failed" && j.busy && window.HeresyDialog && window.HeresyDialog.cardsBusy) {   // HERESY 3020: who holds the cards, wait or cancel
+        run.err = j.error || tr("failed"); run.done = true; paint();
+        window.HeresyDialog.cardsBusy(j.busy).then(function (hw) { if (hw && CH.run[key] === run) { delete CH.run[key]; again(hw); } });
+        return;
+      }
+      if (j.status === "failed" || j.status === "stopped" || j.status === "none") {
+        run.err = j.status === "stopped" ? tr("stopped where it stood; what was made stays in the tree") : j.status === "none" ? tr("The render is no longer running on Forge") : j.error || tr("failed");
+        run.done = true; paint(); return;
+      }
+      if (run.print) { run.said = tr("printed through the chain: it is in the tree"); run.done = true; if (window.HeresyDerived) window.HeresyDerived.refresh(); paint(); return; }
+      var M = K();
+      if (window.HeresyDerived) window.HeresyDerived.refresh();
+      M.refresh().then(function () {
+        var st = (M.info().strips || []).filter(function (x) { return x.name === run.lane; })[0], v = st && st.versions.filter(function (x) { return x.path === j.final; })[0];
+        if (v) { M.setVersion(run.lane, j.final); run.said = tr("{0}: the lane plays it").replace("{0}", v.label); }
+        else run.err = tr("it came back, but not as a version of this stem (another length or rate)");
+        run.done = true; paint();
+      });
+    }).catch(function () { setTimeout(function () { chWatch(key, run, url, again); }, 4000); });
+  }
+  function chStop(key) {
+    var r = CH.run[key];
+    if (!r || r.done || r.bounce) return;
+    chAsk(r.print ? "/lab/chain/stop" : "/lab/daw/insert/stop", { name: r.take }).catch(function (e) { r.err = e.message || String(e); r.done = true; paint(); });
   }
   // HERESY 1756: the song's fade on the master, after its fader: in, out, and where it ends
   function fclock(t) { var m = Math.floor(t / 60), s = t - m * 60; return m + ":" + (s < 10 ? "0" : "") + s.toFixed(1); }
@@ -747,7 +1241,7 @@
         '<p class="row-hint"><button type="button" class="btn ghost small" data-act="sdel">' + esc(tr("Remove the bus")) + "</button> " + esc(tr("its members go back to the master as they are")) + "</p>";
       var bout = '<div class="dv-knobs">' + knob("s", n, "width") + knob("s", n, "pan") + "</div>" +
         '<p class="row-hint dv-out-say">' + esc(tr("Then its fader and mute, into the master; its members' sends leave from their own strips")) + "</p>";
-      return chooser + '<div class="dv-row" data-n="' + esc(n) + '">' + card("dv-input", tr("Members"), true, mem) + card("dv-eqc", "EQ", s.eq ? s.eq.on : false, eq, "eqon") +
+      return chooser + '<div class="dv-row" data-n="' + esc(n) + '">' + card("dv-input", tr("Members"), true, mem) + card("dv-insc", chTitle(n), true, chainHtml(n)) + card("dv-eqc", "EQ", s.eq ? s.eq.on : false, eq, "eqon") +   // 3122: its chain
         card("dv-compc", tr("Compressor"), !!(s.comp && s.comp.on), comp, "compon") + card("dv-outc", tr("Output"), true, bout) + "</div>";
     }
     if (n === "*") {                                   // HERESY 1544: the master's chain, then its meters
@@ -756,9 +1250,11 @@
         '<div class="dv-knobs">' + ["limit.ceiling_db", "limit.drive_db", "limit.release_ms"].map(function (k) { return knob("s", n, k); }).join("") + "</div></div>" +
         '<p class="row-hint">' + esc(tr("Plenio's limiter, as on Forge: 4× oversampled, 3 ms ahead, both sides together; the true peak held at the ceiling")) + "</p>";
       return chooser + '<div class="dv-row" data-n="*">' + card("dv-eqc", "EQ", s.eq ? s.eq.on : false, eq, "eqon") + card("dv-compc", tr("Compressor"), !!(s.comp && s.comp.on), comp, "compon") +
-        card("dv-limc", tr("Limiter"), !!lm.on, lim, "limon") + card("dv-fadec", tr("Fade"), true, fadeHtml()) + card("dv-printc", tr("Print"), true, printHtml()) + "</div>" + mcard;   // 1561: Print; 1756: Fade
+        card("dv-limc", tr("Limiter"), !!lm.on, lim, "limon") + card("dv-fadec", tr("Fade"), true, fadeHtml()) +
+        card("dv-printc dv-insc", tr("Print"), true, printHtml() + '<div class="dv-sub dv-print-chain">' + esc(chTitle("*")) + "</div>" + chainHtml("*")) + "</div>" + mcard;   // 1561: Print; 1756: Fade; 3122: its chain
     }
-    return chooser + '<div class="dv-row" data-n="' + esc(n) + '">' + card("dv-input", tr("Input"), true, input) + card("dv-eqc", "EQ", s.eq ? s.eq.on : false, eq, "eqon") +
+    return chooser + '<div class="dv-row" data-n="' + esc(n) + '">' + card("dv-input", tr("Input"), true, input) + (st ? card("dv-insc", chTitle(n), true, chainHtml(n)) : "") +   // HERESY 3122: its chain
+      card("dv-eqc", "EQ", s.eq ? s.eq.on : false, eq, "eqon") +
       card("dv-gatec", tr("Gate"), !!(s.gate && s.gate.on), gateHtml(n), "gateon") +   // HERESY 1760
       card("dv-compc", tr("Compressor"), !!(s.comp && s.comp.on), comp, "compon") + card("dv-outc", tr("Output"), true, out) + "</div>";
   }
@@ -1026,6 +1522,19 @@
     if (act === "orchmode") { INS.mode[C.sel] = v; paint(); return; }   // HERESY 1885: the orchestra's mode for this strip
     if (act === "insorch") { runOrchestra(C.sel, +v); return; }         // HERESY 1885: rendered on Forge, the strip's new version
     if (act === "mprint") { runPrint(v); return; }
+    if (act === "lnkadd" || act === "lnkoff" || act === "lnkup" || act === "lnkdown" || act === "lnkdel" || act === "lnkprm" || act === "lnkvst" || act === "lnkvstx") { chEdit(C.sel, act, v); return; }   // HERESY 3122; DAW Ф4 · 06: a plugin's knobs
+    if (act === "lnkset") { CH.open[C.sel + "|" + v] = !CH.open[C.sel + "|" + v]; paint(); return; }
+    if (act === "insrender") { chRender(C.sel); return; }
+    if (act === "insbounce") { chRebounce(C.sel); return; }   // HERESY 3165
+    if (act === "insstop") { chStop(C.sel); return; }
+    if (act === "insback") {                          // the version the lane's render was made from
+      var stb = (M.info().strips || []).filter(function (x) { return x.name === C.sel; })[0], vb = stb && stb.versions.filter(function (x) { return x.path === M.versionOf(C.sel); })[0];
+      if (vb && vb.insert && vb.insert.from) { M.setVersion(C.sel, vb.insert.from); paint(); }
+      return;
+    }
+    if (act === "inspipes") { CH.pipesOpen[C.sel] = !CH.pipesOpen[C.sel]; if (CH.pipesOpen[C.sel]) CH.pipes = null; paint(); return; }   // asked anew each time it opens
+    if (act === "insload") { chLoad(C.sel, +v); return; }
+    if (act === "inssave") { chSave(C.sel); return; }
     if (act === "solo" && e.altKey && M.clearSolo) { M.clearSolo(); return; }   // HERESY 1754: Alt+click on an S, every solo off
     M.mark();
     if (act === "fend") { M.setBus("master", "end_s", Math.max(0.05, Math.round(M.pos() * 1000) / 1000)); paint(); return; }   // HERESY 1756
@@ -1290,6 +1799,37 @@
       }
       if (nm && nm !== gx.name) { K().mark(); K().groupSet(gx.id, "name", nm); paint(); }
     });
+    body.addEventListener("change", function (e) {   // DAW Ф4 · 06: a plugin's number knob, kept as it is left; a knob looked for by its name
+      var fq = e.target.closest && e.target.closest("#mxDock .dv-vstq");
+      if (fq) { CH.vq[fq.dataset.i] = fq.value.trim().slice(0, 60); paint(); return; }
+      var kn = e.target.closest && e.target.closest("#mxDock .dv-vstk");
+      if (!kn || !K()) return;
+      var ka = String(kn.dataset.lnk || "").split("|"), kx = parseFloat(kn.value);
+      if (!isFinite(kx)) { paint(); return; }
+      chEdit(C.sel, "lnkvstn", ka[0] + "|" + ka[1] + "|" + Math.min(+kn.max, Math.max(+kn.min, kx)));
+    });
+    body.addEventListener("change", function (e) {   // HERESY 3122: a link's number, kept as it is left
+      var inp = e.target.closest && e.target.closest("#mxDock .dv-lnum");
+      if (!inp || !K()) return;
+      var a = String(inp.dataset.lnk || "").split("|"), c = chGet(C.sel), l = c.links[+a[0]], x = parseFloat(inp.value);
+      if (!l || !isFinite(x)) { paint(); return; }
+      l.params = l.params || {};
+      l.params[a[1]] = Math.min(+inp.max, Math.max(+inp.min, x));
+      K().insSet(C.sel, c);
+      paint();
+    });
+    body.addEventListener("change", function (e) {   // HERESY 3122: a chain's name, kept as it is left
+      var inp = e.target.closest && e.target.closest("#mxDock .dv-insname");
+      if (!inp || !K()) return;
+      var c = chGet(C.sel), nm = inp.value.replace(/\s+/g, " ").trim().slice(0, 60);
+      if (nm === (c.name || "")) return;
+      var put = function (v) { c.name = v; K().insSet(C.sel, c); paint(); };
+      if (nm && window.HeresyNames && window.HeresyNames.refusal(nm, { max: 60 })) { window.HeresyNames.ask(nm, { max: 60 }).then(function (v) { if (v) put(v); else paint(); }); return; }
+      put(nm);
+    });
+    body.addEventListener("keydown", function (e) {   // HERESY 3122: Enter in a chain's name or a link's number keeps it
+      if (e.key === "Enter" && e.target.classList && (e.target.classList.contains("dv-insname") || e.target.classList.contains("dv-lnum") || e.target.classList.contains("dv-vstk") || e.target.classList.contains("dv-vstq"))) { e.preventDefault(); e.target.blur(); }
+    });
     body.addEventListener("keydown", function (e) {   // HERESY 1533: Enter in the name saves
       if (e.key === "Enter" && e.target.classList && e.target.classList.contains("mm-name")) { e.preventDefault(); var b = D().querySelector('#mxDock [data-act="msave"]'); if (b) b.click(); }
     });
@@ -1312,5 +1852,6 @@
 
   window.HeresyConsole = { targetHtml: targetHtml, targetOpen: targetOpen, targetRead: targetRead,   // HERESY 2013, for the checks
                            paint: paint, state: function () { return { sel: C.sel, tab: C.tab, band: C.band }; }, select: select, typed: function (k, t) { return typed(P[k], t); },   // HERESY 1758
+    chains: { reset: function () { INS.plugins = null; INS.plNext = null; INS.all = null; INS.orch = {}; CH.caps = null; CH.inst = null; CH.pipes = null; CH.run = {}; CH.note = {}; CH.open = {}; CH.pipesOpen = {}; CH.vst = null; CH.vinfo = {}; CH.vq = {}; } },   // HERESY 3122: for the checks (DAW Ф4 · 06: the plugins asked again)
     response: response };
 })();

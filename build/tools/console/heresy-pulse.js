@@ -91,8 +91,74 @@
       }).observe({ type: "longtask" });
     } catch (e) { /* a browser without long tasks */ }
   }
+  // HERESY 3168 (Viktor, late November 2026: Chrome's Memory Saver put the installed Studio to sleep in the middle of a long render, and the page lost
+  // its live view of the queue): while something renders (the engine's lamp says Generating, Queued or the lab's jobs: #engineLamp's data-s busy,
+  // loading or working) the page holds a Web Lock (navigator.locks, shared, one name for every window), and Chrome does not freeze a page that holds
+  // one (its freezing policy's kHoldingWebLock: Energy Saver and the background's freezing pass it by); it is let go the moment nothing renders.
+  // Memory Saver's discarding counts no lock (Chromium's discard_eligibility_policy: a page in an installed app's window it never discards, a tab it
+  // may), so Engine → Defaults says how to put the Studio's address on «Always keep these sites active» (chrome://settings/performance, a page no
+  // page may open: the address with a copy button, the Studio's own beside it). A page Chrome did discard says so once when it comes back. The
+  // screen's own Wake Lock is not asked: it keeps the screen lit, which is not what a render needs
+  var LOCK = "ruach-studio-render", held = null;
+  function rendering() { var l = document.getElementById("engineLamp"); return !!l && /^(busy|loading|working)$/.test(l.dataset.s || ""); }
+  function holdLock() {
+    var want = rendering();
+    if (want && !held && navigator.locks && navigator.locks.request) {
+      var release, h = new Promise(function (r) { release = r; });
+      held = { release: release, got: false };
+      var me = held;
+      navigator.locks.request(LOCK, { mode: "shared" }, function () { me.got = true; note({ k: "lock", on: true }); return h; })
+        .then(function () { note({ k: "lock", on: false }); }, function (e) { if (held === me) held = null; note({ k: "lock", on: false, why: String(e && e.name || e) }); });
+    } else if (!want && held) {
+      held.release();
+      held = null;
+    }
+  }
+  (function () {
+    var lamp = document.getElementById("engineLamp");
+    if (lamp && window.MutationObserver) new MutationObserver(holdLock).observe(lamp, { attributes: true, attributeFilter: ["data-s"] });
+    holdLock();
+  })();
+  function trp(t) { return window.RuachI18n ? window.RuachI18n.t(t) : t; }
+  // HERESY 3212 (the 2.1.0 Windows soak, round 7: the Studio's window on Windows is Edge's, and Engine → Defaults told it to open chrome://settings/performance,
+  // a page Edge has not): Edge is told its own (edge://settings/system, its Performance and «Always keep these sites active»), any other browser Chrome's; the
+  // browser named by its own brands (navigator.userAgentData), else by «Edg/» in its user agent. ruachAwakeFor("edge" | "chrome") paints one for the checks
+  var awakeAs = "";
+  function edgeHere() {
+    if (awakeAs) return awakeAs === "edge";
+    var b = navigator.userAgentData && navigator.userAgentData.brands;
+    if (b && b.length) return b.some(function (x) { return /Microsoft Edge/i.test(x.brand || ""); });
+    return /\bEdg\//.test(navigator.userAgent || "");
+  }
+  function paintAwakeFor() {
+    var edge = edgeHere();
+    document.querySelectorAll("[data-awake-for]").forEach(function (el) { el.hidden = (el.dataset.awakeFor === "edge") !== edge; });
+  }
+  window.ruachAwakeFor = function (as) { awakeAs = as || ""; paintAwakeFor(); return edgeHere() ? "edge" : "chrome"; };
+  paintAwakeFor();
+  window.addEventListener("load", function () {
+    var o = document.getElementById("awakeOrigin");
+    if (o) o.textContent = location.origin;
+    paintAwakeFor();
+    if (!document.wasDiscarded || /[?&]scope=/.test(location.search)) return;
+    setTimeout(function () {                             // after the page's own start: the toast in its language, its way to Engine → Defaults
+      if (window.HeresyToast) window.HeresyToast(trp(edgeHere() ? "Edge had put this page to sleep while it stood in the background; the Studio's work went on. Engine → Defaults says how to keep it awake." : "Chrome had put this page to sleep while it stood in the background; the Studio's work went on. Engine → Defaults says how to keep it awake."), "",
+        { label: trp("Show me"), fn: function () {
+          if (window.ruachOpenEngineAt) window.ruachOpenEngineAt("defaults");
+          setTimeout(function () { var a = document.getElementById("awakeTip"); if (a && a.scrollIntoView) a.scrollIntoView({ block: "center", behavior: "smooth" }); }, 80);
+        } });
+    }, 4000);
+  });
+  document.addEventListener("click", function (e) {      // Engine → Defaults: each address copied by its button
+    var b = e.target.closest && e.target.closest("[data-awake-copy]");
+    if (!b) return;
+    var text = b.dataset.awakeCopy === "origin" ? location.origin : b.dataset.awakeCopy;
+    var w = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard"));
+    w.then(function () { if (window.HeresyToast) window.HeresyToast(trp("Copied") + ": " + text, "good"); },
+      function (x) { if (window.HeresyToast) window.HeresyToast(trp("The browser refused to copy") + ": " + text, "bad"); });
+  });
   window.HeresyPulse = {
-    state: function () { return { app: installed(), wanted: wanted(), armed: armed, ctx: ctx ? ctx.state : "off", hz: HZ, gain: GAIN }; },
-    sync: sync, wake: wake
+    state: function () { return { app: installed(), wanted: wanted(), armed: armed, ctx: ctx ? ctx.state : "off", hz: HZ, gain: GAIN, lock: !!(held && held.got), rendering: rendering() }; },   // 3168: the lock
+    sync: sync, wake: wake, holdLock: holdLock
   };
 })();

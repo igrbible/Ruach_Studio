@@ -9,6 +9,7 @@
 
 #include <algorithm>  // HERESY 1166: a slider's curve in order
 #include <cstdio>
+#include <cstdlib>   // HERESY 3108: strtoll
 #include <cstring>
 #include <random>
 #include <string>
@@ -27,6 +28,7 @@ void request_init(Yue2Request * r) {
     r->duration         = 480.0f;  // HERESY 1001: 8:00 = 12000 токенов звука
     r->lm_seed          = -1;
     r->seed             = -1;
+    r->abc_seed         = YUE2_SCORE_SEED_MUSIC;   // HERESY 3156: the music's, as before
     r->steps            = 48;   // HERESY 2663 (Viktor 17.11.2026: «По умолчанию… бери 48 шагов. 32 может быть маловато.»): the page's own count
     r->solver           = "multistep";   // HERESY 2670 (Viktor 17.11.2026): AB2 the default everywhere; midpoint only when named
     r->lm_batch_size    = 1;
@@ -55,6 +57,8 @@ void request_init(Yue2Request * r) {
 
     // Local additions (console): take title, decoder, sliders, LoRAs, score-only runs, parent take
     r->title     = "";
+    r->preset         = "";      // HERESY 3156
+    r->preset_changed = false;
     r->vae       = "";
     r->sliders   = {};
     r->loras     = {};
@@ -63,6 +67,9 @@ void request_init(Yue2Request * r) {
     r->parent    = "";
     r->score_guard = true;
     r->score_fill  = false;   // HERESY 2631
+    r->plan_retries = 0;      // HERESY 3108
+    r->plan_retried.clear();
+    r->plan_seed    = -1;
     r->decode_from = "";
     r->adapters.clear();
     r->source_tokens = "";
@@ -259,6 +266,20 @@ static bool request_parse_harmony(yyjson_val * node, Yue2Harmony * h, std::strin
     return true;
 }
 
+// HERESY 3108: a seed of a plan's record, a number or a string of digits (the page keeps its seeds as strings); -1 when it is neither
+static int64_t plan_seed_of(yyjson_val * v) {
+    if (v && yyjson_is_int(v)) {
+        return yyjson_get_sint(v);
+    }
+    if (v && yyjson_is_str(v)) {
+        const char * s = yyjson_get_str(v);
+        if (s && *s && strlen(s) <= 18 && strspn(s, "0123456789") == strlen(s)) {
+            return (int64_t) strtoll(s, nullptr, 10);
+        }
+    }
+    return -1;
+}
+
 static void request_parse_obj(yyjson_val * obj, Yue2Request * r) {
     yyjson_val * v;
 
@@ -282,6 +303,10 @@ static void request_parse_obj(yyjson_val * obj, Yue2Request * r) {
     }
     if ((v = yyjson_obj_get(obj, "seed")) && yyjson_is_int(v)) {
         r->seed = yyjson_get_sint(v);
+    }
+    if ((v = yyjson_obj_get(obj, "abc_seed")) && yyjson_is_int(v)) {   // HERESY 3156: -1 random, 0 and up the seed; below -1 the music's
+        int64_t s   = yyjson_get_sint(v);
+        r->abc_seed = s >= -1 ? s : YUE2_SCORE_SEED_MUSIC;
     }
     if ((v = yyjson_obj_get(obj, "peak_clip")) && yyjson_is_int(v)) {
         r->peak_clip = yyjson_get_int(v);
@@ -350,6 +375,12 @@ static void request_parse_obj(yyjson_val * obj, Yue2Request * r) {
         r->mp3_bitrate = yyjson_get_int(v);
     }
     // Local additions (console): the fields request_init() adds, read from the request
+    if ((v = yyjson_obj_get(obj, "preset")) && yyjson_is_str(v) && yyjson_get_len(v) <= 512) {   // HERESY 3156: a name, never a document
+        r->preset = yy_str(v);
+    }
+    if ((v = yyjson_obj_get(obj, "preset_changed")) && yyjson_is_bool(v)) {
+        r->preset_changed = yyjson_get_bool(v);
+    }
     if ((v = yyjson_obj_get(obj, "title")) && yyjson_is_str(v)) {
         r->title = yy_str(v);
     }
@@ -370,6 +401,24 @@ static void request_parse_obj(yyjson_val * obj, Yue2Request * r) {
     }
     if ((v = yyjson_obj_get(obj, "score_guard")) && yyjson_is_bool(v)) {
         r->score_guard = yyjson_get_bool(v);
+    }
+    if ((v = yyjson_obj_get(obj, "plan_retries")) && yyjson_is_int(v)) {   // HERESY 3108: bounds said by the server (0..8)
+        r->plan_retries = (int) yyjson_get_int(v);
+    }
+    if ((v = yyjson_obj_get(obj, "plan_retried")) && yyjson_is_arr(v)) {   // HERESY 3108: a page-planned score's record, kept with its take
+        size_t       idx, max;
+        yyjson_val * item;
+        yyjson_arr_foreach(v, idx, max, item) {
+            yyjson_val * seed = yyjson_obj_get(item, "seed");
+            yyjson_val * why  = yyjson_obj_get(item, "why");
+            int64_t      at   = plan_seed_of(seed);
+            if (at >= 0) {
+                r->plan_retried.push_back({ at, why && yyjson_is_str(why) ? yy_str(why) : std::string() });
+            }
+        }
+    }
+    if ((v = yyjson_obj_get(obj, "plan_seed"))) {   // HERESY 3108
+        r->plan_seed = plan_seed_of(v);
     }
     if ((v = yyjson_obj_get(obj, "sliders")) && yyjson_is_arr(v)) {
         size_t       idx, max;
@@ -517,6 +566,9 @@ std::string request_to_json(const Yue2Request * r, bool sparse) {
     if (!sparse || r->seed != d.seed) {
         yyjson_mut_obj_add_sint(doc, root, "seed", r->seed);
     }
+    if (r->abc_seed >= -1) {   // HERESY 3156: only when said: a request or a take without it draws its score on lm_seed
+        yyjson_mut_obj_add_sint(doc, root, "abc_seed", r->abc_seed);
+    }
     if (!sparse || r->solver != d.solver) {
         yyjson_mut_obj_add_strncpy(doc, root, "solver", r->solver.c_str(), r->solver.size());
     }
@@ -586,6 +638,12 @@ std::string request_to_json(const Yue2Request * r, bool sparse) {
     if (!sparse || r->title != d.title) {
         yyjson_mut_obj_add_strncpy(doc, root, "title", r->title.c_str(), r->title.size());
     }
+    if (!r->preset.empty()) {   // HERESY 3156: the preset it was sung under, and «changed» only when it was
+        yyjson_mut_obj_add_strncpy(doc, root, "preset", r->preset.c_str(), r->preset.size());
+        if (r->preset_changed) {
+            yyjson_mut_obj_add_bool(doc, root, "preset_changed", true);
+        }
+    }
     if (!sparse || r->vae != d.vae) {
         yyjson_mut_obj_add_strncpy(doc, root, "vae", r->vae.c_str(), r->vae.size());
     }
@@ -634,6 +692,22 @@ std::string request_to_json(const Yue2Request * r, bool sparse) {
     }
     if (!sparse || r->score_guard != d.score_guard) {
         yyjson_mut_obj_add_bool(doc, root, "score_guard", r->score_guard);
+    }
+    if (!sparse || r->plan_retries != d.plan_retries) {   // HERESY 3108
+        yyjson_mut_obj_add_int(doc, root, "plan_retries", r->plan_retries);
+    }
+    if (!r->plan_retried.empty()) {   // HERESY 3108: written only when a plan was broken and planned again
+        yyjson_mut_val * list = yyjson_mut_arr(doc);
+        for (const Yue2PlanTry & t : r->plan_retried) {
+            yyjson_mut_val * item = yyjson_mut_obj(doc);
+            yyjson_mut_obj_add_sint(doc, item, "seed", t.seed);
+            yyjson_mut_obj_add_strncpy(doc, item, "why", t.why.c_str(), t.why.size());
+            yyjson_mut_arr_append(list, item);
+        }
+        yyjson_mut_obj_add_val(doc, root, "plan_retried", list);
+    }
+    if (r->plan_seed >= 0) {   // HERESY 3108
+        yyjson_mut_obj_add_sint(doc, root, "plan_seed", r->plan_seed);
     }
     if (!sparse || r->parent != d.parent) {
         yyjson_mut_obj_add_strncpy(doc, root, "parent", r->parent.c_str(), r->parent.size());
@@ -705,6 +779,9 @@ void request_resolve_seed(Yue2Request * r) {
     }
     if (r->seed < 0) {
         r->seed = random_seed();
+    }
+    if (r->abc_seed == -1) {   // HERESY 3156: asked random; not said (YUE2_SCORE_SEED_MUSIC) stays the music's
+        r->abc_seed = random_seed();
     }
 }
 

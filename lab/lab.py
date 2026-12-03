@@ -22,6 +22,9 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   GET /orchestra/suggest?stem=piano|bass|drums|…   what the console offers a stem: the map first, then a set's main patch
   POST /orchestra/map {group, instrument|null[, name]}   one group's instrument in the Studio's map (user/orchestra.json) or the take's
                                    own (its orchestra.json); null: back to the Studio's map, or to its GM program
+  POST /midi/lanes?name=TAKE&file=NAME   HERESY 3118: a MIDI file of one's own (the body) as the take's lanes in the DAW (midi_lanes.py): a part a
+                                   lane played by the GM bank, its notes a MIDI set the orchestra plays again with any instrument; 202 while it runs,
+                                   then the branch's manifest (derived/midilanes-…). POST /import with a MIDI body: a take made of it, its parts its stems
   GET /orchestra/render?name=TAKE&source=derived/stems-…/STEM.flac&mode=instead|over|octave[&shift=12][&instrument=JSON][&size=]
                                    the stem played by the instrument (none: each group as the map says) as a version of it in the
                                    Refiner's DAW (derived/orchestra-…), transcribed first when the take has no MIDI of it: 202 while
@@ -93,6 +96,7 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   POST /audio/balance              {balance: [l, r] dB, level}: the gateway's channel balance on the way back, 0 to −1.5 each; [0, 0] off (2002)
   GET /refiner/profiles            the Refiner's setups by name (1515); its «pipelines»: the Studio's and the plugins' (1553)
   GET /chain/batch · POST /chain/batch {names, …a chain}   one chain on many takes, one after another (1562); POST /chain/batch/stop
+  POST /chain/batch/again {hw}     HERESY 3074: the takes a batch left when the cards were busy, the same way, with the card choice (cpu, wait)
   GET /writer/versions[?id=|?title=] · POST /writer/versions {op: keep|mark|delete|undelete}   the Creator's words on each
                                    Generate, one file per base title in KIT/writer-versions/ (1519)
   POST /refiner/profiles           {op: save|delete, name, setup} (1515)
@@ -105,25 +109,32 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
                                    workspaces (user/collection.json); ops hide/show/ws-*/trash-days
   GET /trash · POST /trash         takes in KIT/trash/DATE/: list; move, restore, empty (asked first)
   POST /export · GET /export?id · GET /exportfile?id    a ZIP of chosen takes, built as a job
-  POST /dawproject {name, midi, marks}   the take as a DAWproject in its derived/ (the engine serves it): mix + stems; a GET answers 405 (HERESY 2338)
+  POST /dawproject {name, midi, marks}   the take as a DAWproject in its derived/ (the engine serves it): mix + stems; a GET answers 405 (HERESY 2338);
+                                         daw: {set, mix, versions}, the DAW's mix out in place of the stems (DAW Ф5 · 07, daw_out.py; /daw/reaper too)
   GET /timing?name=&fmt=json|lrc|srt[&force=1]   karaoke timing: lyric lines on Whisper's word times
   GET /loop?name=&start=&seconds=                 HERESY 1325: a loop cut from the take's WAV, seamless (audio/wav)
   GET /stereo/guard?ws=&base=&again=1   HERESY 2340: a workspace's takes against the base model on the same cards, by their stereo (202 while it measures)
   GET /train/datasets · /train/scan?name= · /train/prepare?name= · /train/run?name= · /train/log?name=
+  GET /train/trends?name=   HERESY 3113: a run's trends read off its logs (train_trends.py): the held-out's way, the slope now, the train loss's noise, the pace
   GET /train/doctor?name= · POST /train/doctor {name, again}   HERESY 2351: the dataset doctor (dataset_doctor.py), a raw folder against the guide
   POST /train/prepare {from, name, style, tracks} · /train/run {dataset, name, steps…} · /train/stop {name} · /train/pack {name, undo} (HERESY 1626)
        /train/publish {name, file}: one epoch's checkpoint into loras/ (HERESY 1067)
        /train/archive {name, archived} · /train/delete {name, loras} (to trash/training/) · /train/restore {id}
        /train/purge {id} · /train/unpublish {name, lora} · GET /train/trash · /train/file?name=&file= (HERESY 1090)
   GET /topology[?fresh=1]: each card's NUMA node, PCIe link and address, NVIDIA's matrix and P2P, looked at once and kept (HERESY 2085)
-  GET /gpus · POST /gpus {studio, train, jobs}: which card does what · POST /studio/restart (HERESY 1091); the GET's look shared for 2 s,
+  GET /gpus · POST /gpus {studio, train, jobs}: which card does what · POST /gpus/engine {engine} (HERESY 3109) · POST /studio/restart (HERESY 1091); the GET's look shared for 2 s,
        one refresh at a time, with probed and age_s (HERESY 2060)
        GET /train/listen?name= · POST /train/listen {dataset, model} · POST /train/styles {dataset, trigger, shared, tags} (1078)
        GET /collection/diamonds · POST /collection/diamonds {name, restore}: the 💎 workspaces from Hugging Face (HERESY 1166)
        GET /collection/lora-notes: the user's notes on adapters · GET /vocab/: the user's own vocabularies in user/vocab/ (HERESY 1802)
        GET /weights · POST /weights/check · POST /weights/fetch {part | backbone | listener | artwork | trainer}: what the
        install brings, here or not, fetched again by heresy/fetch-heresy.sh, and the extras (weights.py, HERESY 1289)
+       GET /weights/sums · POST /weights/sums {run}: the installed weights against heresy/weights-registry.tsv, ours, named as ours but not
+       (якобы наше) or unknown; the sums read on asking, in a worker of their own (weights_sums.py, HERESY 3096)
   GET /daw                       which DAWs the Studio's machine has: REAPER, Waveform, … (HERESY 1102)
+  POST /daw/version?name=&set=&lane=&file=&from=&printed=   DAW Ф5 · 07: a stem back from another DAW (the file as the body) as a version of a lane,
+                                 the lane's length within 0.05 s and at its rate, else refused in words (daw_return.py); printed: what the
+                                 project it was rendered from printed into the lane (its notes' «Ruach printed LANE: {…}»), set aside on it
   POST /daw/reaper {name, midi}  the take as a REAPER project in its derived/ (the engine serves it); midi: the
                                  page's MIDI of the score, base64 (HERESY 1104)
                                    LoRA training through AI-Toolkit (training.py)
@@ -136,9 +147,17 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   GET /presets · POST /presets     saved styles and profiles (presets.json in the same folder):
                                    {op: put|delete, kind: style|setup, name, data}
   /gloss and /spectrum take &source=derived/… to work on a derived file instead of the take
+  POST /daw/insert {name, set, lane, version, links, label, versions, hw} · GET /daw/insert?name= · POST /daw/insert/stop {name}   HERESY 3122: a chain on a lane
+  POST /daw/project {title, bpm, meter, bars | seconds}   HERESY 3123: a DAW project of its own, a take of the Musician's world (daw_project.py)
+  POST /daw/audio?name=&file=     HERESY 3123: a sound file of one's own as a lane (the file as the body); a project grows to hold it
+  POST /daw/resing {name, set, op, a, b, section, lines, lyrics | row+words, versions, hw} · {more|resume|stop|keep|discard: id} · GET /daw/resing?name=
+                                  HERESY 3171: a stretch sung anew from the DAW, its versions' stems versions of the set's lanes (daw_resing.py)
   GET /plugins · POST /plugin/run {name, source, plugin, step, params}   HERESY 1460: the Refiner's steps of one's own from
                                    user/plugins/*/plugin.json (plugins.py), each a branch of kind "plugin" in derived/
+  GET /ddsp/instruments   HERESY 3176 (DAW Ф3 · 04): the instruments the DDSP step plays a lane with, the Studio's and the user's own (user/ddsp/)
   GET /nam/captures   HERESY 2987: the captures the Refiner's Amp (NAM) plays a stem through, grouped by kind, the user's own from user/nam/
+  GET /vst/plugins · GET /vst/info?plugin= · POST /vst/reaudit {plugin}   DAW Ф4 · 06 (2.2.0): the plugins of others here with their audit (vst_audit.py), and one's knobs
+                                  and state read in its sandbox (vst_host.py); the step «Plugin (VST3, LV2)» runs them
   POST /nam/capture-add?name=   HERESY 3012: a .nam of the user's own (its bytes the body), read as the step plays it, kept in user/nam/
   GET /plugins/page?plugin=ID · GET|POST /plugins/call?plugin=ID&path=…   HERESY 2261: a plugin's own panel for the page and the script
                                    that answers it (plugins.py: "page", "calls")
@@ -152,10 +171,14 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   GET /take/wave?name=[&n=1200]   HERESY 2022: the take's own wave for the family tree, with the level the old Peak clip would have cut at
   GET /take/bands?name=[&n=600]   HERESY 2044: the take's energy under 250 Hz, to 4 kHz and over, a stretch, for the compare window's colours
                                   and what stood over it (peakedge.py: cut, over, places, flat, hot, flats)
+  GET /storage[?scan=1]   HERESY 3167: the Studio's folder as a tree for Engine → Disk space (storage.py), measured in a child at
+                                   the lowest priority, cached; GET /storage/watch   HERESY 3166: the outputs' watchdog (their size, their disk)
   GET /c2pa · POST /c2pa {on, author, contact, cert, key}   Content Credentials (HERESY 1489, c2pa_sign.py): its state and settings
   GET /c2pa/file?name=&format=wav|flac|mp3&from=/library/…[&path=derived/…]   the engine's download, signed on the way
   POST /daw/mix {name, set, mix, versions}   the mixdown by Plenio's stem mixer (daw_job.py), a branch of kind "daw"
   POST /daw/mix {…, mix: ruach.mix/1, print}  HERESY 1531: the Refiner's mixer (daw_mix.py); print: each strip and return its own file
+  POST /daw/mix {…, take, mix_title}        HERESY 3161: take: the mix of any take a take of its own too (a project's always is); HERESY 3160:
+                                   mix_title: the page's «{0} · mix {1}» in its language, the mix take's title (daw_project.mix_title)
   POST /daw/mix/stop {name, id}    HERESY 1539: a mix off the queue, or its process ended; no branch, its folder gone
   GET /daw/ir?preset=room|plate|hall&rate=48000   HERESY 1531: the room's impulse (WAV, float), the one the render convolves with
   POST /daw/play {id?, name, set, mix, versions, ref, mono, at}   HERESY 2865: the DAW's Forge way: the mix rendered in pieces (daw_play.py)
@@ -168,7 +191,7 @@ Asynchronous (Viktor 30.09.2026): a request never waits for the job. Jobs run in
 background thread, one heavy job at a time, in their own process on the GPU with the most
 free memory, and leave VRAM when they end. The page asks again every two seconds.
 """
-import base64, collections, hashlib, json, os, random, re, shutil, subprocess, sys, threading, time, urllib.error, urllib.parse
+import base64, collections, contextlib, hashlib, json, os, random, re, shutil, subprocess, sys, threading, time, urllib.error, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -191,24 +214,36 @@ def need_whisper():
 
 # HERESY 2986 (the check of 2984, 25.11.2026: Stems pressed before Engine → Models let audio-separator fetch ep317 and htdemucs_ft itself, at
 # no pin, on a line that cuts files short: a tester's first path): a split whose models are not whole here is refused at once, in 2955's way
-STEMS_MISSING = "The stems' models are not whole in this Studio yet: Engine → Models and LoRAs fetches them (1.0 GB)"
+STEMS_MISSING = "The stems' models are not whole in this Studio yet: Engine → Models and LoRAs fetches them (1.0 GB)"   # HERESY 3093: ep317 and htdemucs_ft, as before 3091
 STEMS_SPLIT = paths.at(paths.REFINER_SEPARATION, KIT)
+STEMS_ENGINES_MISSING = "The stemmer engine you chose is not here yet ({}): Engine → Models and LoRAs fetches it (Stemmer engines, 4.6 GB)"   # HERESY 3085; 3093: the part's size
+# HERESY 3093 (Viktor 28.11.2026: «убери дополнительные модели «stemmers» в Движок для скачиваний»): six and eight's own weights (3091) come with the
+# opt-in Stemmer engines part, never at start; a six or eight split without them is refused before its turn, naming that part
+STEMS_BASE_MISSING = "Six and eight stems need models not here yet ({}): Engine → Models and LoRAs fetches them (Stemmer engines, 4.6 GB)"
 EP317 = [("roformer", "model_bs_roformer_ep_317_sdr_12.9755.ckpt", 639331213), ("roformer", "model_bs_roformer_ep_317_sdr_12.9755.yaml", 0)]
 HTDEMUCS = [("demucs", "htdemucs_ft.yaml", 0)] + [("demucs", s + ".th", 84141271)
                                                for s in ("f7e0c4bc-ba3fe64a", "d12395a8-e57c48e6", "92cfc3b6-ef3bcb9c", "04573f0d-f3cf25b2")]
 
 
-def need_stems(mode):
-    """the models a split in MODE reads (stems_job.py's: ep317 for each mode, htdemucs_ft for four), each here at its whole size (0: any)"""
+def need_stems(mode, eng=None):
+    """the models a split in MODE reads (stems_job.py's: ep317 for each mode, htdemucs_ft for four), each here at its whole size (0: any);
+    HERESY 3085: and the files of the engines ENG chose (stem_engines.parse), Leap Xe in ep317's place"""
+    eng = eng or {}
+    gone = stem_engines.missing(STEMS_SPLIT, eng)
+    if gone:
+        raise RuntimeError(STEMS_ENGINES_MISSING.format(", ".join(Path(g).name for g in gone)))
     rooms = {"roformer": Path(os.environ.get("LAB_ROFORMER_DIR") or STEMS_SPLIT / "roformer"),
              "demucs": Path(os.environ.get("LAB_DEMUCS_DIR") or STEMS_SPLIT / "demucs")}
-    for room, name, size in EP317 + (HTDEMUCS if mode == "four" else []):
+    for room, name, size in (EP317 if eng.get("voice", "ep317") == "ep317" else []) + (HTDEMUCS if mode == "four" else []):
         try:
             got = (rooms[room] / name).stat().st_size
         except OSError:
             got = -1
         if (got != size) if size else (got <= 0):
             raise RuntimeError(STEMS_MISSING)
+    base = stem_engines.base_missing(STEMS_SPLIT, mode, eng)   # HERESY 3091: six and eight's own before the turn too; 3093: the Stemmer engines part's
+    if base:
+        raise RuntimeError(STEMS_BASE_MISSING.format(", ".join(Path(g).name for g in base)))
 # HERESY 1021: everything inside the Kit (Viktor: «Ничего не привязываем к извне»). The lab's own
 # venv has torch, audio-separator, faster-whisper and numpy; cuDNN 9 and cuBLAS come with torch.
 import winx  # noqa: E402   HERESY 2934: the environment's Python as this system keeps it (read here, before the imports below)
@@ -228,11 +263,14 @@ from proc_name import proc_name  # noqa: E402   HERESY 2733: GPU0, XPU0, CPU in 
 import writer  # noqa: E402   HERESY 1047
 import timing  # noqa: E402   HERESY 1056
 import training  # noqa: E402   HERESY 1063
+import train_trends  # noqa: E402   HERESY 3113: a run's trends in numbers, for the Trainer's «Trends»
+import default_model  # noqa: E402   HERESY 3140: the 4.6B the Studio's default; the start's notice to the page
 import dataset_doctor  # noqa: E402   HERESY 2351: a raw folder looked at before a LoRA is trained
 import dawproject  # noqa: E402   HERESY 1074
 import peakedge  # noqa: E402   HERESY 2022: the family tree's wave and the old Peak clip's level
 import gpu_roles  # noqa: E402   HERESY 1091
 import gpu_guard  # noqa: E402   HERESY 1112
+import cards_busy  # noqa: E402   HERESY 3020: the cards busy, said in words and offered as a choice
 import api  # noqa: E402   HERESY 1116
 import dawbridge  # noqa: E402   HERESY 1102
 import rpp  # noqa: E402   HERESY 1104
@@ -241,10 +279,14 @@ import stereo_guard  # noqa: E402   HERESY 2340: the stereo of probes against th
 import updates  # noqa: E402   HERESY 1169
 import artist  # noqa: E402   HERESY 1255
 import places  # noqa: E402   HERESY 1261: where the user's work lives (outputs, trash, artist, writer)
+import storage  # noqa: E402   HERESY 3166 · 3167: Engine → Disk space (the outputs' watchdog, the folder's sunburst)
 import migrate_models  # noqa: E402   HERESY 2330: 2.0.6's folders moved into models/<room>/, once
 import plugins as plugin_kit  # noqa: E402   HERESY 1460: the Refiner's steps of one's own (user/plugins/)
 import lamp  # noqa: E402   HERESY 2301: one stream through the analog gateway at a time on the machine, and its line
 import daw as daw_kit  # noqa: E402   HERESY 1470: the Refiner's DAW (Plenio's stem mixer, plenio_core/)
+import daw_project  # noqa: E402   HERESY 3123: the DAW as a tool of its own, a project from nothing
+import daw_return  # noqa: E402   DAW Ф5 · 07: a stem back from another DAW as a version of a lane
+STEM_SLOTS = threading.BoundedSemaphore(2)   # DAW Ф5 · 07: stems coming back through the API at once, each held in memory while it is taken in
 import upload_guard  # noqa: E402   HERESY 2659: the gate every sound brought in passes (its header and its body)
 import daw_mix  # noqa: E402   HERESY 1531: the Refiner's mixer, its render (ruach.mix/1)
 import bargrid  # noqa: E402   HERESY 2313: a take's bar grid, the DAW's and the Videographer's
@@ -253,12 +295,14 @@ import daw_mixes  # noqa: E402   HERESY 1533: the DAW's mixes kept beside their 
 import merges  # noqa: E402   HERESY 1494: what a merged backbone carries, read from its file
 import derived_marks  # noqa: E402   HERESY 1504: likes, dislikes and stars on the files made from a take
 import chain_plan  # noqa: E402   HERESY 1508: the chain's steps, and «up to this node»
+import stem_engines  # noqa: E402   HERESY 3085: the stemmer's engines at each stage, and their weights
 import banks as bank_shelf  # noqa: E402   HERESY 2006: the shelf of banks (banks/, models/refiner/ambient, models/refiner/instruments)
 import bankbuilder  # noqa: E402   HERESY 2031: the Bank Builder (recordings of one wind instrument into an SFZ bank)
 import relay as chat_relay  # noqa: E402   HERESY 2005: a chat server on the local network, for a page over https
 import origin_gate  # noqa: E402   HERESY 2011: a page of another site, or a name of the attacker's, refused on the lab's own port
 import lift_stream  # noqa: E402   HERESY 2837: the player's lifted take streamed, made on the fly, never kept
 import daw_play  # noqa: E402   HERESY 2865: the DAW's Forge way, the mix rendered in pieces and played as a file
+import note_lanes  # noqa: E402   DAW Ф3 · 08: a lane of notes played by an instrument of the Studio
 import audio_io  # noqa: E402   HERESY 1512: the audio interfaces, physical and virtual, and the analog gateway's choice
 import refiner_profiles  # noqa: E402   HERESY 1515: the Refiner's setups by name
 import creator_versions  # noqa: E402   HERESY 1519: the Creator's words on each Generate, apart from the takes
@@ -272,6 +316,8 @@ import frames_job  # noqa: E402   HERESY 1913: the Artist draws a plan's shots
 import upscale_shots  # noqa: E402   HERESY 1876b: and made larger by SeedVR2
 import vg_night  # noqa: E402   HERESY 2982: a clip's whole render as one order, tonight or now
 import file_tags  # noqa: E402   HERESY 1635: the song's tags on the downloads, before the signature
+import take_card  # noqa: E402   HERESY 3186: a take's card inside its WAV or FLAC, and a take made whole from one (2.2.0, asked only behind Engine → Defaults' switch)
+import no_train  # noqa: E402   HERESY 3216: an import that says never for training keeps saying it
 import gpu_live  # noqa: E402   HERESY 1264: the cards second by second, for the page's live graphs
 import winx  # noqa: E402   HERESY 2924b: a process group ended on Windows too (taskkill /T there, os.killpg here)
 import sys_live  # noqa: E402   HERESY 2299: the machine's processor, memory and disks second by second, for the page's system bar
@@ -280,12 +326,16 @@ import song_room  # noqa: E402   HERESY 2942: how much music the window leaves t
 sys_live.watch(KIT, OUTPUTS)
 import topology  # noqa: E402   HERESY 2085: how the cards sit on the bus (Engine → Hardware → Topology)
 import section  # noqa: E402   HERESY 1414: Replace a section
+import daw_resing  # noqa: E402   HERESY 3171: a stretch sung anew from the DAW (DAW Ф2·02)
 import machine  # noqa: E402   HERESY 1304: the machine as a new studio's first start reads it
 import artist_loras  # noqa: E402   HERESY 1316: the Artist's adapters
 import pianoteq_live  # noqa: E402   HERESY 1977: the Pianoteq installed here, through its own JSON-RPC
 import modartt  # noqa: E402   HERESY 2036: Pianoteq's way for Organteq and Airteq too
 import nam_amp  # noqa: E402   HERESY 2987: the Refiner's Amp (NAM), its engine and its captures
+import ddsp_synth  # noqa: E402   HERESY 3176 (DAW Ф3 · 04): the DDSP instruments, dark until 2.1.1
+import vst_host  # noqa: E402   DAW Ф4 · 06: plugins of others (VST3, LV2), audited and run in a sandbox, a step of 2.2.0
 import weights  # noqa: E402   HERESY 1289: the Engine's Models card over heresy/fetch-heresy.sh
+import weights_sums  # noqa: E402   HERESY 3096: the installed weights against the registry of our SHA-256 sums
 import lineage  # noqa: E402   HERESY 1988: a take's family tree
 import https_door  # noqa: E402   HERESY 1985: the Studio over https: its door, its authority, the settings handed over
 import writer_llm  # noqa: E402   HERESY 1811: the Studio's own writer, llama.cpp's llama-server behind /llm/v1
@@ -562,6 +612,15 @@ def engine_unload_for_arc(why):
     return engine_unload(why)
 
 
+def arc_yield(why):
+    """HERESY 3073 (the review): work going to the Studio's engine gets the Intel Arc first: the Studio's writer leaves it (2463), and a reading of the
+    Narrator there gives it back where the engine is on that card (the reading waits and reads again after; reader.yield_arc). True when either
+    was there."""
+    w = writer_llm.yield_arc(why)
+    r = bool(reader and reader.yield_arc(why))
+    return w or r
+
+
 # HERESY 1370b: a lab for tests keeps to its own cards (no fallback to any card the guard passes)
 JOBS_ROLE_ONLY = os.environ.get("LAB_JOBS_ROLE_ONLY") == "1"
 
@@ -586,8 +645,10 @@ def free_gpu(need=None, role="jobs", why="a lab job", only=None, claim=True, unl
     except (OSError, subprocess.SubprocessError) as e:
         raise RuntimeError(f"the cards could not be read: {e}")
     if not card:
-        raise RuntimeError(f"no card can take this now (it needs {need} MB): {gpu_guard.verdict(cards)}."
-                           " Engine \u2192 GPUs says which card does what")
+        # HERESY 3020: a CardsBusy (a RuntimeError: every caller that caught the refusal still does), who holds the cards after its words
+        held = cards_busy.holders()
+        raise cards_busy.CardsBusy(f"no card can take this now (it needs {need} MB): {gpu_guard.verdict(cards)}."
+                                   " Engine \u2192 GPUs says which card does what" + (f" \u00b7 held by {cards_busy.said(held)}" if held else ""), need, held)
     return card["index"], card["free_mb"]
 
 
@@ -658,11 +719,12 @@ def job_cards():
 ART_WAIT_S = 3 * 3600              # HERESY 1167: how long an artwork waits in the queue for a card
 
 
-def wait_card(job, need, what, held=None):
+def wait_card(job, need, what, held=None, offer=None, until=None):
     """HERESY 1167 (Viktor: «Artwork не ставится в очередь»): a job that needs a card stands in the queue until one has
     room for it, instead of failing at once. The guard is asked every ten seconds, outside the lab's one heavy lock (the
     other jobs go on meanwhile); its verdict is kept in the job (job["waiting"]) and said in the activity once; taken off
-    the queue (POST /jobs/cancel) the job ends; after ART_WAIT_S it fails, saying why."""
+    the queue (POST /jobs/cancel) the job ends; after ART_WAIT_S it fails, saying why. HERESY 3073: offer(CardsBusy), the job's own
+    offer for the busy dialog (the Reader's other tiers), else a wait; until(), true when the job was moved elsewhere meanwhile: None then."""
     t0, said = time.time(), False
     try:                                               # HERESY 1331: a job no card here could take even empty is refused at once
         allowed = gpu_roles.load(KIT, training.gpus()).get("jobs") or []
@@ -679,18 +741,166 @@ def wait_card(job, need, what, held=None):
     while True:
         if job.get("cancel"):
             raise Cancelled(OFF_QUEUE)
+        if until is not None and until():               # HERESY 3073: moved elsewhere by the busy dialog (the Reader's processor or Arc)
+            job.pop("busy", None)
+            return None
         try:
             # HERESY 1376: a look, not a pick: the turn asks again; 1378: held (or a function giving it, asked each time), the job's
             # own process on a card
-            return free_gpu(need, why=what, claim=False, held=held() if callable(held) else held)
+            got = free_gpu(need, why=what, claim=False, held=held() if callable(held) else held)
+            job.pop("busy", None)
+            return got
         except RuntimeError as e:
             if time.time() - t0 > ART_WAIT_S:
                 raise RuntimeError(f"no card came free in {ART_WAIT_S // 3600} hours: {e}")
             job["waiting"] = str(e)
+            if isinstance(e, cards_busy.CardsBusy):     # HERESY 3020 (the review): who holds the cards, for the page's dialog (wait, or off the queue)
+                job["busy"] = offer(e) if offer else cards_busy.offer(job.get("kind") or "", what, need, e.holders)
             if not said:                               # the activity says «waits for a card» itself: here, why
                 act_say(f"{what} · {e}")
                 said = True
-            time.sleep(10)
+            time.sleep(CARD_LOOK_S)
+
+
+CARD_LOOK_S = 10                   # HERESY 3020: how often a job that waits for a card asks the guard again
+
+
+@contextlib.contextmanager
+def card_turn(job, need, kind, name, what, cpu=False, mode=""):
+    """HERESY 3020: a model job's card and its turn, as the user chose when the cards were busy (job["hw"]): "" a card the guard gives (none on a
+    machine with no NVIDIA card: the processor, 2984), refused with a CardsBusy that offers what this job can do instead; "cpu" the processor
+    (only where cpu: the model runs there); "wait" in the queue until a card has room (wait_card, outside the heavy turn: its Stop is the queue's,
+    and the activity says why it waits), then its turn. Yields the card, or None for the processor; job["gpu"] set."""
+    hw = job.get("hw") or ""
+    while True:
+        if hw == "wait":
+            wait_card(job, need, what)
+        with turn(job):
+            job["status"] = "running"
+            if hw == "cpu" and cpu:
+                gpu = None
+            else:
+                try:
+                    gpu, _free = card_or_processor(need)
+                except cards_busy.CardsBusy as e:
+                    if hw == "wait":                   # taken meanwhile: back to waiting
+                        job["status"] = "queued"
+                        continue
+                    raise e.offer(kind, name, cpu, mode)
+            job.pop("waiting", None)
+            job["gpu"] = gpu
+            yield gpu
+            return
+
+
+def video_busy(kind, name, need, words):
+    """HERESY 3020 (the review, 26.11.2026: the Videographer's SeedVR2 and H3 said «no card free … now» and nothing else): their refusal with who holds the
+    cards and the offer (a wait for a card, or Cancel: neither model runs on the processor or the Arc here), for a 409 the room's dialog reads."""
+    held = cards_busy.holders()
+    e = cards_busy.CardsBusy(words + (f" \u00b7 held by {cards_busy.said(held)}" if held else ""), need, held).offer(kind, name)
+    return {"error": str(e), "busy": e.busy}
+
+
+def video_wait(name, what, need, cards_now, start):
+    """HERESY 3020: the Videographer's job waits for a card (the user chose it in the dialog): a job of the queue (video:<take>:<what>), so the bar's
+    activity says it waits and why, with the queue's Stop (POST /jobs/cancel); the cards asked every CARD_LOOK_S, and when one has room the room's own
+    start runs as its button would have (start(cards)); after ART_WAIT_S it fails, saying why. Its record."""
+    key = f"video:{name}:{what}"
+    with jobs_lock:
+        old = jobs.get(key)
+        if old and old.get("status") == "queued":
+            return dict(old, name=name)
+        job = {"status": "queued", "started": time.time(), "kind": "video", "hw": "wait", "label": what}
+        jobs[key] = job
+
+    def work():
+        t0, said = time.time(), False
+        try:
+            while True:
+                if job.get("cancel"):
+                    raise Cancelled(OFF_QUEUE)
+                cards = cards_now()
+                if cards:
+                    start(cards)
+                    break
+                held = cards_busy.holders()
+                job["waiting"] = f"no card has {need} MB free now" + (f" \u00b7 held by {cards_busy.said(held)}" if held else "")
+                if time.time() - t0 > ART_WAIT_S:
+                    raise RuntimeError(f"no card came free in {ART_WAIT_S // 3600} hours: {job['waiting']}")
+                if not said:                               # the activity says «waits for a card» itself: here, why
+                    act_say(f"{ACT_SAY['video']} · {name} · {what} · {job['waiting']}")
+                    said = True
+                time.sleep(CARD_LOOK_S)
+        except Cancelled:
+            job.update(status="failed", error=OFF_QUEUE)
+        except Exception as e:  # noqa: BLE001 - said in the activity (FAILED) and the job's record
+            job.update(status="failed", error=winx.said(e))
+        with jobs_lock:
+            if jobs.get(key) is job:
+                jobs.pop(key)
+    _spawn(work)
+    return dict(job, name=name)
+
+
+def behind_training(env, cmd):
+    """HERESY 3020: a model job sent to the processor beside a training goes behind it (2914's rule: nice 19, 8 threads): (env, cmd)."""
+    if not training_now():
+        return env, cmd
+    env = dict(env, OMP_NUM_THREADS=str(CPU_BESIDE_TRAINING), MKL_NUM_THREADS=str(CPU_BESIDE_TRAINING))
+    return env, winx.nice(19) + cmd
+
+
+def cards_ask(kind, name, mode=""):
+    """HERESY 3020: GET /cards/ask: whether a job of that kind would find a card now, asked before it is sent (a look: nothing claimed, the engine's
+    models left where they are): {"free": true}, or {"busy": the offer} for the page's dialog. The idle engine's models on a card make room when the
+    job asks itself: then free, and the job says it if they did not."""
+    need, cpu = CARD_KINDS.get(kind, (None, False))
+    if not need:
+        raise ValueError("kind is " + ", ".join(CARD_KINDS))
+    if not torch_sees_cards():
+        return {"free": True, "processor": True}
+    try:
+        gpu, _free = free_gpu(need, why=kind, claim=False, unload=False)
+        return {"free": True, "gpu": gpu}
+    except cards_busy.CardsBusy as e:
+        if engine_room(need):                          # HERESY 3020 (the review): only when its models leaving would make room
+            return {"free": True, "engine": True}
+        return {"busy": e.offer(kind, name, cpu, mode).busy}
+    except RuntimeError as e:
+        if str(e) == winx.NO_NVSMI:
+            return {"free": True, "processor": True}
+        raise
+
+
+def engine_room(need):
+    """HERESY 3020 (the review, 26.11.2026: the ask said free as soon as the Studio's engine held any card, though a training held the others and the engine
+    could not make room, and the upscale then failed in silence): whether the idle engine's models leaving (engine_unload, as the job itself would ask)
+    would make room for need on a card of the lab's jobs: a card the engine alone holds, its room there plus the engine's MiB reaching need, the engine
+    idle and holding models now. False when it renders, holds nothing, or cannot be asked."""
+    import urllib.request
+    try:
+        hw = json.load(urllib.request.urlopen(ENGINE_URL + "/hardware", timeout=5))
+    except (OSError, ValueError):
+        return False
+    if hw.get("busy") or (hw.get("loaded_bytes") or 0) < 256 * 2 ** 20:
+        return False
+    try:
+        allowed = gpu_roles.load(KIT, training.gpus()).get("jobs") or []
+        cards = {c["index"]: c for c in gpu_guard.snapshot()}
+    except (OSError, subprocess.SubprocessError, RuntimeError):
+        return False
+    engine, other = {}, set()
+    for pid, card, mb in cards_busy.gpu_apps():
+        if cards_busy.unit_of(pid) == "ruach-studio":
+            engine[card] = engine.get(card, 0) + mb
+        else:
+            other.add(card)
+    with claims_lock:
+        less = claimed()
+    return any(i in allowed and i in cards and i not in other and int(cards[i].get("room_mb") or 0) - less.get(i, 0) + mb >= need for i, mb in engine.items())
+
+
+CARD_KINDS = {"stems": (8000, True), "upscale": (11000, True)}   # HERESY 3020: (MB, runs on the processor too) of the jobs the page asks about first
 
 
 LORA_LOCK = threading.Lock()
@@ -763,7 +973,8 @@ def live_roles():
         try:
             s = gpus_state()
             r = s["roles"]
-            LIVE_ROLES["value"] = {"studio": s["studio_now"] if s.get("studio_now") is not None else r["studio"],
+            now = s["studio_now"] if s.get("studio_now") is not None else s.get("studio_vk")   # HERESY 3114: else the Vulkan GPU the engine holds
+            LIVE_ROLES["value"] = {"studio": now if now is not None else r["studio"],
                                    "train": r["train"], "jobs": r["jobs"], "training": s.get("training", {})}
         except Exception as e:                          # the graphs go on without their labels
             LIVE_ROLES["value"] = {"error": str(e)}
@@ -776,6 +987,11 @@ def gpus_now():
     running (they differ until a restart); and whether the Studio's card is training (the page waits then).
     HERESY 2060: the probe itself (three nvidia-smi, systemctl, the runs' cards); gpus_state() shares what it saw."""
     cards = training.gpus()
+    try:
+        others = gpu_live.others()                      # HERESY 3114
+    except Exception as e:  # noqa: BLE001   the CUDA cards' look goes on without them, said in the log
+        print(f"[lab] the other cards' look failed: {e}", file=sys.stderr, flush=True)
+        others = []
     roles = gpu_roles.load(KIT, cards)
     live = {}                                           # the live runs only (the full history is heavy to read)
     for name, job in list(training.RUNS.items()):
@@ -792,7 +1008,11 @@ def gpus_now():
     return {"cards": cards, "roles": roles, "saved": gpu_roles.path(KIT).is_file(), "studio_now": now, "guard": guard,
             "training": {str(g): n for g, n in live.items()},
             "studio_training": live.get(studio),
-            "arc": [{"index": i, "bdf": b, "name": n, "total_mb": t} for i, b, h, n, t in gpu_live._xe_cards()]}   # HERESY 1680: the Intel cards
+            "arc": [{"index": i, "bdf": b, "name": n, "total_mb": t} for i, b, h, n, t in gpu_live._xe_cards()],   # HERESY 1680: the Intel cards
+            "engine_now": gpu_roles.engine_now(), "engines": gpu_roles.engines(KIT),   # HERESY 3109: the compute engine running and those here
+            # HERESY 3114: the cards nvidia-smi and the Intel reader do not see (an AMD card, any card on Windows, a Vulkan GPU of the engine's),
+            # where no NVIDIA card answers or the engine runs on Vulkan, and which of them the engine computes on
+            "others": others, "studio_vk": next((c["index"] for c in others if c["engine"]), None)}
 
 
 # HERESY 2060 (Viktor 04.11.2026: «И твои трёхсуточного бдения долги тоже, плиз»; the audit's #19: /lab/gpus timed out while the page loaded): the cards' look shared for
@@ -830,7 +1050,16 @@ def machine_state():
     try:
         cards = machine.cards()
     except RuntimeError as e:
-        return {"cards": [], "error": str(e)}
+        # HERESY 3114: no NVIDIA card answers; where the Studio has another card (an AMD one on its Vulkan engine), the scan plans for its memory,
+        # its compute unknown; the painters stay CUDA's
+        others = [c for c in gpu_live.others() if c.get("total_mb")]
+        if not others:
+            return {"cards": [], "error": str(e)}
+        vk = next((c["index"] for c in others if c["engine"]), others[0]["index"])
+        return {"cards": [{"index": c["index"], "name": c["name"], "total_mb": c["total_mb"], "compute": None, "limit_mb": None, "bf16_cores": None,
+                           "kind": c["source"]} for c in others], "studio": vk, "room_mb": 0, "cuda_error": str(e),
+                "painter": {"suggest": "", "ready": {q: artist.qwen_ready(q) for q in ("qwen2512-q6", "qwen2512-q4")}, "fits": [], "need_mb": ART_NEED,
+                            "why": "the painters run on an NVIDIA card (CUDA)"}}
     roles = gpu_roles.load(KIT, [{"index": c["index"], "total_mb": c["total_mb"]} for c in cards])
     now = gpu_roles.studio_now()
     lim = {int(k): int(v) for k, v in (roles.get("limits") or {}).items()}
@@ -1213,7 +1442,7 @@ def derived_list(name):
     with jobs_lock:
         running = [dict(v, key=k) for k, v in jobs.items()
                    if any(k.startswith(kind + ":" + name) for kind in ("stems", "remaster", "upscale", "debuzz", "plugin", "daw", "gate", "midi",
-                                                                       "orchestra"))]   # 1460, 1470, 1547, 1834, 1884
+                                                                       "orchestra", "midilanes"))]   # 1460, 1470, 1547, 1834, 1884; 3118
         landed = [x for x in LANDED.get(name, []) if time.time() - x["at"] < 900]   # HERESY 2298
     return {"name": name, "derived": out, "running": running, "marks": derived_marks.read(take_dir(name)),   # HERESY 1504
             "landed": landed, "realm": collection.take_realms(OUTPUTS, [name])[name],   # HERESY 2312: the Refiner shows a realm's own steps by it
@@ -1281,6 +1510,9 @@ def c2pa_file(q):
     data, tagged = file_tags.tag(data, fmt, file_tags.song_of(d), author=str(c2pa_sign.load(config_dir()).get("author") or ""),
                                  software="Ruach Studio " + studio_version())
     head["X-Tags"] = tagged.encode("ascii", "replace").decode("ascii")[:200]   # a header is latin-1
+    if q.get("card") == "1" and fmt in ("wav", "flac"):   # HERESY 3186 (2.2.0, the page asks it only with Engine → Defaults → «Take cards…» on): the card inside, before the signature
+        data, carded = take_card.put(d, data, fmt, studio_version(), KIT, rel, str(c2pa_sign.load(config_dir()).get("author") or ""))
+        head["X-Card"] = carded.encode("ascii", "replace").decode("ascii")[:200]
     dl = re.sub(r'[\x00-\x1f\x7f\\/:*?"<>|]+', " ", q.get("dl", "")).strip()[:240]
     if dl:                                           # HERESY 1828: the page's own name for it (the name-builder), over the engine's
         head["Content-Disposition"] = ('attachment; filename="' + dl.encode("ascii", "replace").decode("ascii").replace('"', "") +
@@ -1355,9 +1587,11 @@ def daw_info(name, rel):
     return d, info
 
 
-def daw_async(name, rel, mix, versions, printed=False):
+def daw_async(name, rel, mix, versions, printed=False, as_take=False, title_fmt=""):
     """HERESY 1470: the set mixed as the DAW says, a branch of kind "daw" beside the take's others; 1531: the mixer's ruach.mix/1 too,
-    checked before the job is queued, and `printed`: each strip and return as its own file beside the mix."""
+    checked before the job is queued, and `printed`: each strip and return as its own file beside the mix. HERESY 3161: `as_take`, the mix of an
+    ordinary take a take of its own too, filed where the take stands (a project's mix always is, 3123); HERESY 3160: `title_fmt`, the page's
+    «{0} · mix {1}» in its language for that take's title."""
     d, info = daw_info(name, rel)
     if not isinstance(mix, dict) or mix.get("schema") not in ("plenio.stem_mix/1", daw_mix.SCHEMA):
         raise ValueError('the mix is a ruach.mix/1 or a plenio.stem_mix/1 value: {"schema": "ruach.mix/1", "strips": {…}}')
@@ -1373,6 +1607,9 @@ def daw_async(name, rel, mix, versions, printed=False):
     did = "daw-" + time.strftime("%Y%m%d-%H%M%S")
     key = f"daw:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "daw", "id": did, "label": "DAW mix"}
+    as_take = bool(as_take) and not daw_project.of(d)   # HERESY 3161: heard, so the page knows this lab makes it (a project's always is)
+    if as_take:
+        job["as_take"] = True
     with jobs_lock:
         jobs[key] = job
 
@@ -1406,6 +1643,14 @@ def daw_async(name, rel, mix, versions, printed=False):
                         "report": r["report"], "loudness": r["loudness"], "lowered_db": r["lowered_db"],
                         "files": [dict(f, path=f"derived/{did}/{f['file']}") for f in r["files"]], "took": r["took"],
                         "created": time.strftime("%Y-%m-%d %H:%M")}
+            if daw_project.of(d) or as_take:          # HERESY 3123: a project's mix is a take of its own too, filed where the project stands; 3161: any take's, asked
+                try:
+                    made = daw_project.mix_take(OUTPUTS, d, tmp / r["files"][0]["file"], did, title_fmt, manifest["realm"])   # HERESY 3160: titled in the page's words
+                    made["workspaces"] = project_file(name, made["name"], "creator" if not as_take else manifest["realm"])
+                    manifest["take"] = made
+                    act_say(f"DAW {'mix' if as_take else 'project'} · {name} · its mix a take: {made['title']}")
+                except Exception as e:                # said with the mix: a take that did not come is never silently missing
+                    manifest["take_error"] = str(e) or e.__class__.__name__
             json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
             tmp.rename(d / "derived" / did)
             with jobs_lock:
@@ -1426,6 +1671,8 @@ def take_grid(name, change=None):
     """HERESY 2313: the take's bar grid (bargrid.py), heard once and kept beside the take; `change` what the hand sets. The music's own changes
     (takechanges) place its bars; when they cannot be heard the grid says so and goes on without them."""
     d = take_dir(name)
+    if daw_project.of(d):                                # HERESY 3123: a project's grid is its own tempo and meter, never heard
+        return daw_project.grid(d, change)
     audio = source_of(name, "")[0]
     if not audio:
         raise FileNotFoundError(f"no audio in {name}")
@@ -1440,6 +1687,87 @@ def take_grid(name, change=None):
     if why:
         out["changes_error"] = why[:300]
     return out
+
+
+NOTELANE_TURN = threading.Semaphore(2)               # DAW Ф3 · 08: two note lanes rendered at once at most (Pianoteq is a process of its own each)
+
+
+def notelane_create(data):
+    """DAW Ф3 · 08: {name, set, title, instrument, source, notes?, pedal?}: a note lane beside the set's stems, its first version rendered whole."""
+    name, rel = str(data.get("name", "")), str(data.get("set", ""))
+    d, info = daw_info(name, rel)
+    src = str(data.get("source") or "notes")
+    grid = take_grid(name) if src.startswith("score:") else None
+    notes, src = note_lanes.notes_from(KIT, d, src, data.get("notes"), (grid or {}).get("notes"))
+    with NOTELANE_TURN:
+        out = note_lanes.create(KIT, d, info, str(data.get("title", "")), data.get("instrument"), notes, src, data.get("pedal"))
+    DAW_SEEN.pop((name, rel), None)
+    return out
+
+
+def notelane_edit(data):
+    """DAW Ф3 · 08: {name, set, path, notes, instrument?, pedal?}: a new version of the note lane from the version at path, its touched pieces
+    rendered (the page's span is its own guess; the lab's is the one that counts and is answered)."""
+    name, rel = str(data.get("name", "")), str(data.get("set", ""))
+    d, info = daw_info(name, rel)
+    with NOTELANE_TURN:
+        out = note_lanes.edit(KIT, d, info, str(data.get("path", "")), data.get("notes"), data.get("instrument"), data.get("pedal"))
+    DAW_SEEN.pop((name, rel), None)
+    if isinstance(data.get("span"), list):
+        out["asked"] = data["span"]
+    return out
+
+
+def daw_notes(name):
+    """DAW Ф1 · 01, its tail: the take's MuScriptor transcriptions (the MIDI window's sets, 2913) as the notes lane draws them beside the score's,
+    {"notes": {"muscriptor": {stem: [[start, end, pitch]]}}, "sets": [...]}: the newest set of each stem (the mix's as "mix"), the drums left out,
+    in seconds as heard (MuScriptor hears the take's own time, nothing to lay on beats). Nothing is transcribed here."""
+    d = take_dir(name)
+    out, sets = {}, []
+    for man in sorted(d.glob("derived/midi-*/manifest.json"), key=lambda p: p.stat().st_mtime):
+        try:
+            m = json.load(open(man, encoding="utf-8"))
+            nj = json.load(open(man.parent / "notes.json", encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if m.get("kind") != "midi" or "muscriptor" not in str(m.get("engine") or "").lower():
+            continue
+        src = str(m.get("source") or "")
+        stem = Path(src).stem if src.startswith("derived/") else "mix"
+        row = sorted([round(float(n[0]), 3), round(float(n[1]), 3), int(n[2])] for n in nj.get("notes") or [] if not (len(n) > 4 and n[4]) and float(n[1]) > float(n[0]))
+        if not row:
+            continue
+        out[stem] = row
+        sets.append({"id": m.get("id", man.parent.name), "stem": stem, "engine": m.get("engine", ""), "created": m.get("created", ""), "notes": len(row)})
+    return {"name": name, "notes": {"muscriptor": out}, "sets": sets}
+
+
+VOICED_SEEN = {}                                     # DAW Ф1 · 01's tail: a vocal stem's voiced stretches, by its file and time
+
+
+def timing_sections(data):
+    """DAW Ф1 · 01's tail: {name, sections: [[start, end, name]]}: the take's timing as already made (Whisper never runs here) with each run of
+    lines it did not hear placed by the sections and the vocal stem's rests (timing.by_sections); without a vocal stem the even share stays, said."""
+    import soundfile as sf
+    name = str(data.get("name", ""))
+    r = timing_async(name, False, True)
+    rows = r.get("rows")
+    if not rows:
+        raise NotYet("not timed yet")
+    if not any(x.get("guessed") for x in rows):
+        return {"rows": rows, "placed": 0, "said": "every line was heard"}
+    d = take_dir(name)
+    stem = next((p for pat in ("derived/stems-*/vocals.flac", "derived/stems-*/lead_vocal.flac", "derived/stems-*/vocals.wav", "derived/stems-*/lead_vocal.wav")
+                 for p in sorted(d.glob(pat)) if p.is_file()), None)
+    if stem is None:
+        return {"rows": rows, "placed": 0, "why": "no vocal stem to hear the voice's rests in: the guessed lines keep their even share"}
+    key = (str(stem), stem.stat().st_mtime_ns)
+    if key not in VOICED_SEEN:
+        VOICED_SEEN[key] = timing.voiced(stem)
+        while len(VOICED_SEEN) > 16:
+            VOICED_SEEN.pop(next(iter(VOICED_SEEN)))
+    out = timing.by_sections(rows, data.get("sections") or [], VOICED_SEEN[key], sf.info(str(stem)).duration)
+    return {"rows": out, "placed": sum(1 for x in out if x.get("placed")), "stem": stem.relative_to(d).as_posix()}
 
 
 def bounce_async(name, rel, mix, versions, members, title="", dry=False):
@@ -1536,11 +1864,15 @@ def daw_stop(name, did):
     return {"stopping": did, "was": was}
 
 
-def stems_async(name, mode, source=""):
+def stems_async(name, mode, source="", hw="", engines=""):
     if mode not in ("vocals", "four", "six", "eight"):        # HERESY 1462: six, with BS-Roformer-SW; 1463: eight
         raise ValueError("mode is vocals, four, six or eight")
+    # HERESY 3085: the engines away from the first of each stage name a set of their own (stems-eight-leapxe-kit beside stems-eight); none
+    # said, the set and its key as before
+    eng = stem_engines.parse(engines, mode)
+    tail = stem_engines.suffix(eng)
     d = take_dir(name)
-    audio, did, key = d / "audio.wav", f"stems-{mode}", f"stems:{name}:{mode}"
+    audio, did, key = d / "audio.wav", f"stems-{mode}{tail}", f"stems:{name}:{mode}{tail}"
     # HERESY 1169 (Viktor 08.10.2026: «Апскейлер нужен в двух местах - перед разделением на стемы…»): stems from a file of
     # the tree (a debuzzed or an upscaled take) are a set of their own beside the take's, their source in the manifest;
     # the same file split again answers with the set it gave
@@ -1551,9 +1883,9 @@ def stems_async(name, mode, source=""):
                 made = json.load(open(man, encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            if made.get("source") == source:
+            if made.get("source") == source and (made.get("engines") or {}) == eng:   # HERESY 3085: split by the same engines
                 return made
-        did, key = f"stems-{mode}-" + time.strftime("%Y%m%d-%H%M%S"), f"stems:{name}:{mode}:{source}"
+        did, key = f"stems-{mode}{tail}-" + time.strftime("%Y%m%d-%H%M%S"), f"stems:{name}:{mode}{tail}:{source}"
     target = d / "derived" / did
     with jobs_lock:
         job = jobs.get(key)
@@ -1564,25 +1896,26 @@ def stems_async(name, mode, source=""):
             return dict(job, name=name)
         if (target / "manifest.json").is_file():
             return json.load(open(target / "manifest.json", encoding="utf-8"))
-        job = {"status": "queued", "started": time.time(), "kind": "stems", "mode": mode, "id": did}
+        job = {"status": "queued", "started": time.time(), "kind": "stems", "mode": mode, "id": did, "hw": hw if hw in ("cpu", "wait") else ""}
         jobs[key] = job
 
     def work():
         try:
-            need_stems(mode)                                # HERESY 2986: before its turn, in words
-            with turn(job):
-                job["status"] = "running"
-                gpu, free = card_or_processor(8000)    # BS-Roformer and htdemucs_ft; HERESY 2984: with no card here, the processor
-                job["gpu"] = gpu                       # HERESY 1157: said in the activity log and the bar's lamp
+            need_stems(mode, eng) if eng else need_stems(mode)   # HERESY 2986: before its turn, in words; 3085: the engines' too
+            # BS-Roformer and htdemucs_ft; HERESY 2984: with no card here, the processor; HERESY 3020: busy cards offer the processor or a wait
+            with card_turn(job, 8000, "stems", name, f"{ACT_SAY['stems']} · {name}", cpu=True, mode=mode) as gpu:
                 env = dict(os.environ, CUDA_VISIBLE_DEVICES="" if gpu is None else str(gpu), CUDA_DEVICE_ORDER="PCI_BUS_ID")
                 tmp = d / "derived" / (did + ".part")
                 shutil.rmtree(tmp, ignore_errors=True)
-                p = subprocess.run([str(LAB_PY), str(HERE / "stems_job.py"), str(audio), str(tmp), mode],
-                                   env=env, capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace")
+                cmd = [str(LAB_PY), str(HERE / "stems_job.py"), str(audio), str(tmp), mode] + ([stem_engines.word(eng)] if eng else [])
+                if gpu is None:
+                    env, cmd = behind_training(env, cmd)
+                p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=3600 * (12 if gpu is None else 1), encoding="utf-8", errors="replace")
                 if p.returncode != 0:
                     raise RuntimeError("stems failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                 r = json.loads(p.stdout.strip().splitlines()[-1])
             manifest = {"id": did, "kind": "stems", "parent": name, "mode": mode, "source": source or "the take", "models": r["models"],
+                        **({"engines": eng} if eng else {}),         # HERESY 3085
                         "files": [dict(s, path=f"derived/{did}/{s['file']}") for s in r["stems"]],
                         "took": r["took"], "gpu": "processor" if gpu is None else gpu, "created": time.strftime("%Y-%m-%d %H:%M")}
             json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
@@ -1591,7 +1924,7 @@ def stems_async(name, mode, source=""):
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
+            job.update(status="failed", error=str(e), **cards_busy.busy_of(e))   # HERESY 3020: the offer with it
     _spawn(work)                                        # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
@@ -2093,7 +2426,7 @@ def _export_stems(d):
     return None
 
 
-def midi_export_async(name, way="mix", size="", quant="off", again=False, title=""):
+def midi_export_async(name, way="mix", size="", quant="off", again=False, title="", hw=""):
     d = take_dir(name)
     if way not in ("mix", "stems"):
         raise ValueError("way is mix or stems")
@@ -2119,7 +2452,7 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
                 return dict(job, name=name)
         did = "midi-export-" + time.strftime("%Y%m%d-%H%M%S")
         job = {"status": "queued", "started": time.time(), "kind": "midi", "way": way, "size": size, "quantize": quant, "id": did,
-               "stage": "waits its turn", "progress": 0.0, "step": 0, "steps": 1}
+               "stage": "waits its turn", "progress": 0.0, "step": 0, "steps": 1, "hw": hw if hw in ("cpu", "wait") else ""}
         jobs[key] = job
 
     def follow(ask, share0, share1):
@@ -2127,14 +2460,24 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
         while True:
             if job.get("cancel"):
                 for k, v in list(jobs.items()):
-                    if k.startswith(f"midi:{name}:") and v.get("status") in ("queued", "running"):
-                        v["cancel"] = True             # muscriptor.run kills its program on it
+                    # muscriptor.run kills its program on it; HERESY 3020: the stems it waits for (a wait for a card) come off too
+                    if k.startswith((f"midi:{name}:", f"stems:{name}:")) and v.get("status") in ("queued", "running"):
+                        v["cancel"] = True
                 raise RuntimeError("stopped")
             r = ask()
             if r.get("status") == "failed":
+                if r.get("busy"):                      # HERESY 3020: the cards busy: the export ends with the stems' offer, the page asks
+                    job["busy"] = dict(r["busy"], kind="midiexport")
                 raise RuntimeError(r.get("error") or "the pass failed")
             if not r.get("status"):
+                if not r.get("files"):                 # HERESY 3019: an answer with no status and no files is no set, not a «done»
+                    raise RuntimeError("the pass answered with nothing: " + (str(r.get("error") or "") or "no files"))
+                job.pop("waiting", None)
                 return r
+            if r.get("waiting"):                       # HERESY 3020: the stems wait for a card: said in the export's stage
+                job["waiting"] = r["waiting"]
+            else:                                      # HERESY 3020 (the review): a card came, or this pass never waits: no longer said
+                job.pop("waiting", None)
             job["progress"] = round(share0 + (share1 - share0) * float(r.get("progress") or 0), 4)
             job["label"] = job.get("stage")                   # the strip says the stage (act_now)
             if r.get("notes"):
@@ -2163,7 +2506,7 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
                 stems = _export_stems(d)
                 if not stems:
                     job["stage"] = "the stems (a card)"
-                    s = follow(lambda: stems_async(name, "six"), 0.0, 0.15)
+                    s = follow(lambda: stems_async(name, "six", hw=job.get("hw") or ""), 0.0, 0.15)
                     stems = _export_stems(d) or {"id": s.get("id"), "files": [f for f in s.get("files") or [] if f.get("name") in orchestra.STEMS]}
                 files = [f for f in stems["files"] if f.get("name") in orchestra.STEMS]
                 job["steps"] = len(files)
@@ -2535,6 +2878,156 @@ def orchestra_async(name, source, mode="instead", shift="12", instrument="", siz
     return dict(job, name=name)
 
 
+def midi_lanes_async(name, filename, body):
+    """HERESY 3118 (a tester's question, 29.11.2026): a MIDI file of one's own as the take's lanes (midi_lanes.into_take) as a job; the same file
+    laid again on the same take answers with the branch it made."""
+    import hashlib
+    import midi_lanes
+    d = take_dir(name)
+    why = orchestra.renderers_missing(KIT)
+    if why:
+        raise FileNotFoundError(why)
+    parts = midi_lanes.parse(body)                       # refused aloud before a job is made
+    sha = hashlib.sha1(bytes(body)).hexdigest()
+    for man in sorted(d.glob("derived/midilanes-*/manifest.json"), reverse=True):
+        try:
+            if hashlib.sha1((man.parent / "song.mid").read_bytes()).hexdigest() == sha:
+                return json.load(open(man, encoding="utf-8"))
+        except OSError:
+            continue
+    if daw_project.of(d):                                # HERESY 3123: a project grows to hold the whole file (and its last notes' tail), never cut
+        import soundfile as sf
+        need = max(n[1] for p in parts for n in p["notes"]) + midi_lanes.TAIL
+        if need > sf.info(str(d / "audio.wav")).duration + 1e-3:
+            project_grow(name, need)
+    key = f"midilanes:{name}:{sha[:12]}"
+    with jobs_lock:
+        job = jobs.get(key)
+        if job and job["status"] in ("queued", "running"):
+            return dict(job, name=name)
+        if job and job["status"] == "failed":
+            jobs.pop(key)
+            return dict(job, name=name)
+        oid = "midilanes-" + time.strftime("%Y%m%d-%H%M%S")
+        job = {"status": "queued", "started": time.time(), "kind": "midilanes", "id": oid, "progress": 0.0}
+        jobs[key] = job
+
+    def work():
+        try:
+            midi_lanes.into_take(KIT, d, body, filename, job, oid)
+            with jobs_lock:
+                jobs.pop(key, None)
+        except Exception as e:
+            job.update(status="failed", error=str(e))
+    _spawn(work)
+    return dict(job, name=name)
+
+
+def project_grow(name, seconds):
+    """HERESY 3123: a DAW project grown to hold a file longer than it (daw_project.grow), only while nothing runs on it (a job's file of the old
+    length would land after it); the DAW's readings of its sets and their waves forgotten, so the next one sees the new length."""
+    if derived_busy(name):
+        raise ValueError("the project grows only while nothing runs on it: let its job end, then lay the file again")
+    r = daw_project.grow(take_dir(name), seconds)
+    for cache in (DAW_SEEN, DAW_PEAKS):
+        for k in [k for k in list(cache) if k[0] == name]:
+            cache.pop(k, None)
+    return r
+
+
+def daw_audio_lane(name, filename, body):
+    """HERESY 3123: a sound file of one's own as a lane of the take (daw_project.audio_lane); a project grows to hold it, any other take cuts it at
+    its end and says so."""
+    return daw_project.audio_lane(take_dir(name), filename, body, grow=lambda s: project_grow(name, s))
+
+
+def daw_sets(name):
+    """DAW Ф5 · 07: the take's sets of stems (derived/stems-*), the newest first."""
+    d = take_dir(name)
+    out = []
+    for mp in (d / "derived").glob("stems-*/manifest.json") if (d / "derived").is_dir() else []:
+        if mp.parent.name.endswith(".part"):
+            continue
+        try:
+            man = json.load(open(mp, encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if man.get("kind") == "stems":
+            out.append((str(man.get("created") or ""), mp.parent.relative_to(d).as_posix()))
+    return [rel for _c, rel in sorted(out, reverse=True)]
+
+
+def daw_lanes(name, rel=""):
+    """DAW Ф5 · 07: the lanes a stem may come back to: of the set asked, else of each of the take's sets, the newest first."""
+    rels = [rel] if rel else daw_sets(name)
+    return {"name": name, "sets": [dict(daw_return.lanes(info), label=info.get("rest_of") or "") for info in (daw_info(name, r)[1] for r in rels)]}
+
+
+def daw_next(scope=""):
+    """The release's safety (03.12.2026, 2.1.0 cut while the DAW's next features are made): what the DAW gained after 2.1.0 on the lab's side
+    (a stem back from another DAW, DAW Ф5 · 07) answers only with the page's switch Engine → Defaults → «DAW: next features» on: yue2.daw.next
+    "1" in the page's settings of that scope (settings.json for the API and a page without one), read here, never written. A file that does not
+    read, or a scope that is not one, is off."""
+    try:
+        return (settings_get(scope).get("keys") or {}).get("yue2.daw.next") == "1"
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False
+
+
+def daw_version(name, rel, lane, filename, body, origin="file", printed=None, from_export=False):
+    """DAW Ф5 · 07 (Viktor 28.11.2026: «полную плагиновую коннективити между Bitwig/REAPER DAW и нашим DAW»): a stem back from another DAW as a
+    version of a lane (daw_return.version); no set named, the newest set that has that lane."""
+    if not rel:
+        for r in daw_sets(name):
+            try:
+                daw_return.lane_of(daw_info(name, r)[1], lane)
+            except ValueError:
+                continue
+            rel = r
+            break
+        if not rel:
+            raise ValueError(f"no set of stems of this take has a lane «{lane}»")
+    d, info = daw_info(name, rel)
+    return daw_return.version(d, info, lane, filename, body, origin, printed, from_export)
+
+
+def project_file(project, take, realm="creator"):
+    """HERESY 3123: a take made from a project's mix filed where the project stands (its workspaces of the Musician's realm that take new takes);
+    [] when it stands in none, and the page files it into the workspace in hand. HERESY 3161: a take's mix as a take, where that take stands, in
+    its own realm."""
+    with collection.LOCK:
+        d = collection.load(config_dir())
+        homes = sorted(w for w, ns in d["workspaces"].items() if project in ns and collection.realm_ws(d, w) == realm
+                       and not collection.frozen_ws(d, w) and not collection.archived_ws(d, w))
+    out = []
+    for w in homes:
+        try:
+            collection.collection_post(config_dir(), OUTPUTS, {"op": "ws-add", "workspace": w, "names": [take]})
+            out.append(w)
+        except (OSError, ValueError) as e:
+            print(f"[lab] {take}: not filed into {w}: {e}", file=sys.stderr, flush=True)
+    return out
+
+
+def import_midi_take(filename, title, body, scope=""):
+    """HERESY 3118: a MIDI file alone as a take: its parts rendered and summed into the take's sound (import_track, so it is an import as any
+    other), the parts its set of stems (derived/stems-midi) and each part's MIDI set; the DAW opens on them."""
+    import io
+    import soundfile as sf
+    import midi_lanes
+    why = orchestra.renderers_missing(KIT)
+    if why:
+        raise FileNotFoundError(why)
+    lanes, mix, parts, lowered = midi_lanes.new_take_sound(KIT, body)
+    buf = io.BytesIO()
+    sf.write(buf, mix, 48000, format="WAV", subtype="FLOAT")
+    out = import_track(Path(filename).stem + ".wav", title or Path(filename).stem, buf.getvalue(), scope=scope)
+    man = midi_lanes.stems_of(take_dir(out["name"]), body, filename, lanes, parts, lowered)
+    out["midi"] = {"parts": [{"lane": p["lane"], "name": p["name"], "family": p["family"], "notes": len(p["notes"])} for p in parts],
+                   "set": "derived/" + man["id"], "lowered_db": lowered}
+    return out
+
+
 def midi_score_of(name, did):
     """HERESY 1835: a MIDI set's file as the Creator's score (midi_score.py: the key guessed from the notes, the voice for Vocal, an instrument's
     line for Ins, a chordal one left to the instruments)."""
@@ -2644,7 +3137,25 @@ def imported_shelf(scope=""):
     return f"{IMPORTED} · {scope}" if scope else IMPORTED
 
 
-def import_track(filename, title, body, parent="", what="", realm="", workspace="", scope=""):   # HERESY 1988: and what it is a version of, for the take's family tree
+def _import_no_train(original, body, found):
+    """HERESY 3216 (the coordinator, 03.12.2026: a Pianoteq render brought in by /import lost its never-for-training tag, so it could enter a
+    training set; Modartt's licence §1.2 f): (by, why) when the file brought in says never for training, else None. Its own comment tag first
+    (no_train.MARK, as the Studio writes it on a Pianoteq render: «ruach:no-train · Pianoteq (Modartt) · its licence…»), then a take card's no_train
+    in its WAV or FLAC (read for the mark alone; the card's import itself stays behind its switch, 3186)."""
+    tag = no_train._tag(original)
+    if no_train.MARK in tag:
+        parts = [x.strip() for x in tag.split(no_train.MARK, 1)[1].split(" · ") if x.strip()]
+        return (parts[0] if parts else "the imported file's own tag"), (" · ".join(parts[1:]) or "its comment tag says never for training")
+    c = found
+    if c is None:
+        text, _why = take_card.find(body)
+        c = take_card.accept(text)[0] if text is not None else None
+    if c and ((c.get("meta") or {}).get("no_train") or (c.get("recipe") or {}).get("no_train")):
+        return "another Studio's take card", f"its card from Ruach Studio {c.get('studio') or '?'} says never for training"
+    return None
+
+
+def import_track(filename, title, body, parent="", what="", realm="", workspace="", scope="", card=False):   # HERESY 1988: and what it is a version of, for the take's family tree
     # HERESY 2437 (Viktor 12.11.2026: «Эти пространства TTS ты по ошибке импортнул в мир Музыканта»): realm=reader for speech brought in (a TTS
     # file, a probe's take): its realm written on it when made (the root rule sees it as the Narrator's, as 2298 marked the first 117), and it lands
     # in the workspace named (made in the Narrator's realm when new), not in the Musician's 🚨 IMPORTED
@@ -2652,6 +3163,16 @@ def import_track(filename, title, body, parent="", what="", realm="", workspace=
         raise ValueError("realm is creator or reader")
     shelf = imported_shelf(scope)                      # HERESY 2661: the scope's own shelf, its name checked before anything is made
     head = upload_guard.inspect(body)                  # HERESY 2659: what it is by its bytes, refused aloud before a take's folder is made
+    found, card_why = None, ""
+    if card:                                           # HERESY 3186 (2.2.0, asked only with Engine → Defaults → «Take cards…» on): the card another Studio put in the file
+        text, card_why = take_card.find(body)
+        if text is not None:
+            found, card_why = take_card.accept(text)
+            card_why = "" if found else card_why       # a card there that could not be taken: a plain import, said
+        else:
+            card_why = ""                               # none there: the import as ever
+        if found and found["title"] and (not (title or "").strip() or name_rule.cleaned(title, 200) == name_rule.cleaned(Path(filename).stem, 200)):
+            title = name_rule.cleaned(found["title"], 200) or title   # the card's title over the file's name; a title typed stays
     # HERESY 2462: a title given keeps the names' rule (refused aloud, before anything is made); one taken from the file's name is the Studio's
     # naming, kept to the rule (a SUNO file «Где Ты?.mp3» is the take «Где Ты»); the workspace it lands in is checked before it is made, as api.py does (2284)
     title = name_rule.check(title, 200) if (title or "").strip() else name_rule.cleaned(Path(filename).stem, 200) or "import"
@@ -2673,8 +3194,10 @@ def import_track(filename, title, body, parent="", what="", realm="", workspace=
     except ValueError:
         shutil.rmtree(d, ignore_errors=True)
         raise
-    p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(original), "-ac", "2", "-ar", "48000",
-                        "-c:a", "pcm_s24le", str(d / "audio.wav")], capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
+    held = _import_no_train(original, body, found)     # HERESY 3216: never for training, said again in the take's audio, meta and request
+    p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(original), "-ac", "2", "-ar", "48000", "-c:a", "pcm_s24le"]
+                       + (["-metadata", "comment=" + no_train.comment(*held)] if held else []) + [str(d / "audio.wav")],
+                       capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
     if p.returncode != 0:
         shutil.rmtree(d, ignore_errors=True)
         raise ValueError("ffmpeg could not read it: " + (p.stderr.strip().splitlines() or ["?"])[-1])
@@ -2686,6 +3209,17 @@ def import_track(filename, title, body, parent="", what="", realm="", workspace=
                "model": "import"}, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
     req = {"title": title, "style": "imported: " + filename, "lyrics": "", "cot": "off",
            "imported": {"file": filename, "bytes": len(body), "at": time.strftime("%Y-%m-%d %H:%M")}}
+    if found is not None:                              # HERESY 3186: its recipe and how it came out, the import said with the card's Studio; its card whole beside
+        try:
+            rec, extra = take_card.made_here(found, title, filename, len(body), time.strftime("%Y-%m-%d %H:%M"))
+            m = json.load(open(d / "meta.json", encoding="utf-8"))
+            m.update(extra)
+            json.dump(m, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+            json.dump(found["card"], open(d / "card.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            req = rec
+        except (OSError, ValueError, TypeError, KeyError) as e:
+            card_why, found = f"its card could not be written: {type(e).__name__}: {e}", None
+            print(f"[lab] {name}: imported as a plain take, {card_why}", file=sys.stderr, flush=True)
     if parent and lineage.SAFE.match(parent) and (OUTPUTS / parent).is_dir():   # HERESY 1988: a version of a take here, said so in its family tree
         req["parent"] = parent
         try:                                             # HERESY 2298: a version of a take is of its realm, written on it when made
@@ -2700,8 +3234,20 @@ def import_track(filename, title, body, parent="", what="", realm="", workspace=
         m = json.load(open(d / "meta.json", encoding="utf-8"))
         m["realm"] = "reader"
         json.dump(m, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+    if held:                                             # HERESY 3216: the mark on the take as no_train.mark() puts it on every take made under such terms
+        m = json.load(open(d / "meta.json", encoding="utf-8"))
+        if not m.get("no_train"):
+            no_train.mark(m, *held)
+            json.dump(m, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+        req["no_train"] = True
     json.dump(req, open(d / "request.json", "w", encoding="utf-8"), ensure_ascii=False)
     out = {"name": name, "title": title, "seconds": round(secs, 2)}
+    if held:
+        out["no_train"] = True
+    if found is not None:                              # HERESY 3186: what the page says of it
+        out["card"] = {"studio": found["studio"], "take": found["take"], "masked": found["masked"], "ignored": len(found["ignored"])}
+    elif card_why:
+        out["card"] = {"error": card_why}
     land = str(workspace or "").strip()[:200] if realm == "reader" else ""
     try:                                                 # HERESY 1481: every import lands in 🚨 IMPORTED (2661: its scope's own); said only when it did
         collection.collection_post(config_dir(), OUTPUTS, {"op": "ws-add", "workspace": land or shelf, "names": [name],
@@ -2768,8 +3314,19 @@ def settings_put(body, scope=""):
         for k in removed:
             cur.pop(k, None)
         # HERESY 1261: the parts of the file the page does not own (places' "paths") stay through its saves and its Reset
-        out = {k: v for k, v in was.items() if k not in ("saved_at", "keys")}
-        out.update(saved_at=float(data.get("saved_at") or time.time()), keys=cur)
+        out = {k: v for k, v in was.items() if k not in ("saved_at", "keys", "removed_at")}
+        at = float(data.get("saved_at") or time.time())
+        # HERESY 3023 (the review of 3019–3022, 26.11.2026: the claude scope's draft taken out of the file came back, a probe page's storage still holding it and
+        # sending it as new): a key removed on purpose is remembered with when (removed_at, 90 days); a page that last wrote before that drops its
+        # own copy when it loads, and a key set again forgets its removal
+        gone = {} if data.get("reset") else {k: t for k, t in (was.get("removed_at") or {}).items() if isinstance(t, (int, float)) and time.time() - t < 90 * 86400}
+        for k in keys:
+            gone.pop(k, None)
+        for k in removed:
+            gone[k] = at
+        out.update(saved_at=at, keys=cur)
+        if gone:
+            out["removed_at"] = gone
         if p.is_file():
             shutil.copy2(p, str(p) + ".bak")               # one step back, if a write ever goes wrong
         tmp = Path(str(p) + ".part")
@@ -2779,6 +3336,17 @@ def settings_put(body, scope=""):
             os.fsync(f.fileno())   # HERESY 2083: written whole and on the disk before it takes the file's place
         os.replace(tmp, p)
     return {"ok": True, "path": str(p), "keys": len(cur)}
+
+
+def notices_deliver():
+    """HERESY 3140: the notice lab/default_model.py's switch left at the start (user/defaults.json) put into the Studio's own page settings once,
+    as the key yue2.defaultModelNotice («switched:<the old default or none>» or «offer:<the model kept>»), through settings_put (its lock, its backup) with
+    the file's saved_at kept: the page takes it as a key it lacks, shows its words, then sets it to «seen» or removes it, and it never comes back"""
+    try:
+        default_model.deliver(config_dir(), lambda k, v: settings_put(
+            json.dumps({"saved_at": settings_get("").get("saved_at") or 0, "keys": {k: v}}).encode("utf-8")))
+    except (OSError, ValueError) as e:              # said, never a silent gap; the page's settings are served all the same
+        print(f"[lab] the default model's notice was not put into the page's settings: {e}", flush=True)
 
 
 # HERESY 1032: the library of styles and profiles (presets.json beside settings.json)
@@ -2852,7 +3420,7 @@ def set_lyrics(name, text):
 HF_HOME = KIT / "hf_cache"                     # the model's weights live in the Kit too
 
 
-def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None):
+def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None, hw=""):
     if mode not in ("subtle", "normal", "high", "extreme"):
         raise ValueError("mode is subtle, normal, high or extreme")
     d = take_dir(name)
@@ -2861,23 +3429,23 @@ def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None):
         raise FileNotFoundError(f"{name} has no audio")
     did = f"upscale-{mode}-" + time.strftime("%Y%m%d-%H%M%S")
     key = f"upscale:{name}:{did}"
-    job = {"status": "queued", "started": time.time(), "kind": "upscale", "mode": mode, "id": did}
+    job = {"status": "queued", "started": time.time(), "kind": "upscale", "mode": mode, "id": did, "hw": hw if hw in ("cpu", "wait") else ""}
     with jobs_lock:
         jobs[key] = job
 
     def work():
         try:
-            with turn(job):
-                job["status"] = "running"
-                gpu, free = card_or_processor(11000)   # UniverSR on 20 s chunks peaks near 10 GB; HERESY 2984: with no card here, the processor
-                job["gpu"] = gpu
+            # UniverSR on 20 s chunks peaks near 10 GB; HERESY 2984: with no card here, the processor; HERESY 3020: busy cards offer the processor or a wait
+            with card_turn(job, 11000, "upscale", name, f"{ACT_SAY['upscale']} · {name}", cpu=True, mode=mode) as gpu:
                 tmp = d / "derived" / (did + ".part")
                 tmp.mkdir(parents=True, exist_ok=True)
                 env = dict(os.environ, CUDA_VISIBLE_DEVICES="" if gpu is None else str(gpu), CUDA_DEVICE_ORDER="PCI_BUS_ID", HF_HOME=str(HF_HOME))
                 seeds = ",".join(str(1000 + i) for i in range(max(1, min(int(variants), 4))))
-                p = subprocess.run([str(LAB_PY), str(HERE / "upscale_job.py"), str(audio), str(tmp), mode, seeds,
-                                    "keep" if keep else "all"] + ([str(float(ceiling))] if ceiling is not None else []),
-                                   env=env, capture_output=True, text=True, timeout=7200, encoding="utf-8", errors="replace")
+                cmd = [str(LAB_PY), str(HERE / "upscale_job.py"), str(audio), str(tmp), mode, seeds,
+                       "keep" if keep else "all"] + ([str(float(ceiling))] if ceiling is not None else [])
+                if gpu is None:
+                    env, cmd = behind_training(env, cmd)
+                p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=7200 * (12 if gpu is None else 1), encoding="utf-8", errors="replace")
                 if p.returncode != 0:
                     raise RuntimeError("upscale failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                 r = json.loads(p.stdout.strip().splitlines()[-1])
@@ -2891,7 +3459,7 @@ def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None):
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
+            job.update(status="failed", error=str(e), **cards_busy.busy_of(e))   # HERESY 3020: the offer with it
     _spawn(work)                                        # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
@@ -2954,7 +3522,7 @@ def land_mixed(name, did, source, manifest, takes_in):
     return take_dir(home)
 
 
-def plugin_async(name, pid, sid, source="", given=None, versions=None, history=None):
+def plugin_async(name, pid, sid, source="", given=None, versions=None, history=None, hw="", lane=None, insert=None):
     plugin, step = plugin_kit.find(plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)[0], pid, sid)
     who = str(given.get("_lamp_who") or "")[:40] if isinstance(given, dict) else ""   # HERESY 2301: a guest's run, as a proxy in front of the Studio names it
     params = plugin_kit.clean(step, given)
@@ -2965,6 +3533,15 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
     for fp in step["params"]:                          # HERESY 1557: a file field made a path now: a wrong one said before the queue
         if fp["type"] == "file" and not (fp.get("blank") and not params.get(fp["key"])):   # HERESY 1991: an empty one with a blank is the step's own choice
             files_in[fp["key"]] = file_param(name, params.get(fp["key"]), fp["label"])
+    one = None
+    if lane is not None:                               # HERESY 3122 (DAW Ф1 · 05): one lane of the set alone, the DAW's insert's link
+        ok = step.get("lane") is True or (isinstance(step.get("lane"), list) and lane.get("name") in step["lane"])
+        if step["input"] != "stems" or not ok:
+            raise ValueError(f"{step['label']} cannot work on the lane {lane.get('name')} alone")
+        lp = Path(str(lane.get("file") or "")).resolve()
+        if d.resolve() not in lp.parents or not lp.is_file():
+            raise ValueError("the lane's file is not a file of this take")
+        one = {"name": str(lane.get("name")), "title": str(lane.get("title") or lane.get("name")), "file": str(lp), "source": str(lane.get("source") or "")}
     if step["input"] == "stems":                     # HERESY 1464: a set of stems, its folder with its manifest
         sd = (d / source).resolve() if source else None
         man = sd / "manifest.json" if sd else None
@@ -2978,7 +3555,8 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
     did = f"plugin-{pid}-{sid}-" + time.strftime("%Y%m%d-%H%M%S")
     key = f"plugin:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "plugin", "id": did, "plugin": pid, "step": sid, "label": step["label"],
-           "rate": step.get("rate"), "builtin": plugin.get("builtin", False)}   # HERESY 1549: a step's own pace (seconds of work a second of audio), for its progress
+           "rate": step.get("rate"), "builtin": plugin.get("builtin", False),   # HERESY 1549: a step's own pace (seconds of work a second of audio), for its progress
+           "hw": "wait" if hw == "wait" else ""}       # HERESY 3020 (the review): a card step that waits for a card, as the user chose
     with jobs_lock:
         jobs[key] = job
 
@@ -2993,6 +3571,8 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
         if step["input"] == "stems" and versions:      # HERESY 1553: the set's stems as the chain left them, stem → file
             told["_versions"] = {k: str((d / v).resolve()) for k, v in versions.items() if (d / v).resolve().is_file() and d.resolve() in (d / v).resolve().parents}
             told["_history"] = {k: [str((d / v).resolve()) for v in vs if d.resolve() in (d / v).resolve().parents] for k, vs in (history or {}).items()}
+        if one:                                         # HERESY 3122
+            told["_lane"] = one
         json.dump(told, open(pfile, "w", encoding="utf-8"))
         p = subprocess.run(plugin_kit.command(plugin, step, audio, tmp, pfile, LAB_PY), cwd=plugin["folder"], env=env,
                            capture_output=True, text=True, timeout=4 * 3600, encoding="utf-8", errors="replace")
@@ -3005,11 +3585,22 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
     def work():
         try:
             if step["gpu"]:                              # HERESY 1465: as the lab's own GPU jobs, never on the Studio's card
-                with turn(job):
-                    job["status"] = "running"
-                    gpu, _free = free_gpu(step["need_mb"], why=step["label"])
-                    job["gpu"] = gpu
-                    tmp, r = run(dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu), CUDA_DEVICE_ORDER="PCI_BUS_ID"))
+                while True:
+                    if job["hw"] == "wait":                # HERESY 3020 (the review): in the queue until a card has room, its Stop the queue's
+                        wait_card(job, step["need_mb"], step["label"])
+                    with turn(job):
+                        job["status"] = "running"
+                        try:
+                            gpu, _free = free_gpu(step["need_mb"], why=step["label"])
+                        except cards_busy.CardsBusy as e:
+                            if job["hw"] == "wait":         # taken meanwhile: back to waiting
+                                job["status"] = "queued"
+                                continue
+                            raise e.offer("plugin", name)  # HERESY 3020 (the review): the holders and a wait offered
+                        job.pop("waiting", None)
+                        job["gpu"] = gpu
+                        tmp, r = run(dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu), CUDA_DEVICE_ORDER="PCI_BUS_ID"))
+                    break
             elif step.get("hardware"):                # HERESY 1572: gear outside the machine, in real time: not the CPU's turn
                 # HERESY 2301: the lamp for the whole step, one stream on the machine; who waits stands in its line and says its place
                 with lamp.turn(job, who=who, eta=lamp.seconds_of(audio, step.get("rate") or 1.0), label=step["label"],
@@ -3021,19 +3612,27 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
             for f in r["files"]:
                 if not (tmp / f["file"]).is_file():
                     raise RuntimeError(f"{f['file']} is not where {step['label']} said")
+            if insert:                                  # HERESY 3122: a link of an insert: its sound a version of the lane, never a lane of its own
+                if any(f.get("track") for f in r["files"]):
+                    raise RuntimeError(f"{step['label']} adds a lane of its own: it cannot be a link of an insert")
+                for f in r["files"]:
+                    if f.get("kind") not in ("text", "image", "midi"):
+                        f["source"] = str(insert.get("origin") or "")
             manifest = {"id": did, "kind": "plugin", "plugin": pid, "plugin_name": plugin["name"], "step": sid, "label": step["label"],
                         "builtin": plugin.get("builtin", False),   # HERESY 1553: the Studio's own step, its name translated
                         "parent": name, "source": source or "the take", "params": params, "measure": r["measure"],
                         "summary": r.get("summary", ""),   # HERESY 1484: the step's own line
                         "files": [dict(f, path=f"derived/{did}/{f['file']}") for f in r["files"]],
                         "took": r["took"], "created": time.strftime("%Y-%m-%d %H:%M")}
+            if insert:                                  # HERESY 3122: which insert, which link, what it was made from
+                manifest["insert"] = dict(insert)
             home = land_mixed(name, did, source, manifest, [str(params.get(k))[5:] for k in files_in if str(params.get(k) or "").startswith("take:")])
             json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
             tmp.rename(home / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
+            job.update(status="failed", error=str(e), **cards_busy.busy_of(e))   # HERESY 3020 (the review): the offer with it
     _spawn(work)                                        # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
@@ -3082,7 +3681,7 @@ def debuzz_async(name, source="", strength=0.8, period=1920, rate=48000):
 
 # HERESY 1547 (Viktor 17.10.2026: «Вот цифровой шлюз в паблик, и обогати его по максимуму»): the Digital Gateway, a branch
 # of the tree like Debuzz's; its settings checked before it is queued (a typo said at once, not after the wait)
-def gate_async(name, source="", params=None):
+def gate_async(name, source="", params=None, insert=None):
     import digital_gate
     p = digital_gate.settings(params or {})
     d = take_dir(name)
@@ -3122,6 +3721,9 @@ def gate_async(name, source="", params=None):
                         "files": [{"name": f"{rep['character']} {s['drive_db']:g} dB", "file": "gate.flac", "path": f"derived/{did}/gate.flac",
                                    "seconds": rep["seconds"]}],
                         "took": rep.get("took"), "created": time.strftime("%Y-%m-%d %H:%M")}
+            if insert:                                  # HERESY 3122: a link of an insert, its sound a version of the lane
+                manifest["files"][0]["source"] = str(insert.get("origin") or "")
+                manifest["insert"] = dict(insert)
             json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
             tmp.rename(d / "derived" / did)
             with jobs_lock:
@@ -3329,7 +3931,9 @@ def _wait(key, timeout=7200):
                 raise RuntimeError(why)
             return
         if j.get("status") == "failed":
-            raise RuntimeError(j.get("error") or "failed")
+            e = RuntimeError(j.get("error") or "failed")
+            e.busy = j.get("busy")                      # HERESY 3020 (the review): a card step's offer goes up to the chain
+            raise e
         if time.time() - t0 > timeout:
             raise RuntimeError("took longer than " + str(timeout // 60) + " minutes")
         time.sleep(2)
@@ -3340,7 +3944,9 @@ def _follow(r, key):
     if isinstance(r, dict) and r.get("status") in ("queued", "running"):
         _wait(key)
     elif isinstance(r, dict) and r.get("status") == "failed":
-        raise RuntimeError(r.get("error") or "failed")
+        e = RuntimeError(r.get("error") or "failed")
+        e.busy = r.get("busy")                          # HERESY 3020 (the review): a card step's offer goes up to the chain
+        raise e
 
 
 def _first_file(d, did, fmt=("wav", "flac")):
@@ -3352,10 +3958,73 @@ def _first_file(d, did, fmt=("wav", "flac")):
     return pick["path"]
 
 
-def chain_async(name, spec):
-    d = take_dir(name)
+def _link_fits(d, path, lane, what):
+    """HERESY 3122: a link's sound keeps the lane's length (within 0.05 s) and its rate, the versions' rule; one that changes either stops the insert."""
+    import soundfile as sf
+    fi = sf.info(str(d / path))
+    secs = fi.frames / fi.samplerate
+    if abs(secs - float(lane["seconds"])) >= 0.05 or fi.samplerate != int(lane["rate"]):
+        raise RuntimeError(f"{what} gave back {secs:.2f} s at {fi.samplerate} Hz, the lane is {float(lane['seconds']):.2f} s at {int(lane['rate'])} Hz: "
+                           "a step that changes the length or the rate cannot be a link of an insert")
+
+
+INSERT_KEY = "#insert"                                  # HERESY 3122: the DAW's insert, one render on a take at a time, beside its Refiner chain
+
+
+def daw_insert_async(name, data):
+    """HERESY 3122 (DAW Ф1 · 05, Viktor 28–29.11.2026: «самолично ты погонишь DAW ересь»): the Refiner's node chain as an insert on a lane. {set, lane,
+    version, links: [{plugin, sid, params, off} | {gate: true, params, off}], label, versions, hw}: the lane's version as the DAW plays it (a render
+    of this lane's chain made again from the version it was made from), each link that is not bypassed on it in turn, on the chain runner; the
+    last link's sound the lane's new version. Checked against the set before it is queued."""
+    rel, lane = str(data.get("set") or ""), str(data.get("lane") or "")
     with jobs_lock:
-        job = CHAINS.get(name)
+        busy = CHAINS.get(name + INSERT_KEY)
+    if busy and busy.get("status") == "running":       # one render a take: said, never the running one passed off as this one
+        raise ValueError(f"an insert renders on this take now (the lane {(busy.get('insert') or {}).get('lane') or '?'}): wait for it or stop it")
+    d, info = daw_info(name, rel)
+    st = next((s for s in info["strips"] if s["name"] == lane), None)
+    if not st:
+        raise ValueError(f"{lane or '?'} is not a lane of this set")
+    ver = str(data.get("version") or "") or st["path"]
+    v = next((x for x in st["versions"] if x["path"] == ver), None)
+    if not v:
+        raise ValueError(f"{ver} is not a version of {lane}")
+    src = (v.get("insert") or {}).get("from") or ver
+    if src != st["path"] and not (d / src).is_file():
+        raise ValueError("the version this chain was rendered from is not here any more: play another version and render again")
+    raw = data.get("links")
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("an insert's chain is a list of links")
+    on = [x for x in raw if isinstance(x, dict) and not x.get("off")]
+    if not on:
+        raise ValueError("every link is bypassed: nothing to render")
+    held = {k: str(p) for k, p in (data.get("versions") or {}).items() if isinstance(k, str)}
+    for s in info["strips"]:
+        if s["name"] in held and held[s["name"]] not in [x["path"] for x in s["versions"]]:
+            raise ValueError(f"{held[s['name']]} is not a version of {s['name']}")
+    pipe = [{"step": "lane", "set": info["set"], "lane": lane, "file": src, "origin": st["path"], "title": st.get("title") or lane,
+             "label": str(data.get("label") or ""), "versions": {k: p for k, p in held.items() if p.startswith("derived/")},
+             "seconds": info["seconds"], "rate": info["rate"]}]
+    for x in on:
+        pipe.append({"step": "gate", "params": dict(x.get("params") or {})} if x.get("gate") else
+                    {"step": "plugin", "plugin": str(x.get("plugin") or ""), "sid": str(x.get("sid") or ""), "params": dict(x.get("params") or {})})
+    hw = data.get("hw") if data.get("hw") in ("cpu", "wait") else ""
+    return chain_async(name, {"pipeline": pipe, "hw": hw}, key=name + INSERT_KEY)
+
+
+def daw_insert_state(name):
+    """HERESY 3122: the take's insert render as /chain says a chain: its steps, the one running, its final file, its mark."""
+    job = CHAINS.get(name + INSERT_KEY)
+    if not job:
+        return {"status": "none", "name": name}
+    return dict(job, name=name, now=time.time(), steps=[dict(s) for s in job.get("steps") or []])
+
+
+def chain_async(name, spec, key=None):
+    d = take_dir(name)
+    slot = key or name                                   # HERESY 3122: the DAW's insert runs beside the take's Refiner chain, under a key of its own
+    with jobs_lock:
+        job = CHAINS.get(slot)
         if job and job["status"] == "running":
             return dict(job, name=name)
         # HERESY 1169 (Viktor 08.10.2026: «перепроверить пайплайн и его логичность. Апскейлер нужен в двух местах - перед
@@ -3367,13 +4036,16 @@ def chain_async(name, spec):
         for st in steps:
             st["status"] = "waiting"
         job = {"status": "running", "started": time.time(), "kind": "chain", "steps": steps, "final": "", "until": spec.get("until") or ""}
-        CHAINS[name] = job
+        CHAINS[slot] = job
     access_log.trace(f"chain {name}: started, {len(steps)} steps ({' '.join(str(x.get('step') or '?') for x in steps)})")   # HERESY 2103
+
+    hw = spec.get("hw") if spec.get("hw") in ("cpu", "wait") else ""   # HERESY 3020 (the review): the card steps' choice when the cards were busy
 
     def work():
         src, stems, st = "", "", None
         versions, flow, history = {}, "file", {}         # HERESY 1553: a set's versions made on the way (and each stem's way); what the last step made
-        owner = _TL.owner = "chain:" + name              # HERESY 1962: what its steps start is its own
+        lane, cur, ins, links, at = None, "", None, 0, 0  # HERESY 3122: the DAW's insert: the lane, its version in hand, the insert's mark, its links
+        owner = _TL.owner = "chain:" + slot              # HERESY 1962: what its steps start is its own
         STOPS.discard(owner)
         secs = take_secs(name) or 0.0
         try:
@@ -3390,6 +4062,53 @@ def chain_async(name, spec):
                 _TL.step = st
                 job["current"] = st["step"]
                 k = st["step"]
+                if k == "lane":                         # HERESY 3122 (DAW Ф1 · 05): one lane of the set, its version in hand; every link works on it alone
+                    sm = d / st["set"] / "manifest.json"
+                    if not sm.is_file() or json.load(open(sm, encoding="utf-8")).get("kind") != "stems":
+                        raise RuntimeError(f"{st['set']} is not a set of stems of this take")
+                    fp = (d / st["file"]).resolve()
+                    if d.resolve() not in fp.parents or not fp.is_file():
+                        raise RuntimeError(f"{st['file']} is not a file of this take")
+                    import soundfile as sf
+                    fi = sf.info(str(fp))
+                    stems, cur, flow, versions = st["set"], st["file"], "lane", dict(st.get("versions") or {})
+                    lane = {"name": st["lane"], "title": st.get("title") or st["lane"], "source": st["origin"],
+                            "seconds": st.get("seconds") or fi.frames / fi.samplerate, "rate": st.get("rate") or fi.samplerate}
+                    links = len(steps) - 1
+                    ins = {"id": "ins-" + time.strftime("%Y%m%d-%H%M%S"), "label": st.get("label") or "", "lane": st["lane"], "from": cur, "origin": st["origin"],
+                           "of": links, "links": [x.get("label") or ("Digital Gateway" if x["step"] == "gate" else x["step"]) for x in steps[1:]]}
+                    job["insert"] = dict(ins)
+                    st.pop("started", None)             # no pace of its own: nothing runs
+                    st["file"] = cur
+                    st["status"] = "done"
+                    continue
+                if flow == "lane" and k in ("gate", "plugin"):   # HERESY 3122: a link on the lane's version in hand; what it gives, the next one's
+                    at += 1
+                    mark = dict(ins, link=at, final=at == links)
+                    if k == "gate":
+                        r = gate_async(name, cur, st.get("params") or {}, insert=mark)
+                        _follow(r, f"gate:{name}:{r['id']}")
+                        made = [f for f in json.load(open(d / "derived" / r["id"] / "manifest.json", encoding="utf-8")).get("files", [])]
+                        what = "the Digital Gateway"
+                    else:
+                        _p, sp = plugin_kit.find(plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)[0], st["plugin"], st["sid"])
+                        what = sp["label"]
+                        if sp["input"] == "stems":
+                            r = plugin_async(name, st["plugin"], st["sid"], stems, st.get("params") or {}, dict(versions), None, hw=hw,
+                                             lane=dict(lane, file=str((d / cur).resolve())), insert=mark)
+                        else:
+                            r = plugin_async(name, st["plugin"], st["sid"], cur, st.get("params") or {}, None, None, hw=hw, insert=mark)
+                        _follow(r, f"plugin:{name}:{r['id']}")
+                        made = json.load(open(d / "derived" / r["id"] / "manifest.json", encoding="utf-8")).get("files", [])
+                    made = [f for f in made if f.get("kind") not in ("text", "image", "midi")]
+                    if not made:
+                        raise RuntimeError(f"{what} made no sound: it cannot be a link of an insert")
+                    cur = made[0]["path"]
+                    _link_fits(d, cur, lane, what)
+                    job["final"] = cur
+                    st["file"] = cur
+                    st["status"] = "done"
+                    continue
                 if k == "gate":                         # HERESY 1553: the Digital Gateway on the file before
                     r = gate_async(name, src, st.get("params") or {})
                     _follow(r, f"gate:{name}:{r['id']}")
@@ -3419,7 +4138,7 @@ def chain_async(name, spec):
                         if not smf:
                             raise RuntimeError(f"the set has no stem {stem}: split it as a profile of this step asks")
                         on = versions.get(stem) or f"{stems}/{smf[0]['file']}"
-                    r = plugin_async(name, st["plugin"], st["sid"], on, st.get("params") or {}, dict(versions), history)
+                    r = plugin_async(name, st["plugin"], st["sid"], on, st.get("params") or {}, dict(versions), history, hw=hw)   # HERESY 3020
                     _follow(r, f"plugin:{name}:{r['id']}")
                     man = json.load(open(d / "derived" / r["id"] / "manifest.json", encoding="utf-8"))
                     made = [f for f in man.get("files", []) if f.get("kind") not in ("text", "image")]
@@ -3450,7 +4169,7 @@ def chain_async(name, spec):
                     if st.get("end"):                   # the remaster's true-peak ceiling holds after the new top
                         rm = next(x for x in steps if x["step"] == "remaster")["settings"]
                         ceiling = float(rm.get("tp", -1)) if rm.get("loudnorm", True) else None
-                    r = upscale_async(name, st["mode"], src, 1, True, ceiling)
+                    r = upscale_async(name, st["mode"], src, 1, True, ceiling, hw=hw)   # HERESY 3020 (the review): the same choice
                     _follow(r, f"upscale:{name}:{r['id']}")
                     src = _first_file(d, r["id"])
                     if st.get("end"):
@@ -3463,8 +4182,8 @@ def chain_async(name, spec):
                     st["file"] = stems
                     versions, flow, history = {}, "stems", {}
                 elif k == "stems":                      # from the file before, the take when nothing came before
-                    r = stems_async(name, st["mode"], src)
-                    _follow(r, f"stems:{name}:{st['mode']}" + (f":{src}" if src else ""))
+                    r = stems_async(name, st["mode"], src, hw=hw, engines=st.get("engines") or "")   # HERESY 3020 (the review); 3085: its engines
+                    _follow(r, f"stems:{name}:{st['mode']}" + stem_engines.suffix(stem_engines.parse(st.get("engines") or "", st["mode"])) + (f":{src}" if src else ""))
                     stems = "derived/" + r["id"]
                     st["file"] = stems
                     versions, flow, history = {}, "stems", {}
@@ -3502,6 +4221,8 @@ def chain_async(name, spec):
                 if st is not None:
                     st.update(status="failed", error=str(e))
                 job.update(status="failed", error=f"{st['step'] if st else 'chain'}: {e}", ended=time.time())
+                if getattr(e, "busy", None):            # HERESY 3020 (the review): a card step refused: its offer, for the page's dialog
+                    job["busy"] = e.busy
         finally:
             STOPS.discard(owner)
             with OWN_LOCK:
@@ -3517,6 +4238,11 @@ def chain_async(name, spec):
 BATCH = {"status": "none"}
 BATCH_LOCK = threading.Lock()
 MAX_BATCH = 500
+# HERESY 3074 (the Refiner's batch did not pass the card choice to its ways as a single way does since 3020's review, and a way refused by busy cards
+# ended failed with no offer, the next takes failing the same way one after another): the batch's hw (cpu, wait) goes to every way; a way refused
+# carries its offer (the item's busy, as a single way's), and the batch stops there, the refused take and those after it kept in "left" with the
+# offer in the batch's own busy, for the page to ask once; POST /chain/batch/again {hw} runs what is left, the same way, with the choice.
+BATCH_ONE = {"spec": None}                              # the way of the last batch, as sent (its takes and its card choice apart)
 
 
 def batch_async(spec):
@@ -3526,7 +4252,8 @@ def batch_async(spec):
     for n in names:
         if not take_dir(n).is_dir():
             raise ValueError(f"{n} is not a take here")
-    one = {k: v for k, v in spec.items() if k not in ("names", "name")}
+    hw = spec.get("hw") if spec.get("hw") in ("cpu", "wait") else ""   # HERESY 3074: the card choice, for every way of the batch
+    one = {k: v for k, v in spec.items() if k not in ("names", "name", "hw")}
     if one.get("pipeline"):                             # the chain checked once, before the first take
         chain_plan.pipeline(one, plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)[0])
     else:
@@ -3536,28 +4263,54 @@ def batch_async(spec):
             return dict(BATCH)
         BATCH.clear()
         BATCH.update(kind="batch", id="batch-" + time.strftime("%Y%m%d-%H%M%S"), status="running", started=time.time(), stop=False,
-                     profile=str(spec.get("profile") or ""), items=[{"name": n, "status": "waiting"} for n in names])
+                     profile=str(spec.get("profile") or ""), hw=hw, items=[{"name": n, "status": "waiting"} for n in names])
+        BATCH_ONE["spec"] = one
 
     def work():
+        held = None                                     # HERESY 3074: the way refused by busy cards: the batch stops there
         for it in BATCH["items"]:
-            if BATCH.get("stop"):
+            if BATCH.get("stop") or held:
                 it["status"] = "skipped"
+                if held:
+                    it["why"] = "cards"
                 continue
             it.update(status="running", started=time.time())
             try:
-                chain_async(it["name"], dict(one, name=it["name"]))
+                chain_async(it["name"], dict(one, name=it["name"], hw=hw))
                 while True:
                     j = CHAINS.get(it["name"]) or {}
                     if j.get("status") in ("done", "failed", "stopped"):   # HERESY 1962: stopped by hand too
                         break
-                    time.sleep(2)
+                    time.sleep(BATCH_LOOK_S)
                 it.update(status=j["status"], final=j.get("final", ""), error=j.get("error", ""))
+                if j.get("status") == "failed" and j.get("busy"):   # HERESY 3074: its offer, as a single way's; the batch asks once
+                    it["busy"] = held = j["busy"]
             except Exception as e:                      # said on its take; the rest go on
                 it.update(status="failed", error=str(e))
             it["ended"] = time.time()
-        BATCH.update(status="stopped" if BATCH.get("stop") else "done", ended=time.time())
+        if held:
+            BATCH.update(busy=held, left=[x["name"] for x in BATCH["items"] if x.get("busy") or x.get("why") == "cards"])
+        BATCH.update(status="stopped" if BATCH.get("stop") or held else "done", ended=time.time())
     _spawn(work)                                        # HERESY 1962: owned as its starter
     return dict(BATCH)
+
+
+BATCH_LOOK_S = 2                                        # how often the batch looks at its way in hand
+
+
+def batch_again(spec):
+    """HERESY 3074: POST /chain/batch/again {hw}: the takes the last batch left when the cards were busy (the refused one first), the same way as sent,
+    with the card choice the page asked (cpu or wait): a batch of its own. Refused when none is left or a batch runs."""
+    hw = spec.get("hw")
+    if hw not in ("cpu", "wait"):
+        raise ValueError("hw: cpu or wait")
+    with BATCH_LOCK:
+        if BATCH.get("status") == "running":
+            raise ValueError("a batch runs now")
+        left, one = list(BATCH.get("left") or []), BATCH_ONE["spec"]
+    if not left or one is None:
+        raise ValueError("no batch waits for an answer about the cards")
+    return batch_async(dict(one, names=left, hw=hw))
 
 
 # HERESY 1120: artwork for a take (art_job.py, Viktor 02.10.2026: «просто иконка в плеере, в карточке и в mp3»): a
@@ -3923,7 +4676,8 @@ def api_ctx():
     return {"collection": collection, "outputs": OUTPUTS, "config_dir": config_dir, "gpu_guard": gpu_guard,
             "rpp": rpp, "kit": KIT, "cache": CACHE, "art": {"info": art_info, "draw": art_async},
             "refine": {"stems": stems_async, "debuzz": debuzz_async, "remaster": remaster_async, "upscale": upscale_async,
-                       "gloss": gloss_async, "derived": derived_list}}
+                       "gloss": gloss_async, "derived": derived_list},
+            "daw_return": {"lanes": daw_lanes, "version": daw_version, "on": daw_next, "off": daw_return.OFF}}   # DAW Ф5 · 07, dark unless its switch is on
 
 
 # HERESY 1157 (Viktor 03.10.2026: «SDXL рисовалка не идёт в системный лог. Перепроверь логирование всех GPU активностей»;
@@ -4203,6 +4957,8 @@ def act_now():
                 since = v.get("since") or v.get("started")
                 r = {"key": k, "what": ACT_SAY.get(kind, kind), "name": take, "status": v.get("status"), "gpu": v.get("gpu"),
                      "since": v.get("started"), "kind": kind, "label": v.get("label")}
+                if v.get("status") == "queued" and v.get("busy") and v.get("hw") != "wait":
+                    r["busy"] = v["busy"]                     # HERESY 3020 (the review): it waits for a card the user did not choose to wait for: the page asks once
                 if v.get("status") == "running" and since:
                     r["elapsed"] = round(now - since, 1)
                     ex = act_expect(kind, take, v)
@@ -4237,6 +4993,33 @@ def act_now():
 def act_watch():
     """Every second: what started, ended or failed since, said once."""
     while True:
+        act_look()
+        time.sleep(1)
+
+
+def venv_look():
+    """HERESY 3021: at the lab's start, every environment of the Studio it runs jobs in (.venv, under a unit no start.sh ran; .venv-art, the
+    Artist's and the Videographer's; .venv-read, the Narrator's), against its lock (lab/venv_check.py): silent when all is in place; a pin put back
+    or an install that failed said in the log and the activity, one line each. Nothing waits for it."""
+    try:
+        import venv_check
+        roots = venv_check.roots_of(KIT)               # HERESY 3021 (the review): what each is made from, and so what is looked at
+
+        def ahead(s):                                   # HERESY 3179: an install or a wait said before it starts, not only once it is over
+            print("[lab] venv check · " + s, file=sys.stderr, flush=True)
+            act_say("venv check · " + s)
+        for env, pins in venv_check.locks(KIT).items():
+            r = venv_check.check(env, pins, KIT, roots=roots.get(env), say=ahead)
+            if r["said"]:
+                print("[lab] venv check · " + r["said"], file=sys.stderr, flush=True)
+                act_say("venv check · " + r["said"])
+    except Exception as e:  # noqa: BLE001 - the lab runs all the same; the log says what stopped the look
+        print(f"[lab] venv check: {e}", file=sys.stderr, flush=True)
+
+
+def act_look():
+    """One look of act_watch (the checks call it themselves)."""
+    if True:
         try:
             now = {r["key"]: r for r in act_now()}
             seen = ACT["seen"]
@@ -4247,7 +5030,8 @@ def act_watch():
                     act_say(f"{r['what']} · {r['name']} · started" + (f" on {proc_name(r['gpu'])}" if r.get("gpu") not in (None, "cpu") else " on the CPU" if r.get("gpu") == "cpu" else ""))
                     seen[k] = r
                 elif old is None and r["status"] == "queued":
-                    act_say(f"{r['what']} · {r['name']} · waits for a card")
+                    # HERESY 3019 (the review): MuScriptor runs on the processor alone (its own lock): it waits its turn, never a card
+                    act_say(f"{r['what']} · {r['name']} · " + ("waits its turn" if r.get("kind") in NO_CARD_KINDS else "waits for a card"))
                     seen[k] = r
                 if k.startswith("train:") and r["status"] == "running" and r.get("steps"):
                     # HERESY 1806 (Viktor 28.10.2026: «ВО вкладке Тренера ничего нет, тогда как в других есть инфа»): its way, not its start and end
@@ -4264,23 +5048,58 @@ def act_watch():
                 if k not in now:
                     kind, _, name = k.partition(":")
                     with jobs_lock:
-                        failed = jobs.get(k, {}).get("status") == "failed"
+                        status = jobs.get(k, {}).get("status")
                         err = jobs.get(k, {}).get("error", "")
+                    if status not in ("failed", "cancelled"):
+                        # HERESY 3019 (26.11.2026: a MIDI export by stems refused by busy cards was said «done» twice, and its take filed into
+                        # «Refined»): the job's poller had popped the failed job in the second before this look; the table remembers it (2019)
+                        ended = jobs.ended_since(k, seen[k].get("since") or 0)
+                        if ended:
+                            status, err = ended
+                    failed = status == "failed"
                     if failed and err == OFF_QUEUE:              # HERESY 1165: said when it was taken off
                         pass
                     elif failed:
                         act_say(f"{seen[k]['what']} · {seen[k]['name']} · FAILED: {err}")
+                        ACT.setdefault("failed_said", {})[(k, seen[k].get("since"))] = time.time()   # HERESY 3019: said once
+                    elif status == "cancelled":                  # HERESY 3019: stopped by hand, not done
+                        act_say(f"{seen[k]['what']} · {seen[k]['name']} · stopped")
+                        ACT.setdefault("failed_said", {})[(k, seen[k].get("since"))] = time.time()   # said once
                     elif kind == "train":
                         run = training.RUNS.get(name, {})
                         act_say(f"{seen[k]['what']} · {name} · {run.get('status', 'ended')} at step {run.get('step')}/{run.get('steps')}")
-                    elif kind != "art":                        # the artwork says its own end, with what the critic saw
+                    elif kind not in ("art", "video"):         # the artwork says its own end, with what the critic saw; HERESY 3020: the Videographer's wait its start
                         act_say(f"{seen[k]['what']} · {seen[k]['name']} · done")
                         if kind in ("stems", "remaster", "upscale", "debuzz", "gate"):   # 1547
                             refined_section(seen[k]["name"])
                     del seen[k]
+            _act_refused(seen)
         except Exception as e:                                 # the watch must not die of one odd record
             print(f"[lab] activity watch: {e}", file=sys.stderr, flush=True)
-        time.sleep(1)
+
+
+NO_CARD_KINDS = ("midi", "midiexport")   # HERESY 3019 (the review): queued, they wait their turn (MuScriptor's lock), not a card
+
+
+def _act_refused(seen):
+    """HERESY 3019 (the review, 26.11.2026: a refusal in a job's first second, the export with its beats already known, the Refiner's stems, the upscale,
+    left no line at all: the look says the end only of a job it saw running for more than 3 s or saw queued): every failed job no look has seen, in
+    the table still or popped since the last look, said FAILED once with its words, and one stopped by hand said «stopped» (a job taken off the queue
+    was said when it was)."""
+    said = ACT.setdefault("failed_said", {})
+    t0, now = ACT.get("looked", 0.0), time.time()
+    with jobs_lock:
+        fresh = [(k, v.get("status"), str(v.get("error") or ""), v.get("started")) for k, v in jobs.items() if v.get("status") in ("failed", "cancelled")]
+    fresh += jobs.ended_after(t0 - 1)                    # popped since the last look: failed, or stopped by hand
+    ACT["looked"] = now
+    for k, status, err, started in fresh:
+        if k in seen or (k, started) in said or err == OFF_QUEUE:
+            continue
+        said[(k, started)] = now
+        kind, _, name = k.partition(":")
+        act_say(f"{ACT_SAY.get(kind, kind)} · {name.split(':')[0] or kind} · " + (f"FAILED: {err}" if status == "failed" else "stopped"))
+    for m in [m for m, t in said.items() if now - t > jobtable.KEEP]:
+        del said[m]
 
 
 # HERESY 1161 (Viktor: «Туда же можно автоматом создавать подразделы при факте работы с рефайнером»): a take the Refiner
@@ -4473,7 +5292,7 @@ def regen(names, same_seeds=False):
             meta = json.load(open(d / "meta.json", encoding="utf-8"))
         except (OSError, ValueError):
             meta = {}
-        for k in ("semantic_tokens", "semantic_keep", "parent") + (() if same_seeds else ("lm_seed", "seed")):
+        for k in ("semantic_tokens", "semantic_keep", "parent") + (() if same_seeds else ("lm_seed", "seed", "abc_seed")):   # HERESY 3169: the score's too
             req.pop(k, None)
         if not same_seeds:
             # HERESY 2137 (the audit of 06.11.2026): new seeds drawn here, as the page draws them (HERESY 1877: 1000…999 999 999, a seed one can type
@@ -4516,14 +5335,21 @@ section.setup(kit=KIT, outputs=OUTPUTS, engine=api._engine, say=act_say, config_
               trash=lambda names: collection.trash_move(KIT, OUTPUTS, names, config_dir()),
               # HERESY 2811: the Section editor's chain: the writer off the Arc before each step (2463), the cpu lock and 1714's arrange for
               # Repeat and Remove, its ledgers in cache/section-chain/
-              yield_arc=writer_llm.yield_arc, cpu=cpu, take_dir=take_dir, takeedit=takeedit, cache=CACHE)
+              yield_arc=arc_yield, cpu=cpu, take_dir=take_dir, takeedit=takeedit, cache=CACHE)   # HERESY 3073 (the review): the Narrator's reading too
+# HERESY 3171 (DAW Ф2·02): the DAW's re-sing sings through the Section editor's chain, splits by stems_async, its branches go to the take's trash
+daw_resing.setup(outputs=OUTPUTS, section=section, stems=stems_async, say=act_say, cache=CACHE,
+                 trash=lambda names: collection.trash_move(KIT, OUTPUTS, names, config_dir()),
+                 derived_delete=lambda d, bid: derived_trash.delete(d, bid),
+                 frozen=lambda: collection.frozen_takes(collection.load(config_dir())))
 
 # HERESY 2241: the Reader's runs reach the lab's queue, cards, activity and takes through these (nothing when lab/reader.py is not here)
 if reader:
     reader.setup(kit=KIT, jobs=jobs, lock=jobs_lock, wait_card=wait_card, turn=turn, free_gpu=free_gpu, say=act_say, outputs=OUTPUTS,
                  config_dir=config_dir, collection=collection, slug=slug, gpus_state=gpus_state, studio_now=gpu_roles.studio_now,
                  engine_url=ENGINE_URL, unload_engine=engine_unload_for_arc, cancelled=Cancelled,
-                 whisper_turn=whisper_turn, whisper_env=whisper_env, whisper_py=WHISPER_PY, whisper_dir=WHISPER_DIR)   # HERESY 2269: its transcriptions
+                 whisper_turn=whisper_turn, whisper_env=whisper_env, whisper_py=WHISPER_PY, whisper_dir=WHISPER_DIR,   # HERESY 2269: its transcriptions
+                 # HERESY 3073 (the review): the Intel card through the Arc's one door, the writer off it first, the watchdog's flag looked at
+                 arc_lock=writer_llm.ARC_LOCK, yield_writer=writer_llm.yield_arc, arc_resetting=lambda: writer_llm._flag_fresh(KIT))
 
 
 def turn_holder():
@@ -4538,6 +5364,8 @@ def turn_holder():
     return None
 
 
+cards_busy.setup(kit=KIT, outputs=OUTPUTS, jobs=jobs, lock=jobs_lock, act_names=ACT_SAY, take_secs=take_secs, expect=act_expect, training=training,
+                 training_now=training_now)   # HERESY 3020
 waitguard.setup(kit=KIT, jobs=jobs, lock=jobs_lock, act_now=act_now, turn_holder=turn_holder, studio_now=gpu_roles.studio_now, reader=reader,
                 free_gpu=free_gpu, job_roles=lambda: gpu_roles.load(KIT, training.gpus()).get("jobs") or [])
 
@@ -4554,6 +5382,7 @@ def lab_busy():
 # HERESY 1261: where the user's work lives; its record beside the page's keys in user/settings.json, under the same lock
 places.setup(KIT, busy=lab_busy, settings_lock=SETTINGS_LOCK, settings_file=config_dir() / "settings.json",
              studio_port=os.environ.get("YUE2CPP_PORT", "7777"), say=lambda s: print(s, file=sys.stderr, flush=True))
+storage.setup(KIT, config_dir(), places=places, say=lambda s: print(s, file=sys.stderr, flush=True))   # HERESY 3166 · 3167
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -4563,13 +5392,28 @@ class Handler(BaseHTTPRequestHandler):
         super().setup()
         self.wfile = access_log.Counted(self.wfile)
 
+    # HERESY 3183 (the 2.1.0 Windows soak, round 1: an asker leaving a slow GET, /pianoteq/catalog and /collection/diamonds, wrote two
+    # ConnectionAbortedError [WinError 10053] tracebacks into lab.log): an asker gone while its answer is written (any system's broken pipe, reset or
+    # abort, kept by access_log.Counted) is said on the request's own access line, never as a traceback, and nothing more is written to it (the 500
+    # that would follow); gone before its request came (a kept-alive connection reset), nothing at all. Any other error goes on as before.
     def handle_one_request(self):
         self._came, self._code, self.wfile.n, self._nosniff = time.time(), None, 0, False
+        self.wfile.gone, self.raw_requestline, left = None, None, None
         try:
             return super().handle_one_request()
+        except ConnectionError as e:
+            if self.wfile.gone is None and self.raw_requestline is not None:
+                raise
+            left, self.close_connection = e, True
         finally:
-            if self._code is not None:
-                sys.stderr.write(access_log.line(self, self._came, time.time()) + "\n")
+            left = left or self.wfile.gone
+            if self._code is not None or (left is not None and self.raw_requestline):
+                sys.stderr.write(access_log.line(self, self._came, time.time()) + (access_log.left(left) if left is not None else "") + "\n")
+
+    def send_response(self, code, message=None):
+        if getattr(self.wfile, "gone", None) is not None:   # HERESY 3183: the asker left: no second answer, its code on the line the first one's
+            raise self.wfile.gone
+        return super().send_response(code, message)
 
     # HERESY 2176 (H04: nosniff was said by the relayed answers alone): every answer of the lab says it, a JSON, a file, a 304 or an error alike, so a
     # browser never runs as a script or a page what the lab sent as something else; an answer that says it itself is not told twice
@@ -4667,6 +5511,35 @@ class Handler(BaseHTTPRequestHandler):
         except OSError as e:                             # the engine did not answer
             code, out = 502, {"error": f"the engine did not answer: {winx.said(e)}"}   # HERESY 2934
         return self.send(code, out)
+
+    # DAW Ф5 · 07 (the skeptic, 02.12.2026): a stem sent to /api/v1/takes/NAME/version (up to 1 GB) is kept in memory only for a caller the API lets
+    # in and only two at a time (STEM_SLOTS); anyone else's body is read through in pieces and dropped, never held, and answered in words
+    def api_stem(self, url, q, size):
+        def drop():
+            left = size
+            while 0 < left <= 1024 ** 3:
+                got = self.rfile.read(min(left, 1 << 20))
+                if not got:
+                    break
+                left -= len(got)
+            if size > 1024 ** 3:
+                self.close_connection = True
+        if not api._authorized(self.headers):
+            drop()
+            return self.send(401, {"error": "a token is asked of callers not on this machine: Authorization: Bearer …"})
+        if not daw_next():                               # 2.1.0's safety: off, as in 2.1.0, no stem comes back, and its body is never held
+            drop()
+            return self.send(403, {"error": daw_return.OFF})
+        if not (0 < size <= 1024 ** 3):
+            drop()
+            return self.send(400, {"error": "send the stem as the body, up to 1 GB"})
+        if not STEM_SLOTS.acquire(blocking=False):
+            drop()
+            return self.send(503, {"error": "two stems are coming back to the Studio already: send this one again when they are in"})
+        try:
+            return self.api("POST", url, q, self.rfile.read(size))
+        finally:
+            STEM_SLOTS.release()
 
     # HERESY 2011 (the audit of 02.11.2026, S1): the lab answered every origin (Access-Control-Allow-Origin: *, taken out) and a page of any site
     # could post to it; a request lab/origin_gate.py refuses gets a 403 before anything is read
@@ -4799,6 +5672,10 @@ class Handler(BaseHTTPRequestHandler):
                 out = gpu_live.live(float(q.get("since") or 0))
                 out["roles"] = live_roles()
                 return self.send(200, out)
+            if url.path == "/storage":                      # HERESY 3167: the folder's tree as last measured; a measure started when it is old
+                return self.send(200, storage.scan() if q.get("scan") == "1" else storage.tree())   # ?scan=1: a measure now (none while one runs or within a minute)
+            if url.path == "/storage/watch":                # HERESY 3166: the outputs' size, the trash's, their disk, the biggest workspaces
+                return self.send(200, storage.watch())
             if url.path == "/places":                       # HERESY 1261: where the user's work lives, and a move under way
                 return self.send(200, places.listing(q.get("refresh") == "1"))
             if url.path == "/places/plan":
@@ -4844,6 +5721,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(*llm_hosts.models(config_dir(), q.get("scope", "")))
             if url.path == "/weights":                      # HERESY 1289: what the install brings, and a run under way
                 return self.send(200, weights.listing(KIT))
+            if url.path == "/weights/sums":                 # HERESY 3096: names and sizes now, every sum read so far; no file opened
+                return self.send(200, weights_sums.report(KIT, config_dir()))
             if url.path == "/lora/profile":                 # HERESY 1447: LoRA alchemy: each adapter by layer, the pairs, the budgets
                 return self.send(200, lora_alchemy.report((q.get("ids") or "").split(",")))
             if url.path == "/lora/bases":                   # HERESY 1960: each adapter's base against the engine's model, for the Creator's flags
@@ -4861,6 +5740,8 @@ class Handler(BaseHTTPRequestHandler):
                     active["weights"] = "running"
                 for x in section.live():                    # HERESY 1790: a section, a line or a window sung anew (its own thread) too
                     active["section " + x["id"]] = x["status"]
+                for x in daw_resing.live():                 # HERESY 3171: a stretch sung anew from the DAW, between its chains too
+                    active["resing " + x["id"]] = x["status"]
                 for mod, what in ((diamond, "diamond"), (stereo_guard, "stereo")):   # HERESY 1790: and a 💎 fetch (2093: the ready sets gone); 2340: a guard measuring
                     for k, v in list(mod.JOBS.items()):
                         if isinstance(v, dict) and v.get("status") in ("queued", "running"):
@@ -4893,6 +5774,10 @@ class Handler(BaseHTTPRequestHandler):
                 d = take_dir(q.get("name", ""))
                 f = d / "score-from-sound.abc"
                 if not f.is_file():
+                    # HERESY 3213 (the 2.1.0 Windows soak, round 7): the page asks with cached=1 when it opens a take, and none is no error there: 204
+                    # (no red line in the browser's console); without it, 404 as before
+                    if q.get("cached") == "1":
+                        return self.not_yet("no score from the sound yet")
                     return self.send(404, {"error": "no score from the sound yet"})
                 meta = {}
                 try:
@@ -5000,8 +5885,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(500 if r.get("status") == "failed" else 202 if r.get("status") else 200, r)
             if url.path == "/backing/finish":                # HERESY 2677: how far the voice over a backing is, or the take it made
                 return self.send(200, backing_finish_of(q.get("name", ""), q.get("job", ""), q.get("take", "")))
+            if url.path == "/stems/engines":                # HERESY 3085: the stemmer's engines and which are here, for its node
+                return self.send(200, {"engines": {k: list(v) for k, v in stem_engines.ENGINES.items()}, "modes": {k: list(v) for k, v in stem_engines.MODES.items()},
+                                       "here": stem_engines.here(STEMS_SPLIT), "kit": list(stem_engines.KIT_PIECES)})
             if url.path == "/stems":
-                r = stems_async(q.get("name", ""), q.get("mode", "four"), q.get("source", ""))
+                r = stems_async(q.get("name", ""), q.get("mode", "four"), q.get("source", ""), q.get("hw", ""), q.get("engines", ""))   # HERESY 3020: hw; 3085: engines
                 return self.send(500 if r.get("status") == "failed" else 202 if r.get("status") else 200, r)
             if url.path == "/tail":                         # HERESY 1836: the tail guard
                 try:
@@ -5013,7 +5901,7 @@ class Handler(BaseHTTPRequestHandler):
                     if url.path == "/midi/export/plan":
                         return self.send(200, midi_export_plan(q.get("name", "")))
                     r = midi_export_async(q.get("name", ""), q.get("way", "mix"), q.get("size", ""), q.get("quantize", "off"), q.get("again") == "1",
-                                          q.get("title", ""))
+                                          q.get("title", ""), q.get("hw", ""))   # HERESY 3020: hw
                     return self.send(500 if r.get("status") == "failed" else 202 if r.get("status") else 200, r)
                 except (ValueError, FileNotFoundError) as e:
                     return self.send(400, {"error": str(e)})
@@ -5077,7 +5965,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(500 if r.get("status") == "failed" else 202 if r.get("status") else 200, r)
             if url.path == "/upscale":
                 return self.send(202, upscale_async(q.get("name", ""), q.get("mode", "subtle"), q.get("source", ""),
-                                                    q.get("variants", "2"), q.get("keep", "1") != "0"))
+                                                    q.get("variants", "2"), q.get("keep", "1") != "0", hw=q.get("hw", "")))   # HERESY 3020: hw
+            if url.path == "/cards/ask":                    # HERESY 3020: would a job of that kind find a card now ({free} or {busy: the offer})
+                try:
+                    return self.send(200, cards_ask(q.get("kind", ""), q.get("name", ""), q.get("mode", "")))
+                except (ValueError, RuntimeError) as e:
+                    return self.send(400, {"error": str(e)})
             if url.path == "/remaster":
                 r = remaster_async(q.get("name", ""), q.get("s", ""))
                 return self.send(202, r)
@@ -5091,6 +5984,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, lineage.tree(KIT, q.get("name", ""), collection.load(config_dir()).get("regen_of") or {}))
             if url.path == "/nam/captures":                 # HERESY 2987: the Amp (NAM) step's captures, the Studio's by kind and the user's own (user/nam/), read anew
                 return self.send(200, nam_amp.listing(KIT))
+            if url.path == "/ddsp/instruments":             # HERESY 3176 (DAW Ф3 · 04): the DDSP step's instruments, the Studio's and the user's own (user/ddsp/)
+                return self.send(200, ddsp_synth.public(ddsp_synth.listing(KIT)))
+            if url.path == "/vst/plugins":                  # DAW Ф4 · 06 (2.2.0): the plugins of others here, each with its audit, read anew
+                return self.send(200, vst_host.listing(KIT))
+            if url.path == "/vst/info":                     # DAW Ф4 · 06: one plugin's knobs and raw state, read in a process of its own with no network
+                try:
+                    return self.send(200, vst_host.info(q.get("plugin", ""), KIT))
+                except (ValueError, RuntimeError) as e:     # not here, failed its audit, not hosted, crashed: said, the lab goes on
+                    return self.send(422, {"error": str(e)})
             if url.path == "/pianoteq/status":              # HERESY 1986: the Engine's Pianoteq tab: what is installed and activated here
                 return self.send(200, modartt.live(q.get("product")).status(KIT))   # HERESY 2036: ?product=organteq|airteq, none: Pianoteq
             if url.path == "/pianoteq/catalog":             # HERESY 1977: the Pianoteq here: its presets, small presets and parameters in its words
@@ -5160,9 +6062,12 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/train/voice":                  # HERESY 1169: a raw folder's voice, measured
                 return self.send(200, training.voice_status(KIT, q.get("name", "")))
             if url.path == "/topology":                      # HERESY 2085: Engine → Hardware → Topology; fresh: the Engine opened
-                return self.send(200, topology.state(q.get("fresh") == "1", arc=lambda: [(i, b, n) for i, b, h, n, t in gpu_live._xe_cards()]))
+                return self.send(200, topology.state(q.get("fresh") == "1", arc=lambda: [(i, b, n) for i, b, h, n, t in gpu_live._xe_cards()],
+                                                     other=lambda: [(c["index"], c["bdf"], c["name"]) for c in gpu_live.others() if c.get("bdf")]))   # HERESY 3114
             if url.path == "/gpus":                          # HERESY 1091: which card does what; 2060: one look shared for 2 s
                 return self.send(200, gpus_state())
+            if url.path == "/gpus/read":                     # HERESY 3114: what reads which card and what it saw, for the tester's report
+                return self.send(200, gpu_live.report())
             if url.path == "/machine":                       # HERESY 1304: the first start's scan
                 return self.send(200, machine_state())
             if url.path == "/vocab/":                       # HERESY 1802: what user/vocab/ holds, for the ♪ sheet to lay over the First Wave's
@@ -5197,6 +6102,9 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/train/file":                   # HERESY 1090: a checkpoint, downloaded under its loras/ name
                 path, name = training.checkpoint_file(KIT, q.get("name", ""), q.get("file", ""))
                 return self.send_file(path, "application/octet-stream", name)
+            if url.path == "/train/trends":                 # HERESY 3113: the numbers the Trainer's «Trends» says in words
+                d = train_trends.run_dir(training.paths(KIT)["runs"], q.get("name", ""))
+                return self.send(200, train_trends.of_run(d, training.RUNS.get(d.name)))
             if url.path == "/train/log":
                 if q.get("tail"):                           # HERESY 2208: the last lines, not the whole log (5.6 MB every 3 s)
                     data = training.log_tail(KIT, q.get("name", ""), int(q["tail"])).encode("utf-8")
@@ -5229,6 +6137,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, got)
             if url.path == "/daw/set":                      # HERESY 1470: the Refiner's DAW
                 return self.send(200, daw_info(q.get("name", ""), q.get("set", ""))[1])
+            if url.path == "/daw/insert":                   # HERESY 3122: the take's insert render, its steps
+                return self.send(200, daw_insert_state(q.get("name", "")))
+            if url.path == "/daw/resing":                   # HERESY 3171: the take's re-sings from the DAW, newest first
+                return self.send(200, daw_resing.state(q.get("name", ""), q.get("id") or None))
             if url.path == "/refiner/profiles":         # HERESY 1515: the Refiner's setups by name
                 plugs = plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)[0]
                 return self.send(200, dict(refiner_profiles.load(config_dir()), pipelines=refiner_profiles.pipelines(HERE, plugs)))   # HERESY 1553
@@ -5290,6 +6202,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, DAW_LOUD[key])
             if url.path == "/daw/grid":                     # HERESY 2313: the take's bar grid, heard once and kept beside it; its chords and keys
                 return self.send(200, take_grid(q.get("name", "")))
+            if url.path == "/daw/notes":                    # DAW Ф1 · 01's tail: the take's MuScriptor notes beside the score's (nothing transcribed here)
+                return self.send(200, daw_notes(q.get("name", "")))
+            if url.path == "/daw/notelane/instruments":     # DAW Ф3 · 08: the chips a note lane offers here, each that cannot play saying why
+                return self.send(200, {"instruments": note_lanes.instruments(KIT), "windows": os.name == "nt"})
+            if url.path == "/daw/notelane":                 # DAW Ф3 · 08: a note lane's version: its notes, instrument and pedal
+                return self.send(200, note_lanes.version(take_dir(q.get("name", "")), q.get("path", "")))
             if url.path == "/daw/refs":                     # HERESY 2315: what may be the DAW's reference: this take's sounds, yours
                 d = take_dir(q.get("name", ""))
                 return self.send(200, {"take": daw_kit.take_sounds(q.get("name", ""), d, derived_list(q.get("name", ""))["derived"]),
@@ -5359,8 +6277,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.plugin_call("GET", q, b"", "")
             if url.path == "/plugins":                      # HERESY 1460: the Refiner's steps of one's own
                 plugs, broken = plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)
-                return self.send(200, {"plugins": plugin_kit.public(plugs), "errors": broken})
+                return self.send(200, {"plugins": plugin_kit.public(plugs, q.get("next") == "1"), "errors": broken})   # 3176: next=1, the steps of 2.1.1 too
             if url.path == "/settings":
+                if not q.get("scope", ""):                  # HERESY 3140: the Studio's own file only, never a test page's scope
+                    notices_deliver()
                 return self.send(200, settings_get(q.get("scope", "")))
             if url.path == "/presets":
                 return self.send(200, presets_get(q.get("scope", "")))
@@ -5373,7 +6293,7 @@ class Handler(BaseHTTPRequestHandler):
                 # HERESY 2729: with the validator of its bytes: a page that has this very catalog gets a 304 of a few bytes, not 4 MB again
                 return byte_ranges.send_bytes(self, json.dumps(cat, ensure_ascii=False).encode(), "application/json; charset=utf-8")
             if url.path == "/trash":
-                return self.send(200, collection.trash_list(KIT))
+                return self.send(200, collection.trash_list(KIT, config_dir()))   # HERESY 3107: with each take's marks and note
             if url.path == "/section/live":              # HERESY 1414: the sections being replaced
                 return self.send(200, {"live": section.live()})
             if url.path == "/section/job":               # HERESY 1425: one job as it stands, for the page to follow it to its takes
@@ -5454,6 +6374,8 @@ class Handler(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
         if url.path.startswith("/api/"):
             size = int(self.headers.get("Content-Length") or 0)
+            if re.match(r"^/api/v\d+/takes/[^/]+/version$", url.path):   # DAW Ф5 · 07: a stem is no small JSON
+                return self.api_stem(url, q, size)
             return self.api("POST", url, q, self.rfile.read(size) if 0 < size <= 64 * 1024 * 1024 else None)
         try:
             size = int(self.headers.get("Content-Length") or 0)
@@ -5506,7 +6428,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, {"yielded": False})
                 arc = writer_llm.yield_arc("the Studio's song")   # HERESY 2898: and a CUDA card the song's engine shares with it
                 cuda = False if arc else writer_llm.yield_cuda("the Studio's song")
-                return self.send(200, {"yielded": arc or cuda, "card": "arc" if arc else "cuda" if cuda else ""})
+                # HERESY 3073 (the review): a reading of the Narrator on the Studio's Intel card gives it back too (it reads again after the song)
+                rd = bool(reader and reader.yield_arc("the Studio's song"))
+                return self.send(200, {"yielded": arc or cuda or rd, "card": "arc" if arc or rd else "cuda" if cuda else "", "reader": rd})
             if url.path == "/llm/hosts":                    # HERESY 2097: a host's switch, address or model; or, once, what a browser held before
                 return self.send(200, llm_hosts.put(config_dir(), q.get("scope", ""), json.loads(body.decode("utf-8")), writer_llm.status(KIT)))
             if url.path == "/llm/key":                      # HERESY 2097: the OpenRouter key kept (or forgotten); the answer says only that one is kept
@@ -5523,6 +6447,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, lora_bases.report(KIT, str(d.get("model") or ""), [str(x) for x in (d.get("ids") or []) if x]))
             if url.path == "/weights/check":                # HERESY 1289
                 return self.send(202, weights.check(KIT))
+            if url.path == "/weights/sums":                 # HERESY 3096: every sum not read yet, in a worker at the lowest priority; a test page reads none
+                if q.get("scope"):
+                    raise ValueError("a test page reads no sums: open the Studio without ?scope= to check the installed weights")
+                return self.send(*weights_sums.start(KIT, config_dir(), LAB_PY))
             if url.path == "/pianoteq/preview":             # HERESY 1977: {state, kind} → the phrase played with it (cached by what it was)
                 d = json.loads(body.decode("utf-8") or "{}")
                 m = modartt.live(d.get("product") or q.get("product"))   # HERESY 2036
@@ -5721,7 +6649,9 @@ class Handler(BaseHTTPRequestHandler):
                 if url.path == "/export":
                     return self.send(202, collection.export_start(KIT, OUTPUTS, [str(n) for n in data.get("names") or []],
                                                                   data.get("format", "flac"), bool(data.get("derived")), sign=c2pa_for,
-                                                                  room=str(data.get("room") or "")))   # 1489; 2877: the room it was asked from
+                                                                  room=str(data.get("room") or ""),   # 1489; 2877: the room it was asked from
+                                                                  card=(lambda d, b, kind, rel: take_card.put(d, b, kind, studio_version(), KIT, rel,
+                                                                        str(c2pa_sign.load(config_dir()).get("author") or ""))) if data.get("card") is True else None))   # 3186 (2.2.0)
                 op = data.get("op")
                 if op == "move":
                     moved = collection.trash_move(KIT, OUTPUTS, [str(n) for n in data.get("names") or []], config_dir())
@@ -5751,6 +6681,9 @@ class Handler(BaseHTTPRequestHandler):
                 meta = {"by": f"the transcriber ({who})" if who else "the transcriber (SheetSage2)", "made": time.strftime("%Y-%m-%d %H:%M")}
                 json.dump(meta, open(d / "score-from-sound.json", "w", encoding="utf-8"), ensure_ascii=False)
                 return self.send(200, meta)
+            if url.path == "/gpus/engine":                   # HERESY 3109: Engine → GPUs → Compute engine, saved alone (a machine without CUDA cards too)
+                gpu_roles.save_engine(KIT, json.loads(body.decode("utf-8") or "{}").get("engine"))
+                return self.send(200, gpus_state(fresh=True))
             if url.path == "/gpus":                          # HERESY 1091
                 saved = gpu_roles.save(KIT, json.loads(body.decode("utf-8")), training.gpus(), [c[0] for c in gpu_live._xe_cards()])   # HERESY 2029: an Arc may hold the Studio
                 return self.send(200, dict(gpus_state(fresh=True), saved_roles=saved))   # HERESY 2060: the roles just saved, looked at anew
@@ -5761,14 +6694,22 @@ class Handler(BaseHTTPRequestHandler):
                 name = str(data.get("name", ""))
                 midi = base64.b64decode(data["midi"]) if data.get("midi") else None
                 path, info = dawproject.build(KIT, OUTPUTS, name, midi=midi, cache=CACHE, marks=data.get("marks"),   # HERESY 2201: your markers
-                                              midi_label="MuScriptor" if data.get("midi_from") == "muscriptor" else "Score")   # HERESY 2913
+                                              midi_label="MuScriptor" if data.get("midi_from") == "muscriptor" else "Score",   # HERESY 2913
+                                              daw=data["daw"] if isinstance(data.get("daw"), dict) else None)   # DAW Ф5 · 07: the DAW's mix out
+                kept = daw_return.remember(OUTPUTS / name, info.get("mix"), path.name)   # what it printed, for «Bring a stem back…» (only with the mix)
+                if kept:
+                    info = dict(info, said=list(info.get("said") or []) + [kept])
                 return self.send(200, dict(info, path=str(path.relative_to(OUTPUTS / name)), bytes=path.stat().st_size))
             if url.path == "/daw/reaper":                 # HERESY 1104: the take as a REAPER project
                 data = json.loads(body.decode("utf-8"))
                 name = str(data.get("name", ""))
                 midi = base64.b64decode(data["midi"]) if data.get("midi") else None
                 path, info = rpp.build(KIT, OUTPUTS, name, midi=midi, cache=CACHE, marks=data.get("marks"),   # HERESY 2201: your markers
-                                       midi_label="MuScriptor" if data.get("midi_from") == "muscriptor" else "Score")   # HERESY 2913
+                                       midi_label="MuScriptor" if data.get("midi_from") == "muscriptor" else "Score",   # HERESY 2913
+                                       daw=data["daw"] if isinstance(data.get("daw"), dict) else None)   # DAW Ф5 · 07: the DAW's mix out
+                kept = daw_return.remember(OUTPUTS / name, info.get("mix"), path.name)   # what it printed, for «Bring a stem back…» (only with the mix)
+                if kept:
+                    info = dict(info, said=list(info.get("said") or []) + [kept])
                 return self.send(200, dict(info, path=str(path.relative_to(OUTPUTS / name)), bytes=path.stat().st_size))
             if url.path == "/lora/delete":                  # HERESY 1496: adapter files out of loras/ for good, a dry run first
                 data = json.loads(body.decode("utf-8"))
@@ -5859,6 +6800,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, videographer.frame_off(KIT, name, i))
                 run, file = str(data.get("run", "")), str(data.get("file", ""))
                 return self.send(200, videographer.frame_set(KIT, name, i, artist.picture(run, file)[0], {"run": run, "file": file}))
+            if url.path == "/vst/reaudit":                  # DAW Ф4 · 06: a plugin that crashed audited anew, its crash on record dropped ({plugin})
+                try:
+                    return self.send(200, vst_host.reaudit(str(json.loads(body.decode("utf-8") or "{}").get("plugin", "")), KIT))
+                except ValueError as e:
+                    return self.send(422, {"error": str(e)})
             if url.path == "/nam/capture-add":              # HERESY 3012: a capture of the user's own (its bytes the body, ?name= its file's name)
                 try:
                     return self.send(200, nam_amp.add(KIT, body, q.get("name", "")))
@@ -5877,12 +6823,28 @@ class Handler(BaseHTTPRequestHandler):
                 name = str(data.get("name", ""))
                 if url.path == "/video/upscale-cancel":
                     return self.send(200, upscale_shots.cancel(KIT, name))
+                gone = upscale_shots.not_here(KIT, str(data.get("model") or "7b"))   # HERESY 3157: as MiniMax H3's, before the cards
+                if gone:
+                    raise FileNotFoundError(gone)
                 need = upscale_shots.need_mb(int(data.get("res") or 1080), str(data.get("model") or "7b"))   # HERESY 2324: 720p asks less; 2356: a batch of 45 more
-                cards = more_gpus(need, most=3, role="jobs")
-                if len(cards) < 3 and h3_shots.release_idle(KIT):   # HERESY 2323: idle H3 workers give their cards back at once, not in ten minutes
-                    cards += more_gpus(need, exclude=cards, most=3 - len(cards), role="jobs")
-                out = upscale_shots.start(KIT, name, [int(i) for i in data.get("shots") or []], str(data.get("model") or "7b"), int(data.get("res") or 1080), cards)
-                act_say(f"{ACT_SAY['video']} · {name} · SeedVR2 {data.get('model') or '7b'} {data.get('res') or 1080}p: {sum(len(j['shots']) for j in out['jobs'])} shot(s) on {len(out['jobs'])} card(s)")
+
+                def up_cards():
+                    cards = more_gpus(need, most=3, role="jobs")
+                    if len(cards) < 3 and h3_shots.release_idle(KIT):   # HERESY 2323: idle H3 workers give their cards back at once, not in ten minutes
+                        cards += more_gpus(need, exclude=cards, most=3 - len(cards), role="jobs")
+                    return cards
+
+                def up_start(cards):
+                    out = upscale_shots.start(KIT, name, [int(i) for i in data.get("shots") or []], str(data.get("model") or "7b"), int(data.get("res") or 1080), cards)
+                    act_say(f"{ACT_SAY['video']} · {name} · SeedVR2 {data.get('model') or '7b'} {data.get('res') or 1080}p: {sum(len(j['shots']) for j in out['jobs'])} shot(s) on {len(out['jobs'])} card(s)")
+                    return out
+                # HERESY 3020 (the review: «no card free for SeedVR2 now» named no holder and offered nothing): no card, the holders said and a wait offered
+                if data.get("hw") == "wait":
+                    return self.send(202, dict(video_wait(name, "SeedVR2", need, up_cards, up_start), **upscale_shots.status(KIT, name)))
+                cards = up_cards()
+                if not cards:
+                    return self.send(409, video_busy("video-upscale", name, need, f"no card free for SeedVR2 now: it needs about {round(need / 1024)} GB of one card"))
+                out = up_start(cards)
                 return self.send(202, dict(out, **upscale_shots.status(KIT, name)))
             if url.path in ("/video/frames", "/video/frames-cancel", "/video/hero"):   # HERESY 1913: the Artist draws the shots; the clip's hero
                 data = json.loads(body.decode("utf-8") or "{}")
@@ -5907,17 +6869,29 @@ class Handler(BaseHTTPRequestHandler):
                 mode = str(data.get("mode") or "draft")     # HERESY 2356: draft at 1280 × 704, fast at 832 × 480, final; each its card's room
                 if mode not in h3_shots.MODES:
                     return self.send(400, {"error": "draft, fast or final"})
-                cards = more_gpus(h3_shots.need_mb(mode), most=3, role="jobs")
-                out = []
-                for i in data.get("shots") or [data.get("i")]:
-                    sh = videographer._shot_of(videographer.get(KIT, name), int(i))
-                    prompt = (data.get("prompts") or {}).get(str(i)) or data.get("prompt") or ""
-                    out.append(h3_shots.shoot(KIT, name, int(i), prompt, str(data.get("mode") or "draft"), cards, data.get("seed"), bool(data.get("first", True)),
-                                              str(data.get("size") or "16:9")))
-                    del sh
-                act_say(f"{ACT_SAY['video']} · {name} · H3 {data.get('mode') or 'draft'}: {len(out)} shot(s) queued")
-                for said in dict.fromkeys(q["said"] for q in out if q.get("said")):   # HERESY 2995: a plan that asked 2361's last frame, told so
-                    act_say(f"{ACT_SAY['video']} · {name} · {said}")
+                gone = h3_shots.not_here(KIT)               # HERESY 3157: not here said first, not «no card free» and a wait that would end in it
+                if gone:
+                    raise FileNotFoundError(gone)
+                def h3_start(cards):
+                    out = []
+                    for i in data.get("shots") or [data.get("i")]:
+                        sh = videographer._shot_of(videographer.get(KIT, name), int(i))
+                        prompt = (data.get("prompts") or {}).get(str(i)) or data.get("prompt") or ""
+                        out.append(h3_shots.shoot(KIT, name, int(i), prompt, str(data.get("mode") or "draft"), cards, data.get("seed"), bool(data.get("first", True)),
+                                                  str(data.get("size") or "16:9")))
+                        del sh
+                    act_say(f"{ACT_SAY['video']} · {name} · H3 {data.get('mode') or 'draft'}: {len(out)} shot(s) queued")
+                    for said in dict.fromkeys(q["said"] for q in out if q.get("said")):   # HERESY 2995: a plan that asked 2361's last frame, told so
+                        act_say(f"{ACT_SAY['video']} · {name} · {said}")
+                    return out
+                need = h3_shots.need_mb(mode)
+                # HERESY 3020 (the review): no card and no worker of H3 alive to queue on: the holders said and a wait offered
+                if data.get("hw") == "wait":
+                    return self.send(202, dict(video_wait(name, "MiniMax H3", need, lambda: more_gpus(need, most=3, role="jobs"), h3_start), **h3_shots.status(KIT, name)))
+                cards = more_gpus(need, most=3, role="jobs")
+                if not cards and not h3_shots.has_worker(KIT, mode):
+                    return self.send(409, video_busy("video-shoot", name, need, f"no card free for MiniMax H3 now: it needs about {round(need / 1024)} GB of one card"))
+                out = h3_start(cards)
                 return self.send(202, {"queued": out, **h3_shots.status(KIT, name)})
             if url.path == "/video/cuts":                   # HERESY 1864: the timeline's edits {name, cuts, parents} or {name, undo: true}
                 data = json.loads(body.decode("utf-8") or "{}")
@@ -5992,8 +6966,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, training.publish(KIT, str(data.get("name", "")), str(data.get("file", ""))))
                 if url.path == "/train/prepare":
                     return self.send(202, training.prepare(KIT, data))
-                if url.path == "/train/run":
-                    return self.send(202, training.train(KIT, data, free_gpu, more_gpus))   # HERESY 1631: and more cards
+                if url.path in ("/train/run", "/train/resume"):   # HERESY 3020 (the review): busy cards said with who holds them, for the page's dialog
+                    try:
+                        if url.path == "/train/run":
+                            return self.send(202, training.train(KIT, data, free_gpu, more_gpus))   # HERESY 1631: and more cards
+                        return self.send(202, training.resume_run(KIT, str(data.get("name", "")), free_gpu, more_gpus))
+                    except cards_busy.CardsBusy as e:
+                        return self.send(409, {"error": str(e), "busy": cards_busy.offer("train", str(data.get("name", "")), e.need, e.holders, wait=False)})
                 if url.path == "/train/pause":               # HERESY 1659: a stop the run is called paused by
                     return self.send(200, training.stop(KIT, str(data.get("name", "")), pause=True))
                 if url.path == "/train/resume":              # HERESY 1659: the paused run again, from its last save
@@ -6001,6 +6980,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, training.stop(KIT, str(data.get("name", ""))))
             if url.path == "/chain/batch":                  # HERESY 1562: one chain on many takes
                 return self.send(202, batch_async(json.loads(body.decode("utf-8"))))
+            if url.path == "/chain/batch/again":            # HERESY 3074: what a batch left when the cards were busy, with the card choice
+                return self.send(202, batch_again(json.loads(body.decode("utf-8") or "{}")))
             if url.path == "/chain/batch/stop":
                 BATCH["stop"] = True
                 for it in BATCH.get("items") or []:          # HERESY 1962: the take in hand stops too, where it stands
@@ -6080,11 +7061,30 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/daw/grid":                      # HERESY 2313: {name, factor | downbeat | num | reset}: what the hand sets, kept
                 data = json.loads(body.decode("utf-8") or "{}")
                 return self.send(200, take_grid(str(data.get("name", "")), {k: data[k] for k in ("factor", "downbeat", "num", "reset") if k in data}))
+            if url.path == "/daw/notelane":                  # DAW Ф3 · 08: {name, set, title, instrument, source, notes?, pedal?}: a note lane, rendered
+                return self.send(200, notelane_create(json.loads(body.decode("utf-8") or "{}")))
+            if url.path == "/daw/notelane/edit":             # DAW Ф3 · 08: {name, set, path, notes, instrument?, pedal?, span?}: its touched pieces
+                return self.send(200, notelane_edit(json.loads(body.decode("utf-8") or "{}")))
+            if url.path == "/timing/sections":               # DAW Ф1 · 01's tail: {name, sections}: the guessed lines placed by sections and rests
+                return self.send(200, timing_sections(json.loads(body.decode("utf-8") or "{}")))
             if url.path == "/daw/ref":                       # HERESY 2315: a song of your own as a reference (the file as the body, ?file=NAME&title=)
                 return self.send(200, daw_kit.refs_add(config_dir() / "references", q.get("file", ""), body, q.get("title", "")))
             if url.path == "/daw/ref/delete":                # HERESY 2315: {id}
                 data = json.loads(body.decode("utf-8") or "{}")
                 return self.send(200, {"own": daw_kit.refs_delete(config_dir() / "references", str(data.get("id", "")))})
+            if url.path == "/daw/insert":                    # HERESY 3122: {name, set, lane, version, links, label, versions, hw}
+                data = json.loads(body.decode("utf-8"))
+                try:
+                    return self.send(202, daw_insert_async(str(data.get("name", "")), data))
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)})
+            if url.path == "/daw/resing":                    # HERESY 3171: {name, set, op, a, b, …} · {more|resume|stop|keep|discard: id}
+                try:
+                    return self.send(*daw_resing.start(json.loads(body.decode("utf-8") or "{}")))
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)})
+            if url.path == "/daw/insert/stop":               # HERESY 3122: {name}: the insert's render stopped where it stands
+                return self.send(200, chain_stop(str(json.loads(body.decode("utf-8") or "{}").get("name", "")) + INSERT_KEY))
             if url.path == "/daw/bounce":                    # HERESY 2316: {name, set, mix, versions, members, title, dry (2366)}
                 data = json.loads(body.decode("utf-8"))
                 return self.send(202, bounce_async(str(data.get("name", "")), str(data.get("set", "")), data.get("mix"), data.get("versions"),
@@ -6102,7 +7102,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/daw/mix":                       # HERESY 1470: {name, set, mix, versions}
                 data = json.loads(body.decode("utf-8"))
                 return self.send(202, daw_async(str(data.get("name", "")), str(data.get("set", "")), data.get("mix"), data.get("versions"),
-                                                bool(data.get("print"))))   # HERESY 1531
+                                                bool(data.get("print")), bool(data.get("take")), str(data.get("mix_title") or "")))   # HERESY 1531; 3161; 3160
             if url.path == "/gate":                          # HERESY 1547: {name, source, params}
                 data = json.loads(body.decode("utf-8"))
                 try:
@@ -6140,9 +7140,28 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, writer.post(KIT, json.loads(body.decode("utf-8")), q.get("scope", "")))
             if url.path == "/writer/versions":               # HERESY 1519: {op: keep|mark|delete|undelete, …}
                 return self.send(200, creator_versions.post(KIT, json.loads(body.decode("utf-8")), q.get("scope", "")))
+            if url.path == "/import" and bytes(body[:4]) == b"MThd":   # HERESY 3118: a MIDI file alone, a take made of it
+                return self.send(200, import_midi_take(q.get("file", "song.mid"), q.get("title", ""), body, q.get("scope", "")))
+            if url.path == "/daw/project":                   # HERESY 3123: {title, bpm, meter, bars | seconds}: a DAW project of its own
+                data = json.loads(body.decode("utf-8") or "{}") or {}
+                return self.send(200, daw_project.new(OUTPUTS, data.get("title"), data, name_rule.check))
+            if url.path == "/daw/audio":                     # HERESY 3123: a sound file of one's own as a lane (?name=&file=, the file as the body)
+                return self.send(200, daw_audio_lane(q.get("name", ""), q.get("file", "audio.wav"), body))
+            if url.path == "/daw/version":                   # DAW Ф5 · 07: a stem back from another DAW as a version of a lane (?name=&set=&lane=&file=&from=, the file as the body)
+                if not daw_next(q.get("scope", "")):         # 2.1.0's safety: only with Engine → Defaults → «DAW: next features» on
+                    return self.send(403, {"error": daw_return.OFF})
+                printed, stem = q.get("printed") or None, body   # the skeptic, 03.12.2026: «printed» rides in the body (printed_bytes=N), never the address
+                if q.get("printed_bytes"):
+                    printed, stem = daw_return.split_printed(body, q["printed_bytes"])
+                return self.send(200, daw_version(q.get("name", ""), q.get("set", ""), q.get("lane", ""), q.get("file", "stem.wav"), stem, q.get("from", "file"),
+                                                  printed, q.get("printed_from") == "export"))   # the lane menu's: what the newest export printed
+            if url.path == "/midi/lanes":                    # HERESY 3118: a MIDI file of one's own as the take's lanes
+                r = midi_lanes_async(q.get("name", ""), q.get("file", "song.mid"), body)
+                return self.send(202 if r.get("status") in ("queued", "running") else 500 if r.get("status") == "failed" else 200, r)
             if url.path == "/import":
                 return self.send(200, import_track(q.get("file", "track.wav"), q.get("title", ""), body, q.get("parent", ""), q.get("what", ""),
-                                                   q.get("realm", ""), q.get("workspace", ""), q.get("scope", "")))   # HERESY 2437; 2661: its scope's shelf
+                                                   q.get("realm", ""), q.get("workspace", ""), q.get("scope", ""),
+                                                   card=q.get("card") == "1"))   # HERESY 2437; 2661: its scope's shelf; 3186: a take card read (2.2.0)
             if url.path in ("/backups", "/backups/now", "/backups/seen"):   # HERESY 2083 (Viktor 05.11.2026: «в Движок умолчанием пропиши ежесуточный/ежечасовой бекап json данных пользователя, с предвыбранной ротацией gz бекапов…»):
                 data = json.loads(body.decode("utf-8") or "{}")         # the switches and the counts, Back up now, the notices said; a test page changes nothing
                 if q.get("scope"):
@@ -6260,6 +7279,7 @@ if __name__ == "__main__":
     survivors.install(say=lambda s: print(s, file=sys.stderr, flush=True))
     threading.Thread(target=prune_loop, daemon=True).start()
     threading.Thread(target=act_watch, daemon=True).start()     # HERESY 1157
+    threading.Thread(target=venv_look, daemon=True).start()     # HERESY 3021
     perf.start(KIT, OUTPUTS)         # HERESY 1821: the machine once a minute, the folders every six hours
     places.boot()                    # HERESY 1261: a folder linked back from the record, a missing one made, a dangling one said
     backups.start(KIT, OUTPUTS)      # HERESY 2083: the user's files checked (a broken one put back), then a snapshot every hour and every day

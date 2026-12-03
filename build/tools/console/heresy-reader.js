@@ -107,10 +107,11 @@
     "#tabRead .rd-tab-ico { display: none; width: 17px; height: 17px; }",
     // under 1500 px the tab is its microphone alone, and the bold word app.js reserves beside it (::after, data-text) goes too: the bar stays one row
     "@media (max-width: 1500px) { #tabRead { padding-left: 8px; padding-right: 8px; } #tabRead::after { content: none; } #tabRead .rd-tab-word { display: none; } #tabRead .rd-tab-ico { display: block; } }",
-    // under 1150 px (where the bar holds only the Studio's own rooms in one row) the room is a row of ☰ More
+    // under 760 px (a phone's three rooms) the room is a row of ☰ More; HERESY 3210: from 761 px up the microphone stays in the bar's row of rooms (app.css slides
+    // the row where a language's names are wider than the bar), so the Narrator's room is always lit in the bar when it is open
     "#rdMoreRoom { display: none !important; }",
     "#rdMoreRoom svg { width: 15px; height: 15px; flex: none; }",
-    "@media (max-width: 1150px) { #tabRead { display: none !important; } #rdMoreRoom { display: flex !important; } }",
+    "@media (max-width: 760px) { #tabRead { display: none !important; } #rdMoreRoom { display: flex !important; } }",
     // HERESY 2881 (Viktor 15.11.2026: «левая — редактор текста на всю высоту; средняя, узкая (или продолжение редактора) — подсказки, что сейчас под
     // ним; правая — настройки синтеза. Лепестки ширины между колонками»): once the form is 1040 px wide (its own width: a container query), three
     // columns: the text on the whole height; a narrow one of what stood under it (the mode and the cut, From a recording, the text's tools, the
@@ -384,6 +385,7 @@
     ".rd-vowels { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }",
     ".rd-vowels button { min-width: 26px; font-size: 15px; }",
     ".rd-vers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }",
+    ".rd-vers .btn[aria-pressed=\"true\"] { border-color: var(--amber); color: var(--amber); }",   // HERESY 3077 (the review): the version in hand, as the Studio's other segments mark theirs
     // HERESY 2575 (the UIX audit, item 51): the room's fields on the Studio's one height (--ctl-h, 36 px), as its pickers already are; an icon standing in a row of
     // fields at their height (the glyph map's table cells and a piece's pause keep their own)
     "#view-read input:is([type=text], [type=number], [type=search]):not(.rd-gm-table input):not(.rd-gap) { height: var(--ctl-h, 36px); box-sizing: border-box; }",
@@ -670,6 +672,16 @@
     var h = st.engines.map(function (e) { return '<option value="' + esc(e.id) + '" translate="no">' + esc(e.label) + "</option>"; }).join("");
     setOpts(sel, h, st.engines.some(function (e) { return e.id === cur; }) ? cur : (st.engines[0] || {}).id || "");
     $("rdPro").hidden = !st.engines.some(function (e) { return e.own; });   // HERESY 2374: the Pro tag only beside a private engine
+    retiredSay(cur);
+  }
+  // HERESY 3094 (Viktor 28.11.2026: «Higgs снимай из Студии полностью, и с дисков на Големе»): an engine the Studio took out, still this browser's
+  // choice, gives way to the one there is, said once in a toast; the style and the tier kept for it go with it
+  var RETIRED = { higgs: "Higgs TTS 3" };
+  function retiredSay(cur) {
+    if (!RETIRED[cur] || !st.engines.length || st.engines.some(function (e) { return e.id === cur; })) return;
+    keep("yue2.readerEngine", $("rdEngine").value);
+    keep("yue2.readerStyle." + cur, ""); keep("yue2.readerTier." + cur, "");
+    toast(fill("reader.engineRetired", { 0: RETIRED[cur] }), "warn");
   }
   function paintCards() {
     var e = engine(), c = st.cards || { cuda: [], arc: [] }, devs = e ? e.devices : [], h = "";
@@ -1220,8 +1232,9 @@
         '<div class="rd-vowels" id="rdVowels"></div>' +
         '<label class="check" data-tip="' + esc(E("reader.fix.remember.tip")) + '"><input type="checkbox" id="rdFixRemember" checked /> <span>' + esc(E("reader.fix.remember")) + "</span></label>" +
         '<div class="rd-actions"><button type="button" class="btn small rd-ib rd-reread" data-fx="reread"' + (r.fixing ? " disabled" : "") + ' data-tip="' + esc(E("reader.fix.reread.tip")) + '">' + UI("refresh") + "<span>" + esc(E("reader.fix.reread")) + "</span></button>" +
-        ((p.versions || []).length > 1 ? '<span class="rd-vers">' + p.versions.map(function (v) {
-          return '<button type="button" class="btn ' + (v.v === (p.v || 0) ? "" : "ghost ") + 'small mono" data-fx="pick" data-v="' + v.v + '"' + (r.fixing ? " disabled" : "") + ">v" + v.v + "</button>";
+        // HERESY 3077 (the review): the versions a segment, the one in hand pressed (it was told by a plain .btn among ghosts, and 3077 gave both one look)
+        ((p.versions || []).length > 1 ? '<span class="rd-vers" role="group" aria-label="' + esc(E("reader.vers")) + '">' + p.versions.map(function (v) {
+          return '<button type="button" class="btn ghost small mono" data-fx="pick" data-v="' + v.v + '" aria-pressed="' + (v.v === (p.v || 0)) + '"' + (r.fixing ? " disabled" : "") + ">v" + v.v + "</button>";
         }).join("") + "</span>" : "") + "</div>";
     }
     box.innerHTML = h;
@@ -2514,7 +2527,7 @@
       var all = how === "reuse" || how === "retake";
       if (all || how === "text") { v.text = f.text || ""; v.title = f.title || ""; }
       if (all || how === "base") {
-        if (miss.engine) said.push(fill("reader.engineGone", { 0: miss.engine }));
+        if (miss.engine) said.push(RETIRED[miss.engine] ? fill("reader.engineRetired", { 0: RETIRED[miss.engine] }) : fill("reader.engineGone", { 0: miss.engine }));   // 3094
         else {
           v.engine = f.engine; v.style = f.style; v.card = f.card;
           if (miss.tier) said.push(fill("reader.tierGone", { 0: miss.tier })); else v.tier = f.tier;
@@ -3094,28 +3107,10 @@
       if (after && after.parentNode === ul) ul.insertBefore(li, after.nextSibling); else ul.appendChild(li);
     }).catch(function () { /* no lab: no upscaler to credit */ });
   }
-  // night 11→12.11.2026 (Boson's licence IV(a)(iii) and the tokenizer's licence: a public application that uses Higgs says so in its About):
-  // Higgs TTS 3 and its tokenizer, each with Boson's attribution word for word, wherever the lab carries the higgs engine (fetched or not)
-  function creditHiggs(ul) {
-    if (!window.fetch) return;
-    fetch("/lab/reader/engines", { priority: "low" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      var has = !!d && (d.engines || []).some(function (e) { return e.id === "higgs"; });
-      if (!has || $("rdCreditHiggs")) return;
-      var after = $("rdCreditAcpp") || $("rdCreditDrama");
-      [["rdCreditHiggsTok", "https://huggingface.co/bosonai/higgs-audio-v2-tokenizer", "reader.credit.higgsTok", "hugging face \u00b7 bosonai/higgs-audio-v2-tokenizer \u00b7 Boson Higgs Audio 2 Community License \u00b7 Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Rights Reserved"],
-       ["rdCreditHiggs", "https://huggingface.co/bosonai/higgs-tts-3-4b", "reader.credit.higgs", "hugging face \u00b7 bosonai/higgs-tts-3-4b \u00b7 Boson Higgs TTS 3 Research and Non-Commercial License \u00b7 Built with Higgs TTS 3 licensed from Boson AI USA, Inc."]].forEach(function (c) {
-        var li = document.createElement("li");
-        li.id = c[0];
-        li.innerHTML = '<a href="' + c[1] + '" target="_blank" rel="noopener noreferrer">' + esc(E(c[2])) + '</a><span class="about-where" translate="no">' + esc(c[3]) + "</span>";
-        if (after && after.parentNode === ul) ul.insertBefore(li, after.nextSibling); else ul.appendChild(li);
-      });
-    }).catch(function () { /* no lab: no engine to credit */ });
-  }
   function credits() {
     var ul = document.querySelector("#aboutCard .about-col .about-cap + ul.about-links");
     if (!ul || $("rdCreditDrama")) return;
     creditRe(ul);                                    // HERESY 2415
-    creditHiggs(ul);                                 // night 11→12.11.2026: Boson's attribution
     [["rdCreditDrama", "https://huggingface.co/fishaudio/drama-3", "reader.credit.drama", "hugging face \u00b7 fishaudio/drama-3 \u00b7 Fish Audio Community License \u00b7 Built with Fish Audio"],
      // HERESY 2374: the engine the Narrator reads through, and the Ukrainian stresses with every link of their source
      ["rdCreditAcpp", "https://github.com/0xShug0/audio.cpp", "reader.credit.acpp", "github \u00b7 0xShug0/audio.cpp \u00b7 Apache-2.0"],

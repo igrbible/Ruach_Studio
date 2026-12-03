@@ -657,7 +657,7 @@ def _events(d):
         return []
     t = EVENTS.get(str(path))
     if not t or t["ino"] != st.st_ino or st.st_size < t["pos"]:
-        t = {"ino": st.st_ino, "pos": 0, "rest": b"", "out": [], "seen": set(), "towers": None}
+        t = {"ino": st.st_ino, "pos": 0, "rest": b"", "out": [], "seen": set(), "towers": None, "saves": set()}
         EVENTS[str(path)] = t
         if len(EVENTS) > 160:
             EVENTS.pop(next(iter(EVENTS)))
@@ -688,6 +688,8 @@ def _events(d):
                 add({"step": r["since"], "kind": "freeze", "tower": str(r.get("tower") or "")})
             elif kind == "resume" and isinstance(r.get("step"), int) and r["step"] > 0:
                 add({"step": r["step"], "kind": "resume"})
+            elif kind == "save" and isinstance(r.get("step"), int) and r["step"] > 0:
+                t["saves"].add(r["step"])                 # HERESY 3117: the saves the run made, for gone() (saves_logged)
             elif kind == "start" and isinstance(r.get("towers"), dict):
                 now = {k: str((v or {}).get("curve") or "") for k, v in r["towers"].items() if isinstance(v, dict)}
                 was = t["towers"]
@@ -698,6 +700,15 @@ def _events(d):
                             add({"step": at, "kind": "lr", "tower": k, "was": was.get(k, ""), "now": now[k]})
                 t["towers"] = now
     return sorted(t["out"], key=lambda e: (e["step"], e["kind"], e.get("tower", "")))
+
+
+def saves_logged(d):
+    """HERESY 3117: the steps of the saves a run's own log.jsonl names (kind «save»: the grown model's trainer writes one row for each save it makes, on its
+    save_every and at a pause or the end), read on with its events (_events, EVENTS: a log read once, then only what it grew by); an empty set for a
+    run with no such log or none named yet."""
+    _events(d)
+    t = EVENTS.get(str(d / "log.jsonl")) or {}
+    return set(t.get("saves") or ())
 
 
 SERIES_LOCK = threading.Lock()                        # HERESY 2442: one reader of the logs at a time (see _series)
@@ -841,7 +852,9 @@ def checkpoints(kit, run, d=None):
 
 def gone(kit, run, d=None, cks=None):
     """HERESY 1816 (Viktor 28.10.2026: «опознания исчезнувших чекпоинтов, чтобы они помечались в ранах как отсутствующие/удалённые»): the saves the run
-    made that are not on disk any more: every save_every up to the step it reached, and the steps its held-out measures name, less the files there."""
+    made that are not on disk any more: every save_every up to the step it reached, and the steps its held-out measures name, less the files there.
+    HERESY 3117: a run whose own log names its saves (saves_logged, the grown model's trainer's) is taken at its word, those saves and no others; a plugin's run
+    that names none has its save_every alone; only the Studio's own trainer, which measures the held-out at each save, adds its measures' steps."""
     P = paths(kit)
     d = d or _safe_dir(P["runs"], run)
     try:
@@ -852,14 +865,21 @@ def gone(kit, run, d=None, cks=None):
     every, reached = int(o.get("save_every") or 0), int(meta.get("step") or 0)
     per = meta.get("tracks") or o.get("steps_per_epoch") or 0
     want = set(range(every, reached + 1, every)) if every > 0 and reached >= every else set()
+    # HERESY 3117 (29.11.2026: the live FTW-4.6B-P1.3-NAR's Epochs row said «79 deleted from disk», 79 chips struck through, and it had deleted
+    # nothing): the grown model's trainer measures the held-out every eval_every (63 steps there) and saves every 507, so a measure is no save; and a resume
+    # with another save_every leaves the grid where the run saved no more (FTW-4.6B-P1-2026-11-11: 52110…59830, its saves at 51597, 53508…)
+    made = saves_logged(d)
+    if made:
+        want = made
     try:   # HERESY 1973: a run that began from a save carried in (output/RUN/carried.json {"from", "step"}) made none before that step
         start = int(json.load(open(d / "output" / run / "carried.json", encoding="utf-8")).get("step") or 0)
         want = {s for s in want if s >= start}
     except (OSError, ValueError, AttributeError, TypeError):
         pass
     try:
-        v = json.load(open(d / "output" / run / "val.json", encoding="utf-8"))
-        want |= {e["step"] for e in v.get("history") or [] if isinstance(e, dict) and isinstance(e.get("step"), int)}
+        if not made and not meta.get("plugin"):   # the Studio's own trainer, whose held-out is measured at each save
+            v = json.load(open(d / "output" / run / "val.json", encoding="utf-8"))
+            want |= {e["step"] for e in v.get("history") or [] if isinstance(e, dict) and isinstance(e.get("step"), int)}
     except (OSError, ValueError, AttributeError):
         pass
     have = {c["step"] for c in (cks if cks is not None else checkpoints(kit, run, d))}

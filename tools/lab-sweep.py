@@ -20,6 +20,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKIP = {"/art/draw"}        # a GET that starts a picture when it is given a take: asked by name only, never by a sweep
+# HERESY 3183 (the 2.1.0 Windows soak, round 1: on a VM with Pianoteq installed the sweep failed /pianoteq/catalog, «no answer», at its 60 s, though the
+# lab built it in 172 s and answered): a route slow by design the first time, given its time. The catalog is built once per Pianoteq (its every
+# parameter set and read back through Pianoteq's own server) and kept in user/pianoteq-catalog.json; the page waits for it as long as it takes
+# (heresy-pianoteq.js: «Asking Pianoteq…», no time limit), so the sweep does too, rather than the route answering 202 while it builds
+SLOW = {"/pianoteq/catalog": 600}
 RAW = re.compile(r"\[WinError -?\d+\]|\[Errno -?\d+\]|Traceback \(most recent call last\)|module 'os' has no attribute|"
                  r"has no attribute '(killpg|getpgid|nice|fchmod|statvfs|uname|getuid)'")
 # 23.11.2026 (the 2.1.0-rc2 CI): the lab's own words for a missing package too (plenio_core/errors.py: «… needs the Python package 'scipy',
@@ -99,7 +104,7 @@ def main(argv):
         return 2
     rows, bad, t0 = [], [], time.time()
     for r in rs:
-        code, body = ask(base, r)
+        code, body = ask(base, r, SLOW.get(r, 60))
         why = verdict(code, body)
         rows.append(f"{code}\t{r}\t" + re.sub(r"[\x00-\x1f\x7f\x85\u2028\u2029]", " ", body[:220].decode("utf-8", "replace")))   # one row a route, a picture's bytes too
         if why:

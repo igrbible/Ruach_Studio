@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import videographer as v  # noqa: E402
 import vg_night as nq  # noqa: E402
+import paths  # noqa: E402   HERESY 3157: the places the words name
 
 G, R, X = ("\033[32m", "\033[31m", "\033[0m") if sys.stdout.isatty() else ("", "", "")
 passed = failed = 0
@@ -117,6 +118,8 @@ try:
     frames_job.start, frames_job.status, frames_job.cancel = room.frames_start, room.frames_status, room.frames_cancel
     h3_shots.shoot, h3_shots.status, h3_shots.cancel, h3_shots.release_idle = room.shoot, room.h3_status, room.h3_cancel, room.release_idle
     upscale_shots.start, upscale_shots.status, upscale_shots.cancel = room.up_start, room.up_status, room.up_cancel
+    gone = {"h3": "", "up": ""}                          # HERESY 3157: both models here unless a check says otherwise
+    h3_shots.not_here, upscale_shots.not_here = (lambda kit: gone["h3"]), (lambda kit, model="7b": gone["up"])
     cards = {"left": [[], [1, 2]]}                       # H3's first ask finds no card (the night's other jobs), the next two
     clips = []
 
@@ -134,6 +137,23 @@ try:
     check("H3's mode not one of the room's: refused", raises(lambda: nq.add(kit, "t", {"shoot": {"prompts": words, "mode": "turbo"}}), "draft, fast or final"))
     check("SeedVR2's model not one of the room's: refused", raises(lambda: nq.add(kit, "t", {"upscale": {"model": "9b", "res": 720}}), "SeedVR2"))
     check("an hour that is no hour: refused", raises(lambda: nq.add(kit, "t", dict(order, at="25:00")), "HH:MM"))
+
+    def refused(fn, words):                              # HERESY 3157: a model not here is a FileNotFoundError (the lab answers 404 with its words)
+        try:
+            fn()
+        except FileNotFoundError as e:
+            return words in str(e)
+        return False
+    gone["h3"] = f"MiniMax H3 is not here: {paths.VIDEO_H3}/x (Engine → Models and LoRAs fetches them)"   # the place from lab/paths.py (test_paths)
+    check("HERESY 3157: an order with H3's stage while MiniMax H3 is not here: refused when given, with the room's words, nothing queued",
+          refused(lambda: nq.add(kit, "t", order), "MiniMax H3 is not here") and not nq.listing(kit)["orders"], nq.listing(kit))
+    nq.add(kit, "t", {"upscale": {"model": "7b", "res": 1080}})
+    check("HERESY 3157: an order without H3's stage is not refused for it", [o.get("upscale") for o in nq.listing(kit)["orders"]] == [{"model": "7b", "res": 1080}],
+          nq.listing(kit))
+    gone["h3"], gone["up"] = "", f"SeedVR2 is not here: {paths.SEEDVR2}/y (Engine → Models and LoRAs fetches them)"
+    check("HERESY 3157: SeedVR2's stage while it is not here: refused the same way, the waiting order left as it was",
+          refused(lambda: nq.add(kit, "t", order), "SeedVR2 is not here") and [o.get("shoot") for o in nq.listing(kit)["orders"]] == [None], nq.listing(kit))
+    gone["up"] = ""
     p2 = dict(plan, name="u")
     p2.pop("hero")
     v._write(kit, "u", p2)

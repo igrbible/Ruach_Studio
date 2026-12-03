@@ -362,6 +362,11 @@ async def requests(r, w, peer, refused=None):
 # :authority that is not a host name or address (with or without a port), two Content-Length of different values or one that is not a number,
 # a header list over H2_HEADERS (431). A body by its length passes its last bytes only with the stream's end: a body that runs past its length
 # never reaches the Studio whole. Each stream has a connection of its own to the Studio (Connection: close), so no stream can ride on another's.
+# HERESY 3193 (Viktor 02.12.2026, on his mobile line: «по клику на другой трек не запускает его и приходится перегружать страницу»): the kernel
+# held what the door wrote for a visitor up to its whole send buffer (9.5 MB measured on his connection over the VPN, 16 MB at most here), so a take
+# the page let go still came down to its last queued byte and every small answer waited behind it (/health 12.7 s). At most this much not yet sent
+# stays in the kernel; the rest waits in the door, where a stream reset stops it.
+NOTSENT_LOWAT = 128 * 1024
 H2_STREAMS = 32                # streams at once on one connection: well under the engine's threads (cpp-httplib: one per connection), far over six
 H2_HEADERS = 65536             # a header list's size, as HTTP/1.1 here (asyncio's line limit)
 H2_WINDOW = 1 << 20            # each stream's window for what the visitor sends (an upload): acknowledged as the Studio takes it
@@ -693,8 +698,21 @@ class H2Visit:
         return True
 
 
+def short_queue(w):
+    """HERESY 3193: the visitor's socket keeps at most NOTSENT_LOWAT bytes not yet sent (Linux and macOS have TCP_NOTSENT_LOWAT; elsewhere as before)."""
+    sock, opt_ = w.get_extra_info("socket"), getattr(socket, "TCP_NOTSENT_LOWAT", None)
+    if sock is None or opt_ is None:
+        return False
+    try:
+        sock.setsockopt(socket.IPPROTO_TCP, opt_, NOTSENT_LOWAT)
+        return True
+    except OSError:
+        return False
+
+
 async def visit(r, w):
     peer = w.get_extra_info("peername") or ("?", 0)
+    short_queue(w)
     tls = w.get_extra_info("ssl_object")
     if tls is not None and tls.selected_alpn_protocol() == "h2":            # HERESY 2238: the same door, spoken in HTTP/2
         return await H2Visit(r, w, str(peer[0]), refused=not allowed(peer[0])).run()

@@ -4,12 +4,17 @@ native Windows Studio (and any machine without bash). Linux keeps start.sh; this
 
   the card      user/gpus.json's «studio» (YUE2CPP_GPU overrides), checked by lab/gpu_guard.py (no heavy stranger, 8 GB free), else the
                 freest that passes; a card past 0 named to the engine as GGML_BACKEND=CUDAn (CUDA_DEVICE_ORDER=PCI_BUS_ID)
-  the backbone  YUE2CPP_QUANT, else settings.json's «model», else RS-TW 2.0x0.75 then RS-FW 2.4x0.75 at the fullest quant here, else
-                m-a-p's own (BF16, Q8_0, Q6_K, Q5_K_M); a named one gone starts the default, said
+  the backbone  YUE2CPP_QUANT, else settings.json's «model», else the Studio's default (HERESY 3140: YuE2-RS-FTW-4.6B at Q8_0, Q6_K, BF16,
+                then RS-TW 2.0x0.75 and RS-FW 2.4x0.75 at the fullest quant here: lab/default_model.py's DEFAULTS), else m-a-p's own (BF16,
+                Q8_0, Q6_K, Q5_K_M); a named one gone starts the default, said. Before it is read, once per Studio, an old default (or none)
+                in settings.json is switched to the 4.6B and the page told (lab/default_model.py, as start.sh does)
   the decoders  RS x3 v1 first (the default), v2, then Standard; every other backbone present, by its file's name
   the rest      the transcriber pair (F32, the Q8_0 one beside it), SheetSage2-Refined, LoRAs, FP16 matmul on compute 7.x, the batch
   the engine    HERESY 2686: the Windows package brings two, engine\\cuda when nvidia-smi answers with a card, else engine\\cpu (YUE2_ENGINE=cpu
-                or cuda chooses); else engine/ itself (the Mac package, an engine unpacked by hand), else what was built here (build/build)
+                or cuda chooses); else engine/ itself (the Mac package, an engine unpacked by hand), else what was built here (build/build).
+                HERESY 3109 (issue #19): lab/engine_kind.py decides, as for start.sh: YUE2_ENGINE, else Engine → GPUs → Compute engine, else Auto;
+                a package with engine\\vulkan (AMD and other Vulkan GPUs, a beta) tries it before engine\\cpu where no NVIDIA card answers
+                and the Vulkan engine's own look finds a GPU
 
     python launcher/start.py            run the engine (its log in this window)
     python launcher/start.py --dry-run  print the command only (YUE2CPP_DRY_RUN=1 too)
@@ -27,6 +32,14 @@ from pathlib import Path
 ROOT = Path(os.path.abspath(__file__)).parent.parent   # not resolve(): in the dev Studio launcher/ is a link into heresy/root
 sys.path.insert(0, str(ROOT / "lab"))
 import paths  # noqa: E402  the weights' places, as launcher/paths.sh says them
+try:
+    import engine_kind  # noqa: E402  HERESY 3109: which engine, one decision with start.sh
+except ImportError:     # a lab/ older than 3109 under this launcher: the engines picked as before, said at the start
+    engine_kind = None
+try:
+    import default_model  # noqa: E402  HERESY 3140: the Studio's default backbone, one decision with start.sh
+except ImportError:       # a lab/ older than 3140 under this launcher: the defaults as before
+    default_model = None
 import winx  # noqa: E402
 winx.utf8_console()   # HERESY 2935: this window in UTF-8 (code page 866 garbled yue-server's Cyrillic in it), this script's output too
 winx.runtime_path(ROOT)   # HERESY 2989: the Windows package's programs (runtime/ffmpeg, runtime/fluidsynth) first on PATH
@@ -47,7 +60,7 @@ def jload(p, default=None):
 
 def bb(name):
     """A backbone's file by its name (Q8_0, RS-TW-2.0x0.75-Q8_0, IRA-Q8_0), wherever under models/engine/ it lies."""
-    return Path(paths.engine_gguf(f"YuE2-{name}.gguf" if name.startswith("4.6B-") else f"YuE2-3B-{name}.gguf", ROOT))   # HERESY 2660
+    return Path(paths.engine_gguf(f"YuE2-{name}.gguf" if name.startswith("RS-FTW-") or (name[:1].isdigit() and name.split("-", 1)[0].endswith("B")) else f"YuE2-3B-{name}.gguf", ROOT))   # HERESY 2660; 3129: <n.n>B-<name> of any grown size, RS-FTW-<size>-<quant>
 
 
 def size(p):
@@ -73,6 +86,21 @@ def engine_bin(card=False):
         if p.is_file():
             return p
     return ROOT / "engine" / kinds[0] / f"yue-server{EXE}" if NT else ROOT / "engine" / f"yue-server{EXE}"
+
+
+def engine_choice(env, card):
+    """HERESY 3109: (kind, binary, GGML_BACKEND to set, the Vulkan GPUs looked at, what to say) from lab/engine_kind.py over the package's
+    engine/<kind> folders; card() asks nvidia-smi only when the decision needs it. Without those folders (the Mac package, an engine
+    unpacked by hand, a build here) engine_bin's way as before, its kind empty."""
+    if engine_kind is None:
+        return "", engine_bin(card()), "", [], "lab/engine_kind.py is not here: the engine picked as before 3109 (no Vulkan)"
+    bins = engine_kind.binaries(ROOT, package=True)
+    if not bins:
+        return "", engine_bin(card()), "", [], ""
+    kind, gpus, why = engine_kind.choose(engine_kind.wanted(ROOT, env), {k: True for k in bins}, card,
+                                         lambda: engine_kind.probe_vulkan(bins["vulkan"], env) if "vulkan" in bins else [])
+    exe, backend = engine_kind.engine_for(kind, bins)
+    return kind, exe or engine_bin(card()), backend, gpus, why
 
 
 def smi():
@@ -136,6 +164,10 @@ def main(argv):
     (ROOT / "tmp").mkdir(exist_ok=True)
     py = sys.executable
 
+    # HERESY 3021: .venv against the pins its installer took (launcher/setup_win.py's lists), silent when all is in place; a pin missing or at
+    # another version put back, said in one line; a failed install stops nothing
+    if (ROOT / "lab" / "venv_check.py").is_file():
+        subprocess.run([py, str(ROOT / "lab" / "venv_check.py"), "--only", ".venv"], cwd=str(ROOT))
     # the weights moved into models/<room>/ once (an install of 2.0.6), before anything is read
     subprocess.run([py, str(ROOT / "lab" / "migrate_models.py"), "--auto"], cwd=str(ROOT))
 
@@ -147,25 +179,42 @@ def main(argv):
         studio_gpu = "0"                                # an Arc's index (SYCL is the Linux engine's for now)
     guard_say = ""
     s = smi()
-    binp = engine_bin(card_answers(s))
-    cpu_engine = binp.parent.name == "cpu"              # HERESY 2686: the package's CPU engine takes no card, so no guard and no CUDAn
-    if not env.get("YUE2CPP_GPU") and s and not cpu_engine:
+    answers = {}
+    card = lambda: answers.setdefault("card", card_answers(s))   # noqa: E731  nvidia-smi asked once, and only when needed
+    kind, binp, backend, vk_gpus, kind_say = engine_choice(env, card)
+    cpu_engine = kind == "cpu" or (not kind and binp.parent.name == "cpu")   # HERESY 2686: the package's CPU engine takes no card, so no guard and no CUDAn
+    vulkan = kind == "vulkan"                           # HERESY 3109: nor the Vulkan engine, which counts its devices its own way
+    if backend:
+        env["GGML_BACKEND"] = backend
+    elif vulkan and env.get("GGML_BACKEND", "") and not env["GGML_BACKEND"].startswith(("Vulkan", "CPU")):
+        env.pop("GGML_BACKEND")                         # a CUDAn left from another start names no Vulkan device
+    env["YUE2_ENGINE"] = kind or env.get("YUE2_ENGINE", "")   # the engine's environment says what it is (lab/gpu_roles.py reads it)
+    if not env.get("YUE2CPP_GPU") and s and not cpu_engine and not vulkan:
         r = subprocess.run([py, str(ROOT / "lab" / "gpu_guard.py"), "--pick", studio_gpu or "0", "8000"], capture_output=True, text=True, encoding="utf-8", errors="replace")
         pick, told = r.stdout.strip(), r.stderr.strip()
         if pick and pick != (studio_gpu or "0"):
             guard_say, studio_gpu = f"GPU{studio_gpu or 0} did not pass the guard; GPU{pick} instead · {told}", pick
         elif not pick:
             guard_say = f"no card passes the guard; GPU{studio_gpu or 0} all the same, it may run out of memory · {told}"
-    if studio_gpu and studio_gpu != "0" and not env.get("GGML_BACKEND") and not cpu_engine:
+    if studio_gpu and studio_gpu != "0" and not env.get("GGML_BACKEND") and not cpu_engine and not vulkan:
         env["GGML_BACKEND"] = "CUDA" + studio_gpu
 
     port = env.get("YUE2CPP_PORT", "7777")
-    batch = env.get("YUE2CPP_BATCH", "2")
+    batch = env.get("YUE2CPP_BATCH", "1" if vulkan else "2")   # HERESY 3109: one song a pass on the Vulkan beta, as on the Arc
 
-    # the backbone (HERESY 1794, 2065, 2183)
+    # the backbone (HERESY 1794, 2065, 2183; 3140: the 4.6B, and the update's switch to it once, before settings.json is read)
+    if default_model:
+        try:
+            line = default_model.words(ROOT, default_model.migrate(ROOT))
+            if line:
+                say(line)
+        except OSError as e:                        # said, never a silent gap; the Studio starts all the same
+            say(f"the switch to the Studio's new default did not run: {e}")
     quant = env.get("YUE2CPP_QUANT", "") or str((jload(ROOT / "settings.json", {}) or {}).get("model") or "")
 
     def studio_default():
+        if default_model:
+            return default_model.studio_default(ROOT)
         for m in ("RS-TW-2.0x0.75", "RS-FW-2.4x0.75"):
             for q in ("BF16", "Q8_0", "Q6_K"):
                 if bb(f"{m}-{q}").is_file():
@@ -198,7 +247,7 @@ def main(argv):
     for p in missing:
         say(f"missing {p.relative_to(ROOT) if ROOT in p.parents else p}")
     if missing:
-        say("the engine comes with the package (engine\\cuda and engine\\cpu on Windows, engine/ on a Mac), the models from the installer or Engine -> Models")
+        say("the engine comes with the package (engine\\cuda and engine\\cpu on Windows, engine\\vulkan beside them in a package that brings it, engine/ on a Mac), the models from the installer or Engine -> Models")
         return 1
 
     host = listen_host(env)                            # HERESY 2936: this computer alone on Windows and macOS until Engine → Security opens it
@@ -235,7 +284,7 @@ def main(argv):
                 gpu_used, gpu_total = float(parts[1]), float(parts[2])
             except ValueError:
                 pass
-    on_gpu = env.get("CUDA_VISIBLE_DEVICES", "all") != "" and not env.get("GGML_BACKEND", "").startswith("CPU") and not cpu_engine
+    on_gpu = env.get("CUDA_VISIBLE_DEVICES", "all") != "" and not env.get("GGML_BACKEND", "").startswith("CPU") and not cpu_engine and not vulkan
     fp16 = env.get("YUE2CPP_FP16_MATMUL", "auto")
     if fp16 == "auto":
         fp16 = "1" if (on_gpu and cc.startswith("7.")) else "0"
@@ -268,7 +317,12 @@ def main(argv):
         say(f"The Studio's port: {port}  · this machine: http://127.0.0.1:{port}  · your network: http://{lan}:{port}")
     if guard_say:
         say("guard " + guard_say)
-    if gpu_name and on_gpu:
+    if kind_say:                                        # HERESY 3109: why this engine, when it is not the plain one
+        say("engine " + kind_say)
+    if vulkan and not env.get("GGML_BACKEND", "").startswith("CPU"):   # HERESY 3109: issue #19, the beta a tester reports from
+        say("  gpu          " + (vk_gpus[0] if vk_gpus else "no Vulkan GPU seen: the processor") +
+            " · Vulkan (beta, no guarantees; reports to github.com/igrbible/Ruach_Studio/issues/19)")
+    elif gpu_name and on_gpu:
         say(f"  gpu          {gpu_name} · {gpu_used / 1024:.1f} of {gpu_total / 1024:.1f} GiB in use · compute {cc}")
     elif gpu_name:
         say("  gpu          hidden: this run uses the CPU (" + ("the CPU engine, YUE2_ENGINE=cpu" if cpu_engine else
@@ -280,8 +334,8 @@ def main(argv):
     if fp16 == "1":
         say(f"  matmul       FP16 tensor cores (compute {cc} has no BF16 tensor cores; YUE2CPP_FP16_MATMUL=0 turns it off)")
     say("  backbones    " + ", ".join(models))
-    kind = binp.parent.name if binp.parent.name in ("cuda", "cpu") else ""   # HERESY 2686: which of the package's two runs
-    say("  engine       " + (f"engine{os.sep}{kind} · " if kind else "") + "up to " + (f"{batch} songs" if batch != "1" else "1 song") + " per pass")
+    shown = binp.parent.name if binp.parent.name in ("cuda", "vulkan", "cpu") else ""   # HERESY 2686: which of the package's engines runs (3109: three)
+    say("  engine       " + (f"engine{os.sep}{shown} · " if shown else "") + "up to " + (f"{batch} songs" if batch != "1" else "1 song") + " per pass")
     page = ROOT / "build" / "tools" / "public" / "index.html"
     env["RUACH_PAGE"] = str(page)
     if not page.is_file():

@@ -13,6 +13,8 @@ addresses only, HERESY 1114). One door for a script, a DAW, an agent: the engine
     GET  /api/v1/takes/NAME/audio         -> the WAV (the engine serves it)
     POST /api/v1/takes/NAME/marks         {rating, favorite, note}
     POST /api/v1/takes/NAME/reaper        the take as a REAPER project -> where to fetch it
+    GET  /api/v1/takes/NAME/lanes         ?set= the lanes a stem may come back to (each set, the newest first, when none is named); 2.2.0, experimental: only with DAW: next features on
+    POST /api/v1/takes/NAME/version       ?set= &lane= &file= &from=reaper &printed_bytes=N (the body's first N bytes «printed», the stem after them): a stem from another DAW (the file as the body) as a version of a lane; 2.2.0, experimental: only with DAW: next features on
     GET  /api/v1/takes/NAME/artwork       -> its artwork (JPEG, 768 px), when it has one
     POST /api/v1/takes/NAME/artwork       draw it: {again, seed} -> {status} while drawing, then what was drawn
     GET  /api/v1/takes/NAME/derived       the Refiner's tree: every branch made from the take, and what runs
@@ -146,7 +148,7 @@ def openapi():
         return o
     s, i, b, a = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}, {"type": "array"}
     song = {"style": s, "lyrics": s, "title": s, "mode": {"type": "string", "enum": ["direct", "full", "melody"]},
-            "instrumental": b, "duration": {"type": "number"}, "min_seconds": {"type": "number"}, "music_seed": i, "sound_seed": i, "abc": s, "loras": a,
+            "instrumental": b, "duration": {"type": "number"}, "min_seconds": {"type": "number"}, "music_seed": i, "sound_seed": i, "score_seed": i, "abc": s, "loras": a,
             "vae": s, "workspace": s, "cfg_scale": {"type": "number"}, "cfg_lyrics": {"type": "number"}, "midi_b64": s, "midi_key": s, "midi_ins": {"type": "string", "enum": ["auto", "keep", "none"]}}
     return {"openapi": "3.1.0",
             "info": {"title": "Ruach Studio API", "version": VERSION,
@@ -168,6 +170,12 @@ def openapi():
                 "/takes/{name}/marks": {"post": op("Like (1), dislike (-1), none (0); favourite; a note",
                                                    {"rating": i, "favorite": b, "note": s}, [("name", "path", "string")])},
                 "/takes/{name}/reaper": {"post": op("The take as a REAPER project", {"midi_b64": s}, [("name", "path", "string")])},
+                "/takes/{name}/lanes": {"get": op("2.2.0, experimental, only with Engine → Defaults → DAW: next features on (else 403 in words): the lanes a stem may come back to, of the set named or of each set", params=[("name", "path", "string"), ("set", "query", "string")])},
+                "/takes/{name}/version": {"post": op("2.2.0, experimental, only with Engine → Defaults → DAW: next features on (else 403 in words): a stem from another DAW (the sound file as the body, not JSON) as a version of a lane: the lane's length within 0.05 s and at its rate; "
+                                                     "printed: what the project it was rendered from printed into the lane (its notes' «Ruach printed LANE: {…}» line), set aside on it; "
+                                                     "printed_bytes=N sends it as the body's first N bytes, the stem after them (an address stops at 8 KB)",
+                                                     params=[("name", "path", "string"), ("set", "query", "string"), ("lane", "query", "string"), ("file", "query", "string"), ("from", "query", "string"),
+                                                             ("printed", "query", "string"), ("printed_bytes", "query", "integer")])},
                 "/takes/{name}/derived": {"get": op("The Refiner's tree of the take: branches, their files, what runs", params=[("name", "path", "string")])},
                 "/takes/{name}/stems": {"post": op("Split into stems", {"mode": {"type": "string", "enum": ["vocals", "four"]}}, [("name", "path", "string")])},
                 "/takes/{name}/debuzz": {"post": op("The VAE's frame buzz out", {"strength": {"type": "number"}, "source": s}, [("name", "path", "string")])},
@@ -193,6 +201,22 @@ def handle(method, path, query, body, headers, ctx):
     if m.group(1) != VERSION:
         return 404, {"error": f"API v{m.group(1)} does not exist; this Studio speaks v{VERSION}"}
     rest = (m.group(2) or "/").rstrip("/") or "/"
+    # DAW Ф5 · 07: a stem back from another DAW (the REAPER action «Send stem to the Studio»): its file is the body, never read as JSON
+    mb = re.match(r"^/takes/([^/]+)/(lanes|version)$", rest)
+    if mb and ctx.get("daw_return") and (method, mb.group(2)) in (("GET", "lanes"), ("POST", "version")):
+        name, dr = mb.group(1), ctx["daw_return"]
+        if dr.get("on") and not dr["on"]():              # 2.1.0's safety: only with Engine → Defaults → «DAW: next features» on
+            return 403, {"error": dr.get("off") or "a stem back from another DAW answers only with Engine → Defaults → «DAW: next features» on"}
+        if "/" in name or name.startswith(".") or not (ctx["outputs"] / name / "meta.json").is_file():
+            return 404, {"error": f"no take {name}"}
+        if mb.group(2) == "lanes":
+            return 200, dr["lanes"](name, str(query.get("set") or ""))
+        printed, stem = str(query.get("printed") or "") or None, body or b""   # what the project printed into the lane
+        if query.get("printed_bytes"):                   # the skeptic, 03.12.2026: in the body (its first N bytes), as an address stops at 8 KB
+            import daw_return
+            printed, stem = daw_return.split_printed(stem, query["printed_bytes"])
+        return 200, dr["version"](name, str(query.get("set") or ""), str(query.get("lane") or ""), str(query.get("file") or "stem.wav"), stem,
+                                  str(query.get("from") or "file"), printed)
     data = json.loads(body.decode("utf-8")) if body else {}
     col, outputs, cfg = ctx["collection"], ctx["outputs"], ctx["config_dir"]
 
@@ -250,7 +274,7 @@ def handle(method, path, query, body, headers, ctx):
         duration = data.get("duration") or (math.ceil(score["seconds"]) if score else 180)
         req = {"style": style, "lyrics": lyrics, "cot": mode, "title": str(data.get("title") or "")[:120],
                "duration": float(duration)}
-        for k_in, k_out in (("music_seed", "lm_seed"), ("sound_seed", "seed")):
+        for k_in, k_out in (("music_seed", "lm_seed"), ("sound_seed", "seed"), ("score_seed", "abc_seed")):   # HERESY 3169: the score's own
             if data.get(k_in) is not None:
                 req[k_out] = int(data[k_in])
         # HERESY 1156 (Viktor: «Для проб стилей сто процентов 120 секунд пробы»): the music may not end before this; without
@@ -307,6 +331,9 @@ def handle(method, path, query, body, headers, ctx):
             row = next((r for r in col.catalog(outputs, cfg())["takes"] if r["name"] == name), {})
             req = json.load(open(d / "request.json", encoding="utf-8")) if (d / "request.json").is_file() else {}
             made = {k: req.get(k) for k in ("style", "lyrics", "abc", "cot", "duration", "lm_seed", "seed", "loras", "vae", "steps", "solver")}
+            for k in ("abc_seed", "preset"):                 # HERESY 3169: said only by a take that keeps them
+                if req.get(k) is not None:
+                    made[k] = req[k]
             art = ctx["art"]["info"](name) if ctx.get("art") else None
             return 200, dict(_row(row), request=made, audio=f"/api/v1/takes/{name}/audio",
                              artwork=f"/api/v1/takes/{name}/artwork" if art else None)

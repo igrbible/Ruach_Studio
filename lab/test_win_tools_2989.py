@@ -6,8 +6,8 @@ and Cyrillic with its licence and SOURCE.txt and nothing else, refused whole whe
 lab/winx puts runtime/<name> first on PATH once; Engine → Models has a part «programs» on Windows, which the twin checks, fetches and then finds
 here; the rooms that need ffmpeg say so in words with where it comes from (the Debunker, the Remaster, the Bank Builder, the Trainer's set,
 the upload guard), and a file's «never for training» tag is not read as absent without ffprobe; the Orchestra's FluidSynth comes from the
-package on Windows and an SFZ says it does not play there; .venv-art and .venv-read are planned and made on Windows by uv, for the card or the
-processor, at narrator-higgs-setup.sh's pins.
+package on Windows and an SFZ says it does not play there; .venv-art is planned and made on Windows by uv, for the card or the
+processor (.venv-read went with Higgs, HERESY 3094).
     .venv/bin/python lab/test_win_tools_2989.py"""
 import contextlib
 import hashlib
@@ -195,9 +195,12 @@ with tempfile.TemporaryDirectory() as d:
               and [s["name"] for s in steps[1:]] == list(wt.PINS), "Windows: --only programs is the part and a step each")
         a, steps = twin.plan(["--check"], KIT)
         check(steps[0]["op"] == "part" and steps[0]["id"] == "programs", "Windows: a whole check starts with the programs")
-        a, steps = twin.plan(["--only", "none", "--higgs", "bf16", "--yes"], KIT)
-        check(any(s["op"] == "tool" and s.get("make") == "read" and s["what"] == ".venv-read" for s in twin.flat(steps)),
-              "Windows: Higgs's fetch makes .venv-read")
+        try:
+            twin.parse(["--only", "none", "--higgs", "bf16", "--yes"])
+            said = ""
+        except twin.Usage as e:
+            said = str(e)
+        check("read" not in vw.ENVS and "taken out" in said, f"Windows: no Higgs fetch (said: {said}), no .venv-read (HERESY 3094)")
         a, steps = twin.plan(["--only", "none", "--qwen", "2512-q4", "--yes"], KIT)
         check(any(s["op"] == "tool" and s.get("make") == "art" for s in twin.flat(steps)), "Windows: a painter's fetch makes .venv-art")
     finally:
@@ -304,9 +307,7 @@ with tempfile.TemporaryDirectory() as d:
     check(orchestra.renderers_missing(k, nt=False) == "the renderers are not built: heresy/MISC/claude-tc/midi/build-renderers.sh builds them",
           "Linux: both renderers built, as before")
 
-# ── .venv-art and .venv-read on Windows: planned and made by uv, for the card or the processor ─────────────────────────────────
-hig = (KIT / "tools" / "narrator-higgs-setup.sh").read_text(encoding="utf-8")
-check(f"TORCH={vw.TORCH};" in hig and f"TRANSFORMERS={vw.TRANSFORMERS} " in hig, f"Higgs's pins as narrator-higgs-setup.sh's: torch {vw.TORCH}, transformers {vw.TRANSFORMERS}")
+# ── .venv-art on Windows: planned and made by uv, for the card or the processor ─────────────────────────────────────────────────
 check(vw.device([8.6]) == "cuda" and vw.device([6.1, 7.0]) == "cpu" and vw.device([]) == "cpu", "the card's PyTorch from compute 7.5 (2686), else the processor's")
 cpu, cuda = vw.art_requirements(KIT, "cpu"), vw.art_requirements(KIT, "cuda")
 check(not any("+cu" in x for x in cpu) and f"--extra-index-url {vw.CPU_INDEX}" in cpu and any("+cu128" in x for x in cuda)
@@ -318,10 +319,6 @@ with tempfile.TemporaryDirectory() as d:
           and p[1][:5] == ["uv.exe", "pip", "install", "--python", str(root / ".venv-art" / "Scripts" / "python.exe")]
           and p[1][-1] == str(root / "tmp" / "requirements-art-cuda.txt") and p[-1][:2] == [str(root / ".venv-art" / "Scripts" / "python.exe"), "-c"],
           "art: the venv by uv with Python 3.12, its requirements, its imports")
-    p = vw.plan("read", root, "cpu", "uv.exe", nt=True)
-    check(p[1][-3:] == [f"torchaudio=={vw.TORCH}", "--index-url", vw.CPU_INDEX] and f"transformers=={vw.TRANSFORMERS}" in p[2],
-          "read: torch for the processor, then transformers 5")
-    check(vw.plan("read", root, "cuda", "uv", nt=True)[1][-1] == vw.CUDA_INDEX, "read: torch for the card (CUDA 12.8)")
     ran = []
 
     def run(c, **kw):
@@ -331,10 +328,13 @@ with tempfile.TemporaryDirectory() as d:
             (Path(c[-1]) / "Scripts" / "python.exe").write_bytes(b"")
         return subprocess.CompletedProcess(c, 0, "", "")
     lines = []
-    check(vw.make("read", root, "cpu", out=lines.append, run=run, uv="uv.exe", nt=True) is None and vw.here("read", root, nt=True)
-          and len(ran) == 4 and (root / ".venv-read" / vw.MADE).read_text(encoding="utf-8").strip() == "cpu",
-          "read: made, its mark says for what")
-    check(vw.make("read", root, "cpu", run=lambda c, **kw: check(False, "nothing runs again"), uv="uv.exe", nt=True) is None, "read: a second time runs nothing")
+    made = Path(d) / "Made here" / "Ruach Studio"           # HERESY 3094: what read's checks held, now art's, in a root of its own
+    (made / "lab").mkdir(parents=True)
+    shutil.copyfile(LAB / "requirements-art.txt", made / "lab" / "requirements-art.txt")
+    check(vw.make("art", made, "cpu", out=lines.append, run=run, uv="uv.exe", nt=True) is None and vw.here("art", made, nt=True)
+          and len(ran) == 3 and (made / ".venv-art" / vw.MADE).read_text(encoding="utf-8").strip() == "cpu",
+          "art: made, its mark says for what")
+    check(vw.make("art", made, "cpu", run=lambda c, **kw: check(False, "nothing runs again"), uv="uv.exe", nt=True) is None, "art: a second time runs nothing")
 
     def fail(c, **kw):
         return subprocess.CompletedProcess(c, 1 if c[1:2] == ["pip"] else 0, "", "error: no wheel for torch==2.11.0\n")

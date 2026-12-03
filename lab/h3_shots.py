@@ -34,7 +34,10 @@ SIZES = {"final": {"16:9": (1280, 704), "9:16": (704, 1280), "1:1": (896, 896)},
          "draft": {"16:9": (1280, 704), "9:16": (704, 1280), "1:1": (896, 896)},
          "fast": {"16:9": (832, 480), "9:16": (480, 832), "1:1": (640, 640)}}
 NEED = {"draft": 23500, "fast": 17000, "final": 23500}   # HERESY 2356: a card's room a mode asks for (704p peaked at 23.8 GB on 10.11)
-NEED_MB = 17000
+# HERESY 3177 (the proof of 3157, 02.12.2026: the collector's spread started a worker for a waiting draft on a card with 19 GB free, the DDSP
+# trainer's 5.4 GB beside it, and the draft ran out of memory at its 1280 × 704): the room a card must have for the spread to start a worker
+# there is the most any mode asks, since the worker takes whatever shot waits (h3_worker.steal); 2356 raised the draft's and left this at 17 GB
+NEED_MB = max(NEED.values())
 STRETCH = vg.STRETCH                                     # HERESY 2356: a shot this much longer than one pass is made in one, the clip stretching it
 
 
@@ -61,6 +64,13 @@ def ready(kit):
     if not _py(kit).is_file():
         missing.append(str(_py(kit)))
     return {"ready": not missing, "missing": missing}
+
+
+def not_here(kit):
+    """HERESY 3157: the words when MiniMax H3 is not here (what is missing, and that Engine → Models and LoRAs fetches it), "" when it is: said
+    before a card is asked for (the room's 🎬, the night queue's order), not «no card free» and a wait that would end in these words."""
+    r = ready(kit)
+    return "" if r["ready"] else "MiniMax H3 is not here: " + ", ".join(r["missing"]) + " (Engine → Models and LoRAs fetches them)"   # HERESY 2962: no command line
 
 
 def _root(kit):
@@ -118,14 +128,19 @@ def hero_last_gone(plan):
     return HERO_LAST_GONE if isinstance(h, dict) and h.get("last") else ""
 
 
+def has_worker(kit, mode):
+    """HERESY 3020: a worker of that mode's kind alive, whose queue a shot joins when no card is free (shoot() then refuses nothing)."""
+    return any(x["alive"] and x["kind"] == _kind(mode) for x in workers(kit))
+
+
 def shoot(kit, name, i, prompt, mode="draft", free_cards=(), seed=None, first=True, size="16:9"):
     """A shot into a card's queue: the card already running a worker of this mode's kind with the shortest queue, else a free card (its worker started).
     HERESY 2995: a plan that asked the hero's picture as the last frame (2361's hero.last) is shot without it, the job saying so (said)."""
     if mode not in MODES:
         raise ValueError("draft, fast or final")
-    r = ready(kit)
-    if not r["ready"]:
-        raise FileNotFoundError("MiniMax H3 is not here: " + ", ".join(r["missing"]) + " (Engine → Models and LoRAs fetches them)")   # HERESY 2962: no command line
+    gone = not_here(kit)                            # HERESY 3157: its words in one place
+    if gone:
+        raise FileNotFoundError(gone)
     plan = vg.get(kit, name)
     s = vg._shot_of(plan, i)
     prompt = str(prompt or "").strip()
@@ -144,7 +159,7 @@ def shoot(kit, name, i, prompt, mode="draft", free_cards=(), seed=None, first=Tr
         if gpu is None and cards:
             gpu = cards[0]["gpu"]
         if gpu is None:
-            raise RuntimeError("no card free for MiniMax H3 now: it needs about 17 GB of one card")
+            raise RuntimeError(f"no card free for MiniMax H3 now: it needs about {round(need_mb(mode) / 1024)} GB of one card")   # HERESY 3177: its mode's
         sp = _root(kit) / f"gpu{gpu}-{_kind(mode)}"
         sp.mkdir(parents=True, exist_ok=True)
         now = time.time()
@@ -219,6 +234,18 @@ def status(kit, name):
             if f.suffix == ".run" and w.get("job") == f.stem and w.get("steps"):      # HERESY 1870: the step it is at
                 job.update(step=w.get("step"), steps=w.get("steps"))
             jobs.append(job)
+    # HERESY 3177b (the proof of 3157: a draft that ran out of memory, shot again and set into the plan, still showed «H3 failed» on its card):
+    # a failure that a later try of the same shot answers (queued, running, made or set) is past and not listed; its record stays on disk
+    later = {}
+    for sp in sorted(_root(kit).glob("gpu*-*")) if _root(kit).is_dir() else []:
+        for f in sp.glob(f"{name}--*"):
+            if f.suffix in (".json", ".run", ".done", ".set") and f.name != "worker.json":
+                try:
+                    _, i, stamp = f.stem.rsplit("--", 2)
+                except ValueError:
+                    continue
+                later[int(i)] = max(later.get(int(i), ""), stamp)
+    jobs = [j for j in jobs if not (j["state"] == "failed" and later.get(j["i"], "") > j["file"].rsplit("--", 1)[-1])]
     return {"name": name, "jobs": sorted(jobs, key=lambda j: (j["i"] or 0)), "workers": workers(kit), **ready(kit)}
 
 

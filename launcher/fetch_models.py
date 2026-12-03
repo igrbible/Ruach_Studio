@@ -4,8 +4,10 @@ each file said with its size before anything comes, at the revisions pinned in h
 (tools/hf_guard.py: the pin, the pinned size, our manifest's SHA-256), each file put into its room as lab/paths.py places it.
 A file Hugging Face does not give comes from the second channels (heresy/hf-channels.tsv), held to the same SHA-256, its line naming who gave it.
 
-    python launcher/fetch_models.py                  the whole of YuE2 (HERESY 2952): the Studio's default backbone and m-a-p's own at this
-                                                     card's quant, m-a-p's Standard decoder and ours (RS x3 v1), the transcriber (SheetSage2
+    python launcher/fetch_models.py                  the whole of YuE2 (HERESY 2952): the Studio's default backbone (HERESY 3140: YuE2-RS-FTW-4.6B
+                                                     at Q8_0, Q6_K for a card that takes Q6_K, from its own repo once heresy/hf-revisions.txt pins it;
+                                                     RS-TW 2.0x0.75 before) and m-a-p's own at this card's quant, m-a-p's Standard decoder and ours
+                                                     (RS x3 v1), the transcriber (SheetSage2
                                                      with MERT, F32) and its Refined mode (anime-song's, CC BY-NC 4.0)
     python launcher/fetch_models.py --quant Q8_0     another quant: BF16, Q8_0, Q6_K, Q5_K_M (m-a-p's own: no fine-tune at it)
     python launcher/fetch_models.py --transcriber-only   the transcriber and its Refined mode alone (Engine -> Models on Windows without
@@ -29,6 +31,14 @@ import winx  # noqa: E402
 winx.utf8_console()   # HERESY 2935: run by hand with its output in a file (cp1251), it ended on the first non-Latin letter
 
 V2, FT = "goldhub/Ruach_Studio_Models_v2", "goldhub/YuE2-RS-Finetunes"
+# HERESY 3140 (Viktor 01.12.2026: «включать нашу 4.6B модель + x3 v1 декодер основными по дефолту»; «модель 4.6B тянем из её собственного репо»):
+# YuE2-RS-FTW-4.6B, the Studio's default from 2.1.0, from its own repo (the GGUFs at its root); fetch-models.sh's FTW
+FTW = "goldhub/YuE2-RS-FTW-4.6B"
+
+
+def ftw_quant(quant):
+    """the 4.6B's quant for the card's (lab/default_model.py's ftw_quant): Q8_0 for BF16 and Q8_0, Q6_K for Q6_K, none below"""
+    return {"BF16": "Q8_0", "Q8_0": "Q8_0", "Q6_K": "Q6_K"}.get(quant, "")
 NT = os.name == "nt"
 
 
@@ -164,7 +174,7 @@ def main(argv):
     ap.add_argument("--yes", "-y", action="store_true")
     a = ap.parse_args(argv)
     quant = a.quant or (mac_quant() if sys.platform == "darwin" else card_quant())
-    v2r, ftr = rev(V2), rev(FT)
+    v2r, ftr, ftwr = rev(V2), rev(FT), rev(FTW)
     entries = []
     # HERESY 2952 (Viktor 23.11.2026, after a tester's «Cover or Remix» stayed dead on Windows: «и под Линь и под наши форки Винды и мака в базовые скачивания включи полный набор всех моделей бекбона YuE2»; asked what the whole set is, «Весь YuE2»):
     # m-a-p's own backbone beside ours, the transcriber in F32 (HERESY 2625) and its Refined mode at its own pin with its LICENSE and NOTICE (2388);
@@ -176,8 +186,15 @@ def main(argv):
                                                      "models/SheetSage2-Refined/NOTICE.md")]   # paths: repo
     if a.transcriber_only:
         entries = rest
-    elif quant != "Q5_K_M":                            # the Studio's default, RS-TW 2.0x0.75, else RS-FW 2.4x0.75, at the quant
-        for m in ("RS-TW-2.0x0.75", "RS-FW-2.4x0.75"):
+    elif quant != "Q5_K_M":
+        # HERESY 3140: the Studio's default, the 4.6B at its quant, once its repo is pinned here (a repo of ours comes only at a pin our
+        # manifest holds); else, as before, RS-TW 2.0x0.75, else RS-FW 2.4x0.75, at the quant
+        fq = ftw_quant(quant)
+        if fq and ftwr != "main":
+            rows, _ = plan([(FTW, ftwr, f"YuE2-RS-FTW-4.6B-{fq}.gguf", "models", "song")])
+            if rows and rows[0][0] != "gone":
+                entries.append((FTW, ftwr, f"YuE2-RS-FTW-4.6B-{fq}.gguf", "models", "song"))
+        for m in () if entries else ("RS-TW-2.0x0.75", "RS-FW-2.4x0.75"):
             rows, _ = plan([(FT, ftr, f"YuE2-3B-{m}-{quant}.gguf", "models", "song")])
             if rows and rows[0][0] != "gone":
                 entries.append((FT, ftr, f"YuE2-3B-{m}-{quant}.gguf", "models", "song"))

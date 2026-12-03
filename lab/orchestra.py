@@ -406,6 +406,15 @@ def load_notes(folder):
     return d.get("notes", []), d.get("instruments", [])
 
 
+def given_velocities(folder, n):
+    """HERESY 3118: the velocities a MIDI set carries for its n notes (a file of one's own, midi_lanes.py), or None (MuScriptor's: measured)."""
+    try:
+        v = json.load(open(os.path.join(folder, "notes.json"), encoding="utf-8")).get("velocities")
+    except (OSError, ValueError):
+        return None
+    return [max(1, min(127, int(x))) for x in v] if isinstance(v, list) and len(v) == n else None
+
+
 # ---- HERESY 1883: a stem's MIDI render as a version of it in the Refiner's DAW (daw.py takes a branch made from a stem, its first file of the
 # take's length, as a version of that strip): «instead» the render alone, «over» the stem and the render, «octave» the stem and the render an
 # octave away (−6 dB). The render is matched to the stem's level. The map group → instrument lives in user/orchestra.json; a group without one
@@ -520,7 +529,7 @@ def make_version(kit, d, source, inst=None, mode="instead", shift=12, size="", j
         raise ValueError("the stem's MIDI has no notes")
     if job is not None:
         job.update(status="running", stage="velocity")
-    vel = velocities(notes, stem)
+    vel = given_velocities(folder, len(notes)) or velocities(notes, stem)   # HERESY 3118: a file's own as written
     if mode == "octave":
         notes = [[a, b, min(127, max(0, p + shift)) if not dr else p, pr, dr] for a, b, p, pr, dr in notes]
     info = sf.info(str(stem))

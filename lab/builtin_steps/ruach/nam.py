@@ -51,7 +51,11 @@ def main(set_dir, outdir, params_file):
             raise nam_amp.Refused(f"{c['name']}: the Studio cannot read its {e} yet; choose another capture") from None
         except ValueError as e:
             raise nam_amp.Refused(f"{c['name']}: {e}") from None
-        stem, own, name = stem_file(set_dir, str(p.get("stem") or "guitar"), c.get("group", ""), p.get("_versions") or {})
+        one = p.get("_lane") if isinstance(p.get("_lane"), dict) else None   # HERESY 3122: the DAW's insert: one lane's file alone, its version back
+        if one:
+            stem, own, name = Path(str(one["file"])), None, str(one["name"])
+        else:
+            stem, own, name = stem_file(set_dir, str(p.get("stem") or "guitar"), c.get("group", ""), p.get("_versions") or {})
         x, rate = sf.read(str(stem), always_2d=True, dtype="float32")
         drive, out_db, mix = float(p.get("drive") or 0), float(p.get("level") or 0), float(p.get("mix") if p.get("mix") is not None else 100) / 100
         # HERESY 2994: Auto is the generic cab after one of the Studio's guitar amps captured without a cabinet (the list's «head»)
@@ -62,8 +66,8 @@ def main(set_dir, outdir, params_file):
         raise SystemExit(str(e)) from None
     out = "nam.flac"
     sf.write(str(outdir / out), y, rate, subtype="PCM_24")
-    source = f"derived/{set_dir.name}/{own.name}"
-    lane = str(p.get("lay") or "lane") == "lane"
+    source = str(one["source"]) if one else f"derived/{set_dir.name}/{own.name}"
+    lane = not one and str(p.get("lay") or "lane") == "lane"
     f = {"name": f"NAM · {c['name']} · {name}", "file": out, "seconds": round(len(y) / rate, 2)}
     if lane:
         f["track"] = "nam"                              # a strip of its own in the DAW, beside the stem it plays (Pianoteq's way)

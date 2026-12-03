@@ -15,6 +15,27 @@
 //   🔥 💎, its reaction and its 👍 👎 on the right, live as in the cards; find, clear (asked first). Ctrl+H and Ctrl+J open it, also in a browser
 //   tab: measured with real keys (XTest into Chromium on a virtual screen, a tab and an --app window): the page's keydown comes first and its
 //   preventDefault keeps Chromium's own History and Downloads closed.
+// HERESY 3083 (Viktor 28.11.2026: «по Ctrl+J изначально пустота во вкладке, пока не щёлкну на заголовок "Скачивания"»): the window opened from
+//   closed painted nothing but «Loading…» until the lab's answer came, where a click on a tab paints what the page holds at once. The answer comes
+//   late whenever the browser's six connections to the Studio are taken (the page's long reads, a download running over the VPN): measured, with
+//   them taken the list stood at «Loading…» for as long as they were. Now the window paints what it holds at once and again when the lab answers;
+//   this page's own downloads are kept through that answer, which may not know them yet.
+// HERESY 3084 (Viktor 28.11.2026: «Наш оверлей загрузок не показывает активный прогресс скачиваемого трека»): a link of the Studio's own was
+//   handed to the browser (a[download]), whose progress a page cannot know. The page now reads it itself (fetch, the bytes counted as they come)
+//   and gives the browser the whole file when it is in: the row shows «Preparing the file…» until the first byte (the lab tags and signs a take
+//   before it sends it), then the percent and the bytes, then Saved; ✕ stops it; a failure says the server's words. A link of another site, a
+//   modified click, a blob or data link, and a file over 2 GB by its length go to the browser as before. A page left while one runs asks first.
+// HERESY 3135 (Viktor 01.12.2026: a download, the Librarian's ZIP among them, came whole into memory and only then did the browser ask where to save it,
+//   while on a remote session nothing showed it had started; and two ZIPs said «Сохранено · 74.5 МБ» though he never saved them): a neutral value that
+//   lied, «Saved» said when the page had only handed the file to the browser, which may still have been refused its place. Now, as Chrome's own
+//   downloads go: where the browser has the File System Access API (Chromium, over https or on this computer) and the click is the user's, the place and
+//   the name are asked FIRST (showSaveFilePicker), then the file is written there as it comes, its progress on its row; «Saved» only once the file is
+//   written and closed, under the name the user gave it (the row and the history keep that name); the save window closed says «Not saved» and nothing
+//   is fetched; a stop or a failure writes nothing (the empty file the save window left is taken away). The Librarian's ZIP asks at the Export click, then
+//   packs and writes into the place chosen (HeresyHistory.ask; a link may carry its place as ruachSaveTo). Elsewhere (Firefox, Safari, an address over
+//   http, no click of the user's at hand) the old way, its end said truly: «Handed to the browser», never «Saved». A download asked first is kept in the
+//   history only once it is written. The file's handle is kept in this browser (IndexedDB), so the window tells when a saved file is no longer where it
+//   was saved, wherever the browser lets the page look (in this session; later only where it kept the permission): it never guesses.
 (function () {
   "use strict";
   var SCOPE = (function () { try { return new URLSearchParams(location.search).get("scope") || ""; } catch (e) { return ""; } })();
@@ -22,6 +43,7 @@
   var LOCAL = "ruach.history.local", MIN_HEARD = 3, CHUNK = 150;
   var KEEP = { plays: { days: 30, most: 2000 }, downloads: { days: 90, most: 1000 } };
   var H = {}, data = { plays: [], downloads: [] }, lab = null, cur = null, ui = null, tab = "plays", find = "", shown = 0, rowsNow = [];
+  var loaded = false, LIVE = {}, LIVE_MOST = 2 * 1073741824;     // HERESY 3083: the lab's answer had once; 3084: this page's downloads, read by itself
 
   function tr(s) { return window.RuachI18n ? window.RuachI18n.t(s) : s; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
@@ -85,7 +107,9 @@
           mine.downloads.forEach(function (x) { apply(data, Object.assign({ op: "download" }, x)); });
         }
       } else if (lab === false) data = trim(mine || { plays: [], downloads: [] });
+      if (d || lab === false) loaded = true;
       if (cur && cur.sent) apply(data, Object.assign({ op: "play" }, entry(cur)));
+      Object.keys(LIVE).forEach(function (id) { apply(data, Object.assign({ op: "download" }, LIVE[id].row)); });   // HERESY 3083: this page's, the answer may not know them yet
       return data;
     });
   }
@@ -145,24 +169,256 @@
     var m = /\.([A-Za-z0-9]{1,8})$/.exec(file || ""), q = /[?&]fmt=([a-z0-9]+)/i.exec(href || "");
     return (m ? m[1] : q ? q[1] : "").toLowerCase();
   }
-  function saved(a) {
+  function saved(a, how) {
     var href = a.href || "", file = a.getAttribute("download") || "", name = "";
     try { var u = new URL(href, location.href); if (u.protocol !== "blob:" && u.protocol !== "data:") { name = u.searchParams.get("name") || ""; if (!file) file = decodeURIComponent(u.pathname.split("/").pop() || ""); } } catch (e) { /* no address of ours */ }
     var t = findTake(name);
     if (!t) name = "";
-    send({ op: "download", id: rid(), t: now(), name: name, title: t ? titleOf(t) : file || tr("a file"), file: file, fmt: fmtOf(file, href) });
+    var b = { op: "download", id: rid(), t: now(), name: name, title: t ? titleOf(t) : file || tr("a file"), file: file, fmt: fmtOf(file, href) };
+    if (how) { b.held = true; apply(data, b); } else send(b);   // HERESY 3135: a place asked first: kept once written, its row here meanwhile
     if (ui && !ui.back.hidden && tab === "downloads") paint();
+    return b;
+  }
+  function record(b) { if (b.held) { b.held = false; send(b); } }   // HERESY 3135
+  // HERESY 3084: a link of the Studio's own (this page's origin, http or https) is read by the page, so its row can say how far it has come
+  function ours(a) {
+    try { var u = new URL(a.href, location.href); return (u.protocol === "http:" || u.protocol === "https:") && u.origin === location.origin; } catch (e) { return false; }
+  }
+  // read by the page only when the link's own handlers left it to be saved: decided at the link, after them (a handler that keeps a link from saving is
+  // obeyed as before); a click stopped on its way, a modified click and a link of another site stay the browser's own
+  function arm(a, b, ev, how) {
+    var at = function (e) {
+      if (ev && e !== ev) return;
+      a.removeEventListener("click", at);
+      if (e.defaultPrevented) { record(b); return; }   // HERESY 3135: kept as before when the link keeps itself from saving
+      e.preventDefault();
+      fetchSave(a.href, a.getAttribute("download") || "", b, how);
+    };
+    a.addEventListener("click", at);
+    setTimeout(function () { a.removeEventListener("click", at); }, 0);
   }
   document.addEventListener("click", function (e) {
     var a = e.target && e.target.closest ? e.target.closest("a[download]") : null;
-    if (a && a.href) saved(a);
+    if (!a || !a.href) return;
+    var plain = !e.defaultPrevented && !e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && ours(a), how = plain ? howFor(a) : null;
+    var b = saved(a, how);
+    if (plain) arm(a, b, e, how);
   }, true);
   // a link clicked by a script without being put in the page first: its click never reaches the document
   var realClick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
-    if (!this.isConnected && this.hasAttribute("download") && this.href) saved(this);
+    if (!this.isConnected && this.hasAttribute("download") && this.href) { var own = ours(this), how = own ? howFor(this) : null, b = saved(this, how); if (own) arm(this, b, null, how); }
     return realClick.apply(this, arguments);
   };
+  function handOver(href, file) { var a = document.createElement("a"); a.href = href; a.download = file || ""; realClick.call(a); }   // never put in the page: no row again
+  function dispName(cd) {                                     // Content-Disposition's name, for a link that gives none of its own
+    var m = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(cd || ""), n = /filename\s*=\s*"?([^";]+)"?/i.exec(cd || "");
+    try { if (m) return decodeURIComponent(m[1].trim()); } catch (e) { /* the plain name below */ }
+    return n ? n[1].trim() : "";
+  }
+  // HERESY 3135: where the browser can ask the place and the name first (showSaveFilePicker), and the click is the user's; a link that carries its place
+  // (ruachSaveTo: the Librarian's ZIP, asked at its Export click) goes there without asking again
+  var FSA = { handles: {}, gone: {}, db: null, loaded: false };
+  function canPick() { return typeof window.showSaveFilePicker === "function" && window.isSecureContext !== false; }
+  function activeNow() { var u = navigator.userActivation; return !u || !!u.isActive; }
+  function howFor(a) { return a.ruachSaveTo ? { place: a.ruachSaveTo } : canPick() && activeNow() ? { ask: true } : null; }
+  var SAVE_TYPES = { flac: "audio/flac", wav: "audio/wav", mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", m4a: "audio/mp4", zip: "application/zip", mid: "audio/midi",
+    midi: "audio/midi", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", json: "application/json", txt: "text/plain", abc: "text/plain", csv: "text/csv",
+    mp4: "video/mp4", webm: "video/webm", pdf: "application/pdf" };
+  // a handle; null when the save window was closed; undefined when the browser would not ask (no API, no click of the user's): the old way then
+  function pickPlace(name) {
+    if (!canPick()) return Promise.resolve(undefined);
+    var m = /\.([A-Za-z0-9]{1,8})$/.exec(name || ""), ext = m ? m[1].toLowerCase() : "", o = { suggestedName: name || "download", id: "ruach-studio", startIn: "downloads" }, go;
+    if (SAVE_TYPES[ext]) { var acc = {}; acc[SAVE_TYPES[ext]] = ["." + ext]; o.types = [{ description: ext.toUpperCase(), accept: acc }]; }
+    try { go = window.showSaveFilePicker(o); } catch (e) { return Promise.resolve(undefined); }
+    return Promise.resolve(go).then(function (h) { return h || undefined; }, function (e) { return e && e.name === "AbortError" ? null : undefined; });
+  }
+  function askPlace(name) { return activeNow() ? pickPlace(name) : Promise.resolve(undefined); }   // HeresyHistory.ask: a place asked while the click is the user's
+  // the handles of the files saved so, kept in this browser (IndexedDB, its own store a scope), so the window can tell when one is gone
+  function hdb() {
+    if (FSA.db) return FSA.db;
+    FSA.db = new Promise(function (res) {
+      try {
+        var q = indexedDB.open("ruach-downloads" + (SCOPE ? "-" + SCOPE : ""), 1);
+        q.onupgradeneeded = function () { q.result.createObjectStore("handles"); };
+        q.onsuccess = function () { res(q.result); };
+        q.onerror = q.onblocked = function () { res(null); };
+      } catch (e) { res(null); }
+    });
+    return FSA.db;
+  }
+  function keepHandle(id, h) {
+    FSA.handles[id] = h;
+    hdb().then(function (db) { if (db) { try { db.transaction("handles", "readwrite").objectStore("handles").put(h, id); } catch (e) { /* kept for this page alone */ } } });
+  }
+  function loadHandles() {
+    if (FSA.loaded) return Promise.resolve();
+    FSA.loaded = true;
+    return hdb().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (res) {
+        try {
+          var c = db.transaction("handles", "readonly").objectStore("handles").openCursor();
+          c.onsuccess = function () { var k = c.result; if (!k) return res(); if (!FSA.handles[k.key]) FSA.handles[k.key] = k.value; k.continue(); };
+          c.onerror = function () { res(); };
+        } catch (e) { res(); }
+      });
+    });
+  }
+  function dropHandles() {                                    // the downloads' history cleared: their handles with it
+    FSA.handles = {}; FSA.gone = {};
+    hdb().then(function (db) { if (db) { try { db.transaction("handles", "readwrite").objectStore("handles").clear(); } catch (e) { /* none kept */ } } });
+  }
+  // gone, said only when the browser lets the page look and the file is not there; a look not allowed says nothing
+  function checkGone(id) {
+    var h = FSA.handles[id];
+    if (!h || typeof h.getFile !== "function") return;
+    Promise.resolve(typeof h.queryPermission === "function" ? h.queryPermission({ mode: "read" }) : "granted").then(function (p) {
+      if (p !== "granted") return null;
+      return h.getFile().then(function () { return false; }, function (e) { return e && e.name === "NotFoundError" ? true : null; }).then(function (g) {
+        if (g === null || !!FSA.gone[id] === g) return;
+        FSA.gone[id] = g; markGone(id);
+      });
+    }).catch(function () { /* nothing said */ });
+  }
+  function goneHtml() { return '<span class="hist-sub hist-gone">' + esc(tr("No longer where it was saved: moved, renamed or deleted since")) + "</span>"; }
+  function markGone(id) {
+    if (!ui || ui.back.hidden || tab !== "downloads") return;
+    var row = ui.list.querySelector('.hist-row[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'), main = row && row.querySelector(".hist-main"), el = main && main.querySelector(".hist-gone");
+    if (!main) return;
+    if (FSA.gone[id] && !el) main.insertAdjacentHTML("beforeend", goneHtml());
+    else if (!FSA.gone[id] && el) el.remove();
+  }
+  function dropEmpty(h, picked) {                             // nothing written: the empty file the save window left there taken away (never one with bytes)
+    if (!h || typeof h.getFile !== "function" || typeof h.remove !== "function") return;
+    h.getFile().then(function (f) { if (f && f.size === 0 && (f.lastModified || 0) >= (picked || 0) - 5000) return h.remove(); }).catch(function () { /* left as it is */ });
+  }
+  function fetchSave(href, file, b, how) {
+    how = how || {};
+    var L = LIVE[b.id] = { row: b, got: 0, total: 0, state: how.ask ? "pick" : "wait", ctl: window.AbortController ? new AbortController() : null, at: 0, said: "", own: !!(how.ask || how.place) };
+    live(b.id);
+    (how.ask ? pickPlace(file || b.file) : Promise.resolve(how.place)).then(function (h) {
+      if (h === null) { L.state = "cancel"; live(b.id); return; }   // the save window closed: nothing fetched, nothing saved, nothing kept
+      if (!h) { L.own = false; record(b); L.state = "wait"; live(b.id); return readThenHand(href, file, b, L); }   // the browser would not ask: the old way
+      L.picked = Date.now();
+      named(b, h.name || b.file, href);                    // the name the user gave, on its row from now on
+      writeInto(h, href, b, L);
+    });
+  }
+  function soonSay(b, L) {
+    setTimeout(function () {                                  // a file not in within a moment: the toast says where its progress is
+      if ((L.state === "wait" || L.state === "run") && !isOpen("downloads")) toast(tr("Downloading “{0}”: Ctrl+J shows how far it has come").replace("{0}", b.title || b.file));
+    }, 700);
+  }
+  function httpError(r, L) {
+    L.http = true;
+    return r.text().then(function (s) { var j = null; try { j = JSON.parse(s); } catch (e) { /* not JSON */ } throw new Error(j && j.error ? j.error : r.status + " " + (r.statusText || "")); });
+  }
+  // HERESY 3135: written into the place chosen as it comes; Saved once closed, under the name the user gave it
+  function writeInto(h, href, b, L) {
+    var w = null;
+    L.state = "wait"; live(b.id);
+    soonSay(b, L);
+    fetch(href, { credentials: "same-origin", signal: L.ctl ? L.ctl.signal : undefined }).then(function (r) {
+      if (r.status !== 200) return httpError(r, L);
+      L.total = +(r.headers.get("Content-Length") || 0);
+      L.state = "run"; live(b.id);
+      return h.createWritable().then(function (ws) {
+        w = ws;
+        if (!r.body || !window.TransformStream) return r.blob().then(function (blob) { L.got = blob.size; return ws.write(blob).then(function () { return ws.close(); }); });
+        return r.body.pipeThrough(new TransformStream({ transform: function (c, out) { L.got += c.byteLength; live(b.id, true); out.enqueue(c); } })).pipeTo(ws);
+      });
+    }).then(function () {
+      L.state = "done"; L.saved = b.file;
+      record(b); keepHandle(b.id, h); FSA.gone[b.id] = false;
+      redraw(b.id);
+    }).catch(function (e) {
+      if (w) { try { Promise.resolve(w.abort()).catch(function () { /* closed already */ }); } catch (x) { /* closed already */ } }
+      L.state = L.state === "stop" ? "stop" : "fail"; L.said = e && e.message || String(e);
+      live(b.id);
+      dropEmpty(h, L.picked);
+    });
+  }
+  function named(b, name, href) {                             // the row (and what the history will keep) under the name the user gave in the save window
+    var row = data.downloads.filter(function (x) { return x.id === b.id; })[0];
+    b.file = name; b.fmt = fmtOf(name, href) || b.fmt;
+    if (!b.name) b.title = name;
+    if (row) { row.file = b.file; row.fmt = b.fmt; row.title = b.title; }
+    redraw(b.id);
+  }
+  function redraw(id) {                                       // its row drawn again: the name the user gave it, Saved
+    var r = data.downloads.filter(function (x) { return x.id === id; })[0];
+    if (!r || !ui || ui.back.hidden || tab !== "downloads") return;
+    var el = ui.list.querySelector('.hist-row[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+    if (el) el.outerHTML = rowHtml(r);
+  }
+  // the old way (3084), where the browser cannot be asked first: read by the page with its progress, then handed to the browser, which saves it as it does
+  function readThenHand(href, file, b, L) {
+    soonSay(b, L);
+    fetch(href, { credentials: "same-origin", signal: L.ctl ? L.ctl.signal : undefined }).then(function (r) {
+      if (r.status !== 200) {
+        L.http = true;
+        return r.text().then(function (s) { var j = null; try { j = JSON.parse(s); } catch (e) { /* not JSON */ } throw new Error(j && j.error ? j.error : r.status + " " + (r.statusText || "")); });
+      }
+      L.total = +(r.headers.get("Content-Length") || 0);
+      if (!file) file = dispName(r.headers.get("Content-Disposition")) || b.file;
+      if (L.total > LIVE_MOST || !r.body || !window.TransformStream) {   // too big to hold, or no stream to count: the browser's own, as before
+        L.state = "browser"; if (L.ctl) L.ctl.abort(); live(b.id); handOver(href, file); return null;
+      }
+      L.state = "run"; live(b.id);
+      var counted = r.body.pipeThrough(new TransformStream({ transform: function (c, out) { L.got += c.byteLength; live(b.id, true); out.enqueue(c); } }));
+      return new Response(counted, { headers: { "Content-Type": r.headers.get("Content-Type") || "application/octet-stream" } }).blob();
+    }).then(function (blob) {
+      if (!blob) return;
+      var u = URL.createObjectURL(blob);
+      handOver(u, file);
+      setTimeout(function () { URL.revokeObjectURL(u); }, 120000);   // the browser has taken it by then
+      L.state = "handed"; L.got = blob.size; live(b.id);   // HERESY 3135: handed, never «Saved»: whether the browser saved it only the browser knows
+    }).catch(function (e) {
+      if (L.state === "browser") return;
+      if (L.state === "wait" && !L.http && !(e && e.name === "AbortError")) { L.state = "browser"; live(b.id); handOver(href, file); return; }   // no answer read (a redirect elsewhere): the browser's own
+      L.state = L.state === "stop" ? "stop" : "fail"; L.said = e && e.message || String(e);
+      live(b.id);
+    });
+  }
+  function stopLive(id) { var L = LIVE[id]; if (L && (L.state === "wait" || L.state === "run")) { L.state = "stop"; if (L.ctl) L.ctl.abort(); live(id); } }
+  function bytes(n) { return n >= 1073741824 ? tr("{0} GB").replace("{0}", (n / 1073741824).toFixed(2)) : tr("{0} MB").replace("{0}", (n / 1048576).toFixed(1)); }
+  function liveText(L) {
+    if (L.state === "pick") return tr("Asking where to save it…");                       // HERESY 3135
+    if (L.state === "cancel") return tr("Not saved: the save window was closed");
+    if (L.state === "handed") return tr("Handed to the browser") + " · " + bytes(L.got);
+    if (L.state === "wait") return tr("Preparing the file…");
+    if (L.state === "run") return L.total ? Math.floor(L.got * 100 / L.total) + " % · " + tr("{0} of {1}").replace("{0}", bytes(L.got)).replace("{1}", bytes(L.total)) : tr("{0} so far").replace("{0}", bytes(L.got));
+    if (L.state === "done") return tr("Saved") + " · " + bytes(L.got);
+    if (L.state === "stop") return tr("Stopped");
+    if (L.state === "browser") return tr("In the browser's own downloads");
+    return tr("Failed: {0}").replace("{0}", L.said);
+  }
+  function liveHtml(id) {
+    var L = LIVE[id];
+    if (!L) return "";
+    var on = L.state === "wait" || L.state === "run", w = L.state === "run" && L.total ? Math.min(100, L.got * 100 / L.total).toFixed(1) + "%" : "";
+    return '<span class="hist-live" data-live="' + L.state + '"><span class="hist-bar" aria-hidden="true"><i' + (w ? ' style="width:' + w + '"' : "") + '></i></span>' +
+      '<span class="hist-live-t mono" role="status"' + (L.state === "handed" ? ' data-tip="' + esc(tr("The page read it and gave it to the browser, which saves it as it does: whether it was saved, and where, only the browser's own downloads say")) + '"' : "") + ">" + esc(liveText(L)) + '</span><button type="button" class="hist-act hist-stop" data-hist-stop="' + esc(id) + '"' +
+      (on ? "" : " hidden") + ' aria-label="' + esc(tr("Stop the download")) + '" data-tip="' + esc(tr("Stop the download")) + '">' + X_SVG + "</button></span>";
+  }
+  function live(id, often) {                                  // its row, where it is drawn: the state, the bar, the words (4 times a second at most)
+    var L = LIVE[id], t = Date.now();
+    if (!L || !ui || ui.back.hidden || tab !== "downloads") return;
+    if (often && t - L.at < 250) return;
+    L.at = t;
+    var row = ui.list.querySelector('.hist-row[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'), el = row && row.querySelector(".hist-live");
+    if (row && !el) { row.querySelector(".hist-main").insertAdjacentHTML("beforeend", liveHtml(id)); return; }   // drawn before it was read
+    if (!el) return;
+    el.dataset.live = L.state;
+    if (L.state === "handed") el.querySelector(".hist-live-t").dataset.tip = tr("The page read it and gave it to the browser, which saves it as it does: whether it was saved, and where, only the browser's own downloads say");   // HERESY 3135
+    el.querySelector(".hist-bar > i").style.width = L.state === "run" && L.total ? Math.min(100, L.got * 100 / L.total).toFixed(1) + "%" : "";
+    el.querySelector(".hist-live-t").textContent = liveText(L);
+    el.querySelector(".hist-stop").hidden = !(L.state === "wait" || L.state === "run");
+  }
+  window.addEventListener("beforeunload", function (e) {     // leaving drops a file still coming: asked first
+    if (Object.keys(LIVE).some(function (id) { return LIVE[id].state === "wait" || LIVE[id].state === "run"; })) { e.preventDefault(); e.returnValue = ""; }
+  });
 
   // ------------------------------------------------------------------ the window
   var X_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
@@ -187,6 +443,8 @@
       if (b) { show(b.dataset.histTab); return; }
       if (e.target.closest("[data-hist-close]")) { close(); return; }
       if (e.target.closest("#histClear")) { clearAsk(tab); return; }
+      var st = e.target.closest("[data-hist-stop]");
+      if (st) { stopLive(st.dataset.histStop); return; }
       var go = e.target.closest("[data-hist-go]");
       if (go) { goCard(go.dataset.histGo, go.textContent); return; }
       var rt = e.target.closest("[data-hist-rate]");
@@ -237,7 +495,7 @@
       : '<span class="hist-sub" translate="no">' + esc(x.file || "") + "</span>" + (name || !x.name ? "" : '<span class="hist-sub">' + esc(tr("not in the Studio any more")) + "</span>");
     var right = tab === "plays" ? acts(name) : (x.fmt ? '<span class="hist-fmt mono" translate="no">' + esc(x.fmt.toUpperCase()) + "</span>" : "") + acts(name);
     return '<div class="hist-row" role="listitem" data-id="' + esc(x.id) + '"><time class="hist-time mono">' + esc(timeOf(x.t)) + "</time>" + cov +
-      '<span class="hist-main">' + head + sub + '</span><span class="hist-acts">' + right + "</span></div>";
+      '<span class="hist-main">' + head + sub + (tab === "downloads" ? liveHtml(x.id) + (FSA.gone[x.id] ? goneHtml() : "") : "") + '</span><span class="hist-acts">' + right + "</span></div>";   // HERESY 3135: gone
   }
   function dayHead(t) {                               // the day's name, its count and (the plays) how long they were heard
     var k = dayKey(t), rows = rowsNow.filter(function (x) { return dayKey(x.t) === k; });
@@ -273,9 +531,11 @@
       if (!i || dayKey(rowsNow[i].t) !== dayKey(rowsNow[i - 1].t)) html += dayHead(rowsNow[i].t);
       html += rowHtml(rowsNow[i]);
     }
+    var from = shown;
     shown = end;
     if (shown < rowsNow.length) html += '<button type="button" class="btn ghost small hist-more" data-hist-more>' + esc(tr("Older")) + "</button>";
     ui.list.insertAdjacentHTML("beforeend", html);
+    if (tab === "downloads") { var ids = rowsNow.slice(from, end).map(function (x) { return x.id; }); loadHandles().then(function () { ids.forEach(checkGone); }); }   // HERESY 3135
   }
   function show(k) {
     tab = k === "downloads" ? "downloads" : "plays";
@@ -283,8 +543,11 @@
     if (ui.back.hidden) {
       ui.back.hidden = false;
       ui.back.dataset.tab = tab;
-      ui.list.innerHTML = '<p class="hist-empty">' + esc(tr("Loading…")) + "</p>";
-      load().then(function () { if (!ui.back.hidden) paint(); });
+      // HERESY 3083: what the page holds, drawn at once (as a click on a tab draws it); «Loading…» only while it holds nothing and never had the lab's
+      // answer; drawn again when the answer comes, in the tab shown then, the find kept
+      if (loaded || (data[tab] || []).length) paint();
+      else ui.list.innerHTML = '<p class="hist-empty">' + esc(tr("Loading…")) + "</p>";
+      load().then(function () { if (!ui.back.hidden) { var y = ui.list.scrollTop; paint(); ui.list.scrollTop = y; } });
       setTimeout(function () { try { ui.find.focus({ preventScroll: true }); } catch (e) { /* hidden again */ } }, 0);
     } else paint();
     ui.back.dataset.tab = tab;
@@ -306,7 +569,8 @@
   }
   function clearAsk(k) {
     var D = window.HeresyDialog, n = (data[k] || []).length;
-    var go = function () { return send({ op: "clear", kind: k }).then(function () { if (ui && !ui.back.hidden) paint(); toast(tr(k === "plays" ? "The history of plays is cleared" : "The history of downloads is cleared")); }); };
+    // HERESY 3135: the downloads' handles go with them
+    var go = function () { if (k !== "plays") dropHandles(); return send({ op: "clear", kind: k }).then(function () { if (ui && !ui.back.hidden) paint(); toast(tr(k === "plays" ? "The history of plays is cleared" : "The history of downloads is cleared")); }); };
     var ask = k === "plays" ? tr("Clear the history of plays?\n\nEvery play it keeps goes ({0}); the takes themselves stay.") : tr("Clear the history of downloads?\n\nEvery download it keeps goes ({0}); the files you saved stay where you saved them.");
     ask = ask.replace("{0}", n);
     var p = D && D.confirm ? D.confirm(ask, { ok: tr("Clear it") }) : Promise.resolve(window.confirm(ask));
@@ -346,6 +610,6 @@
 
   function init(hooks) { H = hooks || {}; sync(); }
   wire();
-  window.HeresyHistory = { init: init, sync: sync, open: show, close: close, isOpen: isOpen, clear: clearAsk, load: load,
+  window.HeresyHistory = { init: init, sync: sync, open: show, close: close, isOpen: isOpen, clear: clearAsk, load: load, ask: askPlace,   // HERESY 3135: ask
     state: function () { return { lab: lab, cur: cur ? entry(cur) : null, plays: data.plays.length, downloads: data.downloads.length, keep: KEEP }; } };   // for the checks
 })();

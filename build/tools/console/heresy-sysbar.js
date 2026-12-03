@@ -110,7 +110,10 @@
   function last() { return S.ring[S.ring.length - 1] || null; }
   function gLast(i) { var r = S.g[i] || []; return r[r.length - 1] || null; }
   function cards() { return Object.keys(S.g).map(Number).sort(function (a, b) { return a - b; }); }
-  function gpuShort(i) { return window.HeresyProc ? window.HeresyProc.short(i) : (i >= 100 ? "XPU" + (i - 100) : "GPU" + i); }   // HERESY 2733: XPU0 for the Arc
+  function gpuShort(i) {                            // HERESY 2733: XPU0 for the Arc; 3114: its name with it, so an Intel card from the lab's 200 is XPU too
+    var L = window.HeresyGpuLive && window.HeresyGpuLive.state;
+    return window.HeresyProc ? window.HeresyProc.short(i, L && L.names ? L.names[i] : "") : (i >= 100 ? "XPU" + (i - 100) : "GPU" + i);
+  }
   function gpuName(i) {
     var L = window.HeresyGpuLive && window.HeresyGpuLive.state, n = L && L.names ? L.names[i] : "";
     return window.HeresyGpuLabel ? window.HeresyGpuLabel(i, n) : gpuShort(i) + " · " + (n || "");
@@ -177,8 +180,10 @@
     cards().forEach(function (i) {
       var it = host.querySelector('[data-sb="gpu:' + i + '"]'), g = gLast(i);
       if (!it) return;
-      setMeter(it, [g ? (g[1] || 0) / 100 : null, g && g[3] ? (g[2] || 0) / g[3] : null]);
-      say(it.querySelector(".sb-val"), g ? pct(g[1]) + (S.tight >= 4 ? "" : " · " + gb(g[2]) + "/" + gb(g[3], 0) + " GB") + (g[4] != null && !S.tight ? " · " + Math.round(g[4]) + "°" : "") : "—");
+      // HERESY 3114: a load or a memory its reader cannot give leaves its meter empty and says «—», never a 0 % that reads as idle
+      setMeter(it, [g && g[1] != null ? g[1] / 100 : null, g && g[3] && g[2] != null ? g[2] / g[3] : null]);
+      say(it.querySelector(".sb-val"), g ? (g[1] == null ? "—" : pct(g[1])) + (S.tight >= 4 ? "" : " · " + (g[2] == null ? "—" : gb(g[2])) + "/" + gb(g[3], 0) + " GB") +
+                                           (g[4] != null && !S.tight ? " · " + Math.round(g[4]) + "°" : "") : "—");
     });
     S.disks.forEach(function (d) {
       var it = host.querySelector('[data-sb="disk:' + d.id + '"]'), r = s && s[8] ? s[8][d.id] : null;
@@ -349,17 +354,19 @@
         if ((ro.jobs || []).indexOf(i) >= 0) say.push(tr("Lab jobs"));
       }
       var u = ring.map(function (r) { return [r[0], r[1]]; });
+      // HERESY 3114: what this card's reader cannot tell says why (Windows' counters have no temperature, a Vulkan driver without a budget no free memory)
+      var na = (L && L.na && L.na[i]) || {}, why = function (k) { return na[k] ? "— (" + tr(na[k]) + ")" : "—"; };
       return ['<h5 translate="no">' + esc(gpuName(i)) + "</h5>" + grid([
         [tr("Given to"), say.join(" · ") || tr("No role")],
-        [tr("Load now"), g ? pct(g[1]) : "—"],
-        ["VRAM", g ? gb(g[2]) + " / " + gb(g[3]) + " GB" + (g[3] ? " · " + pct(g[2] / g[3] * 100) : "") : "—"],
-        [tr("Temperature"), g && g[4] != null ? Math.round(g[4]) + " °C" : "—"],
-        [tr("Power"), g && g[5] != null ? Math.round(g[5]) + " W" : "—"],
+        [tr("Load now"), g && g[1] != null ? pct(g[1]) : why("util")],
+        ["VRAM", g && g[2] != null ? gb(g[2]) + " / " + gb(g[3]) + " GB" + (g[3] ? " · " + pct(g[2] / g[3] * 100) : "") : g ? why("used") + " / " + gb(g[3]) + " GB" : "—"],
+        [tr("Temperature"), g && g[4] != null ? Math.round(g[4]) + " °C" : why("temp")],
+        [tr("Power"), g && g[5] != null ? Math.round(g[5]) + " W" : why("power")],
         [tr("Average and peak, ten minutes"), pct(mean(u)) + " · " + pct(peak(u))]]) +
         graphs(keys([[tr("load"), A], ["VRAM", G]])),
         draw2(function () {
           var r = S.g[i] || [];
-          return [{ pts: r.map(function (x) { return [x[0], x[1]]; }), color: A, fill: true }, { pts: r.map(function (x) { return [x[0], x[3] ? x[2] / x[3] * 100 : null]; }), color: G }];
+          return [{ pts: r.map(function (x) { return [x[0], x[1]]; }), color: A, fill: true }, { pts: r.map(function (x) { return [x[0], x[3] && x[2] != null ? x[2] / x[3] * 100 : null]; }), color: G }];   // 3114: not read is no point
         }, 100, function () { return "100%"; })];
     }
     if (key.indexOf("disk:") === 0) {

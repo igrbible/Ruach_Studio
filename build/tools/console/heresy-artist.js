@@ -542,7 +542,7 @@
     var body = back.querySelector(".ar-get-body"), say = back.querySelector(".ar-get-say");
     function paint() {
       var st = window.HeresyWeights.state(), d = st.data, j = d && d.job, going = !!(j && j.status === "running" && j.kind === "fetch");
-      if (!d) { body.innerHTML = '<p class="row-hint">' + (window.HeresyWait ? window.HeresyWait.wave() : "") + esc(tr("Asking the lab what is here…")) + "</p>"; return; }
+      if (!d) { body.innerHTML = window.HeresyWait ? window.HeresyWait.panel(tr("Asking the lab what is here…")) : '<p class="row-hint">' + esc(tr("Asking the lab what is here…")) + "</p>"; return; }   // HERESY 3105
       say.textContent = going ? tr("Fetching:") + " " + tr(j.what) : "";
       body.innerHTML = (d.extras || []).filter(function (e) { return GET.indexOf(e.name) >= 0; }).map(function (e) {
         return '<section class="ar-get-x" data-extra="' + esc(e.name) + '"><h4>' + esc(tr(e.label)) + '</h4><p class="row-hint">' + esc(tr(e.what)) + "</p><ul>" +
@@ -1222,7 +1222,7 @@
   }
   function paintTrash() {
     var box = $("arRuns");
-    if (!state.trashed) box.innerHTML = '<p class="ar-empty">' + (window.HeresyWait ? window.HeresyWait.wave() : "") + esc(tr("Reading the trash…")) + "</p>";   // once: a refresh keeps the list
+    if (!state.trashed) box.innerHTML = window.HeresyWait ? window.HeresyWait.panel(tr("Reading the trash…")) : '<p class="ar-empty">' + esc(tr("Reading the trash…")) + "</p>";   // once: a refresh keeps the list; HERESY 3105
     Promise.all([api("/artist/trashed"), api("/artist/asides").catch(function (e) { return e && e.status === 404 ? { pictures: [] } : { pictures: state.asidePics || [], failed: e.message || String(e) }; })]).then(function (x) {   // HERESY 1321
       var d = x[0], pics = x[1].pictures || [], asideFailed = x[1].failed;   // HERESY 2212: a failed read keeps the last list and says so, not «empty» (a lab without asides, 404, has none)
       if (state.look !== "trash") return;

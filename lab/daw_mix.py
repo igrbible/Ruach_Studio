@@ -694,12 +694,13 @@ def comp_paths(value: Any) -> dict:
     return {n: ps for n, ps in out.items() if ps}
 
 
-def render(rate: int, signals: list[tuple[str, np.ndarray]], value: Any, *, keep: bool = False, alts: dict | None = None):
+def render(rate: int, signals: list[tuple[str, np.ndarray]], value: Any, *, keep: bool = False, alts: dict | None = None, waiting=()):
     """The mixdown of ``signals`` ([(name, [channels, frames]) …], the rest among them) as ``value`` says.
 
     Returns (mix, report, printed): ``printed`` the audible strips after their pan (their sends not in them) and the two returns,
     when ``keep``; a mix lowered to −0.3 dBFS when it peaked above it, the report says by how much. ``alts`` (HERESY 2948): the versions
-    the comped stretches name, {strip: {path: [channels, frames]}}."""
+    the comped stretches name, {strip: {path: [channels, frames]}}. ``waiting`` (HERESY 3097): the strips muted when a mix says nothing of
+    them (the kit beside the whole drums); muted, they leave the mix neutral."""
     names = [n for n, _x in signals]
     v = with_alts(parse(value, names, rate), alts)
     shape = signals[0][1].shape
@@ -797,7 +798,7 @@ def render(rate: int, signals: list[tuple[str, np.ndarray]], value: Any, *, keep
         out = out * k
         if keep and not master:
             printed = {n: w * k for n, w in printed.items()}
-    neutral = not soloing and all(v["strips"].get(n, NEUTRAL) == NEUTRAL for n in names) and v["master"]["gain_db"] == 0 and \
+    neutral = not soloing and all(v["strips"].get(n, NEUTRAL) == (dict(NEUTRAL, mute=True) if n in waiting else NEUTRAL) for n in names) and v["master"]["gain_db"] == 0 and \
         not any(vca[n] or gmute[n] for n in names) and not master
     return out, {"schema": SCHEMA, "rate": rate, "neutral": neutral, "strips": report, "buses": report_buses, "returns": sorted(returns),
                  "master": master, "printed_at": "the master's input" if master else "the mix",

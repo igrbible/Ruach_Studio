@@ -16,8 +16,13 @@ Test helpers that the real server does not have:
   GET  /mock/requests    every /synth and /transcribe request received, raw
   GET  /mock/info        where its library is, relative to the install ({"outputs": "tmp/..."})
   POST /mock/clear       forget them
-  POST /mock/flags       {"transcriber": bool, "outputs": bool, "peaks": bool, "whisper": bool} switches any off or on (whisper: GET /lab/health's, HERESY 2955)
+  POST /mock/flags       {"transcriber": bool, "outputs": bool, "peaks": bool, "whisper": bool} switches any off or on (whisper: GET /lab/health's, HERESY 2955); HERESY 3108:
+                         {"kv_fit": "<the engine's sentence>"} (HERESY 3163): each song of the next runs says the music cache was fitted to the card, its take's meta
+                         {said, cache: q8_0, streams: 2} and its job's status kv_fit, as the engine does (3121); "" stops it. HERESY 3108:
+                         {"plan_broken": {seed: why}, "plan_scores": {seed: abc}} ("*": every seed): the music seeds whose planned score the guard refuses, and those
+                         whose plan is the score given (a broken plan planned again as the engine does, plan_retries)
   POST /mock/stall       {"ms": N} every request but the checks' own waits until N ms from now (HERESY 2101: the line stalled); 0 ends it
+  POST /mock/plan-hold   {"on": bool} a plan (plan_only) waits at its end until it is let go (two minutes at most): a run to reload under (HERESY 3022)
   POST /lab/mock-k98     {"path", "times", "ms" | "status", "error"} the next writes to path held back ms (or answered status, its {"error"} the words
                          given, HERESY 2123), each sending kept (HERESY 2099)
   POST /mock/batch       {"status", "id", "items"} the Refiner's batch as GET /lab/chain/batch answers it from now on; {} forgets it (HERESY 2118)
@@ -217,13 +222,13 @@ SLIDERS = [
 
 # HERESY 1031, 1145: the engine's own defaults since Viktor's stable sampling became them (build/src/sampling.h); the Kit's
 # (0.7 · 0.9 · 30 and 1.0 · 0.95 · 100) made a default song read "lowest" and "high" on the page's re-centred sliders
-ABC_SAMPLING = {"temperature": 0.95, "top_p": 0.95, "top_k": 50, "repetition_penalty": 1.005,
+ABC_SAMPLING = {"temperature": 0.98, "top_p": 0.95, "top_k": 50, "repetition_penalty": 1.005,
                 "penalty_window": 100, "min_tokens": 200, "max_tokens": 6144}
-SEMANTIC_SAMPLING = {"temperature": 0.9, "top_p": 0.95, "top_k": 100, "repetition_penalty": 1.3,
+SEMANTIC_SAMPLING = {"temperature": 0.92, "top_p": 0.95, "top_k": 100, "repetition_penalty": 1.3,
                      "penalty_window": 100, "min_tokens": 750, "max_tokens": 12000}
 DEFAULTS = {"style": "", "lyrics": "", "abc": "", "cot": "full", "duration": 360.0, "lm_seed": -1, "seed": -1,
             "steps": 32, "lm_batch_size": 1, "synth_batch_size": 1, "abc_sampling": ABC_SAMPLING,
-            "semantic_sampling": SEMANTIC_SAMPLING, "semantic_tokens": "", "cfg_scale": -1.0,
+            "semantic_sampling": SEMANTIC_SAMPLING, "semantic_tokens": "", "cfg_scale": -1.0, "cfg_lyrics": -1.0,   # HERESY 3112: the lyrics' own, as the engine keeps it
             "output_format": "mp3", "peak_clip": 0, "mp3_bitrate": 128, "title": "", "vae": "",
             "sliders": [], "loras": [], "plan_only": False, "parent": ""}
 
@@ -271,6 +276,14 @@ V: Vocal
 V: Ins
 Z4|
 """
+
+
+def continue_from(opening, style):
+    """HERESY 3031 (the review of 26.11.2026): a plan from an opening (abc_continue, yue-server 1608): the opening kept and the mock's song from its
+    verse on after it; MOCK-REPLAN in the style is the silent re-planner, which wrote its own score and kept nothing of the opening"""
+    if "MOCK-REPLAN" in style:
+        return SCORE_FULL
+    return opening.rstrip("\n") + "\n% verse" + SCORE_FULL.split("% verse", 1)[1]
 
 
 def strip_chords(abc):
@@ -345,6 +358,9 @@ class Mock:
         self.models = ["BF16", "Q8_0"]
         self.settings = {"model": "BF16", "keep_loaded": False, "max_seq": 0, "vae_core": 512}
         self.peaks_on = True
+        self.plan_broken = {}     # HERESY 3108: music seed (a string) -> the guard's fault in the score planned on it
+        self.kv_fit = ""          # HERESY 3163: the engine's sentence of the music cache fitted to the card, said by each take of the next runs
+        self.plan_scores = {}     # HERESY 3108: music seed -> the score planned on it (else the usual one)
         self.whisper_on = True    # HERESY 2955: GET /lab/health says whether Whisper is here, as the lab does
         self.loaded = {}          # module -> bytes in GPU memory
         self.active = None        # the job on the worker right now
@@ -465,6 +481,7 @@ class Mock:
         cfg = req["cfg_scale"] if req["cfg_scale"] >= 0 else (1.01 if cot == "off" else 1.0)
         prefix = 1800 + len(req["lyrics"]) // 3
         scores = [req["abc"]] * B
+        planned = {}                                  # HERESY 3108: song -> (its broken plans, the seed of the plan sung) when planned here
         if replay and req["lm_batch_size"] > 1:
             self.log("[Pipeline] Replay: lm_batch_size ignored")
 
@@ -489,8 +506,46 @@ class Mock:
                      (sum(ends), B, max(ends), 0.9 / self.args.speed, 900.0 / max(ends)))
             base = SCORE_FULL if cot == "full" else strip_chords(SCORE_FULL)
             scores = [base.replace("Q:1/4=92", "Q:1/4=%d" % (84 + 4 * i)) for i in range(B)]
+            # HERESY 3108: as the engine: song i plans on seed + i, again on seed + i + k·B, plan_retries times at most (the guard on); HERESY 3169:
+            # the seed the score's own (abc_seed), the music's when the request names none (3156)
+            retries = req.get("plan_retries", 0) if req.get("score_guard", True) is not False else 0
+            sbase = score_seed(req)
+            self.log("[Pipeline] The score drawn on seed %d%s" % (sbase, ", its own" if req.get("abc_seed", -2) >= 0 else ", the music's"))
+            for i in range(B):
+                seed, tries, plan_seed = sbase + i, [], -1
+                why = self.plan_broken.get(str(seed), self.plan_broken.get("*", ""))
+                for k in range(1, retries + 1):
+                    if not why:
+                        break
+                    tries.append({"seed": seed, "why": why})
+                    seed = sbase + i + k * B
+                    self.log("[Pipeline] the score of song %d is broken: %s; planned again on score seed %d (%d of %d)" % (i, why, seed, k, retries))
+                    plan_seed, why = seed, self.plan_broken.get(str(seed), self.plan_broken.get("*", ""))
+                if why:
+                    if tries:
+                        tries.append({"seed": seed, "why": why})
+                    self.log("[Pipeline] FATAL: the score of song %d is broken: %s" % (i, why))
+                    job["error"] = "Broken score: " + why
+                    job["abc"] = "X:1\nV: Vocal\n::::\n"
+                    job["plan_retried"] = tries
+                    job["status"] = "failed"
+                    return
+                if str(seed) in self.plan_scores or "*" in self.plan_scores:   # "*": every seed
+                    scores[i] = self.plan_scores.get(str(seed), self.plan_scores.get("*"))
+                planned[i] = (tries, plan_seed)
+                if tries and not job.get("plan_retried"):
+                    job["plan_retried"], job["plan_seed"] = tries, plan_seed
+
+        if req.get("abc_continue") and not replay:   # HERESY 3031: planned on from the opening (continue_from)
+            scores = [continue_from(req["abc"], req["style"])] * B
 
         if req["plan_only"]:
+            # HERESY 3022 (the review's full run at load 36–67: the F5 landed after a 3 s plan had ended, so the page took the designed way of a plan
+            # ended during the reload, its score into the form, and the check of a plan sung after an F5 went red): the checks hold the plan at its end
+            held = time.time()
+            while LABMODS.get("plan_hold") and time.time() - held < 120:
+                self.check(job, "[AR] Cancelled while the plan was held")
+                time.sleep(0.1)
             job["abc"] = scores[0]
             job["result"] = json.dumps({"abc": scores[0]}).encode()
             self.log("[Pipeline] Done: score only, %d song in %.1f s" % (B, time.time() - started))
@@ -575,6 +630,14 @@ class Mock:
                               semantic_tokens=",".join(str(v) for v in codes[song]),
                               lm_seed=req["lm_seed"] + (0 if replay else song), seed=req["seed"] + variation,
                               lm_batch_size=1, synth_batch_size=1, plan_only=False)
+            if song in planned:                         # HERESY 3108: a score planned here: what its plan cost, never a record brought along
+                replay_req.pop("plan_retried", None); replay_req.pop("plan_seed", None)
+                if planned[song][0]:
+                    replay_req["plan_retried"], replay_req["plan_seed"] = planned[song][0], planned[song][1]
+                replay_req["abc_seed"] = score_seed(req) + song   # HERESY 3169: the seed its score was drawn on
+            elif not replay_req["abc"]:                 # no score sung: no plan to speak of
+                replay_req.pop("plan_retried", None); replay_req.pop("plan_seed", None)
+                replay_req.pop("abc_seed", None)
             parts.append((replay_req, audio[t]))
             if not self.args.no_outputs:
                 name = self.save(replay_req, audio[t], len(codes[song]) / 25.0, t, tracks, song, variation, elapsed,
@@ -592,6 +655,8 @@ class Mock:
         body.write(("--%s--\r\n" % boundary).encode())
         job["result"] = body.getvalue()
         job["mime"] = "multipart/mixed; boundary=" + boundary
+        if self.kv_fit and job["takes"]:              # HERESY 3163: the job's status says it as the engine's does
+            job["kv_fit"] = self.kv_fit
         job["status"] = "done"
 
     def run_transcribe(self, job):
@@ -629,6 +694,8 @@ class Mock:
                     "format": req["output_format"], "favorite": False, "truncated": False,
                     "render_seconds": round(render_seconds, 2), "song": song, "variation": variation,
                     "provided_score": provided_score, "model": self.settings["model"]}
+            if self.kv_fit and req.get("semantic_tokens"):   # HERESY 3163: a song of a run whose music cache the engine fitted to the card (3121)
+                meta["kv_fit"] = {"said": self.kv_fit, "cache": "q8_0", "streams": 2}
             if when is None or when >= time.time() - 1:   # HERESY 1168: a take made now keeps its latents (the demo ones, older, do not)
                 (folder / "latents.f32").write_bytes(b"\x02\x00\x00\x00\x01\x00\x00\x00\x40\x00\x00\x00" + b"\x00" * 256)
             write_atomic(folder / "meta.json", json.dumps(meta, indent=2))   # last: a take is listed once this exists
@@ -645,7 +712,7 @@ class Mock:
         e.update({"style": req.get("style", ""), "lyrics": req.get("lyrics", ""), "cot": req.get("cot", "full"),
                   "lm_seed": req.get("lm_seed", -1), "seed": req.get("seed", -1),
                   "vae": req.get("vae") or self.vaes[0]["name"], "sliders": req.get("sliders", []), "loras": req.get("loras", []),
-                  "steps": req.get("steps", 32), "cfg_scale": req.get("cfg_scale", -1.0),
+                  "steps": req.get("steps", 32), "cfg_scale": req.get("cfg_scale", -1.0), "cfg_lyrics": req.get("cfg_lyrics", -1.0),   # HERESY 3112
                   "duration": req.get("duration", 360.0), "parent": req.get("parent", ""),
                   "has_score": bool(req.get("abc")), "latents": (folder / "latents.f32").is_file()})
         return e
@@ -707,8 +774,29 @@ def parse_request(body, mock):
         req["nar_ladder"] = True
     if raw.get("nar_pieces") is True:                  # HERESY 2509: past one window in pieces, kept the same way
         req["nar_pieces"] = True
+    if raw.get("abc_continue") is True:                # HERESY 3031: the opening planned on from, kept as yue-server keeps it (only when on)
+        req["abc_continue"] = True
     if isinstance(raw.get("instrumental"), bool):      # HERESY 2153: the Creator's box, kept as yue-server keeps it (only when the request says it)
         req["instrumental"] = raw["instrumental"]
+    # HERESY 3169: the score's own seed (-1 random, a number the seed), only when said; a score of the caller's own keeps none unless the page planned it
+    # first (score_planned): as yue-server keeps it in a take. And the preset the take was sung under, and «changed» only when it was
+    supplied = bool(str(raw.get("abc") or "").strip()) and raw.get("abc_continue") is not True and raw.get("score_planned") is not True
+    if isinstance(raw.get("abc_seed"), int) and not isinstance(raw.get("abc_seed"), bool) and raw["abc_seed"] >= -1 and not supplied:
+        req["abc_seed"] = raw["abc_seed"]
+    if isinstance(raw.get("preset"), str) and raw["preset"] and len(raw["preset"].encode("utf-8")) <= 512:
+        req["preset"] = raw["preset"]
+        if raw.get("preset_changed") is True:
+            req["preset_changed"] = True
+    if "plan_retries" in raw:                          # HERESY 3108: a broken plan planned again, as yue-server reads it (0..8), kept when asked
+        if not isinstance(raw["plan_retries"], int) or isinstance(raw["plan_retries"], bool) or not 0 <= raw["plan_retries"] <= 8:
+            return None, "plan_retries must be between 0 and 8"
+        if raw["plan_retries"]:
+            req["plan_retries"] = raw["plan_retries"]
+    if isinstance(raw.get("plan_retried"), list) and raw["plan_retried"]:   # HERESY 3108: a page-planned score's record, kept with its take
+        req["plan_retried"] = [{"seed": int(t["seed"]), "why": str(t.get("why", ""))} for t in raw["plan_retried"]
+                               if isinstance(t, dict) and str(t.get("seed", "")).isdigit()]
+        if str(raw.get("plan_seed", "")).isdigit():
+            req["plan_seed"] = int(raw["plan_seed"])
     if req["cot"] not in ("full", "melody", "off"):
         return None, "cot must be full, melody or off"
     if req["output_format"] not in ("mp3", "wav16", "wav24", "wav32"):
@@ -764,14 +852,21 @@ def parse_request(body, mock):
         if ar or nar:
             kept.append({"id": entry["id"], "ar": ar, "nar": nar})
     req["loras"] = kept
-    if req["plan_only"] and (req["cot"] == "off" or req["abc"] or req["semantic_tokens"]):
+    if req["plan_only"] and (req["cot"] == "off" or (req["abc"] and not req.get("abc_continue")) or req["semantic_tokens"]):   # 3031: as yue-server, an opening may be planned on
         return None, "plan_only needs full or melody mode, no supplied score and no semantic stream"
     if req["lm_seed"] < 0:
         req["lm_seed"] = random_seed()
     if req["seed"] < 0:
         req["seed"] = random_seed()
+    if req.get("abc_seed") == -1:                      # HERESY 3169
+        req["abc_seed"] = random_seed()
     req["vae"] = req["vae"] or mock.vaes[0]["name"]
     return req, None
+
+
+def score_seed(req):                                   # HERESY 3169: the seed a request's score is drawn on: its own, else the music's (yue2 request_score_seed)
+    s = req.get("abc_seed", -2)
+    return s if isinstance(s, int) and s >= 0 else req["lm_seed"]
 
 
 def wav_peaks(data, buckets=900):
@@ -1079,12 +1174,21 @@ def make_handler(mock):
                 if job["kind"] == "synth":
                     out["lm_seed"] = job["request"]["lm_seed"]
                     out["seed"] = job["request"]["seed"]
+                    out["abc_seed"] = score_seed(job["request"])   # HERESY 3169
                 if job["status"] == "done":
                     out["takes"] = job["takes"]
                     if job["abc"]:
                         out["abc"] = job["abc"]
                 if job["status"] == "failed" and job["error"]:
                     out["error"] = job["error"]
+                    if job.get("abc"):
+                        out["abc"] = job["abc"]
+                if job["status"] == "done" and job.get("kv_fit"):   # HERESY 3163
+                    out["kv_fit"] = job["kv_fit"]
+                if job["status"] in ("done", "failed") and job.get("plan_retried"):   # HERESY 3108
+                    out["plan_retried"] = job["plan_retried"]
+                    if job["status"] == "done" and job.get("plan_seed", -1) >= 0:
+                        out["plan_seed"] = job["plan_seed"]
                 return self.send(200, out)
             if job["status"] != "done":
                 return self.error(404, "result not ready")
@@ -1148,6 +1252,10 @@ def make_handler(mock):
         # ---------------------------------------------------------- POST
         def route_post(self):
             path, q = urlparse(self.path).path, self.query()
+            if path == "/mock/plan-hold":   # HERESY 3022: the checks' own hook: a plan held at its end until let go
+                import json as _json
+                LABMODS["plan_hold"] = bool(_json.loads(self.body() or b"{}").get("on"))
+                return self.send(200, {"on": LABMODS["plan_hold"]})
             if path == "/mock/stall":   # HERESY 2101: the checks' own hook: the line stalled for ms (0: at once again)
                 import json as _json, time as _time
                 ms = int(_json.loads(self.body() or b"{}").get("ms", 0) or 0)
@@ -1350,8 +1458,14 @@ def make_handler(mock):
                     mock.args.no_outputs = not flags["outputs"]
                 if isinstance(flags.get("peaks"), bool):
                     mock.peaks_on = flags["peaks"]
+                if isinstance(flags.get("plan_broken"), dict):   # HERESY 3108
+                    mock.plan_broken = {str(k): str(v) for k, v in flags["plan_broken"].items()}
+                if isinstance(flags.get("plan_scores"), dict):
+                    mock.plan_scores = {str(k): str(v) for k, v in flags["plan_scores"].items()}
                 if isinstance(flags.get("whisper"), bool):   # HERESY 2955
                     mock.whisper_on = flags["whisper"]
+                if isinstance(flags.get("kv_fit"), str):    # HERESY 3163
+                    mock.kv_fit = flags["kv_fit"]
                 return self.send(200, {"transcriber": not mock.args.no_transcriber, "outputs": not mock.args.no_outputs})
             if path.startswith("/fakechat-"):
                 return self.fake_chat_post(path)

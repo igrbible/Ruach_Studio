@@ -139,6 +139,11 @@ def add(kit, name, order, check_clip=None, now=None):
     """An order for a take's plan into the queue (one a take: a waiting one is replaced, a running one refused). The queue."""
     plan = vg.get(kit, name)
     stages = clean(plan, order or {}, check_clip)
+    # HERESY 3157: a stage whose model is not here refused when the order is given, with the room's words, not failed at its hour
+    gone = [w for w in (h3_shots.not_here(kit) if stages.get("shoot") else "",
+                        upscale_shots.not_here(kit, stages["upscale"]["model"]) if stages.get("upscale") else "") if w]
+    if gone:
+        raise FileNotFoundError(" · ".join(gone))
     at = str((order or {}).get("at") or "").strip()
     due = due_of(at, now)
     with LOCK:

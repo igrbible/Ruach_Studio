@@ -1,7 +1,7 @@
 // HERESY 2691 (the Musician's item of the plan after 2.0.8 «Несколько партитур на тех же сидах в FULL и Cover, по запросу»; Viktor's heresy of
 // 17.11.2026: compare the variants, and where one is cut short or has a short Ins, offer the longer; «Партитура стоит секунды, звук — минуты»):
 // several scores before any sound. The score button's sibling asks the engine for 2 to 4 plans of the form at once (as many as Probes, 3 when it
-// is 1), each on a music seed of its own: the form's seed and the next ones when it is fixed, drawn here when not. They stand in the take column
+// is 1), each on a score seed of its own (HERESY 3169: the score's, no longer the music's): the form's seed and the next ones when it is fixed, drawn here when not. They stand in the take column
 // side by side: each its bars, its sections with their bars (the instrumental ones marked), whether it sings every section of the lyrics, its
 // shortest instrumental; the longest that sings them all is offered. One into the form with its seed: Generate sings exactly that score on the
 // seed that planned it.
@@ -87,7 +87,7 @@
     var offered = set.offer === x;
     return '<div class="sc-item' + (offered ? " is-offer" : "") + '"><div class="sc-line">' + head + '<span class="sc-bars">' + esc(fmt("{0} bars · {1} sections", x.r.bars, x.r.secs.length)) + (x.r.seconds ? " · ≈" + H.clock(x.r.seconds) : "") + "</span>" +
       '<span class="spacer"></span>' +
-      '<button type="button" class="btn ghost small icon-btn" data-sc="use" data-i="' + x.i + '" aria-label="' + esc(fmt("Score {0} into the form", x.i + 1)) + '" data-tip="' + esc(fmt("Score {0} into the form with its music seed {1}: Generate then sings exactly this score on the seed that planned it", x.i + 1, x.seed)) + '">' + ico("corner-up-left") + "</button></div>" +
+      '<button type="button" class="btn ghost small icon-btn" data-sc="use" data-i="' + x.i + '" aria-label="' + esc(fmt("Score {0} into the form", x.i + 1)) + '" data-tip="' + esc(fmt("Score {0} into the form with its score seed {1}: Generate then sings exactly this score", x.i + 1, x.seed)) + '">' + ico("corner-up-left") + "</button></div>" +
       (offered ? '<div class="sc-offer-line"><span class="sc-offer">' + esc(tr("the longest that sings every section")) + "</span></div>" : "") +
       '<div class="sc-strip">' + strip + "</div>" + (flags ? '<div class="sc-flags">' + flags + "</div>" : "") + "</div>";
   }
@@ -129,7 +129,7 @@
     var x = st.set && st.set.items[i];
     if (!x || !x.abc) return;
     H.put(x.abc, x.seed, st.set.loras);
-    H.toast(fmt("Score {0} in the form with its music seed {1}: Generate sings exactly it", i + 1, x.seed), "good");
+    H.toast(fmt("Score {0} in the form with its score seed {1}: Generate sings exactly it", i + 1, x.seed), "good");
   }
 
   function ask() {
@@ -144,7 +144,7 @@
     var chain = Promise.resolve();
     set.items.forEach(function (x) {
       chain = chain.then(function () {
-        var plan = Object.assign({}, body, { plan_only: true, lm_seed: x.seed, lm_batch_size: 1, title: (body.title || "") + " · " + fmt("score {0}", x.i + 1) });
+        var plan = Object.assign({}, body, { plan_only: true, abc_seed: x.seed, lm_batch_size: 1, title: (body.title || "") + " · " + fmt("score {0}", x.i + 1) });   // HERESY 3169: the score's own seed
         if (body.abc) delete plan.abc;
         return H.submit(plan, { kind: "plan", title: plan.title }).then(function (job) { x.job = job.id; H.mark(job.id); }, function (e) { x.error = e.message; });
       }).then(paint);

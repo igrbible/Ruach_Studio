@@ -25,9 +25,9 @@ CHIP = ("Rewrite the style for YuE2 within 200 characters without spaces, never 
         "and make key, meter and tempo agree with the score.")
 
 ch = WW.charter()
-check("the Narrator's charter: «voice» at most 160 characters, the spaces counted, the field's own limit (Drama 3) and Higgs' tags",
-      'in plain words, at most 160 characters with the spaces counted: the Narrator\'s style field takes no more for Drama 3 and refuses a longer one '
-      '(Higgs takes only its own tags, up to 200)' in ch, ch[:600])
+check("the Narrator's charter: «voice» at most 160 characters, the spaces counted, the field's own limit (Drama 3); no Higgs (HERESY 3094)",
+      'in plain words, at most 160 characters with the spaces counted: the Narrator\'s style field takes no more for Drama 3 and refuses a longer one.' in ch
+      and "Higgs" not in ch, ch[:600])
 check("  kept over a brief or a SOUL that asks for more; the rest in notes and the cast's hints",
       "Keep to it even when the brief or the SOUL asks for a richer description: the rest goes in notes and in the cast's hints." in ch)
 check("  its final pass checks the 160", '"voice" short and audible, 160 characters at most;' in ch)

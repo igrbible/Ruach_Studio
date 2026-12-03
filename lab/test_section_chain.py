@@ -533,6 +533,32 @@ check("  a planned take keeps its own score, whatever is written beside it", stp
 (out / DIRECT / "score-from-sound.abc").write_text("not a score", encoding="utf-8")
 check("  a file that is no score is not one", section._score_heard(DIRECT) is None)
 
+# ------------------------------------------------------------------ HERESY 3041 (the review): a take sung with the floor at the plan's end (its floor asked at
+# its ceiling, lowered by the engine to 10 s before its plan's end: meta.json floor_lowered); an insertion, then «Re-sing from here»: no score goes out,
+# so the floor goes out as the take was sung with it (raised by what was put in), never at the ceiling the engine can no longer lower
+FLOOR = "20261118-102000-01-floor"
+write_take(FLOOR, src_codes, {"semantic_sampling": {"max_tokens": len(src_codes), "min_tokens": len(src_codes), "temperature": 0.9}})
+fm = json.load(open(out / FLOOR / "meta.json"))
+fm["floor_lowered"] = {"asked": 60.0, "to": 50.0, "plan": 60.0}
+json.dump(fm, open(out / FLOOR / "meta.json", "w"))
+HELD = "20261118-102100-01-held"
+write_take(HELD, src_codes, {"semantic_sampling": {"max_tokens": len(src_codes), "min_tokens": len(src_codes), "temperature": 0.9}})
+for nm, v, want in ((FLOOR, "G", round(50 * FPS)), (HELD, "H", len(src_codes)), (SRC, "I", len(src_codes) - 50)):
+    E["sent"].clear()
+    intr = {"op": "interlude", "a": 24.0, "b": 30.0, "section": "Bridge", "lines": [24.5, 29.0], "gap": 7, "lyrics": L_INT}
+    code, rf = section.chain(dict(body([intr, {"op": "from", "at": 30.0}], v=v), name=nm))
+    stf = wait(rf["id"])
+    L = stf["steps"][0].get("L") or 0
+    c = E["sent"][-1] if E["sent"] else {}
+    ss = c.get("semantic_sampling") or {}
+    what = {FLOOR: "a take whose floor the engine lowered to its plan's end: the floor it was sung with (50 s) + L, the ceiling + L",
+            HELD: "  a floor at the ceiling the engine did not lower (none said in meta.json): as before, the ceiling + L",
+            SRC: "  a take sung under its own floor: as before, its floor + L"}[nm]
+    check(what, stf["status"] == "done" and L > 0 and ss.get("min_tokens") == want + L and ss.get("max_tokens") == len(src_codes) + L and c.get("cot") == "off" and "abc" not in c,
+          (stf["status"], L, ss))
+check("  the source's own meta.json and request.json never written to", json.load(open(out / FLOOR / "meta.json"))["floor_lowered"]["to"] == 50.0 and
+      json.load(open(out / FLOOR / "request.json"))["semantic_sampling"]["min_tokens"] == len(src_codes))
+
 shutil.rmtree(root, ignore_errors=True)
 print("test_section_chain:", "FAILED " + ", ".join(bad) if bad else "all passed")
 sys.exit(1 if bad else 0)

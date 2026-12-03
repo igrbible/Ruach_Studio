@@ -3,7 +3,7 @@
 // A score whose one fault is a missing key line is sung as written and says so; a missing key line beside another fault, and every
 // other fault, still stops the run; a whole score passes with nothing to say. HERESY 2830: a score's length at its own tempo and the
 // music's floor never past the plan's end, on real plans of the Studio's outputs (score-guard-cases.h); 2832: a plan with no bar holding
-// a note is broken.
+// a note is broken. HERESY 3108: a broken plan planned again on the song's derived seeds, the planner stubbed.
 //
 // usage: test-score-guard [CASES.txt]   (exit 0 when every case holds; CASES.txt: records «@@ name floor=F seconds=S bars=B floor_to=T
 //                                        by=WHO» each followed by its score, as the kitchen's gen_cases.py writes them from every take)
@@ -16,6 +16,8 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
+#include <map>
 
 static int g_failed = 0;
 
@@ -42,6 +44,93 @@ static void swallowed() {
     check(yue2_score_swallowed(fine).empty() && yue2_score_broken(fine).empty(), "  chords with numbers, flats and added tones (C7(b9), Am7b5, Cadd9, Gaug7, F#m7b5(b13), G/B) pass",
           yue2_score_swallowed(fine) + " | " + yue2_score_broken(fine));
     check(yue2_score_swallowed(std::string(HEAD_NO_KEY) + "K:C\nV: Vocal clef=treble name=\"Vocal Melody\" snm=\"a4g2|\"\n\"C\"c16|\n").empty(), "  a field line's quotes are not chords", "");
+}
+
+// HERESY 3108: a broken plan planned again on the song's derived seeds (yue2_plan_until_whole), the planner stubbed: each seed plans the score
+// the map gives it (a seed not in the map plans a whole one); the guard itself judges
+struct PlanRun {
+    bool                     ok = false;
+    std::string              why, sung;
+    std::vector<Yue2PlanTry> tries;
+    int64_t                  plan_seed = -2;
+    std::vector<int64_t>     asked;      // the seeds the planner was asked for, in order
+};
+
+static PlanRun plan_run(int song, int batch, int64_t lm_seed, int retries, const std::map<int64_t, std::string> & by_seed, int64_t cancel_at = -1) {
+    const std::string whole = std::string(HEAD_NO_KEY) + "K:Dm\n" + BODY;
+    PlanRun           out;
+    auto              plan_of = [&](int64_t seed) { auto it = by_seed.find(seed); return it == by_seed.end() ? whole : it->second; };
+    std::string       score   = plan_of(yue2_plan_retry_seed(lm_seed, song, batch, 0));   // the batch's own plan of this song
+    auto              judge   = [&]() { return yue2_score_broken(score); };
+    auto              replan  = [&](int64_t seed) {
+        out.asked.push_back(seed);
+        if (seed == cancel_at) {
+            return false;
+        }
+        score = plan_of(seed);
+        return true;
+    };
+    out.ok   = yue2_plan_until_whole(song, batch, lm_seed, retries, judge, replan, &out.why, &out.tries, &out.plan_seed);
+    out.sung = score;
+    return out;
+}
+
+static std::string tries_of(const PlanRun & r) {
+    std::string s;
+    for (const Yue2PlanTry & t : r.tries) {
+        s += (s.empty() ? "" : " | ") + std::to_string(t.seed) + ": " + t.why;
+    }
+    return s + " · plan_seed " + std::to_string(r.plan_seed) + " · asked " + std::to_string(r.asked.size()) + " · why «" + r.why + "»";
+}
+
+static void plan_retries() {
+    const std::string whole  = std::string(HEAD_NO_KEY) + "K:Dm\n" + BODY;
+    const std::string no_hdr = std::string("X:1\nL:1/16\n") + BODY;                                         // no key line, no meter
+    const std::string colons = std::string(HEAD_NO_KEY) + "K:Dm\nV: Vocal\n\"Dm\"z16|::::z16|\nV: Ins\nd16|a16|\n";   // colons in a run of 4
+    const std::string swallow = std::string(HEAD_NO_KEY) + "K:Em\nV: Vocal\n\"Ea4g2f2e8-|\"Am\"c4d4e8|\nV: Ins\nE16|A16|\n";
+    const char *      W_HDR  = "no key line (K:); no meter (M:)";
+    check(yue2_score_broken(whole).empty() && yue2_score_broken(no_hdr) == W_HDR && yue2_score_broken(colons) == "colons in a run of 4",
+          "plan_retries: the stub's plans read as the guard reads them", yue2_score_broken(no_hdr) + " | " + yue2_score_broken(colons));
+    check(yue2_plan_retry_seed(1000, 0, 1, 1) == 1001 && yue2_plan_retry_seed(1000, 0, 1, 2) == 1002 && yue2_plan_retry_seed(1000, 1, 2, 1) == 1003 &&
+          yue2_plan_retry_seed(1000, 1, 2, 2) == 1005 && yue2_plan_retry_seed(1000, 0, 2, 1) == 1002,
+          "  the seeds: song i of a batch of B plans again on lm_seed + i + k·B (no seed another song of the batch draws)", "");
+
+    PlanRun a = plan_run(0, 1, 1000, 2, { { 1000, no_hdr } });
+    check(a.ok && a.why.empty() && a.sung == whole && a.plan_seed == 1001 && a.tries.size() == 1 && a.tries[0].seed == 1000 && a.tries[0].why == W_HDR &&
+          a.asked.size() == 1, "  a broken first plan, then a whole one: sung from retry 1's seed (1001), the broken plan's seed and fault recorded", tries_of(a));
+
+    PlanRun b = plan_run(0, 1, 1000, 2, { { 1000, no_hdr }, { 1001, colons } });
+    check(b.ok && b.why.empty() && b.plan_seed == 1002 && b.tries.size() == 2 && b.tries[0].seed == 1000 && b.tries[1].seed == 1001 &&
+          b.tries[1].why == "colons in a run of 4" && b.asked == std::vector<int64_t>({ 1001, 1002 }),
+          "  two broken, then a whole one: sung from retry 2's seed (1002), both broken plans recorded", tries_of(b));
+
+    PlanRun c = plan_run(0, 1, 1000, 2, { { 1000, no_hdr }, { 1001, colons }, { 1002, swallow } });
+    check(c.ok && c.why == yue2_score_broken(swallow) && c.sung == swallow && c.tries.size() == 3 && c.tries[2].seed == 1002 && c.plan_seed == 1002 &&
+          c.asked.size() == 2, "  all broken: the retries spent, the last plan's fault is the refusal's (the run stops with «Broken score: » + it, as 1087), each plan recorded",
+          tries_of(c));
+
+    PlanRun d = plan_run(0, 1, 1000, 0, { { 1000, no_hdr } });
+    check(d.ok && d.why == W_HDR && d.tries.empty() && d.plan_seed == -1 && d.asked.empty(),
+          "  plan_retries 0 (the engine's default; the switch off; the guard off): refused at once, nothing planned again, no record (as before)", tries_of(d));
+
+    PlanRun e = plan_run(0, 1, 1000, 2, {});
+    check(e.ok && e.why.empty() && e.tries.empty() && e.plan_seed == -1 && e.asked.empty(), "  a first plan that comes whole: nothing planned again, no record", tries_of(e));
+
+    PlanRun f = plan_run(1, 2, 1000, 2, { { 1001, no_hdr }, { 1003, colons } });
+    check(f.ok && f.why.empty() && f.plan_seed == 1005 && f.tries.size() == 2 && f.tries[0].seed == 1001 && f.tries[1].seed == 1003 &&
+          f.asked == std::vector<int64_t>({ 1003, 1005 }), "  song 2 of a batch of 2 (its own seed 1001): planned again on 1003, then 1005", tries_of(f));
+
+    PlanRun g = plan_run(0, 1, 1000, 2, { { 1000, no_hdr } }, 1001);
+    check(!g.ok && g.asked.size() == 1, "  cancelled while a plan is planned again: the run ends there", tries_of(g));
+
+    PlanRun h  = plan_run(0, 1, 77, 2, { { 77, no_hdr }, { 78, colons } });
+    PlanRun h2 = plan_run(0, 1, 77, 2, { { 77, no_hdr }, { 78, colons } });
+    check(h.plan_seed == h2.plan_seed && h.sung == h2.sung && tries_of(h) == tries_of(h2) && h.plan_seed == 79,
+          "  the same request plans the same way again (a take stays reproducible)", tries_of(h) + " / " + tries_of(h2));
+
+    PlanRun k = plan_run(0, 1, 1000, 8, { { 1000, no_hdr }, { 1001, no_hdr }, { 1002, no_hdr }, { 1003, no_hdr }, { 1004, no_hdr }, { 1005, no_hdr },
+                                          { 1006, no_hdr }, { 1007, no_hdr }, { 1008, no_hdr } });
+    check(k.ok && !k.why.empty() && k.tries.size() == 9 && k.asked.size() == 8, "  at most 8 retries (the server's bound): nine plans, then the refusal", tries_of(k));
 }
 
 static std::string clock_of(double s) {
@@ -116,6 +205,7 @@ static void wide(const char * path) {
 
 int main(int argc, char ** argv) {
     swallowed();                                     // HERESY 2959
+    plan_retries();                                  // HERESY 3108
     std::string warn = "stale";
     std::string whole = std::string(HEAD_NO_KEY) + "K:D#m\n" + BODY;
     std::string why   = yue2_score_broken(whole, &warn);

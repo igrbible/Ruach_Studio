@@ -56,12 +56,16 @@ for f in "${files[@]}"; do
     truncate) head -c $((n / 2)) "$src/$f" > "$dir/$f" ;;
     flip) { head -c $((n - 1)) "$src/$f"; printf 'Z'; } > "$dir/$f" ;;
     interrupt) head -c $((n / 3)) "$src/$f" > "$dir/.cache/huggingface/download/$(dirname "$f")/x.$(basename "$f").incomplete"; echo "Connection reset by peer" >&2; exit 1 ;;
+    stall) head -c $((n / 3)) "$src/$f" > "$dir/.cache/huggingface/download/$(dirname "$f")/x.$(basename "$f").incomplete"; exec sleep 60 ;;   # HERESY 3206
+    killed) kill -TERM $$ ;;
+    buffer) mkdir -p "$HF_XET_CACHE/logs"; xl="$HF_XET_CACHE/logs/xet_stub_$$.log"; for i in $(seq 10); do set -- $((i * 1000000)); echo "{\"fields\":{\"message\":\"Concurrency control for download: observed bytes sent so far = $1; completed transmissions = 1\"}}" >> "$xl"; sleep 0.5; done; cp "$src/$f" "$dir/$f" ;;   # HERESY 3224: Xet holds it in memory, the disk sees it at the end
+    deaf) mkdir -p "$HF_XET_CACHE/logs"; xl="$HF_XET_CACHE/logs/xet_stub_$$.log"; for i in $(seq 120); do set -- 5000000; echo "{\"fields\":{\"message\":\"Concurrency control for download: observed bytes sent so far = $1; completed transmissions = 1\"}}" >> "$xl"; sleep 0.5; done ;;   # HERESY 3224: Xet's count stands, nothing on disk
   esac
   printf '%s\n%s\n%s\n' "$rev" "$(sha256sum "$dir/$f" | cut -d' ' -f1)" "$(date +%s.%N)" > "$dir/.cache/huggingface/download/$f.metadata"
 done
 STUB
 chmod +x "$T/hf"
-export YUE2_HF="$T/hf" YUE2_HF_EXPECTED="$T/expected" YUE2_HF_MANIFEST="$T/manifest.tsv" FAKE_MIRROR="$M" NO_COLOR=1
+export YUE2_HF="$T/hf" YUE2_HF_EXPECTED="$T/expected" YUE2_HF_MANIFEST="$T/manifest.tsv" FAKE_MIRROR="$M" NO_COLOR=1 HF_XET_CACHE="$T/xet"   # 3224: Xet's logs, the scratch's own
 guard() { "$PY" "$S/tools/hf_guard.py" "$@"; }
 I="$T/install"; mkdir -p "$I/models"
 sha() { sha256sum "$1" | cut -d' ' -f1; }
@@ -75,6 +79,21 @@ out=$(FAKE_HF_MODE=flip guard download goldhub/Models models/backbone.gguf --rev
 check "wrong hash (the right size): refused, said, old file kept, part removed" "$([ $rc = 1 ] && [ "$(sha "$B")" = "$OLD" ] && [ ! -e "$I/.ruach-part/models/backbone.gguf" ] && grep -q "SHA-256 .*our manifest says" <<< "$out"; echo $?)" "$out"
 out=$(FAKE_HF_MODE=interrupt guard download goldhub/Models models/backbone.gguf --revision $REV1 --local-dir "$I" --quiet); rc=$?   # paths: repo (a fake repo laid out as ours)
 check "a download cut halfway: failed, said, old file kept, its unfinished part kept to go on" "$([ $rc = 1 ] && [ "$(sha "$B")" = "$OLD" ] && ls "$I"/.ruach-part/.cache/huggingface/download/models/*.incomplete >/dev/null 2>&1 && grep -q "did not complete.*Connection reset.*next run" <<< "$out"; echo $?)" "$out"
+# HERESY 3206 (the 2.1.0 Windows soak, round 7): hf standing still is stopped after YUE2_HF_STALL seconds, not when it exits; a stop from outside is said as one
+I4="$T/install-stall"; mkdir -p "$I4/models"; t0=$(date +%s)
+out=$(FAKE_HF_MODE=stall YUE2_HF_STALL=2 guard download goldhub/Models models/backbone.gguf --revision $REV1 --local-dir "$I4" --quiet); rc=$?; t=$(( $(date +%s) - t0 ))   # paths: repo (a fake repo laid out as ours)
+check "hf standing still: stopped after 2 s of nothing more on disk (not at its exit, 60 s on), said, its unfinished part kept" "$([ $rc = 1 ] && [ $t -lt 15 ] && grep -q "stood still: not a byte more on disk in 2 s (Xet's log gave no count of bytes received), hf stopped.*next run" <<< "$out" && ls "$I4"/.ruach-part/.cache/huggingface/download/models/*.incomplete >/dev/null 2>&1; echo $?)" "$out ($t s)"
+# HERESY 3224 (the 2.1.0 Windows soak, round 9): Xet receiving into memory, nothing on disk yet, is not standing still; its count standing is
+I5="$T/install-buffer"; mkdir -p "$I5/models"; t0=$(date +%s)
+out=$(FAKE_HF_MODE=buffer YUE2_HF_STALL=2 guard download goldhub/Models models/backbone.gguf --revision $REV1 --local-dir "$I5" --quiet); rc=$?; t=$(( $(date +%s) - t0 ))   # paths: repo (a fake repo laid out as ours)
+check "Xet receiving into memory for 5 s, nothing on disk (stall 2 s): not stopped, its count in its log heard; the file checked and placed" "$([ $rc = 0 ] && [ $t -ge 4 ] && [ "$(sha "$I5/models/backbone.gguf")" = "$TRUE" ] && ! grep -q "stood still" <<< "$out"; echo $?)" "$out ($t s)"   # paths: repo (a fake repo laid out as ours)
+I6="$T/install-deaf"; mkdir -p "$I6/models"; t0=$(date +%s)
+out=$(FAKE_HF_MODE=deaf YUE2_HF_STALL=2 guard download goldhub/Models models/backbone.gguf --revision $REV1 --local-dir "$I6" --quiet); rc=$?; t=$(( $(date +%s) - t0 ))   # paths: repo (a fake repo laid out as ours)
+check "Xet's count standing in its log and nothing on disk: stopped after 2 s, said what was measured" "$([ $rc = 1 ] && [ $t -lt 15 ] && grep -q "stood still: not a byte more on disk in 2 s, nor received by Xet (its log's count), hf stopped" <<< "$out"; echo $?)" "$out ($t s)"
+out=$(FAKE_HF_MODE=killed guard download goldhub/Models models/backbone.gguf --revision $REV1 --local-dir "$I4" --quiet); rc=$?   # paths: repo (a fake repo laid out as ours)
+check "hf ended from outside: said as stopped (signal 15), not as a failure of its own" "$([ $rc = 1 ] && grep -q "download was stopped from outside (signal 15)" <<< "$out"; echo $?)" "$out"
+out=$("$PY" -c "import sys; sys.path.insert(0, '$S/tools'); import hf_guard as g; print(g.signed(4294967295), g.ended_from_outside(4294967295), g.ended_from_outside(1))")
+check "Windows' 4294967295 read as the -1 it was and said as stopped; an exit of 1 stays hf's failure" "$([ "$out" = "-1 stopped from outside (exit -1) None" ]; echo $?)" "$out"
 out=$(guard download goldhub/Models models/backbone.gguf --revision $REV1 --local-dir "$I"); rc=$?   # paths: repo (a fake repo laid out as ours)
 check "the good file: checked against our manifest, put in place, its record beside it" "$([ $rc = 0 ] && [ "$(sha "$B")" = "$TRUE" ] && [ -f "$I/.cache/huggingface/download/models/backbone.gguf.metadata" ] && grep -q "checked.*our manifest" <<< "$out"; echo $?)" "$out"
 out=$(guard download goldhub/Models models/backbone.gguf --revision $REV1 --local-dir "$I"); rc=$?   # paths: repo (a fake repo laid out as ours)
@@ -193,6 +212,11 @@ PY
        && [ -z "$(find "$S3/models/.incoming" -type f -name "*.gguf" 2>/dev/null)" ] && [ -z "$(find "$S3" -name .ruach-part)" ]; echo $?)" "$out"
   out=$(bash "$S3/fetch-models.sh" --update --yes 2>&1); rc=$?
   check "and once more: nothing to download" "$([ $rc = 0 ] && grep -q "nothing to download" <<< "$out"; echo $?)" "$out"
+  # HERESY 3207 (the 2.1.0 Windows soak, round 7): the update brought v1 alone, as every install does: the check counts v1 and says v2 as optional
+  out=$(bash "$S3/heresy/fetch-heresy.sh" --check --only extras 2>&1); rc=$?
+  check "our decoders checked as the install promises: v1 here, v2 said as optional, nothing counted missing" \
+    "$([ $rc = 0 ] && grep -q "^here .*x3_v1-F32.gguf (our default decoder)" <<< "$out" && grep -q "^optional .*x3_v2-F32.gguf (our second decoder).*not here, optional" <<< "$out" \
+       && grep -q "^here 1 · unknown 0 · differs 0 · fetched 0 · missing 0 · failed 0$" <<< "$out"; echo $?)" "$out"
 
   # HERESY 2388: the transcriber's Refined mode (fetch-heresy.sh --refined F16, Engine → Models): the transcriber at the repo's pin where it is not
   # here, the overlay with its LICENSE and NOTICE at its own pin (REPO#refined), each through the guard into models/misc/

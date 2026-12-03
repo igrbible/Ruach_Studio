@@ -180,10 +180,10 @@
   // method in numpy), fetched through the Kit at /lab/spectrum: about 10 MB for 7 minutes, as it is
   // (HERESY 1166: nothing gzipped), instead of the whole take. 202 while it is computed. Its layout: "HSP1", uint32 header length, header
   // JSON, uint8 spectrogram (0.5 dB steps from -120 dB), float32 Welch average, float32 bands.
-  function fromLab(name, say, source, mode) {
+  function fromLab(name, say, source, mode, signal) {
     var started = performance.now(), tries = 0;
     function ask() {
-      return fetch("/lab/spectrum?name=" + encodeURIComponent(name) + (source ? "&source=" + encodeURIComponent(source) : "") + (mode && mode !== "mono" ? "&mode=" + mode : "")).then(function (r) {   // HERESY 1740
+      return fetch("/lab/spectrum?name=" + encodeURIComponent(name) + (source ? "&source=" + encodeURIComponent(source) : "") + (mode && mode !== "mono" ? "&mode=" + mode : ""), signal ? { signal: signal } : {}).then(function (r) {   // HERESY 1740; 3193: its signal
         if (r.status === 202) {
           say("Forge is measuring\u2026 " + Math.round((performance.now() - started) / 1000) + "s");
           return new Promise(function (resolve) { setTimeout(resolve, 1000); }).then(ask);
@@ -192,6 +192,7 @@
         if (!r.ok) throw new Error("heresy-lab answered " + r.status);
         return readAll(r, say);
       }).catch(function (error) {
+        if (error && error.name === "AbortError") throw error;   // HERESY 3193: let go, never asked again
         // HERESY 1021: a transfer cut on a slow line is asked again, twice, before giving up
         if (error.noLab || error.message.indexOf("heresy-lab answered") === 0 || ++tries > 2) throw error;
         say("the line dropped; asking Forge again (" + tries + ")\u2026");
@@ -225,20 +226,32 @@
 
   // HERESY 2849: the lab's spectrum alone, for the live spectrum behind the player: the same cache as the scope's (one fetch for both), and never
   // the take fetched whole beside the element when there is no lab (heresy-livespec.js measures the page's own copy itself, or waits)
-  function labData(take, say) {
-    for (var j = 0; j < cache.length; j++) if (cache[j].url === take.url) return cache[j].promise;
+  // HERESY 3193: «live», the live spectrum's own ask: let go (letGo) when the player leaves the take, unless the scope or the DAW asked it too
+  function labData(take, say, live) {
+    for (var j = 0; j < cache.length; j++) if (cache[j].url === take.url) return live ? cache[j].promise : joined(cache[j]);
     if (!take.name) return Promise.reject(new Error("no take name"));
-    var p = fromLab(take.name, say || function () {}, take.source, "");
-    cache.unshift({ url: take.url, promise: p });
+    var ctl = live && typeof AbortController === "function" ? new AbortController() : null;
+    var p = fromLab(take.name, say || function () {}, take.source, "", ctl ? ctl.signal : null);
+    var c = { url: take.url, promise: p, ctl: ctl, name: take.name };
+    cache.unshift(c);
     if (cache.length > 6) cache.length = 6;
-    p.catch(function () { cache = cache.filter(function (c) { return c.promise !== p; }); });
+    p.then(function () { c.ctl = null; }, function () { cache = cache.filter(function (x) { return x.promise !== p; }); });
     return p;
+  }
+  function joined(c) { c.ctl = null; return c.promise; }   // HERESY 3193: asked by another too, never let go
+  // HERESY 3193: the live spectrum's asks still on their way for any take but the one kept, let go (the player has left their takes)
+  function letGo(keepName) {
+    cache = cache.filter(function (c) {
+      if (!c.ctl || c.name === keepName) return true;
+      try { c.ctl.abort(); } catch (e) { /* ended already */ }
+      return false;
+    });
   }
 
   function analyse(take, say, mode) {
     mode = mode && mode !== "mono" ? mode : "";          // HERESY 1740: each view kept apart
     var key0 = take.url + (mode ? "|" + mode : "");
-    for (var j = 0; j < cache.length; j++) if (cache[j].url === key0) return cache[j].promise;
+    for (var j = 0; j < cache.length; j++) if (cache[j].url === key0) return joined(cache[j]);   // HERESY 3193
     if (take.name) {
       var viaLab = fromLab(take.name, say, take.source, mode).catch(function (error) {
         cache = cache.filter(function (c) { return c.url !== key0; });
@@ -257,7 +270,7 @@
 
   function analyseHere(take, say) {
     var key = take.url;
-    for (var i = 0; i < cache.length; i++) if (cache[i].url === key) return cache[i].promise;
+    for (var i = 0; i < cache.length; i++) if (cache[i].url === key) return joined(cache[i]);   // HERESY 3193
     var times = {}, t = performance.now();
     function lap(name) { var now = performance.now(); times[name] = (now - t) / 1000; t = now; }
     var bytes = 0;
@@ -657,5 +670,5 @@
   // HERESY 1169 · 1374: the measuring and the palette for the wave's scope (heresy-wavescope.js), one cache with the card's; drop: a take
   // measured anew when next asked
   function drop(url) { cache = cache.filter(function (c) { return c.url !== url && c.url.indexOf(url + "|") !== 0; }); }   // HERESY 1740: its views too
-  window.HeresySpectrum = { init: init, setTake: setTake, compareWith: compareWith, data: analyse, labData: labData, lut: LUT, drop: drop, mode: specMode, setMode: setSpecMode, panPixel: panPixel };
+  window.HeresySpectrum = { init: init, setTake: setTake, compareWith: compareWith, data: analyse, labData: labData, letGo: letGo, lut: LUT, drop: drop, mode: specMode, setMode: setSpecMode, panPixel: panPixel };
 })();

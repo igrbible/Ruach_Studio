@@ -29,21 +29,44 @@ import collection
 # /buckets/…/resolve/… (a redirect to the bytes); the Studio's huggingface_hub (pinned 0.36) knows no buckets.
 HUB = "https://huggingface.co"
 BUCKET = "goldhub/Ruach_Studio_Instruments_Probe_WS"
+# HERESY 3141 (Viktor 01.12.2026, night: «Те все 💎 YuE2 пространства с демками, пожалуйста, в срез 2.1.0 в дефолт и при апдейте реорганизуй, чтобы они
+# таким же макаром раскладывались по подпространствам… Так будет организованнее и будет свёртываться одно большое пространство»): each model's sets under one
+# root of its own, as the 4.6B's were sung into «💎 FTW-4.6B / …»: «💎 YuE2-3B / Musical Styles / Pop». A set published before the roots names its old top
+# (was) in its workspace.json and is read so; a Studio that had it under the old name has it moved under the root once (collection.nest_diamonds_once)
+ROOT_3B, ROOT_FTW = "💎 YuE2-3B", "💎 FTW-4.6B"
 SOURCES = [
-    {"name": "💎 Instrumental Probe LoRA", "folder": "instrumental-probe-lora"},
-    {"name": "💎 Instrumental Probe", "folder": "instrumental-probe"},
-    {"name": "💎 Musical Styles", "folder": "musical-styles"},
-    {"name": "💎 Voice Types", "folder": "voice-types"},
-    {"name": "💎 Voice Types LoRA", "folder": "voice-types-lora"},   # HERESY 1167: the six voice adapters sung (Viktor 06.10)
-    {"name": "💎 Dual CFG", "folder": "dual-cfg"},   # HERESY 1403 (Viktor 12.10.2026: «воркспейс… переименовать в `💎 Dual CFG`, залочить и оформить его в HF бакет»): the two guidances' grid
-    {"name": "💎 Keys Probe", "folder": "keys-probe"},   # HERESY 1723 (Viktor 22.10.2026: «Да, выкладывай `💎 Keys Probe`»): one ballad in every key (1475)
+    # HERESY 3142 (Viktor 01.12.2026: the 4.6B's demos «so users can experiment with the tracks and look at them as references»): the sets sung again on
+    # RS-FTW-4.6B (1,058 takes with their whole passports, some 7 GB as MP3 320k), each fetched on its own word; soon: left out of the listing until its
+    # folder is in the bucket (the hub and the update's offer never show a set nobody can get), shown by itself once it is published
+    {"name": ROOT_FTW + " / Keys Probe", "folder": "ftw-4.6b-keys-probe", "soon": True},
+    {"name": ROOT_FTW + " / Voice Types", "folder": "ftw-4.6b-voice-types", "soon": True},
+    {"name": ROOT_FTW + " / Instrumental Probe", "folder": "ftw-4.6b-instrumental-probe", "soon": True},
+    {"name": ROOT_FTW + " / Musical Styles", "folder": "ftw-4.6b-musical-styles", "soon": True},
+    {"name": ROOT_3B + " / Instrumental Probe LoRA", "was": "💎 Instrumental Probe LoRA", "folder": "instrumental-probe-lora"},
+    {"name": ROOT_3B + " / Instrumental Probe", "was": "💎 Instrumental Probe", "folder": "instrumental-probe"},
+    {"name": ROOT_3B + " / Musical Styles", "was": "💎 Musical Styles", "folder": "musical-styles"},
+    {"name": ROOT_3B + " / Voice Types", "was": "💎 Voice Types", "folder": "voice-types"},
+    {"name": ROOT_3B + " / Voice Types LoRA", "was": "💎 Voice Types LoRA", "folder": "voice-types-lora"},   # HERESY 1167: the six voice adapters sung (Viktor 06.10)
+    {"name": ROOT_3B + " / Dual CFG", "was": "💎 Dual CFG", "folder": "dual-cfg"},   # HERESY 1403 (Viktor 12.10.2026: «воркспейс… переименовать в `💎 Dual CFG`, залочить и оформить его в HF бакет»): the two guidances' grid
+    {"name": ROOT_3B + " / Keys Probe", "was": "💎 Keys Probe", "folder": "keys-probe"},   # HERESY 1723 (Viktor 22.10.2026: «Да, выкладывай `💎 Keys Probe`»): one ballad in every key (1475)
 ]
+# HERESY 3141: the 3B's own sets never published, kept where they were made («💎 YuE2 vs Others», 25 songs against the other engines), nested all the same.
+# HERESY 3148 (Viktor 02.12.2026: «"YuE2 vs Others" смести ниже остальных 💎 пространств»): no longer: the Ring stays a root of its own, «💎 YuE2 vs Others /
+# NN · …» as the battle's library_placement.py writes its takes there (MiniMax-Music3, ACE-Step 1.5 XL), listed by the page below every other 💎 root
+LOCAL_3B = []
+
+
+def nest_moves():
+    """HERESY 3141: [(old top name, its name under its model's root)] for every set that had a top of its own before the roots (3148: the Ring not among them)"""
+    moves = [(s["was"], s["name"]) for s in SOURCES if s.get("was")]
+    return moves + [(w, ROOT_3B + " / " + w.replace("💎", "", 1).strip()) for w in LOCAL_3B]
 MANIFEST = "workspace.json"
 FORMAT = "ruach-workspace 1"
 JOBS = {}
 LOCK = threading.Lock()
 CACHE = {}                                       # name -> (when, manifest or None, the hub's words when it failed)
 TTL = 300
+WAIT = 30                                        # HERESY 3204: the listing's one deadline for all its sources together, not each in turn
 SAFE_NAME = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]{0,200}")
 SAFE_FILE = re.compile(r"[0-9A-Za-z][0-9A-Za-z._ -]{0,200}\.(mp3|jpg|jpeg|png|webp)")
 
@@ -118,7 +141,7 @@ def _manifest(kit, src, refresh=False):
         m = json.loads(_get(src["folder"] + "/" + MANIFEST).decode("utf-8"))
         if m.get("format") != FORMAT:
             raise ValueError(f"{MANIFEST} is {m.get('format')!r}, this Studio reads {FORMAT!r}")
-        if m.get("workspace") != src["name"]:
+        if m.get("workspace") not in (src["name"], src.get("was")):   # HERESY 3141: one published under its old top name is the same set
             raise ValueError(f"{MANIFEST} holds {m.get('workspace')!r}, not {src['name']!r}")
         out = (m, "")
     except Exception as e:                       # noqa: BLE001: whatever the hub says, it is said, not swallowed
@@ -137,11 +160,18 @@ def listing(kit, outputs, config_dir, refresh=False):
     threads = [threading.Thread(target=lambda s=s: got.__setitem__(s["name"], _manifest(kit, s, refresh)), daemon=True) for s in SOURCES]
     for t in threads:
         t.start()
+    # HERESY 3204 (the 2.1.0 Windows soak, round 7: the first ask after a lab start took 90-96 s, each of the 11 threads joined for 30 s in turn, a
+    # ceiling of 330 s under a message saying 30): one deadline shared by all; what has not come by then is said as not come, and its thread goes on
+    # filling CACHE for the next ask
+    end = time.monotonic() + WAIT
     for t in threads:
-        t.join(30)
+        t.join(max(0.0, end - time.monotonic()))
     sets = []
+    late = dict(got)                                 # what came within the deadline; a thread that answers later is not half-read here
     for s in SOURCES:
-        m, err = got.get(s["name"], (None, "Hugging Face did not answer in 30 s"))
+        m, err = late.get(s["name"], (None, f"Hugging Face did not answer in {WAIT} s (asked again on the next look)"))
+        if s.get("soon") and not m and err.startswith("not in the bucket yet"):
+            continue                                 # HERESY 3142: not published yet: no row nobody can use
         here = s["name"] in d["workspaces"]
         item = {"name": s["name"], "repo": BUCKET + "/" + s["folder"], "type": "bucket", "url": _url(s), "here": here,
                 "here_takes": len(_here(d, outputs, s["name"])) if here else 0, "published": bool(m), "error": err}

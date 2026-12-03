@@ -5,7 +5,9 @@ then allow a new try»). A chain waiting on that job saw it gone and took its st
 that was popped, so the chain asks failed_since(key, t0) before it calls a vanished job a success.
 
     jobs = Jobs()                      # a dict; pop() of a failed job is remembered
-    jobs.failed_since(key, t0)         # its error when a failed job of that key was popped at or after t0, else None"""
+    jobs.failed_since(key, t0)         # its error when a failed job of that key was popped at or after t0, else None
+    jobs.ended_since(key, t0)          # HERESY 3019: (status, error) of a failed or stopped («cancelled») one, else None
+    jobs.ended_after(t0)               # HERESY 3019 (the review): [(key, status, error, started)] of every one popped at or after t0"""
 import threading
 import time
 
@@ -19,15 +21,27 @@ class Jobs(dict):
 
     def pop(self, key, *default):
         v = super().pop(key, *default)
-        if isinstance(v, dict) and v.get("status") == "failed":
+        if isinstance(v, dict) and v.get("status") in ("failed", "cancelled"):   # HERESY 3019: a stopped one too, for the activity
             now = time.time()
             with self._lock:
-                self._failed[key] = (now, str(v.get("error") or "failed"))
-                for k in [k for k, (t, _e) in self._failed.items() if now - t > KEEP]:
+                self._failed[key] = (now, str(v.get("error") or v.get("status")), v.get("status"), v.get("started"))
+                for k in [k for k, (t, *_rest) in self._failed.items() if now - t > KEEP]:
                     del self._failed[k]
         return v
 
     def failed_since(self, key, t0):
         with self._lock:
             f = self._failed.get(key)
-        return f[1] if f and f[0] >= t0 else None
+        return f[1] if f and f[0] >= t0 and f[2] == "failed" else None
+
+    def ended_since(self, key, t0):
+        """HERESY 3019: (status, error) of a failed or stopped job of that key popped at or after t0, else None."""
+        with self._lock:
+            f = self._failed.get(key)
+        return (f[2], f[1]) if f and f[0] >= t0 else None
+
+    def ended_after(self, t0):
+        """HERESY 3019 (the review: a job refused in its first second was popped before any look saw it): [(key, status, error, started)] of every
+        failed or stopped job popped at or after t0."""
+        with self._lock:
+            return [(k, f[2], f[1], f[3]) for k, f in self._failed.items() if f[0] >= t0]

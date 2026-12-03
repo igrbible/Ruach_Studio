@@ -1,7 +1,7 @@
 """HERESY 2899 (GitHub issue 13, 20.11.2026, a user on 2.0.9: the bar's Unload «greyed out and non functional» while the Writer's model held the
 card; Viktor: «Добавь выгрузку любой модели в кнопку в студийном хедере. Но… модели Художника и Видеографа, так как они реально тяжёлые, лучше со
 сторожем и небольшим оверлеем в той зоне»): everything the Studio holds in a card's memory, in any room, from one place. The songs' engine (its
-loaded modules), the Writer's model (2463), the Narrator's kept worker (Drama 3, Higgs), the Artist's painters kept between runs (1370) and the
+loaded modules), the Writer's model (2463), the Narrator's kept worker (Drama 3), the Artist's painters kept between runs (1370) and the
 Videographer's MiniMax H3 workers (1868): each with its room, its card, its memory and whether it is at work. A busy one is never let go; the
 engine, the Writer and the Narrator are light (back at the next ask in seconds), the Artist's and the Videographer's heavy (the page asks first).
     held(kit) → [{id, room, name, device, mb, busy, heavy}]

@@ -84,7 +84,7 @@ def _raw(spec, name, i0, n):
     if name == daw.REST:
         x = _window(spec, spec["source"], i0, n)
         for s in spec["strips"]:
-            if not s["added"]:                         # HERESY 1929: an added strip is no part of the set
+            if s["rest"]:                              # HERESY 1929: an added strip is no part of the set; 3097: nor the kit beside the drums
                 x -= _window(spec, s["own"], i0, n)
         return x
     return _window(spec, spec["paths"][name], i0, n)
@@ -417,6 +417,9 @@ def open_session(d, info, body, refs_path, python):
     mix = body.get("mix")
     if not isinstance(mix, dict) or mix.get("schema") != daw_mix.SCHEMA:
         raise ValueError('the mix is a ruach.mix/1 value: {"schema": "ruach.mix/1", "strips": {…}}')
+    mix = daw.kit_waits(info, mix)                      # HERESY 3097: the kit's pieces beside the whole drums muted where the mix says nothing of them
+    import daw_return
+    mix = daw_return.unprinted(mix, info, body.get("versions"))   # DAW Ф5 · 07: a version come back printed hears only what changed on its lane since
     rate, ch = int(info["rate"]), int(info["channels"])
     names = [s["name"] for s in info["strips"]] + [daw.REST]
     try:
@@ -430,7 +433,7 @@ def open_session(d, info, body, refs_path, python):
         if p not in [x["path"] for x in s["versions"]]:
             raise ValueError(f"{p} is not a version of {s['name']}")
         paths[s["name"]] = str(daw._inside(d, p))
-        strips.append({"name": s["name"], "own": str(daw._inside(d, s["path"])), "added": bool(s.get("added"))})
+        strips.append({"name": s["name"], "own": str(daw._inside(d, s["path"])), "rest": daw.in_rest(s)})   # 1929, 3097
     alts = {}                                           # HERESY 2948: the versions the comped stretches name, each a version of its stem
     for n, ps in daw_mix.comp_paths(mix).items():
         s = next((x for x in info["strips"] if x["name"] == n), None)

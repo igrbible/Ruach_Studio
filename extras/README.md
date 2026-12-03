@@ -22,7 +22,7 @@ These two are part of the Studio and tested with it (docs/API.md), kept here bec
 
 | client | what it does |
 |---|---|
-| [`ruach-mcp.py`](ruach-mcp.py) | The Studio as an MCP server for agents (Claude Desktop, Claude Code, any MCP client): twelve tools, from making a song to refining it, its artwork and its REAPER project. |
+| [`ruach-mcp.py`](ruach-mcp.py) | The Studio as an MCP server for agents (Claude Desktop, Claude Code, any MCP client): twelve tools, from making a song to refining it, its artwork and its REAPER project; how to connect it and every tool: [docs/MCP.md](../docs/MCP.md). |
 | [`reaper/`](reaper/README.md) | Three REAPER actions: make a song from inside REAPER (it lands at the time selection), bring a take from the Librarian, settings. |
 
 ## The debug-log receiver

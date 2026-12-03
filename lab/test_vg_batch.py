@@ -136,6 +136,20 @@ try:
     spawned.clear(); asked.clear()
     got = h3_shots.spread(kit, lambda most, exclude: asked.append(most) or [1])
     check("one shot waiting, one worker: no other card asked", got == [] and not asked and not spawned, (got, asked))
+    # HERESY 3177: a spread worker takes whatever shot waits, so its card must have the room of the most demanding mode (a draft at 1280 × 704 ran
+    # out of memory on a card the spread had judged by 17 GB); the lab's collector asks the cards with it
+    src = (Path(__file__).resolve().parent / "lab.py").read_text(encoding="utf-8")
+    check("HERESY 3177: the spread asks for a card with the room the hungriest mode needs (the draft's 23.5 GB), the lab's collector with it",
+          h3_shots.NEED_MB == max(h3_shots.NEED.values()) == h3_shots.need_mb("draft") == h3_shots.need_mb("final") > h3_shots.need_mb("fast")
+          and "more_gpus(h3_shots.NEED_MB, exclude=exclude" in src, (h3_shots.NEED_MB, h3_shots.NEED))
+    sp2 = kit / "user/videos/.h3/gpu2-h3"                 # HERESY 3177b: a failure a later try answered is past
+    sp2.mkdir(parents=True)
+    for f, i in (("p--001--20261202-100000-000.failed", 1), ("p--001--20261202-110000-000.set", 1), ("p--002--20261202-100000-000.failed", 2),
+                 ("p--003--20261202-120000-000.failed", 3), ("p--003--20261202-110000-000.set", 3)):
+        (sp2 / f).write_text(json.dumps({"name": "p", "i": i, "error": "OutOfMemoryError", "queued": time.time()}))
+    st = [(j["i"], j["state"]) for j in h3_shots.status(kit, "p")["jobs"]]
+    check("HERESY 3177b: a shot failed, shot again and set: no «failed» on its card; one failed alone, or failed after its last try, still said",
+          st == [(2, "failed"), (3, "failed")], st)
     print("an idle H3 worker gives its card back (2323)")
     import os, subprocess
     sp1 = kit / "user/videos/.h3/gpu1-h3"

@@ -83,9 +83,10 @@ check("a first piece that does not fit leaves the latest that do", [x[0] for x i
 import reader  # noqa: E402
 reader.H.setdefault("kit", str(LAB.parent))          # the kit only, no threads (reader.setup starts its own)
 dr = reader._engine_of(LAB / "reader_engines" / "drama3", False)
-hg = reader._engine_of(LAB / "reader_engines" / "higgs", False)
 check("the lab's Drama 3 has its window; its bridge off", dr["window"] == win and dr["bridge"] == "", (dr.get("window"), dr.get("bridge")))
-check("the lab's Higgs has the bridge for a narration (2695), no window", hg["bridge"] == "narration" and hg["window"] is None, (hg.get("bridge"), hg.get("window")))
-check("bridge_default on the lab's own engines: Higgs's narration yes, Drama's no", reader.bridge_default({}, hg, "narration") is True and reader.bridge_default({}, dr, "narration") is False)
+bridged = dict(dr, bridge="narration")                # HERESY 3094: Higgs, the one engine with it, is gone; the manifest's word still decides
+check("bridge_default: a manifest's «narration» yes for a narration, no for a dialog; Drama's no",
+      reader.bridge_default({}, bridged, "narration") is True and reader.bridge_default({}, bridged, "dialog") is False
+      and reader.bridge_default({}, dr, "narration") is False and reader.bridge_default({"bridge": True}, dr, "narration") is True)
 print("all ok" if not fails else f"{fails} failed")
 sys.exit(1 if fails else 0)

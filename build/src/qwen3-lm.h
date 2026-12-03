@@ -31,7 +31,7 @@ struct Qwen3LMConfig {
     float rope_theta;
     float rms_norm_eps;
     bool  tie_embeddings;
-    int   max_seq_len;  // KV cache capacity
+    int   max_seq_len;  // KV cache capacity (HERESY 3121: the context; the rows a cache holds are its own, Qw3lmKvCache::rows)
 };
 
 // KV cache set (one per CFG path: conditional + unconditional)
@@ -85,6 +85,9 @@ struct Qw3lmKvCache {
     struct ggml_tensor *  v[QW3LM_MAX_KV_SETS][QW3LM_MAX_LAYERS];
     int                   pos[QW3LM_MAX_KV_SETS];
     int                   n_sets;
+    // HERESY 3121: the rows each set holds as allocated (0: none), what the run needs within the context; cfg.max_seq_len stays the
+    // context, the Engine's limit, and the tensors and the attention's pad take these rows
+    int                   rows;
 };
 
 struct Qwen3LM {
@@ -239,18 +242,34 @@ static void qw3lm_kv_free(Qw3lmKvCache * kv) {
     kv->buf    = nullptr;
     kv->ctx    = nullptr;
     kv->n_sets = 0;
+    kv->rows   = 0;   // HERESY 3121
+}
+
+// HERESY 3121: the rows a cache holds for a need of n rows: rounded up to the attention's window of 256, so the window a forward reads
+// (its kv_len rounded up to 256, clamped to the rows) is the one the whole context gave, byte for byte; never past the context
+static int qw3lm_kv_rows_for(const Qw3lmKvCache * kv, long long n) {
+    const long long padded = (n + 255) / 256 * 256;
+    return padded < kv->cfg.max_seq_len ? (int) (padded > 256 ? padded : 256) : kv->cfg.max_seq_len;
+}
+
+// HERESY 3121: the bytes of n_sets sets of rows rows in the cache's type, before they are allocated
+static size_t qw3lm_kv_bytes(const Qw3lmKvCache * kv, int n_sets, int rows, enum ggml_type type) {
+    return (size_t) kv->cfg.n_layers * 2 * (size_t) n_sets * (size_t) kv->cfg.n_kv_heads * (size_t) rows *
+           ggml_row_size(type, kv->cfg.head_dim);
 }
 
 // Allocate n_sets sets on the backend, replacing whatever the cache held
-static bool qw3lm_kv_alloc(Qw3lmKvCache * kv, int n_sets) {
+// HERESY 3121: of rows rows each (0: the whole context, as before)
+static bool qw3lm_kv_alloc(Qw3lmKvCache * kv, int n_sets, int rows = 0) {
     const Qwen3LMConfig & cfg = kv->cfg;
     int                   D   = cfg.head_dim;
     int                   Nkv = cfg.n_kv_heads;
     int                   L   = cfg.n_layers;
-    int                   S   = cfg.max_seq_len;
+    int                   S   = rows > 0 && rows < cfg.max_seq_len ? rows : cfg.max_seq_len;   // HERESY 3121
 
     qw3lm_kv_free(kv);
     kv->n_sets = n_sets;
+    kv->rows   = S;   // HERESY 3121
 
     // 4D tensors [D, S, Nkv, n_sets] + 3D views [D, S, Nkv] per set
     int                     n_tensors = L * 2 + n_sets * L * 2;  // 4D + views
@@ -282,6 +301,7 @@ static bool qw3lm_kv_alloc(Qw3lmKvCache * kv, int n_sets) {
     kv->buf = ggml_backend_alloc_ctx_tensors(kv->ctx, kv->backend);
     if (!kv->buf) {
         fprintf(stderr, "[LM-KV] FATAL: failed to allocate KV cache\n");
+        qw3lm_kv_free(kv);   // HERESY 3121: no sets counted without their buffer, or the next run would take the empty cache as held
         return false;
     }
 
@@ -291,8 +311,85 @@ static bool qw3lm_kv_alloc(Qw3lmKvCache * kv, int n_sets) {
     ggml_backend_buffer_clear(kv->buf, 0);
 
     size_t kv_bytes = (size_t) L * 2 * ggml_nbytes(kv->k4[0]);   // HERESY 2633
-    fprintf(stderr, "[LM-KV] Allocated %d sets x %d layers (4D batched, %s), %.1f MB\n", n_sets, L, ggml_type_name(kv->type),
-            (float) kv_bytes / (1024 * 1024));
+    fprintf(stderr, "[LM-KV] Allocated %d sets x %d layers (4D batched, %s), %.1f MB, %d rows of the context's %d\n", n_sets, L,
+            ggml_type_name(kv->type), (float) kv_bytes / (1024 * 1024), S, cfg.max_seq_len);   // HERESY 3121: the rows said
+    return true;
+}
+
+// HERESY 3121: the bytes the cache holds now (0: none)
+static size_t qw3lm_kv_held(const Qw3lmKvCache * kv) {
+    return kv->buf ? ggml_backend_buffer_get_size(kv->buf) : 0;
+}
+
+// HERESY 3121: n_sets sets of at least the rows a stage needs (rounded up as qw3lm_kv_rows_for says), before its prefills, so nothing
+// held is lost: kept as it is when it already holds them, allocated anew at what is asked otherwise (a cache sized for another stage or
+// run is never kept larger than this one asks once it must be allocated again)
+static bool qw3lm_kv_reserve(Qw3lmKvCache * kv, int n_sets, long long need) {
+    const int rows = qw3lm_kv_rows_for(kv, need);
+    if (kv->buf && n_sets <= kv->n_sets && rows <= kv->rows) {
+        return true;
+    }
+    return qw3lm_kv_alloc(kv, n_sets, rows);
+}
+
+// HERESY 3121: the cache allocated anew as n_sets sets of the rows asked (rounded up), the first n_sets sets kept as they were: each set's
+// rows up to its position (within the new rows), its position with them; the sets past n_sets given back. The rows go through the
+// computer's memory, so the card never holds the old cache and the new one at once. Nothing held: a fresh cache. Byte for byte the rows the
+// readers read, so whatever reads them after reads what it read before
+static bool qw3lm_kv_keep(Qw3lmKvCache * kv, int n_sets, long long need) {
+    const int rows = qw3lm_kv_rows_for(kv, need);
+    if (!kv->buf) {
+        return qw3lm_kv_alloc(kv, n_sets, rows);
+    }
+    if (n_sets == kv->n_sets && rows == kv->rows) {
+        return true;
+    }
+    const int    L = kv->cfg.n_layers, Nkv = kv->cfg.n_kv_heads, keep = n_sets < kv->n_sets ? n_sets : kv->n_sets;
+    const size_t row_b = kv->k4[0]->nb[1];
+    const int    sets_before = kv->n_sets, rows_before = kv->rows;
+    const size_t bytes_before = qw3lm_kv_held(kv);
+    std::vector<int> held(keep);
+    size_t           total = 0;
+    for (int s = 0; s < keep; s++) {
+        const int fit = rows < rows_before ? rows : rows_before;
+        const int p   = kv->pos[s] < fit ? kv->pos[s] : fit;
+        held[s]       = p > 0 ? p : 0;
+        total += (size_t) L * 2 * Nkv * (size_t) held[s] * row_b;
+    }
+    std::vector<uint8_t> host(total);
+    size_t               at = 0;
+    for (int l = 0; l < L; l++) {
+        for (struct ggml_tensor * t : { kv->k4[l], kv->v4[l] }) {
+            for (int s = 0; s < keep; s++) {
+                for (int h = 0; held[s] > 0 && h < Nkv; h++) {
+                    const size_t n = (size_t) held[s] * row_b;
+                    ggml_backend_tensor_get(t, host.data() + at, (size_t) s * t->nb[3] + (size_t) h * t->nb[2], n);
+                    at += n;
+                }
+            }
+        }
+    }
+    if (!qw3lm_kv_alloc(kv, n_sets, rows)) {
+        return false;
+    }
+    at = 0;
+    for (int l = 0; l < L; l++) {
+        for (struct ggml_tensor * t : { kv->k4[l], kv->v4[l] }) {
+            for (int s = 0; s < keep; s++) {
+                for (int h = 0; held[s] > 0 && h < Nkv; h++) {
+                    const size_t n = (size_t) held[s] * row_b;
+                    ggml_backend_tensor_set(t, host.data() + at, (size_t) s * t->nb[3] + (size_t) h * t->nb[2], n);
+                    at += n;
+                }
+            }
+        }
+    }
+    for (int s = 0; s < keep; s++) {
+        kv->pos[s] = held[s];
+    }
+    fprintf(stderr, "[LM-KV] Kept %d of %d sets, %d rows of %d (%.1f MB through the computer's memory): %.1f MB now, %.1f MB before\n", keep,
+            sets_before, rows, rows_before, (double) total / (1024 * 1024), (double) qw3lm_kv_held(kv) / (1024 * 1024),
+            (double) bytes_before / (1024 * 1024));
     return true;
 }
 
@@ -419,11 +516,16 @@ static struct ggml_tensor * qw3lm_build_attn(struct ggml_context * ctx,
     int Nkv = c.n_kv_heads;
     int S   = n_tokens;
 
-    // QKV projections (fused, partial, or separate)
+    // QKV projections (fused, partial, or separate). After ServeurpersoCom/yue2.cpp 7df78e9 (MIT): the heads of the fused
+    // projection read in place; the sliders, the runtime LoRA and the sub-Ampere clamp keep the contiguous copies, byte for byte
     struct ggml_tensor *q, *k, *v;
-    int                 q_dim  = Nh * D;
-    int                 kv_dim = Nkv * D;
-    if (ly->qkv) {
+    // never in place with the clamp while our ggml is at 210138933: its SYCL CLAMP walks flat memory whatever the view
+    const bool          in_place = !clamp_fp16 && !sliders_active(sliders) && !lora_rt_active(lora_rt);
+    int                 q_dim    = Nh * D;
+    int                 kv_dim   = Nkv * D;
+    if (in_place) {
+        qwen3_qkv_heads(ctx, ly, x, D, Nh, Nkv, S, &q, &k, &v);
+    } else if (ly->qkv) {
         struct ggml_tensor * qkv = qwen3_linear(ctx, ly->qkv, x);
         q                        = ggml_cont(ctx, ggml_view_2d(ctx, qkv, q_dim, S, qkv->nb[1], 0));
         k = ggml_cont(ctx, ggml_view_2d(ctx, qkv, kv_dim, S, qkv->nb[1], (size_t) q_dim * qkv->nb[0]));
@@ -450,9 +552,11 @@ static struct ggml_tensor * qw3lm_build_attn(struct ggml_context * ctx,
     }
 
     // Reshape to heads: [X*D, S] -> [D, X, S]
-    q = ggml_reshape_3d(ctx, q, D, Nh, S);
-    k = ggml_reshape_3d(ctx, k, D, Nkv, S);
-    v = ggml_reshape_3d(ctx, v, D, Nkv, S);
+    if (!in_place) {
+        q = ggml_reshape_3d(ctx, q, D, Nh, S);
+        k = ggml_reshape_3d(ctx, k, D, Nkv, S);
+        v = ggml_reshape_3d(ctx, v, D, Nkv, S);
+    }
 
     // QK-Norm
     q = ggml_rms_norm(ctx, q, c.rms_norm_eps);
@@ -469,9 +573,11 @@ static struct ggml_tensor * qw3lm_build_attn(struct ggml_context * ctx,
     k = ggml_permute(ctx, k, 0, 2, 1, 3);  // [D, S, Nkv]
     v = ggml_permute(ctx, v, 0, 2, 1, 3);  // [D, S, Nkv]
 
-    // Make contiguous for the f16 cache write
-    k = ggml_cont(ctx, k);
-    v = ggml_cont(ctx, v);
+    // Make contiguous for the f16 cache write (in place: set_rows reads K and V through their strides)
+    if (!in_place) {
+        k = ggml_cont(ctx, k);
+        v = ggml_cont(ctx, v);
+    }
 
     // Clamp V before F16 cast: sub-Ampere tensor cores accumulate in FP16,
     // V projection can overflow to inf which corrupts all subsequent attention
@@ -571,11 +677,26 @@ static bool qw3lm_forward(Qwen3LM *      m,
         g_qw3lm_error = "the music needs " + std::to_string(kv_len) + " rows of a cache of " + std::to_string(max_seq);   // HERESY 2090
         return false;
     }
+    // HERESY 3121: a set the cache does not hold is refused, never read through a view that is not there
+    if (!kv->buf || kv_set < 0 || kv_set >= kv->n_sets) {
+        fprintf(stderr, "[LM-Forward] FATAL: set %d of a cache of %d sets\n", kv_set, kv->n_sets);
+        g_qw3lm_error = "the music cache holds no set " + std::to_string(kv_set);
+        return false;
+    }
+    // HERESY 3121: past the rows the run was sized for, within the context: the cache grows first, its rows kept, and says so (the sizing
+    // was to foresee it)
+    if (kv_len > kv->rows) {
+        fprintf(stderr, "[LM-KV] WARNING: a forward needs %d rows of the %d allocated: the cache grows, its rows kept\n", kv_len, kv->rows);
+        if (!qw3lm_kv_keep(kv, kv->n_sets, kv_len)) {
+            g_qw3lm_error = "the music cache could not grow to " + std::to_string(kv_len) + " rows";
+            return false;
+        }
+    }
 
     // Attention window rounded up to 256 and clamped to the cache size, the
-    // window shape the decode graph reads
+    // window shape the decode graph reads (HERESY 3121: the rows allocated, the context's window while they hold kv_len)
     const int kv_pad_raw = (int) GGML_PAD(kv_len, 256);
-    const int n_kv_pad   = kv_pad_raw < max_seq ? kv_pad_raw : max_seq;
+    const int n_kv_pad   = kv_pad_raw < kv->rows ? kv_pad_raw : kv->rows;
 
     struct ggml_context * ctx = graph_arena_begin(&m->arena_prefill);
     struct ggml_cgraph *  gf  = ggml_new_graph_custom(ctx, QW3LM_GRAPH_NODES, false);
@@ -732,12 +853,29 @@ static bool qw3lm_forward_batch(Qwen3LM *      m,
             exit(1);
         }
     }
+    // HERESY 3121: sets the cache does not hold are refused; past the rows the run was sized for, the cache grows first, its rows kept
+    // (and the decode graph is built again on the new tensors), and says so
+    if (!kv->buf || N < 1 || kv_sets[0] < 0 || kv_sets[0] + N > kv->n_sets) {
+        fprintf(stderr, "[LM-Batch] FATAL: sets %d..%d of a cache of %d sets\n", N > 0 ? kv_sets[0] : 0, N > 0 ? kv_sets[0] + N - 1 : 0, kv->n_sets);
+        g_qw3lm_error = "the music cache holds " + std::to_string(kv->n_sets) + " sets, not the " + std::to_string(N) + " asked";
+        return false;
+    }
+    if (max_kv_len > kv->rows) {
+        fprintf(stderr, "[LM-KV] WARNING: a decode step needs %d rows of the %d allocated: the cache grows, its rows kept\n", max_kv_len,
+                kv->rows);
+        if (!qw3lm_kv_keep(kv, kv->n_sets, max_kv_len)) {
+            g_qw3lm_error = "the music cache could not grow to " + std::to_string(max_kv_len) + " rows";
+            return false;
+        }
+        static_graph_release(&m->batch_graph.graph, m->sched);
+        m->batch_graph.built = false;
+    }
 
     // Attention window rounded up to 256 and clamped to the cache size:
     // fixed shapes over spans of 256 decode steps keep the CUDA graph
-    // executable updatable in place.
+    // executable updatable in place. HERESY 3121: the rows allocated (the context's window while they hold the step)
     const int kv_pad_raw = (int) GGML_PAD(max_kv_len, 256);
-    const int n_kv_pad   = kv_pad_raw < kv->cfg.max_seq_len ? kv_pad_raw : kv->cfg.max_seq_len;
+    const int n_kv_pad   = kv_pad_raw < kv->rows ? kv_pad_raw : kv->rows;
 
     // Persistent arena: stable node addresses across decode steps.
     struct ggml_cgraph * gf          = nullptr;
@@ -791,11 +929,15 @@ static bool qw3lm_forward_batch(Qwen3LM *      m,
             // Pre-attention norm [H, N]
             struct ggml_tensor * norm = qwen3_rms_norm(ctx, hidden, ly->input_layernorm, c.rms_norm_eps);
 
-            // Batched QKV projections (fused, partial, or separate)
+            // Batched QKV projections (fused, partial, or separate). After ServeurpersoCom/yue2.cpp 7df78e9 (MIT): in place
+            // unless the sliders, the runtime LoRA or the sub-Ampere clamp ask for the contiguous copies
             struct ggml_tensor *q, *k, *v;
-            int                 q_dim  = Nh * D;
-            int                 kv_dim = Nkv * D;
-            if (ly->qkv) {
+            const bool          in_place = !m->clamp_fp16 && !sliders_active(m->sliders) && !lora_rt_active(m->lora_rt);
+            int                 q_dim    = Nh * D;
+            int                 kv_dim   = Nkv * D;
+            if (in_place) {
+                qwen3_qkv_heads(ctx, ly, norm, D, Nh, Nkv, N, &q, &k, &v);
+            } else if (ly->qkv) {
                 struct ggml_tensor * qkv = qwen3_linear(ctx, ly->qkv, norm);
                 q                        = ggml_cont(ctx, ggml_view_2d(ctx, qkv, q_dim, N, qkv->nb[1], 0));
                 k = ggml_cont(ctx, ggml_view_2d(ctx, qkv, kv_dim, N, qkv->nb[1], (size_t) q_dim * qkv->nb[0]));
@@ -823,9 +965,11 @@ static bool qw3lm_forward_batch(Qwen3LM *      m,
             }
 
             // Reshape to heads: [D, Heads, N]
-            q = ggml_reshape_3d(ctx, q, D, Nh, N);
-            k = ggml_reshape_3d(ctx, k, D, Nkv, N);
-            v = ggml_reshape_3d(ctx, v, D, Nkv, N);
+            if (!in_place) {
+                q = ggml_reshape_3d(ctx, q, D, Nh, N);
+                k = ggml_reshape_3d(ctx, k, D, Nkv, N);
+                v = ggml_reshape_3d(ctx, v, D, Nkv, N);
+            }
 
             // QK-Norm (rms_norm on dim0=D, per head per seq)
             q = ggml_rms_norm(ctx, q, c.rms_norm_eps);
@@ -837,10 +981,12 @@ static bool qw3lm_forward_batch(Qwen3LM *      m,
             q = ggml_rope_ext(ctx, q, positions, NULL, D, 2, 0, c.rope_theta, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f);
             k = ggml_rope_ext(ctx, k, positions, NULL, D, 2, 0, c.rope_theta, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f);
 
-            // Contiguous for clean slicing
-            q = ggml_cont(ctx, q);
-            k = ggml_cont(ctx, k);
-            v = ggml_cont(ctx, v);
+            // Contiguous for clean slicing (in place: the norms and RoPE wrote fresh Q and K, V is read through its strides)
+            if (!in_place) {
+                q = ggml_cont(ctx, q);
+                k = ggml_cont(ctx, k);
+                v = ggml_cont(ctx, v);
+            }
 
             // Clamp V before F16 cast (sub-Ampere FP16 accumulation overflow)
             if (m->clamp_fp16) {
@@ -858,13 +1004,15 @@ static bool qw3lm_forward_batch(Qwen3LM *      m,
             // sets are always consecutive: [s0, s0+1, ..., s0+N-1]
             size_t off_s0 = (size_t) s0 * kv->k4[l]->nb[3];
 
-            struct ggml_tensor * k_sets = ggml_view_4d(ctx, kv->k4[l], D, kv->cfg.max_seq_len, Nkv, N, kv->k4[l]->nb[1],
+            // HERESY 3121: the rows the tensors were allocated with
+            struct ggml_tensor * k_sets = ggml_view_4d(ctx, kv->k4[l], D, kv->rows, Nkv, N, kv->k4[l]->nb[1],
                                                        kv->k4[l]->nb[2], kv->k4[l]->nb[3], off_s0);
-            struct ggml_tensor * v_sets = ggml_view_4d(ctx, kv->v4[l], D, kv->cfg.max_seq_len, Nkv, N, kv->v4[l]->nb[1],
+            struct ggml_tensor * v_sets = ggml_view_4d(ctx, kv->v4[l], D, kv->rows, Nkv, N, kv->v4[l]->nb[1],
                                                        kv->v4[l]->nb[2], kv->v4[l]->nb[3], off_s0);
 
             struct ggml_tensor * k_new = ggml_reshape_4d(ctx, k, D, 1, Nkv, N);
-            struct ggml_tensor * v_new = ggml_reshape_4d(ctx, v, D, 1, Nkv, N);
+            struct ggml_tensor * v_new = in_place ? ggml_view_4d(ctx, v, D, 1, Nkv, N, v->nb[1], v->nb[1], v->nb[2], 0) :
+                                                    ggml_reshape_4d(ctx, v, D, 1, Nkv, N);
 
             ggml_build_forward_expand(gf, ggml_set_rows(ctx, k_sets, k_new, kv_rows));
             ggml_build_forward_expand(gf, ggml_set_rows(ctx, v_sets, v_new, kv_rows));

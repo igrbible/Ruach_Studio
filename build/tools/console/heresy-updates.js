@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   var KEY = "yue2.updates", DAY = 86400000, EVERY = { day: DAY, week: 7 * DAY, month: 30 * DAY, never: 0 };
-  var DEF = { every: "week", mode: "ask", rc: null, skip: "", asked: false, first: 0, seen: "", gems: "" };
+  var DEF = { every: "week", mode: "ask", rc: null, skip: "", asked: false, first: 0, seen: "", gems: "", models: "" };   // HERESY 3095: models
   var S = { st: null, hooks: {}, watching: false };
   function $(id) { return document.getElementById(id); }
   function prefs() {
@@ -31,14 +31,26 @@
   function size(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB"; }
   function rcWanted(st) { var p = prefs(); return p.rc == null ? /-rc/.test((st && st.current) || "") : !!p.rc; }
 
+  function lineSays(st) {
+    return st.current === undefined ? "The lab does not answer: " + (st.error || "") :
+      "Ruach Studio " + st.current + " · " + (st.error ? "could not ask GitHub: " + st.error : !st.checked ? "not looked yet" :
+        (st.newer ? st.latest.version + " is out" : "up to date") + ", looked " + ago(st.checked));
+  }
+  // HERESY 3211 (the 2.1.0 Windows soak, round 7: Engine → Updates kept «looked 2 min ago» for 90 minutes): every minute, while the line is on screen, it says
+  // how long ago again (written only when its words change); nothing is asked of the lab for it
+  function retell() {
+    var line = $("updLine");
+    if (document.hidden || !line || !line.getClientRects().length || !S.st || !S.st.checked) return;
+    var s = lineSays(S.st);
+    if (S.said !== s) { S.said = s; line.textContent = s; }
+  }
+  setInterval(retell, 60000);
   function paint() {
     var st = S.st, p = prefs(), line = $("updLine");
     if (!line) return;
     if (!st) { line.textContent = "Asking the lab…"; return; }
     var l = st.latest;
-    line.textContent = st.current === undefined ? "The lab does not answer: " + (st.error || "") :
-      "Ruach Studio " + st.current + " · " + (st.error ? "could not ask GitHub: " + st.error : !st.checked ? "not looked yet" :
-        (st.newer ? l.version + " is out" : "up to date") + ", looked " + ago(st.checked));
+    line.textContent = S.said = lineSays(st);
     $("updEvery").value = p.every;
     $("updMode").value = p.mode;
     $("updRc").checked = rcWanted(st);
@@ -121,6 +133,38 @@
       });
     }, function () { /* no lab, no list: nothing to offer */ });
   }
+  // HERESY 3095 (Viktor 28.11.2026: «в попапе апдейтов подумай уведомление по дополнительным моделям, их скачиваниям и т.п., чтобы чел был уведомлён,
+  // что апдейт принёс более широкий функционал»): on the first start after an update, the opt-in models this release brought (lab/weights.py's
+  // OPTIONAL: each part by the release that first had it) and not here yet, in a few words: what each unlocks, its size, the way to Engine → Models.
+  // prefs.models is the version whose new models were last answered: a new studio takes its own version at once (Engine → Models offers it all),
+  // an older one the version 💎 last saw (prefs.seen), so the step from it is said. «Don't show again» and «Open» close it for this release; «Not now» asks at the next start
+  function vkey(v) {
+    var m = /^v?(\d+)\.(\d+)\.(\d+)(?:-rc\.?(\d+))?$/.exec(String(v || "").trim());
+    return m ? [+m[1], +m[2], +m[3], m[4] ? 0 : 1, +(m[4] || 0)] : null;
+  }
+  function newer(a, b) {                    // version a after version b
+    var x = vkey(a), y = vkey(b);
+    if (!x || !y) return false;
+    for (var i = 0; i < 5; i++) if (x[i] !== y[i]) return x[i] > y[i];
+    return false;
+  }
+  function newModels(st) {
+    var p = prefs();
+    if (!p.models) { p.models = p.seen || st.current; keep(p); }
+    if (p.models === st.current || !newer(st.current, p.models)) return Promise.resolve();
+    var from = p.models, done = function () { var q = prefs(); q.models = st.current; keep(q); };
+    return lab("/weights").then(function (w) {
+      var fresh = (w.optional || []).filter(function (o) { return !o.here && newer(o.since, from); });
+      if (!fresh.length) { done(); return; }
+      var list = fresh.map(function (o) { return "· " + tr(o.label) + " (" + tr(o.size) + "): " + tr(o.unlocks); }).join("\n");
+      return window.HeresyDialog.confirm(tr("This update brings new optional models") + "\n\n" + list + "\n\n" +
+        tr("Nothing was downloaded: they come when you ask for them, in Engine → Models and LoRAs."),
+        { ok: "Open Engine → Models", cancel: "Not now", alt: "Don't show again" }).then(function (a) {
+        if (a === "alt") done();
+        else if (a === true) { done(); if (S.hooks.models) S.hooks.models(fresh[0].part); }
+      });
+    }, function () { /* no lab, no list: asked at the next start */ });
+  }
   function due(st) {
     var every = EVERY[prefs().every] || 0;
     return !!every && (!st.checked || Date.now() / 1000 - st.checked >= every / 1000);
@@ -130,7 +174,7 @@
     if (!p.first) { p.first = Date.now(); keep(p); }
     return refresh().then(function (st) {
       if (!st || st.current === undefined) return null;      // no lab: quiet
-      return gems(st).then(function () {
+      return newModels(st).then(function () { return gems(st); }).then(function () {   // HERESY 3095: the new models first (gems moves prefs.seen on)
         var q = prefs();
         return !q.asked && Date.now() - q.first >= DAY ? askHowOften() : null;
       }).then(function () { return due(st) ? check(false) : st; });
@@ -156,5 +200,6 @@
     paint();
     setTimeout(schedule, S.hooks.delay == null ? 12000 : S.hooks.delay);   // after the page has settled
   }
-  window.HeresyUpdates = { init: init, refresh: refresh, check: check, schedule: schedule, gems: gems, offer: offer, prefs: prefs, paint: paint };
+  window.HeresyUpdates = { init: init, refresh: refresh, check: check, schedule: schedule, gems: gems, offer: offer, prefs: prefs, paint: paint, newModels: newModels };   // HERESY 3095
+  window.HeresyUpdates.retell = retell;   // HERESY 3211: the minute's retelling, for the checks
 })();

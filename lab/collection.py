@@ -105,7 +105,7 @@ def fresh_parts(d, ws):
     """HERESY 1167: the levels of a name being made or given are PART_MAX characters at most (the ones already there pass).
     HERESY 2462 (Viktor 12.11.2026: «сторожа, чтобы не пропускал спец символы в названия пространств»): and each new level keeps the names' rule
     (name_rule: no / \\ * ~ ? : " < > |, no control character, no dot first), so no level holds a / of its own. « / » between levels stays the
-    Library's section mark, its parents made with it (1161, 1935): a script's «… Drama 3 / Higgs» meant as one name is a section by that contract
+    Library's section mark, its parents made with it (1161, 1935): a script's «… Drama 3 / Fusion» meant as one name is a section by that contract
     (2437); the page never lets a typed name hold a /."""
     parts = ws.split(SEP)
     for i, p in enumerate(parts):
@@ -424,6 +424,12 @@ def link_sources(config_dir, outputs, mixed):
 def take_kind(name, meta, req):
     """generated · imported · regenerated (kept up to a moment, written anew after) · rerendered (the
     sound made again from a take's own codes: a new sound seed, another decoder, a trim)"""
+    if req.get("project"):                         # HERESY 3123: a DAW project of its own (its title may hold «import»)
+        return "project"
+    if req.get("project_mix"):                     # HERESY 3123: a take made from a DAW project's mix
+        return "projectmix"
+    if req.get("take_mix"):                        # HERESY 3161: a take made from any take's DAW mix, asked as a take of its own
+        return "dawmix"
     if "-import-" in name:
         return "imported"
     if req.get("reader"):                         # HERESY 2241: the Reader's speech
@@ -480,6 +486,9 @@ def _own_part(d):
             req["reader"] = bool(r.get("reader"))   # HERESY 2294: the Reader's speech (take_kind's «narrated» never came: the block was not read)
             req["semantic_keep"] = bool(r.get("semantic_keep"))
             req["semantic_tokens"] = bool(r.get("semantic_tokens"))
+            req["project"] = isinstance(r.get("project"), dict)           # HERESY 3123: a DAW project
+            req["project_mix"] = isinstance(r.get("project_mix"), dict)   # HERESY 3123: a take from a project's mix
+            req["take_mix"] = isinstance(r.get("take_mix"), dict)         # HERESY 3161: a take from any take's mix
             req["lyrics_len"] = len(r.get("lyrics") or "")
             # HERESY 2402: a Narrator's book's part (reader.py writes {run, title, k, of}): the Library shows the book as one card
             bk = r.get("book")
@@ -521,9 +530,78 @@ _OWN = {}       # HERESY 2729: a take's folder name -> (its _own_stamp, its _own
 
 SAY = None                                         # HERESY 2919c: the lab's log, given by lab.py (a line in the journal)
 _MIGRATED = set()
+_NESTED = set()                                    # HERESY 3141: the configs whose 💎 sets were put under their roots in this run of the lab
 
 
 def migrate_once(config_dir, say=None):
+    """The one-time upgrades of the marks, each by its own flag, never twice: the workspaces' emoji (2919c) and the 💎 sets under their models' roots
+    (3141). Returns what the emoji's did, or None."""
+    did = _emoji_once(config_dir, say)
+    try:
+        nest_diamonds_once(config_dir, say)
+    except Exception as e:  # noqa: BLE001 - the catalog is read all the same; the journal says what stopped it
+        if say:
+            say(f"collection: the 💎 sets' nesting stopped: {e}")
+    return did
+
+
+NEST_FLAG = "diamonds_nested"
+
+
+def nest_plan(d, moves):
+    """HERESY 3141: the rows ws_emoji.apply moves names by (old, new, emoji ""): each set's whole family (the set and its sections) under its root; a set
+    not here is skipped, and one whose new names are taken, or would go past DEPTH, is kept as it is, with why"""
+    rows, kept = [], []
+    for old, new in moves:
+        if old not in d["workspaces"] or old == new:
+            continue
+        tos = [(w, new + w[len(old):]) for w in family(d, old)]
+        why = ("a workspace of its new name is there" if any(t in d["workspaces"] for _w, t in tos)
+               else "it would be more than two levels of sections deep" if any(len(t.split(SEP)) > DEPTH for _w, t in tos) else "")
+        if why:
+            kept.append([old, why])
+            continue
+        rows += [{"old": w, "new": t, "emoji": ""} for w, t in tos]
+    return rows, kept
+
+
+def nest_diamonds_once(config_dir, say=None):
+    """HERESY 3141 (Viktor 01.12.2026, night: «при апдейте реорганизуй, чтобы они таким же макаром раскладывались по подпространствам… будет свёртываться
+    одно большое пространство»): the 💎 sets of YuE2-3B that had a top of their own («💎 Musical Styles / Pop») moved under one root («💎 YuE2-3B / Musical
+    Styles / Pop»), once on every install, at the lab's start or its first read after the update: a copy of collection.json first, beside it with the day
+    and time in its name (collection.before-diamonds-YYYYmmdd-HHMMSS.json), then every name moved the way ws-rename moves one (the takes, the locks, the
+    pins, the notes, the emoji, the freeze, the playlist; ws_moved keeps old -> new, so a script that still writes the old name lands under the root), and
+    the flag set in the same write. Returns the flag's {at, moved, kept[, snapshot]}, or None when it ran before."""
+    key = str(config_dir)
+    if key in _NESTED:
+        return None
+    import diamond                                  # its SOURCES name each set's root (diamond imports this module)
+    with LOCK:
+        d = load(config_dir)
+        if d.get(NEST_FLAG):
+            _NESTED.add(key)
+            return None
+        rows, kept = nest_plan(d, diamond.nest_moves())
+        p, snap = _store(config_dir), None
+        if rows and p.is_file():
+            snap = p.with_name("collection.before-diamonds-" + time.strftime("%Y%m%d-%H%M%S") + ".json")
+            shutil.copy2(p, snap)
+        if rows:
+            ws_emoji.apply(d, {"rows": rows})
+        d[NEST_FLAG] = {"at": int(time.time()), "moved": len(rows), "kept": kept[:50]}
+        if snap:
+            d[NEST_FLAG]["snapshot"] = snap.name
+        prune_pins(d)
+        save(config_dir, d)
+        _NESTED.add(key)
+        did = d[NEST_FLAG]
+    if (rows or kept) and say:
+        say(f"collection: the 💎 sets under their roots: {len(rows)} workspaces moved, {len(kept)} left as they were"
+            + (f" ({'; '.join(o + ': ' + w for o, w in kept)})" if kept else "") + f"; the copy before it {did.get('snapshot') or '(none)'}")
+    return did
+
+
+def _emoji_once(config_dir, say=None):
     """HERESY 2919c (Viktor 21.11.2026: «Апгрейд с его типами и 🌿 как полупрозрачный дефолт в подпространства вшивай в публичный код»): the workspaces'
     emoji moved into their own field once, on every install by itself, at the lab's start or the first read after the update: a copy of collection.json
     first, beside it with the day and time in its name (collection.before-emoji-YYYYmmdd-HHMMSS.json), then lab/ws_emoji.py's plan applied and the flag
@@ -1112,9 +1190,15 @@ def trash_dir(kit):
     return kit / "trash"
 
 
-def trash_list(kit):
+def trash_list(kit, config_dir=None):
+    """The takes in KIT/trash/DATE/. HERESY 3107 (Viktor 28.11.2026: «добавь в список дублей мусорки информационно статусы кнопок лайков/дизлайков и
+    заметок, чтобы можно было быстренько глянуть, что и как, прежде чем что удалять»): each with its marks for the list to show, read only: ⭐ from its
+    meta.json; with config_dir its like or dislike, 🔥, 💎, reaction and note from the marks, which a take keeps while it is in the trash (2866)."""
     out = []
     base = trash_dir(kit)
+    marks = load(config_dir) if config_dir else None
+    fire, gems = (set(marks["fire"]), set(marks["gems"])) if marks else (set(), set())
+    react_of = lambda v: v if v in REACTIONS else (v[0] if isinstance(v, list) and v and v[0] in REACTIONS else "")   # noqa: E731 (catalog's way)
     for day in sorted(base.iterdir()) if base.is_dir() else []:
         if not day.is_dir():
             continue
@@ -1127,8 +1211,13 @@ def trash_list(kit):
             except ValueError:
                 meta = {}
             size = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
-            out.append({"name": d.name, "day": day.name, "title": meta.get("title") or d.name, "seconds": meta.get("seconds"),
-                        "trashed": d.stat().st_mtime, "bytes": size})
+            it = {"name": d.name, "day": day.name, "title": meta.get("title") or d.name, "seconds": meta.get("seconds"),
+                  "trashed": d.stat().st_mtime, "bytes": size, "favorite": bool(meta.get("favorite"))}
+            if marks is not None:
+                n = d.name
+                it.update(rating=marks["ratings"].get(n, 0), fire=n in fire, gem=n in gems, react=react_of(marks["reacts"].get(n, "")),
+                          note=marks["notes"].get(n, ""))
+            out.append(it)
     return {"items": out}
 
 
@@ -1405,9 +1494,11 @@ def export_name(room, stamp, xid):
     return f"ruach-studio-{room}-{stamp}-{xid}.zip"
 
 
-def export_start(kit, outputs, names, fmt, derived, sign=None, room=""):
+def export_start(kit, outputs, names, fmt, derived, sign=None, room="", card=None):
     """HERESY 1489: sign(take_dir, bytes, fmt, rel) -> (bytes, said), the lab's Content Credentials; each audio file goes into the
-    ZIP as it says, and the job counts the signed ones."""
+    ZIP as it says, and the job counts the signed ones. HERESY 3186 (2.2.0, the page asks it only with Engine → Defaults → «Take cards…» on):
+    card(take_dir, bytes, fmt, rel) -> (bytes, said), the take's card inside each WAV and FLAC, before the signature; the job counts the cards
+    (cards) and the files that went without one (no_card); None, the ZIP as 2.1.0 packs it."""
     if fmt not in ("flac", "wav"):
         raise ValueError("flac or wav")
     xid = uuid.uuid4().hex[:12]
@@ -1429,9 +1520,16 @@ def export_start(kit, outputs, names, fmt, derived, sign=None, room=""):
                     meta = json.load(open(d / "meta.json", encoding="utf-8"))
                     title = meta.get("title") or n
                     def put(path, arc, kind, rel=""):          # HERESY 1489: signed on the way when the lab says so
-                        if sign is None or kind not in ("wav", "flac", "mp3"):
+                        carded = card is not None and kind in ("wav", "flac")   # HERESY 3186: the take's card inside, before the signature
+                        if (sign is None and not carded) or kind not in ("wav", "flac", "mp3"):
                             return z.write(path, arc)
-                        data, said = sign(d, path.read_bytes(), kind, rel)
+                        data = path.read_bytes()
+                        if carded:
+                            data, said = card(d, data, kind, rel)
+                            job["cards" if said.startswith("card") else "no_card"] = job.get("cards" if said.startswith("card") else "no_card", 0) + 1
+                        if sign is None:
+                            return z.writestr(arc, data)
+                        data, said = sign(d, data, kind, rel)
                         job["signed" if said == "signed" else "unsigned"] = job.get("signed" if said == "signed" else "unsigned", 0) + 1
                         z.writestr(arc, data)
                     # HERESY 2011 (the audit, C2): the take's own song as the engine names it; an MP3 or a FLAC take was left out with no word

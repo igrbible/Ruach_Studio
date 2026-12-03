@@ -67,7 +67,10 @@ for b in bodies:
         check(False, f"{b}: the twin takes fetch-heresy.sh's arguments {args} ({e})")
     plans[str(b)] = steps
     ops = [s["op"] for s in twin.flat(steps)]
-    check(ops and set(ops) <= KNOWN and FETCHES & set(ops), f"{b} → {' '.join(args) or '(all)'}: a Windows plan of {len(ops)} steps, something fetched")
+    # HERESY 3140: the 4.6B comes only at a pin of its repo; before heresy/hf-revisions.txt pins it, its plan says so (a «fail» naming the pin)
+    unpinned = b.get("ftw") and twin.pin(twin.FTW_REPO, KIT) == "main" and any(s["op"] == "fail" and "not pinned" in s["words"] for s in twin.flat(steps))
+    check(ops and set(ops) <= KNOWN and (FETCHES & set(ops) or unpinned), f"{b} → {' '.join(args) or '(all)'}: a Windows plan of {len(ops)} steps, something fetched"
+          + (" (the 4.6B's repo not pinned yet: said)" if unpinned else ""))
     for s in twin.flat(steps):
         if s["op"] == "code":
             check(s["commit"], f"{b}: code comes at a pinned commit from GitHub's archive on Windows (no git): {s['what']}")
@@ -107,6 +110,8 @@ def made_by(steps):
 
 for e in weights.EXTRAS:
     e = e or weights.ARTWORK_BIG
+    if e["name"] == "ftw" and twin.pin(twin.FTW_REPO, KIT) == "main":   # HERESY 3140: the 4.6B's plan brings nothing before its repo is pinned (said above)
+        continue
     for v in e["variants"]:
         globs = made_by(plans[str({e["name"]: v["id"]})])
         for f in v["files"]:
@@ -135,10 +140,14 @@ allp = [s for st in plans.values() for s in twin.flat(st)]
 repos = {s["repo"] for s in allp if s["op"] in ("into", "at", "repo")}
 WORDS_ONLY = {"Comfy-Org/YuE2"}   # named in the trainer's words; its file comes from our models repo
 named = set(re.findall(r"\b((?:goldhub|bosonai|multimodalart|DamRsn|Comfy-Org|FastVideo|MiniMaxAI|numz|Qwen)/[A-Za-z0-9_.-]+)", code)) - WORDS_ONLY
+named -= {twin.FTW_REPO} if twin.pin(twin.FTW_REPO, KIT) == "main" else set()   # HERESY 3140: before its pin both twins say «not pinned», neither fetches
 check(named <= repos, f"every repo fetch-heresy.sh fetches from, the twin does too ({len(named)}): {sorted(named - repos)}")
 incs = {i for s in allp if s["op"] in ("into", "at", "repo") for i in s["inc"]}
 lits = set(re.findall(r'"((?:models|artwork|checkpoints|whisper|universr|VAE-RS|separation|nam)/[^"$]*)"', code))   # HERESY 2994: nam/, the Amp's captures
 ON_PURPOSE = {"models/SheetSage2-Q8_0.gguf", "models/MERT-v2-FullSong-Q8_0.gguf"}   # paths: repo (the twin's transcriber is the install's F32 pair: 2952, 2981)
+# HERESY 3085: HTDemucs 6s comes from our models repo only once hf-revisions.txt pins it (#stemmers); until then both fetch it from Meta, held to its SHA-256
+if not twin._pin_line(KIT / "heresy" / "hf-revisions.txt", "goldhub/Ruach_Studio_Models_v2#stemmers"):
+    ON_PURPOSE |= {"separation/demucs/5c90dfd2-34c22ccb.th", "separation/demucs/htdemucs_6s.yaml"}   # paths: repo
 gap = sorted(x for x in lits - ON_PURPOSE if x not in incs and not any(i.startswith(x + "/") for i in incs))   # a folder named: its files are
 check(not gap, f"every path fetch-heresy.sh names, the twin names ({len(lits)}): {gap}")
 for opt in re.findall(r"^\s+--([a-z0-9-]+)\)", sh, re.M):
@@ -202,11 +211,17 @@ with tempfile.TemporaryDirectory() as d:
     check(any(v.startswith(f"missing   {paths.REFINER_SEPARATION}/roformer") for v in verdicts) and any(v.startswith("missing   vendor/UniverSR") for v in verdicts),
           "--check: the stems' ep317 and UniverSR's code said missing, nothing fetched")
     check(not f.guarded_args, "--check downloads nothing")
+    check(any(v.startswith(f"missing   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our default decoder)") for v in verdicts) and
+          any(ln.startswith(f"optional  {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our second decoder)") and "not here, optional" in ln for ln in lines) and
+          not any("x3_v2" in v for v in verdicts), "HERESY 3207: --check: our default decoder v1 a row of its own, counted; v2 said as optional, not counted missing")
     last = weights._last_run(k)
-    check(last and [p["part"] for p in last["parts"]] == ["extras", "transcriber", "whisper", "stems", "upscale", "nam", "fw", "loras"] and last["mode"] == "check",
+    check(last and [p["part"] for p in last["parts"]] == ["extras", "transcriber", "whisper", "stems", "stemmers", "upscale", "nam", "fw", "loras"] and last["mode"] == "check",   # HERESY 3085: stemmers
           "the list the Models card reads: every part, in fetch-heresy.sh's order")
     check(last["counts"] and sum(last["counts"].values()) == sum(f.n.values()), "the list's sum is the run's")
     check(any(r["state"] == "here" and r["text"].startswith("loras/voice-x") for p in last["parts"] for r in p["rows"]), "fetch-ruach-loras.py's lines listed as bash lists them")
+    ex = next((p for p in last["parts"] if p["part"] == "extras"), {"rows": []})
+    check(len(ex["rows"]) == 2 and "x3_v1" in ex["rows"][0]["text"] and "x3_v2" in ex["rows"][1]["text"] and "optional" in ex["rows"][1]["text"],
+          "HERESY 3207: the list: v1 and v2 two rows of «Our decoders», v2's listed as optional, so the part's Fetch still brings it")
 
     # a fetch: what the check named comes into the download's own folder (paths.INCOMING) and is put in its room by lab/paths.py's map
     out = io.StringIO()
@@ -217,10 +232,19 @@ with tempfile.TemporaryDirectory() as d:
     v1 = k / paths.ENGINE_VAE / "YuE2-VAE-RS-x3_v1-F32.gguf"
     check(v1.is_file() and (k / paths.ENGINE_VAE / "YuE2-VAE-RS-x3_v2-F32.gguf").is_file(), "fetch: our decoders landed in their room, settled from the download's own folder")
     check(not any(p.is_file() for p in (k / paths.INCOMING).rglob("*") if ".cache" not in p.parts), "fetch: nothing left in the download's own folder")
-    check(f"fetched   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf and _v2 (our decoders) (goldhub/YuE2-RS-Finetunes @ " in out.getvalue(),
-          "fetch: «fetched» and the engine's folder, the line the lab asks the engine's restart after")
+    check(f"fetched   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our default decoder) (goldhub/YuE2-RS-Finetunes @ " in out.getvalue() and
+          f"fetched   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our second decoder) (goldhub/YuE2-RS-Finetunes @ " in out.getvalue(),
+          "fetch: «fetched» and the engine's folder, the line the lab asks the engine's restart after (HERESY 3207: v1 and v2 each, the part fetching both)")
     check(f.guarded_args and f.guarded_args[0][:2] == ["--quiet", "goldhub/YuE2-RS-Finetunes"] and "--revision" in f.guarded_args[0] and
           re.fullmatch(r"[0-9a-f]{40}", f.guarded_args[0][f.guarded_args[0].index("--revision") + 1]), "fetch: through tools/hf_guard.py, at the pin")
+    # HERESY 3207: the soak's case: the install's v1 here, v2 never fetched: «1 here», nothing missing, v2 said as optional
+    (k / paths.ENGINE_VAE / "YuE2-VAE-RS-x3_v2-F32.gguf").unlink()
+    out = io.StringIO()
+    f = Stub(k, "check", False, listing=False, out=out)
+    f.steps(twin.plan(["--check", "--only", "extras"], k)[1])
+    f.finish()
+    check(f.n["here"] == 1 and f.n["missing"] == 0 and f"optional  {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf" in out.getvalue(),
+          f"HERESY 3207: v1 here, v2 not: one here, none missing, v2 said as optional ({dict(f.n)})")
 
     # a path Windows would not open: refused before the download, with what to do
     real_too = twin.too_long

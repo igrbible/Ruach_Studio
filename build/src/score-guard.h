@@ -2,7 +2,11 @@
 // without a model (tests/test-score-guard.cpp). Pure C++, no ggml.
 #pragma once
 
+#include "plan-try.h"   // HERESY 3108
+
 #include <algorithm>
+#include <cstdint>
+#include <cstdio>
 #include <cctype>
 #include <cstring>
 #include <map>
@@ -357,6 +361,46 @@ static std::string yue2_score_fill_header(const std::string & abc) {
         out += (i ? "\n" : "") + lines[i];
     }
     return out;
+}
+
+// HERESY 3108 (PLAN «Перепланировать битую партитуру», Viktor 27.11.2026; the idea after ServeurpersoCom/yue2.cpp#21 through timoncool/yue2.cpp
+// ef4563a, MIT, written anew): a planned score the guard refuses is planned again, plan_retries times at most (the request's; 0, the engine's own
+// default, refuses at once as before), each time on a seed derived from the song's own: song i of a batch of B draws its plan on seed + i, its
+// k-th plan again on seed + i + k·B, a seed no other song of the batch draws, so the same request plans the same way again and the take says
+// which seed's plan it sang. A plan that came whole the first time leaves no record. HERESY 3156: the seed is the score's own (abc_seed), the music's
+// (lm_seed) when the request names none, as before
+static int64_t yue2_plan_retry_seed(int64_t seed, int song, int batch, int attempt) {
+    return seed + song + (int64_t) attempt * (batch > 0 ? batch : 1);
+}
+
+// judge(): why the score in hand is broken ("" when it is to be sung); replan(seed): the score planned anew on that seed, false when the run
+// ends there (cancelled, an error). After it: why is the last plan's fault ("" sung), tries the plans that were broken, the refused one last when
+// none came whole (none when the first came whole or no retry was allowed), plan_seed the seed of the plan in hand (-1: the song's own, untried)
+template <class Judge, class Replan>
+static bool yue2_plan_until_whole(int song, int batch, int64_t score_seed, int retries, Judge judge, Replan replan, std::string * why,
+                                  std::vector<Yue2PlanTry> * tries, int64_t * plan_seed) {
+    tries->clear();
+    *plan_seed = -1;
+    *why       = judge();
+    for (int attempt = 1; !why->empty() && attempt <= retries; attempt++) {
+        tries->push_back({ yue2_plan_retry_seed(score_seed, song, batch, attempt - 1), *why });
+        const int64_t seed = yue2_plan_retry_seed(score_seed, song, batch, attempt);
+        fprintf(stderr, "[Pipeline] the score of song %d is broken: %s; planned again on score seed %lld (%d of %d)\n", song, why->c_str(),
+                (long long) seed, attempt, retries);
+        if (!replan(seed)) {
+            return false;
+        }
+        *plan_seed = seed;
+        *why       = judge();
+    }
+    if (!why->empty() && !tries->empty()) {
+        tries->push_back({ *plan_seed, *why });
+        fprintf(stderr, "[Pipeline] the score of song %d was planned %zu times, broken each time\n", song, tries->size());
+    } else if (*plan_seed >= 0) {
+        fprintf(stderr, "[Pipeline] the score of song %d came whole on score seed %lld, planned again %zu time%s\n", song, (long long) *plan_seed,
+                tries->size(), tries->size() == 1 ? "" : "s");
+    }
+    return true;
 }
 
 // HERESY 2830: the length of a score at its own tempo: the bars of its longest voice, each the notes and rests it holds (a bar with none, or

@@ -2,7 +2,7 @@
 # yue2.cpp: the C++ YuE2 server and its own browser page.
 # Everything it needs lives in this folder: build/ (the engine: upstream plus the patches, compiled in build/build), models/, tmp/.
 #
-#   ./start.sh                      the backbone settings.json picks (else Ruach Studio's default, RS-TW 2.0x0.75, then RS-FW 2.4x0.75; else the first one present)
+#   ./start.sh                      the backbone settings.json picks (else Ruach Studio's default, YuE2-RS-FTW-4.6B, then RS-TW 2.0x0.75 and RS-FW 2.4x0.75; else the first one present)
 #   YUE2CPP_QUANT=Q8_0 ./start.sh   a given backbone copy, if present
 #   YUE2CPP_PORT=7778 ./start.sh   another port
 #   YUE2CPP_GPU=1 ./start.sh        another card than user/gpus.json gives the Studio
@@ -10,6 +10,8 @@
 #   YUE2CPP_DRY_RUN=1 ./start.sh    only print the server command it would run
 #   YUE2CPP_FP16_MATMUL=0 ./start.sh   keep BF16 maths on an RTX 20 / Volta card (the matmul block below)
 #   YUE2_ENGINE=sycl ./start.sh     the engine for Intel Arc (beta; ./build.sh --sycl builds it)
+#   YUE2_ENGINE=vulkan ./start.sh   the Vulkan engine, for AMD and other Vulkan GPUs (beta; ./build.sh --vulkan builds it; Engine → GPUs → Compute engine)
+#   YUE2_ENGINE=cuda|cpu ./start.sh the CUDA engine, or the processor only
 #
 # Extra arguments go to yue-server (for example --keep-loaded).
 set -euo pipefail
@@ -24,12 +26,16 @@ export PYTHONUNBUFFERED=1
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HPY="$ROOT/.venv/bin/python"; [ -x "$HPY" ] || HPY=python3   # HERESY 1080: the Studio's one environment
+# HERESY 3021 (Viktor 26.11.2026: «при старте Студии, Лабы и остального, делать быстрые тесты venv окружений и доустанавливать запиненные версии»):
+# .venv against lab/requirements-lock.txt, a fraction of a second and silent when all is in place; a pin missing or at another version is put back
+# (exactly that pin, nothing else), said in one line; a failed install stops nothing (it says how to run lab/install-venv.sh by hand)
+"$HPY" "$ROOT/lab/venv_check.py" --only .venv || true
 # HERESY 2330 (Viktor 10.11.2026: «упаковать под основную папку Models со своими поддиректориями»): every weight's place from launcher/paths.sh
 # (written from lab/paths.py); an install of 2.0.6 moved into models/<room>/ once, before anything is read (the lab's start waits on the same lock;
 # user/migration-2.0.7.hold keeps it for its owner's word)
 source "$ROOT/launcher/paths.sh"
 "$HPY" "$ROOT/lab/migrate_models.py" --auto || echo "the move of the weights into their rooms stopped: user/migration-2.0.7.log says where"
-bb() { case $1 in 4.6B-*) rs_engine_gguf "YuE2-$1.gguf" ;; *) rs_engine_gguf "YuE2-3B-$1.gguf" ;; esac; }   # a backbone's file by its name (Q8_0, RS-TW-2.0x0.75-Q8_0, IRA-Q8_0; HERESY 2660: 4.6B-<name>)
+bb() { case $1 in [0-9].[0-9]B-*|RS-FTW-*) rs_engine_gguf "YuE2-$1.gguf" ;; *) rs_engine_gguf "YuE2-3B-$1.gguf" ;; esac; }   # a backbone's file by its name (Q8_0, RS-TW-2.0x0.75-Q8_0, IRA-Q8_0; HERESY 2660: 4.6B-<name>; HERESY 3129: <n.n>B-<name> of any grown size, RS-FTW-4.6B-<quant>)
 # HERESY 1656 (Viktor 21.10.2026: «выпускай бета поддержку для интеловских карт»): Intel Arc (beta). YUE2_ENGINE=sycl, or a SYCL engine with no
 # CUDA one beside it (./build.sh --sycl), runs build/build-sycl/yue-server under oneAPI's runtime, NVIDIA's guard and card left out.
 # SYCL_CACHE_PERSISTENT stays 0: with the kernels' disk cache, libsycl (oneAPI 2026.1) dies at the first kernel it runs, a fresh cache
@@ -45,13 +51,28 @@ if [ -n "$PICKED" ] && [ "$PICKED" -ge 100 ] 2>/dev/null; then
     if [ -f "$ROOT/build/build-sycl/yue-server" ]; then ARC_PICK=$((PICKED - 100))
     else echo "The Studio's card is an Intel Arc, but no SYCL engine is built (./build.sh --sycl): the CUDA engine instead"; fi
 fi
+# HERESY 3109 (issue #19; Viktor 28.11.2026: «Можем как бета поддержку закоммитить в main и пусть чел потестит для следующего среза»): which
+# engine, decided by lab/engine_kind.py for this script and launcher/start.py alike: YUE2_ENGINE, else Engine → GPUs → Compute engine (user/gpus.json
+# «engine»), else Auto. Auto as before (an Arc given the Studio or a SYCL engine alone → SYCL; else the CUDA engine), but where no NVIDIA card
+# answers, the Vulkan engine (./build.sh --vulkan; AMD and any other Vulkan GPU, a beta) when its own look at the GPUs finds one, said below.
+# Without a working Python the old rule: SYCL as 1656 takes it, else CUDA
+KIND="" KIND_BIN="" KIND_BACKEND="" KIND_GPU="" KIND_SAY=""
+IFS=$'\x1f' read -r KIND KIND_BIN KIND_BACKEND KIND_GPU KIND_SAY < <("$HPY" "$ROOT/lab/engine_kind.py" --root "$ROOT" ${ARC_PICK:+--arc-pick} 2>/dev/null || true) || true
+case "$KIND" in cuda|sycl|vulkan|cpu) ;; *)
+    KIND=cuda KIND_BIN="" KIND_BACKEND="" KIND_GPU="" KIND_SAY=""
+    if [ "${YUE2_ENGINE:-}" = sycl ] || [ -n "$ARC_PICK" ] || { [ ! -f "$ROOT/build/build/yue-server" ] && [ -f "$ROOT/build/build-sycl/yue-server" ]; }; then KIND=sycl; fi ;;
+esac
+export YUE2_ENGINE="$KIND"        # the engine's environment says what it is (lab/gpu_roles.py reads it)
 SYCL=0
-if [ "${YUE2_ENGINE:-}" = sycl ] || [ -n "$ARC_PICK" ] || { [ ! -f "$ROOT/build/build/yue-server" ] && [ -f "$ROOT/build/build-sycl/yue-server" ]; }; then
+if [ "$KIND" = sycl ]; then
     SYCL=1
     if [ -f /opt/intel/oneapi/setvars.sh ]; then set +u; source /opt/intel/oneapi/setvars.sh >/dev/null 2>&1 || true; set -u; fi
     export ONEAPI_DEVICE_SELECTOR="${ONEAPI_DEVICE_SELECTOR:-level_zero:${ARC_PICK:-*}}" SYCL_CACHE_PERSISTENT=0
     case "${GGML_BACKEND:-}" in SYCL*|CPU*|"") ;; *) unset GGML_BACKEND ;; esac
 fi
+# HERESY 3109: the Vulkan engine computes on ggml's first Vulkan GPU (GGML_BACKEND=Vulkan1 names another); the processor is any engine told CPU
+if [ "$KIND" = vulkan ]; then case "${GGML_BACKEND:-}" in Vulkan*|CPU*|"") ;; *) unset GGML_BACKEND ;; esac; fi
+[ "$KIND_BACKEND" = CPU ] && export GGML_BACKEND=CPU
 # HERESY 1091: the Studio's card (Engine -> GPUs in the page writes user/gpus.json); YUE2CPP_GPU overrides; 0 by default
 STUDIO_GPU="${YUE2CPP_GPU:-}"
 if [ -z "$STUDIO_GPU" ] && [ -f "$ROOT/user/gpus.json" ]; then
@@ -66,14 +87,14 @@ if [ -n "$STUDIO_GPU" ] && [ "$STUDIO_GPU" -ge 100 ] 2>/dev/null; then STUDIO_GP
 # kind; the desktop's small ones are fine) and 8 GB free for the weights and their cache; else the freest card that
 # passes; none passes: the saved card, said loudly (the engine may run out of memory)
 GUARD_SAY=""
-if [ -z "${YUE2CPP_GPU:-}" ] && [ $SYCL = 0 ] && command -v nvidia-smi >/dev/null 2>&1; then
+if [ -z "${YUE2CPP_GPU:-}" ] && [ "$KIND" = cuda ] && command -v nvidia-smi >/dev/null 2>&1; then
     PICK=$("$HPY" "$ROOT/lab/gpu_guard.py" --pick "${STUDIO_GPU:-0}" 8000 2>"$ROOT/tmp/.gpu_guard.say" || true)
     GUARD_SAY=$(cat "$ROOT/tmp/.gpu_guard.say" 2>/dev/null || true)
     if [ -n "$PICK" ] && [ "$PICK" != "${STUDIO_GPU:-0}" ]; then GUARD_SAY="GPU${STUDIO_GPU:-0} did not pass the guard; GPU$PICK instead · $GUARD_SAY"; STUDIO_GPU="$PICK"
     elif [ -z "$PICK" ]; then GUARD_SAY="no card passes the guard; GPU${STUDIO_GPU:-0} all the same, it may run out of memory · $GUARD_SAY"
     else GUARD_SAY=""; fi
 fi
-if [ $SYCL = 0 ] && [ -n "$STUDIO_GPU" ] && [ "$STUDIO_GPU" != 0 ] && [ -z "${GGML_BACKEND:-}" ]; then export GGML_BACKEND="CUDA$STUDIO_GPU"; fi
+if [ "$KIND" = cuda ] && [ -n "$STUDIO_GPU" ] && [ "$STUDIO_GPU" != 0 ] && [ -z "${GGML_BACKEND:-}" ]; then export GGML_BACKEND="CUDA$STUDIO_GPU"; fi
 export TMPDIR="$ROOT/tmp"
 
 G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' D=$'\e[2m' B=$'\e[1m' X=$'\e[0m' C=$'\e[36m'
@@ -85,8 +106,17 @@ PORT="${YUE2CPP_PORT:-7777}"
 BATCH="${YUE2CPP_BATCH:-2}"
 # HERESY 1656: one song a pass on Arc: a 16 GB Arc holds BF16 and the whole context for one; two would want 5.4 GB more of cache
 [ $SYCL = 1 ] && [ -z "${YUE2CPP_BATCH:-}" ] && BATCH=1
+# HERESY 3109: one song a pass on the Vulkan beta too: the card's memory is not known to us before a tester says it
+[ "$KIND" = vulkan ] && [ -z "${YUE2CPP_BATCH:-}" ] && BATCH=1
 # The backbone: YUE2CPP_QUANT, else the one settings.json picks (the page saves it there), else the
 # first copy present. Resolved before any file is required, so a Q5_K_M-only install starts.
+# HERESY 3140 (Viktor 01.12.2026: «включать нашу 4.6B модель + x3 v1 декодер основными по дефолту, а также и для тех, кто обновляется на этот
+# релиз, попапя им инфо, что по умолчанию выбрана наша флагманская 4.6B модель»): the Studio's default is YuE2-RS-FTW-4.6B. Once per Studio, before
+# its model is read: a settings.json that names the old default (RS-TW 2.0x0.75 or RS-FW 2.4x0.75) or none starts the 4.6B here, a model chosen
+# otherwise is kept, and the page is told once (lab/default_model.py, which says what it did; user/defaults.json keeps that it did)
+"$HPY" "$ROOT/lab/default_model.py" --root "$ROOT" 2>/dev/null || true
+# the order a Studio that names no model starts in: lab/default_model.py's DEFAULTS (lab/test_default_model_3140.py holds the two equal)
+STUDIO_DEFAULTS="RS-FTW-4.6B-Q8_0 RS-FTW-4.6B-Q6_K RS-FTW-4.6B-BF16 RS-TW-2.0x0.75-BF16 RS-TW-2.0x0.75-Q8_0 RS-TW-2.0x0.75-Q6_K RS-FW-2.4x0.75-BF16 RS-FW-2.4x0.75-Q8_0 RS-FW-2.4x0.75-Q6_K"
 QUANT="${YUE2CPP_QUANT:-}"
 if [ -z "$QUANT" ] && [ -f "$ROOT/settings.json" ]; then
     QUANT=$("$HPY" -c 'import json, sys; print(json.load(open(sys.argv[1])).get("model") or "")' "$ROOT/settings.json" 2>/dev/null || true)
@@ -95,19 +125,16 @@ fi
 # starts, its default merge at the fullest quant here (the install brings it at the backbone's); m-a-p's own when it is not here
 # HERESY 2065 (Viktor 04.11.2026: «выставляй дефолтную модель в Студии — RS-TW-2.0 для среза 2.0.6. Она у нас лучшая и безопасная по силе слияния»): RS-TW 2.0x0.75 first,
 # at the fullest quant here; RS-FW 2.4x0.75 where it is not (an install before the fine-tunes' repo had RS-TW), then m-a-p's own, as before
+# HERESY 3140: the 4.6B before them, Q8_0 first (STUDIO_DEFAULTS)
 if [ -z "$QUANT" ]; then
-    for m in RS-TW-2.0x0.75 RS-FW-2.4x0.75; do
-        for q in BF16 Q8_0 Q6_K; do [ -f "$(bb "$m-$q")" ] && { QUANT="$m-$q"; break 2; }; done
-    done
+    for c in $STUDIO_DEFAULTS; do [ -f "$(bb "$c")" ] && { QUANT="$c"; break; }; done
 fi
 # HERESY 2183 (decision D13, Viktor's «yes» 05.11.2026): a model named but gone (settings.json keeps a merge deleted since) starts the Studio's default,
 # RS-TW 2.0x0.75, else RS-FW 2.4x0.75, at the fullest quant here, as an install that names none; m-a-p's own only where neither is here (it went
 # straight to m-a-p's own)
 if [ -n "$QUANT" ] && [ ! -f "$(bb "$QUANT")" ]; then
     wanted="$QUANT"
-    for m in RS-TW-2.0x0.75 RS-FW-2.4x0.75; do
-        for q in BF16 Q8_0 Q6_K; do [ -f "$(bb "$m-$q")" ] && { QUANT="$m-$q"; break 2; }; done
-    done
+    for c in $STUDIO_DEFAULTS; do [ -f "$(bb "$c")" ] && { QUANT="$c"; break; }; done   # HERESY 3140: the 4.6B first
     [ "$QUANT" != "$wanted" ] && echo "${Y}no $(basename "$(bb "$wanted")")${X}: using $QUANT, the Studio's default"
 fi
 if [ -z "$QUANT" ] || [ ! -f "$(bb "$QUANT")" ]; then
@@ -118,6 +145,7 @@ if [ -z "$QUANT" ] || [ ! -f "$(bb "$QUANT")" ]; then
 fi
 BIN="$ROOT/build/build/yue-server"
 [ $SYCL = 1 ] && BIN="$ROOT/build/build-sycl/yue-server"
+[ -n "$KIND_BIN" ] && BIN="$KIND_BIN"            # HERESY 3109: the engine engine_kind.py found for that kind
 MODEL="$(bb "$QUANT")"
 VAE="$RS_ENGINE_VAE/YuE2-Vae-F32.gguf"
 OUTPUTS="$ROOT/outputs"
@@ -137,7 +165,7 @@ for f in "$BIN" "$MODEL" "$VAE"; do
     fi
 done
 if [ "$missing" = 1 ]; then
-    echo "${D}build: the cmake line in LOCAL-CHANGES.md (or the install kit); models: tools/download-checkpoints.sh then ./convert-models.sh, or ./download-models.sh${X}"
+    echo "${D}build: ./build.sh --server (NVIDIA), --sycl (Intel Arc, beta) or --vulkan (AMD and other Vulkan GPUs, beta); models: tools/download-checkpoints.sh then ./convert-models.sh, or ./download-models.sh${X}"
     exit 1
 fi
 
@@ -193,7 +221,7 @@ why="forced by YUE2CPP_FP16_MATMUL=1"
 if [ "$FP16_MATMUL" = auto ]; then
     FP16_MATMUL=0
     why="compute $CC has no BF16 tensor cores; YUE2CPP_FP16_MATMUL=0 turns it off"
-    case "$SYCL/$ON_GPU/$CC" in 0/1/7.*) FP16_MATMUL=1 ;; esac
+    case "$KIND/$ON_GPU/$CC" in cuda/1/7.*) FP16_MATMUL=1 ;; esac   # HERESY 3109: the CUDA engine's (was: any but SYCL)
 fi
 [ "$FP16_MATMUL" = 1 ] && args+=(--fp16-matmul)
 
@@ -208,9 +236,12 @@ echo "${B}Ruach Studio $(cat "$ROOT/VERSION" 2>/dev/null || echo "?")${X} · $(b
 # HERESY 1433 (Viktor: «пропиши жирно, чтобы юзеры знали, на какой порт коннектиться»): the port said on its own, bold
 echo "${B}The Studio's port: $PORT${X}  ${D}·${X} this machine: ${G}$(link "http://127.0.0.1:$PORT")${X}  ${D}·${X} your network: ${G}$(link "$URL")${X}"
 [ -n "$GUARD_SAY" ] && echo "${Y}guard${X} $GUARD_SAY"
+[ -n "$KIND_SAY" ] && echo "${Y}engine${X} $KIND_SAY"      # HERESY 3109: why this engine, when it is not the plain one
 if [ $SYCL = 1 ]; then
     ARC=$(sycl-ls 2>/dev/null | grep -m1 '^\[level_zero:gpu\]' | sed -E 's/.*Level-Zero[^,]*, //; s/ [0-9]+\.[0-9.]+ \[.*//' || true)
     row gpu "${B}${ARC:-an Intel GPU}${X} ${D}· SYCL, Intel Arc (beta, no guarantees)${X}"
+elif [ "$KIND" = vulkan ] && [ "$ON_GPU" = 1 ]; then          # HERESY 3109: issue #19, the beta a tester reports from
+    row gpu "${B}${KIND_GPU:-no Vulkan GPU seen: the processor}${X} ${D}· Vulkan (beta, no guarantees; reports to github.com/igrbible/Ruach_Studio/issues/19)${X}"
 elif [ -n "$GPU_NAME" ] && [ "$ON_GPU" = 1 ]; then
     row gpu "${B}$(printf '%s' "$GPU_NAME" | sed 's/^ *//')${X} ${D}·${X} $(awk -v u="$GPU_USED" -v t="$GPU_TOTAL" 'BEGIN { printf "%.1f of %.1f GiB in use", u / 1024, t / 1024 }') ${D}· compute $CC${X}"
 elif [ -n "$GPU_NAME" ]; then

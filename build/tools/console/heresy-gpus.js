@@ -14,6 +14,24 @@
   // HERESY 2029: a card by the name the page shows it by: GPU0 for CUDA, XPU0 for the first Intel card (its index 100; HERESY 2733: was Arc0)
   function cardName(i) { return window.HeresyProc ? window.HeresyProc.short(i) : i >= 100 ? "XPU" + (i - 100) : "GPU" + i; }
   var ARC_TIP = "Training and the lab's jobs run PyTorch on a CUDA card; an Intel card runs the Studio's engine (beta)";
+  // HERESY 3114 (Viktor 29.11.2026: «По Vulkan GPUs не проеби аналог nvidia-smi для наших мониторов видео ресурсов и подобного»): the cards the
+  // lab reads besides nvidia-smi and the Arc's reader (an AMD card, any card on Windows, the engine's Vulkan GPU), where no NVIDIA card answers or
+  // the engine runs on Vulkan: each with its memory, who holds it, its live row; the Studio's own when the engine computes there
+  var OTHER_TIP = "The Vulkan engine (beta) picks its GPU itself; training and the lab's jobs run PyTorch on an NVIDIA card (CUDA)";
+  var OTHERS_HINT = "No NVIDIA card here: the songs run on the Vulkan engine (beta); training and the lab's jobs need an NVIDIA card (CUDA).";
+  var SOURCES = { amdgpu: "read from amdgpu (sysfs)", wddm: "read from Windows' GPU counters", engine: "read from the engine's memory report" };
+  function otherRow(c) {
+    var lab = (window.HeresyGpuLabel ? window.HeresyGpuLabel(c.index, c.name) : "GPU" + (c.index - 200) + " · " + c.name).split(" · ");
+    var used = c.used_mb != null ? tr("{0} GB in use").split("{0}").join((c.used_mb / 1024).toFixed(1)) : "";
+    var held = (c.procs || []).map(function (p) { return p[1] + " " + gb(p[2]); }).join(" · ");
+    var now = [c.engine ? tr("the Studio, on Vulkan") : "", used].filter(Boolean).join(" · ");
+    var no = '<td class="row-hint gpu-arc-no" data-tip="' + esc(tr(OTHER_TIP)) + '">—</td>';
+    return '<tr class="gpu-arc gpu-other' + (c.engine ? " is-studio" : "") + '"><td><b>' + esc(lab[0]) + '</b> <span class="row-hint">' + esc(lab.slice(1).join(" · ")) +
+      (c.total_mb ? " · " + gb(c.total_mb) : "") + "</span></td>" + no + no + no +
+      '<td class="gpu-limit"></td><td class="mono"' + (held ? ' data-tip="' + esc(tr("Held by: {0}").split("{0}").join(held)) + '"' : "") + ">" + esc(now) + "</td>" +
+      '<td class="row-hint">' + esc(tr(SOURCES[c.source] || "")) + "</td></tr>" +
+      '<tr class="gpu-live-row"><td colspan="7"><div class="gpu-live" data-gpu="' + c.index + '"></div></td></tr>';
+  }
   function lab(path, body) {
     var opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
     return fetch("/lab" + path, opt).then(function (r) { return r.json().then(function (b) { if (!r.ok && r.status !== 202) throw new Error(b.error || r.status); return b; }); });
@@ -36,7 +54,143 @@
   function studioLimitGib() { var d = state.data; return d && d.roles ? limitOf(d.roles, d.roles.studio) : 0; }
   // HERESY 1166: the hint's sentences translated each, and again when the language changes
   function tr(s) { return window.RuachI18n ? window.RuachI18n.t(s) : s; }
-  window.addEventListener("ruach-lang", function () { if (state.data) hint(); });
+  window.addEventListener("ruach-lang", function () { if (state.data) { hint(); paintEngine(); } });   // HERESY 3109: the engine's row too
+  // HERESY 3109 (issue #19; Viktor 28.11.2026: «Можем как бета поддержку закоммитить в main и пусть чел потестит для следующего среза»):
+  // Engine → GPUs → Compute engine: Auto, CUDA, SYCL, Vulkan (beta) or the processor alone, saved by itself in user/gpus.json («engine»,
+  // lab/gpu_roles.save_engine: a machine with no CUDA card has no roles to save) and taken by start.sh and launcher/start.py at the Studio's
+  // next start (lab/engine_kind.py). Only the engines this install has are offered (the lab's «engines»); a lab older than this one names
+  // none, and the row stays away. The words in thirteen languages are this file's own, given to RuachI18n keyed by their English.
+  var LANGS = ["en", "ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja", "zh", "he"];
+  var W = {
+    head: ["Compute engine", "Вычислительный движок", "Обчислювальний рушій", "Вылічальны рухавік", "Μηχανή υπολογισμού", "Motor de cálculo",
+      "Motore di calcolo", "Moteur de calcul", "Motor de cálculo", "Rechen-Engine", "計算エンジン", "计算引擎", "מנוע חישוב"],
+    tip: ["Which engine computes the songs. Auto: CUDA on an NVIDIA card, SYCL on an Intel Arc given the Studio, else Vulkan (beta) where a Vulkan GPU answers, else the processor. The Studio takes it at its next start.",
+      "Какой движок считает песни. Авто: CUDA на карте NVIDIA, SYCL на Intel Arc, отданной Студии, иначе Vulkan (бета), где отвечает GPU с Vulkan, иначе процессор. Студия берёт выбор при следующем запуске.",
+      "Який рушій рахує пісні. Авто: CUDA на картці NVIDIA, SYCL на Intel Arc, відданій Студії, інакше Vulkan (бета), де відповідає GPU з Vulkan, інакше процесор. Студія бере вибір під час наступного запуску.",
+      "Які рухавік лічыць песні. Аўта: CUDA на карце NVIDIA, SYCL на Intel Arc, аддадзенай Студыі, інакш Vulkan (бэта), дзе адказвае GPU з Vulkan, інакш працэсар. Студыя бярэ выбар пры наступным запуску.",
+      "Ποια μηχανή υπολογίζει τα τραγούδια. Αυτόματα: CUDA σε κάρτα NVIDIA, SYCL σε Intel Arc που δόθηκε στο Studio, αλλιώς Vulkan (beta) όπου απαντά μια GPU με Vulkan, αλλιώς ο επεξεργαστής. Το Studio το παίρνει στην επόμενη εκκίνησή του.",
+      "Qué motor calcula las canciones. Auto: CUDA en una tarjeta NVIDIA, SYCL en una Intel Arc dada al Studio, si no Vulkan (beta) donde responde una GPU con Vulkan, si no el procesador. El Studio lo toma en su próximo arranque.",
+      "Quale motore calcola le canzoni. Auto: CUDA su una scheda NVIDIA, SYCL su una Intel Arc data allo Studio, altrimenti Vulkan (beta) dove risponde una GPU con Vulkan, altrimenti il processore. Lo Studio lo prende al prossimo avvio.",
+      "Quel moteur calcule les chansons. Auto : CUDA sur une carte NVIDIA, SYCL sur une Intel Arc donnée au Studio, sinon Vulkan (bêta) là où répond un GPU Vulkan, sinon le processeur. Le Studio le prend à son prochain démarrage.",
+      "Qual motor calcula as músicas. Auto: CUDA numa placa NVIDIA, SYCL numa Intel Arc dada ao Studio, senão Vulkan (beta) onde responde uma GPU com Vulkan, senão o processador. O Studio o adota no próximo início.",
+      "Welche Engine die Songs berechnet. Auto: CUDA auf einer NVIDIA-Karte, SYCL auf einer dem Studio gegebenen Intel Arc, sonst Vulkan (Beta), wo eine Vulkan-GPU antwortet, sonst der Prozessor. Das Studio übernimmt es beim nächsten Start.",
+      "曲を計算するエンジン。自動: NVIDIA カードなら CUDA、Studio に割り当てた Intel Arc なら SYCL、そうでなければ Vulkan GPU が応答する所で Vulkan (ベータ)、それもなければプロセッサー。Studio は次の起動時に反映します。",
+      "由哪个引擎计算歌曲。自动:NVIDIA 显卡用 CUDA,分配给 Studio 的 Intel Arc 用 SYCL,否则在有 Vulkan GPU 应答时用 Vulkan(测试版),再否则用处理器。Studio 在下次启动时采用。",
+      "איזה מנוע מחשב את השירים. אוטומטי: CUDA בכרטיס NVIDIA, ‏SYCL ב-Intel Arc שניתן ל-Studio, אחרת Vulkan (בטא) היכן ש-GPU עם Vulkan עונה, אחרת המעבד. ה-Studio מאמץ זאת בהפעלה הבאה."],
+    cuda: ["CUDA (NVIDIA)", "CUDA (NVIDIA)", "CUDA (NVIDIA)", "CUDA (NVIDIA)", "CUDA (NVIDIA)", "CUDA (NVIDIA)", "CUDA (NVIDIA)", "CUDA (NVIDIA)",
+      "CUDA (NVIDIA)", "CUDA (NVIDIA)", "CUDA (NVIDIA)", "CUDA (NVIDIA)", "CUDA (NVIDIA)"],
+    sycl: ["SYCL (Intel Arc, beta)", "SYCL (Intel Arc, бета)", "SYCL (Intel Arc, бета)", "SYCL (Intel Arc, бэта)", "SYCL (Intel Arc, beta)",
+      "SYCL (Intel Arc, beta)", "SYCL (Intel Arc, beta)", "SYCL (Intel Arc, bêta)", "SYCL (Intel Arc, beta)", "SYCL (Intel Arc, Beta)",
+      "SYCL (Intel Arc、ベータ)", "SYCL(Intel Arc,测试版)", "SYCL (Intel Arc, בטא)"],
+    vulkan: ["Vulkan (AMD and other GPUs, beta)", "Vulkan (AMD и другие GPU, бета)", "Vulkan (AMD та інші GPU, бета)", "Vulkan (AMD і іншыя GPU, бэта)",
+      "Vulkan (AMD και άλλες GPU, beta)", "Vulkan (AMD y otras GPU, beta)", "Vulkan (AMD e altre GPU, beta)", "Vulkan (AMD et autres GPU, bêta)",
+      "Vulkan (AMD e outras GPUs, beta)", "Vulkan (AMD und andere GPUs, Beta)", "Vulkan (AMD ほかの GPU、ベータ)", "Vulkan(AMD 及其他 GPU,测试版)",
+      "Vulkan (AMD ו-GPU אחרים, בטא)"],
+    cpu: ["Processor only", "Только процессор", "Лише процесор", "Толькі працэсар", "Μόνο ο επεξεργαστής", "Solo el procesador", "Solo il processore",
+      "Processeur seul", "Só o processador", "Nur der Prozessor", "プロセッサーのみ", "仅处理器", "המעבד בלבד"],
+    now: ["running now", "сейчас идёт", "зараз іде", "цяпер ідзе", "τρέχει τώρα", "en marcha ahora", "in funzione ora", "en marche", "rodando agora",
+      "läuft jetzt", "現在の実行", "当前运行", "רץ עכשיו"],
+    missing: ["not here: Auto instead", "здесь нет: вместо него Авто", "тут немає: натомість Авто", "тут няма: замест яго Аўта", "δεν υπάρχει εδώ: Αυτόματα αντί γι' αυτό",
+      "no está aquí: Auto en su lugar", "non c'è: Auto al suo posto", "absent ici : Auto à la place", "não está aqui: Auto no lugar", "nicht vorhanden: stattdessen Auto",
+      "ここにはありません: 代わりに自動", "此处没有:改用自动", "לא קיים כאן: אוטומטי במקומו"],
+    saved: ["Saved: the Studio starts on {0} at its next start", "Сохранено: Студия запустится на {0} при следующем старте",
+      "Збережено: Студія запуститься на {0} під час наступного старту", "Захавана: Студыя запусціцца на {0} пры наступным старце",
+      "Αποθηκεύτηκε: το Studio ξεκινά με {0} στην επόμενη εκκίνηση", "Guardado: el Studio arranca con {0} en su próximo inicio",
+      "Salvato: lo Studio parte con {0} al prossimo avvio", "Enregistré : le Studio démarre avec {0} au prochain démarrage",
+      "Salvo: o Studio inicia com {0} no próximo início", "Gespeichert: Das Studio startet beim nächsten Start mit {0}",
+      "保存しました: Studio は次の起動で {0} を使います", "已保存:Studio 下次启动时使用 {0}", "נשמר: ה-Studio יופעל עם {0} בהפעלה הבאה"],
+    restartQ: ["Restart the Studio on {0} now?", "Перезапустить Студию на {0} сейчас?", "Перезапустити Студію на {0} зараз?", "Перазапусціць Студыю на {0} зараз?",
+      "Επανεκκίνηση του Studio με {0} τώρα;", "¿Reiniciar el Studio con {0} ahora?", "Riavviare lo Studio con {0} ora?", "Redémarrer le Studio avec {0} maintenant ?",
+      "Reiniciar o Studio com {0} agora?", "Das Studio jetzt mit {0} neu starten?", "Studio を今すぐ {0} で再起動しますか?", "现在用 {0} 重启 Studio?",
+      "להפעיל מחדש את ה-Studio עם {0} עכשיו?"],
+    restartBody: ["The models load again at the next song; the page reconnects by itself.", "Модели загрузятся заново к следующей песне; страница переподключится сама.",
+      "Моделі завантажаться знову до наступної пісні; сторінка перепідключиться сама.", "Мадэлі загрузяцца нанова да наступнай песні; старонка перападключыцца сама.",
+      "Τα μοντέλα φορτώνονται ξανά στο επόμενο τραγούδι· η σελίδα επανασυνδέεται μόνη της.", "Los modelos se cargan de nuevo en la próxima canción; la página se reconecta sola.",
+      "I modelli si ricaricano alla prossima canzone; la pagina si riconnette da sola.", "Les modèles se rechargent à la prochaine chanson ; la page se reconnecte seule.",
+      "Os modelos carregam de novo na próxima música; a página se reconecta sozinha.", "Die Modelle laden beim nächsten Song neu; die Seite verbindet sich selbst wieder.",
+      "モデルは次の曲で読み込み直されます。ページは自動で再接続します。", "模型会在下一首歌时重新加载;页面会自动重新连接。", "המודלים נטענים מחדש בשיר הבא; הדף מתחבר מחדש מעצמו."],
+    restarting: ["The Studio restarts on {0}…", "Студия перезапускается на {0}…", "Студія перезапускається на {0}…", "Студыя перазапускаецца на {0}…",
+      "Το Studio επανεκκινείται με {0}…", "El Studio se reinicia con {0}…", "Lo Studio si riavvia con {0}…", "Le Studio redémarre avec {0}…",
+      "O Studio reinicia com {0}…", "Das Studio startet mit {0} neu…", "Studio を {0} で再起動しています…", "Studio 正在用 {0} 重启…", "ה-Studio מופעל מחדש עם {0}…"],
+    back: ["The Studio is back on {0}", "Студия снова работает на {0}", "Студія знову на {0}", "Студыя зноў на {0}", "Το Studio επέστρεψε με {0}",
+      "El Studio ha vuelto con {0}", "Lo Studio è tornato con {0}", "Le Studio est revenu avec {0}", "O Studio voltou com {0}", "Das Studio ist mit {0} zurück",
+      "Studio が {0} で戻りました", "Studio 已用 {0} 恢复", "ה-Studio חזר עם {0}"],
+    noService: ["Saved. The Studio is not a service here: restart it from its icon in the notification area, or stop it and start it again",
+      "Сохранено. Студия здесь не служба: перезапусти её из значка в области уведомлений или останови и запусти снова",
+      "Збережено. Студія тут не служба: перезапусти її зі значка в області сповіщень або зупини й запусти знову",
+      "Захавана. Студыя тут не служба: перазапусці яе са значка ў вобласці апавяшчэнняў або спыні і запусці зноў",
+      "Αποθηκεύτηκε. Το Studio δεν είναι υπηρεσία εδώ: κάνε επανεκκίνηση από το εικονίδιό του στην περιοχή ειδοποιήσεων ή σταμάτησέ το και ξεκίνησέ το ξανά",
+      "Guardado. El Studio no es un servicio aquí: reinícialo desde su icono en el área de notificaciones, o detenlo y vuelve a iniciarlo",
+      "Salvato. Qui lo Studio non è un servizio: riavvialo dalla sua icona nell'area di notifica, oppure fermalo e riavvialo",
+      "Enregistré. Le Studio n'est pas un service ici : redémarre-le depuis son icône dans la zone de notification, ou arrête-le et relance-le",
+      "Salvo. Aqui o Studio não é um serviço: reinicie-o pelo ícone na área de notificação, ou pare e inicie de novo",
+      "Gespeichert. Das Studio ist hier kein Dienst: Starte es über sein Symbol im Infobereich neu, oder beende es und starte es wieder",
+      "保存しました。ここでは Studio はサービスではありません: 通知領域のアイコンから再起動するか、停止してもう一度起動してください",
+      "已保存。此处 Studio 不是服务:请从通知区域的图标重启它,或停止后再启动",
+      "נשמר. ה-Studio אינו שירות כאן: הפעל אותו מחדש מהסמל שלו באזור ההודעות, או עצור והפעל שוב"],
+    beta: ["Vulkan is a beta, not yet tried on an AMD card: how it went (the Tester's report, or the engine's log) to issue #19 helps",
+      "Vulkan — бета, на карте AMD ещё не опробован: как прошло (отчёт тестировщика или лог движка), напиши в issue #19, это поможет",
+      "Vulkan — бета, на картці AMD ще не випробуваний: як пройшло (звіт тестувальника або лог рушія), напиши в issue #19, це допоможе",
+      "Vulkan — бэта, на карце AMD яшчэ не выпрабаваны: як прайшло (справаздача тэсціроўшчыка або лог рухавіка), напішы ў issue #19, гэта дапаможа",
+      "Το Vulkan είναι beta, δεν έχει δοκιμαστεί ακόμη σε κάρτα AMD: πώς πήγε (η αναφορά δοκιμαστή ή το αρχείο καταγραφής της μηχανής) στο issue #19 βοηθά",
+      "Vulkan es una beta, aún sin probar en una tarjeta AMD: cómo fue (el informe de pruebas o el registro del motor) en el issue #19 ayuda",
+      "Vulkan è una beta, non ancora provata su una scheda AMD: com'è andata (il rapporto del tester o il log del motore) nell'issue #19 aiuta",
+      "Vulkan est une bêta, pas encore essayée sur une carte AMD : comment ça s'est passé (le rapport de test ou le journal du moteur) dans l'issue #19 aide",
+      "Vulkan é um beta, ainda não testado numa placa AMD: como foi (o relatório de teste ou o log do motor) na issue #19 ajuda",
+      "Vulkan ist eine Beta, noch nicht auf einer AMD-Karte erprobt: wie es lief (der Testerbericht oder das Log der Engine) in Issue #19 hilft",
+      "Vulkan はベータ版で、AMD カードではまだ試されていません: 結果 (テスターレポートまたはエンジンのログ) を issue #19 に送っていただけると助かります",
+      "Vulkan 为测试版,尚未在 AMD 显卡上试过:请把结果(测试报告或引擎日志)发到 issue #19,这很有帮助",
+      "Vulkan היא גרסת בטא שטרם נוסתה על כרטיס AMD: איך זה הלך (דוח הבודק או יומן המנוע) ב-issue #19 עוזר"]
+  };
+  var I18N = window.RuachI18n;
+  if (I18N) {
+    LANGS.slice(1).forEach(function (code, k) {
+      var t = {};
+      Object.keys(W).forEach(function (id) { if (W[id][k + 1] && W[id][k + 1] !== W[id][0]) t[W[id][0]] = W[id][k + 1]; });
+      I18N.add(code, t);
+    });
+  }
+  var ENGINE_IDS = ["auto", "cuda", "sycl", "vulkan", "cpu"];
+  function engineName(k) { return k === "auto" ? tr("Auto") : W[k] ? tr(W[k][0]) : k === "metal" ? "Metal" : String(k || ""); }
+  function engineRow(d) {
+    if (!d || !Array.isArray(d.engines)) return "";
+    var cur = (d.roles && d.roles.engine) || "auto", have = ["auto"].concat(d.engines);
+    if (have.indexOf(cur) < 0) have.push(cur);
+    var opts = ENGINE_IDS.filter(function (k) { return have.indexOf(k) >= 0; }).map(function (k) {
+      var here = k === "auto" || d.engines.indexOf(k) >= 0;
+      return '<option value="' + k + '"' + (k === cur ? " selected" : "") + ">" + esc(engineName(k) + (here ? "" : " · " + tr(W.missing[0]))) + "</option>";
+    }).join("");
+    var now = d.engine_now ? '<span class="row-hint">' + esc(tr(W.now[0])) + ": " + esc(engineName(d.engine_now)) + "</span>" : "";
+    var beta = cur === "vulkan" || d.engine_now === "vulkan" ? '<p class="row-hint">' + esc(tr(W.beta[0])) + "</p>" : "";
+    return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><b data-tip="' + esc(tr(W.tip[0])) + '">' + esc(tr(W.head[0])) + "</b>" +
+      '<select id="gpuEngine" data-hc-pick="1" aria-label="' + esc(tr(W.head[0])) + '" data-tip="' + esc(tr(W.tip[0])) + '">' + opts + "</select>" + now + "</div>" + beta;
+  }
+  function paintEngine() { var b = $("gpuEngineBox"); if (b && state.data) b.innerHTML = engineRow(state.data); }
+  function saveEngine(v) {
+    var before = state.data && state.data.roles ? state.data.roles.engine || "auto" : "auto";
+    lab("/gpus/engine", { engine: v }).then(function (d) {
+      state.data = d;
+      var name = engineName(v);
+      toast(tr(W.saved[0]).split("{0}").join(name), "good");
+      paintEngine();
+      if (d.engine_now && v !== before && v !== d.engine_now) restartOn(name);   // already running on it (Auto's pick): nothing to restart
+    }).catch(function (e) { toast(e.message, "bad"); paintEngine(); });
+  }
+  function restartOn(name) {
+    window.HeresyDialog.confirm(tr(W.restartQ[0]).split("{0}").join(name) + "\n\n" + tr(W.restartBody[0]), { ok: tr("Restart") }).then(function (ok) {
+      if (!ok) return;
+      return lab("/studio/restart", {}).then(function () {
+        toast(tr(W.restarting[0]).split("{0}").join(name));
+        var tries = 0;
+        (function wait() {
+          setTimeout(function () {
+            fetch("/hardware").then(function (r) { if (!r.ok) throw new Error(); toast(tr(W.back[0]).split("{0}").join(name), "good"); paint(); })
+              .catch(function () { if (++tries < 60) wait(); });
+          }, 2000);
+        })();
+      }, function () { toast(tr(W.noService[0])); });
+    });
+  }
 
   function paint() {
     var host = $("gpuRoles");
@@ -44,8 +198,16 @@
     lab("/gpus").then(function (d) {
       state.data = d;
       var r = d.roles, studioNow = d.studio_now;
-      if (!Array.isArray(d.cards) || !d.cards.length) { host.innerHTML = '<p class="row-hint">' + esc((d.cards && d.cards.error) || "No card found") + "</p>"; return; }
-      host.innerHTML = '<table class="gpu-table"><tr><th>card</th><th data-tip="The card the Studio’s synthesis runs on: one">studio</th>' +
+      var eng = '<div id="gpuEngineBox">' + engineRow(d) + "</div>";   // HERESY 3109: the compute engine, with cards or without (an AMD machine has no CUDA card)
+      var others = Array.isArray(d.others) ? d.others : [];   // HERESY 3114
+      if ((!Array.isArray(d.cards) || !d.cards.length) && others.length) {   // HERESY 3114: an AMD machine (or Windows without NVIDIA): its cards, live
+        host.innerHTML = eng + '<table class="gpu-table"><tr><th>card</th><th>studio</th><th>training</th><th>lab jobs</th><th>VRAM limit</th><th>now</th><th>read from</th></tr>' +
+          others.map(otherRow).join("") + "</table>";
+        hint();
+        return;
+      }
+      if (!Array.isArray(d.cards) || !d.cards.length) { host.innerHTML = eng + '<p class="row-hint">' + esc((d.cards && d.cards.error) || "No card found") + "</p>"; return; }
+      host.innerHTML = eng + '<table class="gpu-table"><tr><th>card</th><th data-tip="The card the Studio’s synthesis runs on: one">studio</th>' +
         '<th data-tip="Cards a training run may take">training</th><th data-tip="The listener, Whisper, stems, remaster, upscale">lab jobs</th>' +
         '<th data-tip="The most of the card\u2019s memory the Studio\u2019s work may take, the rest left to what else runs on it (a laptop\u2019s desktop and browser): Compute\u2019s Auto plans the engine\u2019s knobs for the Studio card\u2019s limit, and the lab gives a card a job only when it fits under its limit">VRAM limit</th><th>now</th>' +
         '<th data-tip="What the GPU guard says of the card this moment: open to the Studio\u2019s work, or closed by another program\u2019s service (more than 2 GiB); the desktop\u2019s small ones do not close it">the guard</th></tr>' +
@@ -69,7 +231,7 @@
             '<td class="gpu-limit">' + (c.total_mb ? limitCell(c, r) : "") + "</td>" +
             '<td class="mono">' + (on ? esc(tr("the Studio, on SYCL")) : "") + "</td><td></td></tr>" +
             '<tr class="gpu-live-row"><td colspan="7"><div class="gpu-live" data-gpu="' + i + '"></div></td></tr>';
-        }).join("") + "</table>";
+        }).join("") + others.map(otherRow).join("") + "</table>";   // HERESY 3114: beside the CUDA cards only where the engine runs on Vulkan
       hint();
       migrate(d);
     }).catch(function (e) { host.innerHTML = '<p class="tr-err">The lab does not answer: ' + esc(e.message) + "</p>"; });
@@ -112,6 +274,11 @@
   function hint() {
     var d = state.data, c = chosen(), say = [];
     if (!d) return;
+    if (!Array.isArray(d.cards) || !d.cards.length) {   // HERESY 3114: no CUDA card, so no roles to give (3109's row and the other cards above)
+      $("gpuHint").textContent = Array.isArray(d.others) && d.others.length ? tr(OTHERS_HINT) : "";
+      $("gpuRestart").hidden = true;
+      return;
+    }
     if (c.studio >= 100) say.push("The Studio runs on the XPU (Intel Arc, SYCL, beta): these cards are free for training and the lab's jobs.");   // HERESY 1680 · 2029 · 2733
     else if (c.train.indexOf(c.studio) >= 0) say.push("Training may take GPU" + c.studio + ", the Studio’s card: while it does, synthesis waits.");
     else say.push("Training never takes GPU" + c.studio + ": synthesis and training go on side by side.");
@@ -189,6 +356,7 @@
     $("gpuSave").addEventListener("click", save);
     $("gpuRestart").addEventListener("click", restart);
     $("gpuRoles").addEventListener("change", hint);
+    $("gpuRoles").addEventListener("change", function (e) { if (e.target && e.target.id === "gpuEngine") saveEngine(e.target.value); });   // HERESY 3109
     $("gpuRoles").addEventListener("input", function (e) { if (e.target.dataset && e.target.dataset.limit !== undefined) paintLimit(e.target); });   // HERESY 1294
     var open = $("engineToggle");
     if (open) open.addEventListener("click", function () { setTimeout(paint, 60); });

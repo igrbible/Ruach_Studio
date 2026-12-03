@@ -1198,6 +1198,17 @@ def _score_heard(name):
     return abc if abc.strip().startswith("X:") and len(abc) <= 2 ** 20 else None
 
 
+def _floor_sung(name):
+    """HERESY 3041 (the review of 27.11.2026): the music's floor the take was sung with, in frames, where the engine lowered the one it asked to its
+    plan's end (meta.json floor_lowered.to, 2830 and 2897; the floor at the plan's end asks its ceiling and is lowered so); None where it was not"""
+    try:
+        fl = json.load(open(P["outputs"] / name / "meta.json", encoding="utf-8")).get("floor_lowered")
+    except (OSError, ValueError, AttributeError):
+        return None
+    to = fl.get("to") if isinstance(fl, dict) else None
+    return int(round(float(to) * FPS)) if isinstance(to, (int, float)) and to > 0 else None
+
+
 def _phase_a(led, s, req, run):
     """1414's part (section.py _run), unchanged: the draft sings on from the codes before the cut on lyrics_a, its stretch laid in"""
     o = led["ops"][s["ops"][0]]
@@ -1311,6 +1322,11 @@ def _phase_c(led, s, req, run):
         body["semantic_keep"] = ",".join(map(str, joined[:keep]))
         if sumL:                                       # the budget counts the kept frames: raised by what was put in, as 1651 raises it
             ss = dict(req.get("semantic_sampling") or {})
+            # HERESY 3041 (the review): with no score the engine cannot lower the floor to the plan's end any more, so the floor goes out as the take
+            # was sung with it: a floor at the ceiling (the floor at the plan's end) kept as asked held the new ending to its whole budget
+            sung = _floor_sung(led["name"])
+            if sung is not None and isinstance(ss.get("min_tokens"), (int, float)) and ss["min_tokens"] > sung:
+                ss["min_tokens"] = sung
             for key in ("max_tokens", "min_tokens"):
                 if isinstance(ss.get(key), (int, float)) and ss[key] > 0:
                     ss[key] = int(ss[key]) + sumL
