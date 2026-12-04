@@ -42,7 +42,9 @@ def call(path, body=None, timeout=60):
 @mcp.tool()
 def generate_song(style: str, lyrics: str = "", title: str = "", mode: str = "", duration: float = 0,
                   instrumental: bool = False, workspace: str = "", music_seed: int | None = None,
-                  sound_seed: int | None = None, midi_file: str = "", midi_key: str = "", wait: bool = True) -> dict:
+                  sound_seed: int | None = None, midi_file: str = "", midi_key: str = "", wait: bool = True, *,
+                  vae: str | None = None, steps: int | None = None, solver: str | None = None,
+                  cfg_scale: float | None = None, cfg_lyrics: float | None = None) -> dict:
     """Make a song with YuE2 on the studio's GPU. style: language, genre, voice, instruments, tempo, in plain words.
     lyrics: with section tags on their own lines ([Verse], [Chorus], [Bridge], [Outro]). mode: direct (fastest), full
     (a score first: melody and chords), melody; empty: direct, or melody with a MIDI file. duration in seconds (up to
@@ -50,6 +52,8 @@ def generate_song(style: str, lyrics: str = "", title: str = "", mode: str = "",
     in. midi_file: a standard MIDI file on this machine whose notes become the song's melody (the top track sung, the
     second played, one line a voice); the answer's "score" says how the studio read it (key, tempo, notes kept and
     dropped). midi_key: the key to write it in (Em, Bb…) when the file has none and the studio's guess would not do.
+    The optional render controls are vae (an installed decoder ID, e.g. standard), steps and solver (e.g. multistep)
+    for denoising, and cfg_scale and cfg_lyrics for music and lyrics guidance. Omitted controls use Studio defaults.
     With wait, returns the finished take (a 3-minute song takes one to two minutes); without, the job to poll with
     job_status."""
     body = {"style": style, "lyrics": lyrics, "title": title, "duration": duration, "instrumental": instrumental}
@@ -68,6 +72,10 @@ def generate_song(style: str, lyrics: str = "", title: str = "", mode: str = "",
         body["music_seed"] = music_seed
     if sound_seed is not None:
         body["sound_seed"] = sound_seed
+    for key, value in (("vae", vae), ("steps", steps), ("solver", solver),
+                       ("cfg_scale", cfg_scale), ("cfg_lyrics", cfg_lyrics)):
+        if value is not None:
+            body[key] = value
     job = call("/songs", body)
     if not wait or "job" not in job:
         return job
