@@ -1,5 +1,7 @@
 # All-in-One Ruach Studio · The Ultimate YuE2 Studio · Full-fledged Music Production Suite · Your own on-premises multi-GPU workhorse
 
+**Ruach Studio — a free, open-source, local AI music generator (an open alternative to SUNO), powered by [YuE2-RS-FTW-4.6B](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B).**
+
 <p align="center"><img src="src/brand/ruach-banner.png" alt="Ruach Studio · OSEM: Open Source, Engaged &amp; Musical" width="860"></p>
 
 <p align="center"><b>OSEM</b> <i>(say it: awesome)</i> · Open Source, Engaged &amp; Musical</p>
