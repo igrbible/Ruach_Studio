@@ -11,7 +11,9 @@ A client's config (Claude Desktop: claude_desktop_config.json; Claude Code: .mcp
                                      "env": {"RUACH_URL": "http://127.0.0.1:7777"}}}}
 RUACH_API_TOKEN goes along as a Bearer token when the studio asks one of callers not on its machine."""
 import base64, json, os, time, urllib.parse, urllib.request
+from copy import deepcopy
 from pathlib import Path
+from uuid import uuid4
 
 try:                                                 # the SDK's v2 name, then v1's
     from mcp.server.mcpserver import MCPServer as Server
@@ -23,12 +25,12 @@ TOKEN = os.environ.get("RUACH_API_TOKEN", "")
 mcp = Server("ruach-studio")
 
 
-def call(path, body=None, timeout=60):
+def call(path, body=None, timeout=60, *, prefix="/api/v1"):
     data = json.dumps(body).encode() if body is not None else None
     headers = {"Content-Type": "application/json"} if data is not None else {}
     if TOKEN:
         headers["Authorization"] = "Bearer " + TOKEN
-    req = urllib.request.Request(URL + "/api/v1" + path, data=data, headers=headers, method="POST" if data is not None else "GET")
+    req = urllib.request.Request(URL + prefix + path, data=data, headers=headers, method="POST" if data is not None else "GET")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode() or "{}")
@@ -184,6 +186,72 @@ def refine_take(name: str, step: str, options: dict | None = None, wait: bool = 
             continue
         time.sleep(5)
     return out
+
+
+@mcp.tool()
+def save_stem_mix(name: str, stem_set: str, label: str, gain_db: dict[str, float] | None = None,
+                  pan: dict[str, float] | None = None, mute: dict[str, bool] | None = None,
+                  base_mix: str = "") -> dict:
+    """Save gain, pan, and mute changes as a new named mix in the Refiner.
+
+    Use an existing stem set from refine_take or the Refiner. Each control maps strip names
+    to values. Gain is in dB (-60 to 12), and pan goes from -1 (left) to 1 (right).
+    By default the mix starts from the working mix, or from defaults if there is none.
+    Supply base_mix to start from an existing named mix. No audio is rendered.
+    """
+    if not name or name.startswith(".") or any(c in name for c in "/\\"):
+        return {"error": "Use a saved take name from list_takes."}
+    prefix, _, stem_folder = stem_set.partition("/")
+    if prefix != "derived" or not stem_folder or stem_folder.startswith(".") or any(c in stem_folder for c in "/\\"):
+        return {"error": "Use a saved stem set such as derived/stems-four."}
+    label = label.strip()
+    if not label.isprintable() or len(label) > 65 or any(c in label for c in "/\\"):
+        return {"error": "Supply a mix label of 1 to 65 characters without slashes or control characters."}
+
+    changes = {"gain_db": gain_db or {}, "pan": pan or {}, "mute": mute or {}}
+    stems = {stem for values in changes.values() for stem in values}
+    if not stems:
+        return {"error": "Supply at least one gain, pan, or mute change."}
+    if any(not -60 <= value <= 12 for value in changes["gain_db"].values()):
+        return {"error": "Gain must be between -60 and 12 dB."}
+    if any(not -1 <= value <= 1 for value in changes["pan"].values()):
+        return {"error": "Pan must be between -1 and 1."}
+
+    target = {"name": name, "set": stem_set}
+    query = urllib.parse.urlencode(target)
+    info = call(f"/daw/set?{query}", prefix="/lab")
+    if "error" in info:
+        return info
+    available = {strip["name"] for strip in info["strips"]}
+    if info.get("rest"):
+        available.add(info["rest"])
+    if not stems <= available:
+        return {"error": "Some strips are not in this stem set.", "available_strips": sorted(available)}
+
+    mixes = call(f"/daw/mixes?{query}", prefix="/lab")
+    if "error" in mixes:
+        return mixes
+    if mixes.get("broken"):
+        return {"error": "Studio could not read the saved mixes."}
+    base = mixes.get("working")
+    if base_mix:
+        base = next((mix for mix in mixes.get("named", []) if mix["name"] == base_mix), None)
+        if base is None:
+            return {"error": "The requested base mix was not found."}
+    state = deepcopy(base["state"]) if base else {}
+    strips = state.setdefault("strips", {})
+    for control, values in changes.items():
+        for stem, value in values.items():
+            strips.setdefault(stem, {})[control] = value
+
+    # The endpoint replaces a matching name. Give each copy its own name.
+    saved_name = f"{label} ({uuid4().hex[:12]})"
+    result = call("/daw/mixes", dict(target, save_as=saved_name, state=state), prefix="/lab")
+    if "error" in result:
+        return result
+    if not any(mix.get("name") == saved_name for mix in result.get("named", [])):
+        return {"error": "Studio did not confirm the new named mix."}
+    return {"name": name, "stem_set": stem_set, "mix": saved_name, "changed_strips": sorted(stems)}
 
 
 @mcp.tool()
