@@ -16,6 +16,19 @@
 #include <cstring>
 #include <thread>
 
+// HERESY 3286 (issues 26 and 28, 2.1.1): CUDA's programmatic dependent launch (PDL), which our ggml turns on by itself on Hopper and
+// Blackwell (compute 9.0 and newer) and never below, off unless GGML_CUDA_PDL is set: on the RTX 50 series the score was
+// garbage from its first notes with it. Set before the first kernel, as ggml reads it once
+static void yue2_pdl_default_off() {
+    if (!getenv("GGML_CUDA_PDL")) {
+#ifdef _WIN32
+        _putenv_s("GGML_CUDA_PDL", "0");
+#else
+        setenv("GGML_CUDA_PDL", "0", 0);
+#endif
+    }
+}
+
 struct BackendPair {
     ggml_backend_t backend;
     ggml_backend_t cpu_backend;

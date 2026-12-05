@@ -629,6 +629,14 @@ Everything that changed: [CHANGELOG.md](CHANGELOG.md).
 
 Everything that changed: [CHANGELOG.md](CHANGELOG.md).
 
+### Done › 2.1.1 (December 2026)
+
+A fix for 2.1.0, from [#26](https://github.com/igrbible/Ruach_Studio/issues/26) and [#28](https://github.com/igrbible/Ruach_Studio/issues/28):
+
+- **The score right again on RTX 50 cards**: on Blackwell cards (the RTX 5070, the 5070 Ti and the rest of the series) the engine no longer writes garbage instead of a score; CUDA's programmatic dependent launch, used only on cards of compute 9.0 and newer, is off unless you set `GGML_CUDA_PDL` yourself. Every other card sings exactly as in 2.1.0.
+
+Everything that changed: [CHANGELOG.md](CHANGELOG.md).
+
 ### To Do › After 2.0.0
 
 2.0.0 is the Studio we make our own songs in every day. These are the larger pieces on their way, planned or put off until their time:

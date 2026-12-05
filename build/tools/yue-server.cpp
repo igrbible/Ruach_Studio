@@ -3024,6 +3024,7 @@ static void print_usage(const char * prog) {
 }
 
 int main(int argc, char ** argv) {
+    yue2_pdl_default_off();   // HERESY 3286
     if (argc < 2) {
         print_usage(argv[0]);
         return 1;
