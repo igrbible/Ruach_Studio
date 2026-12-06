@@ -426,6 +426,95 @@ check("a take's ledgers past its newest ten are pruned, files and index", left =
 rs.INDEX["dir"] = None
 check("the index read again from the folder agrees", sorted(k for k, n in rs._index().items() if n == "prune-me") == left)
 
+print("G1-2: each version heard by Whisper on its own voice stem (a stand-in Whisper)")
+check("before Whisper is given (a section with no lines known): every version made is «not checked», never «passed»",
+      all((v.get("words") or {}).get("status") == "not checked" and (v.get("words") or {}).get("why") in ("no_lines", "no_whisper") for v in st6["versions"]),
+      [v.get("words") for v in st6["versions"]])
+HEARD = {}
+
+
+def hear(path, a, b, lyrics):
+    """the stand-in: what «Whisper» hears of a version, by its letter (its branch's folder resing-ID-V)"""
+    HEARD.setdefault("asked", []).append((Path(path).parent.name, Path(path).name, a, b))
+    v = Path(path).parent.name.rsplit("-", 1)[-1]
+    got = HEARD.get(v, "")
+    if isinstance(got, Exception):
+        raise got
+    return got
+
+
+rs.P["hear"] = hear
+HEARD.update(A="The second light!", B="la la la", C="")
+code, r = rs.start(dict(line, row=1, words="the second light"))
+g1 = wait(r["id"])
+gw = {v["v"]: v.get("words") or {} for v in g1["versions"]}
+check("all three made (a flag never fails a version)", g1["status"] == "done" and [v["status"] for v in g1["versions"]] == ["done"] * 3, g1)
+check("each heard on its lead vocal over the stretch (10–16 s), the voice stem of its own branch",
+      sorted(x[0][-1] for x in HEARD["asked"][-3:]) == ["A", "B", "C"] and all(x[1] == "lead_vocal.flac" and x[2] == 10.0 and x[3] == 16.0 for x in HEARD["asked"][-3:]), HEARD["asked"][-3:])
+check("A sang the new words (case and punctuation aside): passed", gw["A"].get("status") == "passed" and gw["A"].get("said") == "sang its words", gw["A"])
+check("B sang other words: flagged «did not sing: «the second light»» in GET /daw/resing", gw["B"].get("status") == "flagged"
+      and gw["B"].get("missing") == ["the second light"] and gw["B"].get("said") == "did not sing: «the second light»", gw["B"])
+check("C, Whisper deaf on its singing (no words heard): «not checked», never «passed»", gw["C"].get("status") == "not checked" and gw["C"].get("why") == "deaf"
+      and "passed" not in json.dumps(gw["C"]), gw["C"])
+HEARD.update(A="la la la", B=RuntimeError("Whisper large-v3 is not in this Studio yet"))
+code, r = rs.start(dict(line, op="replace", lines=None, section="Chorus", versions=2, a=20.0, b=28.0, expect=["la la la", "and so the light"]))
+g2 = wait(r["id"])
+gw = {v["v"]: v.get("words") or {} for v in g2["versions"]}
+check("a section, its lines sent by the page: A sang one of two, flagged for the other", gw["A"].get("status") == "flagged" and gw["A"].get("missing") == ["and so the light"], gw["A"])
+check("  B, Whisper failing: «not checked», its reason said, the version still made", gw["B"].get("status") == "not checked" and gw["B"].get("why") == "failed"
+      and "not in this Studio" in gw["B"].get("said", "") and g2["versions"][1]["status"] == "done", gw["B"])
+HEARD.update(A="and so the light la la la")
+(root / "cache").mkdir(exist_ok=True)
+json.dump({"rows": [{"text": "the first line", "start": 2.0, "end": 5.0}, {"text": "la la la", "start": 30.5, "end": 32.0},
+                    {"text": "and so the light", "start": 32.2, "end": 34.5}, {"text": "(softly)", "start": 34.6, "end": 35.0}]},
+          open(root / "cache" / f"{SRC}.timing.json", "w"))
+code, r = rs.start(dict(line, op="window", lines=None, section="", versions=1, a=30.0, b=36.0))
+g3 = wait(r["id"])
+w3 = g3["versions"][0].get("words") or {}
+check("a window with no lines sent: the take's own timing gives the lines inside it, both heard: passed", w3.get("status") == "passed", w3)
+(root / "cache" / f"{SRC}.timing.json").unlink()
+code, r = rs.start(dict(line, op="window", lines=None, section="", versions=1, a=30.0, b=36.0))
+g4 = wait(r["id"])
+w4 = g4["versions"][0].get("words") or {}
+check("  no timing and no lines sent: «not checked» (no lines known), Whisper not even asked", w4.get("status") == "not checked" and w4.get("why") == "no_lines", w4)
+refused("expect not a list of lines", dict(line, expect="la la"), "expect: the stretch's lines")
+HEARD.update(C="", D="la la la and so the light")
+code, r = rs.start({"more": g2["id"], "versions": 2})
+g5 = wait(r["id"])
+gw = {v["v"]: v.get("words") or {} for v in g5["versions"]}
+check("«2 more versions» (C, D) heard against the job's own lines: C deaf, not checked; D sang both, passed", gw.get("C", {}).get("status") == "not checked"
+      and gw.get("D", {}).get("status") == "passed" and gw["A"].get("status") == "flagged", gw)
+print("G1-2, the verifier's follow-up: lines with no words to listen for are never «passed»; Chinese and Japanese heard sign by sign")
+HEARD.update(A="Thank you.", B="la la la something else")
+asked = len(HEARD["asked"])
+code, r = rs.start(dict(line, op="replace", lines=None, section="Bridge", versions=2, a=20.0, b=28.0, expect=["(ooh, ooh)", "[instrumental]"]))
+g6 = wait(r["id"])
+gw = {v["v"]: v.get("words") or {} for v in g6["versions"]}
+check("only «(ooh, ooh)» and «[instrumental]» sent, Whisper hearing «Thank you.»: «not checked» (no words to listen for), never «passed», Whisper not asked",
+      all(w.get("status") == "not checked" and w.get("why") == "no_words" and "(ooh, ooh)" in w.get("said", "") for w in gw.values()) and len(HEARD["asked"]) == asked, (gw, HEARD["asked"][asked:]))
+code, r = rs.start(dict(line, row=1, words="(ooh, ooh)", versions=1))
+g7 = wait(r["id"])
+w7 = g7["versions"][0].get("words") or {}
+check("a line re-sung as «(ooh, ooh)» (an empty one is refused by the chain): «not checked», not «sang its words»", w7.get("status") == "not checked" and w7.get("why") == "no_words", w7)
+code, r = rs.start(dict(line, op="replace", lines=None, section="Bridge", versions=1, a=20.0, b=28.0, expect=["(ooh, ooh)", "and so the light"]))
+g8 = wait(r["id"])
+w8 = g8["versions"][0].get("words") or {}
+check("  a line of words beside «(ooh, ooh)»: the words are looked for, «Thank you.» flagged for «and so the light» alone", w8.get("status") == "flagged" and w8.get("missing") == ["and so the light"], w8)
+HEARD.update(A="我爱你中国亲爱的母亲", B="今天天气很好")
+code, r = rs.start(dict(line, op="replace", lines=None, section="Chorus", versions=2, a=20.0, b=28.0, expect=["我爱你中国", "亲爱的母亲"]))
+g9 = wait(r["id"])
+gw = {v["v"]: v.get("words") or {} for v in g9["versions"]}
+check("Chinese: two lines heard run together in one segment, no comma: passed; other words: flagged for both", gw["A"].get("status") == "passed"
+      and gw["B"].get("status") == "flagged" and gw["B"].get("missing") == ["我爱你中国", "亲爱的母亲"], gw)
+HEARD.update(A="さくらさくらやよいの空は")
+code, r = rs.start(dict(line, op="replace", lines=None, section="Chorus", versions=1, a=20.0, b=28.0, expect=["さくら さくら", "やよいの空は"]))
+g10 = wait(r["id"])
+w10 = g10["versions"][0].get("words") or {}
+check("Japanese: «さくら さくら» and «やよいの空は» heard as one run: passed", w10.get("status") == "passed", w10)
+check("the words of a line: Chinese and Japanese sign by sign, the rest by spaces, parentheses and tags left out", rs._toks("我爱你 (ooh) [x] Love さくら") == ["我", "爱", "你", "love", "さ", "く", "ら"],
+      rs._toks("我爱你 (ooh) [x] Love さくら"))
+rs.P.pop("hear", None)
+
 shutil.rmtree(root, ignore_errors=True)
 print("test_daw_resing:", "FAILED " + ", ".join(bad) if bad else "all passed")
 sys.exit(1 if bad else 0)

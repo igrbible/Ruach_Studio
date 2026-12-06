@@ -104,6 +104,13 @@ for _ in range(200):
     time.sleep(0.05)
 by = {f["path"]: f["mark"] for f in r["files"]}
 check("  read again, only it: now ours", by[f"{E}/YuE2-3B-RS-TW-2.0x0.75-Q6_K.gguf"] == "ours" and r["progress"]["total"] == 1, (by, r["progress"]))
+loads, real_load = [], W._load
+W._load = lambda q: (loads.append(Path(q).name), real_load(q))[1]
+W.report(kit, cfg)
+W._load = real_load
+check("  the report reads the progress before the sums (HERESY 3279: the worker writes its last sum, then «finished»; read the other way round, "
+      "«finished» could come over a sum list from before the last one, 1 run in 3 at «read again»)",
+      loads.index("weights-sums.progress.json") < loads.index("weights-sums.json"), loads)
 
 # ── the real registry ──────────────────────────────────────────────────────────────────────────────
 reg = (HERE.parent / "heresy" / "weights-registry.tsv").read_text(encoding="utf-8").splitlines()

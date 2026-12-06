@@ -9,7 +9,8 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
                                    there, else {"status": "running" | "queued"} and a job starts
   GET /gloss?name=TAKE&cached=1    only an earlier measurement, 204 if there is none yet (HERESY 2103; 404: no such take)
   GET /spectrum?name=TAKE          the take's spectrum (spectrum_job.py), its binary block when
-                                   ready, {"status": …} with 202 while it is computed
+                                   ready, {"status": …} with 202 while it is computed; HERESY 3219: with its validator (a 304 when the
+                                   page has it), &z=1 the same block gzipped as a file (application/gzip, the page inflates it)
   GET /stems?name=TAKE&mode=vocals|four|six|eight   split into stems (stems_job.py, BS-Roformer + htdemucs_ft; six: + BS-Roformer-SW;
                                    eight: + the karaoke Mel-Roformer and UVR's winds; each stem with a proper title)
   GET /midi?name=TAKE[&size=small|medium|large][&source=derived/…][&only=a,b]   HERESY 1834: the take, or a file of its tree, into
@@ -134,7 +135,9 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   GET /daw                       which DAWs the Studio's machine has: REAPER, Waveform, … (HERESY 1102)
   POST /daw/version?name=&set=&lane=&file=&from=&printed=   DAW Ф5 · 07: a stem back from another DAW (the file as the body) as a version of a lane,
                                  the lane's length within 0.05 s and at its rate, else refused in words (daw_return.py); printed: what the
-                                 project it was rendered from printed into the lane (its notes' «Ruach printed LANE: {…}»), set aside on it
+                                 project it was rendered from printed into the lane (its notes' «Ruach printed LANE: {…}»), set aside on it;
+                                 printed_from=export[&export=ID]: what an export kept printed (the newest, or the one named: G1-1)
+  GET /daw/exports?name=&set=    G1-1: the projects exported from a set with the DAW's mix (the newest eight), and how many older ones are gone
   POST /daw/reaper {name, midi}  the take as a REAPER project in its derived/ (the engine serves it); midi: the
                                  page's MIDI of the score, base64 (HERESY 1104)
                                    LoRA training through AI-Toolkit (training.py)
@@ -152,6 +155,8 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   POST /daw/audio?name=&file=     HERESY 3123: a sound file of one's own as a lane (the file as the body); a project grows to hold it
   POST /daw/resing {name, set, op, a, b, section, lines, lyrics | row+words, versions, hw} · {more|resume|stop|keep|discard: id} · GET /daw/resing?name=
                                   HERESY 3171: a stretch sung anew from the DAW, its versions' stems versions of the set's lanes (daw_resing.py)
+  POST /daw/spectral {name, set, lane, version, box: {t0, t1, f0, f1}, op: attenuate | heal, gain_db, scope}   G1-4 (2.2.0, DAW: next features): a box
+                                  on a lane's spectrogram attenuated or healed into a new version of the lane (spectral_edit.py)
   GET /plugins · POST /plugin/run {name, source, plugin, step, params}   HERESY 1460: the Refiner's steps of one's own from
                                    user/plugins/*/plugin.json (plugins.py), each a branch of kind "plugin" in derived/
   GET /ddsp/instruments   HERESY 3176 (DAW Ф3 · 04): the instruments the DDSP step plays a lane with, the Studio's and the user's own (user/ddsp/)
@@ -286,6 +291,7 @@ import lamp  # noqa: E402   HERESY 2301: one stream through the analog gateway a
 import daw as daw_kit  # noqa: E402   HERESY 1470: the Refiner's DAW (Plenio's stem mixer, plenio_core/)
 import daw_project  # noqa: E402   HERESY 3123: the DAW as a tool of its own, a project from nothing
 import daw_return  # noqa: E402   DAW Ф5 · 07: a stem back from another DAW as a version of a lane
+import spectral_edit  # noqa: E402   G1-4: a box on a lane's spectrogram attenuated or healed into a new version
 STEM_SLOTS = threading.BoundedSemaphore(2)   # DAW Ф5 · 07: stems coming back through the API at once, each held in memory while it is taken in
 import upload_guard  # noqa: E402   HERESY 2659: the gate every sound brought in passes (its header and its body)
 import daw_mix  # noqa: E402   HERESY 1531: the Refiner's mixer, its render (ruach.mix/1)
@@ -332,7 +338,7 @@ import artist_loras  # noqa: E402   HERESY 1316: the Artist's adapters
 import pianoteq_live  # noqa: E402   HERESY 1977: the Pianoteq installed here, through its own JSON-RPC
 import modartt  # noqa: E402   HERESY 2036: Pianoteq's way for Organteq and Airteq too
 import nam_amp  # noqa: E402   HERESY 2987: the Refiner's Amp (NAM), its engine and its captures
-import ddsp_synth  # noqa: E402   HERESY 3176 (DAW Ф3 · 04): the DDSP instruments, dark until 2.1.1
+import ddsp_synth  # noqa: E402   HERESY 3176 (DAW Ф3 · 04): the DDSP instruments, dark until 2.2.0
 import vst_host  # noqa: E402   DAW Ф4 · 06: plugins of others (VST3, LV2), audited and run in a sandbox, a step of 2.2.0
 import weights  # noqa: E402   HERESY 1289: the Engine's Models card over heresy/fetch-heresy.sh
 import weights_sums  # noqa: E402   HERESY 3096: the installed weights against the registry of our SHA-256 sums
@@ -1397,6 +1403,25 @@ def spectrum_file(name, source="", mode="mono"):
             raise RuntimeError("spectrum failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1])
         tmp.replace(out)
     return out
+
+
+def spectrum_gz(spec):
+    """HERESY 3219 (Viktor 02.12.2026, from his laptop on a mobile line: «по клику на другой трек не запускает его»; the live spectrum's 5.7–6.9 MB a
+    take shared his line with the take he waited for): the spectrum's block gzipped once beside it (.spec.gz, made again when the block is newer), for
+    a page that asks &z=1 and inflates it itself (DecompressionStream). Gzip as a file, not a Content-Encoding: the engine's relay passes the body
+    as the lab sends it. Measured on his takes of 02.12: 18–26 % smaller (the spectrogram is 0.5 dB steps of music, near noise to gzip)"""
+    gz = spec.with_name(spec.name + ".gz")
+    try:
+        if gz.is_file() and gz.stat().st_mtime >= spec.stat().st_mtime:
+            return gz
+    except OSError:
+        pass
+    import gzip
+    part = gz.with_name(gz.name + f".{threading.get_ident()}.part")
+    with open(spec, "rb") as f, open(part, "wb") as g:
+        g.write(gzip.compress(f.read(), 6, mtime=0))
+    part.replace(gz)
+    return gz
 
 
 def spectrum_async(name, source="", mode="mono"):
@@ -2533,15 +2558,16 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
             head = title or name
             (tmp / "export.mid").write_bytes(midi_export.write(parts, clock, quant, grid.get("num") or 4, grid.get("den") or 4, head))
             files = [{"file": "export.mid", "path": f"derived/{did}/export.mid", "kind": "midi", "title": "MIDI"}]
-            if per:
-                z = {f"{k}.mid": midi_export.write(v, clock, quant, grid.get("num") or 4, grid.get("den") or 4, f"{head} · {k}") for k, v in per.items() if v}
+            silent = []
+            if per:                                     # HERESY 3268: a stem with no notes said in the zip (no-notes.txt) and the manifest
+                z, silent = midi_export.stem_files(per, clock, quant, grid.get("num") or 4, grid.get("den") or 4, head)
                 (tmp / "stems-midi.zip").write_bytes(midi_export.zip_of(z))
                 files.append({"file": "stems-midi.zip", "path": f"derived/{did}/stems-midi.zip", "kind": "zip", "title": "each stem's MIDI"})
             manifest = {"id": did, "kind": "midi-export", "parent": name, "way": way, "size": size, "quantize": quant, "source": "the take",
                         "sources": sources, "tempo": {"bpm": grid.get("bpm"), "beats": len(grid.get("beats") or []), "num": grid.get("num"),
                                                       "den": grid.get("den"), "said": grid.get("said", "")},
                         "parts": sorted(p["name"] for p in parts.values()), "notes": sum(len(p["notes"]) for p in parts.values()),
-                        "instruments": [{"label": p["name"], "notes": len(p["notes"])} for p in parts.values()],
+                        "instruments": [{"label": p["name"], "notes": len(p["notes"])} for p in parts.values()], "no_notes": silent,
                         "took": round(time.time() - job["started"], 1), "files": files, "created": time.strftime("%Y-%m-%d %H:%M")}
             json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
             shutil.rmtree(target, ignore_errors=True)
@@ -2974,7 +3000,29 @@ def daw_next(scope=""):
         return False
 
 
-def daw_version(name, rel, lane, filename, body, origin="file", printed=None, from_export=False):
+def daw_resing_hear(path, a, b, lyrics):
+    """G1-2: what Whisper hears of a re-sung version's voice stem over its stretch (a quarter second either side), in its own turn (whisper_turn)
+    on a card or the processor, told the lyrics' language and nothing of their words (hotwords would hear what is hoped): the segments' text."""
+    import tempfile
+    import soundfile as sf
+    need_whisper()
+    x, sr = sf.read(str(path), dtype="float32", always_2d=True)
+    i0, i1 = int(max(0.0, float(a) - 0.25) * sr), min(len(x), int((float(b) + 0.25) * sr))
+    CACHE.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=str(CACHE), prefix="resing-hear-") as tmp:
+        wav, raw = Path(tmp) / "voice.wav", Path(tmp) / "heard.json"
+        sf.write(str(wav), x[i0:i1], sr, subtype="PCM_16")
+        with whisper_turn(None) as wt:
+            env, _gpu, _why = whisper_env(wt.gpu)
+            p = subprocess.run([str(WHISPER_PY), str(HERE / "whisper_job.py"), str(wav), str(raw), timing.language(lyrics or "") or "", str(WHISPER_DIR)],
+                               env=env, capture_output=True, text=True, timeout=900, encoding="utf-8", errors="replace")
+        if p.returncode != 0:
+            raise RuntimeError("Whisper failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-200:])
+        w = json.load(open(raw, encoding="utf-8"))
+    return " ".join(str(s.get("text") or "") for s in w.get("segments") or [])
+
+
+def daw_version(name, rel, lane, filename, body, origin="file", printed=None, from_export=False, export=None):
     """DAW Ф5 · 07 (Viktor 28.11.2026: «полную плагиновую коннективити между Bitwig/REAPER DAW и нашим DAW»): a stem back from another DAW as a
     version of a lane (daw_return.version); no set named, the newest set that has that lane."""
     if not rel:
@@ -2988,7 +3036,7 @@ def daw_version(name, rel, lane, filename, body, origin="file", printed=None, fr
         if not rel:
             raise ValueError(f"no set of stems of this take has a lane «{lane}»")
     d, info = daw_info(name, rel)
-    return daw_return.version(d, info, lane, filename, body, origin, printed, from_export)
+    return daw_return.version(d, info, lane, filename, body, origin, printed, from_export, export)
 
 
 def project_file(project, take, realm="creator"):
@@ -4100,6 +4148,9 @@ def chain_async(name, spec, key=None):
                             r = plugin_async(name, st["plugin"], st["sid"], cur, st.get("params") or {}, None, None, hw=hw, insert=mark)
                         _follow(r, f"plugin:{name}:{r['id']}")
                         made = json.load(open(d / "derived" / r["id"] / "manifest.json", encoding="utf-8")).get("files", [])
+                        rawf = d / "derived" / r["id"] / "plugin-state.txt"   # HERESY 3262: a plugin's own state after the render, for the page's link
+                        if rawf.is_file():
+                            st["raw"] = rawf.read_text(encoding="ascii", errors="replace")[:vst_host.RAW_TEXT_MAX]
                     made = [f for f in made if f.get("kind") not in ("text", "image", "midi")]
                     if not made:
                         raise RuntimeError(f"{what} made no sound: it cannot be a link of an insert")
@@ -5340,7 +5391,8 @@ section.setup(kit=KIT, outputs=OUTPUTS, engine=api._engine, say=act_say, config_
 daw_resing.setup(outputs=OUTPUTS, section=section, stems=stems_async, say=act_say, cache=CACHE,
                  trash=lambda names: collection.trash_move(KIT, OUTPUTS, names, config_dir()),
                  derived_delete=lambda d, bid: derived_trash.delete(d, bid),
-                 frozen=lambda: collection.frozen_takes(collection.load(config_dir())))
+                 frozen=lambda: collection.frozen_takes(collection.load(config_dir())),
+                 hear=lambda path, a, b, lyrics: daw_resing_hear(path, a, b, lyrics))   # G1-2: each version's words heard by Whisper
 
 # HERESY 2241: the Reader's runs reach the lab's queue, cards, activity and takes through these (nothing when lab/reader.py is not here)
 if reader:
@@ -5572,7 +5624,8 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(415, {"error": str(e)})
                 if q.get("codec") != "opus":
                     return self.send(400, {"error": "codec=opus, the FLAC is the engine's own /library/listen"})
-                return self.send_file(listen_opus(q.get("name", "")), "audio/ogg", cache="no-cache")
+                # HERESY 3220 (Viktor 02.12.2026 on his mobile line): with its validator, so a take played again is a 304, not its whole once more
+                return self.send_file(listen_opus(q.get("name", "")), "audio/ogg", cache="no-cache", keyed="")
             if url.path == "/playback":                     # HERESY 1852: where the player left each take (the takes gone are dropped)
                 return self.send(200, {"marks": playback_marks.listing(config_dir(), OUTPUTS)})
             if url.path == "/history":                      # HERESY 2912: the plays and the downloads kept (history.json, or history-SCOPE.json)
@@ -5828,7 +5881,7 @@ class Handler(BaseHTTPRequestHandler):
                 if url.path == "/reader/file":
                     return self.send_file(reader.file(q.get("id", ""), q.get("f", "")), "audio/wav", cache="no-cache")
                 if url.path == "/reader/voice-file":
-                    return self.send_file(reader.voice_file(q.get("id", "")), "audio/wav", cache="no-cache")
+                    return self.send_file(reader.voice_file(q.get("id", ""), q.get("mood", "")), "audio/wav", cache="no-cache")   # HERESY 3253: &mood= a mood's sample
                 if url.path == "/reader/run":             # HERESY 2257: a take for its editor; 2510: or by the take's name (?take=)
                     return self.send(200, reader.run_detail(q.get("id", "") or reader.run_of_take(q.get("take", ""))))
                 if url.path == "/reader/dict":            # HERESY 2256: the user's stress dictionary of a language
@@ -6139,6 +6192,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, daw_info(q.get("name", ""), q.get("set", ""))[1])
             if url.path == "/daw/insert":                   # HERESY 3122: the take's insert render, its steps
                 return self.send(200, daw_insert_state(q.get("name", "")))
+            if url.path == "/daw/exports":                  # G1-1: the projects exported from a set with the DAW's mix, for «Bring a stem back…»
+                if not daw_next(q.get("scope", "")):         # 2.1.0's safety: only with Engine → Defaults → «DAW: next features» on
+                    return self.send(403, {"error": daw_return.OFF})
+                return self.send(200, daw_return.exports(*daw_info(q.get("name", ""), q.get("set", ""))))
             if url.path == "/daw/resing":                   # HERESY 3171: the take's re-sings from the DAW, newest first
                 return self.send(200, daw_resing.state(q.get("name", ""), q.get("id") or None))
             if url.path == "/refiner/profiles":         # HERESY 1515: the Refiner's setups by name
@@ -6277,7 +6334,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.plugin_call("GET", q, b"", "")
             if url.path == "/plugins":                      # HERESY 1460: the Refiner's steps of one's own
                 plugs, broken = plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)
-                return self.send(200, {"plugins": plugin_kit.public(plugs, q.get("next") == "1"), "errors": broken})   # 3176: next=1, the steps of 2.1.1 too
+                return self.send(200, {"plugins": plugin_kit.public(plugs, q.get("next") == "1"), "errors": broken})   # 3176: next=1, the steps of 2.2.0 too
             if url.path == "/settings":
                 if not q.get("scope", ""):                  # HERESY 3140: the Studio's own file only, never a test page's scope
                     notices_deliver()
@@ -6304,7 +6361,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/section/chains":            # HERESY 2812: a take's Section editor chains (failed, stopped, cut, done 7 days)
                 return self.send(200, section.chains(q.get("name", "")))
             if url.path == "/collection/diamonds":       # HERESY 1166: the 💎 workspaces on Hugging Face
-                return self.send(200, diamond.listing(KIT, OUTPUTS, config_dir(), refresh=q.get("refresh") == "1"))
+                return self.send(200, diamond.listing(KIT, OUTPUTS, config_dir(), refresh=q.get("refresh") == "1", quick=q.get("quick") == "1"))
             if url.path == "/update":                     # HERESY 1169: this version, the last look at GitHub's releases
                 return self.send(200, updates.status(KIT, config_dir()))
             if url.path == "/update/log":
@@ -6329,7 +6386,10 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/spectrum":
                 r = spectrum_async(q.get("name", ""), q.get("source", ""), q.get("mode", "mono"))   # HERESY 1740: &mode=
                 if isinstance(r, Path):
-                    return self.send_file(r)
+                    # HERESY 3219 (Viktor 02.12.2026 on his mobile line): its validator (a spectrum asked again is a 304), and &z=1 gzipped
+                    if q.get("z") == "1":
+                        return self.send_file(spectrum_gz(r), "application/gzip", keyed="")
+                    return self.send_file(r, keyed="")
                 return self.send(500 if r.get("status") == "failed" else 202, r)
             self.send(404, {"error": "unknown path"})
         except NotYet as e:                  # HERESY 2103: not made yet, said as such
@@ -6854,7 +6914,7 @@ class Handler(BaseHTTPRequestHandler):
                 if url.path == "/video/hero":
                     return self.send(200, frames_job.hero_off(KIT, name) if data.get("off") else frames_job.hero_set(KIT, name, data.get("run", ""), data.get("file", "")))
                 out = frames_job.start(KIT, name, data.get("shots") or [], data.get("prompts") or {}, data.get("heroes") or [],
-                                       data.get("refine", frames_job.REFINE), data.get("seed"))
+                                       data.get("refine", frames_job.REFINE), data.get("seed"), data.get("cards"))   # G10-3: «all», every free card
                 act_say(f"{ACT_SAY['video']} · {name} · the Artist draws {out['total']} shot(s)")
                 return self.send(202, out)
             if url.path in ("/video/shoot", "/video/shoot-cancel", "/video/shot-off", "/video/h3-stop"):   # HERESY 1868
@@ -7147,6 +7207,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, daw_project.new(OUTPUTS, data.get("title"), data, name_rule.check))
             if url.path == "/daw/audio":                     # HERESY 3123: a sound file of one's own as a lane (?name=&file=, the file as the body)
                 return self.send(200, daw_audio_lane(q.get("name", ""), q.get("file", "audio.wav"), body))
+            if url.path == "/daw/spectral":                  # G1-4: {name, set, lane, version, box: {t0, t1, f0, f1}, op: attenuate | heal, gain_db, scope}
+                data = json.loads(body.decode("utf-8") or "{}") or {}
+                if not daw_next(str(data.get("scope") or q.get("scope", ""))):   # 2.1.0's safety: only with Engine → Defaults → «DAW: next features» on
+                    return self.send(403, {"error": spectral_edit.OFF})
+                d, info = daw_info(str(data.get("name", "")), str(data.get("set", "")))
+                return self.send(200, spectral_edit.edit(d, info, data.get("lane"), data.get("version"), data.get("box"), data.get("op"), data.get("gain_db")))
             if url.path == "/daw/version":                   # DAW Ф5 · 07: a stem back from another DAW as a version of a lane (?name=&set=&lane=&file=&from=, the file as the body)
                 if not daw_next(q.get("scope", "")):         # 2.1.0's safety: only with Engine → Defaults → «DAW: next features» on
                     return self.send(403, {"error": daw_return.OFF})
@@ -7154,7 +7220,7 @@ class Handler(BaseHTTPRequestHandler):
                 if q.get("printed_bytes"):
                     printed, stem = daw_return.split_printed(body, q["printed_bytes"])
                 return self.send(200, daw_version(q.get("name", ""), q.get("set", ""), q.get("lane", ""), q.get("file", "stem.wav"), stem, q.get("from", "file"),
-                                                  printed, q.get("printed_from") == "export"))   # the lane menu's: what the newest export printed
+                                                  printed, q.get("printed_from") == "export", q.get("export") or None))   # the lane menu's: what the export printed (G1-1: the one picked)
             if url.path == "/midi/lanes":                    # HERESY 3118: a MIDI file of one's own as the take's lanes
                 r = midi_lanes_async(q.get("name", ""), q.get("file", "song.mid"), body)
                 return self.send(202 if r.get("status") in ("queued", "running") else 500 if r.get("status") == "failed" else 200, r)

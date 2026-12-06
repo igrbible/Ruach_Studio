@@ -251,7 +251,7 @@ def parse(argv):
         else:
             raise Usage(f"{x}: --check, --replace, --only PARTS, --yes, --h3 int8|all|bf16, --upscaler 3b|7b|all, --muscriptor small|medium|large, "
                         "--flashsr all, --narrator Q4_K|Q6_K|Q8_0, --refined F16, --writer quality|compact, --listener Q8_0|Q5_K_M|Q4_K_M|bf16, "
-                        "--trainer bf16|int8, --backbone BF16|Q8_0|Q6_K|Q5_K_M, --ira BF16|Q8_0|Q6_K, --irae IRAE…-BF16|Q8_0|Q6_K, --fw 2.4x0.75-Q8_0…, "
+                        "--trainer bf16|int8|ftw-bf16, --backbone BF16|Q8_0|Q6_K|Q5_K_M, --ira BF16|Q8_0|Q6_K, --irae IRAE…-BF16|Q8_0|Q6_K, --fw 2.4x0.75-Q8_0…, "
                         "--tw 2.0x0.75-Q8_0…, --ftw Q8_0|Q6_K|BF16, --artwork, --qwen 2512-q4|2512-q6|2.1, --qwen-fine …, --art-loras all")
         i += 1
     if isinstance(a["only"], str):                  # --only given: those parts alone (none of them for «none» or «»), and no list kept
@@ -510,13 +510,18 @@ def plan(argv, root=ROOT):
                    extra=["--by-content", "--manifest", f"{V2}@{pin(V2, root)}"])]
 
     if a.get("trainer"):
-        t = {"bf16": ("checkpoints/yue2_3b_bf16.safetensors", "7.8 GB"), "int8": ("checkpoints/yue2_3b_int8_convrot.safetensors", "4.0 GB")}.get(a["trainer"])   # paths: repo
+        # HERESY 3277: ftw-bf16, the 4.6B's own trainer file (lab/training.py FTW_CKPT), from its own repo at its pin into models/comfy/checkpoints/
+        t = {"bf16": ("checkpoints/yue2_3b_bf16.safetensors", "7.8 GB"), "int8": ("checkpoints/yue2_3b_int8_convrot.safetensors", "4.0 GB"),   # paths: repo
+             "ftw-bf16": ("checkpoints/yue2_rs_ftw_4.6b_bf16.safetensors", "9.8 GB")}.get(a["trainer"])   # paths: repo
         if not t:
-            raise Usage("--trainer takes bf16 or int8")
+            raise Usage("--trainer takes bf16, int8 or ftw-bf16")
+        ftw = a["trainer"] == "ftw-bf16"
+        t_repo, t_from = (FTW_REPO, "YuE2-RS-FTW-4.6B") if ftw else (V2, "Comfy-Org/YuE2")
+        t_inc = "comfyui/yue2_rs_ftw_4.6b_bf16.safetensors" if ftw else f"checkpoints/comfy/{t[0]}"   # paths: repo
         mert = f"{R.MISC}/MERT-v2-FullSong"
-        S += [head("asked", "trainer", f"The LoRA trainer's base: Comfy-Org/YuE2 ({a['trainer']})"),
+        S += [head("asked", "trainer", "The LoRA trainer's base: YuE2-RS-FTW-4.6B's own trainer file (bf16)" if ftw else f"The LoRA trainer's base: Comfy-Org/YuE2 ({a['trainer']})"),
               gate(f"Download {t[1]}, and MERT-v2-FullSong 2.5 GB when it is not here?",
-                   [into(f"{R.COMFY}/{t[0]} (Comfy-Org/YuE2)", V2, [f"checkpoints/comfy/{t[0]}"]),   # paths: repo
+                   [into(f"{R.COMFY}/{t[0]} ({t_from})", t_repo, [t_inc]),
                     into(f"{mert} (m-a-p)", V2, ["checkpoints/MERT-v2-FullSong/*"])],   # paths: repo
                    [tool(mert, [f"{mert}/model.safetensors"], "(m-a-p/MERT-v2-FullSong)", "(2.5 GB: --trainer fetches it with the base)")]),
               into(f"{R.ENGINE_TOKENIZERS}/yue2-mothersuperior-realaudio-tokenizer-v4 (its head)", V2, ["checkpoints/yue2-mothersuperior-realaudio-tokenizer-v4/*"])]   # paths: repo
@@ -591,6 +596,18 @@ def flat(steps):
 
 # ── the run ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 NOISE = re.compile(r"it/s|%\||Fetching [0-9]+ files|Download complete|Moving file|Downloading", re.I)
+STOP_WORDS = re.compile(r"was stopped from outside \((exit -1|signal (?:1|2|15))\)")
+STOP_SIGNALS = (1, 2, 15)      # HUP, INT, TERM: a stop; SIGKILL from the kernel's memory killer, SIGSEGV and the rest are failures, tried again
+
+
+class Stopped(BaseException):
+    """HERESY 3241 (the 2.1.0 soak's leftover): the downloader was stopped from outside; the run ends as it did (main()), not tried again. A
+    BaseException, so that no «except Exception» on the way takes it for a failure of its own."""
+
+
+def signed(rc):
+    """an exit status as the signed number it was (Windows keeps it unsigned: TerminateProcess with -1 reads 4294967295; HERESY 3206)"""
+    return rc - (1 << 32) if isinstance(rc, int) and rc >= 1 << 31 else rc
 
 
 class Fetch:
@@ -669,11 +686,31 @@ class Fetch:
 
     def again(self, fn):
         """bash's again(): once more after half a minute when it fails (a burst of requests earns a 429 from Hugging Face)"""
-        if fn() == 0:
+        rc = self.attempt(fn)
+        if rc == 0:
             return 0
-        self.p(f"          failed once ({self.why()}); once more in {self.wait} s")
+        said = f"killed by signal {-signed(rc)}, it said nothing" if isinstance(signed(rc), int) and signed(rc) < 0 else f"exit {signed(rc)}, it said nothing"
+        self.p(f"          failed once ({self.why() or said}); once more in {self.wait} s")
         time.sleep(self.wait)
-        return fn()
+        return self.attempt(fn)
+
+    def attempt(self, fn):
+        """one try: its exit status; a stop from outside ends the run (HERESY 3241: not a failure to try again, and no empty «failed once ()»)"""
+        rc = fn()
+        if rc != 0 and self.stopped_out(rc):
+            raise Stopped()
+        return rc
+
+    def stopped_out(self, rc):
+        """HERESY 3241: that exit was a stop from outside: HUP, INT or TERM (-1 on Windows too, 4294967295 as it is kept there), or the guard's own
+        words for its downloader stopped so; a downloader killed for memory (-9) or crashed is a failure of its own"""
+        rc = signed(rc)
+        if isinstance(rc, int) and rc < 0:
+            return -rc in STOP_SIGNALS
+        try:
+            return bool(STOP_WORDS.search(self.log.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            return False
 
     def vias(self):
         try:
@@ -1315,9 +1352,18 @@ def main(argv, root=ROOT, out=None):
         pass
     f = Fetch(root, a["mode"], a["yes"], listing=a["only"] is None, out=out)
     f.p(f"Ruach Studio · {root} · {a['mode']} (no bash here: launcher/fetch_heresy.py, fetch-heresy.sh's twin)")
-    f.steps(steps)
+    try:
+        f.steps(steps)
+    except Stopped:
+        return -1                                    # HERESY 3241: stopped as its downloader was; nothing more run, no sum, the list left unplaced
     return f.finish()
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    rc = main(sys.argv[1:])
+    if rc == -1 and not ON_WIN:                      # HERESY 3241: a stop ends this as one, so the lab reads a signal (Windows reads -1 as one)
+        import signal
+        sys.stdout.flush()
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        os.kill(os.getpid(), signal.SIGTERM)
+    sys.exit(rc)

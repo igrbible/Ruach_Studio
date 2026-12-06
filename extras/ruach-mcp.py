@@ -47,7 +47,7 @@ def generate_song(style: str, lyrics: str = "", title: str = "", mode: str = "",
                   instrumental: bool = False, workspace: str = "", music_seed: int | None = None,
                   sound_seed: int | None = None, midi_file: str = "", midi_key: str = "", wait: bool = True, *,
                   vae: str | None = None, steps: int | None = None, solver: str | None = None,
-                  cfg_scale: float | None = None, cfg_lyrics: float | None = None) -> dict:
+                  cfg_scale: float | None = None, cfg_lyrics: float | None = None, intro_fill: bool = False) -> dict:
     """Make a song with YuE2 on the studio's GPU. style: language, genre, voice, instruments, tempo, in plain words.
     lyrics: with section tags on their own lines ([Verse], [Chorus], [Bridge], [Outro]). mode: direct (fastest), full
     (a score first: melody and chords), melody; empty: direct, or melody with a MIDI file. duration in seconds (up to
@@ -57,6 +57,7 @@ def generate_song(style: str, lyrics: str = "", title: str = "", mode: str = "",
     dropped). midi_key: the key to write it in (Em, Bb…) when the file has none and the studio's guess would not do.
     The optional render controls are vae (an installed decoder ID, e.g. standard), steps and solver (e.g. multistep)
     for denoising, and cfg_scale and cfg_lyrics for music and lyrics guidance. Omitted controls use Studio defaults.
+    A score's torn intro (see check_intro) comes back as intro_guard; intro_fill fills it with the key chord first.
     With wait, returns the finished take (a 3-minute song takes one to two minutes); without, the job to poll with
     job_status."""
     body = {"style": style, "lyrics": lyrics, "title": title, "duration": duration, "instrumental": instrumental}
@@ -75,6 +76,8 @@ def generate_song(style: str, lyrics: str = "", title: str = "", mode: str = "",
         body["music_seed"] = music_seed
     if sound_seed is not None:
         body["sound_seed"] = sound_seed
+    if intro_fill:                                      # HERESY 3282
+        body["intro_fill"] = True
     for key, value in (("vae", vae), ("steps", steps), ("solver", solver),
                        ("cfg_scale", cfg_scale), ("cfg_lyrics", cfg_lyrics)):
         if value is not None:
@@ -83,6 +86,7 @@ def generate_song(style: str, lyrics: str = "", title: str = "", mode: str = "",
     if not wait or "job" not in job:
         return job
     score = job.get("score")
+    said = {k: job[k] for k in ("intro_guard", "intro_filled") if k in job}   # HERESY 3282
     t0 = time.time()
     while time.time() - t0 < 1800:
         time.sleep(4)
@@ -93,6 +97,7 @@ def generate_song(style: str, lyrics: str = "", title: str = "", mode: str = "",
                 st["listen"] = URL + "/api/v1/takes/" + st["takes"][0] + "/audio"
             if score:
                 st["score"] = score
+            st.update(said)
             return st
     return {"job": job["job"], "status": "still running after 30 minutes: ask job_status"}
 
@@ -106,6 +111,16 @@ def score_from_midi(midi_b64: str, key: str = "", ins: Literal["auto", "keep", "
     and ins=none omits it. Returns the ABC, key, tempo, and note counts.
     """
     return call("/score/from-midi", {"midi_b64": midi_b64, "key": key, "ins": ins})
+
+
+@mcp.tool()
+def check_intro(abc: str, fill: bool = False) -> dict:
+    """The torn-intro guard on a Ruach ABC score (HERESY 3282), as the Musician says it under the score. flagged: in the
+    lead-in, before the voice, the instruments play a riff and then stop dead (a held note or a rest of 1.4 s or more),
+    again and again, and the music half may play the opening torn (riff, then near silence). tears: each stop's bar and
+    length. fill: when flagged, also the score with those gaps filled by the song's key chord (abc, filled, chord): the
+    voice, the bars, the meter and the riff stay. Nothing is sung."""
+    return call("/score/intro-check", {"abc": abc, "fill": fill})
 
 
 @mcp.tool()
@@ -276,7 +291,7 @@ def save_stem_mix(name: str, stem_set: str, label: str, gain_db: dict[str, float
     if prefix != "derived" or not stem_folder or stem_folder.startswith(".") or any(c in stem_folder for c in "/\\"):
         return {"error": "Use a saved stem set such as derived/stems-four."}
     label = label.strip()
-    if not label.isprintable() or len(label) > 65 or any(c in label for c in "/\\"):
+    if not label or not label.isprintable() or len(label) > 65 or any(c in label for c in "/\\"):   # empty: the lab would save «(hex)» and this said «not confirmed»
         return {"error": "Supply a mix label of 1 to 65 characters without slashes or control characters."}
 
     changes = {"gain_db": gain_db or {}, "pan": pan or {}, "mute": mute or {}}

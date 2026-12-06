@@ -23,8 +23,9 @@ since too.
     lanes(info)                                 the set's lanes a stem may come back to: [{name, title}], its length and rate
     split_printed(body, n)                      «printed» sent at the body's start (printed_bytes=N), the stem after it: (text, stem)
     remember(d, mix, project)                   what a project exported with the DAW's mix printed into each lane, kept in the set's folder
-    exported(d, info, lane)                     the newest such record's print of a lane: (its snapshot, the record), or (None, None)
-    version(d, info, lane, filename, body, origin, printed)   the file as a version of `lane`: the branch's manifest; ValueError in words
+    exported(d, info, lane, export)             that record's print of a lane (the newest when none is named): (its snapshot, the record), or (None, None)
+    exports(d, info)                            the records kept, the newest first, for the lane menu's pick, and how many older ones are gone
+    version(d, info, lane, filename, body, origin, printed, from_export, export)   the file as a version of `lane`: the branch's manifest
     snapshot(strip)                             what of a lane's ruach.mix/1 value a project prints: {} when nothing
     printed_of(text)                            the «printed» a host sends (JSON text or a dict), checked: its snapshot; ValueError in words
     unprinted(mix, info, versions)              the mix as each lane hears the version it plays: the same object when none carries a print
@@ -219,29 +220,69 @@ def remember(d, mix, project):
         old = json.load(open(p, encoding="utf-8")).get("exports") if p.is_file() else []
     except (OSError, ValueError, AttributeError):
         old = []                                          # a record that does not read is replaced by this one
-    rec = {"made": time.strftime("%Y-%m-%d %H:%M:%S"), "project": str(project or ""), "lanes": mix["printed"]}
+    try:
+        gone = int(json.load(open(p, encoding="utf-8")).get("dropped") or 0) if p.is_file() else 0
+    except (OSError, ValueError, AttributeError, TypeError):
+        gone = 0
+    old = [r for r in old or [] if isinstance(r, dict)]
+    # G1-1 (2.1.0's soak leftover: «daw-printed matching the newest export only»): each record named, so a stem rendered from an older export
+    # takes that export's print (the lane menu's pick, ?export=ID), and the older ones past PRINTS_KEEP counted, so the menu says they are gone
+    rid, k, ids = time.strftime("%Y%m%d-%H%M%S"), 2, {str(r.get("id") or r.get("made") or "") for r in old}
+    base = rid
+    while rid in ids:
+        rid, k = f"{base}-{k}", k + 1
+    rec = {"id": rid, "made": time.strftime("%Y-%m-%d %H:%M:%S"), "project": str(project or ""), "lanes": mix["printed"]}
     try:
         part = p.with_name(p.name + ".part")
-        json.dump({"exports": [rec] + [r for r in old or [] if isinstance(r, dict)][:PRINTS_KEEP - 1]}, open(part, "w", encoding="utf-8"),
-                  ensure_ascii=False, indent=1)
+        kept = [rec] + old[:PRINTS_KEEP - 1]
+        json.dump({"exports": kept, "dropped": gone + max(0, len(old) - (PRINTS_KEEP - 1))}, open(part, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         part.replace(p)
     except OSError as e:
         return f"what each lane printed was not kept for «Bring a stem back…» ({e.strerror or e}): a stem sent back from the Studio's DAW will not know it"
     return None
 
 
-def exported(d, info, lane):
-    """The newest record of a project exported from set `info` with the DAW's mix (remember): (what it printed into `lane`, checked, {} for
-    nothing; the record), or (None, None) when none is kept."""
+def _records(d, info):
+    """the records kept for set `info` (remember), the newest first, and how many older ones are gone"""
     p = Path(d) / str(info["set"]) / PRINTS
     try:
-        recs = json.load(open(p, encoding="utf-8")).get("exports") or [] if p.is_file() else []
-    except (OSError, ValueError, AttributeError):
-        recs = []
-    rec = next((r for r in recs if isinstance(r, dict) and isinstance(r.get("lanes"), dict)), None)
+        j = json.load(open(p, encoding="utf-8")) if p.is_file() else {}
+        recs, gone = j.get("exports") or [], int(j.get("dropped") or 0)
+    except (OSError, ValueError, AttributeError, TypeError):
+        recs, gone = [], 0
+    return [r for r in recs if isinstance(r, dict) and isinstance(r.get("lanes"), dict)], gone
+
+
+def rec_id(rec):
+    """a record's name: its id, or its time for a record kept before records were named"""
+    return str(rec.get("id") or rec.get("made") or "")
+
+
+def exported(d, info, lane, export=None):
+    """A record of a project exported from set `info` with the DAW's mix (remember), the newest unless `export` names one (rec_id): (what it
+    printed into `lane`, checked, {} for nothing; the record), or (None, None) when none is kept; ValueError in words when the one named is gone."""
+    recs, gone = _records(d, info)
+    if export:
+        rec = next((r for r in recs if rec_id(r) == str(export)), None)
+        if rec is None:
+            raise ValueError(f"the export «{export}» is no longer on record here: the set keeps what its newest {PRINTS_KEEP} exports printed"
+                             + (f" ({gone} older gone)" if gone else "") + "; pick one of those, or bring back a stem of the bare lane")
+    else:
+        rec = recs[0] if recs else None
     if rec is None:
         return None, None
     return printed_of(rec["lanes"].get(lane) or {}), rec
+
+
+def exports(d, info):
+    """GET /daw/exports: the records kept for set `info`, the newest first ({id, made, project, lanes: the lanes it printed something into}),
+    PRINTS_KEEP, and how many older exports are gone, in words too (the lane menu shows them and says the limit)."""
+    recs, gone = _records(d, info)
+    out = [{"id": rec_id(r), "made": str(r.get("made") or ""), "project": str(r.get("project") or ""),
+            "lanes": sorted(k for k, v in r["lanes"].items() if isinstance(v, dict) and v)} for r in recs[:PRINTS_KEEP]]
+    said = (f"{gone} older export{'s are' if gone != 1 else ' is'} no longer on record: the set keeps what its newest {PRINTS_KEEP} exports printed"
+            if gone else "")
+    return {"set": info["set"], "exports": out, "keep": PRINTS_KEEP, "dropped": gone, "said": said}
 
 
 def said_of(p):
@@ -347,18 +388,18 @@ def unprinted(mix, info, versions):
     return dict(mix, strips=strips)
 
 
-def version(d, info, lane, filename, body, origin="file", printed=None, from_export=False):
+def version(d, info, lane, filename, body, origin="file", printed=None, from_export=False, export=None):
     """`body` (a sound file) as a version of lane `lane` of the set `info` (daw.set_info) of take folder `d`, refused in words unless it is the
     lane's length within TOL_S and at its rate. `printed`: what the project it was rendered from printed into the lane (printed_of), kept on the
-    version; from_export: what the newest project exported from the set with the DAW's mix printed into it (exported), the lane menu's. The
-    branch's manifest."""
+    version; from_export: what the newest project exported from the set with the DAW's mix printed into it (exported), the lane menu's, or
+    the one `export` names (G1-1: a stem rendered from an older export). The branch's manifest."""
     d = Path(d)
     s = lane_of(info, lane)
     if not body:
         raise ValueError("send the stem as the body")
     rec = None
     if from_export:
-        pr, rec = exported(d, info, s["name"])
+        pr, rec = exported(d, info, s["name"], export)
     else:
         pr = printed_of(printed)
     rate, seconds = int(info["rate"]), float(info["seconds"])
@@ -416,7 +457,7 @@ def version(d, info, lane, filename, body, origin="file", printed=None, from_exp
         if pr is not None:
             man["printed"] = pr                          # {}: sent, and nothing was printed into it
         if rec:
-            man["printed_from"] = {"export": rec.get("made"), "project": rec.get("project")}
+            man["printed_from"] = {"export": rec.get("made"), "project": rec.get("project"), "id": rec_id(rec)}
         elif from_export:
             man["printed_from"] = {"export": None}       # asked for the export's print, none on record: the page says so
         if said:

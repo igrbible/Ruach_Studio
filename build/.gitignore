@@ -28,3 +28,5 @@ tools/public/manifest.webmanifest
 /build-fluidsynth/
 /build-libgig/
 /muscriptor-build.log
+# HERESY 3266: the Studio's own CLAP host, built apart (clap-host/build.sh): never in the release tree
+/build-clap-host/

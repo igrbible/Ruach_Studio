@@ -7,7 +7,7 @@ download cut short going on from where it stopped, a second try after half a min
     POST /weights/check         fetch-heresy.sh --check: what is here and what is missing; nothing is downloaded
     POST /weights/fetch {…}     one run at a time, on the user's word (the page has said the size): {"part": "missing"}
                                 everything the install brings that is not here, {"part": "loras"} one part of it, or one
-                                extra: {"backbone": "BF16"}, {"ira": "Q8_0"} (1490), {"irae": "IRAEv2-Q8_0"} (1689), {"fw": "2.4x0.75-Q8_0"} (1794), {"tw": "2.0x0.9-Q8_0"} (2074), {"ftw": "Q8_0"} (3140), {"listener": "Q8_0"}, {"artwork": "q4"}, {"trainer": "int8"}
+                                extra: {"backbone": "BF16"}, {"ira": "Q8_0"} (1490), {"irae": "IRAEv2-Q8_0"} (1689), {"fw": "2.4x0.75-Q8_0"} (1794), {"tw": "2.0x0.9-Q8_0"} (2074), {"ftw": "Q8_0"} (3140), {"listener": "Q8_0"}, {"artwork": "q4"}, {"trainer": "int8"} ({"trainer": "ftw-bf16"}: 3277)
                                 HERESY 1984: or a tier, {"tier": "artist"}: a room's models at the variants this machine's card takes,
                                 fetched item by item, and only when the disk has room for what is not here and 2 GB to spare
 
@@ -297,7 +297,12 @@ EXTRAS = [
          {"id": "bf16", "size": "10.5 GB", "note": "trains on unquantized weights; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here",
           "files": [paths.COMFY + "/checkpoints/yue2_3b_bf16.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors"]},
          {"id": "int8", "size": "6.7 GB", "note": "for a smaller card; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here",
-          "files": [paths.COMFY + "/checkpoints/yue2_3b_int8_convrot.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors"]}]},
+          "files": [paths.COMFY + "/checkpoints/yue2_3b_int8_convrot.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors"]},
+         # HERESY 3277 (the night's leftover of 04.12.2026: «Строка скачки файла тренера 4.6B. В скачке Студии её нет»): the 4.6B's own trainer
+         # file, where lab/training.py reads it for a run on YuE2-RS-FTW-4.6B (FTW_CKPT bf16), from its own repo at its pin
+         {"id": "ftw-bf16", "label": "YuE2-RS-FTW-4.6B bf16", "size": "12.5 GB",
+          "note": "the Studio's default model's own trainer file, from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): the Trainer's Base offers YuE2-RS-FTW-4.6B with it; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here",
+          "files": [paths.COMFY + "/checkpoints/yue2_rs_ftw_4.6b_bf16.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors"]}]},
 ]
 # HERESY 1425 (Viktor 13.10.2026: «В МОДЕЛЯХ и LoRA только Krea 2 Muse доступна, тогда как выше я могу выбрать из полного списка»):
 # the row named by its painter, beside «Qwen painters»; Engine → Artwork chooses among the painters these rows fetch
@@ -530,7 +535,9 @@ def _picks(kit, tid):
     if tid == "videographer":
         return ([("h3", "int8"), ("upscaler", "7b")], "") if v >= 23000 else ([], "a card of 24 GB and 64 GB of RAM")
     if tid == "trainer":
-        return [("trainer", "bf16" if v >= 23000 else "int8"), ("listener", "Q8_0" if v >= 12000 else "Q4_K_M")], ""
+        # HERESY 3281 (Viktor 04.12.2026: «База у Тренера по умолчанию - 4.6B»): on a card of 24 GB the 4.6B's own trainer file (3277), the Trainer's
+        # default base; a smaller card the 3B's int8, as before (the 3B's bf16 stays a variant of its own)
+        return [("trainer", "ftw-bf16" if v >= 23000 else "int8"), ("listener", "Q8_0" if v >= 12000 else "Q4_K_M")], ""
     if tid == "narrator":                            # HERESY 2374: the quickest quant on any card (more of it in RAM where the card is smaller)
         # HERESY 2441 (Viktor 12.11.2026: «Да, Драму по умолчанию Q8_0 скачиваем, если тем более 24GB VRAM есть на машине»): Q8_0, the room's default
         # (2435), on a card of 24 GB (a 3090 says 24576 MiB, so 23000 as the other tiers judge it); a smaller card, an Intel card (its tier reads
@@ -599,7 +606,7 @@ def _args(body):
             raise ValueError(f"{name} takes {', '.join(ids)}")
         x = (e or ARTWORK_BIG)["variants"]
         label = (e or ARTWORK_BIG)["label"]
-        what = "the " + (label if label[:2].isupper() or label.startswith("YuE") else label[0].lower() + label[1:]) + " " + next((y.get("label") or y["id"] for y in x if y["id"] == v), v)   # 1490: «the IRA merge»; 3140: «the YuE2-RS-FTW-4.6B Q8_0»
+        what = "the " + (label if label[:2].isupper() or label.startswith(("YuE", "LoRA")) else label[0].lower() + label[1:]) + " " + next((y.get("label") or y["id"] for y in x if y["id"] == v), v)   # 1490: «the IRA merge»; 3140: «the YuE2-RS-FTW-4.6B Q8_0»; 3277: «the LoRA trainer's base …», not «loRA»
         if name == "artwork":
             return ["--only", "none", "--artwork-q8" if v == "q8" else "--artwork", "--yes"], what
         return ["--only", "none", "--" + name, v, "--yes"], what

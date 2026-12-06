@@ -1,7 +1,7 @@
 // HERESY 1169 · 1379: the page in Chinese (Simplified), keyed by its English (heresy-i18n.js): the same keys as the Russian catalog,
 // built by build_new5.py from the translators' tables (MISC/claude-i18n/new5), so no key is retyped; {0}, {1}: the parts that change.
 // Terms: the rooms 创作室 · 写作室 · 精修室 · 资料馆 · 画室 · LoRA 训练室; take = 录音; workspace = 工作区; seed = 种子; painter = 画师; the user is 你.
-// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.1.1)
+// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.2.0)
 RuachI18n.add("zh", {
 "Played by the Pianoteq installed here; by its licence its sound is never for training": "由此处安装的Pianoteq演奏；根据其许可，其声音不用于训练",
 "Plays the lane with this instrument (the whole lane renders again)": "用此乐器演奏轨道（整个轨道重新渲染）",
@@ -63,12 +63,25 @@ RuachI18n.add("zh", {
 "Not played here: {0}": "此处无法播放：{0}",
 "No plugin here yet: put a VST3 or LV2 bundle into user/audio-plugins/ or the system's plugin folders": "这里还没有插件：把 VST3 或 LV2 包放进 user/audio-plugins/ 或系统的插件文件夹",
 "choose a plugin": "选择一个插件",
+"Copy its state": "复制其状态",
+"now {0}": "当前 {0}",
+"In the plugin's own words, as it writes them (now «{0}»): it reads them itself when it renders": "用插件自己的写法（当前「{0}」）：渲染时由插件自己读取",
+"The setup's choice is not here: {0}": "设置中所选的不在这里：{0}",
+"Paste a state": "粘贴状态",
+"The plugin's whole state copied, its knobs and all it keeps beside them, to paste on another plugin link": "复制插件的全部状态，包括旋钮及其旁边保存的一切，以便粘贴到另一个插件环节",
+"Paste the state copied from {0}: the plugin, its knobs and all it keeps": "粘贴从 {0} 复制的状态：插件、其旋钮及其保存的一切",
+"Its own state is too large to keep with the link ({0} KB, at most {1} KB): its knobs are kept, the rest of it stays the plugin's default": "其自身状态过大，无法保存在环节中（{0} KB，最多 {1} KB）：旋钮会保留，其余保持插件默认值",
+"Audit again": "重新检查",
+"Auditing…": "检查中…",
+"Refused again: {0}": "再次被拒绝：{0}",
+"Its files read again and its crash on record forgotten: if it passes, it can be chosen": "重新读取其文件并忘记已记录的崩溃：通过后即可选择",
+"Its knobs stay the plugin's own here; a lane's chain in the DAW sets them": "此处旋钮保持插件自身的设置；由 DAW 中轨道的处理链设置",
 "Its knobs did not load: {0}": "旋钮未能加载：{0}",
 "Back to its default": "恢复默认值",
 "Find a knob…": "查找旋钮…",
 "{0} of its {1} knobs here: find one by its name": "显示其 {1} 个旋钮中的 {0} 个：可按名称查找",
 "{0} knobs set": "已设置的旋钮：{0}",
-// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.1.1)
+// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.2.0)
 "Instrument (DDSP)": "乐器 (DDSP)",
 "a lane played by an instrument of your own": "由你自己的乐器演奏的轨道",
 "A lane played by an instrument learnt from a recording of it (DDSP: its harmonics, its breath, the recording's room), led by the lane's own pitch and loudness (a voice sings, the instrument plays the phrase with its glides and vibrato) or by the lane's notes (a MIDI lane, a stem the orchestra transcribed). At the lane's length and loudness; in the DAW a lane of its own or the lane's version.": "由一件从其录音中学会的乐器演奏的轨道（DDSP：它的泛音、气息和录音的房间），由轨道自身的音高和响度引导（人声歌唱，乐器以其滑音和颤音演奏这个乐句），或由轨道的音符引导（MIDI 轨道、由管弦乐队扒谱的音轨）。长度和响度与轨道一致；在 DAW 中为独立轨道或轨道的版本。",
@@ -159,7 +172,7 @@ RuachI18n.add("zh", {
 "Drum kit": "鼓组",
 "Off: the drums whole": "关：鼓整轨",
 "Not here yet: {0}. Engine → Models and LoRAs fetches them": "还不在这里：{0}。引擎 → 模型与 LoRA 可以下载",
-"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about twice the time": "在每次分离中，把人声与其余部分分开的引擎。ep317：一个模型，伴奏在其人声旁。Leap Xe：一个人声模型和一个伴奏模型处理整条片段，两边各由自己的模型给出，因此都不是混音减去另一边；两遍处理，耗时约两倍",
+"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about a third longer": "在每次分离中，把人声与其余部分分开的引擎。ep317：一个模型，伴奏在其人声旁。Leap Xe：一个人声模型和一个伴奏模型处理整条片段，两边各由自己的模型给出，因此都不是混音减去另一边；两遍处理，耗时约多三分之一",
 "What splits the instrumental into drums, bass, guitar, piano and the rest, in six and eight stems": "在六条和八条分轨中，把伴奏分成鼓、贝斯、吉他、钢琴和其余部分的引擎",
 "What splits the voice into its lead and its backing, in eight stems": "在八条分轨中，把人声分成主唱与和声的引擎",
 "The drums split once more into the kit by MDX23C DrumSep (aufr33, jarredou): kick, snare, toms, hi-hat, ride and crash beside the whole drums, which the Remaster and the DAW still mix; in four, six and eight stems": "用 MDX23C DrumSep（aufr33、jarredou）把鼓再分成鼓组：底鼓、军鼓、通鼓、踩镲、叮叮镲和吊镲，放在整轨鼓旁边，重制和 DAW 仍然混合整轨鼓；适用于四条、六条和八条分轨",
@@ -3089,6 +3102,7 @@ RuachI18n.add("zh", {
 "💎 Sets from Hugging Face": "💎 来自 Hugging Face 的数据集",
 "The Studio's approved sets, as their author published them. Each comes in as a workspace of its own, locked against deletion: its takes as MP3 with their covers, titles and notes. Only what you ask for is downloaded.": "工作室认可的集合，按作者发布的样子。每个都作为一个独立的工作区进入，并锁定防删除：其中的录音为 MP3，带封面、标题和备注。只下载你要的部分。",
 "Asking Hugging Face…": "正在询问 Hugging Face…",
+"Still asking Hugging Face…": "仍在询问 Hugging Face…",
 "published {0}": "发布于 {0}",
 "{#0} takes here": "这里有 {#0} 个录音",
 "Not here yet": "还不在这里",
@@ -4092,6 +4106,9 @@ RuachI18n.add("zh", {
 "Comfy-Org/YuE2 for the Trainer, with Mothersuperior's tokenizer head and m-a-p's MERT-v2-FullSong (the set's latent cache hears with it)": "训练室用的 Comfy-Org/YuE2，带 Mothersuperior 的分词器头和 m-a-p 的 MERT-v2-FullSong（数据集的潜在缓存用它来聆听）",
 "Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "在未量化的权重上训练；其中包括 MERT-v2-FullSong 的 2.5 GB，已有时会更少",
 "For a smaller card; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "适用于较小的显卡；其中包括 MERT-v2-FullSong 的 2.5 GB，已有时会更少",
+"The Studio's default model's own trainer file, from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): the Trainer's Base offers YuE2-RS-FTW-4.6B with it; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "Studio 默认模型自己的训练文件，来自 goldhub/YuE2-RS-FTW-4.6B（CC BY-NC-SA 4.0）：有了它，训练室的“基础”会提供 YuE2-RS-FTW-4.6B；其中包括 MERT-v2-FullSong 的 2.5 GB 和分词器头的 0.2 GB，已有时会更少",
+"Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "在未量化的权重上训练；其中包括 MERT-v2-FullSong 的 2.5 GB 和分词器头的 0.2 GB，已有时会更少",
+"For a smaller card; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "适用于较小的显卡；其中包括 MERT-v2-FullSong 的 2.5 GB 和分词器头的 0.2 GB，已有时会更少",
 "The Artist paints with it.": "画室用它作画。",
 "The Artist offers it under Painter.": "画室在“画师”下提供它。",
 "The Trainer starts from it.": "训练室从它开始。",
@@ -7146,6 +7163,45 @@ RuachI18n.add("zh", {
 "Keep the voice's own: only what rises over its usual bulges at that moment (a singer's formant is its presence and stays). Every bulge: its colour lowered too": "保留人声本色：只处理那一刻高出其惯常凸起的部分（歌手共振峰是它的存在感，保留）。所有凸起：连音色一起压低",
 // HERESY 1752: the Trainer's learning-rate fade
 "LR fade, epochs": "学习率衰减，轮",
+// G9-2: the learning rate by points, a half each (heresy-train.js lrCurveOf, lab/trainer/lr_curve.py)
+"LR curve, AR": "学习率曲线，AR",
+// G9-5: the 4.6B among the Trainer's bases (lab/training.py FTW_BASE, heresy-train.js paintEngines)
+"{0}, the Studio's default model": "{0}，Studio 的默认模型",
+"{0}: its trainer weights are not here": "{0}：训练室没有它的权重",
+"LR curve, NAR": "学习率曲线，NAR",
+// G9-4: a preview sung with each save (lab/save_preview.py, heresy-train.js previewChip)
+"Preview each save": "每次保存都试听",
+"Each save sings a short song (20 s) with itself through the Studio's queue, behind any song already there, with the same words and seeds every time, filed in the Library under «Trainer previews»; ▶ beside the save plays it. Only on the model the run trains for: on another, the save says why. Off: as before.": "每次保存都会用它自己唱一首短歌（20 秒），走 Studio 的队列，排在已有歌曲之后，每次用相同的歌词和种子，放进音乐库的「Trainer previews」；保存旁的 ▶ 播放它。只在该训练所针对的模型上：换了模型，保存会说明原因。关闭：照旧。",
+"Each save sings a 20 s preview through the Studio's queue.": "每次保存都会通过 Studio 的队列唱一段 20 秒的试听。",
+"preview waiting": "试听等待中",
+"preview queued in the Studio": "试听在 Studio 队列中",
+"preview singing": "试听正在演唱",
+"preview not sung: {0}": "试听未演唱：{0}",
+// G9 (the verifier's follow-up of 04.12): the Base for every user, a preview's why in words, the AR's curve at speed 0
+"YuE2 3B, the Studio's own": "YuE2 3B，Studio 自带的模型",
+"The weights the adapter learns on: YuE2 3B, the Studio's own (Base weights says which file), YuE2-RS-FTW-4.6B when its trainer weights are here, or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "适配器在其上学习的权重：YuE2 3B，Studio 自带的模型（「基础权重」说明是哪个文件）；YuE2-RS-FTW-4.6B，当它的训练权重在这里时；或者插件的训练器做出的模型。适配器要在它学习时用的权重上使用。",
+"preview not sung": "试听未演唱",
+"the Studio sings on {0}, and this run was trained on another model: a preview there would not be this save's sound": "Studio 正在用 {0} 演唱，而这次训练是在另一个模型上做的：在那里试听不会是这次保存的声音",
+"the save could not go into loras/: {0}": "保存无法放入 loras/：{0}",
+"the Studio refused the preview: {0}": "Studio 拒绝了试听：{0}",
+"the Studio did not answer: {0}": "Studio 没有回应：{0}",
+"the Studio no longer knows this job (it was restarted before the preview was sung)": "Studio 已不再知道这个任务（在试听演唱之前它被重启了）",
+"the job ended with no take": "任务结束了，但没有录音",
+"the preview was cancelled in the Studio's queue": "试听在 Studio 的队列中被取消了",
+"the Studio could not sing it: {0}": "Studio 无法演唱它：{0}",
+"not sung in {0} hours: the Studio's queue was full": "{0} 小时内未演唱：Studio 的队列已满",
+"The AR's LR curve is not used: at AR speed 0 the AR does not learn.": "AR 的学习率曲线不会被使用：AR 速度为 0 时 AR 不学习。",
+"Play this save's preview": "播放此次保存的试听",
+"The preview did not play: {0}": "试听没有播放：{0}",
+"The music half's learning rate by points, epoch:rate (for example 0:5e-5, 2:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate, the AR speed and the fade for this half. Empty: as above.": "音乐半部的学习率按点给出，轮:学习率（例如 0:5e-5, 2:1e-5），点与点之间平滑过渡，每个值都在 1e-6…1e-4 之内；对这一半，它取代学习率、AR 速度和衰减。留空：如上。",
+"The sound half's learning rate by points, epoch:rate (for example 0:1e-4, 1:1e-4, 4:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate and the fade for this half. Empty: as above.": "声音半部的学习率按点给出，轮:学习率（例如 0:1e-4, 1:1e-4, 4:1e-5），点与点之间平滑过渡，每个值都在 1e-6…1e-4 之内；对这一半，它取代学习率和衰减。留空：如上。",
+"LR curve": "学习率曲线",
+"LR curve, {0}: «{1}» is not epoch:rate (for example 0:1e-4, 2:5e-5).": "学习率曲线，{0}：「{1}」不是 轮:学习率 的形式（例如 0:1e-4, 2:5e-5）。",
+"LR curve, {0}: epoch {1} is outside 0…1000.": "学习率曲线，{0}：轮 {1} 超出 0…1000。",
+"LR curve, {0}: the rate at epoch {1} is outside 1e-6…1e-4.": "学习率曲线，{0}：轮 {1} 的学习率超出 1e-6…1e-4。",
+"LR curve, {0}: epoch {1} twice.": "学习率曲线，{0}：轮 {1} 出现了两次。",
+"LR curve, {0}: at most 32 points.": "学习率曲线，{0}：最多 32 个点。",
+"The learning rate follows its curve: {0}.": "学习率按其曲线变化：{0}。",
 "Over the run's last this many epochs the learning rate goes down in a straight line, to the share below at its last step: the usual way to end a run, the last saves settling instead of stepping on as hard. It follows the run's length, so a run gone on longer fades at its new end. 0: none, the rate the same to the end.": "在训练的最后这么多轮里，学习率沿直线下降，到最后一步时降到下面所设的比例：这是结束训练的常用做法，让最后几次保存稳住，而不是继续大步走。它跟随训练的长度，所以延长后的训练会在新的终点衰减。0：不衰减，学习率一直不变。",
 "LR at the end, %": "结束时的学习率，%",
 "What is left of the learning rate at the run's last step, in per cent of it: 0 fades it out": "训练最后一步时学习率剩下的比例（百分比）：0 表示完全衰减到零",
@@ -8106,6 +8162,8 @@ RuachI18n.add("zh", {
 "{0}, assumed: the file does not say": "{0}（推定：文件未注明）",
 "Trained on {0}; the model is {1}: what it learnt does not hold here. It goes in only when asked.": "在 {0} 上训练；当前模型是 {1}：它学到的在这里站不住。只有你要求时才加入。",
 "Trained on {0}; the model is {1}: the same fine-tune at another epoch, it may sound a little off.": "在 {0} 上训练；当前模型是 {1}：同一微调的另一个轮次，听起来可能略有偏差。",
+// G9-1: a 28-layer adapter on the 38-layer 4.6B, said in words (lab/lora_bases.py)
+"Made for {0} layers, and the model has {1}: the engine puts each layer by its number, so most of what it learnt lands on other layers here.": "为 {0} 层制作，而模型有 {1} 层：引擎按编号放置每一层，因此所学的大部分在这里落在了别的层上。",
 "Already folded into this model: added again, it counts twice.": "已融入此模型：再次添加会叠加两次。",
 "The model is {0}: muted, trained on another: {1}": "模型是 {0}：已静音在其他模型上训练的：{1}",
 "The model is {0}: back in the run: {1}": "模型是 {0}：已放回运行：{1}",
@@ -8219,7 +8277,7 @@ RuachI18n.add("zh", {
 "a flash": "白光一闪",
 "🎨 Draw the shots": "🎨 绘制镜头",
 "Draw the shots": "绘制镜头",
-"The Artist draws every shot that has no picture yet, two at a time on the free cards: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "画室为每个还没有图片的镜头作画，在空闲的显卡上两张一起：有主角的镜头依主角的图片（Qwen-Image 2.1，再由 2512 覆上一遍），其余由 2512 依其场景；每张图片一好就放进它的镜头",
+"The Artist draws every shot that has no picture yet: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "画室为每个还没有图片的镜头作画：有主角的镜头依主角的图片（Qwen-Image 2.1，再由 2512 覆上一遍），其余由 2512 依其场景；每张图片一好就放进它的镜头",
 "Stop drawing": "停止作画",
 "the Artist: {0} of {1}": "画室：{0} / {1}",
 "the Artist drew {0} of {1}": "画室画好了 {0} / {1}",
@@ -9659,6 +9717,12 @@ RuachI18n.add("zh", {
 "Not in this run's logs: its trainer did not record it. An empty chart, not a zero": "不在此运行的日志里：它的训练器没有记录。这是空图，不是零",
 "card {0}": "卡 {0}",
 "No key line (K:): the engine sings it as written, with no key signature": "没有调号行（K:）：引擎按所写的音符演唱，不带调号",
+"Torn intro: {0} times in its first {1} s the instruments stop for about {2} s right after a riff, before the voice comes in. The music half plays such a score literally: riff, then near silence.": "断裂的前奏：前 {1} 秒内有 {0} 次，在人声进入之前，乐器在一段 riff 之后立刻停住约 {2} 秒。音乐部分会照字面演奏这样的乐谱：riff，然后几近无声。",
+"Keeps every bar, the meter, the riff, the chord symbols and the voice: only the instruments' held notes and rests after the riff become the key chord {0}, played at the riff's pulse": "保留每一小节、拍号、riff、和弦符号与人声：只有 riff 之后乐器的长音和休止变成主和弦 {0}，按 riff 的律动演奏",
+"Fill the gaps with the key chord {0}": "用主和弦 {0} 填满空隙",
+"Into the form with the gaps filled ({0})": "填满空隙后放入表单（{0}）",
+"{0} gaps of the intro now play the key chord {1}": "前奏的 {0} 处空隙现在演奏主和弦 {1}",
+"Replace the score in the form with this take's score, its intro filled?": "用这条录音填满前奏后的乐谱替换表单中的乐谱？",
 "By its notes and chords:": "依据音符与和弦：",
 "By its melody alone (no chord symbols, less sure):": "仅依据旋律（没有和弦记号，把握较低）：",
 "Puts the line K:{0} into the score's header. Under it {#1} written notes sound a semitone apart from now: the key's own sharps and flats": "在乐谱头部写入 K:{0} 一行。写入后有 {#1} 个所写的音符会比现在高或低半音：这是该调自身的升降号",
@@ -11028,7 +11092,7 @@ RuachI18n.add("zh", {
 "its timing guessed": "时间为推测",
 "{0} guessed": "推测：{0}",
 });
-// DAW Ф5 · 07 (dark until 2.1.1): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
+// DAW Ф5 · 07 (dark until 2.2.0): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
 RuachI18n.add("zh", {
 "Forge is taking {0} back as a version of {1}… {2} s": "Forge 正在把 {0} 作为 {1} 的版本取回… {2} 秒",
 "{0} came back as a version of {1}": "{0} 已作为 {1} 的版本回来",
@@ -11038,6 +11102,36 @@ RuachI18n.add("zh", {
 "it carries this lane's own trim, polarity, width, silences and moves: they are set aside while it plays": "它已带有这条轨道的微调、极性、宽度、静音段与移动：播放它时这些设置暂不生效",
 "it peaks at {0} dBFS: kept in floating point, nothing clipped": "峰值 {0} dBFS：以浮点保存，没有削波",
 "Bring a stem back…": "取回分轨…",
+// G1-4: a box on a lane's spectrogram attenuated or healed into a new version (DAW: next features, 2.2.0)
+"Spectral box…": "频谱框选…",
+"Show this lane's spectrogram first (its spectrum button), then draw a box on it": "先显示这条轨道的频谱图（它的频谱按钮），再在上面画框",
+"Stop comparing versions on this lane first": "请先结束这条轨道上的版本比较",
+"Draw a box on this lane's spectrogram (its time, its pitch range), then attenuate it or heal it into a new version of the lane": "在轨道频谱图上画框（时间与音高范围），再把它衰减或修复成轨道的新版本",
+"Drag a box over {0}'s spectrogram: its time and its pitch range; Esc cancels": "在 {0} 的频谱图上拖出一个框：时间与音高范围；Esc 取消",
+"The box was too small: drag across the spectrogram": "框太小了：请在频谱图上拖得大一些",
+"Attenuate by 20 dB": "衰减 20 dB",
+"Attenuate by 40 dB": "衰减 40 dB",
+"The box turned down; the rest of the lane as it was": "框内调低；轨道其余部分不变",
+"Heal from around it": "按周围修复",
+"Each bin of the box brought down to the level around it, before and after; never louder than it was": "框内每个频段降到前后周围的电平；绝不比原来更响",
+"Forge is editing the box on {0}…": "Forge 正在编辑 {0} 上的框…",
+"{0}: the box healed into a new version; Ctrl+Z goes back to the one before": "{0}：框已修复为新版本；Ctrl+Z 回到之前的版本",
+"{0}: the box attenuated by {1} dB into a new version; Ctrl+Z goes back to the one before": "{0}：框已衰减 {1} dB 成为新版本；Ctrl+Z 回到之前的版本",
+"The box was not edited: {0}": "框没有被编辑：{0}",
+"spectral · healed · {0} · {1}": "频谱 · 已修复 · {0} · {1}",
+"spectral · attenuated {0} dB · {1} · {2}": "频谱 · 衰减 {0} dB · {1} · {2}",
+// G1-1: a stem back takes the print of the export it came from; the lane menu's limit said (DAW: next features, 2.2.0)
+"Which export was the stem rendered from?": "这个分轨是从哪次导出渲染的？",
+"newest": "最新",
+"What this export printed into the lane is set aside while the stem plays": "这次导出印入轨道的设置在分轨播放时被搁置",
+"{0} older exports are no longer on record: the set keeps what its newest {1} printed": "{0} 次较早的导出已不在记录中：此组保留最近 {1} 次导出印入的设置",
+// G1-1 and G1-4, the verifier's follow-up: one older export said in the singular; a spectral box over a laid, comped or moved stretch refused in words (DAW: next features, 2.2.0)
+"1 older export is no longer on record: the set keeps what its newest {0} printed": "1 次较早的导出已不在记录中：此组保留最近 {0} 次导出印入的设置",
+"The box crosses the edge of a stretch laid on {0}: draw it wholly inside that stretch or wholly outside it": "框跨过了 {0} 上所放片段的边缘：请把它完全画在该片段之内或完全画在之外",
+"The box lies over a stretch of {0} comped from {1}: play that version on the lane to edit it there": "框位于 {0} 中取自 {1} 的片段上：请在轨道上播放那个版本，再在那里编辑",
+"The box lies over a stretch of {0} that was moved elsewhere: draw it where the stretch plays now": "框位于 {0} 中已移到别处的片段上：请画在该片段现在播放的位置",
+"For a stem rendered from one of them, bring back a stem of the bare lane": "对从其中某次导出渲染的分轨，请作为裸轨道的分轨带回",
+"as the export of {0} printed them": "按 {0} 那次导出印入的样子",
 "A stem worked on in another DAW (REAPER, Bitwig…) back as a version of this lane: the lane's length within 0.05 s, at its sample rate": "在其他 DAW（REAPER、Bitwig…）里处理过的分轨，作为这条轨道的版本取回：长度与轨道相差不超过 0.05 秒，采样率相同",
 "the DAW's mix as it plays: {0} lanes": "DAW 的混音（按听到的样子）：{0} 条轨道",
 "not carried over: {0} (the project's notes say what)": "未带过去：{0}（项目备注写明是哪些）",
@@ -11171,8 +11265,8 @@ RuachI18n.add("zh", {
 "Bounce again": "重新并轨",
 "The bus bounced in place again, as its lanes sound now, into a new lane, and its chain rendered there; the lane before is muted and keeps its versions (Ctrl+Z gives it back)": "把总线按其各轨道现在的声音重新原位并轨到一条新轨道，并在那里渲染处理链；之前那条轨道被静音，保留它的各个版本（Ctrl+Z 可恢复）",
 "Bounced {0} again into a new lane: its lanes and the lane before muted, the mix as its lanes sound now (Ctrl+Z gives the lane before back)": "{0} 已重新并轨到一条新轨道：它的各轨道和之前那条均已静音，混音按其各轨道现在的声音（Ctrl+Z 可恢复之前那条）",
-// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.1.1 unless switched on)
-"DAW: next features (2.1.1, experimental)": "DAW：后续功能 (2.1.1，实验性)",
+// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.2.0 unless switched on)
+"DAW: next features (2.2.0, experimental)": "DAW：后续功能 (2.2.0，实验性)",
 "Expert: the DAW's features made after 2.1.0 and still being tried, before they come for everyone: Re-sing a stretch, a stem back from your DAW, note lanes and plugins in a lane's chain, each as it lands. Off, the DAW is as 2.1.0 has it": "专家：2.1.0 之后制作、仍在试用的 DAW 功能，在面向所有人之前先用上：「重唱一段」、从你的 DAW 送回分轨、音符轨道、轨道链中的插件，各自随做随上。关闭时，DAW 与 2.1.0 相同",
 // HERESY 3186: Engine → Defaults, the take cards in WAV and FLAC (2.2.0, dark unless switched on), the import that reads one and the passport's row
 "Take cards in WAV and FLAC (2.2.0, experimental)": "在 WAV 和 FLAC 中附带录音卡片 (2.2.0，实验性)",
@@ -11198,6 +11292,18 @@ RuachI18n.add("zh", {
 "being split": "分离中",
 "being sung": "演唱中",
 "laid beside the set": "放到这套分轨旁",
+// G1-2: each re-sung version heard by Whisper, its words checked (DAW: next features, 2.2.0)
+"being heard by Whisper": "Whisper 正在听",
+"sang its words": "唱出了它的歌词",
+"did not sing: {0}": "没有唱：{0}",
+"Whisper heard: {0}": "Whisper 听到：{0}",
+"words not checked: {0}": "歌词未核对：{0}",
+"words not checked": "歌词未核对",
+"Whisper heard no words in its voice (it is often deaf to singing): listen to it": "Whisper 在它的人声里没听到任何词（它常常听不清歌唱）：请亲自听",
+"no lines are known for this stretch": "这一段没有已知的歌词行",
+"its split has no voice stem": "它的分离中没有人声分轨",
+"Whisper is not here": "这里没有 Whisper",
+"Whisper did not run": "Whisper 没有运行",
 "line {0}": "第 {0} 行",
 "{0}: as it was": "{0}：保持原样",
 "{0}: as they were (their new versions wait)": "{0}：保持原样（它们的新版本在等待）",
@@ -11208,9 +11314,48 @@ RuachI18n.add("zh", {
 "2 more versions": "再来 2 个版本",
 "Cancel all": "全部取消"
 });
-// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.1.1): the re-sung stretch's kind and version, a stem back with no export on record
+// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.2.0): the re-sung stretch's kind and version, a stem back with no export on record
 RuachI18n.add("zh", {
 "Re-sung stretch": "重唱的片段",
 "re-sung {0} · {1}": "重唱 {0} · {1}",
 "no project exported from this set with the DAW's mix is on record, so nothing is set aside": "没有从这组分轨带 DAW 混音导出的项目记录，因此不会搁置任何设置"
+});
+// G10-3: the Videographer's key frames on every free card, an option off by default (heresy-video.js)
+RuachI18n.add("zh", {
+"The Artist draws the {0} shots that have no picture yet?\n\n{1} of them with the hero: Qwen-Image 2.1 from the hero's picture, then 2512 over it; the others by 2512 from their scene. On one free card, its painter loaded once for all the shots; each picture goes into its shot as it comes.": "让画室为还没有图片的 {0} 个镜头作画？\n\n其中 {1} 个有主角：依主角的图片用 Qwen-Image 2.1，再由 2512 覆上一遍；其余由 2512 依其场景。在一张空闲显卡上，模型为全部镜头只加载一次；每张图片一好就放进它的镜头。",
+"Every free card: the shots drawn on every free card at once, each card loading its painter once for its share. Not pressed: one card, the other cards left to the songs and the rest": "所有空闲显卡：镜头在所有空闲显卡上同时作画，每张卡为自己的那份只加载一次模型。未按下：一张卡，其余的卡留给歌曲和其他任务",
+"Every free card": "所有空闲显卡"
+});
+// HERESY 3273: the Librarian's column heads (the List and the trash), its two new orders, the trash sorted out by where its takes stood
+RuachI18n.add("zh", {
+"Date": "日期",
+"by title, Z to A": "按标题（Z→A）",
+"shortest first": "最短在前",
+"A click sorts by it; a second click, the other way": "单击按此列排序；再单击则反向",
+"In the trash since": "进入回收站的时间",
+"Where they stood:": "原所在位置：",
+"Delete the {#0} shown for good": "永久删除显示的 {0} 个",
+"Its links are all VST3 plugins: in the Forge way the chain plays inside the mix as it is set, a knob heard from the next piece without a render, and Mix mixes it so; Render makes it a version, which the Live way plays": "它的环节都是 VST3 插件：在 Forge 方式下，处理链按当前设置在混音中播放，旋钮从下一段起即可听到，无需渲染，混音也照此混合；渲染会把它变成一个版本，实时方式播放的就是它"
+});
+
+// HERESY 3281: the Trainer's default base, YuE2-RS-FTW-4.6B, and «On which base to train?» (heresy-train.js, Engine → Defaults → The Trainer's base)
+RuachI18n.add("zh", {
+"YuE2-RS-FTW-4.6B, the Trainer's default base: its trainer weights are not here. Engine → Models → LoRA trainer's base fetches them (12.5 GB), or choose YuE2 3B in Base.": "YuE2-RS-FTW-4.6B 是训练室的默认基座，但它的训练权重不在这里。引擎 → 模型 → LoRA 训练室的基座 可以获取（12.5 GB），或在 基座 中选择 YuE2 3B。",
+"The weights the adapter learns on: YuE2-RS-FTW-4.6B, the Studio's default model (its trainer weights from Engine → Models), YuE2 3B, the Studio's own (Base weights says which file), or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "适配器学习所用的权重：YuE2-RS-FTW-4.6B，Studio 的默认模型（训练权重来自 引擎 → 模型）；YuE2 3B，Studio 自带的模型（哪个文件由 基础权重 决定）；或插件训练器做出的模型。适配器要用在它学习时的权重上。",
+"{0}: {1} at the peak on this machine (measured)": "{0}：本机峰值 {1}（实测）",
+"{0}: not measured on this machine yet, the first run measures its peak": "{0}：本机尚未实测，第一次运行会测出它的峰值",
+"the largest card here has {0}": "这里最大的显卡有 {0}",
+"The Studio's default model (38 layers): an adapter learnt on it sings on the model the Studio sings with.": "Studio 的默认模型（38 层）：在它上面学到的适配器，就在 Studio 演唱所用的模型上演唱。",
+"For adapters meant for YuE2-3B and its merges (28 layers), and for a card smaller than the 4.6B needs.": "用于为 YuE2-3B 及其合并（28 层）而做的适配器，以及显存小于 4.6B 所需的显卡。",
+"the default, recommended": "默认，推荐",
+"Its trainer weights are not here: Engine → Models fetches them.": "它的训练权重不在这里：引擎 → 模型 可以获取。",
+"Remember my choice": "记住我的选择",
+"Remembered, a run starts on it without asking; Base among the knobs still changes it for one run, and Engine → Defaults → The Trainer's base asks again.": "记住后，运行会直接在它上面开始，不再询问；参数中的 基座 仍可为单次运行更改，引擎 → 默认值 → 训练室的基座 可以恢复询问。",
+"On which base to train?": "在哪个基座上训练？",
+"Choose this base": "选择这个基座",
+"The Trainer's base": "训练室的基座",
+"ask when a training starts": "开始训练时询问",
+"YuE2-RS-FTW-4.6B, without asking": "YuE2-RS-FTW-4.6B，不询问",
+"YuE2-3B, without asking": "YuE2-3B，不询问",
+"The base a run of the Studio's own trainer learns on: asked in a dialog when a training starts (YuE2-RS-FTW-4.6B offered first, the default), or the one remembered there, without asking. Base among the Trainer's knobs still changes it for one run": "Studio 自带训练器的运行所学习的基座：开始训练时在对话框中询问（首先提供默认的 YuE2-RS-FTW-4.6B），或使用在那里记住的基座，不再询问。训练室参数中的 基座 仍可为单次运行更改"
 });

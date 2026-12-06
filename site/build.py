@@ -159,6 +159,11 @@ def page_for(code, template, units, catalog):
             .replace("{{WHY_ARTICLE}}", "/article/why-own-studio.%s.html" % code if code != "en" and (here / "article" / ("why-own-studio.%s.html" % code)).is_file() else "/article/why-own-studio.html")   # 12–13.11.2026: the article «Why our own Studio…» in the page's language, the English where none is
             .replace("{{FIRST_VISIT}}", FIRST_VISIT.replace("{{HAVE}}", json.dumps([c for c, _ in LANGS])) if code == "en" else ""))
     page = page.replace('content="assets/og.jpg"', 'content="%s/assets/og.jpg"' % SITE)
+    # 03.12.2026 (Viktor: «Наше исследование по органике переведи ещё на русский и украинский… На сайте прикрути к этим языкам»): the paper
+    # and the study on the model's page open on its page in this language (ftw.ruachstudio.art/<lang>/, one for each of the card's), where
+    # the study is read in Russian and Ukrainian and the paper in all thirteen
+    if deep:
+        page = page.replace('href="https://ftw.ruachstudio.art/#the-', 'href="https://ftw.ruachstudio.art/%s/#the-' % code)
     # HERESY 1393 (Viktor 12.10.2026: «девиз OSEM как есть, но `Simply` можно на другие языки. И `AWESOME` всё заглавными»): the
     # slogan stays untranslated (translate="no"), its first word speaks the page's language
     if code in SIMPLY:
@@ -380,6 +385,17 @@ if __name__ == "__main__":
         urls += ["  <url>\n    <loc>%s</loc>%s\n  </url>\n" % (u, art_alt) for c, u in arts]
     if (here / "vocabulary" / "index.html").is_file():
         urls.append("  <url>\n    <loc>%s/vocabulary/</loc>\n  </url>\n" % SITE)
+    # 04.12.2026 (Viktor: «Гони SEO оптимизации»): the VAE study in each of its languages, and the two English landing pages for search,
+    # the open-source SUNO alternative side by side and the 4.6B in ComfyUI and as GGUF
+    vs = lambda c: "study.html" if c == "en" else "study.%s.html" % c
+    vss = [(c, SITE + "/vae/" + vs(c)) for c, _ in built if (here / "vae" / vs(c)).is_file()]
+    if vss:
+        vs_alt = "".join('\n    <xhtml:link rel="alternate" hreflang="%s" href="%s"/>' % (c, u) for c, u in vss)
+        vs_alt += '\n    <xhtml:link rel="alternate" hreflang="x-default" href="%s/vae/%s"/>' % (SITE, vs("en"))
+        urls += ["  <url>\n    <loc>%s</loc>%s\n  </url>\n" % (u, vs_alt) for c, u in vss]
+    for land in ("open-source-suno-alternative", "yue2-comfyui-gguf"):
+        if (here / land / "index.html").is_file():
+            urls.append("  <url>\n    <loc>%s/%s/</loc>\n  </url>\n" % (SITE, land))
     (here / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
                                       'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + "".join(urls) + "</urlset>\n", encoding="utf-8")
     (here / "robots.txt").write_text("User-agent: *\nDisallow: /debug/\n\nSitemap: %s/sitemap.xml\n" % SITE, encoding="utf-8")

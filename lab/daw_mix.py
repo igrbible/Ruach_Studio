@@ -17,6 +17,10 @@ linear in dB from −60 dB and down to it, nothing after the end). A mix that pe
 −0.3 dBFS is lowered to it and says by how much, as before; nothing else is done behind the user's back: no hidden normalising.
 
 Unknown fields are refused, never ignored: a typo in a hand-edited value says so.
+
+HERESY 3246 (DAW Ф4 · 06, stage B; dark until a page sends it): a strip's «plugins», up to four links of the user's own VST3 plugins, each
+{plugin: its name as /lab/vst/plugins gives it, values: {knob: value}, raw: its state "z:…", on}, play on the strip after trim and polarity and
+before its EQ, each in a sandboxed process of its own (daw_play's plugin host, one a renderer). A link that is off is not in the chain.
 """
 from __future__ import annotations
 
@@ -37,10 +41,13 @@ CEILING_DBFS = -0.3
 TAIL_FADE_SECONDS = 0.050
 BAND_TYPES = ("peak", "low_shelf", "high_shelf", "highpass", "lowpass", "notch")
 STRIP_KEYS = {"gain_db", "mute", "solo", "muted", "trim_db", "invert", "eq", "comp", "width", "pan", "reverb", "delay", "auto", "autos", "edits", "gate",
-              "chan", "offset_s"}   # HERESY 1989: the lane's channel and its shift in time   # 1535: auto; 1559: autos; 1564: edits; 1760: gate
+              "chan", "offset_s", "plugins"}   # HERESY 3246: plugins; 1989: the lane's channel and its shift in time   # 1535: auto; 1559: autos; 1564: edits; 1760: gate
 GATE_KEYS = {"on", "threshold_db", "ratio", "range_db", "attack_ms", "release_ms"}   # HERESY 1760: a downward expander
 GATE_DEFAULT = {"on": True, "threshold_db": -50.0, "ratio": 4.0, "range_db": 40.0, "attack_ms": 2.0, "release_ms": 150.0}
 MAX_EDITS = 64
+MAX_PLUGINS = 4                                       # HERESY 3246: links of plugins on a strip
+PLUGIN_KEYS = {"plugin", "values", "raw", "on"}
+PLUGIN_HOST = None                                    # HERESY 3246: (x, rate, links) -> y; daw_play's sandboxed host when not set
 AUTOS = {"pan": (-1.0, 1.0), "width": (0.0, 2.0), "reverb": (0.0, 1.0), "delay": (0.0, 1.0)}   # HERESY 1559: what else a lane draws over time
 MAX_AUTO = 2000
 MAX_FADE = 30.0                                       # HERESY 1542: a cut's fall or rise, seconds
@@ -190,6 +197,38 @@ def eq_of(raw: Any, where: str, rate: int) -> dict | None:
     return {"on": _flag(e.get("on", True), where + " eq on"), "bands": out}
 
 
+def plugins_of(raw: Any, where: str, name: str) -> list:
+    """HERESY 3246: a strip's links of plugins checked as values (the plugin itself is resolved, audited and loaded where it plays)."""
+    if raw in (None, []):
+        return []
+    if not isinstance(raw, list) or len(raw) > MAX_PLUGINS:
+        raise PlenioUserError(f"{where}: plugins is a list of at most {MAX_PLUGINS} links.")
+    out = []
+    for j, ln in enumerate(raw):
+        lw = f"{where} plugin {j + 1}"
+        ln = _known(ln, PLUGIN_KEYS, lw)
+        nm, vals, st = ln.get("plugin"), ln.get("values") or {}, ln.get("raw") or ""
+        if not isinstance(nm, str) or not nm.strip() or len(nm) > 600 or "\x00" in nm:
+            raise PlenioUserError(f"{lw}: plugin is the plugin's name as the Studio lists it.")
+        if not isinstance(vals, dict) or len(vals) > 1024 or not all(isinstance(k, str) and isinstance(v, (int, float, str, bool)) for k, v in vals.items()):
+            raise PlenioUserError(f"{lw}: values is {{knob: a number, a word or a switch}}.")
+        if not isinstance(st, str) or len(st) > 8 * 1024 * 1024:
+            raise PlenioUserError(f"{lw}: raw is the plugin's state as the Studio packs it.")
+        if not _flag(ln.get("on", True), lw + " on"):
+            continue
+        out.append({"plugin": nm.strip(), "values": dict(vals), "raw": st, "slot": f"{name}#{j}"})
+    return out
+
+
+def run_plugins(y: np.ndarray, rate: int, links: list) -> np.ndarray:
+    """HERESY 3246: the strip's sound through its links in order, each in the sandboxed host (PLUGIN_HOST, or daw_play's own for this process)."""
+    host = PLUGIN_HOST
+    if host is None:
+        import daw_play
+        host = daw_play.plugin_chain
+    return np.asarray(host(np.asarray(y, dtype=np.float64), rate, links), dtype=np.float64)
+
+
 def parse(value: Any, names: list[str], rate: int) -> dict:
     """The mixer value checked: every field known and in its range; strips not of this set are named in the notes."""
     v = _known(value, {"schema", "strips", "reverb", "delay", "master", "groups", "buses"}, "the mix")   # 1543: groups; 1563: buses
@@ -252,6 +291,9 @@ def parse(value: Any, names: list[str], rate: int) -> dict:
                         "width": _num(s.get("width", 1), where + " width", 0, 2), "pan": _num(s.get("pan", 0), where + " pan", -1, 1),
                         "reverb": _num(s.get("reverb", 0), where + " reverb", 0, 1), "delay": _num(s.get("delay", 0), where + " delay", 0, 1),
                         "chan": _chan(s.get("chan", "st"), where), "offset_s": _num(s.get("offset_s", 0), where + " offset_s", -30, 30)}   # HERESY 1989
+        links = plugins_of(s.get("plugins"), where, name)   # HERESY 3246: only a strip with a link on says «plugins»
+        if links:
+            strips[name]["plugins"] = links
     for name, st in strips.items():                   # HERESY 1537: a key is a strip of this set, not the strip itself
         k = st["comp"] and st["comp"]["key"]
         if k and (k not in names or k == name):
@@ -591,6 +633,9 @@ def pre(x: np.ndarray, rate: int, s: dict, item: dict) -> np.ndarray:
     g = db(s["trim_db"]) * (-1.0 if s["invert"] else 1.0)
     if g != 1.0:
         y = y * g
+    if s.get("plugins"):                              # HERESY 3246: the plugins' links, after trim and polarity, before the EQ
+        y = run_plugins(y, rate, s["plugins"])
+        item["plugins"] = len(s["plugins"])
     if s["eq"] and s["eq"]["on"] and any(b["enabled"] for b in s["eq"]["bands"]):
         y = peq.apply(y, rate, eq_settings(s["eq"]))
     return y

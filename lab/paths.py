@@ -90,6 +90,7 @@ MAP = (
     (r"^checkpoints/(Qwopus[^/]*/.+)$", r"models/writer/\1"),
     (r"^checkpoints/((MERT|SheetSage)[^/]*/.+)$", r"models/misc/\1"),
     (r"^checkpoints/comfy/(.+)$", r"models/comfy/\1"),
+    (r"^comfyui/(yue2_rs_ftw_[^/]*\.safetensors)$", r"models/comfy/checkpoints/\1"),   # a repo path, not 2.0.6s: the 4.6Bs trainer files in goldhub/YuE2-RS-FTW-4.6B under comfyui/ (HERESY 3277)
     (r"^separation/(.+)$", r"models/refiner/separation/\1"),
     (r"^universr/(.+)$", r"models/refiner/upscale/universr/\1"),
     (r"^whisper/(.+)$", r"models/misc/whisper/\1"),

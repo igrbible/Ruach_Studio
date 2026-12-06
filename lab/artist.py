@@ -326,6 +326,9 @@ def draw_batch(body):
             H["take_dir"](take)
         except (FileNotFoundError, ValueError):
             take = None
+    cards = body.get("cards")                        # G10-3 (Viktor 28.11.2026 on 2322: «оставить опцией (по умолчанию выключено)»): the cards at most
+    if cards is not None and (isinstance(cards, bool) or not isinstance(cards, int) or not 1 <= cards <= CARDS_MAX):
+        raise ValueError(f"the cards of a batch: one to {CARDS_MAX}, or none for every free card")
     rid = time.strftime("%Y%m%d-%H%M%S-") + os.urandom(2).hex()
     d = home() / rid
     d.mkdir(parents=True)
@@ -342,6 +345,8 @@ def draw_batch(body):
     with open(d / "ask.json", "w", encoding="utf-8") as f:
         json.dump(ask, f, ensure_ascii=False, indent=1)
     run = dict(ask, id=rid, painter=painter, take=take, created=time.time(), status="queued", of=len(pics), pictures=[], by=str(body.get("by") or "batch"))
+    if cards is not None:
+        run["cards_max"] = cards                     # G10-3: kept on the run, never in the painter's ask
     write(d, run)
     job = {"status": "queued", "started": time.time(), "kind": "artist"}
     with H["lock"]:
@@ -949,10 +954,10 @@ def _more_cards(run, need, first):
     """HERESY 1354: the other cards given to the lab's jobs with room for this painter now (never a card of another role), so a run of
     two pictures or more is painted on them at once, each card loading the painter and painting its share; none when the painter
     streams from RAM, and only as many as RAM holds a painter for (the first one's counted)."""
-    if int(run.get("of") or 1) < 2 or run.get("stream") or not H.get("more_gpus"):
+    if int(run.get("of") or 1) < 2 or run.get("stream") or not H.get("more_gpus") or int(run.get("cards_max") or CARDS_MAX) < 2:   # G10-3
         return []
     try:
-        more = H["more_gpus"](need, exclude=[first], most=min(int(run["of"]), CARDS_MAX) - 1)
+        more = H["more_gpus"](need, exclude=[first], most=min(int(run["of"]), CARDS_MAX, int(run.get("cards_max") or CARDS_MAX)) - 1)
     except Exception:                                # a card that cannot be read leaves the run on the one it has
         return []
     each = RAM_NEED_GB.get(run["painter"], 58) + sum(x.get("mb", 0) for x in run.get("loras") or []) / 1024

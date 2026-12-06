@@ -51,6 +51,7 @@ from safetensors.torch import load_file, save_file
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cache as latent_cache  # noqa: E402   (the name `cache` is the AR's KV cache in the loop)
+import lr_curve  # noqa: E402   G9-2: the LR curve by points, a tower each
 from load import load_model  # noqa: E402
 from lora import inject, load_into, set_enabled, state_dict  # noqa: E402
 from model import ABC_END, CODEC_OFFSET, EOD, MUSIC_END, MUSIC_START  # noqa: E402
@@ -113,6 +114,7 @@ DEFAULTS = {"steps": 1500, "rank": 32, "rank_ar": 0, "rank_nar": 0, "lr": 1e-4, 
             # HERESY 1631: tracks per card before a step, the rate by the batch, checkpointing by the card's room, the saves as a moving average
             "accum": 1, "lr_scale": "sqrt", "checkpointing": True, "ema": True, "ema_epochs": 1.0, "resume_from": 0,
             "lr_tail_epochs": 0.0, "lr_tail_floor": 0.0,   # HERESY 1752: over the last so many epochs the rate falls in a line to floor × itself
+            "lr_curve": {},              # G9-2: {"ar": [[epoch, lr], …], "nar": […]}: a tower with points takes its rate from them (lab/trainer/lr_curve.py)
             # HERESY 1662: the latents read when a track is taken ("auto": a set over LAZY_OVER tracks); an epoch's length for the sound half's phase
             "lazy_cache": "auto", "steps_per_epoch": 0,
             # HERESY 1815: the meter (each card's peak per step, and at each save the highest with its track), the guard (an AR input over
@@ -469,6 +471,8 @@ def main():
     batch = world * accum                                 # HERESY 1631: tracks an optimizer step
     lr = cfg["lr"] * (math.sqrt(batch) if str(cfg["lr_scale"]) == "sqrt" and batch > 1 else 1.0)
 
+    curve = lr_curve.curves(cfg.get("lr_curve"))          # G9-2: refused in words before the first step, as the lab refuses it
+
     def adamw(ar_lr):
         return torch.optim.AdamW([{"params": nar_p, "lr": lr}, {"params": ar_p, "lr": ar_lr}], lr=lr, eps=1e-6, weight_decay=1e-2)
     opt = adamw(lr * cfg["ar_lr_multiplier"])
@@ -508,6 +512,9 @@ def main():
     def hold(p):                                          # one weight's copy for the average
         return p.detach().to("cpu", copy=True).pin_memory() if ema_host else p.detach().clone()
     steps_per_epoch = max(1, math.ceil(len(order) / batch))   # HERESY 1662: the weighted epoch
+    # G9-2: an epoch as the lab counts one for the saves' chips (e1, e2: step / the set's weighted tracks, run.json's tracks) and as the LR's tail
+    # counts it (tail_start), the held-out share inside it; the loop's own list (no held-out) only where the lab gave no count (the verifier of 04.12)
+    epoch_tracks = max(1, int(cfg.get("steps_per_epoch") or 0) or len(order))
     ema_decay = 1 - 1 / max(2.0, float(cfg["ema_epochs"]) * steps_per_epoch)
     if cfg["ema"] and main0:
         if went_on:                                       # the save one goes on from is the average to go on with
@@ -562,6 +569,9 @@ def main():
         say(f"cards {world} · {accum} track(s) a card a step: {batch} a step, lr {lr:.2e}" + (f" (× √{batch})" if lr != cfg["lr"] else "") +
             (f" · saves the moving average over {float(cfg['ema_epochs']):g} epoch ({steps_per_epoch} steps, decay {ema_decay:.4f})" if ema is not None else "") +
             (" · gradient checkpointing off while the card has room" if not ckpt_on else ""))
+    if curve["ar"] or curve["nar"]:                       # G9-2
+        say("LR curve: " + " · ".join(f"{'AR' if t == 'ar' else 'NAR'} {lr_curve.say(curve[t])}" for t in ("ar", "nar") if curve[t]) +
+            " (smooth between its points; a half without one as set)")
     names, epoch_seed = [], cfg["seed"]
     train_ar, kl_on = cfg["ar_loss_weight"] > 0, cfg["ar_kl_weight"] > 0
     if no_ar and train_ar:
@@ -581,7 +591,7 @@ def main():
     def save(at):
         path = os.path.join(out, f"{run}_{at:09d}.safetensors")
         meta = {"name": run, "studio": "Ruach Studio", "trainer": "ruach", "step": str(at), "rank": str(max(ranks.values())), "rank_ar": str(ranks["ar"]), "rank_nar": str(ranks["nar"]), "format": "pt",
-                "base_model": os.path.basename(cfg["checkpoint"]), **({"base_overlay": cfg["overlay"]} if cfg.get("overlay") else {})}   # HERESY 1960: the weights it was trained on; 2321: and the save laid over them
+                "base_model": cfg.get("base_name") or os.path.basename(cfg["checkpoint"]), **({"base_overlay": cfg["overlay"]} if cfg.get("overlay") else {})}   # HERESY 1960: the weights it was trained on; 2321: and the save laid over them; G9-5: the model's name when the lab gives it
         if ema is not None:
             save_file(state_dict(loras), rpath, metadata=dict(meta, raw="1"))
             swap()
@@ -893,14 +903,25 @@ def main():
                 values["grad/norm"] = float(gnorm)            # HERESY 2084 ④: the norm before the clip, in the step log
             # HERESY 1752: the rate from the config at every step (a run gone on from a save used to keep optimizer.pt's), with its tail
             lr_now = tail_lr(lr, step, cfg["steps"], tail_start(cfg), min(1.0, max(0.0, float(cfg.get("lr_tail_floor") or 0.0))))
-            opt.param_groups[0]["lr"] = lr_now
-            opt.param_groups[1]["lr"] = lr_now * cfg["ar_lr_multiplier"]
+            ep_now = step / float(epoch_tracks)               # G9-2: each tower on its curve, if it has one (the AR at multiplier 0 stays still)
+            nar_now = lr_curve.at(curve["nar"], ep_now) if curve["nar"] else lr_now
+            ar_now = (lr_curve.at(curve["ar"], ep_now) if curve["ar"] else lr_now * cfg["ar_lr_multiplier"]) if cfg["ar_lr_multiplier"] > 0 else 0.0
+            opt.param_groups[0]["lr"] = nar_now
+            opt.param_groups[1]["lr"] = ar_now
+            if curve["nar"]:
+                lr_now = nar_now                              # the progress line says the rate the sound half used
             opt.step()
             if ema is not None:
                 ema_update()
             prev, step = step, step + batch
             if main0:
                 log.log(step, values)
+                if curve["ar"] or curve["nar"]:               # G9-2: each tower's rate, for the Telemetry's LR chart (training.py _jsonl_step, HERESY 2875)
+                    try:
+                        with open(os.path.join(cfg["out"], "log.jsonl"), "a", encoding="utf-8") as jf:
+                            jf.write(json.dumps({"kind": "step", "step": step, "lr_ar": ar_now, "lr_nar": nar_now}) + "\n")
+                    except OSError:
+                        pass                                  # a gap in the chart, never the run's end
                 if values.get("loss/ar_kl") is not None:  # HERESY 1944
                     kl_win.append(float(values["loss/ar_kl"]))
                 el = time.time() - t_start
@@ -944,7 +965,7 @@ def main():
         final = os.path.join(out, f"{run}.safetensors")
         if ema is not None:
             swap()
-        save_file(state_dict(loras), final, metadata=dict({"name": run, "studio": "Ruach Studio", "trainer": "ruach", "base_model": os.path.basename(cfg["checkpoint"]), **({"base_overlay": cfg["overlay"]} if cfg.get("overlay") else {})},   # HERESY 1960, 2321
+        save_file(state_dict(loras), final, metadata=dict({"name": run, "studio": "Ruach Studio", "trainer": "ruach", "base_model": cfg.get("base_name") or os.path.basename(cfg["checkpoint"]), **({"base_overlay": cfg["overlay"]} if cfg.get("overlay") else {})},   # HERESY 1960, 2321
                                                           **({"ema": f"{ema_decay:.5f}"} if ema is not None else {})))
         if ema is not None:
             swap()

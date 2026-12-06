@@ -36,6 +36,7 @@ finally:
 import chain_plan  # noqa: E402
 import daw  # noqa: E402
 import nam_amp  # noqa: E402
+import paths  # noqa: E402   HERESY 2330: where the weights live
 import plugins as plugin_kit  # noqa: E402
 
 bad = []
@@ -280,6 +281,54 @@ except ValueError as e:
     check("one render a take: a second refused while one runs, the lane running named («" + str(e)[:70] + "»)", "the lane bass" in str(e))
 lab.CHAINS.pop(T + lab.INSERT_KEY, None)
 check("  the take's Refiner chain is its own: GET /chain says none while the inserts ran", lab.CHAINS.get(T) is None)
+
+# ---- HERESY 3264 (DAW Ф4 · 06's tail of 05): Voice upscale a link of a voice lane's chain: it says the voice lanes; with the cards busy the insert stops in
+# the card guard's words with its offer (3019, 3020); on an empty 3090 (none taken that is not empty) the lane's version at its length and rate
+import subprocess as _sp  # noqa: E402
+import cards_busy  # noqa: E402
+check("Voice upscale works on one voice lane (vocals, lead_vocal, backing_vocals), and the page sees it", ru["vupscale"]["lane"] == ["vocals", "lead_vocal", "backing_vocals"]
+      and pub["vupscale"]["lane"] == ["vocals", "lead_vocal", "backing_vocals"] and ru["vupscale"]["gpu"] is True, ru["vupscale"].get("lane"))
+try:
+    lab.daw_insert_async(T, {"set": SET, "lane": "other", "links": [{"plugin": "ruach", "sid": "vupscale", "params": {}}]})
+    check("refused at once: Voice upscale on the guitar", False, "accepted")
+except ValueError as e:
+    check("refused at once: Voice upscale on the guitar («" + str(e)[:80] + "»)", True)
+_free_gpu, _unload = lab.free_gpu, lab.engine_unload
+lab.engine_unload = lambda why="": False                # never the live Studio's models asked to go by a test
+held = [{"card": 0, "who": "a test's stand-in", "mb": 23000}]
+def _busy(need=None, **kw):
+    raise cards_busy.CardsBusy(f"no card can take this now (it needs {need} MB): card 0 holds 23000 MB of a test's stand-in", need, held)
+lab.free_gpu = _busy
+before_v = len(strip("vocals")["versions"])
+lab.daw_insert_async(T, {"set": SET, "lane": "vocals", "links": [{"plugin": "ruach", "sid": "vupscale", "params": {"mode": "subtle"}}], "label": "Air"})
+j7 = wait_insert(120)
+check("  the cards busy: the insert stops in the card guard's words with its offer (who holds them, wait), no version made",
+      j7.get("status") == "failed" and "no card can take this now (it needs 11000 MB)" in (j7.get("error") or "") and (j7.get("busy") or {}).get("need") == 11000
+      and {"way": "wait"} in ((j7.get("busy") or {}).get("choices") or []) and len(strip("vocals")["versions"]) == before_v, (j7.get("error"), j7.get("busy")))
+lab.free_gpu = _free_gpu
+try:
+    q = _sp.run(["nvidia-smi", "--query-gpu=index,memory.used,memory.total", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=20).stdout
+    empty = [int(r.split(",")[0]) for r in q.strip().splitlines() if r.strip() and int(r.split(",")[1]) < 400 and int(r.split(",")[2]) >= 20000]
+except (OSError, _sp.SubprocessError, ValueError):
+    empty = []
+if paths.at(paths.REFINER_UNIVERSR, lab.KIT).is_dir() and empty:   # where upscale_job.OWN reads the weights
+    card = empty[0]
+    lab.free_gpu = lambda need=None, **kw: (card, 24000)  # that empty card, no other
+    lab.daw_insert_async(T, {"set": SET, "lane": "vocals", "links": [{"plugin": "ruach", "sid": "vupscale", "params": {"mode": "subtle"}}], "label": "Air"})
+    t0 = time.time()
+    j8 = wait_insert(1500)
+    vv = [v for v in strip("vocals")["versions"] if v.get("insert") and v["label"] == "INS · Air"]
+    ok8 = j8.get("status") == "done" and len(vv) == 1
+    if ok8:
+        a8, b8 = sf.info(str(sd / "vocals.flac")), sf.info(str(d / vv[0]["path"]))
+        m8 = manifest(vv[0]["path"])
+    check(f"  on the empty card {card}: the voice lane's version, its length and rate kept ({time.time() - t0:.0f} s), made from the lane's file, its top drawn anew",
+          ok8 and abs(b8.frames - a8.frames) <= 1 and b8.samplerate == a8.samplerate and all(f.get("source") == SET + "/vocals.flac" for f in m8["files"] if f.get("file", "").endswith(".flac"))
+          and "top drawn anew" in (m8.get("summary") or ""), (j8.get("error"), vv[:1]))
+    lab.free_gpu = _free_gpu
+else:
+    print("  --    no empty 3090 here now (or no UniverSR): the real render of Voice upscale on a lane not taken")
+lab.engine_unload = _unload
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"test_daw_insert_3122: {'all passed' if not bad else str(len(bad)) + ' FAILED'}")

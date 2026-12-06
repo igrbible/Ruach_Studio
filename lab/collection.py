@@ -1213,6 +1213,12 @@ def trash_list(kit, config_dir=None):
             size = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
             it = {"name": d.name, "day": day.name, "title": meta.get("title") or d.name, "seconds": meta.get("seconds"),
                   "trashed": d.stat().st_mtime, "bytes": size, "favorite": bool(meta.get("favorite"))}
+            # HERESY 3273 (the plan's Librarian item «разбор пространств для корзины»): the workspaces it stood in when it went (1996's .places.json,
+            # the ones a restore puts it back in), so the trash is sorted out by them; [] for a take that stood in none or went before 1996
+            try:
+                it["workspaces"] = [str(w) for w in json.load(open(d / ".places.json", encoding="utf-8")).get("workspaces") or [] if str(w).strip()]
+            except (OSError, ValueError, AttributeError):
+                it["workspaces"] = []
             if marks is not None:
                 n = d.name
                 it.update(rating=marks["ratings"].get(n, 0), fire=n in fire, gem=n in gems, react=react_of(marks["reacts"].get(n, "")),

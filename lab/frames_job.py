@@ -13,7 +13,11 @@ waited for. What a run made is put into the shot by videographer.frame_set (the 
 
     start(kit, name, shots, prompts, heroes, refine)   a plan's drawing, in a thread: shots [i], prompts {i: words}, heroes [i] (with the hero)
     status(kit, name) · cancel(kit, name)              where it stands · the rest of the shots left undrawn (the ones drawing finish)
-    hero_set(kit, name, run, file) · hero_off(kit, name)   the plan's hero, an Artist picture"""
+    hero_set(kit, name, run, file) · hero_off(kit, name)   the plan's hero, an Artist picture
+
+G10-3 (Viktor 28.11.2026 on 2322's row «Ключевые кадры на всех картах сразу»: «оставить опцией (по умолчанию выключено)»): a plan's shots go
+over every free card only when asked (start(..., cards="all"), the room's «Every free card»); unasked, each batch run keeps to one card (cards 1),
+its painter still loaded once for all its shots, so the drawing leaves the other cards to the songs, the trainings and the rest."""
 import json
 import random
 import re
@@ -194,6 +198,11 @@ def _set(kit, name, job, i, rid, row, hero):
             job["errors"].append({"i": i, "error": str(e)[:300]})
 
 
+def _cards(job):
+    """G10-3: the batch run's cards: none (every free card) when the option is on, else one."""
+    return {} if job.get("every") else {"cards": 1}
+
+
 def _phase(job, step, painter, items, extra, put):
     """One step of the drawing: items [(shot, words, seed, reference or None)] as batch runs of one painter (BATCH at most each), every picture
     handed to put(shot, run, row) as it comes; a picture the content filter kept back, or a run that failed, said for its shots."""
@@ -204,7 +213,7 @@ def _phase(job, step, painter, items, extra, put):
         with LOCK:
             job.update(step=step, of=len(part), painted=0, drawing=[x[0] for x in part], cards=[])
         try:
-            rid = _run(dict(extra, painter=painter, by="videographer",
+            rid = _run(dict(extra, painter=painter, by="videographer", **_cards(job),
                             batch=[{"prompt": w[:artist.PROMPT_MAX], "seed": s, "ref": ref} for _, w, s, ref in part]), job)
         except Exception as e:  # noqa: BLE001
             with LOCK:
@@ -275,7 +284,15 @@ def _batch(kit, name, job):
             job.pop("waiting", None)
 
 
-def start(kit, name, shots, prompts, heroes, refine=REFINE, seed=None):
+def every_card(cards):
+    """G10-3: whether a drawing goes over every free card: asked as «all» (the room's option); anything else, one card."""
+    if cards not in (None, "", "all", "one"):
+        raise ValueError("the cards of a drawing: «all» for every free card, else one")
+    return cards == "all"
+
+
+def start(kit, name, shots, prompts, heroes, refine=REFINE, seed=None, cards=None):
+    every = every_card(cards)                             # G10-3: one card unless «all» was asked
     plan = vg.get(kit, name)
     if not plan.get("exists"):
         raise ValueError("no plan for this take yet: Make the plan first")
@@ -300,7 +317,7 @@ def start(kit, name, shots, prompts, heroes, refine=REFINE, seed=None):
         job = {"state": "running", "todo": list(shots), "total": len(shots), "done": 0, "drawing": [], "errors": [], "step": "", "of": 0, "painted": 0,
                "prompts": {int(i): str(prompts.get(str(i)) or prompts.get(i)) for i in shots}, "heroes": heroes,
                "refine": float(refine) if refine else 0.0, "seed": int(seed) if seed is not None else int(plan["seed"]),
-               "started": time.time()}
+               "started": time.time(), "every": every}
         JOBS[name] = job
     threading.Thread(target=_batch, args=(kit, name, job), daemon=True).start()   # HERESY 2322: batch runs over every card, not two runs at a time
     return status(kit, name)

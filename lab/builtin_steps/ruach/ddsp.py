@@ -4,7 +4,7 @@ plays it with its glides, vibrato and breath), or the lane's notes (a MIDI lane 
 the top one where they stack, the instrument silent between them); Auto takes the notes when the lane has them. Transposed by semitones, its
 breath (the model's noise) from 0 to 200 %, its vibrato the voice's own, half of it or none, the recording's room or dry; the result at the lane's
 length and rate and at its loudness (the output knob on top), never over −1 dBFS. In the DAW's insert (HERESY 3122) the lane's version; in the
-Refiner a lane of its own beside the stem, or the stem's version. Behind the page's «DAW: next features» until 2.1.1. Every failure said in words.
+Refiner a lane of its own beside the stem, or the stem's version. Behind the page's «DAW: next features» until 2.2.0. Every failure said in words.
 
     python ddsp.py SET_DIR OUTDIR PARAMS.json
 """

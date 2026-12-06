@@ -129,6 +129,9 @@ def mark(name, size, sha, by_sha, by_name):   # name: key(path)
 def report(kit, config_dir):
     """the quick pass with every sum kept so far, and the worker's progress; opens no file"""
     by_sha, by_name = registry(kit)
+    # HERESY 3279: the progress before the sums. The worker writes its last sum, then «finished»; read the other way round, a report could
+    # take the sums from just before the last one and the progress from just after it, «finished» over a file still «unread»
+    prog = _load(_progress_path(config_dir))
     cache = _load(_cache_path(config_dir))
     rows, counts = [], {"ours": 0, "pretend": 0, "unknown": 0, "unread": 0}
     for rel, _p, size, mtime in files(kit):
@@ -138,7 +141,6 @@ def report(kit, config_dir):
         counts[m] += 1
         rows.append({"path": rel, "bytes": size, "mark": m, "sha": sha, "origin": row["origin"] if row and m == "ours" else "",
                      "source": row["source"] if row else "", "want": row["sha"] if row and m == "pretend" else ""})
-    prog = _load(_progress_path(config_dir))
     running = bool(prog.get("pid")) and _alive(prog["pid"]) and not prog.get("finished")
     return {"registry": len(by_sha), "counts": counts, "files": rows, "running": running,
             "progress": {k: prog.get(k) for k in ("done", "total", "bytes", "bytes_total", "started", "finished", "error", "current")}}

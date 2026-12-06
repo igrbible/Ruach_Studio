@@ -56,6 +56,7 @@ FPS = 21.5                          # the codec's frames a second
 FRAMES_MAX = 1400                   # about 65 s a piece
 CONTEXT = 4096                      # prompt, reference and frames
 WINDOW_CONTEXT, WINDOW_FRAMES = 16384, 2048   # HERESY 2698: the window mode, as Fish's own server reads (a pass up to 95 s)
+WINDOW_CONTEXT_MAX = 65536          # HERESY 3267: the largest window a tier may ask (window_ctx)
 REDUCED_RE = re.compile(r"max_tokens reduced from (\d+) to (\d+)")
 BANKS = 40                          # expert banks of Drama 3
 UP_S = 1200                         # a server's start and its first piece, at most
@@ -153,7 +154,7 @@ def config(h, port):
     return {"host": "127.0.0.1", "port": port, "backend": back, "device": h.get("vk", 0) if back == "vulkan" else 0, "threads": h["threads"],
             "lazy_load": False, "max_loaded_models": 1,
             "models": [{"id": MODEL_ID, "family": "fish_drama3", "path": str(h["model"]), "task": "tts",
-                        "mode": "streaming" if back == "vulkan" else "offline",   # HERESY 2516
+                        "mode": "streaming" if back == "vulkan" or h.get("stream") else "offline",   # HERESY 2516; HERESY 3267: a whole 3090's window worker too
                         "session_options": dict(h.get("opts") or {}, **{"fish_drama3.cpu_expert_layers": h["cel"],
                                                                          "fish_drama3.context_length": h.get("ctx") or CONTEXT})}]}
 
@@ -236,14 +237,27 @@ def load(device, kit):
     h = {"kit": Path(kit), "device": device, "model": model, "cel": cel, "tier": str(t.get("id") or ""),
          "opts": _opts(t) if device in ("cuda", "xpu") else {}, "threads": int(t.get("threads") or (32 if device == "cpu" else 16)), "bin": server_bin(kit, device),
          "log": logs / "drama3-server.log", "refs": tmp, "proc": None, "url": "", "retries": 0, "vk": vk_index() if device == "xpu" else 0}
-    if t.get("window"):                                # HERESY 2698: the run asked for the window; the lab keeps such a worker apart
-        h["ctx"], h["fcap"] = WINDOW_CONTEXT, WINDOW_FRAMES
+    window_of_tier(h, t, device)                       # HERESY 2698; HERESY 3267
     signal.signal(signal.SIGTERM, lambda *_: (_stop(h), os._exit(0)))
     atexit.register(_stop, h)
     _up(h)
     where = {"cuda": "the card", "xpu": f"the Intel card ({h.get('vk_name') or 'Vulkan'})"}.get(device, "the processor")
     print(f"drama3: {model.name} on {where}, {h['cel']} expert banks in RAM, "
-          f"{h['threads']} threads" + "".join(f", {k.split('.', 1)[1]}={v}" for k, v in h["opts"].items()), flush=True)
+          f"{h['threads']} threads" + (f", window {h['ctx']}" if h.get("fcap") else "") + (", streaming" if h.get("stream") else "") + "".join(f", {k.split('.', 1)[1]}={v}" for k, v in h["opts"].items()), flush=True)
+    return h
+
+
+def window_of_tier(h, t, device):
+    """HERESY 2698: a tier the lab gave with the window starts its server with the window's context and frame cap. HERESY 3267 (the PLAN's
+    «CUDA: потоковая сессия, Q6_K и Q8_0 в окне, окно 32 768 для целых глав»): a whole 3090's window asks its own context (window_ctx, kept
+    between 16 384 and 65 536) and, on CUDA, the streaming session (stream: the codec decodes four frames at a time beside the generation, as
+    on the Intel card since 2516, instead of one graph whose memory grows with the piece). Anything else as before."""
+    if t.get("window"):
+        h["ctx"], h["fcap"] = WINDOW_CONTEXT, WINDOW_FRAMES
+        if t.get("window_ctx"):
+            h["ctx"] = max(WINDOW_CONTEXT, min(int(t["window_ctx"]), WINDOW_CONTEXT_MAX))
+    if device == "cuda" and t.get("stream") is True:
+        h["stream"] = True
     return h
 
 

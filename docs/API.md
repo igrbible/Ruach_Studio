@@ -56,7 +56,7 @@ POST /api/v1/songs
 - `abc`: your own score, in YuE2's two-voice dialect (what the Creator's score drawer holds).
 - `midi_b64`: a standard MIDI file, base64, as the song's melody (below). `midi_key`: the key to write it in when the file has none (`Em`, `Bb`, `F#m`…); `midi_ins`: `auto`, `keep` or `none` (below).
 - `duration`: seconds; left out, 180, or the MIDI file's own length.
-- Also passed on as they are: `loras`, `vae`, `steps`, `solver`, `cfg_scale`, `cfg_lyrics` (the lyrics' own guidance; left out, the engine's 1.6 for the guidance and the lyrics as it, where the Studio's page sends its own two, 2.4 and 1.6), `output_format` (WAV 24-bit unless asked otherwise).
+- Also passed on as they are: `loras`, `vae`, `steps`, `solver`, `cfg_scale`, `cfg_lyrics` (the lyrics' own guidance; left out, the engine's 1.6 for the guidance and the lyrics as it, where the Studio's page sends its own two, 2.4 and 1.6), `output_format` (WAV 24-bit unless asked otherwise). The engine checks them: one it refuses (a decoder not installed, steps past 160, a solver it does not know) comes back with the engine's own status, a 400, and its reason, as `{"error": "the engine refused: unknown decoder (see /props vaes)"}`; a 502 is an engine that failed or did not answer.
 - `workspace`: the take lands there when it is done.
 
 ### A melody as a MIDI file
@@ -85,7 +85,7 @@ curl -sL -o cello.wav $B/takes/$T/audio
 
 ## For agents: the MCP server
 
-`extras/ruach-mcp.py` puts the API before any MCP client (Claude Desktop, Claude Code, others) as twelve tools (`generate_song` takes a MIDI file on the agent's machine as `midi_file`): `generate_song`, `job_status`, `cancel_job`, `list_takes`, `get_take`, `mark_take`, `list_workspaces`, `file_takes`, `export_reaper`, `draw_artwork`, `refine_take`, `studio_health`. It runs where the agent runs and talks HTTP to the Studio. The whole guide to it, every tool with its arguments and an example, the configuration for Claude Code, Claude Desktop and other clients on Linux, macOS and Windows, and what to mind: [MCP.md](MCP.md).
+`extras/ruach-mcp.py` puts the API before any MCP client (Claude Desktop, Claude Code, others) as sixteen tools (`generate_song` takes a MIDI file on the agent's machine as `midi_file`): `generate_song`, `job_status`, `cancel_job`, `list_takes`, `get_take`, `mark_take`, `list_workspaces`, `file_takes`, `export_reaper`, `draw_artwork`, `refine_take`, `studio_health`, `score_from_midi`, `take_timing`, `plan_arrangement`, `save_stem_mix`. It runs where the agent runs and talks HTTP to the Studio. The whole guide to it, every tool with its arguments and an example, the configuration for Claude Code, Claude Desktop and other clients on Linux, macOS and Windows, and what to mind: [MCP.md](MCP.md).
 
 ```bash
 pip install mcp          # once; the SDK's v1 and v2 both do

@@ -201,6 +201,17 @@ def retime(midi_bytes, grid, title=""):
     return buf.getvalue(), f"{grid.get('bpm') or ''} bpm heard, {len(beats)} beats".strip()
 
 
+def stem_files(per, clock, quant="off", num=4, den=4, head=""):
+    """HERESY 3268 (G5-4's check of 04.12.2026: a six-stem export's zip held five files, the piano stem's missing without a word): each stem's own
+    MIDI, {stem: parts} → ({file: bytes}, the stems with no notes). A stem MuScriptor heard no notes in gets no file (an empty track would say
+    nothing more), and the zip says so in no-notes.txt, so a missing stem is never taken for a lost one."""
+    files = {f"{k}.mid": write(v, clock, quant, num, den, f"{head} · {k}") for k, v in per.items() if v}
+    empty = sorted(k for k, v in per.items() if not v)
+    if empty:
+        files["no-notes.txt"] = ("MuScriptor heard no notes in: " + ", ".join(empty) + ". These stems have no MIDI file here.\n").encode("utf-8")
+    return files, empty
+
+
 def zip_of(files):
     """{name: bytes} as a zip's bytes (stored: MIDI files are small and already dense enough)"""
     buf = io.BytesIO()

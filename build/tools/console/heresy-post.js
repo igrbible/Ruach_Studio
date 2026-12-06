@@ -682,6 +682,9 @@
       fetch("/lab/audio/devices", { priority: "low" }).then(function (r) { return r.json(); }).then(function (d) { monSet((d.monitor || {}).out || ""); }, function () { /* no lab: no monitor */ });
     });
     loadPlugins();                                   // HERESY 1460
+    document.addEventListener("change", function (e) { if (e.target.closest && e.target.closest('[data-def-check="yue2.daw.next"]')) plugNextMoved(); });   // HERESY 3242: the switch moved
+    document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#defaultsReset")) setTimeout(plugNextMoved, 0); });   // its Reset too
+    window.addEventListener("storage", function (e) { if (!e.key || e.key === "yue2.daw.next") plugNextMoved(); });   // another tab of the Studio moved it
     cvInit();                                        // HERESY 1506
   }
 
@@ -1823,7 +1826,7 @@
     });
     Array.prototype.forEach.call(root.querySelectorAll("[data-pl-key]"), function (el) {
       var panel = el.closest(".pl-panel");
-      if (panel) fields["pl:" + panel.id + ":" + el.dataset.plKey] = el.type === "checkbox" ? el.checked : el.value;
+      if (panel) fields["pl:" + panel.id + ":" + el.dataset.plKey] = el.type === "checkbox" ? el.checked : el.dataset.want || el.value;   // 3242's follow-up: a choice waiting for its list kept as chosen
     });
     return fields;
   }
@@ -1840,7 +1843,10 @@
       else {
         var v = String(f[k]);
         if (el.value === v) return;
-        if (el.tagName === "SELECT" && !Array.prototype.some.call(el.options, function (o) { return o.value === v; })) return;
+        if (el.tagName === "SELECT" && !Array.prototype.some.call(el.options, function (o) { return o.value === v; })) {
+          if (el.dataset.plWait) { el.dataset.want = v; n++; }   // HERESY 3242, the verifier's follow-up of 04.12: a choice whose list the lab has not given yet, set when it comes (plugPick), counted
+          return;
+        }
         el.value = v;
       }
       el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -2515,20 +2521,36 @@
   // read as «no plugins», and the steps the plugins bring, the Studio's own among them (the stems mended, the voice's upscale…), were left off the list
   // and the canvas without a word until F5. Now a 404 (an older lab) is none; any other refusal is said under the steps and asked again every 10 s
   // for two minutes, then said once more with F5 as the way
+  // HERESY 3242 (DAW Ф4 · 06 and Ф3 · 04 on the Refiner's canvas, 2.2.0 dark): asked with next=1 while Engine → Defaults → «DAW: next features» is
+  // on, as the DAW's Chain card asks (3176), so «Plugin (VST3, LV2)» and «Instrument (DDSP)» are nodes too; the switch moved with the page open, asked
+  // again, and a step the new answer no longer lists (the next release's, the switch off) leaves the list and the canvas, no reload
+  function plugNext() { return !!(window.ruachDawNext && window.ruachDawNext()); }
+  function plugNextMoved() { if (plug.asked !== undefined && plug.asked !== plugNext()) loadPlugins(); }
+  function plugDrop(id) {
+    var s = plug.steps[id], el = $(id), at = STEPS.indexOf(s);
+    if (FACE[id]) faceOff(id);
+    if (CV.open === id) cvClose(true);
+    if (el) el.remove();
+    if (at >= 0) STEPS.splice(at, 1);
+    delete plug.steps[id];
+  }
   function loadPlugins() {
     if (!window.fetch) return;
     clearTimeout(plug.timer);
-    fetch("/lab/plugins", { priority: "low" }).then(function (r) {
+    var nx = plug.asked = plugNext(), ask = plug.ask = (plug.ask || 0) + 1;   // HERESY 3242
+    fetch("/lab/plugins" + (nx ? "?next=1" : ""), { priority: "low" }).then(function (r) {
       if (r.status === 404) return { plugins: [] };
       return r.json().then(function (b) { if (!r.ok) throw new Error((b && b.error) || "HTTP " + r.status); return b; }, function () { throw new Error("HTTP " + r.status); });
     }).then(function (d) {
-      var was = plug.failed;
-      plug.failed = ""; plug.tries = 0;
+      if (ask !== plug.ask) return;                  // HERESY 3242: a later ask (the switch moved meanwhile) answers instead
+      var was = plug.failed, wasNext = plug.next;
+      plug.failed = ""; plug.tries = 0; plug.next = nx;
       if (was) paintBar();                           // HERESY 2339: the word under the steps goes with the failure
-      var added = 0, after = $("debuzzPanel") || $("upscalePanel");
+      var added = 0, after = $("debuzzPanel") || $("upscalePanel"), listed = {};
       (d.plugins || []).filter(function (pl) { return !window.HeresyPro || window.HeresyPro.keep(pl); }).forEach(function (pl) {   // HERESY 1599
         (pl.steps || []).filter(function (st) { return st.canvas !== false; }).forEach(function (st) {   // HERESY 2006: a step another room runs is no node
           var id = "pl-" + pl.id + "-" + st.id + "Panel";
+          listed[id] = 1;
           if ($(id)) return;
           var s = { id: id, step: "plugin:" + pl.id + ":" + st.id, label: st.label, say: st.say || pl.name, plugin: pl.id, pstep: st.id, spec: st, name: pl.name,
                     group: st.group || "finish", builtin: !!pl.builtin };   // HERESY 1553: the Studio's own, its words translated
@@ -2551,7 +2573,9 @@
           added++;
         });
       });
-      if (!added) return;
+      var gone = wasNext && !nx ? Object.keys(plug.steps).filter(function (id) { return !listed[id]; }) : [];   // HERESY 3242: the switch off, the next release's steps out
+      gone.forEach(plugDrop);
+      if (!added && !gone.length) return;
       paintBar();
       pipePaint();                                   // HERESY 1553: a pipeline's chips name the steps now here
       var want = recall();
@@ -2559,6 +2583,7 @@
       paintPluginSources();
       plugRealm(state.take && state.take.name);       // HERESY 2312: the take in hand already: its realm's own steps
     }, function (e) {                                 // HERESY 2339: said and asked again, never taken for no plugins
+      if (ask !== plug.ask) return;                  // HERESY 3242
       plug.failed = failOf(e);
       if (plug.tries++ < 12) plug.timer = setTimeout(loadPlugins, 10000);
       else if (chain.hooks && chain.hooks.toast) chain.hooks.toast(plugWord(), "bad");
@@ -2604,7 +2629,58 @@
     d.querySelector(".pl-source").addEventListener("change", function () { this.dataset.touched = "1"; });   // HERESY 1465: his pick stays
     if (s.builtin && /^(pianoteq|organteq|airteq)$/.test(s.pstep) && window.HeresyPianoteq) window.HeresyPianoteq.mount(d, s.pstep);   // HERESY 1977, 2036: Modartt's own panel
     if (s.builtin && s.pstep === "nam" && window.HeresyNam) window.HeresyNam.mount(d, s);   // HERESY 2987: the Amp (NAM) step's captures, read anew at each opening
+    if (s.builtin && (s.pstep === "vst" || s.pstep === "ddsp")) plugPick(d, s);   // HERESY 3242: its plugin or instrument chosen from what the lab has here
     return d;
+  }
+  // HERESY 3242: «Plugin (VST3, LV2)» and «Instrument (DDSP)» on the Refiner's canvas: the text field a step's panel keeps hidden (its plugin, its
+  // instrument) a choice of what the lab has here (GET /lab/vst/plugins with each one's audit, GET /lab/ddsp/instruments), asked once the panel is
+  // made (only with «DAW: next features» on, the only time the steps are listed); a plugin refused, not hosted here, or the lab failing said in
+  // words, never as «none here»; a plugin's knobs stay its own defaults here (a lane's chain in the DAW sets them). No plugin chosen, no run
+  function plugPick(d, s) {
+    var vst = s.pstep === "vst", key = vst ? "plugin" : "instrument", hid = d.querySelector('input[type="hidden"][data-pl-key="' + key + '"]');
+    var spec = (s.spec.params || []).filter(function (p) { return p.key === key; })[0];
+    if (!hid || !spec || !window.fetch) return;
+    var lab = document.createElement("label");
+    lab.className = "field pl-pick";
+    if (spec.tip) lab.dataset.tip = spec.tip;
+    lab.innerHTML = '<span class="label">' + esc(spec.label) + '</span><select data-pl-key="' + key + '"><option value="">' + esc(tr("Loading…")) + "</option></select>";
+    hid.parentNode.replaceChild(lab, hid);
+    var sel = lab.querySelector("select"), run = d.querySelector(".pl-run"), grid = d.querySelector(".rm-grid"), say = document.createElement("p");
+    sel.dataset.plWait = "1";                       // the verifier's follow-up of 04.12: a setup, clone or profile set before the list comes is kept (fieldsSet), set when it comes
+    say.className = "row-hint pl-pick-say";
+    grid.parentNode.insertBefore(say, grid.nextSibling);
+    var words = function (good, bad) {
+      say.innerHTML = good.map(function (t) { return "<span>" + esc(t) + "</span>"; }).concat(bad.map(function (t) { return '<span class="is-bad" style="color:var(--bad,#c33)">' + esc(t) + "</span>"; })).join(" ");
+    };
+    var gate = function () { if (vst) run.disabled = !sel.value; };
+    sel.addEventListener("change", gate);
+    gate();
+    fetch(vst ? "/lab/vst/plugins" : "/lab/ddsp/instruments", { priority: "low" }).then(function (r) {
+      return r.json().then(function (b) { if (!r.ok) throw new Error((b && b.error) || "HTTP " + r.status); return b; }, function () { throw new Error("HTTP " + r.status); });
+    }).then(function (b) {
+      var want = sel.dataset.want || "";
+      delete sel.dataset.plWait; delete sel.dataset.want;
+      var all = (vst ? b.plugins : b.instruments) || [], ok = all.filter(function (x) { return x.ok && (!vst || x.hosted); });
+      var no = all.filter(function (x) { return !x.ok; }), off = vst ? all.filter(function (x) { return x.ok && !x.hosted; }) : [];
+      sel.innerHTML = (vst ? '<option value="">' + esc(tr("choose a plugin")) + "</option>" : "") + ok.map(function (x) {
+        return '<option value="' + esc(x.id) + '" translate="no">' + esc(x.name + (vst ? " · " + String(x.format || "").toUpperCase() : "")) + "</option>"; }).join("");
+      if (!vst && !ok.length) sel.innerHTML = '<option value="">' + esc(tr("No DDSP instrument here yet: one is trained from a recording of an instrument (lab/ddsp_train.py) and put in user/ddsp/")) + "</option>";
+      if (want && ok.some(function (x) { return x.id === want; })) sel.value = want;   // the setup's choice, set now its list came
+      var good = [], bad = [];
+      if (want && sel.value !== want) bad.push(tr("The setup's choice is not here: {0}").replace("{0}", want.replace(/^.*\//, "")));
+      if (vst && ok.length) good.push(tr("Its knobs stay the plugin's own here; a lane's chain in the DAW sets them"));
+      if (vst && !all.length) good.push(tr("No plugin here yet: put a VST3 or LV2 bundle into user/audio-plugins/ or the system's plugin folders"));
+      if (no.length) bad.push((vst ? tr("Never loaded, its audit refused it: {0}") : tr("No DDSP instrument here reads: {0}")).replace("{0}", no.map(function (x) { return x.name + " (" + (x.why || "") + ")"; }).join("; ")));
+      if (off.length) good.push(tr("Not played here: {0}").replace("{0}", off.map(function (x) { return x.name + " (" + x.not_hosted + ")"; }).join("; ")));
+      words(good, bad);
+      gate();
+      if (want && sel.value === want) { sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true })); }
+    }, function (e) {
+      delete sel.dataset.plWait;                    // the setup's choice stays kept (fieldsOf), its list never came
+      sel.innerHTML = '<option value="">\u2014</option>';
+      words([], [(vst ? tr("The plugins did not load: {0}") : tr("The DDSP instruments did not load: {0}")).replace("{0}", (e && e.message) || String(e))]);
+      gate();
+    });
   }
   function paintPluginSources() {
     var D = window.HeresyDerived, files = D && D.files ? D.files() : [];

@@ -18,6 +18,8 @@ reads in the engine's own voice or one's own). Public with the room since 2.0.7 
     POST /reader/say {mode, text, engine, voice, voices, tags, temperature, top_k, seed, card, split, gap, turn_gap, title, workspace}
     POST /reader/stop {id} · /reader/voice {name, lang, text, consent, audio_b64, ext} · /reader/voice-remove {id}
     POST /reader/voice-edit {id, name?, lang?, text?, consent?, audio_b64?, ext?}   HERESY 2885: one's own voice renamed, its words, its clip
+    POST /reader/voice-mood {id, mood, text, consent, audio_b64, ext, clean?} | {id, mood, remove: true}   HERESY 3253: a mood's sample of a voice
+    GET  /reader/voice-file?id=VOICE&mood=moved|firm   HERESY 3253: that sample's clip
 
 HERESY 2255–2257 (Viktor 08.11.2026: «гони Драму в комнату»; «правка ударения прямо из дубля, чтобы не регенерить снова полный»): the open engine in
 lab/reader_engines/drama3; the stresses put in before an engine reads (reader_stress.py: his own marks first, then the user's dictionary, then
@@ -130,6 +132,14 @@ SEAM_FADE_S = 0.03                  # HERESY 2420: since 2420 this long: 12 ms c
 ENGINE_TRIES = 3                    # HERESY 2422: a piece the engine failed on, asked this many times in all, each with another seed
 SPLITS = ("sentence", "verse")
 PAR_VOICE = re.compile(r"(\*|[gv]:[A-Za-z0-9._:-]{1,120})?")   # HERESY 2947: a paragraph's voice: «» as above, «*» the run's own, a group or a voice
+# HERESY 3253 (the PLAN's Narrator item «Живость: 2–3 образца разного настроения на голос», the mockup of 18.11.2026 Viktor approved on 20.11: «строим как
+# нарисовано»): a voice's moods. Calm is its own clip; moved and firm are a sample each beside it (<voice>.mood-moved.wav, its words in the
+# voice's JSON under "moods"). A paragraph's tag [mood:moved] picks that sample as the reference of its pieces and of the paragraphs after it,
+# until another mood tag; [mood:calm] goes back to the voice's own clip. The tag is the Studio's direction, never the engine's words: taken out
+# of the text always, heeded unless the run says moods: false. A voice with no sample of the mood asked reads in its own clip, and the run says so
+MOODS = ("calm", "moved", "firm")
+MOOD_SAMPLES = ("moved", "firm")
+MOOD_TAG = re.compile(r"\[\s*mood\s*:\s*([^\[\]\n]{0,160}?)\s*\]", re.I)   # 3253b: any length an engine's tag may be, so none reaches the engine
 TIER_AUTO = ("auto-speed", "auto-quality")      # HERESY 2263: an engine with tiers picks by the room free now, speed or quality first
 GRADES = ("green", "yellow", "red")          # HERESY 2300: a tier's grade from the raw test of its quant (no re-read): stable, medium, undesirable
 TIER_DEV = ("cuda", "xpu", "cpu")              # HERESY 2426: xpu, an Intel card's tier (Drama 3 through Vulkan on the Arc)
@@ -293,6 +303,38 @@ def _window_of(w):
         return None
 
 
+# HERESY 3267 (the PLAN's Narrator item «CUDA: потоковая сессия, Q6_K и Q8_0 в окне, окно 32 768 для целых глав… ждёт окна на картах»): an engine's
+# window on a whole CUDA card (its manifest's "window_cuda": the window's keys, «stream», the expert banks in RAM by quant, the card's room).
+# A window run placed on a 3090 in a tier that takes the whole card reads in it: a whole chapter's history in its rows, the codec streamed,
+# more of the experts in the machine's memory for the larger context (measured 03-04.12 on Luke 15, the kitchen day-2026-12-03/g6-narrator);
+# a shared card's tier, the Intel card and the processor keep the window of 2698 as it was
+WINDOW_CARD_MB = 20000
+
+
+def _window_cuda_of(w):
+    base = _window_of(w)
+    if base is None:
+        return None
+    cel = w.get("cel") if isinstance(w.get("cel"), dict) else {}
+    return dict(base, stream=w.get("stream") is not False, cel={str(k): max(0, min(int(v), 40)) for k, v in cel.items() if isinstance(v, int)},
+                card_mb=max(8000, int(w.get("card_mb") or WINDOW_CARD_MB)))
+
+
+def window_tier(eng, tier, dev):
+    """HERESY 2698: a window run's tier, a worker of its own («+window»), and the window its history is counted by. HERESY 3267: on a CUDA card in a
+    tier that takes the whole card (its need at least window_cuda's card_mb), the card's own window: its context and stream asked of the engine,
+    at least the banks in RAM measured for its quant, the larger history rows; elsewhere (a shared card's tier, the Intel card, the processor,
+    an engine without one) the manifest's window as before."""
+    win, wc = eng.get("window"), eng.get("window_cuda")
+    if not tier:
+        return tier, win
+    if not wc or dev != "cuda" or tier.get("device") != "cuda" or int(tier.get("need_mb") or 0) < wc["card_mb"]:
+        return dict(tier, id=tier["id"] + "+window", window=True), win
+    cel = max(int(tier.get("cel") or 0), int(wc["cel"].get(str(tier.get("quant")), 0)))
+    t = dict(tier, id=f"{tier['id']}+window{wc['context']}", window=True, window_ctx=wc["context"], stream=wc["stream"], cel=cel)
+    return t, {k: wc[k] for k in ("context", "frames", "history_rows", "piece_chars", "stream")}
+
+
 def scenes_of(ps, most, chars, style=""):
     """HERESY 2699: a dialog's turns gathered into scenes, each read in one pass, as Drama 3 is built to read (Fish itself cuts a scene at
     three speakers): consecutive turns while the scene holds at most `most` voices and `chars` characters (a turn is never cut); a turn with
@@ -379,6 +421,7 @@ def _engine_of(d, own):
             "missing": _missing(m.get("needs"), tiers), "setup": _setup_of(m.get("setup")),
             "bridge": "narration" if m.get("bridge") == "narration" else "",   # HERESY 2695/2698: the manifest's own, which never reached here
             "window": _window_of(m.get("window")),
+            "window_cuda": _window_cuda_of(m.get("window_cuda")),   # HERESY 3267
             "scene": {"voices": max(2, min(int((m.get("scene") or {}).get("voices") or 3), 16))} if isinstance(m.get("scene"), dict) else None}   # HERESY 2699
 
 
@@ -610,8 +653,20 @@ def _voice_rows():
                      "gender_set": v.get("gender_set") if v.get("gender_set") in SEXES else "", "gender_heard": v.get("gender") if v.get("f0_by") == "pyin" else "",
                      "f0": v.get("f0") if v.get("f0_by") == "pyin" else None,
                      "cleaned": (v.get("clip_cleaned") or {}).get("mode") or "",   # HERESY 2894
+                     "moods": _moods_of(j.stem, v),   # HERESY 3253
                      "bright": v.get("bright"), "text": str(v.get("text") or "")[:300], "seconds": v.get("seconds")})
     return rows
+
+
+def _moods_of(vid, v):
+    """HERESY 3253: a voice's mood samples there are: {mood: {text, seconds}} for moved and firm, each whose clip is beside the voice."""
+    ms = v.get("moods") if isinstance(v.get("moods"), dict) else {}
+    return {m: {"text": str((ms.get(m) or {}).get("text") or "")[:300], "seconds": (ms.get(m) or {}).get("seconds")}
+            for m in MOOD_SAMPLES if isinstance(ms.get(m), dict) and _mood_path(vid, m).is_file()}
+
+
+def _mood_path(vid, mood):
+    return voices_home() / f"{vid}.mood-{mood}.wav"
 
 
 REG = {"male": ((0, 105, "low"), (105, 135, "middle"), (135, 1e9, "high")), "female": ((0, 185, "low"), (185, 225, "middle"), (225, 1e9, "high"))}
@@ -731,9 +786,16 @@ def _measure_all():
             _measure_one(j)
 
 
-def voice_file(vid):
+def voice_file(vid, mood=""):
     if not VOICE_RE.match(str(vid or "")):
         raise ValueError("bad voice id")
+    if mood:                                             # HERESY 3253: a mood's sample
+        if mood not in MOOD_SAMPLES:
+            raise ValueError("a mood's sample: moved or firm")
+        p = _mood_path(vid, mood)
+        if not p.is_file():
+            raise FileNotFoundError(f"no {mood} sample of {vid}")
+        return p
     p = voices_home() / (vid + ".wav")
     if not p.is_file():
         raise FileNotFoundError(f"no voice {vid}")
@@ -798,7 +860,7 @@ def voice_remove(body):
     wav = voice_file(vid)
     gone = voices_home().parent / "voices-removed"
     gone.mkdir(exist_ok=True)
-    for f in (wav, wav.with_suffix(".json")):
+    for f in [wav, wav.with_suffix(".json")] + [_mood_path(vid, m) for m in MOOD_SAMPLES]:   # HERESY 3253: its mood samples with it
         if f.exists():
             shutil.move(str(f), str(gone / f.name))
     _say(f"the voice {vid} put aside (reader/voices-removed/)")
@@ -916,6 +978,95 @@ def _voice_ref(vid, vs):
     text = vs[vid]["text"]
     import zlib
     return {"key": f"voice:{vid}@{at}:{zlib.crc32(text.encode('utf-8')):08x}", "wav": str(w), "text": text}
+
+
+def _mood_ref(vid, vs, mood):
+    """HERESY 3253: the mood's sample of a voice as a piece's reference, or None (calm, no mood, or a voice with no sample of it: its own clip).
+    Its key carries the sample's time and words, as a voice's does (2885)."""
+    if mood not in MOOD_SAMPLES or not vid or mood not in ((vs.get(vid) or {}).get("moods") or {}):
+        return None
+    w = _mood_path(vid, mood)
+    try:
+        at = w.stat().st_mtime_ns
+    except OSError:
+        return None
+    text = vs[vid]["moods"][mood].get("text") or ""
+    import zlib
+    return {"key": f"voice:{vid}#{mood}@{at}:{zlib.crc32(text.encode('utf-8')):08x}", "wav": str(w), "text": text}
+
+
+def voice_mood(body):
+    """HERESY 3253: a mood's sample of a voice kept ({id, mood, text, consent, audio_b64, ext, clean?}) or put aside ({id, mood, remove: true}).
+    A voice of one's own or a made one (never a stock voice: the Studio's set stays as it ships); moved or firm (calm is the voice's own
+    clip, edited as the voice). A clip is kept only on the word that its voice's owner consented, as any clip (it may be another person's);
+    a sample replaced or removed goes aside into reader/voices-removed/ under its time, never deleted."""
+    vid, mood = str(body.get("id") or ""), str(body.get("mood") or "")
+    wav = voice_file(vid)
+    j = wav.with_suffix(".json")
+    v = _json(j, {})
+    if not isinstance(v, dict) or vid.startswith("stock-") or v.get("kind") == "stock":
+        raise ValueError("a mood's sample is kept for a voice of one's own or a made one, never the Studio's stock voices")
+    if mood not in MOOD_SAMPLES:
+        raise ValueError("a mood's sample: moved or firm (calm is the voice's own clip)")
+    ms = v.get("moods") if isinstance(v.get("moods"), dict) else {}
+    dst, gone = _mood_path(vid, mood), voices_home().parent / "voices-removed"
+    if body.get("remove") is True:
+        if dst.is_file():
+            gone.mkdir(exist_ok=True)
+            shutil.move(str(dst), str(_aside(gone, f"{vid}.mood-{mood}")))
+        ms.pop(mood, None)
+        v["moods"] = ms
+        _write(j, v)
+        _say(f"the {mood} sample of {v.get('name') or vid} put aside (reader/voices-removed/)")
+        return dict(next((r for r in _voice_rows() if r["id"] == vid), {"id": vid}), changed=["removed"])
+    if body.get("consent") is not True:
+        raise ValueError("a mood's sample is kept only on your word that its voice's owner consented: cloning a voice without consent is a crime "
+                         "in many countries, and the responsibility is yours")
+    text = " ".join(str(body.get("text") or "").split())[:600]
+    if not text:
+        raise ValueError("the sample's words: what is said in its clip")
+    try:
+        raw = base64.b64decode(str(body.get("audio_b64") or ""), validate=True)
+    except (ValueError, TypeError):
+        raise ValueError("the clip did not come whole")
+    if not 2000 < len(raw) <= 40 * 2 ** 20:
+        raise ValueError("a clip of a few seconds, up to 40 MB")
+    head = upload_guard.inspect(raw, 40)                # HERESY 2659
+    src, _ = upload_guard.keep(raw, voices_home(), f"{vid}.mood-{mood}.source", head)
+    new = voices_home() / f"{vid}.mood-{mood}.new.wav"
+    pr = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-t", "30", "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(new)],
+                        capture_output=True, text=True, timeout=300, encoding="utf-8", errors="replace")
+    src.unlink(missing_ok=True)
+    if pr.returncode != 0 or not new.is_file():
+        new.unlink(missing_ok=True)
+        raise ValueError("ffmpeg could not read it: " + (pr.stderr.strip().splitlines() or ["?"])[-1])
+    rec = {"text": text, "at": time.strftime("%Y-%m-%d %H:%M"),
+           "consent": {"given": True, "at": time.strftime("%Y-%m-%d %H:%M"), "how": "the user's own word in the Narrator, under the warning, for a mood's sample"}}
+    clean = _clean_mode(body)                            # HERESY 2894: cleaned as a voice's clip is
+    if clean != "off":
+        cl = voices_home() / f"{vid}.mood-{mood}.clean.wav"
+        try:
+            rec["clip_cleaned"] = {"mode": clean, "profile": v.get("gender_set") or "auto", "at": rec["at"],
+                                   "said": _clean_clip(new, clean, v.get("gender_set") or "auto", cl)}
+        except Exception:
+            cl.unlink(missing_ok=True)
+            new.unlink(missing_ok=True)
+            raise
+        os.replace(str(cl), str(new))
+    try:
+        import soundfile as sf
+        rec["seconds"] = round(float(sf.info(str(new)).duration), 2)
+    except Exception:                                    # noqa: BLE001  its length unread: the window counts 15 s for it
+        pass
+    if dst.is_file():
+        gone.mkdir(exist_ok=True)
+        shutil.move(str(dst), str(_aside(gone, f"{vid}.mood-{mood}")))
+    os.replace(str(new), str(dst))
+    ms[mood] = rec
+    v["moods"] = ms
+    _write(j, v)
+    _say(f"the {mood} sample of {v.get('name') or vid} kept, on the user's word of consent")
+    return dict(next((r for r in _voice_rows() if r["id"] == vid), {"id": vid}), changed=[mood])
 
 
 # ---------------------------------------------------------------- cards
@@ -1093,11 +1244,16 @@ def carry_moods(parts, inline):
     return out
 
 
-def pieces(text, mode, split, eng, tags_on, gap, turn_gap, para_gap, carry=True, target=None, par_voices=None):
+def pieces(text, mode, split, eng, tags_on, gap, turn_gap, para_gap, carry=True, target=None, par_voices=None, moods=True, mood_state=None):
     """[{i, speaker, text, plain, gap}]: what each call reads, the words without tags (a reference's own words), the silence after it.
     carry (HERESY 2439): a paragraph's mood carried to its pieces that say none. target (HERESY 2474): a narration's pieces gathered up to
     this many characters instead of TARGET (the run's piece_chars, its cap given in eng). par_voices (HERESY 2947): a narration's voice for
-    each paragraph, «» as the one above, «*» the run's own voice again, else a voice («g:…», «v:…»): its pieces' speaker «¶REF»."""
+    each paragraph, «» as the one above, «*» the run's own voice again, else a voice («g:…», «v:…»): its pieces' speaker «¶REF».
+    moods (HERESY 3253): a paragraph's (a turn's, a verse's) [mood:…] picks its mood, held by the ones after it (a dialog's by each speaker), each
+    piece's «mood»; the tags taken out of the words always, heeded only when moods is true. 3253b (the G6 verifier, 04.12.2026): a tag inside
+    a unit reads from its place on (the words before it in the mood held, a piece ends at it), every tag counts; a narration's mood is held by
+    the paragraph's voice (2947), so a paragraph cast to another voice does not take the narrator's; mood_state, the moods held, given by a
+    book's caller to carry them across its parts."""
     strip = lambda s: " ".join(eng["tag_re"].sub(" ", s).split())
     cap, out = eng["max_chars"], []
     inline = mood_inline(eng) if tags_on and carry else None
@@ -1118,6 +1274,47 @@ def pieces(text, mode, split, eng, tags_on, gap, turn_gap, para_gap, carry=True,
         if marks:
             out[-1]["pause"] = out[-1]["gap"] = round(min(PAUSE_MAX, sum(marks)), 2)
 
+    mood_at = {} if mood_state is None else mood_state  # HERESY 3253: the mood said last, by speaker (a narration's by its paragraph's voice, 3253b)
+    words_in = lambda t: bool(strip(MARK.sub(" ", t)))   # noqa: E731  3253b: words to read, not only an engine's tag or a pause
+
+    def mood_runs(s, who=""):
+        """HERESY 3253b: a unit's words cut at its mood tags, [(mood, words)]: the words before its first tag in the mood held for who, each
+        tag's in its mood from its place on, the last held after it; a mood the Studio does not know changes nothing. A stretch with no words
+        (an engine's tag, a pause) goes with the words after it, as one piece read them before; two stretches of one mood stay one. Off: the
+        tags taken out, the unit whole and no mood."""
+        if not moods:
+            return [(None, MOOD_TAG.sub(" ", s))]
+        runs, at, cur = [], 0, mood_at.get(who)
+        for m in MOOD_TAG.finditer(s):
+            runs.append([cur, s[at:m.start()]])
+            w = m.group(1).strip().lower()
+            if w in MOODS:
+                cur = mood_at[who] = w
+            at = m.end()
+        runs.append([cur, s[at:]])
+        out_, lead_ = [], ""
+        for m, t in runs:
+            t = lead_ + " " + t if lead_ else t
+            if not words_in(t):
+                lead_ = t if t.strip() else lead_
+                continue
+            lead_ = ""
+            if out_ and out_[-1][0] == m:
+                out_[-1][1] += " " + t
+            else:
+                out_.append([m, t])
+        if lead_:
+            if out_:
+                out_[-1][1] += " " + lead_
+            else:
+                out_.append([cur, lead_])
+        return [tuple(x) for x in out_]
+
+    def with_mood(n0, m):
+        if m:
+            for q in out[n0:]:
+                q["mood"] = m
+
     lead = []                                            # HERESY 2334: a pause before the first words
     text = _marked(str(text or "").replace("\r\n", "\n").replace("\r", "\n"))
     if mode == "dialog":
@@ -1132,28 +1329,42 @@ def pieces(text, mode, split, eng, tags_on, gap, turn_gap, para_gap, carry=True,
                 else:
                     turns.append(["", line.strip()])
         for spk, words in turns:
-            parts = keep(_gather(sentences(words), cap, cap))
+            flat = [(m, s) for m, w in mood_runs(words, spk) for s in _gather(sentences(w), cap, cap)]   # 3253b: a piece ends at a mood tag
+            parts = keep([s for _, s in flat])
             for k, s in enumerate(parts):
+                n0 = len(out)
                 add(spk, s, gap if k < len(parts) - 1 else turn_gap)
+                with_mood(n0, flat[k][0])
     elif split == "verse":
         for line in text.split("\n"):
-            s = STRONG.sub("", VERSE_HEAD.sub("", VERSE_HEAD.sub("", line, count=1), count=1)).strip()   # a verse number, then an address
-            if s:
+            # a verse number, then an address; 3253b: found with the mood tags blanked, a tag before or between them leads the verse's words
+            blank, cut = MOOD_TAG.sub(lambda t: " " * len(t.group(0)), line), 0
+            for _ in range(2):
+                h = VERSE_HEAD.match(blank[cut:])
+                cut += h.end() if h else 0
+            line = " ".join(t.group(0) for t in MOOD_TAG.finditer(line[:cut])) + " " + line[cut:]
+            for m, words in mood_runs(STRONG.sub("", line), ""):
+                s = words.strip()
+                n0 = len(out)
                 for seg in MARK_SPLIT.split(s):          # HERESY 2334: a pause inside a verse ends a piece there
                     if MARK.fullmatch(seg):
                         add("", seg, gap)
                     elif seg.strip():
                         for part in _cap(seg.strip(), cap):
                             add("", part, gap)
+                with_mood(n0, m)
     else:
         cur = ""
         for j, par in enumerate(re.split(r"\n\s*\n", text)):
             ref = par_voices[j] if par_voices is not None and j < len(par_voices) else ""
             if ref:                                      # HERESY 2947: a voice of its own from here on, «*» the run's own again
                 cur = "" if ref == "*" else ref
-            parts = keep(_gather(sentences(" ".join(par.split())), target or min(TARGET, cap), cap))
+            flat = [(m, s) for m, w in mood_runs(par, cur) for s in _gather(sentences(" ".join(w.split())), target or min(TARGET, cap), cap)]   # 3253b
+            parts = keep([s for _, s in flat])
             for k, s in enumerate(parts):
+                n0 = len(out)
                 add(("\u00b6" + cur) if cur else "", s, gap if k < len(parts) - 1 else para_gap)
+                with_mood(n0, flat[k][0])
     if out and out[-1].get("pause") is None:            # HERESY 2334: a pause written at the very end stays (room for music after it)
         out[-1]["gap"] = 0.0
     if out and lead:                                     # a pause before the first words: silence before the take's first piece
@@ -1173,6 +1384,10 @@ def piece_ref(run, p, spk, vid, vs, anchors, akey, voice_ref=None):
     hold = not cast and not p.get("speakers") and (run.get("mode") == "narration" or not vid)
     if hold and anchors.get(spk):
         return hold, {"key": akey}, False
+    if cast and p.get("mood"):                           # HERESY 3253: the paragraph's mood picks the voice's sample of it, if it has one
+        mr = _mood_ref(vid, vs, p["mood"])
+        if mr:
+            return hold, mr, hold
     return hold, ((voice_ref or _voice_ref)(vid, vs) if cast else None), hold
 
 
@@ -2102,6 +2317,8 @@ def route_post(path, data, q):
         return 200, glyphs_get()
     if path == "/reader/fix-gaps":                        # HERESY 2334: the pauses shaped by hand, in place or in a copy
         return 200, fix_gaps(data)
+    if path == "/reader/voice-mood":                      # HERESY 3253: a mood's sample of a voice kept or put aside
+        return 200, voice_mood(data)
     if path == "/reader/place":                           # HERESY 3073: a run waiting for a card moved where the busy dialog offered
         return 200, place(data)
     if path == "/reader/check":                           # HERESY 2434: a take heard by Whisper afterwards, its audio untouched
@@ -2435,6 +2652,7 @@ def say(body, design=None):
     split = body.get("split") if body.get("split") in SPLITS else "sentence"
     tags_on = bool(body["tags"]) if isinstance(body.get("tags"), bool) else mode == "dialog"
     carry = body.get("carry") is not False               # HERESY 2439: a paragraph's mood carried to its pieces (false: as before, for an A/B)
+    moods = body.get("moods") is not False               # HERESY 3253: a paragraph's [mood:…] heeded (false: taken out, every piece in its voice's own clip)
     # HERESY 2474 (Viktor 12.11.2026: «есть эмоция, но без арки… Пробуй лечить эмоциональную арку… несколькими методами»): two trials, off
     # unless a run asks. bridge: each piece of a narration read with the piece before it as Drama 3's history (its words and its codec
     # codes, kept beside it since 2419), as upstream reads a long text; the first piece is the reference already (the anchor), so it is
@@ -2469,7 +2687,7 @@ def say(body, design=None):
             raise ValueError("the glyph map changed a [split]: take it out of the map's rules")
         if len(said_parts) > PARTS_MAX:
             raise ValueError(f"{len(said_parts)} parts: {PARTS_MAX} at most in one book")
-        ps, parts, pv_at, pv_cur = [], [], 0, ""
+        ps, parts, pv_at, pv_cur, held = [], [], 0, "", {}   # 3253b: held, the moods said, carried from part to part as 2947's voices are
         for k, (stext, rtext) in enumerate(zip(shown, said_parts)):
             pv = None
             if par_voices is not None:                   # HERESY 2947: a part's own paragraphs, the voice above it carried into its first
@@ -2481,7 +2699,7 @@ def say(body, design=None):
                     if x:
                         pv_cur = "" if x == "*" else x
                 pv_at += n
-            sub = pieces(rtext.strip(), mode, split, peng, tags_on, gap, turn_gap, max(gap, 0.9), carry, pc, pv) if rtext.strip() else []
+            sub = pieces(rtext.strip(), mode, split, peng, tags_on, gap, turn_gap, max(gap, 0.9), carry, pc, pv, moods, held) if rtext.strip() else []
             if not sub:
                 continue
             first = len(ps)
@@ -2494,7 +2712,7 @@ def say(body, design=None):
             for p in ps:
                 p.pop("part", None)
     else:
-        ps = pieces(read_text, mode, split, peng, tags_on, gap, turn_gap, max(gap, 0.9), carry, pc, par_voices)
+        ps = pieces(read_text, mode, split, peng, tags_on, gap, turn_gap, max(gap, 0.9), carry, pc, par_voices, moods)
     if not ps:
         raise ValueError("nothing to read: the text holds only tags or blank lines")
     if len(ps) > PIECES_MAX:
@@ -2576,6 +2794,11 @@ def say(body, design=None):
         run.update(bridge=bridge, piece_chars=pc)
     if par_voices is not None:                           # HERESY 2947: kept for Reuse, Retake and Regenerate
         run["par_voices"] = par_voices
+    if MOOD_TAG.search(read_text):                       # HERESY 3253: the moods the text asked, and whether they were heeded
+        run["moods"] = {"on": moods, "asked": dict(collections.Counter(p["mood"] for p in ps if p.get("mood"))), "used": {}, "missing": {}}
+        unknown = collections.Counter(w for w in (t.group(1).strip().lower() for t in MOOD_TAG.finditer(read_text)) if w not in MOODS)
+        if moods and unknown:                            # 3253b: a tag of a mood the Studio does not know, taken out and said, not read past in silence
+            run["moods"]["unknown"] = dict(unknown)
     if win:                                              # HERESY 2698
         run["window"] = win
     if scene:                                            # HERESY 2699
@@ -3107,7 +3330,7 @@ def yield_arc(why, studio=True):
 # new worker from the anchor piece's own sound and words (the worker that held it ended with the card), the pieces kept handed to the ear first; the
 # piece the song cut, and every one after it, read again. The place (device, card, tier), a voice's clip, words or pitch, or the text and settings
 # changed since: it reads again from its start, saying why (resume_refused). The run says kept_pieces, read_again_pieces and resumed_from.
-RESUME_RUN_KEYS = ("anchors", "stalls", "bridge_missing", "limits")   # what the reading loop writes on the run as it reads
+RESUME_RUN_KEYS = ("anchors", "stalls", "bridge_missing", "limits", "moods")   # what the reading loop writes on the run as it reads (HERESY 3253: moods)
 RESUME_SETTINGS = ("engine", "mode", "lang", "tags", "carry", "style", "temperature", "top_k", "top_p", "seed", "bridge", "window", "scene", "hear",
                    "voices", "design", "piece_chars")
 
@@ -3134,7 +3357,10 @@ def _resume_sig(run, dev, card, tier, vs):
     for v in sorted({x for x in (run.get("voices") or {}).values() if x}):
         row = vs.get(v) or {}
         voices[v] = [(_file_print(voices_home() / (v + ".wav")) or "").split(":")[0] or None, row.get("text"), row.get("f0")]
-    said = [[p.get("i"), p.get("speaker"), p.get("speakers"), p.get("text"), p.get("said"), p.get("plain"), p.get("seed")] for p in run["pieces"]]
+        if row.get("moods"):                             # HERESY 3253: its mood samples too
+            voices[v].append({m: [(_file_print(_mood_path(v, m)) or "").split(":")[0] or None, x.get("text")] for m, x in sorted(row["moods"].items())})
+    said = [[p.get("i"), p.get("speaker"), p.get("speakers"), p.get("text"), p.get("said"), p.get("plain"), p.get("seed")] + ([p["mood"]] if p.get("mood") else [])
+            for p in run["pieces"]]
     sets = json.dumps([{k: run.get(k) for k in RESUME_SETTINGS}, said], sort_keys=True, ensure_ascii=False, default=str)
     return {"place": [dev, card, (tier or {}).get("id")], "voices": voices, "text": hashlib.sha1(sets.encode("utf-8")).hexdigest()}
 
@@ -3308,7 +3534,7 @@ def _work(d, run, job):
                 continue
             dev, card = placed
             if tier and run.get("window"):                # HERESY 2698: its server starts with the window; a worker of its own
-                tier = dict(tier, id=tier["id"] + "+window", window=True)
+                tier, run["window"] = window_tier(eng, tier, dev)   # HERESY 3267: a whole 3090's own window, its history counted by it
             if dev == "xpu":                             # HERESY 3073 (the review): the Intel card waited for outside the heavy turn
                 _arc_wait(rid, job, card, gave)
                 gave = None
@@ -3362,6 +3588,8 @@ def _work(d, run, job):
                             reqs = {i: marks[i]["req"] for i in range(start)}
                         resume = None
                         _write(d / "run.json", run)
+                    if not start and isinstance(run.get("moods"), dict):   # HERESY 3253: a reading from its start counts its moods anew
+                        run["moods"].update(used={}, missing={})
                     for p in run["pieces"][start:]:
                         if job.get("cancel"):
                             raise H["cancelled"]("stopped")
@@ -3370,6 +3598,9 @@ def _work(d, run, job):
                             vid, spk = "", "\u0000scene"
                         akey = f"anchor:{rid}:{spk}"
                         hold, ref, keep = piece_ref(run, p, spk, vid, vs, anchors, akey)   # HERESY 3089: a cast clip reads every piece
+                        if p.get("mood") in MOOD_SAMPLES and isinstance(run.get("moods"), dict) and vid:   # HERESY 3253: said in the take's note
+                            k = "used" if isinstance(ref, dict) and str(ref.get("key", "")).startswith(f"voice:{vid}#{p['mood']}@") else "missing"
+                            run["moods"][k][p["mood"]] = run["moods"][k].get(p["mood"], 0) + 1
                         if asrc:                                  # HERESY 3101: the anchor held by the worker that ended, given to the new one
                             ref = _anchor_ref(ref, asrc)
                         req = {"op": "say", "text": p.get("said") or p["text"], "plain": p["plain"], "ref": ref, "out": str(d / f"piece-{p['i']:03d}.wav"),
@@ -3385,7 +3616,8 @@ def _work(d, run, job):
                             req["keep"] = akey
                         if run.get("window"):                      # HERESY 2698: the first piece and the latest the window holds
                             refs_of = [vid] if not p.get("speakers") else [run["voices"].get(s) or "" for s in p["speakers"]]   # HERESY 2699: a scene's every sample
-                            rows = sum(int(float((vs.get(v) or {}).get("seconds") or 15.0) * 21.5) + (len((vs.get(v) or {}).get("text") or "") + 1) // 2 for v in refs_of)
+                            srow = lambda v: ((vs.get(v) or {}).get("moods") or {}).get(p.get("mood")) or vs.get(v) or {}   # noqa: E731  HERESY 3253: the sample read
+                            rows = sum(int(float(srow(v).get("seconds") or 15.0) * 21.5) + (len(srow(v).get("text") or "") + 1) // 2 for v in refs_of)
                             hx = window_history(hist.get(spk) or [], run["window"], rows, len(req["text"]))
                             if hx:
                                 req["opts"]["previous"] = [{"text": x[1], "codes": str(x[2])} for x in hx]
@@ -3602,9 +3834,11 @@ def _land(d, run, eng):
             f" · {NW.w(ui, 'pieces', run['of'])} · {where}"
             + (" · " + NW.w(ui, "bridge") if run.get("bridge") else "")   # HERESY 2474
             + (" · " + NW.w(ui, "window") if run.get("window") else "")
+            + (" · " + NW.w(ui, "windowCard", run["window"]["context"]) if (run.get("window") or {}).get("stream") else "")   # HERESY 3267
             + (" · " + NW.w(ui, "limits", run["limits"]) if run.get("limits") else "")   # HERESY 2698
             + (" · " + NW.w(ui, "scene", run["scene"]) if run.get("scene") else "")   # HERESY 2699
             + (" · " + NW.w(ui, "stalls", run["stalls"]) if run.get("stalls") else "")   # HERESY 2700
+            + _moods_note(run, ui)   # HERESY 3253
             + (" · " + NW.w(ui, "pieceChars", run["piece_chars"]) if run.get("piece_chars") else "") + (f" · {run['tier']['quant']}" if run.get("tier") else "") +
             " · " + NW.w(ui, "read", f"{secs:.1f}", f"{run.get('read_s', 0):.0f}") + _heard_note(run) + " · " + NW.w(ui, "never") +
             (f" · {eng['license']['credit']}" if (eng.get("license") or {}).get("credit") else "") + "\n—\n")
@@ -3683,6 +3917,23 @@ def _land_book(d, run, eng):
         _say(f"{run['id']} · part {part['k'] + 1} of {len(book['parts'])}: the take {take['name']}")
     (d / "take.wav").unlink(missing_ok=True)            # the whole joined only for the book's gain: its parts are the takes
     return {"name": parts[0]["take"], "seconds": round(total, 2), "parts": parts, "workspace": ws}
+
+
+def _moods_note(run, ui):
+    """HERESY 3253: the moods in the take's note: which samples read how many pieces, which moods a voice had no sample of, or the tags not heeded."""
+    m = run.get("moods")
+    if not isinstance(m, dict):
+        return ""
+    if not m.get("on"):
+        return " · " + NW.w(ui, "moodsOff")
+    out = ""
+    if m.get("used"):
+        out += " · " + NW.w(ui, "moods", ", ".join(f"{k} {n}" for k, n in sorted(m["used"].items())))
+    if m.get("missing"):
+        out += " · " + NW.w(ui, "moodMissing", ", ".join(f"{k} {n}" for k, n in sorted(m["missing"].items())))
+    if m.get("unknown"):                                 # 3253b
+        out += " · " + NW.w(ui, "moodUnknown", ", ".join(f"{k or '∅'} {n}" for k, n in sorted(m["unknown"].items())))
+    return out
 
 
 def _heard_note(run):
@@ -4036,6 +4287,9 @@ def fix(body):
 def _ref_for(d, run, p, vs):
     """The voice a piece is read again in: its cast voice, else the run's anchor piece of its speaker (its chosen version, its plain words)."""
     spk, vid = p["speaker"], run["voices"].get(p["speaker"]) or ""
+    mr = _mood_ref(vid, vs, p.get("mood")) if vid and vid in vs else None   # HERESY 3253: a piece of a mood read again in that sample
+    if mr:
+        return mr
     if run["mode"] == "dialog" and vid and vid in vs:
         return _voice_ref(vid, vs)                       # HERESY 2885
     a = (run.get("anchors") or {}).get(spk)
@@ -4071,7 +4325,7 @@ def _fix_work(d, rid, i, text, plain, words, seed, job):
                 continue
             dev, card = placed
             if tier and run.get("window"):                # HERESY 2698: its server starts with the window; a worker of its own
-                tier = dict(tier, id=tier["id"] + "+window", window=True)
+                tier, _win = window_tier(eng, tier, dev)   # HERESY 3267: the same worker as the run's on a whole 3090
             if dev == "xpu":                             # HERESY 3073 (the review): as a run: the Intel card waited for outside the heavy turn
                 _arc_wait(rid, job, card, gave)          # (a piece read again while the Studio sang there failed at once before)
                 gave = None

@@ -45,7 +45,7 @@ Without systemd: `./lab/start-lab.sh` and then `./start.sh` (it stays in the ter
 heresy/fetch-heresy.sh --listener Q8_0   # the style listener (Qwen2.5-Omni) for training sets, 9.6 GB
 heresy/fetch-heresy.sh --artwork         # the covers' helpers: the prompt writer and the content filter, 8.4 GB (the painters come with --qwen)
 heresy/fetch-heresy.sh --qwen 2512-q4    # the Artist's Qwen-Image 2512 at Q4 with Lightning (Apache-2.0), 31 GB, a 16 GB card (2512-q6: 34.5 GB, 24 GB; 2.1: 33 GB, research licence)
-heresy/fetch-heresy.sh --trainer bf16    # the base the LoRA trainer trains on, with MERT-v2-FullSong and the tokenizer head, 10.5 GB (int8: 6.7 GB)
+heresy/fetch-heresy.sh --trainer bf16    # the base the LoRA trainer trains on, with MERT-v2-FullSong and the tokenizer head, 10.5 GB (int8: 6.7 GB; ftw-bf16: YuE2-RS-FTW-4.6B's own, 12.5 GB)
 heresy/fetch-heresy.sh --backbone BF16   # the full backbone beside a Q8_0 one, 7.2 GB
 heresy/fetch-heresy.sh --ftw BF16       # the Studio's default model, YuE2-RS-FTW-4.6B, whole (9.2 GB), beside the Q8_0 the install brings (Q6_K: 3.8 GB)
 heresy/fetch-heresy.sh --fw 3.4x0.75-Q8_0   # another merge of Ruach Studio's own fine-tune (seven, each at BF16, Q8_0 and Q6_K); --tw 2.0x0.75-Q8_0 the default from 2.0.6 until 2.1.0

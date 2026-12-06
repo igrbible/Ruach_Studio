@@ -32,6 +32,9 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function keep(k, v) { try { if (v == null || v === "") localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* private window */ } }
+  // HERESY 3281: the Studio's two bases by their names, the 4.6B the default (askBase below)
+  var B46 = "YuE2-RS-FTW-4.6B", B3 = "YuE2-3B";
+  var LACK46 = "YuE2-RS-FTW-4.6B, the Trainer's default base: its trainer weights are not here. Engine → Models → LoRA trainer's base fetches them (12.5 GB), or choose YuE2 3B in Base.";
   function toast(t, bad) { state.hooks && state.hooks.toast(t, bad ? "bad" : ""); }
   function api(path, body) {
     var opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
@@ -319,6 +322,8 @@
       else if (el.tagName === "SELECT") { var d0 = Array.prototype.filter.call(el.options, function (op) { return op.defaultSelected; })[0] || el.options[0]; if (d0) el.value = d0.value; }
       else el.value = el.defaultValue;
     });
+    var rb = recall("yue2.trBaseRemember"), bsl = $("tr_base");   // HERESY 3281: a remembered base, else the first, the 4.6B
+    if (bsl && rb && Array.prototype.some.call(bsl.options, function (op) { return op.value === rb; })) bsl.value = rb;
     var cards = recall("yue2.trCards"), c = $("tr_cards");   // the cards this browser gives a run: a habit, not a leftover
     if (c && cards && Array.prototype.some.call(c.options, function (op) { return op.value === cards; })) c.value = cards;
     var o = (like && like.options) || {}, ext = like && like.plugin ? extOf(o.engine) : null, sel = $("tr_engine");
@@ -334,12 +339,18 @@
       });
     } else {
       setKind(like && KINDS[like.kind] ? like.kind : "style");
+      ["tr_lr_curve_ar", "tr_lr_curve_nar"].forEach(function (id) { if ($(id)) $(id).value = ""; });   // G9-2: a new run starts with none
       if (like) {
         var put = function (id, v) { var el = $(id); if (el && v != null && v !== "") el.value = v; };
         ["save_epochs", "rank", "lr", "ar_loss_weight", "ar_kl_weight", "ar_lr_multiplier", "lr_tail_epochs", "ar_cap_tokens"].forEach(function (k) { put("tr_" + k, o[k]); });
         if (o.lr_tail_floor != null) put("tr_lr_tail_floor", Math.round(o.lr_tail_floor * 100));
+        var lc = o.lr_curve && typeof o.lr_curve === "object" ? o.lr_curve : {};   // G9-2: a run's curve again, or none (an old run had none)
+        if ($("tr_lr_curve_ar")) $("tr_lr_curve_ar").value = lrCurveText(lc.ar);
+        if ($("tr_lr_curve_nar")) $("tr_lr_curve_nar").value = lrCurveText(lc.nar);
         ["cot", "quant", "transcriber", "base", "cards"].forEach(function (k) { if (has($("tr_" + k), o[k])) $("tr_" + k).value = String(o[k]); });
-        [["tr_sep", o.do_separation], ["tr_vram_meter", o.vram_meter], ["tr_long_off_card0", o.long_off_card0], ["tr_plateau", +o.val_fraction > 0]].forEach(function (b) { if ($(b[0])) $(b[0]).checked = !!b[1]; });
+        if ($("tr_base") && !has($("tr_base"), o.base) && has($("tr_base"), B3)) $("tr_base").value = B3;   // HERESY 3281: no base in its options (or a merge's file): the 3B's line
+        paintQuant();
+        [["tr_sep", o.do_separation], ["tr_vram_meter", o.vram_meter], ["tr_long_off_card0", o.long_off_card0], ["tr_plateau", +o.val_fraction > 0], ["tr_preview_saves", o.preview_saves]].forEach(function (b) { if ($(b[0])) $(b[0]).checked = !!b[1]; });   // G9-4
         if (like.tracks && (o.steps || like.steps)) put("tr_epochs", Math.max(1, Math.round((o.steps || like.steps) / like.tracks)));
         engineKnobs();
       }
@@ -386,14 +397,16 @@
     }
     if (extOf($("tr_engine").value)) { $("trWarn").innerHTML = ""; return; }   // HERESY 2321: a plugin's trainer, not the Studio's
     var lack = [];                                       // HERESY 1422: the Studio's own trainer, the only one
-    if (!own[q]) lack.push("Comfy-Org's YuE2 " + q + " weights");
+    var on46 = ($("tr_base") ? $("tr_base").value : "") === B46;   // HERESY 3281: the 4.6B's own trainer file, not the 3B's, when it is the base
+    if (on46 && !baseHere(B46)) html += '<p class="tr-warn"><span class="pack-say">' + esc(tr(LACK46)) + "</span> " + (window.HeresyWeights ? window.HeresyWeights.packButton("trainer", "ftw-bf16") : "") + "</p>";
+    if (!on46 && !own[q]) lack.push("Comfy-Org's YuE2 " + q + " weights");
     if (!own.mert) lack.push("MERT-v2-FullSong");
     if (!own.head) lack.push("the realaudio tokenizer head");
     // HERESY 1672: each name in the page's language before the join (the pattern's «{0}» is the whole list, which no key knows)
     // HERESY 2962 (2955's class: no command line for a missing model): said in words, with the button that opens Engine → Models at the trainer's
     // base, its variant the weights asked; MERT-v2-FullSong and the tokenizer head come with it
     if (lack.length) html += '<p class="tr-warn"><span class="pack-say">' + esc(tr("The Studio’s trainer is missing {0}: they come with its base in Engine → Models.").replace("{0}", lack.map(tr).join(", "))) +
-      "</span> " + (window.HeresyWeights ? window.HeresyWeights.packButton("trainer", q) : "") + "</p>";
+      "</span> " + (window.HeresyWeights ? window.HeresyWeights.packButton("trainer", on46 ? "ftw-bf16" : q) : "") + "</p>";
     $("trWarn").innerHTML = html;
   }
 
@@ -1124,6 +1137,31 @@
     var r = runOf(state.sel), host = document.querySelector("#trRunPane .tr-charts");
     if (r && host) host.innerHTML = chartsHtml(r.series || {}, r);
   }
+  // G9-4: a save's preview (lab/save_preview.py) on its chip: its state in the chip's tip, and ▶ beside it once sung (the take from the engine's
+  // library, played here; a second click stops it); one not sung says why
+  var previewAudio = null, previewOn = "";
+  function previewSaid(p) {
+    if (!p || !p.status) return "";
+    // the verifier of 04.12: why it was not sung in the page's language (the lab's sentence and its one value, p.said), not the lab's English
+    var why = Array.isArray(p.said) && p.said[0] ? tr(String(p.said[0])).replace("{0}", p.said[1] == null ? "" : String(p.said[1])) : p.why || "";
+    return p.status === "done" ? "" : p.status === "waiting" ? tr("preview waiting") : p.status === "queued" ? tr("preview queued in the Studio")
+      : p.status === "singing" ? tr("preview singing") : why ? tr("preview not sung: {0}").replace("{0}", why) : tr("preview not sung");
+  }
+  function previewChip(c) {
+    var p = c && c.preview;
+    if (!p || p.status !== "done" || !p.take) return "";
+    var on = previewOn === p.take;
+    return '<button type="button" class="coll-chip tr-prev' + (on ? " is-on" : "") + '" data-prev="' + esc(p.take) + '" aria-label="' + esc(tr("Play this save's preview")) + '" data-tip="' + esc(tr("Play this save's preview")) + '">' + (on ? "\u25a0" : "\u25b6") + "</button>";
+  }
+  function previewPlay(take) {
+    if (previewAudio && previewOn === take) { previewAudio.pause(); previewOn = ""; return paintRun(); }
+    if (!previewAudio) { previewAudio = new Audio(); previewAudio.addEventListener("ended", function () { previewOn = ""; paintRun(); }); }
+    previewOn = take;
+    previewAudio.src = "/library/listen?name=" + encodeURIComponent(take);
+    var go = previewAudio.play();
+    if (go && go.catch) go.catch(function (e) { previewOn = ""; paintRun(); toast(tr("The preview did not play: {0}").replace("{0}", e.message || String(e)), true); });
+    paintRun();
+  }
   function paintRun() {
     var el = $("trRunPane"), r = runOf(state.sel);
     if (!r && state.reading && state.sel) { el.innerHTML = window.HeresyWait ? window.HeresyWait.panel(tr("Reading the runs…")) : '<p class="row-hint tr-empty">' + esc(tr("Reading the runs…")) + "</p>"; return; }   // HERESY 3105   // 2726: its page not in yet
@@ -1198,7 +1236,7 @@
         }).map(function (c) {
           if (c.gone) return '<span class="coll-chip is-gone" data-tip="' + esc([tr("step " + c.step), tr("deleted from disk")].join(" · ")) + '">' + (c.epoch != null ? "e" + epochSaid(c.epoch) : tr("step " + c.step)) + "</span>";
           var why = cand[c.file];
-          return '<button type="button" class="coll-chip' + (c.lora ? " is-in" : "") + (why ? " is-cand" : "") + (c.file === state.epoch ? " is-on" : "") + (pickOn(r) && state.pick.files[c.file] ? " is-pick" : "") + '" data-epoch="' + esc(c.file) + '" data-tip="' + esc([tr("step " + c.step), when(c.saved), c.lora ? tr("in loras/") : "", why ? tr("worth hearing first: " + why) : ""].filter(Boolean).join(" · ")) + '">' + (c.epoch != null ? "e" + epochSaid(c.epoch) : "final") + (c.lora ? " ✓" : "") + "</button>";
+          return '<button type="button" class="coll-chip' + (c.lora ? " is-in" : "") + (why ? " is-cand" : "") + (c.file === state.epoch ? " is-on" : "") + (pickOn(r) && state.pick.files[c.file] ? " is-pick" : "") + '" data-epoch="' + esc(c.file) + '" data-tip="' + esc([tr("step " + c.step), when(c.saved), c.lora ? tr("in loras/") : "", why ? tr("worth hearing first: " + why) : "", previewSaid(c.preview)].filter(Boolean).join(" · ")) + '">' + (c.epoch != null ? "e" + epochSaid(c.epoch) : "final") + (c.lora ? " ✓" : "") + "</button>" + previewChip(c);   // G9-4
         }).join("") + "</div>" +
         "</div>" : "") +
       '<div class="tr-facts"><div class="tr-facts-head">What it was given</div><div class="tr-fgrid">' + givenGrid(r) + "</div></div>";   // HERESY 1833: open always; 2960: drawn by givenGrid
@@ -1217,6 +1255,7 @@
         "<span><em>set</em> <span translate=\"no\">" + esc(r.dataset) + "</span>" + (r.tracks ? " · <span>" + r.tracks + " tracks</span>" : "") + "</span>" +   // HERESY 1166
         "<span><em>rank</em> " + esc(o.rank) + " · lr " + esc(o.lr) + "</span>" +
         (+o.lr_tail_epochs > 0 ? "<span><em>fade</em> " + esc(tr("the last {0} epochs to {1} %").replace("{0}", o.lr_tail_epochs).replace("{1}", Math.round((+o.lr_tail_floor || 0) * 100))) + "</span>" : "") +   // HERESY 1752
+        (o.lr_curve && ((o.lr_curve.ar || []).length || (o.lr_curve.nar || []).length) ? "<span class=\"tr-lrcurve\"><em>LR curve</em> <span translate=\"no\">" + esc([["AR", o.lr_curve.ar], ["NAR", o.lr_curve.nar]].filter(function (c) { return (c[1] || []).length; }).map(function (c) { return c[0] + " " + lrCurveSay(c[1]); }).join("; ")) + "</span></span>" : "") +   // G9-2
         "<span><em>music half</em> AR " + esc(o.ar_loss_weight) + " · KL " + esc(o.ar_kl_weight) + " · <span>speed ×" + esc(o.ar_lr_multiplier) + "</span></span>" +
         "<span><em>mode</em> <span>" + esc(o.cot) + "</span> · " + esc(o.quant) + (o.do_separation ? " · <span>separated</span>" : "") + "</span>" +
         "<span><em>window</em> " + Math.round((o.train_window_frames || 0) / 25) + " s</span>" +
@@ -1460,9 +1499,10 @@
       $("trRunSay").innerHTML = ext.error ? '<span class="tr-err">' + esc(ext.error) + "</span>" : esc(tr(ext.say || ""));
       return;
     }
-    var quant = $("tr_quant").value, engine = $("tr_engine").value, gbm = function (mb) { return (mb / 1024).toFixed(1) + " GB"; };
+    var on46 = ($("tr_base") ? $("tr_base").value : "") === "YuE2-RS-FTW-4.6B";   // G9-5: the 4.6B's peaks apart from the 28-layer models' (theirs as before)
+    var quant = on46 ? "bf16" : $("tr_quant").value, engine = $("tr_engine").value, gbm = function (mb) { return (mb / 1024).toFixed(1) + " GB"; };   // HERESY 3281: the 4.6B trains in bf16
     var measured = (d.runs || []).filter(function (r) { return r.vram_peak_mb > 0 && r.options; });
-    var same = measured.filter(function (r) { return r.options.quant === quant && engineOf(r) === engine; });
+    var same = measured.filter(function (r) { return r.options.quant === quant && engineOf(r) === engine && (String(r.options.base || "") === "YuE2-RS-FTW-4.6B") === on46; });
     var need = same.reduce(function (m, r) { return Math.max(m, r.vram_peak_mb); }, 0);
     var cards = Array.isArray(d.gpus) ? d.gpus : [], big = cards.reduce(function (m, c) { return c.total_mb > m.total_mb ? c : m; }, { total_mb: 0 });
     var free = cards.filter(function (c) { return need && c.free_mb >= need; });
@@ -1524,24 +1564,91 @@
       sel.value = opts.some(function (o) { return o[0] === want; }) ? want : "ruach";
     }
     var bases = [];
+    // G9-5: the Studio's own bases, said when their trainer file is not here. HERESY 3281 (Viktor 04.12.2026: «База у Тренера по умолчанию - 4.6B»): the
+    // 4.6B first and the default, chosen even when its file is not here (the room says so, with its fetch: never the 3B in its place), then YuE2 3B by its name
+    ((state.data && state.data.bases) || []).forEach(function (b) {
+      bases.push([b.id, b.id === B3 ? tr("YuE2 3B, the Studio's own") : b.here ? tr("{0}, the Studio's default model").replace("{0}", b.label) : tr("{0}: its trainer weights are not here").replace("{0}", b.label)]);
+    });
+    if (!bases.some(function (b) { return b[0] === B3; })) bases.push([B3, tr("YuE2 3B, the Studio's own")]);
     engines().forEach(function (e) { (e.bases || []).forEach(function (b) { bases.push(["plugin:" + e.id + ":" + b.id, b.label]); }); });
     if (!$("trBaseField")) {
-      $("tr_engine").closest("label").insertAdjacentHTML("afterend", '<label class="field tr-wide" id="trBaseField" data-tip="' + esc(tr("The weights the adapter learns on: YuE2 3B, the Studio's own (Base weights says which file), or a model a plugin's trainer made. An adapter is used on the weights it learnt on.")) + '"><span class="label">' + esc(tr("Base")) + '</span><select id="tr_base"></select></label>');
-      $("tr_base").addEventListener("change", function () { keep("yue2.trBase", this.value); if (state.data) gate(); });
+      $("tr_engine").closest("label").insertAdjacentHTML("afterend", '<label class="field" id="trBaseField" data-tip="' + esc(tr("The weights the adapter learns on: YuE2-RS-FTW-4.6B, the Studio's default model (its trainer weights from Engine → Models), YuE2 3B, the Studio's own (Base weights says which file), or a model a plugin's trainer made. An adapter is used on the weights it learnt on.")) + '"><span class="label">' + esc(tr("Base")) + '</span><select id="tr_base"></select></label>');
+      $("tr_base").addEventListener("change", function () { keep("yue2.trBase", this.value); paintQuant(); if (state.data) { warn(); gate(); } });   // HERESY 3281: the 4.6B's lack said
     }
     var bs = $("tr_base");
     if (bs.dataset.sig !== JSON.stringify(bases)) {
-      var b0 = bs.value || recall("yue2.trBase") || "";
-      bs.innerHTML = '<option value="">' + esc(tr("YuE2 3B, the Studio's own")) + "</option>" + bases.map(function (b) { return '<option value="' + esc(b[0]) + '">' + esc(b[1]) + "</option>"; }).join("");
+      var b0 = bs.value || recall("yue2.trBaseRemember") || recall("yue2.trBase") || B46;   // HERESY 3281: a remembered base, the last chosen, else the 4.6B
+      bs.innerHTML = bases.map(function (b) { return '<option value="' + esc(b[0]) + '">' + esc(b[1]) + "</option>"; }).join("");
       bs.dataset.sig = JSON.stringify(bases);
-      bs.value = bases.some(function (b) { return b[0] === b0; }) ? b0 : "";
+      bs.value = bases.some(function (b) { return b[0] === b0; }) ? b0 : bases.some(function (b) { return b[0] === B46; }) ? B46 : bases[0][0];
     }
+    paintQuant();
     engineKnobs();
   }
   function factsOf(r) {
     return (r.facts || []).map(function (f) { return "<span><em>" + esc(tr(f[0])) + "</em> " + esc(f[1]) + "</span>"; }).join("") +
       // HERESY 2876: a live run's command line as its unit runs it (the flags a resume took are only there), its paths short
       (r.cmdline && r.cmdline.length ? '<span class="tr-cmd"><em>' + esc(tr("runs as")) + '</em> <code translate="no">' + esc(r.cmdline.slice(1).join(" ").replace(/\/home\/[^ ]*?\/Ruach_Studio\//g, "")) + "</code></span>" : "");
+  }
+  // HERESY 3281 (Viktor 04.12.2026: «База у Тренера по умолчанию - 4.6B. Но лучше прикрутить диалоговое окно.»): the Studio's two bases, the 4.6B the
+  // default. When a run of the Studio's own trainer starts with both offered, the Studio's dialog asks on which: each its why and what it took at the peak on
+  // this machine (the gate's measured peaks), «Remember my choice» kept as yue2.trBaseRemember (Engine → Defaults → The Trainer's base asks again)
+  function baseRow(id) { return ((state.data && state.data.bases) || []).filter(function (b) { return b.id === id; })[0] || null; }
+  function baseHere(id) {
+    var b = baseRow(id), own = (state.data && state.data.own) || {};
+    return b ? !!b.here : id === B3 ? !!(own.bf16 || own.int8) : false;
+  }
+  function paintQuant() {                              // Base weights is the 3B's: the 4.6B and a plugin's base train in bf16
+    var bs = $("tr_base"), q = $("tr_quant");
+    if (bs && q) q.disabled = !!bs.value && bs.value !== B3;
+  }
+  function peakOf(base, quant) {
+    var on46 = base === B46;
+    return ((state.data && state.data.runs) || []).filter(function (r) {
+      return r.vram_peak_mb > 0 && r.options && r.options.quant === quant && engineOf(r) === "ruach" && (String(r.options.base || "") === B46) === on46;
+    }).reduce(function (m, r) { return Math.max(m, r.vram_peak_mb); }, 0);
+  }
+  function baseMemSaid(base) {
+    var q = base === B46 ? "bf16" : $("tr_quant").value, need = peakOf(base, q), gbm = function (mb) { return (mb / 1024).toFixed(1) + " GB"; };
+    var cards = Array.isArray(state.data && state.data.gpus) ? state.data.gpus : [], big = cards.reduce(function (m, c) { return Math.max(m, c.total_mb || 0); }, 0);
+    return (need ? tr("{0}: {1} at the peak on this machine (measured)").replace("{0}", q).replace("{1}", gbm(need)) : tr("{0}: not measured on this machine yet, the first run measures its peak").replace("{0}", q)) +
+      (big ? "; " + tr("the largest card here has {0}").replace("{0}", gbm(big)) : "") + ".";
+  }
+  function askBase() {
+    var cur = $("tr_base").value, keepIt = false;
+    var items = [[B46, tr("The Studio's default model (38 layers): an adapter learnt on it sings on the model the Studio sings with.")],
+                 [B3, tr("For adapters meant for YuE2-3B and its merges (28 layers), and for a card smaller than the 4.6B needs.")]];
+    var pick = items.some(function (it) { return it[0] === cur && baseHere(it[0]); }) ? cur : null;   // a base not here is never chosen for you
+    var html = '<div class="tr-bask" role="radiogroup" aria-label="' + esc(tr("Base")) + '">' + items.map(function (it) {
+      var here = baseHere(it[0]);
+      return '<div class="tr-bask-row"><button type="button" role="radio" class="tr-bask-opt" data-base="' + esc(it[0]) + '" aria-checked="false"' + (here ? "" : " disabled") + ">" +
+        '<span class="tr-bask-name"><b translate="no">' + esc(it[0]) + "</b>" + (it[0] === B46 ? " <em>" + esc(tr("the default, recommended")) + "</em>" : "") + "</span>" +
+        '<span class="tr-bask-why">' + esc(it[1]) + '</span><span class="tr-bask-mem">' + esc(baseMemSaid(it[0])) + "</span></button>" +
+        (here ? "" : '<p class="tr-warn"><span class="pack-say">' + esc(tr("Its trainer weights are not here: Engine → Models fetches them.")) + "</span> " +
+          (window.HeresyWeights ? window.HeresyWeights.packButton("trainer", it[0] === B46 ? "ftw-bf16" : $("tr_quant").value) : "") + "</p>") + "</div>";
+    }).join("") + "</div>" +
+      '<label class="check tr-bask-keep"><input type="checkbox" class="tr-bask-remember" /> <span>' + esc(tr("Remember my choice")) + "</span></label>" +
+      '<p class="row-hint">' + esc(tr("Remembered, a run starts on it without asking; Base among the knobs still changes it for one run, and Engine → Defaults → The Trainer's base asks again.")) + "</p>";
+    return window.HeresyDialog.confirm(tr("On which base to train?"), { html: html, ok: "Choose this base", cls: "tr-bask-box", onBox: function (back, done) {
+      var yes = back.querySelector(".hd-yes");
+      function paint() {
+        Array.prototype.forEach.call(back.querySelectorAll(".tr-bask-opt"), function (b) { var on = b.dataset.base === pick; b.classList.toggle("is-on", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
+        if (yes) yes.disabled = !pick;
+      }
+      back.addEventListener("click", function (e) {
+        var b = e.target.closest(".tr-bask-opt");
+        if (b && !b.disabled) { pick = b.dataset.base; paint(); }
+        if (e.target.closest("button[data-pack]")) done(false);   // Engine → Models opens at the base's row (heresy-weights.js); this dialog closes
+      });
+      back.querySelector(".tr-bask-remember").addEventListener("change", function () { keepIt = this.checked; });
+      paint();
+    } }).then(function (ok) {
+      if (!ok || !pick) return null;
+      $("tr_base").value = pick; keep("yue2.trBase", pick);
+      if (keepIt) keep("yue2.trBaseRemember", pick);
+      paintQuant(); warn(); gate();
+      return pick;
+    });
   }
   function startExt(set, ext) {
     var spec = { dataset: set, name: slug($("trRunName").value || set + "-" + ext.id), engine: ext.id };
@@ -1573,7 +1680,27 @@
     if (o.long_off_card0) said.push(tr("the shortest tracks to the first card"));
     return said.join(", ");
   }
-  function startRun() {
+  // G9-2 (PLAN, Заказы 16.11.2026: «кривая LR по точкам «эпоха → LR» отдельно для AR и NAR, между точками плавно, сторож держит каждое значение
+  // в 1e-6…1e-4»): a half's field «0:5e-5, 2:1e-5» as the lab takes it, [[epoch, lr], …] sorted, or a refusal in words (the lab's guard says the same)
+  function lrCurveOf(text, half) {
+    var parts = String(text || "").split(/[,;]/).map(function (x) { return x.trim(); }).filter(Boolean), out = [], seen = {};
+    for (var i = 0; i < parts.length; i++) {
+      var m = /^([0-9]*\.?[0-9]+)\s*:\s*([0-9]*\.?[0-9]+(?:e[-+]?[0-9]+)?)$/i.exec(parts[i]);
+      if (!m) return { error: tr("LR curve, {0}: «{1}» is not epoch:rate (for example 0:1e-4, 2:5e-5).").replace("{0}", half).replace("{1}", parts[i]) };
+      var e = parseFloat(m[1]), r = parseFloat(m[2]);
+      if (!(e >= 0 && e <= 1000)) return { error: tr("LR curve, {0}: epoch {1} is outside 0…1000.").replace("{0}", half).replace("{1}", m[1]) };
+      if (!(r >= 1e-6 * (1 - 1e-9) && r <= 1e-4 * (1 + 1e-9))) return { error: tr("LR curve, {0}: the rate at epoch {1} is outside 1e-6…1e-4.").replace("{0}", half).replace("{1}", m[1]) };
+      if (seen[e]) return { error: tr("LR curve, {0}: epoch {1} twice.").replace("{0}", half).replace("{1}", m[1]) };
+      seen[e] = 1; out.push([e, r]);
+    }
+    if (out.length > 32) return { error: tr("LR curve, {0}: at most 32 points.").replace("{0}", half) };
+    return { points: out.sort(function (a, b) { return a[0] - b[0]; }) };
+  }
+  function lrCurveSay(pts) {                             // «0→5e-5 · 2→1e-5», as the trainer's log says it
+    return (pts || []).map(function (p) { return (+p[0]) + "\u2192" + (+p[1]).toExponential(0).replace("e-0", "e-").replace("e+0", "e+"); }).join(" \u00b7 ");
+  }
+  function lrCurveText(pts) { return (pts || []).map(function (p) { return (+p[0]) + ":" + (+p[1]); }).join(", "); }
+  function startRun(asked) {
     var set = state.set;
     if (!set) return toast("Pick a set (made in step 2)", true);
     var ext = extOf($("tr_engine").value);
@@ -1583,18 +1710,28 @@
     // HERESY 1752: the rate's fade over the run's last epochs, down to a per cent of itself (the lab and the trainer take it as a share)
     spec.lr_tail_epochs = Math.max(0, parseFloat($("tr_lr_tail_epochs") && $("tr_lr_tail_epochs").value) || 0);
     spec.lr_tail_floor = Math.max(0, Math.min(100, parseFloat($("tr_lr_tail_floor") && $("tr_lr_tail_floor").value) || 0)) / 100;
+    var cAr = lrCurveOf($("tr_lr_curve_ar") && $("tr_lr_curve_ar").value, "AR"), cNar = lrCurveOf($("tr_lr_curve_nar") && $("tr_lr_curve_nar").value, "NAR");   // G9-2
+    if (cAr.error || cNar.error) return toast(cAr.error || cNar.error, true);
+    if (cAr.points.length || cNar.points.length) spec.lr_curve = { ar: cAr.points, nar: cNar.points };
+    // the verifier of 04.12: at AR speed 0 the AR stays still and its curve is not used (the trainer's rule), so the confirmation says that, not the curve
+    var arStill = !(spec.ar_lr_multiplier > 0) && cAr.points.length > 0;
+    var curveSaid = spec.lr_curve ? [["AR", arStill ? [] : cAr.points], ["NAR", cNar.points]].filter(function (c) { return c[1].length; }).map(function (c) { return c[0] + " " + lrCurveSay(c[1]); }).join("; ") : "";
     spec.cot = $("tr_cot").value; spec.quant = $("tr_quant").value; spec.do_separation = $("tr_sep").checked;
     spec.transcriber = $("tr_transcriber") ? $("tr_transcriber").value : "";   // HERESY 2328: the sheets' transcriber (2359: none said, the set's own)
     var baseSel = $("tr_base"), baseSaid = "";            // HERESY 2321: a plugin's base, bf16 always
-    if (baseSel && baseSel.value) { spec.base = baseSel.value; spec.quant = "bf16"; baseSaid = baseSel.options[baseSel.selectedIndex].textContent; }
+    if (baseSel && baseSel.value) { spec.base = baseSel.value; if (spec.base !== B3) spec.quant = "bf16"; baseSaid = baseSel.options[baseSel.selectedIndex] ? baseSel.options[baseSel.selectedIndex].textContent : spec.base; }   // HERESY 3281: the 3B by its name, at the quant asked
     spec.cards = Math.max(1, parseInt($("tr_cards") && $("tr_cards").value, 10) || 1);   // HERESY 1631
     spec.vram_meter = !!($("tr_vram_meter") && $("tr_vram_meter").checked);   // HERESY 1832: 1815's meter and guard
+    if ($("tr_preview_saves") && $("tr_preview_saves").checked) spec.preview_saves = true;   // G9-4: off, the run is sent as before
     spec.long_off_card0 = !!($("tr_long_off_card0") && $("tr_long_off_card0").checked);
     spec.ar_cap_tokens = Math.max(0, Math.min(65536, parseInt($("tr_ar_cap_tokens") && $("tr_ar_cap_tokens").value, 10) || 0));
     var guard = guardSaid(spec);
     keep("yue2.trCards", String(spec.cards));
     if ($("tr_plateau") && $("tr_plateau").checked) { spec.val_fraction = 0.02; spec.patience = 3; }   // HERESY 1622: the plateau, then the sound half alone
     if (runOf(spec.name)) return toast("A run named " + spec.name + " is there already: give this one its own name", true);
+    // HERESY 3281: «На какой базе учить?» when both of the Studio's bases are offered and no choice is remembered; then this start again, on the base chosen
+    if (asked !== true && (spec.base === B46 || spec.base === B3) && baseRow(B46) && !recall("yue2.trBaseRemember")) return askBase().then(function (b) { if (b) startRun(true); });
+    if (spec.base === B46 && !baseHere(B46)) return toast(tr(LACK46), true);   // its trainer file not here: said, with its fetch in the room, never the 3B in its place
     var tracks = ((state.data.prepared || []).filter(function (p) { return p.name === set; })[0] || {}).tracks || 1;
     var ep = Math.max(1, parseInt($("tr_epochs").value, 10) || 1);   // HERESY 1410: epochs asked, the steps the set's tracks times them
     spec.steps = ep * tracks;
@@ -1609,7 +1746,10 @@
         (shared ? "\n\n" + tr("Training may take GPU" + g.roles.studio + ", the Studio’s own card: if it does, synthesis waits until the run ends (Engine → GPUs gives training another card).") : "") +
         (spec.cards > 1 ? "\n\n" + tr("On {0} cards at once: each learns its own songs, their lessons averaged every step.").replace("{0}", spec.cards) : "") +
         (spec.lr_tail_epochs > 0 ? "\n\n" + tr("The learning rate fades over the last {0} epochs to {1} % of itself.").replace("{0}", spec.lr_tail_epochs).replace("{1}", Math.round(spec.lr_tail_floor * 100)) : "") +
+        (curveSaid ? "\n\n" + tr("The learning rate follows its curve: {0}.").replace("{0}", curveSaid) : "") +   // G9-2
+        (arStill ? "\n\n" + tr("The AR's LR curve is not used: at AR speed 0 the AR does not learn.") : "") +
         (guard ? "\n\n" + tr("The meter and the guard: {0}.").replace("{0}", guard) : "") +
+        (spec.preview_saves ? "\n\n" + tr("Each save sings a 20 s preview through the Studio's queue.") : "") +   // G9-4
         (baseSaid ? "\n\n" + tr("On the base {0}.").replace("{0}", baseSaid) : ""), { ok: "Start training" });   // HERESY 2321   // HERESY 1752   // HERESY 1631   // 1166: "Train" is the step's name
     }).then(function (ok) {
       if (!ok) return;
@@ -1968,6 +2108,7 @@
       if ((b = t.closest("[data-pickon]"))) { state.pick = { run: state.sel, files: {} }; return paintRun(); }   // HERESY 1817
       if (t.closest("[data-pickoff]")) { state.pick = null; return paintRun(); }
       if (t.closest("[data-pickgo]")) { var pr = runOf(state.sel); if (pr) pickGo(pr); return; }
+      if ((b = t.closest("[data-prev]"))) return previewPlay(b.dataset.prev);   // G9-4
       if ((b = t.closest("[data-epoch]")) && state.pick && state.pick.run === state.sel) { var pf = state.pick.files; pf[b.dataset.epoch] = !pf[b.dataset.epoch]; return paintRun(); }
       if ((b = t.closest("[data-epoch]"))) { state.epoch = b.dataset.epoch; paintRun(); return epochAsk(b.dataset.epoch); }   // HERESY 1496
       if ((b = t.closest("[data-pub]"))) return publish(b.dataset.pub);

@@ -61,6 +61,8 @@
     [e].concat(pairOf(e) ? [pairOf(e)] : []).forEach(function (x) {
       var k = fitOf(x.id), f = S.fit[x.id];
       if (k === "other") out.push("\u2298 " + tr("Trained on {0}; the model is {1}: what it learnt does not hold here. It goes in only when asked.").replace("{0}", baseOf(x.id)).replace("{1}", S.model.label));
+      if (k === "other" && f && f.layers > 0 && S.model.layers > 0 && f.layers !== S.model.layers)   // G9-1: 28 layers on the 4.6B's 38, measured: the engine lands them by number
+        out.push(tr("Made for {0} layers, and the model has {1}: the engine puts each layer by its number, so most of what it learnt lands on other layers here.").replace("{0}", f.layers).replace("{1}", S.model.layers));
       else if (k === "near") out.push("\u2248 " + (waves(f && f.base, S.model.label)   // HERESY 2111: RS-FW's on RS-TW, or RS-TW's on RS-FW: the other wave
         ? tr("Trained on {0}; the model is {1}: the other wave of the same fine-tune (the Tsunami Wave grew over the First Wave), it may sound a little off.")
         : tr("Trained on {0}; the model is {1}: the same fine-tune at another epoch, it may sound a little off.")).replace("{0}", baseOf(x.id)).replace("{1}", S.model.label));

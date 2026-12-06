@@ -6,7 +6,8 @@ A plugin that crashes takes only its own process: said in words, nothing made, t
 
     python vst.py AUDIO OUTDIR PARAMS.json
 PARAMS: plugin (its name as /lab/vst/plugins gives it), state (JSON: {"values": {knob: value}, "raw": "z:…"}, the raw state set first, the knobs
-over it; empty: the plugin's own defaults)."""
+over it; empty: the plugin's own defaults). HERESY 3262: a raw state's text over vst_host.RAW_TEXT_MAX is refused in words; the plugin's state after
+the render, packed, is written beside the sound as plugin-state.txt (not one of its files), where the DAW's insert reads it for the page's link."""
 import json
 import re
 import sys
@@ -32,15 +33,23 @@ def main():
         try:
             state = json.loads(text)
         except ValueError:
+            if len(text) >= 20000:                         # HERESY 3262: a step's text field holds 20 000 characters (plugins.clean): a state longer came cut
+                raise SystemExit(f"the plugin's knobs and state came cut at 20 000 characters: its own state is over the {vst_host.RAW_TEXT_MAX // 1024} KB a link keeps; set its knobs instead") from None
             raise SystemExit("the plugin's knobs did not come whole (their state is not JSON): set them again") from None
         if not isinstance(state, dict):
             raise SystemExit("the plugin's knobs are not a JSON object")
     values = state.get("values") if isinstance(state.get("values"), dict) else {}
+    raw = str(state.get("raw") or "")
+    if len(raw) > vst_host.RAW_TEXT_MAX:              # HERESY 3262: said, never cut
+        raise SystemExit(f"the plugin's own state is {len(raw) // 1024} KB as text, over the {vst_host.RAW_TEXT_MAX // 1024} KB a link keeps: set its knobs instead")
     out = outdir / ("plugin-" + (re.sub(r"[^a-z0-9]+", "-", Path(name.split("#")[-1]).stem.lower()).strip("-")[:40] or "out") + ".flac")
     try:
-        r = vst_host.render(name, audio, out, values, str(state.get("raw") or ""))
+        r = vst_host.render(name, audio, out, values, raw)
     except (ValueError, RuntimeError) as e:
         raise SystemExit(str(e)) from None
+    after = str(r.get("raw") or "")
+    if after and len(after) <= vst_host.RAW_TEXT_MAX:   # HERESY 3262: its state after the render, for the link that asked (one too large is not kept: raw_chars says its size)
+        (outdir / "plugin-state.txt").write_text(after, encoding="ascii")
     fmt = r.get("format", "vst3").upper()
     said = " · ".join(f"{k} {v}" for k, v in list((r.get("set") or {}).items())[:6])
     title = f"{r.get('name') or Path(name).stem} ({fmt})"

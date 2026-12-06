@@ -29,6 +29,20 @@
     dockRoom();
     if (!roomWatch && window.ResizeObserver) { roomWatch = new ResizeObserver(dockRoom); roomWatch.observe(panel); }
     try { var xy = JSON.parse(localStorage.getItem("yue2.mixer.dockXY") || "null"); if (xy) { panel.style.setProperty("--mx-fx", xy[0] + "px"); panel.style.setProperty("--mx-fy", xy[1] + "px"); } } catch (e) { /* as it comes */ }
+    requestAnimationFrame(floatFit);                 // HERESY 3285: after this paint's console is laid out
+    if (!floatFit.on) { floatFit.on = true; window.addEventListener("resize", function () { requestAnimationFrame(floatFit); }); }
+  }
+  // HERESY 3285 (Viktor 04.12.2026: «Открепленное окно микшера обрезано внизу, без автосайза окна»): the floating console as tall as what it
+  // holds, never past the screen's bottom above the player: where it would run over, it climbs (its place saved as it is when dragged); taller
+  // than the room left, it scrolls inside (the CSS caps it from its own top). Docked, on hover or in a window: untouched
+  function floatFit() {
+    var panel = document.getElementById("dawPanel"), dock = document.getElementById("mxDock");
+    if (POPW || !panel || !dock || dock.hidden || panel.dataset.dock !== "float") return;
+    var pb = document.getElementById("playbar"), pr = pb && pb.getBoundingClientRect();
+    var floor = (pr && pr.height && pr.top < innerHeight ? pr.top : innerHeight) - 8;   // the player's top edge, or the screen's
+    panel.style.setProperty("--mx-fb", Math.max(8, Math.round(innerHeight - floor)) + "px");
+    var r = dock.getBoundingClientRect(), need = Math.min(dock.scrollHeight + 2, floor - 8);
+    if (r.top + need > floor) panel.style.setProperty("--mx-fy", Math.max(8, Math.round(floor - need)) + "px");
   }
   function K() { return window.HeresyMixer && window.HeresyMixer.k; }
   // HERESY 1983 (Viktor 01.11.2026: «детач миксера DAW не выходит за пределы браузерного окна»): a fourth place, a window of its own (Chrome's
@@ -679,8 +693,8 @@
   // and its chain rendered on that lane; the master's chain is its Print (1561), the mix as the DAW holds it through the links, a branch in the tree.
   // Saved as a pipeline (a profile the Refiner's canvas opens); a pipeline of the canvas, or its way in hand, loaded into the slot. The knobs are not
   // live: a change is heard after the next render
-  var CH = { run: {}, open: {}, note: {}, caps: null, inst: null, pipes: null, pipesAsk: false, pipesOpen: {}, timer: 0, vst: null, vinfo: {}, vq: {} };   // HERESY 3176: inst, the DDSP instruments; DAW Ф4 · 06: vst, vinfo, vq (the plugins here, their knobs, a knob looked for)
-  var CH_HIDE = { stem: 1, lay: 1, voices: 1 };        // a step on one lane: the lane is the insert's, never the step's own choice
+  var CH = { run: {}, open: {}, note: {}, caps: null, inst: null, pipes: null, pipesAsk: false, pipesOpen: {}, timer: 0, vst: null, vinfo: {}, vq: {}, vre: {}, vbig: {}, vwant: {}, vclip: null };   // HERESY 3262: vbig, a plugin whose state is too large to keep; vwant, links waiting for its state; vclip, a state copied   // HERESY 3248: vre, a plugin audited again (true while asked, the lab's words when refused)   // HERESY 3176: inst, the DDSP instruments; DAW Ф4 · 06: vst, vinfo, vq (the plugins here, their knobs, a knob looked for)
+  var CH_HIDE = { stem: 1, lay: 1, voices: 1, which: 1 };   // a step on one lane: the lane is the insert's, never the step's own choice (HERESY 3264: Voice upscale's «which»)
   var CH_MAX = 12;
   function chTitle(key) { var c = K().insOf(key); return tr("Chain") + (c && c.name ? " \u00ab" + c.name + "\u00bb" : ""); }
   function chKind(key) { return key === "*" ? "master" : key.charAt(0) === "%" ? "bus" : "lane"; }
@@ -689,7 +703,8 @@
     (INS.all || []).forEach(function (pl) { (pl.steps || []).forEach(function (st) { if (pl.id === pid && st.id === sid) out = { pid: pl.id, sid: st.id, builtin: !!pl.builtin, st: st }; }); });
     return out;
   }
-  function chFits(st, kind, lane) {                  // a step that can be a link here: it makes sound of the same length from one lane's sound
+  function chFits(st, kind, lane, builtin) {         // a step that can be a link here: it makes sound of the same length from one lane's sound
+    if (builtin && st.id === "vupscale" && !dawNext()) return false;   // HERESY 3264: Voice upscale on a voice lane, dark until 2.2.0 (the step itself is 2.0's); the verifier's follow-up of 04.12: here, so neither the offer nor a pipeline or profile loaded (chFrom, chPipeList) puts it on a lane with the switch off
     if (st.group === "look" || st.realm === "reader") return false;   // a measure makes no sound; the Narrator's steps are for its takes
     if ((st.params || []).some(function (p) { return p.type === "file" && !p.blank; })) return false;   // a file chosen from the tree: the Refiner's own
     if (st.input === "file") return true;
@@ -698,7 +713,8 @@
   }
   function chOffer(kind, lane) {
     var out = [];
-    (INS.all || []).forEach(function (pl) { (pl.steps || []).forEach(function (st) { if (chFits(st, kind, lane)) out.push({ pid: pl.id, sid: st.id, builtin: !!pl.builtin, st: st }); }); });
+    (INS.all || []).forEach(function (pl) { (pl.steps || []).forEach(function (st) {
+      if (chFits(st, kind, lane, pl.builtin)) out.push({ pid: pl.id, sid: st.id, builtin: !!pl.builtin, st: st }); }); });
     return out;
   }
   function chGet(key) { var c = K().insOf(key); return c ? JSON.parse(JSON.stringify(c)) : { name: "", links: [] }; }
@@ -725,10 +741,43 @@
     if (!name || !window.fetch) return null;
     if (CH.vinfo[name] !== undefined) return CH.vinfo[name];
     CH.vinfo[name] = false;
-    chVstAsk("/lab/vst/info?plugin=" + encodeURIComponent(name)).then(function (b) { CH.vinfo[name] = b; paint(); }, function (e) { CH.vinfo[name] = { err: (e && e.message) || String(e) }; paint(); });
+    chVstAsk("/lab/vst/info?plugin=" + encodeURIComponent(name)).then(function (b) { CH.vinfo[name] = b; chVstWanted(name); paint(); }, function (e) { CH.vinfo[name] = { err: (e && e.message) || String(e) }; delete CH.vwant[name]; paint(); });
     return false;
   }
+  // HERESY 3262 (3199 kept only the knobs): a link keeps the plugin's own state beside them, {"values": {…}, "raw": "z:…"} (the lab packs it: zlib, then
+  // base64), as read with its knobs (GET /lab/vst/info) or as the render left it (each plugin link's raw in the insert's answer); copied from one link and
+  // pasted on another, kept with the mix byte for byte. Over the 16 KB a link keeps (a step's text field holds 20 000 characters in all): said, never cut,
+  // its knobs kept. ↺ puts its state back to the plugin's own with the knob (the state a render left holds the knob as it was set)
+  var VST_RAW_MAX = 16 * 1024, VST_STATE_MAX = 20000;
+  function chVstPack(values, raw) {
+    var v = values || {};
+    return !Object.keys(v).length && !raw ? "" : JSON.stringify(raw ? { values: v, raw: String(raw) } : { values: v });
+  }
+  function chVstRawPut(l, raw) {                     // true when the link holds it now
+    var name = String((l.params || {}).plugin || ""), st = chVstState(l), text = chVstPack(st.values, raw);
+    if (!raw || st.raw === raw) return false;
+    if (String(raw).length > VST_RAW_MAX || text.length > VST_STATE_MAX) { CH.vbig[name] = Math.ceil(String(raw).length / 1024); return false; }
+    delete CH.vbig[name];
+    l.params.state = text;
+    return true;
+  }
+  function chVstRawOf(name) { var b = CH.vinfo[name]; return b && !b.err && b.raw ? String(b.raw) : ""; }
+  function chVstWanted(name) {                       // the links that chose this plugin before its knobs came: its state given them, no undo step of its own
+    var want = CH.vwant[name] || [], raw = chVstRawOf(name);
+    delete CH.vwant[name];
+    if (!raw) return;
+    var done = {};
+    want.forEach(function (w) {
+      var c = chGet(w.key), l = c.links[w.i];
+      if (l && !l.gate && l.sid === "vst" && (l.params || {}).plugin === name && !chVstState(l).raw && chVstRawPut(l, raw)) { K().insSet(w.key, c, true); done[w.key] = 1; }
+    });
+  }
   function chVstState(l) { var t = (l.params || {}).state; try { var o = t ? JSON.parse(t) : {}; return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+  function chVstSame(l, was, s) {                    // HERESY 3262, the verifier's follow-up of 04.12: the link a render's state belongs to: the plugin link sent, still the same plugin with the same state
+    var lp = (l && l.params) || {}, wp = (was && was.params) || {}, sp = (s && s.params) || {};
+    return !!(l && was && !l.gate && !was.gate && l.sid === "vst" && was.sid === "vst" && l.plugin === was.plugin && lp.plugin && lp.plugin === wp.plugin &&
+      String(lp.state || "") === String(wp.state || "") && (sp.plugin === undefined || sp.plugin === lp.plugin));
+  }
   function chVstName(id) {
     var parts = String(id || "").split("#"), hit = (CH.vst || []).filter(function (x) { return x.id === parts[0]; })[0];
     return (hit ? hit.name : parts[0].replace(/^.*\//, "")) + (parts[1] ? " · " + parts[1].replace(/^.*\//, "") : "");
@@ -749,8 +798,16 @@
       var inner = names.length ? '<span class="mc-chips"><span class="dv-ins-k">' + esc(tr("Inside it")) + "</span>" + names.map(function (nm, j) {
         var on = v === base + "#" + nm || (v === base && j === 0);
         return '<button type="button" class="mc-chip' + (on ? " is-on" : "") + '" data-act="lnkprm" data-v="' + esc(i + "|plugin|" + base + "#" + nm) + '" aria-pressed="' + on + '" translate="no">' + esc(nm.replace(/^.*\//, "")) + "</button>"; }).join("") + "</span>" : "";
-      return box(chips + inner +
-        (no.length ? bad(tr("Never loaded, its audit refused it: {0}").replace("{0}", no.map(function (x) { return x.name + " (" + x.why + ")"; }).join("; "))) : "") +
+      var again = no.map(function (x) {             // HERESY 3248: each one refused (its audit, or a crash on record) audited again by a button; the verifier's follow-up of 04.12: a row of its own, said once, its why beside it (the lab's words when refused again), no list of them all above
+        var re = CH.vre[x.id];
+        return '<span class="mc-chips dv-vst-re"><span class="mc-chip" aria-disabled="true" style="opacity:.6;cursor:default" translate="no">' + esc(x.name) + ' <span class="dv-ins-k">' + esc(String(x.format).toUpperCase()) + "</span></span>" +
+          '<button type="button" class="mc-chip" data-act="lnkvstre" data-v="' + esc(i + "|" + x.id) + '"' + (re === true ? " disabled" : "") + ' data-tip="' + esc(tr("Its files read again and its crash on record forgotten: if it passes, it can be chosen")) + '">' +
+          esc(re === true ? tr("Auditing…") : tr("Audit again")) + "</button>" + bad(typeof re === "string" ? tr("Refused again: {0}").replace("{0}", re) : tr("Never loaded, its audit refused it: {0}").replace("{0}", x.why)) + "</span>";
+      }).join("");
+      var cp = '<span class="mc-chips dv-vstcp"><button type="button" class="mc-chip" data-act="lnkvstcp" data-v="' + i + '"' + (base ? ' data-tip="' + esc(tr("The plugin's whole state copied, its knobs and all it keeps beside them, to paste on another plugin link")) + '"' : " disabled") + ">" + esc(tr("Copy its state")) + "</button>" +   // HERESY 3262
+        '<button type="button" class="mc-chip" data-act="lnkvstpa" data-v="' + i + '"' + (CH.vclip ? ' data-tip="' + esc(tr("Paste the state copied from {0}: the plugin, its knobs and all it keeps").replace("{0}", chVstName(CH.vclip.plugin))) + '"' : " disabled") + ">" + esc(tr("Paste a state")) + "</button></span>";
+      return box(chips + inner + cp +
+        again +
         (off.length ? hint(tr("Not played here: {0}").replace("{0}", off.map(function (x) { return x.name + " (" + x.not_hosted + ")"; }).join("; "))) : "") +
         (!CH.vst.length ? hint(tr("No plugin here yet: put a VST3 or LV2 bundle into user/audio-plugins/ or the system's plugin folders")) : !base && ok.length ? hint(tr("choose a plugin")) : ""));
     }
@@ -763,7 +820,7 @@
     var found = all.filter(function (k) { return vals[k.key] === undefined && (!q || (k.name + " " + k.key).toLowerCase().indexOf(q) >= 0); }).slice(0, q ? 12 : Math.max(0, 8 - set.length));   // unasked, eight in all
     var knob = function (k) {
       var isSet = vals[k.key] !== undefined, cur = isSet ? vals[k.key] : k.value;
-      var lab = '<span class="dv-sub" translate="no">' + esc(k.name + (k.unit ? ", " + k.unit : "")) + "</span>";
+      var lab = '<span class="dv-sub" translate="no">' + esc(k.name + (k.unit ? ", " + k.unit : "") + (k.text && !k.words && !isSet ? ", " + tr("now {0}").replace("{0}", k.text) : "")) + "</span>";   // HERESY 3266, the verifier's follow-up of 04.12: the plugin's words for its value beside a knob not set, never stale once set
       var back = isSet ? '<button type="button" class="mx-ms" data-act="lnkvstx" data-v="' + esc(i + "|" + k.key) + '" aria-label="' + esc(tr("Back to its default")) + '" data-tip="' + esc(tr("Back to its default")) + '">↺</button>' : "";
       if (k.kind === "choice") return '<div class="dv-prm dv-vstp">' + lab + '<span class="mc-chips">' + (k.choices || []).map(function (c) {
         var on = String(c[0]) === String(cur);
@@ -772,10 +829,28 @@
         var b = cur === true || cur === "true" || cur === 1 || cur === "1";
         return '<div class="dv-prm dv-vstp"><span class="dv-sub">&nbsp;</span><span class="mc-chips"><button type="button" class="mc-chip' + (b ? " is-on" : "") + '" data-act="lnkvst" data-v="' + esc(i + "|" + k.key + "|" + (b ? "0" : "1")) + '" aria-pressed="' + b + '" translate="no">' + esc(k.name) + "</button>" + back + "</span></div>";
       }
+      if (k.words) return '<label class="dv-prm dv-vstp">' + lab + '<span class="mc-chips"><input type="text" class="dv-vstw" data-lnk="' + esc(i + "|" + k.key) + '" value="' + esc(isSet ? String(cur).replace(/^t:/, "") : k.text || "") + '" placeholder="' + esc(k.text || "") + '" maxlength="120" aria-label="' + esc(k.name) + '" data-tip="' +   // HERESY 3266, the verifier's follow-up of 04.12: a CLAP knob the plugin keeps as 0..1, set in its own words («t:180 Hz»)
+        esc(tr("In the plugin's own words, as it writes them (now «{0}»): it reads them itself when it renders").replace("{0}", k.text || "")) + '" />' + back + "</span></label>";
       return '<label class="dv-prm dv-vstp">' + lab + '<span class="mc-chips"><input type="number" class="dv-vstk" data-lnk="' + esc(i + "|" + k.key) + '" min="' + k.min + '" max="' + k.max + '" step="' + (k.step || "any") + '" value="' + esc(cur) + '" aria-label="' + esc(k.name) + '" />' + back + "</span></label>";
     };
-    return box('<input type="search" class="dv-vstq" data-i="' + i + '" value="' + esc(CH.vq[i] || "") + '" placeholder="' + esc(tr("Find a knob…")) + '" aria-label="' + esc(tr("Find a knob…")) + '" />' +
+    var cp = CH.vbig[v] ? bad(tr("Its own state is too large to keep with the link ({0} KB, at most {1} KB): its knobs are kept, the rest of it stays the plugin's default").replace("{0}", CH.vbig[v]).replace("{1}", VST_RAW_MAX / 1024)) : "";   // HERESY 3262
+    return box(cp + '<input type="search" class="dv-vstq" data-i="' + i + '" value="' + esc(CH.vq[i] || "") + '" placeholder="' + esc(tr("Find a knob…")) + '" aria-label="' + esc(tr("Find a knob…")) + '" />' +
       hint(tr("{0} of its {1} knobs here: find one by its name").replace("{0}", set.length + found.length).replace("{1}", all.length)) + (info.note ? hint(info.note) : "")) + set.concat(found).map(knob).join("");
+  }
+  // HERESY 3248 (DAW Ф4 · 06, the page's control of 3197b): a plugin that crashed or that its audit refused, audited anew (POST /lab/vst/reaudit {plugin}):
+  // its crash on record dropped and its files read again; passed, the plugins asked again and it can be chosen; refused, the lab's words in the bad colour
+  function chVstReaudit(id) {
+    if (!id || CH.vre[id] === true || !window.fetch) return;
+    CH.vre[id] = true; paint();
+    fetch("/lab/vst/reaudit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plugin: id }) }).then(function (r) {
+      return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || "HTTP " + r.status); return b; }, function () { throw new Error("HTTP " + r.status); });
+    }).then(function (b) {
+      if (b && b.ok) {
+        delete CH.vre[id]; CH.vst = null;
+        Object.keys(CH.vinfo).forEach(function (k) { if (k.split("#")[0] === id) delete CH.vinfo[k]; });   // its knobs read anew too
+      } else CH.vre[id] = String((b && b.why) || "HTTP 200");
+      paint();
+    }, function (e) { CH.vre[id] = (e && e.message) || String(e); paint(); });
   }
   function chInstLoad() {                            // HERESY 3176: the instruments here, the Studio's and the user's own (GET /lab/ddsp/instruments), once a page
     if (CH.inst !== null || !window.fetch) return;
@@ -892,6 +967,8 @@
   var CH_TIP = { lane: "The Refiner's steps in a row on this lane, as on its canvas: each link works on what the one before gave, its bypass leaves it out, its settings are its own. Rendered on Forge, the lane gets one new version, and its versions keep the way back. The knobs here are not live: a change is heard after the next render",
     bus: "The bus is bounced in place into a lane of its own (its lanes muted, the mix as it was), then its chain is rendered on that lane as the lane's new version; rendered again, it renders on that lane",
     master: "The mix as the DAW holds it (its versions, every knob), then each link on the printed file in turn: a branch in the tree, beside the DAW's own mixes" };
+  // DAW Ф4 · 06, stage B (2.2.0, «DAW: next features»): a chain of VST3 plugins only plays inside the Forge way's pieces (heresy-mixer.js plugChain)
+  var CH_LIVE = "Its links are all VST3 plugins: in the Forge way the chain plays inside the mix as it is set, a knob heard from the next piece without a render, and Mix mixes it so; Render makes it a version, which the Live way plays";
   function chainHtml(key) {
     insPlugins();
     var M = K(), kind = chKind(key), c = chGet(key), r = CH.run[key], busy = !!(r && !r.done), offer = chOffer(kind, kind === "lane" ? key : ""), n = c.links.length;
@@ -901,6 +978,7 @@
     var gpu = c.links.some(function (l) { var s = !l.off && !l.gate && chStep(l.plugin, l.sid); return !!(s && s.st.gpu); });
     var lane = kind === "bus" && c.lane && M.names().indexOf(c.lane) >= 0 ? c.lane : "";
     var go = kind === "master" ? "Print through the chain" : kind === "bus" ? (lane ? "Render on its lane" : "Bounce and render") : "Render to a version";
+    var live = kind !== "master" && !!(M.plugLive && M.plugLive(kind === "bus" ? lane : key));   // DAW Ф4 · 06: heard in the Forge way's pieces
     return '<label class="dv-vname"><span class="dv-sub">' + esc(tr("Name")) + '</span><input type="text" class="dv-insname" maxlength="60" value="' + esc(c.name || "") + '" placeholder="' + esc(tr("A name for this chain")) + '" aria-label="' + esc(tr("A name for this chain")) + '" translate="no" /></label>' +
       (n ? '<ol class="dv-links">' + c.links.map(function (l, i) { return chLink(key, l, i, n, busy); }).join("") + "</ol>"
         : '<p class="row-hint">' + esc(tr("No links yet: add the Refiner's steps below, in the order they work")) + "</p>") +
@@ -920,7 +998,7 @@
       '<div class="dv-actions"><button type="button" class="btn ghost small" data-act="inspipes" aria-expanded="' + !!CH.pipesOpen[key] + '">' + esc(tr("Pipelines")) + (CH.pipesOpen[key] ? " ▾" : " ▸") + "</button>" +
         '<button type="button" class="btn ghost small" data-act="inssave"' + (n ? "" : " disabled") + ' data-tip="' + esc(tr("This chain as a pipeline of the Refiner: a profile its canvas opens, and a chain any lane, bus or the master loads")) + '">' + esc(tr("Save as a pipeline…")) + "</button></div>" +
       (CH.pipesOpen[key] ? chPipesHtml(key) : "") +
-      '<p class="row-hint">' + esc(tr(CH_TIP[kind])) + "</p>";
+      '<p class="row-hint' + (live ? " dv-inslive" : "") + '">' + esc(tr(live ? CH_LIVE : CH_TIP[kind])) + "</p>";
   }
   // a pipeline as links here: its steps that can be links, in their order (a set it splits is the lane already, a look makes no sound), each step's
   // settings as its node keeps them in the profile, then as the way says them
@@ -932,7 +1010,7 @@
       if (x.step === "gate") { out.push({ gate: true, params: Object.assign({}, x.params || {}) }); return; }
       if (x.step !== "plugin") return;
       var s = chStep(x.plugin, x.sid);
-      if (!s || !chFits(s.st, kind, lane)) return;
+      if (!s || !chFits(s.st, kind, lane, s.builtin)) return;
       var params = {}, pre = "pl:pl-" + x.plugin + "-" + x.sid + "Panel:";
       Object.keys(fields || {}).forEach(function (k) { if (k.indexOf(pre) === 0) params[k.slice(pre.length)] = fields[k]; });
       Object.keys(x.params || {}).forEach(function (k) { params[k] = x.params[k]; });
@@ -1027,12 +1105,21 @@
       var p = s ? s.st.params.filter(function (x) { return x.key === pk; })[0] : null;
       l.params = l.params || {};
       l.params[pk] = p && p.type === "check" ? val === "1" : val;
-      if (s && s.builtin && s.sid === "vst" && pk === "plugin") { l.params.state = ""; CH.vq[i] = ""; }   // DAW Ф4 · 06: another plugin, its own knobs
+      if (s && s.builtin && s.sid === "vst" && pk === "plugin") {   // DAW Ф4 · 06: another plugin, its own knobs; HERESY 3262: and its own state, now or when its knobs come
+        l.params.state = ""; CH.vq[i] = "";
+        if (chVstRawOf(val)) chVstRawPut(l, chVstRawOf(val));
+        else (CH.vwant[val] = CH.vwant[val] || []).push({ key: key, i: i });
+      }
     } else if (act === "lnkvst" || act === "lnkvstn" || act === "lnkvstx") {   // DAW Ф4 · 06: a plugin's knob set (a choice or a switch as its text, a number as a number), or back to its default
       var kb = String(v).split("|"), kst = chVstState(l), kv = kst.values = kst.values || {}, kval = kb.slice(2).join("|");
       if (act === "lnkvstx") delete kv[kb[1]]; else kv[kb[1]] = act === "lnkvstn" ? parseFloat(kval) : kval;
       l.params = l.params || {};
-      l.params.state = Object.keys(kv).length || kst.raw ? JSON.stringify(kst) : "";
+      var kraw = act === "lnkvstx" ? chVstRawOf(l.params.plugin) : (kst.raw || chVstRawOf(l.params.plugin));   // HERESY 3262: ↺, its own state again
+      l.params.state = chVstPack(kv, kraw && kraw.length <= VST_RAW_MAX && chVstPack(kv, kraw).length <= VST_STATE_MAX ? kraw : "");
+    } else if (act === "lnkvstpa") {                  // HERESY 3262: a state copied from a link, pasted here as it was: the plugin, its knobs and all it keeps
+      if (!CH.vclip) return;
+      l.params = l.params || {};
+      l.params.plugin = CH.vclip.plugin; l.params.state = CH.vclip.state; CH.vq[i] = "";
     }
     K().insSet(key, c);
     paint();
@@ -1095,6 +1182,7 @@
     var M = K(), body = { name: M.S.take.name, set: M.S.set, lane: lane, version: M.versionOf(lane), links: c.links, label: c.name || "", versions: chHeld() };
     if (hw) body.hw = hw;
     var run = CH.run[key] = { t0: Date.now(), take: M.S.take.name, lane: lane, step: "", at: 0, of: c.links.filter(function (l) { return !l.off; }).length, err: "", done: false };
+    run.sent = JSON.parse(JSON.stringify(c.links.filter(function (l) { return !l.off; })));   // HERESY 3262, the verifier's follow-up of 04.12: the links as rendered, so the state the render gives back finds its own link
     delete CH.note[key];
     paint(); chTick();
     chAsk("/lab/daw/insert", body).then(function () { chWatch(key, run, "/lab/daw/insert?name=", function (hw2) { chLane(key, lane, chGet(lane), hw2); }); },
@@ -1138,6 +1226,11 @@
       if (run.print) { run.said = tr("printed through the chain: it is in the tree"); run.done = true; if (window.HeresyDerived) window.HeresyDerived.refresh(); paint(); return; }
       var M = K();
       if (window.HeresyDerived) window.HeresyDerived.refresh();
+      if (run.lane) {                                // HERESY 3262: each plugin link keeps the state its render left (the lab's raw), no undo step; the verifier's follow-up of 04.12: only the link rendered, the same plugin with the same state as sent (chVstSame), never one changed, moved or put in its place meanwhile
+        var rc = chGet(run.lane), onl = rc.links.filter(function (l) { return !l.off; }), got = 0;
+        steps.forEach(function (s, k) { var l = onl[k]; if (l && s.step === "plugin" && s.sid === "vst" && chVstSame(l, (run.sent || [])[k], s) && typeof s.raw === "string" && s.raw && chVstRawPut(l, s.raw)) got++; });
+        if (got) K().insSet(run.lane, rc, true);
+      }
       M.refresh().then(function () {
         var st = (M.info().strips || []).filter(function (x) { return x.name === run.lane; })[0], v = st && st.versions.filter(function (x) { return x.path === j.final; })[0];
         if (v) { M.setVersion(run.lane, j.final); run.said = tr("{0}: the lane plays it").replace("{0}", v.label); }
@@ -1523,6 +1616,9 @@
     if (act === "insorch") { runOrchestra(C.sel, +v); return; }         // HERESY 1885: rendered on Forge, the strip's new version
     if (act === "mprint") { runPrint(v); return; }
     if (act === "lnkadd" || act === "lnkoff" || act === "lnkup" || act === "lnkdown" || act === "lnkdel" || act === "lnkprm" || act === "lnkvst" || act === "lnkvstx") { chEdit(C.sel, act, v); return; }   // HERESY 3122; DAW Ф4 · 06: a plugin's knobs
+    if (act === "lnkvstre") { chVstReaudit(v.slice(v.indexOf("|") + 1)); return; }   // HERESY 3248
+    if (act === "lnkvstcp") { var cl = (chGet(C.sel).links[+v] || {}).params || {}; if (cl.plugin) { CH.vclip = { plugin: String(cl.plugin), state: String(cl.state || "") }; paint(); } return; }   // HERESY 3262
+    if (act === "lnkvstpa") { chEdit(C.sel, act, v); return; }
     if (act === "lnkset") { CH.open[C.sel + "|" + v] = !CH.open[C.sel + "|" + v]; paint(); return; }
     if (act === "insrender") { chRender(C.sel); return; }
     if (act === "insbounce") { chRebounce(C.sel); return; }   // HERESY 3165
@@ -1593,6 +1689,7 @@
       var up = function () {
         document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up);
         try { localStorage.setItem("yue2.mixer.dockXY", JSON.stringify([Math.round(x), Math.round(y)])); } catch (x2) { /* a private window */ }
+        floatFit();                                  // HERESY 3285: let go too low, it climbs back into the screen
       };
       document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
       return;
@@ -1802,6 +1899,8 @@
     body.addEventListener("change", function (e) {   // DAW Ф4 · 06: a plugin's number knob, kept as it is left; a knob looked for by its name
       var fq = e.target.closest && e.target.closest("#mxDock .dv-vstq");
       if (fq) { CH.vq[fq.dataset.i] = fq.value.trim().slice(0, 60); paint(); return; }
+      var kw = e.target.closest && e.target.closest("#mxDock .dv-vstw");   // HERESY 3266, the verifier's follow-up of 04.12: a knob in the plugin's own words, kept as «t:» and its words
+      if (kw) { var kt = kw.value.trim().slice(0, 120), kk = String(kw.dataset.lnk || "").split("|"); if (!kt || !K()) { paint(); return; } chEdit(C.sel, "lnkvst", kk[0] + "|" + kk[1] + "|t:" + kt); return; }
       var kn = e.target.closest && e.target.closest("#mxDock .dv-vstk");
       if (!kn || !K()) return;
       var ka = String(kn.dataset.lnk || "").split("|"), kx = parseFloat(kn.value);
@@ -1852,6 +1951,6 @@
 
   window.HeresyConsole = { targetHtml: targetHtml, targetOpen: targetOpen, targetRead: targetRead,   // HERESY 2013, for the checks
                            paint: paint, state: function () { return { sel: C.sel, tab: C.tab, band: C.band }; }, select: select, typed: function (k, t) { return typed(P[k], t); },   // HERESY 1758
-    chains: { reset: function () { INS.plugins = null; INS.plNext = null; INS.all = null; INS.orch = {}; CH.caps = null; CH.inst = null; CH.pipes = null; CH.run = {}; CH.note = {}; CH.open = {}; CH.pipesOpen = {}; CH.vst = null; CH.vinfo = {}; CH.vq = {}; } },   // HERESY 3122: for the checks (DAW Ф4 · 06: the plugins asked again)
+    chains: { reset: function () { INS.plugins = null; INS.plNext = null; INS.all = null; INS.orch = {}; CH.caps = null; CH.inst = null; CH.pipes = null; CH.run = {}; CH.note = {}; CH.open = {}; CH.pipesOpen = {}; CH.vst = null; CH.vinfo = {}; CH.vq = {}; CH.vre = {}; CH.vbig = {}; CH.vwant = {}; CH.vclip = null; } },   // HERESY 3122: for the checks (DAW Ф4 · 06: the plugins asked again)
     response: response };
 })();

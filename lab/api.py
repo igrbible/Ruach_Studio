@@ -6,6 +6,7 @@ addresses only, HERESY 1114). One door for a script, a DAW, an agent: the engine
     GET  /api/v1/health                   the engine, the lab, the cards (the guard's verdict)
     POST /api/v1/songs                    make a song: {style, lyrics, title, mode, duration, min_seconds, abc | midi_b64, …} -> {job}
     POST /api/v1/score/from-midi          a MIDI file as a song's score, to see first: {midi_b64, key, ins} -> {abc, key, …}
+    POST /api/v1/score/intro-check        the torn-intro guard on a score: {abc, fill} -> {flagged, tears, …; abc, filled when fill}
     GET  /api/v1/jobs/ID                  its state; when done, the takes it made
     POST /api/v1/jobs/ID/cancel
     GET  /api/v1/takes                    ?workspace= &q= &limit= &offset=
@@ -32,6 +33,7 @@ import base64, json, math, os, re, threading, time, urllib.error, urllib.parse, 
 from pathlib import Path
 
 import midi_score                                       # HERESY 1145
+import intro_guard                                      # HERESY 3282
 
 VERSION = "1"
 # HERESY 1136: the Studio's own version beside the API's
@@ -149,7 +151,7 @@ def openapi():
     s, i, b, a = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}, {"type": "array"}
     song = {"style": s, "lyrics": s, "title": s, "mode": {"type": "string", "enum": ["direct", "full", "melody"]},
             "instrumental": b, "duration": {"type": "number"}, "min_seconds": {"type": "number"}, "music_seed": i, "sound_seed": i, "score_seed": i, "abc": s, "loras": a,
-            "vae": s, "workspace": s, "cfg_scale": {"type": "number"}, "cfg_lyrics": {"type": "number"}, "midi_b64": s, "midi_key": s, "midi_ins": {"type": "string", "enum": ["auto", "keep", "none"]}}
+            "vae": s, "workspace": s, "cfg_scale": {"type": "number"}, "cfg_lyrics": {"type": "number"}, "midi_b64": s, "midi_key": s, "midi_ins": {"type": "string", "enum": ["auto", "keep", "none"]}, "intro_fill": b}
     return {"openapi": "3.1.0",
             "info": {"title": "Ruach Studio API", "version": VERSION,
                      "description": "Songs from words on this machine. Private networks only; a token when RUACH_API_TOKEN is set."},
@@ -161,6 +163,10 @@ def openapi():
                 "/score/from-midi": {"post": op("A MIDI file as a song's score, without making the song: the score and what "
                                                 "it was made of (the key and where it came from, the notes kept and dropped)",
                                                 {"midi_b64": s, "key": s, "ins": {"type": "string", "enum": ["auto", "keep", "none"]}})},
+                "/score/intro-check": {"post": op("The torn-intro guard on a score (the Musician's note under it): in the lead-in, before the voice, a riff and "
+                                                  "then the instruments stopping dead for 1.4 s or more, again and again; flagged says the music half may tear "
+                                                  "the opening. fill: the gaps filled with the key chord (the voice, the bars and the riff kept), only when flagged",
+                                                  {"abc": s, "fill": b})},
                 "/jobs/{id}": {"get": op("A job's state and, when done, its takes", params=[("id", "path", "string")])},
                 "/jobs/{id}/cancel": {"post": op("Cancel a job", params=[("id", "path", "string")])},
                 "/takes": {"get": op("The takes", params=[("workspace", "query", "string"), ("q", "query", "string"),
@@ -191,8 +197,29 @@ def openapi():
             }}
 
 
+def engine_refusal(e):
+    """HERESY 3232: the engine answered and said no (a decoder it does not have, steps past 160, a solver it does not know, a job it does
+    not know): its own words and its status, a 400 or a 404. lab.py took the HTTPError for an OSError and said «the engine did not answer»
+    with a 502, which sent a script or an agent looking for an engine that was there; an engine that failed (5xx) is still a 502."""
+    try:
+        said = json.loads(e.read().decode("utf-8", "replace") or "{}").get("error") or ""
+    except (OSError, ValueError, AttributeError):
+        said = ""
+    said = str(said) or f"HTTP {e.code}"
+    if 400 <= e.code < 500:
+        return e.code, {"error": f"the engine refused: {said}"}
+    return 502, {"error": f"the engine failed: {said}"}
+
+
 def handle(method, path, query, body, headers, ctx):
     """(status, JSON) for /api/…; raises Redirect for a file the engine serves."""
+    try:
+        return _handle(method, path, query, body, headers, ctx)
+    except urllib.error.HTTPError as e:                  # HERESY 3232: the engine's refusal in its own words
+        return engine_refusal(e)
+
+
+def _handle(method, path, query, body, headers, ctx):
     if not _authorized(headers):
         return 401, {"error": "a token is asked of callers not on this machine: Authorization: Bearer …"}
     m = re.match(r"^/api/v(\d+)(/.*)?$", path)
@@ -270,6 +297,17 @@ def handle(method, path, query, body, headers, ctx):
         if has_score and mode == "off":                  # the engine would make the song and silently drop the score
             return 400, {"error": "direct makes the music without a score, and this one would be dropped: "
                                   "mode melody (a score without chord symbols) or full (with them)"}
+        # HERESY 3282: a given score's torn intro is said with the job (intro_guard); intro_fill fills it with the key chord before the
+        # engine sees it, only when flagged (off by default: the score is sung as given)
+        guard = intro_guard.check(data["abc"]) if has_score else None
+        filled = None
+        if guard and guard["flagged"] and data.get("intro_fill"):
+            try:
+                f = intro_guard.fill(data["abc"])
+                data = dict(data, abc=f["abc"])
+                filled = {"filled": f["filled"], "notes": f["notes"], "chord": f["chord"]}
+            except ValueError as e:
+                filled = {"filled": 0, "error": str(e)}
         lyrics = INSTRUMENTAL if data.get("instrumental") else str(data.get("lyrics") or "")
         duration = data.get("duration") or (math.ceil(score["seconds"]) if score else 180)
         req = {"style": style, "lyrics": lyrics, "cot": mode, "title": str(data.get("title") or "")[:120],
@@ -299,7 +337,24 @@ def handle(method, path, query, body, headers, ctx):
         out = {"job": jid, "poll": f"/api/v1/jobs/{jid}", "mode": asked or "direct", "duration": float(duration)}
         if score:
             out["score"] = score                         # where its key came from, the notes kept and dropped
+        if guard is not None:
+            out["intro_guard"] = guard
+        if filled is not None:
+            out["intro_filled"] = filled
         return 202, out
+
+    # HERESY 3282: the torn-intro guard on a score, and its fix when asked and flagged
+    if method == "POST" and rest == "/score/intro-check":
+        abc = str(data.get("abc") or "")
+        if not abc.strip():
+            return 400, {"error": "a score (abc) is needed"}
+        out = intro_guard.check(abc)
+        if data.get("fill") and out["flagged"]:
+            try:
+                out.update(intro_guard.fill(abc))
+            except ValueError as e:
+                out["fill_error"] = str(e)
+        return 200, out
 
     m2 = re.match(r"^/jobs/([^/]+)(/cancel)?$", rest)
     if m2:
@@ -335,6 +390,8 @@ def handle(method, path, query, body, headers, ctx):
                 if req.get(k) is not None:
                     made[k] = req[k]
             art = ctx["art"]["info"](name) if ctx.get("art") else None
+            if str(req.get("abc") or "").strip():         # HERESY 3282: the torn-intro guard on the score it sang
+                made["intro_guard"] = intro_guard.check(req["abc"])
             return 200, dict(_row(row), request=made, audio=f"/api/v1/takes/{name}/audio",
                              artwork=f"/api/v1/takes/{name}/artwork" if art else None)
         if method == "GET" and what == "audio":

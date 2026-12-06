@@ -128,10 +128,28 @@
       });
     });
   }
+  // HERESY 3219 (Viktor 02.12.2026 on his mobile line; the skeptic of 3193: the live spectrum asked the clicked take's 5.7–6.9 MB about 0.7 s after the
+  // click, beside the take he waited for): the footer's take is measured only once it sounds and is in hand: its whole in the page, or (streamed, «at
+  // once») a minute ahead of the playhead or the rest of the take held by the element. Until then nothing is asked; looked at again each second
+  var WAITS = "waits for its take";
+  function due(el, s) {
+    if (el !== footer()) return true;                  // the compare window's version: as before
+    if (s.coming) return false;                        // its whole still on its way: the line is the take's
+    if (el.paused || el.readyState < 3) return false;  // not sounding yet: its own stream first
+    if (s.whole || !s.streamed) return true;
+    var b = el.buffered, t = el.currentTime || 0, d = el.duration, want = isFinite(d) ? Math.min(t + 60, d - 0.5) : t + 60;
+    for (var i = 0; i < b.length; i++) if (b.start(i) <= t + 0.5 && b.end(i) >= want) return true;
+    return false;
+  }
   function resolve(el) {
     var s = takeOf(el);
     if (!s || !s.url) { if (D.key) { D.key = ""; D.data = null; D.where = ""; } D.why = s ? "no address" : "no take"; return; }
-    if (D.key === s.url && (D.data || D.why === "coming" || performance.now() < D.retry)) return;
+    if (D.key === s.url && (D.data || D.why === "coming" || (D.why !== WAITS && performance.now() < D.retry))) return;
+    if (!due(el, s)) {                                 // HERESY 3219: asked again at the next event or frame, as soon as it is due
+      if (D.key !== s.url) { ++D.token; D.key = s.url; D.data = null; D.where = ""; }
+      D.why = WAITS;
+      return;
+    }
     var token = ++D.token;
     D.key = s.url; D.data = null; D.where = ""; D.why = "coming"; D.retry = 0;
     for (var i = 0; i < made.length; i++) if (made[i].key === s.url) { D.data = made[i].data; D.where = "page"; D.why = ""; return; }
@@ -150,6 +168,8 @@
       // a take streamed «at once» (2837): nothing is fetched beside the element's own stream; a whole take not in the page yet: asked again soon
       none(why + (s.streamed ? "; streamed, nothing fetched beside it" : "; the whole take not in the page yet"), !s.streamed);
     };
+    // HERESY 3219: on a line measured slow (app.js, 3222) the take the page holds whole is measured here, in a worker: none of the lab's megabytes
+    if (s.slow && s.whole) return void here("a slow line");
     var H = window.HeresySpectrum;
     if (s.name && H && typeof H.labData === "function") {
       H.labData({ name: s.name, url: s.url }, null, true).then(function (d) {   // HERESY 3193: as the live spectrum, let go with its take

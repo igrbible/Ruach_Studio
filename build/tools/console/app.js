@@ -1338,7 +1338,7 @@
   };
   function expertOn() { return recall("yue2.samplingExpert") === "1"; }
   // HERESY 3172 (Viktor 02.12.2026: «Свою пятифазную ересь DAW закрой первостепенным приоритетом», while 2.1.0 is cut and soaked): the DAW's features made
-  // after 2.1.0 stay dark until 2.1.1 unless Engine → Defaults → «DAW: next features (2.1.1)» is on (yue2.daw.next, Expert's, off). The one helper every
+  // after 2.1.0 stay dark until 2.2.0 unless Engine → Defaults → «DAW: next features (2.2.0)» is on (yue2.daw.next, Expert's, off). The one helper every
   // module asks (heresy-mixer.js and heresy-console.js call it dawNext()): window.ruachDawNext()
   window.ruachDawNext = function () { return recall("yue2.daw.next") === "1"; };
   // HERESY 3186 (Viktor 02.12.2026: «Идея по обмену между Студиями. При сохранении или экспорте FLAC или WAV внедрять в метаданые всю инфу опционально, и при
@@ -9678,7 +9678,8 @@
     var t = STATE.playerTake;
     if (!t) return null;
     var url = takeAudioUrl(t), whole = liftWhole() || (/^blob:/.test(url) ? url : "");
-    return { name: t.session ? "" : t.name, url: url, whole: whole, streamed: !t.session && streamMode() };
+    // HERESY 3219: coming, its whole on its way (the live spectrum asks nothing beside it); slow, the line measured slow (3222)
+    return { name: t.session ? "" : t.name, url: url, whole: whole, streamed: !t.session && streamMode(), coming: !!XFB.pending[audio.dataset.url || ""], slow: lineSlow() };
   };
   window.ruachVolumeBoost = function () { var c = liftOf(audio.getAttribute("src") || ""); return { want: VOL.v, made: false, gain: c ? c.g : 1, limiter: false, lifted: !!c }; };   // for the checks
   window.ruachLift = function () {                     // HERESY 2835: for the checks
@@ -10362,33 +10363,98 @@
   // HERESY 1737: the playlist's takes held whole in the page ahead of the seam (1722 waited on the line there): the one playing and the next, as blobs
   var XFB = { urls: {}, order: [], pending: {}, bytes: {}, wait: {} };   // HERESY 1746: their sizes, and who waits for one
   function xfBlob(url) { return (url && XFB.urls[url]) || ""; }
+  // HERESY 3222 (Viktor 02.12.2026 on his mobile line): the line as the last take's whole came over it (bytes a second, wholes of 256 KB and more),
+  // kept for this tab across a reload (sessionStorage), so a page reloaded on a slow line knows it before it fetches anything. Under LINE_SLOW (1 MB/s, 8 Mbit/s)
+  // the line is slow: a take shown but not asked to play waits for ▶ before its whole comes (holdWhole), and the live spectrum measures the take
+  // the page holds instead of fetching the lab's (heresy-livespec.js). Unmeasured, or faster, the player is as it was
+  var LINE_SLOW = 1e6, LINE_KEY = "ruach.lineRate";
+  function lineSample(bytes, secs) {
+    if (!(bytes >= 262144 && secs > 0)) return;
+    XFB.rate = bytes / secs;
+    try { sessionStorage.setItem(LINE_KEY, String(Math.round(XFB.rate))); } catch (e) { /* a tab that keeps nothing: measured anew */ }
+  }
+  // a whole the browser's cache gave (kept, or a 304 of its validator, 3220) says nothing of the line: only one that came over it (its Resource
+  // Timing entry, looked for up to 2 s, its transferSize at least half its bytes) is a sample. With no entry (an old browser, a buffer just cleared)
+  // only a slow sample counts: the cache can make a whole look fast, never slow
+  function lineHeard(url, bytes, secs, since) {
+    var abs = new URL(url, location.href).href, tries = 0;
+    (function look() {
+      var all = [], e = null;
+      try { all = performance.getEntriesByName(abs); } catch (x) { all = []; }
+      for (var i = all.length - 1; i >= 0; i--) if (all[i].initiatorType === "fetch" && all[i].startTime >= (since || 0) - 1) { e = all[i]; break; }   // this fetch, not the element stream beside it
+      if (e) { if (e.transferSize > bytes / 2) lineSample(bytes, secs); return; }
+      if (++tries < 20) return void setTimeout(look, 100);
+      if (bytes / secs < LINE_SLOW) lineSample(bytes, secs);
+    })();
+  }
+  function lineSlow() {
+    if (!XFB.rate) { try { XFB.rate = +sessionStorage.getItem(LINE_KEY) || 0; } catch (e) { XFB.rate = 0; } }
+    return XFB.rate > 0 && XFB.rate < LINE_SLOW;
+  }
+  window.ruachXfForget = function () {                // HERESY 3222: for the checks: every whole on its way let go, and every one held but the player's
+    xfDrop("", "");
+    XFB.order.slice().forEach(function (u) {
+      if (u === audio.dataset.url) return;
+      try { URL.revokeObjectURL(XFB.urls[u]); } catch (e) { /* gone */ }
+      delete XFB.urls[u]; delete XFB.bytes[u]; XFB.order.splice(XFB.order.indexOf(u), 1);
+    });
+    return XFB.order.length;
+  };
+  window.ruachLine = function (rate) {                 // HERESY 3222: for the checks (a rate given is taken as measured)
+    if (rate != null) { XFB.rate = 0; lineSample(+rate > 0 ? 1e6 : 0, +rate > 0 ? 1e6 / +rate : 0); if (!(+rate > 0)) { try { sessionStorage.removeItem(LINE_KEY); } catch (e) { /* none */ } } }
+    return { rate: Math.round(XFB.rate || 0), slow: lineSlow(), lazy: !!HOLD.lazy };
+  };
   var XFB_KEEP = 8, XFB_BYTES = 450 * 1024 * 1024;     // HERESY 1746: eight takes or 450 MB, whichever comes first (1737: three)
-  function xfKeep(url, done) {                         // HERESY 1746: as a stream, its progress said; whoever waits for it told
+  // HERESY 3245 (3193's loose end: «a watchdog for a download that stalls without a reset»): a whole whose line went silent with no reset (a mobile
+  // line gone dead, neither FIN nor RST) waited for ever, and ▶ with it. Nothing from it for XFB_STALL ms (no answer, no bytes): it is let go and
+  // asked anew, once, its waiters kept for the new one; silent again, it is given up and its waiters told (the element's stream plays the take, as
+  // for any whole not held). A slow line that moves (bytes within the time, however few) is never touched
+  var XFB_STALL = 20000;
+  window.ruachXfStall = function (ms) { if (ms != null) XFB_STALL = +ms > 0 ? +ms : 20000; return XFB_STALL; };   // for the checks
+  // HERESY 3272 (3245's review): the wait for its answer is not silence. The clock ran from the ask, so a slow first byte (3193's ledger: 7.6 s on his
+  // mobile line, 40.5 s through the old door) counted as silence: past 20 s the whole was let go and asked anew, and late again, given up to the
+  // element's stream, the work wasted. Until the answer comes it is given XFB_FIRST (60 s); from the answer on, XFB_STALL between bytes, as before
+  var XFB_FIRST = 60000;
+  window.ruachXfFirst = function (ms) { if (ms != null) XFB_FIRST = +ms > 0 ? +ms : 60000; return XFB_FIRST; };   // for the checks
+  function xfKeep(url, done, again) {                  // HERESY 1746: as a stream, its progress said; whoever waits for it told
     if (!url || /^blob:/.test(url)) { if (done) done(""); return; }
     if (XFB.urls[url]) { if (done) done(XFB.urls[url]); return; }
     if (done) (XFB.wait[url] = XFB.wait[url] || []).push(done);
     if (XFB.pending[url]) return;
     var ctl = typeof AbortController === "function" ? new AbortController() : null;   // HERESY 3193: let go when the player leaves the take
-    var q = XFB.pending[url] = { got: 0, total: 0, t0: Date.now(), parts: null, type: "", ctl: ctl };   // HERESY 1803: when it began, what has come
+    var q = XFB.pending[url] = { got: 0, total: 0, t0: Date.now(), p0: performance.now(), parts: null, type: "", ctl: ctl };   // HERESY 1803: when it began, what has come
+    q.seen = Date.now(); q.again = !!again;            // HERESY 3245: when it was last heard from, and whether it is the ask anew
+    if (ctl) q.watch = setInterval(function () {
+      if (q.dropped || XFB.pending[url] !== q) return void clearInterval(q.watch);
+      if (Date.now() - q.seen < (q.answered ? XFB_STALL : Math.max(XFB_STALL, XFB_FIRST))) return;   // HERESY 3272: the answer awaited longer
+      clearInterval(q.watch);
+      q.stalled = true;
+      if (!q.again) { q.dropped = true; delete XFB.pending[url]; }   // its waiters stay in XFB.wait for the ask anew
+      try { ctl.abort(); } catch (e) { /* ended already */ }
+      if (!q.again) xfKeep(url, null, true);
+    }, Math.min(1000, Math.max(100, Math.min(XFB_STALL, XFB_FIRST) / 4)));
     var finish = function (b) {
-      if (q.dropped) return;                           // HERESY 3193: let go, its waiters told then (xfDrop)
+      clearInterval(q.watch);                          // HERESY 3245
+      if (q.dropped) return;                           // HERESY 3193: let go, its waiters told then (xfDrop); 3245: or asked anew
       delete XFB.pending[url];
       var w = XFB.wait[url] || [];
       delete XFB.wait[url];
       if (b && !XFB.urls[url]) { XFB.urls[url] = URL.createObjectURL(b); XFB.bytes[url] = b.size; XFB.order.push(url); xfTrim(); }
+      if (b) lineHeard(url, b.size, (Date.now() - q.t0) / 1000, q.p0);   // HERESY 3222: how fast the line brought it
       w.forEach(function (f) { try { f(XFB.urls[url] || ""); } catch (e) { console.warn(e); } });
       if (XFB.after && STATE.playerTake && url === playerAudioUrl(STATE.playerTake)) { XFB.after = false; if (b) xfPrefetch(); }   // HERESY 1803: the next once this one is whole; 2044b: not after a refusal (it asked for the refused one again, without end)
       holdPaint();
     };
     fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) {
       if (!r.ok) return null;
+      q.seen = Date.now(); q.answered = true;          // HERESY 3245: it answered; 3272: from now on the bytes' own clock
       q.total = +(r.headers.get("Content-Length") || 0);
-      if (!r.body || !r.body.getReader) return r.blob();
+      if (!r.body || !r.body.getReader) { clearInterval(q.watch); return r.blob(); }   // HERESY 3245: its progress unseen, so never judged silent
       var reader = r.body.getReader(), parts = [], type = r.headers.get("Content-Type") || "";
       return (function pump() {
         return reader.read().then(function (x) {
           if (x.done) return new Blob(parts, { type: type });
-          parts.push(x.value); q.got += x.value.length; holdPaint();
+          parts.push(x.value); q.got += x.value.length; q.seen = Date.now(); holdPaint();   // HERESY 3245: heard from
           q.parts = parts; q.type = type; early(url, q);   // HERESY 1803
           return pump();
         });
@@ -10441,7 +10507,7 @@
   audio.addEventListener("playing", xfPrefetch);
   // HERESY 1746 (Viktor 23.10.2026: «в плеер Студии 100% кеширование, иначе рвёт трек на проигрыше ужасно при херовом моём соединении»): every take held
   // whole before it plays; ▶ asked before it is all in waits (the bar says how much has come), then it plays from the page, its place and play state kept
-  var HOLD = { url: "", want: false }, HOLD_GRACE = 1200;
+  var HOLD = { url: "", want: false, lazy: null }, HOLD_GRACE = 1200;   // HERESY 3222: lazy, a whole that waits for ▶
   function playerHolds(url) {                          // the player has this take: its address, and the element on its stream, its blob or waiting for it
     if (!url || audio.dataset.url !== url) return false;   // (whoever set the element's src past loadPlayer, a check or an error's fallback, is seen)
     var src = audio.getAttribute("src") || "", lc = liftOf(src);
@@ -10451,6 +10517,7 @@
       !!liftStreamOf(src);                             // HERESY 2837: its lifted stream from the lab
   }
   function holdWhole(take, url) {
+    HOLD.lazy = null;                                  // HERESY 3222: a whole waiting for ▶ belongs to the take before
     xfDrop(url, take ? take.name : "");                // HERESY 3193: the takes left let go of the line
     var have = xfBlob(url);
     audio.preload = "auto";                            // HERESY 2837: as a wait for a whole may have left it
@@ -10469,13 +10536,21 @@
     var slow = setTimeout(function () {                // a slow line: the stream gives the length and the wave meanwhile; ▶ still waits for the whole
       if (audio.dataset.url === url && HOLD.url === url && !audio.getAttribute("src")) { audio.preload = "metadata"; audio.src = url; }   // 2837: its length and head only, the whole the one download
     }, HOLD_GRACE);
-    xfKeep(url, function (blob) {
-      clearTimeout(slow);
-      if (audio.dataset.url !== url) return;            // another take since
-      if (EARLY.url === url && (EARLY.part || EARLY.resumeAt != null)) { if (blob) earlyWhole(blob); return; }   // HERESY 1803: playing from what came
-      if (blob && liftWanted() && window.RuachStudioAudio) return liftFor(url, blob, function (src) { holdLand(url, src); });   // HERESY 2835: its copy first, the bar waiting
-      holdLand(url, blob);
-    });
+    var whole = function () {
+      xfKeep(url, function (blob) {
+        clearTimeout(slow);
+        if (audio.dataset.url !== url) return;            // another take since
+        if (EARLY.url === url && (EARLY.part || EARLY.resumeAt != null)) { if (blob) earlyWhole(blob); return; }   // HERESY 1803: playing from what came
+        if (blob && liftWanted() && window.RuachStudioAudio) return liftFor(url, blob, function (src) { holdLand(url, src); });   // HERESY 2835: its copy first, the bar waiting
+        holdLand(url, blob);
+      });
+    };
+    // HERESY 3222 (Viktor 02.12.2026 on his mobile line; the mobile probe: after a reload the take restored to the player came whole, 4.6–5.2 MB,
+    // before ▶ and beside his next click): on a line measured slow a take put in the player and not asked to play (a reload's restore, a take opened
+    // while the player is idle) waits for ▶ before its whole comes; its length and head come as before. ▶ in the same moment (a click on a take) starts
+    // it at once. A fast line, or one not measured yet, fetches it at once as before
+    if (lineSlow() && !XFB.pending[url]) { HOLD.lazy = whole; holdPaint(); return; }
+    whole();
   }
   function holdLand(url, blob) {                       // the whole (2835: or its lifted copy) in its place
     if (audio.dataset.url !== url) return;
@@ -10501,7 +10576,11 @@
   }
   var realPlay = audio.play.bind(audio), realPause = audio.pause.bind(audio);
   audio.play = function () {                            // ▶ before the whole has come: asked, and kept for it
-    if (HOLD.url && HOLD.url === audio.dataset.url) { HOLD.want = true; playWanted = true; holdPaint(); return Promise.resolve(); }
+    if (HOLD.url && HOLD.url === audio.dataset.url) {
+      HOLD.want = true; playWanted = true;
+      if (HOLD.lazy) { var go = HOLD.lazy; HOLD.lazy = null; go(); }   // HERESY 3222: its whole asked now
+      holdPaint(); return Promise.resolve();
+    }
     return realPlay();
   };
   audio.pause = function () { if (HOLD.want) { HOLD.want = false; playWanted = false; holdPaint(); } if (BR.node) bridgeDrop(); if (LIFT.pend) LIFT.pend.go = false; return realPause(); };   // 1820: a pause stops the bridge; 2835: and a lift's change plays on no more
@@ -10509,7 +10588,7 @@
     var el = $("pbHold");
     if (!el) return;
     var early1803 = !!(EARLY.part && EARLY.url === audio.dataset.url);   // HERESY 1803: how much has come, while it plays from it too
-    var on = !!(HOLD.url && HOLD.url === audio.dataset.url) || early1803, q = on ? XFB.pending[HOLD.url || EARLY.url] : null;
+    var on = (!!(HOLD.url && HOLD.url === audio.dataset.url) && !HOLD.lazy) || early1803, q = on ? XFB.pending[HOLD.url || EARLY.url] : null;   // HERESY 3222: a whole waiting for ▶ says nothing
     el.hidden = !on;
     if (on) el.textContent = q && q.total ? Math.min(99, Math.floor(100 * q.got / q.total)) + " %" : "\u2026";
     $("playbar").classList.toggle("is-holding", on && HOLD.want);
@@ -10831,7 +10910,7 @@
       if (r) { store(r.dataset.def, r.value === r.dataset.defIs ? null : r.value); applyLookDefaults(); }
     });
     $("defaultsReset").addEventListener("click", function () {
-      ["yue2.seekBtn", "yue2.seekKey", "yue2.seekKeyShift", "yue2.holdStart", "yue2.clickPlay", "yue2.playNew", "yue2.tailGuard", "yue2.dblPlay", "yue2.samplingExpert", "yue2.showDisliked", "yue2.pbRest", "yue2.tips", "yue2.hintLines", "yue2.infoDots", "yue2.sysbar", "yue2.keyHints", "yue2.vaesActive", "yue2.waitAsk", "yue2.liveSpectrum", "yue2.daw.next", "yue2.takeCards"].forEach(function (k) { store(k, null); });   // HERESY 3172: the DAW's next features off again; 3186: the take cards
+      ["yue2.seekBtn", "yue2.seekKey", "yue2.seekKeyShift", "yue2.holdStart", "yue2.clickPlay", "yue2.playNew", "yue2.tailGuard", "yue2.dblPlay", "yue2.samplingExpert", "yue2.showDisliked", "yue2.pbRest", "yue2.tips", "yue2.hintLines", "yue2.infoDots", "yue2.sysbar", "yue2.keyHints", "yue2.vaesActive", "yue2.waitAsk", "yue2.liveSpectrum", "yue2.daw.next", "yue2.takeCards", "yue2.trBaseRemember"].forEach(function (k) { store(k, null); });   // HERESY 3172: the DAW's next features off again; 3186: the take cards
       defaultsChanged();
       refreshVaeChoices();                          // HERESY 2307
       if (window.HeresySysBar) window.HeresySysBar.apply();   // HERESY 2299
@@ -12361,6 +12440,21 @@
     paintLibrary();
   });
 
+  // HERESY 3226 (the 2.1.0 Windows soak, round 9: «generating now — click to watch» in English on a Russian page): .take-style is the user's own words,
+  // which the page's translation leaves as they are (heresy-i18n.js KEEP), so the run's line is said in the page's language here
+  function runRowLine(job) {
+    return job.kind === "replay" ? tr("{0} — click for the take").replace("{0}", tr(job.what || "re-rendering"))
+      : tr(job.status === "queued" ? "queued — click to watch" : "generating now — click to watch");
+  }
+  // HERESY 3234 (the 2.1.0 soak's leftover of 3226): the column is painted as its jobs change, so after a language switch a running take's line stayed
+  // in the language before until the next change; the switch says each running row's line again itself, the rest of the column untouched
+  window.addEventListener("ruach-lang", function () {
+    all("#libList .is-running-row[data-run]").forEach(function (row) {
+      var job = STATE.jobs.filter(function (j) { return String(j.id) === row.dataset.run; })[0], el = row.querySelector(".take-style");
+      if (job && el) el.textContent = runRowLine(job);
+    });
+  });
+
   function paintLibrary() {
     var list = $("libList");
     var shown = STATE.favOnly ? STATE.takes.filter(function (t) { return t.favorite; }) : STATE.takes;
@@ -12401,10 +12495,7 @@
     // A run in progress sits at the top of the list, so it is never lost.
     var running = STATE.jobs.filter(function (j) { return isLive(j) && !j.provisional && j.kind !== "transcribe"; }).map(function (job) {
       var stage = currentStage(job);
-      // HERESY 3226 (the 2.1.0 Windows soak, round 9: «generating now — click to watch» in English on a Russian page): .take-style is the user's own words,
-      // which the page's translation leaves as they are (heresy-i18n.js KEEP), so the run's line is said in the page's language here
-      var what = job.kind === "replay" ? tr("{0} — click for the take").replace("{0}", tr(job.what || "re-rendering"))
-        : tr(job.status === "queued" ? "queued — click to watch" : "generating now — click to watch");
+      var what = runRowLine(job);
       return '<article class="take is-running-row" data-run="' + escape(job.id) + '" tabindex="0">' +
         '<button type="button" class="take-del take-cancel" data-cancel-run="' + escape(job.id) + '" title="Cancel run" aria-label="Cancel run">✕</button>' +   // HERESY 1167
         // HERESY 1421: the run's state at the tail of its title's row

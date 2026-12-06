@@ -3179,6 +3179,13 @@ tr.is-no .hi-tag { color: var(--bad); }
 .take-extra .coll-badges { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 3px; }
 .take-rate { display: flex; gap: 2px; flex: none; }
 .take-rate .coll-act { padding: 2px 5px; }
+/* HERESY 3238 (the 2.1.0 soak's leftover: «the workspace badge overlapping a card icon at 1200 px»): in a narrow Takes column (at 1200 px the card is 218 px inside and its
+   votes 230 px) the badges' share shrank to nothing and a workspace's badge spilled over 👍 🔥 💎; now the votes go under the badges when both do not fit on
+   one row, wrap themselves when even alone they do not, and a badge stays within its row. A row that fits stays exactly as it was */
+.take-extra { flex-wrap: wrap; row-gap: 3px; }
+.take-extra .coll-badges { flex: 1 1 96px; }
+.take-extra .coll-badge { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.take-rate { flex-wrap: wrap; max-width: 100%; }
 /* HERESY 1084: the LoRA strength road, green (safe) to yellow (the limit) to red (past it); colours of its own, not the theme accent (which is red in some themes) */
 .lora-half input[type="range"].zoned, .lora-total input[type="range"].zoned { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; accent-color: auto; }
 .lora-half input[type="range"].zoned::-webkit-slider-runnable-track, .lora-total input[type="range"].zoned::-webkit-slider-runnable-track {
@@ -3696,7 +3703,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--check, var(--a
   #playbar { flex-direction: row; align-items: center; gap: 14px; padding: 8px 18px; }
   #playbar .pb-row { display: contents; }
   #playbar .playbar-id { order: 1; flex: 0 1 240px; }
-  #playbar #wave { order: 2; flex: 1 1 160px; width: auto; min-width: 120px; height: 40px; }
+  #playbar #wave { order: 2; flex: 1 1 320px; width: auto; min-width: 180px; height: 40px; }   /* 04.12.2026, Viktor: «расширь колонку волны» (was 160px, min 120px) */
   #playbar .pb-ctrl { order: 3; flex: none; }
   #playbar .pb-side { order: 4; flex: none; }
 }
@@ -4294,6 +4301,8 @@ body[data-tab="post"] .lib-refined { display: inline-flex; }
   body[data-tab="create"] .library .take-extra .coll-badges { grid-column: 2; grid-row: 2; margin: 0; flex-wrap: nowrap; overflow: hidden; }
   body[data-tab="create"] .library .take-extra .coll-badge { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   body[data-tab="create"] .library .take-rate { grid-column: 3; grid-row: 2; }
+  /* HERESY 3271 (3238's review): the votes' wrap is the plain card's (under 1400 px); in the compact grid they keep their one row in their own column, and the badges give way */
+  body[data-tab="create"] .library .take-rate { flex-wrap: nowrap; max-width: none; }
   body[data-tab="create"] .library .take.is-running-row .take-style { display: block; grid-column: 1 / -1; -webkit-line-clamp: 1; }
 }
 
@@ -7285,6 +7294,9 @@ body:not(.has-monitor) .dv-mon { display: none; }
 #mxDock .dv-lnum { width: 84px; }
 #mxDock .dv-vstk { width: 84px; }                       /* DAW Ф4 · 06 (2.2.0): a plugin's number knob, and the box a knob is found by */
 #mxDock .dv-vstq { width: 240px; max-width: 100%; }
+#mxDock .dv-vstw { width: 160px; }                      /* HERESY 3266 (the verifier's follow-up of 04.12): a CLAP knob set in the plugin's own words */
+#mxDock .dv-caps .mc-chip:disabled { opacity: .45; cursor: default; }   /* the verifier's follow-up of 04.12: a chip that cannot be pressed (Paste a state with nothing copied, Audit again while asked) looks it */
+#mxDock .dv-caps .dv-vst-re { flex: 1 1 100%; }         /* HERESY 3248's follow-up: each refused plugin a row of its own, its why beside it */
 #mxDock .dv-insc-say { margin: 0; }
 #mxDock .dv-insc-say:empty { display: none; }
 #mxDock .dv-print-chain { margin-top: 6px; }
@@ -8682,6 +8694,9 @@ html.log-nowrap .log-dock-body, html.log-nowrap .log-body, html.log-nowrap [data
 .vd-hero { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .vd-hero-pic { height: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--line); display: block; }
 .vd-herotg[aria-pressed="false"] { opacity: .45; }
+/* G10-3 (the verifier's follow-up): «Every free card» beside 🎨 shows its state, pressed in amber as .btn.is-on and the Librarian's toggles; not pressed, the ghost icon it was */
+/* HERESY 3276 (G10-3's gap, measured 04.12.2026): the clip's «Titles on the clip», «Lyrics on the clip» and the draft looked the same pressed and not; pressed, in amber as «Every free card» */
+:is(#vdDrawEvery, #vdClipTitles, #vdClipLyrics, #vdClipDraft)[aria-pressed="true"] { color: var(--amber); border-color: var(--amber-dim); background: color-mix(in srgb, var(--amber) 10%, transparent); }
 
 /* HERESY 1959 (Viktor 30.10.2026: «блок ВИДЕОКАРТЫ растяни на всю ширину. А вот блок MIDI… третьей колонкой после блока ВЫЧИСЛЕНИЯ. Колонку ЖЕЛЕЗО
    можно ужать… 3/5/4»): the Hardware tab's top row Hardware · Compute · MIDI at 3 : 5 : 4, the GPUs under them the whole width */
@@ -8840,7 +8855,7 @@ body.daw-full #dawPanel.has-dock .mx-lanes { --mx-lanes-max: calc(100vh - 150px 
   background: repeating-linear-gradient(0deg, transparent 0 5px, color-mix(in srgb, var(--amber) 22%, transparent) 5px 6px); }
 #dawPanel[data-dock="hover"][data-dock-room] #mxBody > .mx-dock:hover, #dawPanel[data-dock="hover"][data-dock-room] #mxBody > .mx-dock:focus-within { transform: none; }
 #dawPanel[data-dock="float"] #mxBody > .mx-dock { position: fixed; left: var(--mx-fx, calc(100vw - var(--mx-dock-w) - 40px)); top: var(--mx-fy, 120px); width: var(--mx-dock-w);
-  max-height: 72vh; overflow: auto; z-index: 70; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel);
+  max-height: calc(100vh - var(--mx-fy, 120px) - var(--mx-fb, 78px)); overflow: auto; z-index: 70; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel);   /* HERESY 3285: from its own top to above the player (was 72vh, which ran past the screen when it stood low) */
   box-shadow: 0 18px 46px rgba(0, 0, 0, .38); resize: both; }
 #dawPanel[data-dock="float"] #mxDock .mc-tabs { cursor: move; }
 /* HERESY 2203: the lanes take the whole height only where the console is not under them (beside them, or floating); with no room beside, the
@@ -9318,6 +9333,29 @@ html.booting .boot-veil .boot-words { bottom: 202px; }
 .coll-grid.list .coll-badges { display: flex; flex-wrap: wrap; gap: 3px; overflow: hidden; max-height: 2.9em; }
 @media (max-width: 1280px) { .coll-grid.list .coll-body { grid-template-columns: minmax(0, 1fr) minmax(0, 10em) minmax(0, 11em); } }
 
+/* HERESY 3273: the List's and the trash's column heads, each over its column as the first row lays it out; the trash's chips by the workspaces its takes stood in */
+.coll-colhead { position: relative; height: 20px; margin: -4px 0 -6px; font-size: 11.5px; color: var(--muted); }
+.coll-colhead[hidden], .coll-triage[hidden] { display: none; }
+.coll-colcell { position: absolute; top: 0; display: flex; align-items: center; gap: 12px; height: 20px; white-space: nowrap; overflow: hidden; }
+.coll-colsort { display: inline-flex; align-items: center; gap: 3px; padding: 0 2px; border: 0; border-radius: var(--r-xs); background: none; color: inherit; font: inherit; cursor: pointer; }
+.coll-colsort:hover, .coll-colsort[aria-sort="ascending"], .coll-colsort[aria-sort="descending"] { color: var(--ink); }
+.coll-colsort i { font-style: normal; font-size: 9px; color: var(--amber); }
+.coll-triage { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: -4px; font-size: 12px; }
+.coll-triage-cap { color: var(--muted); margin-right: 2px; }
+.coll-tws { padding: 2px 9px; border: 1px solid var(--line-a); border-radius: var(--r-pill); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
+.coll-tws b { font-weight: 600; color: var(--muted); }
+.coll-tws:hover { border-color: var(--amber-dim); }
+.coll-tws.is-on { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+.coll-grid.list .coll-card > .coll-acts { min-width: var(--coll-acts-w, 0px); justify-content: flex-end; }
+.coll-grid.list .coll-card:not(:has(> .coll-art)) > .coll-body { margin-right: var(--coll-art-w, 0px); }
+.coll-grid.list .coll-card:not(:has(> .coll-blindmark)) > .coll-body { margin-left: var(--coll-blind-w, 0px); }
+.coll-grid.list .coll-card.coll-trow .coll-body { grid-template-columns: minmax(0, 1fr) minmax(0, 26em) minmax(0, 16em); }
+@media (max-width: 1280px) { .coll-grid.list .coll-card.coll-trow .coll-body { grid-template-columns: minmax(0, 1fr) minmax(0, 22em) minmax(0, 11em); } }
+.coll-grid.list .coll-meta.coll-tmeta { display: grid; grid-template-columns: minmax(0, 1fr) 6em 6em; column-gap: 12px; align-items: center; white-space: normal; overflow: visible; }
+.coll-tmeta > span { min-width: 0; }
+.coll-tmeta .tm-len, .coll-tmeta .tm-size { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coll-tmarks .coll-tws-badge { flex: 0 1 auto; min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* HERESY 2042: a whole workspace in the playlist */
 .pl-card.pl-ws .pl-title { color: var(--amber); }
 
@@ -9590,7 +9628,7 @@ html.by-pointer .mode input:focus-visible + .mode-body { outline: none; }
    from 1660 px); it held 240 or 360 px for all of them, the marks and the likes spilling over the wave and the controls */
 @media (max-width: 1659px) and (min-width: 601px) {
   #playbar .playbar-id { flex: 0 1 auto; }
-  #playbar .pb-names { flex: 0 1 auto; width: 240px; }
+  #playbar .pb-names { flex: 0 1 auto; width: 180px; }   /* 04.12.2026: 240 → 180px, the wave takes the rest */
   #playbar[data-fit~="5"] #wave { min-width: 60px; }
 }
 @media (min-width: 1660px) {
@@ -10100,8 +10138,8 @@ select.hc-src[data-hc-pick="1"] + .hc-box { display: block; min-width: 0; }
 /* HERESY 2524 (№8): one row of the player: the title takes its own width first (two lines only when the row is short), the small wave the rest */
 @media (min-width: 1660px) {
   body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden)), :has(#playbar.is-empty)) #playbar .playbar-id { flex: 0 1 auto; width: auto; max-width: 46%; }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden)), :has(#playbar.is-empty)) #playbar #wave { flex: 1 1 0; }
-  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden)), :has(#playbar.is-empty)) #playbar .pb-names { width: auto; max-width: 700px; }
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden)), :has(#playbar.is-empty)) #playbar #wave { flex: 1 1 0; min-width: 200px; }   /* 04.12.2026: the wave never under 200px in one row (was 120px); fit step 5 still lets it go to 60px */
+  body:is([data-tab="write"], [data-tab="artist"], [data-tab="train"], [data-tab="video"], [data-frame], :has(#lyrOver), :has(#view-engine:not(.is-hidden)), :has(#playbar.is-empty)) #playbar .pb-names { width: auto; max-width: 220px; }   /* 04.12.2026, Viktor: «ужми колонку названия трека и расширь колонку волны» (was 700px: the title took its own width, the wave sat at its 120px minimum) */
 }
 
 /* HERESY 2542–2547 (the UIX fix pass of 13.11.2026, the Musician's lane; Viktor 12.11.2026: «Максимум компактности, минимум текстового кнопочного клаттера») */
@@ -10970,7 +11008,7 @@ html body :is(.pl-play, .coll-play, .ln-play, .cmp-play):hover, html body .art-c
 .cfg-light.is-amber { background: #e0b030; box-shadow: 0 0 0 1px #b8901f; }
 /* Expert: what is Expert's stays hidden until it is on */
 .smp-body:not(.is-expert) .smp-x { display: none !important; }
-#defaultsCard:not(.is-expert) .def-x { display: none !important; }   /* the 2.1.0 cut: «DAW: next features (2.1.1)» only beside Expert sampling */
+#defaultsCard:not(.is-expert) .def-x { display: none !important; }   /* the 2.1.0 cut: «DAW: next features (2.2.0)» only beside Expert sampling */
 .smp-expert { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 9px 12px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); background: var(--field); }
 .smp-expert > b { font-size: 13.5px; }
 .smp-expert > .row-hint { margin: 0; flex: 1 1 220px; min-width: 0; }
@@ -11240,7 +11278,7 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 .awake-copy code { font: 12px var(--mono, monospace); padding: 2px 6px; border-radius: var(--r-sm, 4px); background: var(--sunk); border: 1px solid var(--line-soft, var(--line)); -webkit-user-select: all; user-select: all; }
 .awake-copy .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; }
 .awake-copy .icon-btn svg { width: 15px; height: 15px; }
-/* HERESY 3173 (DAW Ф2·02, behind «DAW: next features (2.1.1)»): Re-sing a stretch, its question and its job's panel */
+/* HERESY 3173 (DAW Ф2·02, behind «DAW: next features (2.2.0)»): Re-sing a stretch, its question and its job's panel */
 .mx-fadebox.mx-rsbox { width: 360px; }
 .mx-fadebox.mx-rspanel { width: 420px; max-height: calc(100vh - 24px); overflow: auto; }
 /* DAW Ф3 · 08: the note lane's editor under the lanes (heresy-notelane.js); its left and width follow the lanes' waves, set by the page */
@@ -11270,6 +11308,10 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 .mx-rs-v b { display: inline-block; min-width: 18px; color: var(--ink); }
 .mx-rs-v.is-failed { color: var(--bad-ink); }
 .mx-rs-ok { margin: 4px 0; color: var(--good); }
+.mx-rs-flag.is-ok { color: var(--good); }   /* G1-2: what Whisper heard of a re-sung version */
+.mx-rs-flag.is-bad { color: var(--bad-ink); }
+.mx-rs-flag.is-dim { color: var(--dim); }
+.mx-spxbox { position: fixed; z-index: 85; box-sizing: border-box; border: 1px dashed var(--amber); background: rgba(217, 157, 16, .16); pointer-events: none; }   /* G1-4: a box drawn on a lane's spectrogram */
 .mx-rs-line { margin: 3px 0; color: var(--ink); }
 .mx-rs-line.is-dim { color: var(--dim); }
 .mx-rs-lane { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; }
@@ -11312,3 +11354,16 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
   .topbar .ws-btn, .topbar.ws-tight .ws-btn, .topbar.ws-tighter .ws-btn { max-width: 104px; }
 }
 .awake-tip [data-awake-for][hidden] { display: none !important; }   /* HERESY 3212: the browser's pair of words shown, the other one hidden */
+
+/* HERESY 3281: «On which base to train?», the Trainer's two bases as the Studio's dialog draws a choice: each a card, the chosen one amber as .hd-item.is-current */
+.hd-box.tr-bask-box { width: min(600px, 100%); }
+.tr-bask-box .hd-html { white-space: normal; }
+.tr-bask { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 10px; }
+.tr-bask-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: transparent; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.tr-bask-opt:hover:not(:disabled), .tr-bask-opt:focus-visible { background: var(--hover); outline: none; }
+.tr-bask-opt.is-on { border-color: color-mix(in oklab, var(--amber) 55%, transparent); background: color-mix(in oklab, var(--amber) 8%, transparent); }
+.tr-bask-opt:disabled { opacity: .55; cursor: not-allowed; }
+.tr-bask-name em { margin-inline-start: 6px; color: var(--amber); font-style: normal; font-size: 12px; }
+.tr-bask-why, .tr-bask-mem { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.tr-bask-mem { font-variant-numeric: tabular-nums; }
+.tr-bask-row .tr-warn { margin: 6px 0 0; }

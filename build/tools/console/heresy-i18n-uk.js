@@ -3,7 +3,7 @@
 // Terms: the rooms Творець · Письменник · Огранювач · Бібліотекар · Тренер LoRA; take = семпл; workspace = простір; seed = сід;
 // Debuzz = Антигул; Reuse = «Взяти за основу»; the user is «ти». No word of the root «роб/раб» (Viktor's word:
 // «не работаю, а творю»): створити, діяти, праця.
-// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.1.1)
+// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.2.0)
 RuachI18n.add("uk", {
 "Played by the Pianoteq installed here; by its licence its sound is never for training": "Грає встановлений тут Pianoteq; за його ліцензією його звук ніколи не для навчання",
 "Plays the lane with this instrument (the whole lane renders again)": "Грає доріжку з цим інструментом (вся доріжка рендериться знову)",
@@ -65,12 +65,25 @@ RuachI18n.add("uk", {
 "Not played here: {0}": "Тут не грає: {0}",
 "No plugin here yet: put a VST3 or LV2 bundle into user/audio-plugins/ or the system's plugin folders": "Плагінів тут поки немає: поклади бандл VST3 або LV2 у user/audio-plugins/ або в системні теки плагінів",
 "choose a plugin": "обери плагін",
+"Copy its state": "Скопіювати стан",
+"now {0}": "зараз {0}",
+"In the plugin's own words, as it writes them (now «{0}»): it reads them itself when it renders": "Словами самого плагіна, як він їх пише (зараз «{0}»): він сам прочитає їх під час рендеру",
+"The setup's choice is not here: {0}": "Обраного в налаштуванні тут немає: {0}",
+"Paste a state": "Вставити стан",
+"The plugin's whole state copied, its knobs and all it keeps beside them, to paste on another plugin link": "Копіюється весь стан плагіна, його ручки й усе, що він зберігає поруч із ними, щоб вставити на іншу ланку з плагіном",
+"Paste the state copied from {0}: the plugin, its knobs and all it keeps": "Вставити стан, скопійований з {0}: плагін, його ручки й усе, що він зберігає",
+"Its own state is too large to keep with the link ({0} KB, at most {1} KB): its knobs are kept, the rest of it stays the plugin's default": "Власний стан плагіна завеликий, щоб зберігати його в ланці ({0} КБ, не більше {1} КБ): ручки зберігаються, решта лишається типовою для плагіна",
+"Audit again": "Перевірити знову",
+"Auditing…": "Перевіряю…",
+"Refused again: {0}": "Знову відмовлено: {0}",
+"Its files read again and its crash on record forgotten: if it passes, it can be chosen": "Його файли читаються заново, записаний збій забувається: якщо перевірку пройдено, його можна обрати",
+"Its knobs stay the plugin's own here; a lane's chain in the DAW sets them": "Ручки тут лишаються власними в плагіна; їх задає ланцюжок доріжки в DAW",
 "Its knobs did not load: {0}": "Ручки не завантажилися: {0}",
 "Back to its default": "Повернути за замовчуванням",
 "Find a knob…": "Знайти ручку…",
 "{0} of its {1} knobs here: find one by its name": "{0} з {1} його ручок тут: знайди ручку за назвою",
 "{0} knobs set": "ручок задано: {0}",
-// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.1.1)
+// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.2.0)
 "Instrument (DDSP)": "Інструмент (DDSP)",
 "a lane played by an instrument of your own": "доріжка, зіграна твоїм власним інструментом",
 "A lane played by an instrument learnt from a recording of it (DDSP: its harmonics, its breath, the recording's room), led by the lane's own pitch and loudness (a voice sings, the instrument plays the phrase with its glides and vibrato) or by the lane's notes (a MIDI lane, a stem the orchestra transcribed). At the lane's length and loudness; in the DAW a lane of its own or the lane's version.": "Доріжка, зіграна інструментом, вивченим за його записом (DDSP: його гармоніки, його дихання, кімната запису), під проводом власної висоти й гучності доріжки (голос співає, інструмент грає фразу з її глісандо й вібрато) або її нот (MIDI-доріжка, стем, з якого оркестр зняв ноти). Завдовжки й гучністю доріжки; у DAW власна доріжка або версія доріжки.",
@@ -161,7 +174,7 @@ RuachI18n.add("uk", {
 "Drum kit": "Ударна установка",
 "Off: the drums whole": "Вимк.: ударні цілком",
 "Not here yet: {0}. Engine → Models and LoRAs fetches them": "Поки немає тут: {0}. «Рушій → Моделі й LoRA» завантажить їх",
-"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about twice the time": "Чим голос відділяється від решти, у будь-якому розділенні. ep317: одна модель, інструментал поруч з її голосом. Leap Xe: вокальна та інструментальна моделі по всьому семплу, кожна сторона від своєї моделі, тож жодна не є міксом мінус інша; два проходи, приблизно вдвічі довше",
+"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about a third longer": "Чим голос відділяється від решти, у будь-якому розділенні. ep317: одна модель, інструментал поруч з її голосом. Leap Xe: вокальна та інструментальна моделі по всьому семплу, кожна сторона від своєї моделі, тож жодна не є міксом мінус інша; два проходи, приблизно на третину довше",
 "What splits the instrumental into drums, bass, guitar, piano and the rest, in six and eight stems": "Чим інструментал ділиться на ударні, бас, гітару, піаніно та решту, у шести й восьми стемах",
 "What splits the voice into its lead and its backing, in eight stems": "Чим голос ділиться на провідний і бек, у восьми стемах",
 "The drums split once more into the kit by MDX23C DrumSep (aufr33, jarredou): kick, snare, toms, hi-hat, ride and crash beside the whole drums, which the Remaster and the DAW still mix; in four, six and eight stems": "Ударні діляться ще раз на установку через MDX23C DrumSep (aufr33, jarredou): бочка, малий барабан, томи, хай-хет, райд і креш поруч із цілими ударними, які Ремастер і DAW і далі зводять; у чотирьох, шести й восьми стемах",
@@ -3089,6 +3102,7 @@ RuachI18n.add("uk", {
 "💎 Sets from Hugging Face": "💎 Набори з Hugging Face",
 "The Studio's approved sets, as their author published them. Each comes in as a workspace of its own, locked against deletion: its takes as MP3 with their covers, titles and notes. Only what you ask for is downloaded.": "Схвалені набори Студії такими, якими їх опублікував автор. Кожен приходить окремим простором, захищеним від видалення: семпли в MP3 з обкладинками, назвами й нотатками. Завантажується лише те, що ти попросиш.",
 "Asking Hugging Face…": "Питаю Hugging Face…",
+"Still asking Hugging Face…": "Ще питаю Hugging Face…",
 "published {0}": "опубліковано {0}",
 "{#0} takes here": {"one": "{0} семпл тут", "few": "{0} семпли тут", "many": "{0} семплів тут", "other": "{0} семпла тут"},
 "Not here yet": "Тут ще немає",
@@ -4122,6 +4136,9 @@ RuachI18n.add("uk", {
 "Comfy-Org/YuE2 for the Trainer, with Mothersuperior's tokenizer head and m-a-p's MERT-v2-FullSong (the set's latent cache hears with it)": "Comfy-Org/YuE2 для Тренера, з головою токенізатора від Mothersuperior і MERT-v2-FullSong від m-a-p (ним слухає латентний кеш набору)",
 "Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "Навчається на неквантованих вагах; серед них 2.5 ГБ MERT-v2-FullSong, менше, якщо вона вже є",
 "For a smaller card; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "Для меншої карти; серед них 2.5 ГБ MERT-v2-FullSong, менше, якщо вона вже є",
+"The Studio's default model's own trainer file, from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): the Trainer's Base offers YuE2-RS-FTW-4.6B with it; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "Власний файл тренера моделі Студії за замовчуванням, з goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): з ним «База» Тренера пропонує YuE2-RS-FTW-4.6B; серед них 2.5 ГБ MERT-v2-FullSong і 0.2 ГБ голови токенізатора, менше, якщо вони вже є",
+"Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "Навчається на неквантованих вагах; серед них 2.5 ГБ MERT-v2-FullSong і 0.2 ГБ голови токенізатора, менше, якщо вони вже є",
+"For a smaller card; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "Для меншої карти; серед них 2.5 ГБ MERT-v2-FullSong і 0.2 ГБ голови токенізатора, менше, якщо вони вже є",
 "The Artist paints with it.": "Ним малює Митець.",
 "The Artist offers it under Painter.": "Митець пропонує його в списку «Митець».",
 "The Trainer starts from it.": "З неї починає Тренер.",
@@ -7263,6 +7280,45 @@ RuachI18n.add("uk", {
 "Keep the voice's own: only what rises over its usual bulges at that moment (a singer's formant is its presence and stays). Every bulge: its colour lowered too": "Власна барва голосу: лише те, що цієї миті піднімається над його звичними горбами (співацька форманта — його присутність, і вона лишається). Кожен горб: опускається й барва",
 // HERESY 1752: the Trainer's learning-rate fade
 "LR fade, epochs": "Згасання LR, епох",
+// G9-2: the learning rate by points, a half each (heresy-train.js lrCurveOf, lab/trainer/lr_curve.py)
+"LR curve, AR": "Крива LR, AR",
+// G9-5: the 4.6B among the Trainer's bases (lab/training.py FTW_BASE, heresy-train.js paintEngines)
+"{0}, the Studio's default model": "{0}, модель Студії за замовчуванням",
+"{0}: its trainer weights are not here": "{0}: його ваг для Тренера тут немає",
+"LR curve, NAR": "Крива LR, NAR",
+// G9-4: a preview sung with each save (lab/save_preview.py, heresy-train.js previewChip)
+"Preview each save": "Прев'ю кожного збереження",
+"Each save sings a short song (20 s) with itself through the Studio's queue, behind any song already there, with the same words and seeds every time, filed in the Library under «Trainer previews»; ▶ beside the save plays it. Only on the model the run trains for: on another, the save says why. Off: as before.": "Кожне збереження співає з собою коротку пісню (20 с) через чергу Студії, за будь-якою піснею, що вже в ній, з тими самими словами й сідами щоразу; вона лягає в Бібліотеку в «Trainer previews»; ▶ поруч зі збереженням її грає. Лише на моделі, під яку вчиться ран: на іншій збереження скаже чому. Вимкнено: як раніше.",
+"Each save sings a 20 s preview through the Studio's queue.": "Кожне збереження співає прев'ю на 20 с через чергу Студії.",
+"preview waiting": "прев'ю чекає",
+"preview queued in the Studio": "прев'ю в черзі Студії",
+"preview singing": "прев'ю співається",
+"preview not sung: {0}": "прев'ю не заспіване: {0}",
+// G9 (the verifier's follow-up of 04.12): the Base for every user, a preview's why in words, the AR's curve at speed 0
+"YuE2 3B, the Studio's own": "YuE2 3B, власна модель Студії",
+"The weights the adapter learns on: YuE2 3B, the Studio's own (Base weights says which file), YuE2-RS-FTW-4.6B when its trainer weights are here, or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "Ваги, на яких учиться адаптер: YuE2 3B, власна модель Студії («Базові ваги» кажуть, який файл), YuE2-RS-FTW-4.6B, коли тут є її ваги для Тренера, або модель, яку створив тренер плагіна. Адаптер застосовують на тих вагах, на яких він учився.",
+"preview not sung": "прев'ю не проспівано",
+"the Studio sings on {0}, and this run was trained on another model: a preview there would not be this save's sound": "Студія співає на {0}, а цей ран учився на іншій моделі: прев'ю там не було б звуком цього збереження",
+"the save could not go into loras/: {0}": "збереження не вдалося покласти в loras/: {0}",
+"the Studio refused the preview: {0}": "Студія відмовила в прев'ю: {0}",
+"the Studio did not answer: {0}": "Студія не відповіла: {0}",
+"the Studio no longer knows this job (it was restarted before the preview was sung)": "Студія більше не знає цього завдання (її перезапустили до того, як прев'ю проспівали)",
+"the job ended with no take": "завдання скінчилося без семпла",
+"the preview was cancelled in the Studio's queue": "прев'ю скасували в черзі Студії",
+"the Studio could not sing it: {0}": "Студія не змогла його проспівати: {0}",
+"not sung in {0} hours: the Studio's queue was full": "не проспівано за {0} год: черга Студії була повна",
+"The AR's LR curve is not used: at AR speed 0 the AR does not learn.": "Крива LR для AR не використовується: за швидкості AR 0 AR не вчиться.",
+"Play this save's preview": "Зіграти прев'ю цього збереження",
+"The preview did not play: {0}": "Прев'ю не заграло: {0}",
+"The music half's learning rate by points, epoch:rate (for example 0:5e-5, 2:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate, the AR speed and the fade for this half. Empty: as above.": "Швидкість навчання музичної половини за точками епоха:швидкість (наприклад 0:5e-5, 2:1e-5), плавно між ними, кожне значення в межах 1e-6…1e-4; для цієї половини вона заміняє швидкість навчання, швидкість AR і згасання. Порожньо: як вище.",
+"The sound half's learning rate by points, epoch:rate (for example 0:1e-4, 1:1e-4, 4:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate and the fade for this half. Empty: as above.": "Швидкість навчання звукової половини за точками епоха:швидкість (наприклад 0:1e-4, 1:1e-4, 4:1e-5), плавно між ними, кожне значення в межах 1e-6…1e-4; для цієї половини вона заміняє швидкість навчання і згасання. Порожньо: як вище.",
+"LR curve": "крива LR",
+"LR curve, {0}: «{1}» is not epoch:rate (for example 0:1e-4, 2:5e-5).": "Крива LR, {0}: «{1}» — не епоха:швидкість (наприклад 0:1e-4, 2:5e-5).",
+"LR curve, {0}: epoch {1} is outside 0…1000.": "Крива LR, {0}: епоха {1} поза 0…1000.",
+"LR curve, {0}: the rate at epoch {1} is outside 1e-6…1e-4.": "Крива LR, {0}: швидкість на епосі {1} поза 1e-6…1e-4.",
+"LR curve, {0}: epoch {1} twice.": "Крива LR, {0}: епоха {1} двічі.",
+"LR curve, {0}: at most 32 points.": "Крива LR, {0}: не більше 32 точок.",
+"The learning rate follows its curve: {0}.": "Швидкість навчання йде своєю кривою: {0}.",
 "Over the run's last this many epochs the learning rate goes down in a straight line, to the share below at its last step: the usual way to end a run, the last saves settling instead of stepping on as hard. It follows the run's length, so a run gone on longer fades at its new end. 0: none, the rate the same to the end.": "За останні стільки епох рану швидкість навчання лінійно знижується — до частки, заданої нижче, на його останньому кроці: звичайний спосіб завершити ран, останні збереження осідають, а не крокують так само круто. Рахується від довжини рану, тож подовжений ран згасає біля свого нового кінця. 0 — без згасання, швидкість та сама до кінця.",
 "LR at the end, %": "LR наприкінці, %",
 "What is left of the learning rate at the run's last step, in per cent of it: 0 fades it out": "Скільки лишається від швидкості навчання на останньому кроці рану, у відсотках від неї: 0 — згасає зовсім",
@@ -8223,6 +8279,8 @@ RuachI18n.add("uk", {
 "{0}, assumed: the file does not say": "{0}, імовірно: файл не каже",
 "Trained on {0}; the model is {1}: what it learnt does not hold here. It goes in only when asked.": "Навчений на {0}; модель — {1}: вивчене тут не тримається. Входить лише з твого слова.",
 "Trained on {0}; the model is {1}: the same fine-tune at another epoch, it may sound a little off.": "Навчений на {0}; модель — {1}: той самий файнтюн на іншій епосі, може звучати трохи не так.",
+// G9-1: a 28-layer adapter on the 38-layer 4.6B, said in words (lab/lora_bases.py)
+"Made for {0} layers, and the model has {1}: the engine puts each layer by its number, so most of what it learnt lands on other layers here.": "Створений під {0} шарів, а в моделі їх {1}: рушій ставить кожен шар за його номером, тож більша частина вивченого лягає тут на чужі шари.",
 "Already folded into this model: added again, it counts twice.": "Уже вплавлений у цю модель: доданий знову, він рахується двічі.",
 "The model is {0}: muted, trained on another: {1}": "Модель — {0}: приглушено навчені на іншій: {1}",
 "The model is {0}: back in the run: {1}": "Модель — {0}: знову в прогоні: {1}",
@@ -8336,7 +8394,7 @@ RuachI18n.add("uk", {
 "a flash": "спалах",
 "🎨 Draw the shots": "🎨 Намалювати кадри",
 "Draw the shots": "Намалювати кадри",
-"The Artist draws every shot that has no picture yet, two at a time on the free cards: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "Митець малює кожен кадр, що ще не має картинки, по два одразу на вільних картах: кадри з героєм — за картинкою героя (Qwen-Image 2.1, потім 2512 поверх), решту — 2512 за їхньою сценою; кожна картинка стає у свій кадр, щойно готова",
+"The Artist draws every shot that has no picture yet: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "Митець малює кожен кадр, що ще не має картинки: кадри з героєм — за картинкою героя (Qwen-Image 2.1, потім 2512 поверх), решту — 2512 за їхньою сценою; кожна картинка стає у свій кадр, щойно готова",
 "Stop drawing": "Зупинити малювання",
 "the Artist: {0} of {1}": "Митець: {0} з {1}",
 "the Artist drew {0} of {1}": "Митець намалював {0} з {1}",
@@ -9776,6 +9834,12 @@ RuachI18n.add("uk", {
 "Not in this run's logs: its trainer did not record it. An empty chart, not a zero": "У журналах цього рану цього немає: його тренер цього не записував. Порожній графік, а не нуль",
 "card {0}": "карта {0}",
 "No key line (K:): the engine sings it as written, with no key signature": "Немає рядка тональності (K:): рушій співає її як написано, без ключових знаків",
+"Torn intro: {0} times in its first {1} s the instruments stop for about {2} s right after a riff, before the voice comes in. The music half plays such a score literally: riff, then near silence.": "Рване інтро: {0} разів за перші {1} с інструменти замовкають приблизно на {2} с одразу після рифу, ще до голосу. Музична половина грає таку партитуру буквально: риф, потім майже тиша.",
+"Keeps every bar, the meter, the riff, the chord symbols and the voice: only the instruments' held notes and rests after the riff become the key chord {0}, played at the riff's pulse": "Зберігає всі такти, розмір, риф, акордові символи й голос: лише витримані ноти й паузи інструментів після рифу стають ключовим акордом {0} у пульсі рифу",
+"Fill the gaps with the key chord {0}": "Заповнити прогалини ключовим акордом {0}",
+"Into the form with the gaps filled ({0})": "У форму із заповненими прогалинами ({0})",
+"{0} gaps of the intro now play the key chord {1}": "{0} прогалин інтро тепер грають ключовий акорд {1}",
+"Replace the score in the form with this take's score, its intro filled?": "Замінити партитуру у формі партитурою цього дубля із заповненим інтро?",
 "By its notes and chords:": "За нотами й акордами:",
 "By its melody alone (no chord symbols, less sure):": "Лише за мелодією (символів акордів немає, впевненість нижча):",
 "Puts the line K:{0} into the score's header. Under it {#1} written notes sound a semitone apart from now: the key's own sharps and flats": "Вписує рядок K:{0} у заголовок партитури. З ним {#1} записаних нот звучатимуть на півтон інакше, ніж зараз: це дієзи й бемолі самої тональності",
@@ -11144,7 +11208,7 @@ RuachI18n.add("uk", {
 "its timing guessed": "таймінг вгадано",
 "{0} guessed": "вгадано: {0}",
 });
-// DAW Ф5 · 07 (dark until 2.1.1): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
+// DAW Ф5 · 07 (dark until 2.2.0): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
 RuachI18n.add("uk", {
 "Forge is taking {0} back as a version of {1}… {2} s": "Кузня забирає {0} назад версією {1}… {2} с",
 "{0} came back as a version of {1}": "{0} повернувся версією {1}",
@@ -11154,6 +11218,36 @@ RuachI18n.add("uk", {
 "it carries this lane's own trim, polarity, width, silences and moves: they are set aside while it plays": "у ньому вже є трим, полярність, ширина, вирізана тиша й перенесення цієї доріжки: поки звучить він, їх відкладено",
 "it peaks at {0} dBFS: kept in floating point, nothing clipped": "його пік {0} dBFS: збережено з рухомою комою, нічого не зрізано",
 "Bring a stem back…": "Повернути стем…",
+// G1-4: a box on a lane's spectrogram attenuated or healed into a new version (DAW: next features, 2.2.0)
+"Spectral box…": "Спектральна рамка…",
+"Show this lane's spectrogram first (its spectrum button), then draw a box on it": "Спершу покажи спектрограму цієї доріжки (її кнопка спектра), потім малюй на ній рамку",
+"Stop comparing versions on this lane first": "Спершу заверши порівняння версій на цій доріжці",
+"Draw a box on this lane's spectrogram (its time, its pitch range), then attenuate it or heal it into a new version of the lane": "Намалюй рамку на спектрограмі доріжки (її час, її діапазон висот), потім приглуши її або залікуй у нову версію доріжки",
+"Drag a box over {0}'s spectrogram: its time and its pitch range; Esc cancels": "Протягни рамку по спектрограмі {0}: її час і діапазон висот; Esc скасовує",
+"The box was too small: drag across the spectrogram": "Рамка замала: протягни її через спектрограму",
+"Attenuate by 20 dB": "Приглушити на 20 дБ",
+"Attenuate by 40 dB": "Приглушити на 40 дБ",
+"The box turned down; the rest of the lane as it was": "Рамку приглушено; решта доріжки як була",
+"Heal from around it": "Залікувати за оточенням",
+"Each bin of the box brought down to the level around it, before and after; never louder than it was": "Кожна смуга рамки опускається до рівня навколо неї, до і після; ніколи не гучніша, ніж була",
+"Forge is editing the box on {0}…": "Кузня править рамку на {0}…",
+"{0}: the box healed into a new version; Ctrl+Z goes back to the one before": "{0}: рамку залікувано в нову версію; Ctrl+Z поверне попередню",
+"{0}: the box attenuated by {1} dB into a new version; Ctrl+Z goes back to the one before": "{0}: рамку приглушено на {1} дБ у нову версію; Ctrl+Z поверне попередню",
+"The box was not edited: {0}": "Рамку не змінено: {0}",
+"spectral · healed · {0} · {1}": "спектр · залікувано · {0} · {1}",
+"spectral · attenuated {0} dB · {1} · {2}": "спектр · приглушено {0} дБ · {1} · {2}",
+// G1-1: a stem back takes the print of the export it came from; the lane menu's limit said (DAW: next features, 2.2.0)
+"Which export was the stem rendered from?": "З якого вивантаження зведено стем?",
+"newest": "найновіше",
+"What this export printed into the lane is set aside while the stem plays": "Те, що це вивантаження вдрукувало в доріжку, відкладається, поки звучить стем",
+"{0} older exports are no longer on record: the set keeps what its newest {1} printed": "Старіших вивантажень більше немає в записі: {0}; набір зберігає те, що вдрукували його {1} найновіших",
+// G1-1 and G1-4, the verifier's follow-up: one older export said in the singular; a spectral box over a laid, comped or moved stretch refused in words (DAW: next features, 2.2.0)
+"1 older export is no longer on record: the set keeps what its newest {0} printed": "Одного старішого вивантаження більше немає в записі; набір зберігає те, що вдрукували його {0} найновіших",
+"The box crosses the edge of a stretch laid on {0}: draw it wholly inside that stretch or wholly outside it": "Рамка перетинає край відрізка, покладеного на {0}: намалюй її цілком усередині цього відрізка або цілком поза ним",
+"The box lies over a stretch of {0} comped from {1}: play that version on the lane to edit it there": "Рамка лежить на відрізку {0}, зібраному з версії {1}: увімкни цю версію на доріжці, щоб правити її там",
+"The box lies over a stretch of {0} that was moved elsewhere: draw it where the stretch plays now": "Рамка лежить на відрізку {0}, перенесеному в інше місце: намалюй її там, де відрізок звучить тепер",
+"For a stem rendered from one of them, bring back a stem of the bare lane": "Для стему, зведеного з одного з них, поверни стем голої доріжки",
+"as the export of {0} printed them": "як їх вдрукувало вивантаження {0}",
 "A stem worked on in another DAW (REAPER, Bitwig…) back as a version of this lane: the lane's length within 0.05 s, at its sample rate": "Стем, доопрацьований в іншому DAW (REAPER, Bitwig…), назад версією цієї доріжки: довжина доріжки з точністю до 0,05 с, її частота дискретизації",
 "the DAW's mix as it plays: {0} lanes": "зведення DAW, як воно звучить: доріжок — {0}",
 "not carried over: {0} (the project's notes say what)": "не перенесено: {0} (що саме — в нотатках проєкту)",
@@ -11287,8 +11381,8 @@ RuachI18n.add("uk", {
 "Bounce again": "Звести на місці знову",
 "The bus bounced in place again, as its lanes sound now, into a new lane, and its chain rendered there; the lane before is muted and keeps its versions (Ctrl+Z gives it back)": "Шина знову зводиться на місці, як її доріжки звучать зараз, у нову доріжку, і її ланцюжок рендериться там; попередня доріжка глушиться й зберігає свої версії (Ctrl+Z поверне її)",
 "Bounced {0} again into a new lane: its lanes and the lane before muted, the mix as its lanes sound now (Ctrl+Z gives the lane before back)": "{0} знову зведено на місці в нову доріжку: її доріжки й попередню заглушено, мікс такий, як її доріжки звучать зараз (Ctrl+Z поверне попередню)",
-// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.1.1 unless switched on)
-"DAW: next features (2.1.1, experimental)": "DAW: наступні можливості (2.1.1, експериментально)",
+// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.2.0 unless switched on)
+"DAW: next features (2.2.0, experimental)": "DAW: наступні можливості (2.2.0, експериментально)",
 "Expert: the DAW's features made after 2.1.0 and still being tried, before they come for everyone: Re-sing a stretch, a stem back from your DAW, note lanes and plugins in a lane's chain, each as it lands. Off, the DAW is as 2.1.0 has it": "Експерт: можливості DAW, створені після 2.1.0 і ще перевіряються, — раніше, ніж вони прийдуть до всіх: «Переспівати ділянку», стем назад із твоєї DAW, доріжки нот і плагіни в ланцюжку доріжки — кожна в міру готовності. Вимкнено — DAW такий, як у 2.1.0",
 // HERESY 3186: Engine → Defaults, the take cards in WAV and FLAC (2.2.0, dark unless switched on), the import that reads one and the passport's row
 "Take cards in WAV and FLAC (2.2.0, experimental)": "Картки семплів у WAV і FLAC (2.2.0, експериментально)",
@@ -11314,6 +11408,18 @@ RuachI18n.add("uk", {
 "being split": "розкладається",
 "being sung": "співається",
 "laid beside the set": "кладеться поруч із набором",
+// G1-2: each re-sung version heard by Whisper, its words checked (DAW: next features, 2.2.0)
+"being heard by Whisper": "слухає Whisper",
+"sang its words": "заспівала свої слова",
+"did not sing: {0}": "не заспівала: {0}",
+"Whisper heard: {0}": "Whisper почув: {0}",
+"words not checked: {0}": "слова не перевірено: {0}",
+"words not checked": "слова не перевірено",
+"Whisper heard no words in its voice (it is often deaf to singing): listen to it": "Whisper не почув у його голосі жодного слова (до співу він часто глухий): послухай сам",
+"no lines are known for this stretch": "для цього відрізка не відомо жодного рядка",
+"its split has no voice stem": "у її розділенні немає стему голосу",
+"Whisper is not here": "Whisper тут немає",
+"Whisper did not run": "Whisper не запустився",
 "line {0}": "рядок {0}",
 "{0}: as it was": "{0}: як була",
 "{0}: as they were (their new versions wait)": "{0}: як були (їхні нові версії чекають)",
@@ -11324,9 +11430,48 @@ RuachI18n.add("uk", {
 "2 more versions": "Ще 2 версії",
 "Cancel all": "Скасувати все"
 });
-// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.1.1): the re-sung stretch's kind and version, a stem back with no export on record
+// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.2.0): the re-sung stretch's kind and version, a stem back with no export on record
 RuachI18n.add("uk", {
 "Re-sung stretch": "Переспівана ділянка",
 "re-sung {0} · {1}": "переспівано {0} · {1}",
 "no project exported from this set with the DAW's mix is on record, so nothing is set aside": "немає запису про проєкт, вивантажений із цього набору зі зведенням DAW, тож нічого не відкладено"
+});
+// G10-3: the Videographer's key frames on every free card, an option off by default (heresy-video.js)
+RuachI18n.add("uk", {
+"The Artist draws the {0} shots that have no picture yet?\n\n{1} of them with the hero: Qwen-Image 2.1 from the hero's picture, then 2512 over it; the others by 2512 from their scene. On one free card, its painter loaded once for all the shots; each picture goes into its shot as it comes.": "Митцю намалювати {0} кадрів, що ще не мають картинки?\n\nЗ них {1} з героєм: Qwen-Image 2.1 за картинкою героя, потім 2512 поверх; решту — 2512 за їхньою сценою. На одній вільній карті, художник вантажиться один раз на всі кадри; кожна картинка стає у свій кадр, щойно готова.",
+"Every free card: the shots drawn on every free card at once, each card loading its painter once for its share. Not pressed: one card, the other cards left to the songs and the rest": "Усі вільні карти: кадри малюються на всіх вільних картах одразу, кожна карта вантажить художника один раз на свою частку. Не натиснуто: одна карта, решта лишається пісням та іншому",
+"Every free card": "Усі вільні карти"
+});
+// HERESY 3273: the Librarian's column heads (the List and the trash), its two new orders, the trash sorted out by where its takes stood
+RuachI18n.add("uk", {
+"Date": "Дата",
+"by title, Z to A": "за назвою, від Я до А",
+"shortest first": "спершу короткі",
+"A click sorts by it; a second click, the other way": "Клік сортує за нею; другий — у зворотний бік",
+"In the trash since": "У смітнику з",
+"Where they stood:": "Де стояли:",
+"Delete the {#0} shown for good": "Видалити назавжди показані: {0}",
+"Its links are all VST3 plugins: in the Forge way the chain plays inside the mix as it is set, a knob heard from the next piece without a render, and Mix mixes it so; Render makes it a version, which the Live way plays": "Усі її ланки — плагіни VST3: у режимі «Кузня» ланцюжок грає всередині міксу так, як налаштований, ручку чути з наступного шматка без рендера, і «Звести» зводить так само; рендер перетворює його на версію, яку грає режим «Наживо»"
+});
+
+// HERESY 3281: the Trainer's default base, YuE2-RS-FTW-4.6B, and «On which base to train?» (heresy-train.js, Engine → Defaults → The Trainer's base)
+RuachI18n.add("uk", {
+"YuE2-RS-FTW-4.6B, the Trainer's default base: its trainer weights are not here. Engine → Models → LoRA trainer's base fetches them (12.5 GB), or choose YuE2 3B in Base.": "YuE2-RS-FTW-4.6B, типова база Тренера: її ваг для Тренера тут немає. Їх завантажує Рушій → Моделі → База тренера LoRA (12.5 ГБ), або обери YuE2 3B у полі «База».",
+"The weights the adapter learns on: YuE2-RS-FTW-4.6B, the Studio's default model (its trainer weights from Engine → Models), YuE2 3B, the Studio's own (Base weights says which file), or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "Ваги, на яких учиться адаптер: YuE2-RS-FTW-4.6B, типова модель Студії (її ваги для Тренера — з Рушій → Моделі), YuE2 3B, власна модель Студії (який файл — каже «Базові ваги»), або модель, створена тренером плагіна. Адаптер застосовують на тих вагах, на яких він учився.",
+"{0}: {1} at the peak on this machine (measured)": "{0}: {1} на піку на цій машині (заміряно)",
+"{0}: not measured on this machine yet, the first run measures its peak": "{0}: на цій машині ще не заміряно, перший ран заміряє свій пік",
+"the largest card here has {0}": "найбільша карта тут — {0}",
+"The Studio's default model (38 layers): an adapter learnt on it sings on the model the Studio sings with.": "Типова модель Студії (38 шарів): адаптер, вивчений на ній, співає на тій моделі, якою співає Студія.",
+"For adapters meant for YuE2-3B and its merges (28 layers), and for a card smaller than the 4.6B needs.": "Для адаптерів, створених для YuE2-3B і його злиттів (28 шарів), і для карти, меншої, ніж потрібно 4.6B.",
+"the default, recommended": "типова, рекомендована",
+"Its trainer weights are not here: Engine → Models fetches them.": "Ваг для Тренера тут немає: їх завантажує Рушій → Моделі.",
+"Remember my choice": "Запам'ятати мій вибір",
+"Remembered, a run starts on it without asking; Base among the knobs still changes it for one run, and Engine → Defaults → The Trainer's base asks again.": "Запам'ятана база: ран стартує на ній без питання; «База» серед ручок однаково змінює її для одного рану, а Рушій → Типові → База Тренера знову питає.",
+"On which base to train?": "На якій базі вчити?",
+"Choose this base": "Обрати цю базу",
+"The Trainer's base": "База Тренера",
+"ask when a training starts": "питати на старті тренування",
+"YuE2-RS-FTW-4.6B, without asking": "YuE2-RS-FTW-4.6B, без питання",
+"YuE2-3B, without asking": "YuE2-3B, без питання",
+"The base a run of the Studio's own trainer learns on: asked in a dialog when a training starts (YuE2-RS-FTW-4.6B offered first, the default), or the one remembered there, without asking. Base among the Trainer's knobs still changes it for one run": "База, на якій учиться ран тренера Студії: питають у діалозі на старті тренування (першою запропонована YuE2-RS-FTW-4.6B, типова) або запам'ятана там, без питання. «База» серед ручок Тренера однаково змінює її для одного рану"
 });

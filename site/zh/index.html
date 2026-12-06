@@ -668,7 +668,12 @@
   .ftw-doc { border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); box-shadow: var(--shadow); padding: 18px 20px; }
   .ftw-doc h3 { margin: 0 0 6px; font-size: 19px; color: var(--amber); }
   .ftw-doc p { margin: 0 0 8px; color: var(--soft); }
-  .ftw-doc p.ftw-doc-links { margin: 0; font-weight: 600; color: var(--faint); }
+  /* 03.12.2026 (Viktor: «вместо ссылки кнопку достойную сделай»): the paper and the study reached by the model's page's own buttons, not a
+     text link: at the foot of each document's box, and under the two notes that name the study */
+  .ftw-doc { display: flex; flex-direction: column; }
+  .ftw-doc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; padding-top: 8px; }
+  .ftw-doc-acts.study-go { margin: 14px 0 0; padding: 0; }
+  .ftw-doc-acts .btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
   @media (max-width: 760px) { .ftw-docs { grid-template-columns: minmax(0, 1fr); } }
   .st-svg { display: block; width: 100%; height: auto; }
   .st-svg text { font-family: inherit; font-size: 16px; fill: var(--soft); }
@@ -909,7 +914,7 @@
     <div class="ctas"><a target="_blank" rel="noopener" class="btn main" href="https://github.com/igrbible/Ruach_Studio">在 GitHub 获取</a> <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio/blob/main/docs/GUIDE.zh.md">阅读指南</a> <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face 上的模型</a></div>
     <p class="tz-hint-p"><a class="tz-hint" href="#ftw" data-umami-event="card-hero-ftw"><span aria-hidden="true">▶</span> FTW 4.6B，我们自己的模型已发布：YuE2，向深处生长</a></p>   <!-- 26.11.2026: the way down to the teaser; 02.12.2026: to the model, out today -->
     <p class="star">⭐ 喜欢这个工作室的话，请给<a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub 上的 YuE2 Studio 仓库</a>点亮一颗星。</p>
-    <span class="rc"><b>2.1.1</b> · 修复：RTX 50 系列（Blackwell）显卡上的乐谱重新正确；我们自己的模型 YuE2-RS-FTW-4.6B 自 2.1.0 起为默认 · 2026 年 12 月</span>
+    <span class="rc"><b>2.1.2</b> · 在我们自己的模型 YuE2-RS-FTW-4.6B（自 2.1.0 起为默认）上训练你自己的 LoRA；断续的前奏一键补齐；朗读的声音情绪 · 2026 年 12 月</span>
   </div>
   </section>
   <div class="wrap hero-after">
@@ -972,12 +977,12 @@
         <div class="ftw-doc">
           <h3>论文</h3>
           <p>在深度上生长音乐模型：4.6B 是如何生长和训练的，途中失败了什么，以及它的技术护照。</p>
-          <p class="ftw-doc-links"><a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-paper" data-umami-event="card-ftw-paper">阅读</a> · <a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-paper-pdf" data-umami-event="card-ftw-paper-pdf">PDF</a></p>
+          <div class="ftw-doc-acts"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/zh/#the-paper" data-umami-event="card-ftw-paper">阅读论文</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/zh/#the-paper-pdf" data-umami-event="card-ftw-paper-pdf">阅读 PDF</a></div>
         </div>
         <div class="ftw-doc">
           <h3>研究：有机与合成</h3>
           <p>八个生成器在擂台二十张卡片上听起来如何，用同一把尺子测量：是测量，不是排名。</p>
-          <p class="ftw-doc-links"><a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study" data-umami-event="card-ftw-study">阅读</a> · <a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study-pdf" data-umami-event="card-ftw-study-pdf">PDF</a></p>
+          <div class="ftw-doc-acts"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/zh/#the-study" data-umami-event="card-ftw-study">阅读研究</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/zh/#the-study-pdf" data-umami-event="card-ftw-study-pdf">阅读 PDF</a></div>
         </div>
       </div>
     </div>
@@ -1256,7 +1261,8 @@
         </table>
       </div>
       <!-- /cmp:card-study -->
-      <p class="ring-note">与上表的不同之处：中位数而非平均值；文件按交付原样；带宽是距 1–4 kHz 电平 60 dB 以内的最高频率，而非上表的频谱顶端；RS-TW 2.0 为 ×0.75，经 m-a-p 的 Standard 解码器，FTW 4.6B 经我们的 RS x3 v1。Whisper、咔嗒声和杂散音不在本研究之内。每项测量及其做法：<a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study">模型页面上的研究</a>。</p>
+      <p class="ring-note">与上表的不同之处：中位数而非平均值；文件按交付原样；带宽是距 1–4 kHz 电平 60 dB 以内的最高频率，而非上表的频谱顶端；RS-TW 2.0 为 ×0.75，经 m-a-p 的 Standard 解码器，FTW 4.6B 经我们的 RS x3 v1。Whisper、咔嗒声和杂散音不在本研究之内。每项测量及其做法：模型页面上的研究。</p>
+      <div class="ftw-doc-acts study-go"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/zh/#the-study" data-umami-event="card-ring-study">阅读研究</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/zh/#the-study-pdf" data-umami-event="card-ring-study-pdf">阅读 PDF</a></div>
       <p class="cmp-disclaimer">这项研究是为音响工程师、编曲者和音乐人的汗水劳动而做，对 AI 音乐农场主则是绝对的“不”。</p>
       <div class="vocab-call" id="vocabulary">
         <div>
@@ -1291,7 +1297,8 @@
         </figure>
       </div>
       <p class="ring-note">用我们自己的代码在 CPU 上测量：1/3 倍频程频段取自 Welch 频谱，响度及其范围依据 ITU-R BS.1770-4 和 EBU Tech 3342。每张图点击即可放大。</p>
-      <p class="ring-note">这些图测量的是十一月的八个参赛方。FTW 4.6B、MiniMax-Music3 和 ACE-Step 1.5 XL 在相同频段的数值，以每遍录音自身功率的占比表示：见上方擂台中的<a href="#ring-study">八个生成器的表格</a>，以及模型页面上的<a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study">研究“有机与合成”</a>。</p>
+      <p class="ring-note">这些图测量的是十一月的八个参赛方。FTW 4.6B、MiniMax-Music3 和 ACE-Step 1.5 XL 在相同频段的数值，以每遍录音自身功率的占比表示：见上方擂台中的<a href="#ring-study">八个生成器的表格</a>，以及模型页面上的研究“有机与合成”。</p>
+      <div class="ftw-doc-acts study-go"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/zh/#the-study" data-umami-event="card-spec-study">阅读研究</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/zh/#the-study-pdf" data-umami-event="card-spec-study-pdf">阅读 PDF</a></div>
     </div>
   </section>
 
@@ -1756,7 +1763,7 @@
     </div>
   </div>
   <div class="wrap">
-    <div class="foot-by">鲁阿赫工作室 · 2.1.1 · <a target="_blank" rel="noopener" href="https://igr.bible">igr.bible</a> 的作品</div> <div class="links"><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Awesome-YUE2" title="我们精选的 YuE2 社区全部作品清单">Awesome YUE2</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">更新记录</a></div>
+    <div class="foot-by">鲁阿赫工作室 · 2.1.2 · <a target="_blank" rel="noopener" href="https://igr.bible">igr.bible</a> 的作品</div> <div class="links"><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Awesome-YUE2" title="我们精选的 YuE2 社区全部作品清单">Awesome YUE2</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">更新记录</a><a href="/open-source-suno-alternative/">SUNO 的开源替代</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a></div>
   </div>
 </footer>
 

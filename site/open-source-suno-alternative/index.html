@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Open-Source SUNO Alternative, Free and Local · Ruach Studio</title>
+<meta name="description" content="Ruach Studio is a free, open-source AI music generator that runs on your own GPU, powered by YuE2-RS-FTW-4.6B. An honest comparison with SUNO v6: price, privacy, memory, song length, licence.">
+<link rel="canonical" href="https://ruachstudio.art/open-source-suno-alternative/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ruach Studio">
+<meta property="og:title" content="Open-source SUNO alternative: Ruach Studio with YuE2-RS-FTW-4.6B">
+<meta property="og:description" content="A free, open-source, local AI music generator. Where it wins against SUNO v6, and where SUNO still does, said plainly.">
+<meta property="og:url" content="https://ruachstudio.art/open-source-suno-alternative/">
+<meta property="og:image" content="https://ruachstudio.art/assets/og.jpg">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/ruach-icon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Mono:wght@400;500&family=Tektur:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Ruach Studio",
+  "description": "A free, open-source, local AI music generator (an open alternative to SUNO), powered by YuE2-RS-FTW-4.6B: lyrics to song on your own GPU, with an editable score, LoRA training, stems, a DAW, cover art and video.",
+  "url": "https://ruachstudio.art/",
+  "sameAs": ["https://github.com/igrbible/Ruach_Studio", "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B"],
+  "applicationCategory": "MultimediaApplication",
+  "applicationSubCategory": "AI music generator",
+  "operatingSystem": "Linux; Windows 11 (beta); macOS on Apple Silicon (beta)",
+  "softwareRequirements": "A GPU with 4.5 GB of video memory or more for YuE2-RS-FTW-4.6B (NVIDIA CUDA; Intel Arc and Vulkan as betas)",
+  "downloadUrl": "https://github.com/igrbible/Ruach_Studio/releases",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Organization", "name": "Ruach Studio", "url": "https://ruachstudio.art/" }
+}
+</script>
+<style>
+  /* 04.12.2026 (Viktor: «Гони SEO оптимизации»): the card's own two themes and faces (article/why-own-studio.html), a bar and a footer of the card's own */
+  :root { --ground: #f8f9fa; --paper: #ffffff; --ink: #191919; --soft: #55524f; --faint: #8a8784; --rule: #e3e2e0; --amber: #8e1a2e;
+          --wash: rgba(142, 26, 46, .06); --gold: #a87a2a; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ground: #1e1e1e; --paper: #262626; --ink: #f4f4f4; --soft: #c9c6c2;
+          --faint: #908c88; --rule: #3a3a3a; --amber: #f07171; --wash: rgba(240, 113, 113, .08); --gold: #e3b062; color-scheme: dark; } }
+  :root[data-theme="dark"] { --ground: #1e1e1e; --paper: #262626; --ink: #f4f4f4; --soft: #c9c6c2; --faint: #908c88; --rule: #3a3a3a;
+          --amber: #f07171; --wash: rgba(240, 113, 113, .08); --gold: #e3b062; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.65 "Noto Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 40px 56px; }
+  @media (max-width: 600px) { .wrap { padding: 20px 16px 44px; } body { font-size: 16px; } }
+  .bar { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--rule); }
+  .bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding-top: 12px; padding-bottom: 12px; }
+  .mark { font: 600 19px/1 "Tektur", "Noto Sans", sans-serif; color: var(--ink); letter-spacing: .02em; }
+  .bar nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 15px; }
+  .bar nav a[aria-current] { color: var(--ink); font-weight: 600; }
+  h1, h2, h3 { font-family: "Tektur", "Noto Sans", system-ui, sans-serif; line-height: 1.25; }
+  h1 { font-size: clamp(26px, 3.4vw, 40px); margin: 8px 0 10px; letter-spacing: .01em; }
+  h1::before, h2::before { content: ""; display: block; width: 56px; height: 3px; border-radius: 3px; margin: 0 0 16px; background: linear-gradient(90deg, var(--amber), var(--gold)); }
+  h2 { font-size: clamp(21px, 2.3vw, 27px); margin: 44px 0 12px; }
+  h3 { font-size: 19px; margin: 28px 0 8px; }
+  p { margin: 0 0 14px; }
+  .by { color: var(--soft); font-style: italic; margin-bottom: 22px; }
+  .lead { font-size: 1.08em; padding: 16px 20px; border-inline-start: 3px solid var(--amber); background: var(--wash); border-radius: 0 10px 10px 0; }
+  a { color: var(--amber); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 3px; }
+  code { font: 500 .88em "Noto Sans Mono", ui-monospace, monospace; background: var(--wash); padding: .1em .35em; border-radius: 4px; }
+  pre { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font: 500 14px/1.55 "Noto Sans Mono", ui-monospace, monospace; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  ul, ol { padding-inline-start: 22px; margin: 0 0 16px; }
+  li { margin: 0 0 8px; }
+  li::marker { color: var(--amber); }
+  .scroll { overflow-x: auto; margin: 0 0 18px; border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: start; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+  thead th { font-weight: 600; color: var(--ink); background: var(--wash); }
+  tbody th { font-weight: 600; color: var(--soft); white-space: nowrap; }
+  tr:last-child th, tr:last-child td { border-bottom: 0; }
+  .cmp { min-width: 720px; }
+  .note { color: var(--soft); font-size: 15px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 8px; }
+  .btn { display: inline-block; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--amber); font-weight: 600; font-size: 15px; }
+  .btn.main { background: var(--amber); color: var(--paper); }
+  .btn:hover { text-decoration: none; filter: brightness(1.08); }
+  footer { border-top: 1px solid var(--rule); background: var(--paper); font-size: 14.5px; color: var(--soft); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: space-between; padding-top: 18px; padding-bottom: 22px; }
+  footer .links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <a class="mark" href="/">Ruach Studio</a>
+    <nav aria-label="Pages">
+      <a href="/">The Studio</a><a href="https://ftw.ruachstudio.art/">YuE2-RS-FTW-4.6B</a><a href="/#ring">The Ring</a><a href="/open-source-suno-alternative/" aria-current="page">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a><a href="https://github.com/igrbible/Ruach_Studio">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+<article>
+<h1>An open-source SUNO alternative that runs on your own GPU</h1>
+<p class="lead">Ruach Studio is a free, open-source, local AI music generator, powered by YuE2-RS-FTW-4.6B, our own open lyrics-to-song model grown from m-a-p's YuE2-3B. You write the style and the lyrics; it writes a score, sings the song and hands you every take, on your machine, with no account, no cloud and no credits. Below is how it compares with SUNO v6, including where SUNO is still better.</p>
+<div class="btns"><a class="btn main" href="https://github.com/igrbible/Ruach_Studio">Get Ruach Studio on GitHub</a><a class="btn" href="/#ring">Listen to the Ring</a><a class="btn" href="https://ftw.ruachstudio.art/">The model's page</a></div>
+
+<h2 id="compare">SUNO v6 and YuE2-RS-FTW-4.6B in Ruach Studio</h2>
+<div class="scroll">
+<table class="cmp">
+<thead><tr><th scope="col"></th><th scope="col">SUNO v6</th><th scope="col">YuE2-RS-FTW-4.6B in Ruach Studio</th></tr></thead>
+<tbody>
+<tr><th scope="row">Price</th><td>A subscription and credits; today's plans are on SUNO's pricing page.</td><td>Free. No credits, no plans, no daily limits: your hardware and its electricity.</td></tr>
+<tr><th scope="row">Account and cloud</th><td>An account; songs are made in SUNO's cloud.</td><td>No account. Runs on your own computer and needs no internet once installed.</td></tr>
+<tr><th scope="row">Privacy</th><td>Your lyrics, prompts and songs go to SUNO's servers.</td><td>Your lyrics, settings and songs never leave your machine.</td></tr>
+<tr><th scope="row">What you need</th><td>A browser or SUNO's app.</td><td>A GPU. The Studio picks the model copy by your card: the 4.6B at Q8_0 from 7 GB of video memory, at Q6_K from 4.5 GB; under that, or on the processor alone, it keeps m-a-p's YuE2-3B (short songs). NVIDIA with CUDA; Intel Arc and AMD (Vulkan) as betas. Linux, with Windows 11 and macOS on Apple Silicon as native betas. About 29–36 GB of disk.</td></tr>
+<tr><th scope="row">Song length</th><td>Set by SUNO's model and plan.</td><td>Up to about 8 minutes in one take: 7:05 to 7:59, depending on how long the style, lyrics and score are.</td></tr>
+<tr><th scope="row">Languages</th><td>Many.</td><td>As many as YuE2 sings. Our Ring tests nine: English, Russian, Ukrainian, French, Italian, Greek, Japanese, Chinese and Portuguese.</td></tr>
+<tr><th scope="row">The model</th><td>Closed.</td><td>Open weights on Hugging Face: BF16, GGUF Q8_0 and Q6_K, and ComfyUI checkpoints. How it was grown and every measurement are in <a href="https://ftw.ruachstudio.art/#the-paper">the paper</a>.</td></tr>
+<tr><th scope="row">The score</th><td>Hidden.</td><td>Written first, shown and editable (ABC, MIDI), with a piano roll over the whole song.</td></tr>
+<tr><th scope="row">Repeat a take</th><td>No.</td><td>Exactly: two seeds you keep.</td></tr>
+<tr><th scope="row">Your own sound</th><td>No training; Personas reuse a song's voice and style.</td><td>Train a LoRA on your own songs, in the Studio.</td></tr>
+<tr><th scope="row">After the render</th><td>Stems and a remaster, in the cloud.</td><td>Stems, debuzz, remaster, a lyrics check, a DAW and a master to a loudness target, all local.</td></tr>
+<tr><th scope="row">Scripts and agents</th><td>No public API.</td><td>An API (OpenAPI 3.1) and an MCP server, on your own machine and network.</td></tr>
+<tr><th scope="row">Licence</th><td>Closed; use of the songs under SUNO's terms and your plan.</td><td>The Studio: AGPL-3.0. The model: CC BY-NC-SA 4.0, free for everything non-commercial (its base, YuE2-3B, is CC BY-NC 4.0).</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">«No» and «hidden» mean we did not find it in more than half a year on SUNO's paid plans. SUNO moves fast; this page was checked on 4 December 2026.</p>
+
+<h2 id="where-suno-is-better">Where SUNO is better</h2>
+<ul>
+<li><b>Polish out of the box.</b> SUNO delivers mastered songs. Ours come raw from the engine: a mix can buzz (Debuzz helps), lyrics can drift (the lyrics check finds where), and some instruments YuE2 plays thinly or not at all (a LoRA can teach them).</li>
+<li><b>Nothing to install.</b> SUNO runs in a browser or on a phone. Ruach Studio wants your own computer with a GPU, a download of tens of gigabytes and an install.</li>
+<li><b>Commercial release.</b> Our model is licensed for non-commercial use only. If you need to sell or license the songs, the model's licence does not allow it.</li>
+</ul>
+
+<h2 id="where-it-wins">Where Ruach Studio wins</h2>
+<ul>
+<li><b>It is yours.</b> Open code, open weights, songs that never leave your machine, and no subscription that can change under you.</li>
+<li><b>You can see and steer the music.</b> The score comes first and can be edited; two guidances apart (the style's pull and the lyrics' hold); a section can be sung anew with the rest of the take kept to the sample.</li>
+<li><b>It is a whole studio.</b> Eight rooms on one page in twelve languages: the Musician, the Narrator, the Writer, the Refiner with its DAW, the Artist for covers, the Videographer, the Trainer and the Librarian.</li>
+</ul>
+
+<h2 id="the-model">The model behind it</h2>
+<p><a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">YuE2-RS-FTW-4.6B</a> (v1, Early Preview) is m-a-p's open lyrics-to-song model YuE2-3B grown in depth from 28 to 38 layers and from 3.63 to 4.64 billion parameters, without losing one of the original weights, and trained further on three RTX 3090s in one home studio. It is the Studio's default model from 2.1.0, and it also runs <a href="/yue2-comfyui-gguf/">in ComfyUI and as GGUF from the command line</a>.</p>
+<div class="btns"><a class="btn main" href="https://github.com/igrbible/Ruach_Studio">Install Ruach Studio</a><a class="btn" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">The model on Hugging Face</a><a class="btn" href="/yue2-comfyui-gguf/">ComfyUI and GGUF</a></div>
+</article>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="foot-by">Ruach Studio · a work of <a href="https://igr.bible">igr.bible</a></div> <div class="links"><a href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">Hugging Face</a><a href="https://ftw.ruachstudio.art/">YuE2-RS-FTW-4.6B</a><a href="/open-source-suno-alternative/">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a><a href="https://github.com/igrbible/Awesome-YUE2">Awesome YUE2</a></div>
+  </div>
+</footer>
+</body>
+</html>

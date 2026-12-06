@@ -668,7 +668,12 @@
   .ftw-doc { border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); box-shadow: var(--shadow); padding: 18px 20px; }
   .ftw-doc h3 { margin: 0 0 6px; font-size: 19px; color: var(--amber); }
   .ftw-doc p { margin: 0 0 8px; color: var(--soft); }
-  .ftw-doc p.ftw-doc-links { margin: 0; font-weight: 600; color: var(--faint); }
+  /* 03.12.2026 (Viktor: «вместо ссылки кнопку достойную сделай»): the paper and the study reached by the model's page's own buttons, not a
+     text link: at the foot of each document's box, and under the two notes that name the study */
+  .ftw-doc { display: flex; flex-direction: column; }
+  .ftw-doc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; padding-top: 8px; }
+  .ftw-doc-acts.study-go { margin: 14px 0 0; padding: 0; }
+  .ftw-doc-acts .btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
   @media (max-width: 760px) { .ftw-docs { grid-template-columns: minmax(0, 1fr); } }
   .st-svg { display: block; width: 100%; height: auto; }
   .st-svg text { font-family: inherit; font-size: 16px; fill: var(--soft); }
@@ -954,7 +959,7 @@
     <div class="ctas"><a target="_blank" rel="noopener" class="btn main" href="https://github.com/igrbible/Ruach_Studio">הורדה מ-⁠GitHub</a> <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio/blob/main/docs/GUIDE.md">קריאת המדריך (באנגלית)</a> <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">מודלים ב-⁠Hugging Face</a></div>
     <p class="tz-hint-p"><a class="tz-hint" href="#ftw" data-umami-event="card-hero-ftw"><span aria-hidden="true">▶</span> FTW 4.6B, המודל שלנו, יצא: YuE2, שהוגדל לעומק</a></p>   <!-- 26.11.2026: the way down to the teaser; 02.12.2026: to the model, out today -->
     <p class="star">⭐ אם הנפחות מצאה חן בעיניך, תן כוכב <a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">למאגר YuE2 Studio ב-⁠GitHub</a>.</p>
-    <span class="rc"><b>2.1.1</b> · תיקון: התווים שוב נכונים בכרטיסי RTX 50 (Blackwell); YuE2-RS-FTW-4.6B, המודל שלנו, ברירת המחדל מאז 2.1.0 · דצמבר 2026</span>
+    <span class="rc"><b>2.1.2</b> · LoRA משלך על YuE2-RS-FTW-4.6B, המודל שלנו, ברירת המחדל מאז 2.1.0; פתיח קטוע מתמלא בלחיצה; מצבי הרוח של הקול אצל הקריין · דצמבר 2026</span>
   </div>
   </section>
   <div class="wrap hero-after">
@@ -1017,12 +1022,12 @@
         <div class="ftw-doc">
           <h3>המאמר</h3>
           <p>הגדלת מודל מוזיקה לעומק: איך ה-⁠4.6B הוגדל ואומן, מה נכשל בדרך, והדרכון הטכני שלו.</p>
-          <p class="ftw-doc-links"><a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-paper" data-umami-event="card-ftw-paper">קרא</a> · <a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-paper-pdf" data-umami-event="card-ftw-paper-pdf">PDF</a></p>
+          <div class="ftw-doc-acts"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/he/#the-paper" data-umami-event="card-ftw-paper">קרא את המאמר</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/he/#the-paper-pdf" data-umami-event="card-ftw-paper-pdf">קרא את ה-⁠PDF</a></div>
         </div>
         <div class="ftw-doc">
           <h3>המחקר: אורגני וסינתטי</h3>
           <p>איך נשמעים שמונה מחוללים על עשרים כרטיסי הזירה, נמדדים באמת מידה אחת: מדידה, לא דירוג.</p>
-          <p class="ftw-doc-links"><a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study" data-umami-event="card-ftw-study">קרא</a> · <a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study-pdf" data-umami-event="card-ftw-study-pdf">PDF</a></p>
+          <div class="ftw-doc-acts"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/he/#the-study" data-umami-event="card-ftw-study">קרא את המחקר</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/he/#the-study-pdf" data-umami-event="card-ftw-study-pdf">קרא את ה-⁠PDF</a></div>
         </div>
       </div>
     </div>
@@ -1301,7 +1306,8 @@
         </table>
       </div>
       <!-- /cmp:card-study -->
-      <p class="ring-note">במה היא שונה מהטבלה למעלה: חציונים, לא ממוצעים; הקבצים כפי שנמסרו; רוחב הפס הוא התדר הגבוה ביותר בטווח 60 dB מהרמה של 1–4 kHz, לא ראש הספקטרום של הטבלה; RS-TW 2.0 הוא <bdi dir="ltr">×0.75</bdi> דרך מפענח ה-⁠Standard של m-a-p, FTW 4.6B דרך RS x3 v1 שלנו. Whisper, קליקים וטונים תועים לא היו חלק מהמחקר. כל מדידה ואיך נעשתה: <a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study">המחקר בדף המודל</a>.</p>
+      <p class="ring-note">במה היא שונה מהטבלה למעלה: חציונים, לא ממוצעים; הקבצים כפי שנמסרו; רוחב הפס הוא התדר הגבוה ביותר בטווח 60 dB מהרמה של 1–4 kHz, לא ראש הספקטרום של הטבלה; RS-TW 2.0 הוא <bdi dir="ltr">×0.75</bdi> דרך מפענח ה-⁠Standard של m-a-p, FTW 4.6B דרך RS x3 v1 שלנו. Whisper, קליקים וטונים תועים לא היו חלק מהמחקר. כל מדידה ואיך נעשתה: המחקר בדף המודל.</p>
+      <div class="ftw-doc-acts study-go"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/he/#the-study" data-umami-event="card-ring-study">קרא את המחקר</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/he/#the-study-pdf" data-umami-event="card-ring-study-pdf">קרא את ה-⁠PDF</a></div>
       <p class="cmp-disclaimer">המחקר הזה הוא בשביל העמל המיוזע של מהנדסי סאונד, מעבדים ומוזיקאים, ו״לא״ מוחלט לחקלאי מוזיקת ה-⁠AI.</p>
       <div class="vocab-call" id="vocabulary">
         <div>
@@ -1336,7 +1342,8 @@
         </figure>
       </div>
       <p class="ring-note">נמדד בקוד משלנו על ה-⁠CPU: פסי 1/3 אוקטבה מספקטרום Welch, עוצמת השמע והטווח שלה לפי ITU-R BS.1770-4 ו-⁠EBU Tech 3342. כל תמונה נפתחת מוגדלת בלחיצה.</p>
-      <p class="ring-note">התמונות האלה מודדות את שמונת הצדדים של נובמבר. FTW 4.6B, MiniMax-Music3 ו-⁠ACE-Step 1.5 XL באותם תחומים, כחלקים מההספק של כל טייק עצמו: <a href="#ring-study">טבלת שמונת המחוללים</a> בזירה למעלה, ו<a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study">המחקר «אורגני וסינתטי»</a> בדף המודל.</p>
+      <p class="ring-note">התמונות האלה מודדות את שמונת הצדדים של נובמבר. FTW 4.6B, MiniMax-Music3 ו-⁠ACE-Step 1.5 XL באותם תחומים, כחלקים מההספק של כל טייק עצמו: <a href="#ring-study">טבלת שמונת המחוללים</a> בזירה למעלה, והמחקר «אורגני וסינתטי» בדף המודל.</p>
+      <div class="ftw-doc-acts study-go"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/he/#the-study" data-umami-event="card-spec-study">קרא את המחקר</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/he/#the-study-pdf" data-umami-event="card-spec-study-pdf">קרא את ה-⁠PDF</a></div>
     </div>
   </section>
 
@@ -1821,7 +1828,7 @@
     </div>
   </div>
   <div class="wrap">
-    <div class="foot-by">נפחות רוח · 2.1.1 · יצירה של <a target="_blank" rel="noopener" href="https://igr.bible">igr.bible</a></div> <div class="links"><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Awesome-YUE2" title="הרשימה שלנו, שנבחרה בקפידה, של כל מה שקהילת YuE2 יצרה">Awesome YUE2</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">יומן שינויים</a></div>
+    <div class="foot-by">נפחות רוח · 2.1.2 · יצירה של <a target="_blank" rel="noopener" href="https://igr.bible">igr.bible</a></div> <div class="links"><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Awesome-YUE2" title="הרשימה שלנו, שנבחרה בקפידה, של כל מה שקהילת YuE2 יצרה">Awesome YUE2</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">יומן שינויים</a><a href="/open-source-suno-alternative/">חלופה פתוחה ל-⁠SUNO</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a></div>
   </div>
 </footer>
 

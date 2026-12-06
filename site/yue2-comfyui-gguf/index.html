@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Run YuE2-RS-FTW-4.6B in ComfyUI and as GGUF · Ruach Studio</title>
+<meta name="description" content="How to run YuE2-RS-FTW-4.6B, an open-source lyrics-to-song model, locally in ComfyUI (the checkpoints, the depth patch, the YuE2-ComfyUI nodes) and as GGUF with yue2.cpp: files, quants, memory.">
+<link rel="canonical" href="https://ruachstudio.art/yue2-comfyui-gguf/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Ruach Studio">
+<meta property="og:title" content="YuE2-RS-FTW-4.6B in ComfyUI and as GGUF">
+<meta property="og:description" content="The files, the quants and the steps to run the open 38-layer YuE2 locally: in ComfyUI, with the YuE2-ComfyUI nodes, or from the command line.">
+<meta property="og:url" content="https://ruachstudio.art/yue2-comfyui-gguf/">
+<meta property="og:image" content="https://ruachstudio.art/assets/og.jpg">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/ruach-icon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Mono:wght@400;500&family=Tektur:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Run YuE2-RS-FTW-4.6B in ComfyUI and as GGUF",
+  "description": "How to run YuE2-RS-FTW-4.6B, an open-source lyrics-to-song model, locally in ComfyUI and as GGUF with yue2.cpp: the files, the quants, the depth patch and the memory.",
+  "url": "https://ruachstudio.art/yue2-comfyui-gguf/",
+  "mainEntityOfPage": "https://ruachstudio.art/yue2-comfyui-gguf/",
+  "inLanguage": "en",
+  "datePublished": "2026-12-04",
+  "dateModified": "2026-12-04",
+  "image": "https://ruachstudio.art/assets/og.jpg",
+  "proficiencyLevel": "Beginner",
+  "author": { "@type": "Organization", "name": "Ruach Studio", "url": "https://ruachstudio.art/" },
+  "publisher": { "@type": "Organization", "name": "Ruach Studio", "url": "https://ruachstudio.art/", "logo": { "@type": "ImageObject", "url": "https://ruachstudio.art/assets/ruach-icon-180.png" } },
+  "about": [
+    { "@type": "Thing", "name": "YuE2-RS-FTW-4.6B", "sameAs": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B" },
+    { "@type": "SoftwareApplication", "name": "ComfyUI", "applicationCategory": "MultimediaApplication", "url": "https://github.com/Comfy-Org/ComfyUI" }
+  ]
+}
+</script>
+<style>
+  /* 04.12.2026 (Viktor: «Гони SEO оптимизации»): the card's own two themes and faces (article/why-own-studio.html), a bar and a footer of the card's own */
+  :root { --ground: #f8f9fa; --paper: #ffffff; --ink: #191919; --soft: #55524f; --faint: #8a8784; --rule: #e3e2e0; --amber: #8e1a2e;
+          --wash: rgba(142, 26, 46, .06); --gold: #a87a2a; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ground: #1e1e1e; --paper: #262626; --ink: #f4f4f4; --soft: #c9c6c2;
+          --faint: #908c88; --rule: #3a3a3a; --amber: #f07171; --wash: rgba(240, 113, 113, .08); --gold: #e3b062; color-scheme: dark; } }
+  :root[data-theme="dark"] { --ground: #1e1e1e; --paper: #262626; --ink: #f4f4f4; --soft: #c9c6c2; --faint: #908c88; --rule: #3a3a3a;
+          --amber: #f07171; --wash: rgba(240, 113, 113, .08); --gold: #e3b062; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.65 "Noto Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 40px 56px; }
+  @media (max-width: 600px) { .wrap { padding: 20px 16px 44px; } body { font-size: 16px; } }
+  .bar { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--rule); }
+  .bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding-top: 12px; padding-bottom: 12px; }
+  .mark { font: 600 19px/1 "Tektur", "Noto Sans", sans-serif; color: var(--ink); letter-spacing: .02em; }
+  .bar nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 15px; }
+  .bar nav a[aria-current] { color: var(--ink); font-weight: 600; }
+  h1, h2, h3 { font-family: "Tektur", "Noto Sans", system-ui, sans-serif; line-height: 1.25; }
+  h1 { font-size: clamp(26px, 3.4vw, 40px); margin: 8px 0 10px; letter-spacing: .01em; }
+  h1::before, h2::before { content: ""; display: block; width: 56px; height: 3px; border-radius: 3px; margin: 0 0 16px; background: linear-gradient(90deg, var(--amber), var(--gold)); }
+  h2 { font-size: clamp(21px, 2.3vw, 27px); margin: 44px 0 12px; }
+  h3 { font-size: 19px; margin: 28px 0 8px; }
+  p { margin: 0 0 14px; }
+  .by { color: var(--soft); font-style: italic; margin-bottom: 22px; }
+  .lead { font-size: 1.08em; padding: 16px 20px; border-inline-start: 3px solid var(--amber); background: var(--wash); border-radius: 0 10px 10px 0; }
+  a { color: var(--amber); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 3px; }
+  code { font: 500 .88em "Noto Sans Mono", ui-monospace, monospace; background: var(--wash); padding: .1em .35em; border-radius: 4px; }
+  pre { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font: 500 14px/1.55 "Noto Sans Mono", ui-monospace, monospace; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  ul, ol { padding-inline-start: 22px; margin: 0 0 16px; }
+  li { margin: 0 0 8px; }
+  li::marker { color: var(--amber); }
+  .scroll { overflow-x: auto; margin: 0 0 18px; border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: start; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+  thead th { font-weight: 600; color: var(--ink); background: var(--wash); }
+  tbody th { font-weight: 600; color: var(--soft); white-space: nowrap; }
+  tr:last-child th, tr:last-child td { border-bottom: 0; }
+  .cmp { min-width: 720px; }
+  .note { color: var(--soft); font-size: 15px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 8px; }
+  .btn { display: inline-block; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--amber); font-weight: 600; font-size: 15px; }
+  .btn.main { background: var(--amber); color: var(--paper); }
+  .btn:hover { text-decoration: none; filter: brightness(1.08); }
+  footer { border-top: 1px solid var(--rule); background: var(--paper); font-size: 14.5px; color: var(--soft); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: space-between; padding-top: 18px; padding-bottom: 22px; }
+  footer .links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <a class="mark" href="/">Ruach Studio</a>
+    <nav aria-label="Pages">
+      <a href="/">The Studio</a><a href="https://ftw.ruachstudio.art/">YuE2-RS-FTW-4.6B</a><a href="/#ring">The Ring</a><a href="/open-source-suno-alternative/">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/" aria-current="page">ComfyUI · GGUF</a><a href="https://github.com/igrbible/Ruach_Studio">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+<article>
+<h1>Run YuE2-RS-FTW-4.6B in ComfyUI and as GGUF</h1>
+<p class="lead">YuE2-RS-FTW-4.6B is an open-source lyrics-to-song model: m-a-p's YuE2-3B grown in depth from 28 to 38 layers. It runs locally in three ways: in <a href="https://github.com/igrbible/Ruach_Studio">Ruach Studio</a>, where it is the default and needs no setup; in ComfyUI; and as GGUF from the command line. This page covers the last two. Checked on 4 December 2026.</p>
+
+<h2 id="files">The files</h2>
+<p>All in one repository, <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">goldhub/YuE2-RS-FTW-4.6B</a> on Hugging Face (CC BY-NC-SA 4.0, non-commercial).</p>
+<div class="scroll">
+<table>
+<thead><tr><th scope="col">file</th><th scope="col">size</th><th scope="col">for</th></tr></thead>
+<tbody>
+<tr><td><code>comfyui/yue2_rs_ftw_4.6b_bf16.safetensors</code></td><td>9.81 GB</td><td>ComfyUI, BF16, the reference</td></tr>
+<tr><td><code>comfyui/yue2_rs_ftw_4.6b_int8_convrot.safetensors</code></td><td>4.97 GB</td><td>ComfyUI, int8 ConvRot, for smaller cards</td></tr>
+<tr><td><code>YuE2-RS-FTW-4.6B-BF16.gguf</code></td><td>9.18 GB</td><td>yue2.cpp, the reference, cards of 16 GB and more</td></tr>
+<tr><td><code>YuE2-RS-FTW-4.6B-Q8_0.gguf</code></td><td>4.88 GB</td><td>yue2.cpp, the one we recommend, from 12 GB</td></tr>
+<tr><td><code>YuE2-RS-FTW-4.6B-Q6_K.gguf</code></td><td>3.77 GB</td><td>yue2.cpp, cards of 8 to 12 GB (shorter songs at 8–10 GB)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Nothing below Q6_K is made. The ComfyUI files are single checkpoints in Comfy-Org's own layout, the same shape as <code>yue2_3b_bf16.safetensors</code> in <a href="https://huggingface.co/Comfy-Org/YuE2">Comfy-Org/YuE2</a>: each holds the score tower, the sound tower, YuE2's standard VAE and the tokenizer.</p>
+
+<h2 id="comfyui-nodes">ComfyUI with the YuE2-ComfyUI nodes</h2>
+<p>The <a href="https://github.com/pytraveler/YuE2-ComfyUI">YuE2-ComfyUI</a> node pack supports the 4.6B in BF16 since <a href="https://github.com/pytraveler/YuE2-ComfyUI/releases/tag/v0.18.0">version 0.18.0</a> (3 December 2026); its loader reads the layer count from the checkpoint and loads all 38 layers in both towers.</p>
+<ol>
+<li>Update YuE2-ComfyUI to 0.18.0 or later.</li>
+<li>Download <code>comfyui/yue2_rs_ftw_4.6b_bf16.safetensors</code> into <code>ComfyUI/models/checkpoints/</code>.</li>
+<li>In the <b>YuE2 Options</b> node, select it under <code>checkpoint</code> and set <code>vae</code> to <code>standard</code>, the decoder the file carries.</li>
+<li>Disconnect LoRA: the pack's YuE2-3B adapters do not fit the 4.6B, whose original layers sit at other indices, and the pack refuses them.</li>
+</ol>
+
+<h2 id="comfyui-core">ComfyUI's own YuE2 workflow and the depth patch</h2>
+<p>ComfyUI's built-in YuE2 support builds both towers with 28 layers whatever the checkpoint holds, and loads with <code>strict=False</code>. Given the 38-layer file, it silently drops ten layers of each tower and runs the wrong network: in our measurement on ComfyUI master 501d2bc, the score logits were 38 % off the trained network's and the sound tower's output had a cosine of 0.16 with the right one. Until ComfyUI merges the fix, which we proposed as <a href="https://github.com/Comfy-Org/ComfyUI/pull/18125">pull request #18125</a>, apply the patch:</p>
+<ol>
+<li>Download <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B/blob/main/comfyui/comfyui-yue2-depth-from-checkpoint.patch"><code>comfyui/comfyui-yue2-depth-from-checkpoint.patch</code></a> (17 lines in five files) and apply it in your ComfyUI folder:
+<pre><code>cd ComfyUI
+git apply comfyui-yue2-depth-from-checkpoint.patch</code></pre></li>
+<li>Put one of the two checkpoints in <code>ComfyUI/models/checkpoints/</code>.</li>
+<li>Open the official YuE2 workflow (<code>audio_yue2_text2music</code>) and, in <b>Load Checkpoint</b>, choose our file where it loads <code>yue2_3b_bf16.safetensors</code>.</li>
+</ol>
+<p>With the patch, the 4.6B builds 38 + 38 layers through Load Checkpoint, Load Diffusion Model and Load CLIP alike, and matches the trained network to float32 rounding. Comfy-Org's own 3B files load exactly as before. Other node packs that load YuE2 through ComfyUI's checkpoint loader need the same patch; packs that read m-a-p's Hugging Face layout can take the repository's root as it is, since its <code>config.json</code> says 38 layers.</p>
+<p><b>Memory in ComfyUI.</b> Weights in BF16: 5.3 GB for the score tower, 3.9 GB for the sound tower, 0.5 GB for the VAE; in int8 ConvRot 2.7, 2.0 and 0.3 GB. The score tower's cache adds about 0.23 GB per minute of song in BF16, twice that with its guidance above 1.0. ComfyUI moves each tower onto the card when it needs it. Not yet measured on a GPU inside ComfyUI.</p>
+
+<h2 id="gguf">GGUF from the command line, with yue2.cpp</h2>
+<p>The GGUF files run on yue2.cpp, the ggml-based C++ engine for YuE2 by ServeurpersoCom (MIT), as Ruach Studio carries it with its patches in the <code>build/</code> folder of its repository. NVIDIA (CUDA), AMD and others (Vulkan), Intel Arc (SYCL), Apple Silicon (Metal) and the processor alone are all supported.</p>
+<ol>
+<li>Download the model and a decoder:
+<pre><code>pip install -U huggingface_hub
+hf download goldhub/YuE2-RS-FTW-4.6B YuE2-RS-FTW-4.6B-Q8_0.gguf --local-dir models
+hf download goldhub/YuE2-VAE-RS-x3 VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf --local-dir models</code></pre></li>
+<li>Build the engine (NVIDIA shown; the other configure lines are in the guide below):
+<pre><code>git clone https://github.com/igrbible/Ruach_Studio.git
+cd Ruach_Studio/build
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_CUDA_FA=ON -DCMAKE_CUDA_ARCHITECTURES=native
+cmake --build build -j --target yue-synth yue-server quantize</code></pre></li>
+<li>Write a <code>request.json</code> with the style, the lyrics and the settings, and sing it:
+<pre><code>./build/yue-synth --model models/YuE2-RS-FTW-4.6B-Q8_0.gguf \
+    --vae models/VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf \
+    --request request.json --device CUDA0 --out out.wav</code></pre></li>
+</ol>
+<p>The full walk-through, with a ready request, our preset «Music · up to 8:00», the server and every flag, is <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B/blob/main/INFERENCE.md">INFERENCE.md</a> on the model card.</p>
+<p><b>Length and memory.</b> One take is up to 7:05–7:59, depending on how long the prompt is. Which file for which card: 16 GB and more, BF16 or Q8_0 at any length; 12 GB, Q8_0; 8 to 10 GB, Q6_K, with <code>--kv-q8</code> for long songs. The processor runs any file, slowly.</p>
+
+<h2 id="easiest">The easiest way</h2>
+<p><a href="https://github.com/igrbible/Ruach_Studio">Ruach Studio</a> does all of this for you: it is a free, open-source, local AI music generator with the 4.6B as its default model, and it picks the copy by your card (Q8_0 from 7 GB of video memory, Q6_K from 4.5 GB). How it compares with SUNO: <a href="/open-source-suno-alternative/">an open-source SUNO alternative, side by side</a>.</p>
+<div class="btns"><a class="btn main" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">The model on Hugging Face</a><a class="btn" href="https://github.com/igrbible/Ruach_Studio">Ruach Studio on GitHub</a><a class="btn" href="https://ftw.ruachstudio.art/">The model's page</a></div>
+</article>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="foot-by">Ruach Studio · a work of <a href="https://igr.bible">igr.bible</a></div> <div class="links"><a href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">Hugging Face</a><a href="https://ftw.ruachstudio.art/">YuE2-RS-FTW-4.6B</a><a href="/open-source-suno-alternative/">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a><a href="https://github.com/igrbible/Awesome-YUE2">Awesome YUE2</a></div>
+  </div>
+</footer>
+</body>
+</html>

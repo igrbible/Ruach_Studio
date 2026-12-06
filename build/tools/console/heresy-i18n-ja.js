@@ -1,7 +1,7 @@
 // HERESY 1169 · 1379: the page in Japanese, keyed by its English (heresy-i18n.js): the same keys as the Russian catalog,
 // built by build_new5.py from the translators' tables (MISC/claude-i18n/new5), so no key is retyped; {0}, {1}: the parts that change.
 // Terms: the rooms クリエイター · ライター · 仕上げ師 · 司書 · 絵師 · LoRA トレーナー; take = テイク; workspace = ワークスペース; seed = シード; painter = 画家; polite form (です・ます).
-// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.1.1)
+// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.2.0)
 RuachI18n.add("ja", {
 "Played by the Pianoteq installed here; by its licence its sound is never for training": "ここにインストールされたPianoteqで演奏; ライセンスにより、その音はトレーニング用ではありません",
 "Plays the lane with this instrument (the whole lane renders again)": "この楽器でレーンを演奏（レーン全体が再レンダリングされます）",
@@ -63,12 +63,25 @@ RuachI18n.add("ja", {
 "Not played here: {0}": "ここでは鳴らせません: {0}",
 "No plugin here yet: put a VST3 or LV2 bundle into user/audio-plugins/ or the system's plugin folders": "まだプラグインがありません。VST3 または LV2 のバンドルを user/audio-plugins/ かシステムのプラグインフォルダーに置いてください",
 "choose a plugin": "プラグインを選んでください",
+"Copy its state": "状態をコピー",
+"now {0}": "現在 {0}",
+"In the plugin's own words, as it writes them (now «{0}»): it reads them itself when it renders": "プラグイン自身の言葉で、その書き方どおりに（現在「{0}」）：レンダー時にプラグイン自身が読み取ります",
+"The setup's choice is not here: {0}": "設定で選ばれたものはここにありません：{0}",
+"Paste a state": "状態を貼り付け",
+"The plugin's whole state copied, its knobs and all it keeps beside them, to paste on another plugin link": "プラグインの状態をまるごとコピーします。つまみとその横に保持しているものすべてを、別のプラグインのリンクに貼り付けるために",
+"Paste the state copied from {0}: the plugin, its knobs and all it keeps": "{0} からコピーした状態を貼り付け: プラグイン、そのつまみ、保持しているものすべて",
+"Its own state is too large to keep with the link ({0} KB, at most {1} KB): its knobs are kept, the rest of it stays the plugin's default": "プラグイン自身の状態が大きすぎてリンクに保持できません（{0} KB、上限 {1} KB）。つまみは保持され、残りはプラグインの既定のままです",
+"Audit again": "もう一度検査",
+"Auditing…": "検査中…",
+"Refused again: {0}": "再び拒否されました: {0}",
+"Its files read again and its crash on record forgotten: if it passes, it can be chosen": "ファイルを読み直し、記録されたクラッシュを忘れます。通れば選べます",
+"Its knobs stay the plugin's own here; a lane's chain in the DAW sets them": "ここではつまみはプラグイン自身のままです。DAW のレーンのチェーンで設定します",
 "Its knobs did not load: {0}": "つまみを読み込めませんでした: {0}",
 "Back to its default": "既定値に戻す",
 "Find a knob…": "つまみを探す…",
 "{0} of its {1} knobs here: find one by its name": "{1} 個のつまみのうち {0} 個を表示: 名前で探せます",
 "{0} knobs set": "設定したつまみ: {0}",
-// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.1.1)
+// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.2.0)
 "Instrument (DDSP)": "楽器 (DDSP)",
 "a lane played by an instrument of your own": "自分の楽器で演奏するレーン",
 "A lane played by an instrument learnt from a recording of it (DDSP: its harmonics, its breath, the recording's room), led by the lane's own pitch and loudness (a voice sings, the instrument plays the phrase with its glides and vibrato) or by the lane's notes (a MIDI lane, a stem the orchestra transcribed). At the lane's length and loudness; in the DAW a lane of its own or the lane's version.": "その楽器の録音から学んだ楽器（DDSP：倍音、息、録音した部屋）で演奏するレーン。レーン自身のピッチとラウドネス（声が歌い、楽器がそのグライドとビブラートでフレーズを演奏）か、レーンの音符（MIDI レーン、オーケストラが採譜したステム）に導かれます。レーンの長さとラウドネスで。DAW では専用のレーンか、レーンのバージョンになります。",
@@ -159,7 +172,7 @@ RuachI18n.add("ja", {
 "Drum kit": "ドラムキット",
 "Off: the drums whole": "オフ：ドラムはまとめて",
 "Not here yet: {0}. Engine → Models and LoRAs fetches them": "まだここにありません：{0}。エンジン → モデルと LoRA で取得します",
-"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about twice the time": "どの分離でも、ボーカルを残りから分けるもの。ep317：1つのモデルで、ボーカルの隣にインスト。Leap Xe：テイク全体にボーカル用とインスト用の2つのモデル。どちらもそれぞれのモデルの出力なので、ミックスからもう片方を引いたものではありません。2回の処理で、時間は約2倍",
+"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about a third longer": "どの分離でも、ボーカルを残りから分けるもの。ep317：1つのモデルで、ボーカルの隣にインスト。Leap Xe：テイク全体にボーカル用とインスト用の2つのモデル。どちらもそれぞれのモデルの出力なので、ミックスからもう片方を引いたものではありません。2回の処理で、時間は約3割増し",
 "What splits the instrumental into drums, bass, guitar, piano and the rest, in six and eight stems": "6つと8つのステムで、インストをドラム、ベース、ギター、ピアノ、その他に分けるもの",
 "What splits the voice into its lead and its backing, in eight stems": "8つのステムで、ボーカルをリードとバッキングに分けるもの",
 "The drums split once more into the kit by MDX23C DrumSep (aufr33, jarredou): kick, snare, toms, hi-hat, ride and crash beside the whole drums, which the Remaster and the DAW still mix; in four, six and eight stems": "ドラムを MDX23C DrumSep（aufr33、jarredou）でさらにキットに分けます：キック、スネア、タム、ハイハット、ライド、クラッシュを、リマスターと DAW が引き続きミックスするドラム全体の隣に置きます。4つ、6つ、8つのステムで",
@@ -3089,6 +3102,7 @@ RuachI18n.add("ja", {
 "💎 Sets from Hugging Face": "💎 Hugging Face のセット",
 "The Studio's approved sets, as their author published them. Each comes in as a workspace of its own, locked against deletion: its takes as MP3 with their covers, titles and notes. Only what you ask for is downloaded.": "作者が公開したままの、スタジオ承認セット。それぞれ削除できないようロックされた独自のワークスペースとして入ります：テイクはカバー、タイトル、メモ付きの MP3。頼んだものだけがダウンロードされます。",
 "Asking Hugging Face…": "Hugging Face に問い合わせ中…",
+"Still asking Hugging Face…": "まだ Hugging Face に問い合わせ中…",
 "published {0}": "公開 {0}",
 "{#0} takes here": "ここに {#0} テイク",
 "Not here yet": "まだここにありません",
@@ -4092,6 +4106,9 @@ RuachI18n.add("ja", {
 "Comfy-Org/YuE2 for the Trainer, with Mothersuperior's tokenizer head and m-a-p's MERT-v2-FullSong (the set's latent cache hears with it)": "トレーナー用の Comfy-Org/YuE2。Mothersuperior のトークナイザーヘッドと m-a-p の MERT-v2-FullSong 付き（セットの潜在キャッシュはこれで聴きます）",
 "Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "量子化していない重みで学習します。MERT-v2-FullSong の 2.5 GB を含み、すでにあれば少なくなります",
 "For a smaller card; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "小さめのカード向け。MERT-v2-FullSong の 2.5 GB を含み、すでにあれば少なくなります",
+"The Studio's default model's own trainer file, from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): the Trainer's Base offers YuE2-RS-FTW-4.6B with it; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "Studio の既定のモデル自身のトレーナー用ファイル。goldhub/YuE2-RS-FTW-4.6B から（CC BY-NC-SA 4.0）。これがあるとトレーナーの「ベース」に YuE2-RS-FTW-4.6B が出ます。MERT-v2-FullSong の 2.5 GB とトークナイザーのヘッドの 0.2 GB を含み、すでにあれば少なくなります",
+"Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "量子化していない重みで学習します。MERT-v2-FullSong の 2.5 GB とトークナイザーのヘッドの 0.2 GB を含み、すでにあれば少なくなります",
+"For a smaller card; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "小さめのカード向け。MERT-v2-FullSong の 2.5 GB とトークナイザーのヘッドの 0.2 GB を含み、すでにあれば少なくなります",
 "The Artist paints with it.": "絵師はこれで描きます。",
 "The Artist offers it under Painter.": "絵師は「画家」の下でこれを提示します。",
 "The Trainer starts from it.": "トレーナーはこれから始めます。",
@@ -7146,6 +7163,45 @@ RuachI18n.add("ja", {
 "Keep the voice's own: only what rises over its usual bulges at that moment (a singer's formant is its presence and stays). Every bulge: its colour lowered too": "声本来の色合いを保つ：その瞬間にいつもの山を超えて盛り上がる部分だけ（歌い手のフォルマントは声の存在感なので残ります）。すべての山：色合いも下げます",
 // HERESY 1752: the Trainer's learning-rate fade
 "LR fade, epochs": "LR の減衰、エポック",
+// G9-2: the learning rate by points, a half each (heresy-train.js lrCurveOf, lab/trainer/lr_curve.py)
+"LR curve, AR": "LR カーブ、AR",
+// G9-5: the 4.6B among the Trainer's bases (lab/training.py FTW_BASE, heresy-train.js paintEngines)
+"{0}, the Studio's default model": "{0}（Studio の既定のモデル）",
+"{0}: its trainer weights are not here": "{0}：トレーナー用の重みがここにありません",
+"LR curve, NAR": "LR カーブ、NAR",
+// G9-4: a preview sung with each save (lab/save_preview.py, heresy-train.js previewChip)
+"Preview each save": "保存ごとにプレビュー",
+"Each save sings a short song (20 s) with itself through the Studio's queue, behind any song already there, with the same words and seeds every time, filed in the Library under «Trainer previews»; ▶ beside the save plays it. Only on the model the run trains for: on another, the save says why. Off: as before.": "保存ごとに、その保存で短い曲（20 秒）を Studio のキューで歌います。すでにキューにある曲の後ろに並び、毎回同じ言葉とシードで、ライブラリの「Trainer previews」に入ります。保存の横の ▶ で再生します。トレーニング対象のモデルでのみ：別のモデルでは、保存がその理由を示します。オフ：これまでどおり。",
+"Each save sings a 20 s preview through the Studio's queue.": "保存ごとに 20 秒のプレビューを Studio のキューで歌います。",
+"preview waiting": "プレビュー待ち",
+"preview queued in the Studio": "プレビューは Studio のキューに",
+"preview singing": "プレビューを歌っています",
+"preview not sung: {0}": "プレビューは歌われていません：{0}",
+// G9 (the verifier's follow-up of 04.12): the Base for every user, a preview's why in words, the AR's curve at speed 0
+"YuE2 3B, the Studio's own": "YuE2 3B（Studio 本来のモデル）",
+"The weights the adapter learns on: YuE2 3B, the Studio's own (Base weights says which file), YuE2-RS-FTW-4.6B when its trainer weights are here, or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "アダプターが学習する重み：YuE2 3B（Studio 本来のモデル。どのファイルかは「ベースの重み」が示します）、トレーナー用の重みがここにあれば YuE2-RS-FTW-4.6B、またはプラグインのトレーナーが作ったモデル。アダプターは学習した重みの上で使います。",
+"preview not sung": "プレビューは歌われていません",
+"the Studio sings on {0}, and this run was trained on another model: a preview there would not be this save's sound": "Studio は {0} で歌っていて、このトレーニングは別のモデルで行われました：そこでのプレビューはこの保存の音にはなりません",
+"the save could not go into loras/: {0}": "保存を loras/ に入れられませんでした：{0}",
+"the Studio refused the preview: {0}": "Studio がプレビューを断りました：{0}",
+"the Studio did not answer: {0}": "Studio が応答しませんでした：{0}",
+"the Studio no longer knows this job (it was restarted before the preview was sung)": "Studio はもうこのジョブを知りません（プレビューが歌われる前に再起動されました）",
+"the job ended with no take": "ジョブはテイクなしで終わりました",
+"the preview was cancelled in the Studio's queue": "プレビューは Studio のキューで取り消されました",
+"the Studio could not sing it: {0}": "Studio はそれを歌えませんでした：{0}",
+"not sung in {0} hours: the Studio's queue was full": "{0} 時間歌われませんでした：Studio のキューがいっぱいでした",
+"The AR's LR curve is not used: at AR speed 0 the AR does not learn.": "AR の LR カーブは使われません：AR の速度が 0 のとき AR は学習しません。",
+"Play this save's preview": "この保存のプレビューを再生",
+"The preview did not play: {0}": "プレビューを再生できませんでした：{0}",
+"The music half's learning rate by points, epoch:rate (for example 0:5e-5, 2:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate, the AR speed and the fade for this half. Empty: as above.": "音楽の半分の学習率を点で指定します。エポック:学習率（例 0:5e-5, 2:1e-5）、点と点の間はなめらかに、どの値も 1e-6…1e-4 の範囲内。この半分では学習率、AR の速度、減衰の代わりになります。空欄：上のとおり。",
+"The sound half's learning rate by points, epoch:rate (for example 0:1e-4, 1:1e-4, 4:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate and the fade for this half. Empty: as above.": "音の半分の学習率を点で指定します。エポック:学習率（例 0:1e-4, 1:1e-4, 4:1e-5）、点と点の間はなめらかに、どの値も 1e-6…1e-4 の範囲内。この半分では学習率と減衰の代わりになります。空欄：上のとおり。",
+"LR curve": "LR カーブ",
+"LR curve, {0}: «{1}» is not epoch:rate (for example 0:1e-4, 2:5e-5).": "LR カーブ、{0}：「{1}」はエポック:学習率の形ではありません（例 0:1e-4, 2:5e-5）。",
+"LR curve, {0}: epoch {1} is outside 0…1000.": "LR カーブ、{0}：エポック {1} は 0…1000 の範囲外です。",
+"LR curve, {0}: the rate at epoch {1} is outside 1e-6…1e-4.": "LR カーブ、{0}：エポック {1} の学習率が 1e-6…1e-4 の範囲外です。",
+"LR curve, {0}: epoch {1} twice.": "LR カーブ、{0}：エポック {1} が二度あります。",
+"LR curve, {0}: at most 32 points.": "LR カーブ、{0}：点は 32 個までです。",
+"The learning rate follows its curve: {0}.": "学習率はそのカーブに沿います：{0}。",
 "Over the run's last this many epochs the learning rate goes down in a straight line, to the share below at its last step: the usual way to end a run, the last saves settling instead of stepping on as hard. It follows the run's length, so a run gone on longer fades at its new end. 0: none, the rate the same to the end.": "ラン最後のこのエポック数のあいだ、学習率を直線的に下げ、最後のステップで下の割合にします。ランを終えるいつものやり方で、最後のセーブが同じ強さで踏み出す代わりに落ち着きます。ランの長さに合わせるので、延長したランは新しい終わりで減衰します。0：なし、最後まで同じ学習率。",
 "LR at the end, %": "最後の LR、%",
 "What is left of the learning rate at the run's last step, in per cent of it: 0 fades it out": "ラン最後のステップで残る学習率の割合（%）：0 で完全に消えます",
@@ -8106,6 +8162,8 @@ RuachI18n.add("ja", {
 "{0}, assumed: the file does not say": "{0}（推定：ファイルに記載なし）",
 "Trained on {0}; the model is {1}: what it learnt does not hold here. It goes in only when asked.": "{0} で学習。モデルは {1}：学んだものはここでは保てません。指示したときだけ入ります。",
 "Trained on {0}; the model is {1}: the same fine-tune at another epoch, it may sound a little off.": "{0} で学習。モデルは {1}：同じファインチューンの別エポックで、少し違って聞こえるかもしれません。",
+// G9-1: a 28-layer adapter on the 38-layer 4.6B, said in words (lab/lora_bases.py)
+"Made for {0} layers, and the model has {1}: the engine puts each layer by its number, so most of what it learnt lands on other layers here.": "{0} 層向けに作られていますが、モデルは {1} 層です。エンジンは各層を番号どおりに置くため、学んだことの大半はここでは別の層に載ります。",
 "Already folded into this model: added again, it counts twice.": "すでにこのモデルに溶け込んでいます：再び加えると二重に効きます。",
 "The model is {0}: muted, trained on another: {1}": "モデルは {0}：別のモデルで学習したものをミュート：{1}",
 "The model is {0}: back in the run: {1}": "モデルは {0}：実行に戻しました：{1}",
@@ -8219,7 +8277,7 @@ RuachI18n.add("ja", {
 "a flash": "フラッシュ",
 "🎨 Draw the shots": "🎨 ショットを描く",
 "Draw the shots": "ショットを描く",
-"The Artist draws every shot that has no picture yet, two at a time on the free cards: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "絵師がまだ画像のないショットをすべて、空いているカードで2枚ずつ描きます。主人公のショットは主人公の画像から（Qwen-Image 2.1、その上に2512）、ほかは2512がシーンの言葉から。できた画像から順にショットに入ります",
+"The Artist draws every shot that has no picture yet: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "絵師がまだ画像のないショットをすべて描きます。主人公のショットは主人公の画像から（Qwen-Image 2.1、その上に2512）、ほかは2512がシーンの言葉から。できた画像から順にショットに入ります",
 "Stop drawing": "描画を止める",
 "the Artist: {0} of {1}": "絵師: {1} 中 {0}",
 "the Artist drew {0} of {1}": "絵師が {1} 中 {0} を描きました",
@@ -9659,6 +9717,12 @@ RuachI18n.add("ja", {
 "Not in this run's logs: its trainer did not record it. An empty chart, not a zero": "この実行のログにはない：トレーナーが記録しなかった。空のグラフであって、ゼロではない",
 "card {0}": "カード {0}",
 "No key line (K:): the engine sings it as written, with no key signature": "調号の行（K:）がない：エンジンは調号なしで書かれたとおりに歌う",
+"Torn intro: {0} times in its first {1} s the instruments stop for about {2} s right after a riff, before the voice comes in. The music half plays such a score literally: riff, then near silence.": "途切れるイントロ：最初の{1}秒で{0}回、ボーカルが入る前に、リフの直後に楽器が約{2}秒止まります。音楽側はこのようなスコアをそのまま演奏します：リフ、そしてほぼ無音。",
+"Keeps every bar, the meter, the riff, the chord symbols and the voice: only the instruments' held notes and rests after the riff become the key chord {0}, played at the riff's pulse": "すべての小節、拍子、リフ、コードシンボル、ボーカルはそのまま：リフの後の楽器の伸ばした音と休符だけが、リフの拍で主和音 {0} になります",
+"Fill the gaps with the key chord {0}": "隙間を主和音 {0} で埋める",
+"Into the form with the gaps filled ({0})": "隙間を埋めてフォームへ（{0}）",
+"{0} gaps of the intro now play the key chord {1}": "イントロの隙間 {0} か所が主和音 {1} を鳴らします",
+"Replace the score in the form with this take's score, its intro filled?": "フォームのスコアを、イントロを埋めたこのテイクのスコアで置き換えますか？",
 "By its notes and chords:": "音符とコードから：",
 "By its melody alone (no chord symbols, less sure):": "メロディーのみから（コード記号なし、確度は低め）：",
 "Puts the line K:{0} into the score's header. Under it {#1} written notes sound a semitone apart from now: the key's own sharps and flats": "スコアのヘッダーに K:{0} の行を入れる。これで書かれた音符のうち {#1} 個が今より半音ずれて鳴る：その調自身のシャープとフラット",
@@ -11028,7 +11092,7 @@ RuachI18n.add("ja", {
 "its timing guessed": "タイミングは推定",
 "{0} guessed": "推定：{0}",
 });
-// DAW Ф5 · 07 (dark until 2.1.1): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
+// DAW Ф5 · 07 (dark until 2.2.0): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
 RuachI18n.add("ja", {
 "Forge is taking {0} back as a version of {1}… {2} s": "Forge が {0} を {1} のバージョンとして取り込んでいます… {2} 秒",
 "{0} came back as a version of {1}": "{0} が {1} のバージョンとして戻りました",
@@ -11038,6 +11102,36 @@ RuachI18n.add("ja", {
 "it carries this lane's own trim, polarity, width, silences and moves: they are set aside while it plays": "このレーンのトリム、極性、幅、無音、移動はすでに含まれています：再生中はそれらを外します",
 "it peaks at {0} dBFS: kept in floating point, nothing clipped": "ピークは {0} dBFS：浮動小数点のまま保存し、クリップしていません",
 "Bring a stem back…": "ステムを戻す…",
+// G1-4: a box on a lane's spectrogram attenuated or healed into a new version (DAW: next features, 2.2.0)
+"Spectral box…": "スペクトル範囲…",
+"Show this lane's spectrogram first (its spectrum button), then draw a box on it": "まずこのレーンのスペクトログラムを表示し（スペクトルボタン）、その上に範囲を描いてください",
+"Stop comparing versions on this lane first": "まずこのレーンのバージョン比較を終えてください",
+"Draw a box on this lane's spectrogram (its time, its pitch range), then attenuate it or heal it into a new version of the lane": "レーンのスペクトログラムに範囲（時間と音域）を描き、減衰または修復してレーンの新しいバージョンにします",
+"Drag a box over {0}'s spectrogram: its time and its pitch range; Esc cancels": "{0} のスペクトログラム上で範囲をドラッグ：時間と音域。Esc で取り消し",
+"The box was too small: drag across the spectrogram": "範囲が小さすぎます：スペクトログラムを横切ってドラッグしてください",
+"Attenuate by 20 dB": "20 dB 減衰",
+"Attenuate by 40 dB": "40 dB 減衰",
+"The box turned down; the rest of the lane as it was": "範囲だけを下げ、レーンの残りはそのまま",
+"Heal from around it": "周囲から修復",
+"Each bin of the box brought down to the level around it, before and after; never louder than it was": "範囲内の各帯域を前後の周囲のレベルまで下げます。元より大きくはなりません",
+"Forge is editing the box on {0}…": "Forge が {0} の範囲を編集中…",
+"{0}: the box healed into a new version; Ctrl+Z goes back to the one before": "{0}：範囲を修復した新しいバージョン。Ctrl+Z で前のバージョンに戻ります",
+"{0}: the box attenuated by {1} dB into a new version; Ctrl+Z goes back to the one before": "{0}：範囲を {1} dB 減衰した新しいバージョン。Ctrl+Z で前のバージョンに戻ります",
+"The box was not edited: {0}": "範囲は編集されませんでした：{0}",
+"spectral · healed · {0} · {1}": "スペクトル · 修復 · {0} · {1}",
+"spectral · attenuated {0} dB · {1} · {2}": "スペクトル · {0} dB 減衰 · {1} · {2}",
+// G1-1: a stem back takes the print of the export it came from; the lane menu's limit said (DAW: next features, 2.2.0)
+"Which export was the stem rendered from?": "このステムはどの書き出しからレンダリングしましたか？",
+"newest": "最新",
+"What this export printed into the lane is set aside while the stem plays": "この書き出しがレーンに焼き込んだものは、ステムの再生中は外されます",
+"{0} older exports are no longer on record: the set keeps what its newest {1} printed": "古い書き出し {0} 件は記録から消えました：このセットは最新 {1} 件が焼き込んだものを保持します",
+// G1-1 and G1-4, the verifier's follow-up: one older export said in the singular; a spectral box over a laid, comped or moved stretch refused in words (DAW: next features, 2.2.0)
+"1 older export is no longer on record: the set keeps what its newest {0} printed": "古い書き出し 1 件は記録から消えました：このセットは最新 {0} 件が焼き込んだものを保持します",
+"The box crosses the edge of a stretch laid on {0}: draw it wholly inside that stretch or wholly outside it": "範囲が {0} に置いた区間の端をまたいでいます：その区間の内側だけか外側だけに描いてください",
+"The box lies over a stretch of {0} comped from {1}: play that version on the lane to edit it there": "範囲は {1} から組み込んだ {0} の区間の上にあります：そのバージョンをレーンで再生してから編集してください",
+"The box lies over a stretch of {0} that was moved elsewhere: draw it where the stretch plays now": "範囲は別の場所へ移した {0} の区間の上にあります：その区間がいま鳴っている位置に描いてください",
+"For a stem rendered from one of them, bring back a stem of the bare lane": "そのいずれかからレンダリングしたステムは、素のレーンのステムとして戻してください",
+"as the export of {0} printed them": "{0} の書き出しが焼き込んだとおり",
 "A stem worked on in another DAW (REAPER, Bitwig…) back as a version of this lane: the lane's length within 0.05 s, at its sample rate": "別の DAW（REAPER、Bitwig…）で手を加えたステムを、このレーンのバージョンとして戻します：レーンの長さとの差が 0.05 秒以内、同じサンプルレート",
 "the DAW's mix as it plays: {0} lanes": "DAW のミックス（鳴っているとおり）：{0} レーン",
 "not carried over: {0} (the project's notes say what)": "引き継がれないもの：{0}（中身はプロジェクトのノートに）",
@@ -11171,8 +11265,8 @@ RuachI18n.add("ja", {
 "Bounce again": "もう一度バウンス",
 "The bus bounced in place again, as its lanes sound now, into a new lane, and its chain rendered there; the lane before is muted and keeps its versions (Ctrl+Z gives it back)": "バスを今の各トラックの鳴りのまま新しいトラックにもう一度その場でバウンスし、そこでチェーンをレンダーします。前のトラックはミュートされ、バージョンはそのまま残ります（Ctrl+Z で戻せます）",
 "Bounced {0} again into a new lane: its lanes and the lane before muted, the mix as its lanes sound now (Ctrl+Z gives the lane before back)": "{0} を新しいトラックにもう一度バウンスしました：各トラックと前のトラックはミュート、ミックスは今の各トラックの鳴りのまま（Ctrl+Z で前のトラックが戻ります）",
-// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.1.1 unless switched on)
-"DAW: next features (2.1.1, experimental)": "DAW: 次の機能 (2.1.1、実験的)",
+// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.2.0 unless switched on)
+"DAW: next features (2.2.0, experimental)": "DAW: 次の機能 (2.2.0、実験的)",
 "Expert: the DAW's features made after 2.1.0 and still being tried, before they come for everyone: Re-sing a stretch, a stem back from your DAW, note lanes and plugins in a lane's chain, each as it lands. Off, the DAW is as 2.1.0 has it": "エキスパート: 2.1.0 の後に作られ、まだ試験中の DAW の機能を、全員に届く前に使えます：「区間を歌い直す」、あなたの DAW からステムを戻す、音符レーン、レーンのチェーンのプラグイン（それぞれ届きしだい）。オフでは DAW は 2.1.0 のままです",
 // HERESY 3186: Engine → Defaults, the take cards in WAV and FLAC (2.2.0, dark unless switched on), the import that reads one and the passport's row
 "Take cards in WAV and FLAC (2.2.0, experimental)": "WAV と FLAC にテイクのカード (2.2.0、実験的)",
@@ -11198,6 +11292,18 @@ RuachI18n.add("ja", {
 "being split": "分離中",
 "being sung": "歌唱中",
 "laid beside the set": "セットの横に置いています",
+// G1-2: each re-sung version heard by Whisper, its words checked (DAW: next features, 2.2.0)
+"being heard by Whisper": "Whisper が聞き取り中",
+"sang its words": "歌詞どおりに歌った",
+"did not sing: {0}": "歌わなかった：{0}",
+"Whisper heard: {0}": "Whisper が聞き取った：{0}",
+"words not checked: {0}": "歌詞は未確認：{0}",
+"words not checked": "歌詞は未確認",
+"Whisper heard no words in its voice (it is often deaf to singing): listen to it": "Whisper はその声に言葉を聞き取れませんでした（歌には聞こえないことが多い）：自分で聴いてください",
+"no lines are known for this stretch": "この区間の行は分かっていません",
+"its split has no voice stem": "その分離にボーカルのステムがありません",
+"Whisper is not here": "Whisper がここにありません",
+"Whisper did not run": "Whisper が動きませんでした",
 "line {0}": "{0} 行目",
 "{0}: as it was": "{0}: 元のまま",
 "{0}: as they were (their new versions wait)": "{0}: 元のまま (新しいバージョンは待機中)",
@@ -11208,9 +11314,48 @@ RuachI18n.add("ja", {
 "2 more versions": "さらに 2 バージョン",
 "Cancel all": "すべて取り消す"
 });
-// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.1.1): the re-sung stretch's kind and version, a stem back with no export on record
+// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.2.0): the re-sung stretch's kind and version, a stem back with no export on record
 RuachI18n.add("ja", {
 "Re-sung stretch": "歌い直した区間",
 "re-sung {0} · {1}": "歌い直し {0} · {1}",
 "no project exported from this set with the DAW's mix is on record, so nothing is set aside": "このセットから DAW のミックス付きで書き出したプロジェクトの記録がないため、何も外しません"
+});
+// G10-3: the Videographer's key frames on every free card, an option off by default (heresy-video.js)
+RuachI18n.add("ja", {
+"The Artist draws the {0} shots that have no picture yet?\n\n{1} of them with the hero: Qwen-Image 2.1 from the hero's picture, then 2512 over it; the others by 2512 from their scene. On one free card, its painter loaded once for all the shots; each picture goes into its shot as it comes.": "まだ画像のない {0} 件のショットを絵師に描かせますか？\n\nうち {1} 件は主人公入り：主人公の画像から Qwen-Image 2.1、その上に 2512。ほかは 2512 がシーンの言葉から。空いているカード1枚で、モデルは全ショットのために一度だけ読み込み。できた画像から順にショットに入ります。",
+"Every free card: the shots drawn on every free card at once, each card loading its painter once for its share. Not pressed: one card, the other cards left to the songs and the rest": "空いているすべてのカード：ショットを空いているすべてのカードで同時に描き、各カードは自分の分のためにモデルを一度だけ読み込みます。押さないとき：カード1枚、ほかのカードは歌などに残します",
+"Every free card": "空いているすべてのカード"
+});
+// HERESY 3273: the Librarian's column heads (the List and the trash), its two new orders, the trash sorted out by where its takes stood
+RuachI18n.add("ja", {
+"Date": "日付",
+"by title, Z to A": "タイトル順（Z→A）",
+"shortest first": "短い順",
+"A click sorts by it; a second click, the other way": "クリックでこの列で並べ替え、もう一度で逆順",
+"In the trash since": "ゴミ箱に入れた日",
+"Where they stood:": "元の場所:",
+"Delete the {#0} shown for good": "表示中の {0} 件を完全に削除",
+"Its links are all VST3 plugins: in the Forge way the chain plays inside the mix as it is set, a knob heard from the next piece without a render, and Mix mixes it so; Render makes it a version, which the Live way plays": "リンクはすべて VST3 プラグインです。Forge モードではチェーンが設定どおりにミックスの中で鳴り、ノブはレンダーなしで次のピースから聞こえ、ミックスもそのとおりにミックスします。レンダーするとバージョンになり、ライブモードはそれを再生します"
+});
+
+// HERESY 3281: the Trainer's default base, YuE2-RS-FTW-4.6B, and «On which base to train?» (heresy-train.js, Engine → Defaults → The Trainer's base)
+RuachI18n.add("ja", {
+"YuE2-RS-FTW-4.6B, the Trainer's default base: its trainer weights are not here. Engine → Models → LoRA trainer's base fetches them (12.5 GB), or choose YuE2 3B in Base.": "YuE2-RS-FTW-4.6B はトレーナーの既定のベースですが、そのトレーナー用の重みがここにありません。エンジン → モデル → LoRA トレーナーのベース で取得できます（12.5 GB）。または ベース で YuE2 3B を選んでください。",
+"The weights the adapter learns on: YuE2-RS-FTW-4.6B, the Studio's default model (its trainer weights from Engine → Models), YuE2 3B, the Studio's own (Base weights says which file), or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "アダプターが学習する重み：YuE2-RS-FTW-4.6B（Studio の既定のモデル、トレーナー用の重みは エンジン → モデル から）、YuE2 3B（Studio 本来のモデル、どのファイルかは ベースの重み が示します）、またはプラグインのトレーナーが作ったモデル。アダプターは学習した重みの上で使います。",
+"{0}: {1} at the peak on this machine (measured)": "{0}：このマシンでのピーク {1}（実測）",
+"{0}: not measured on this machine yet, the first run measures its peak": "{0}：このマシンではまだ実測なし、最初の実行がピークを測ります",
+"the largest card here has {0}": "ここで一番大きいカードは {0}",
+"The Studio's default model (38 layers): an adapter learnt on it sings on the model the Studio sings with.": "Studio の既定のモデル（38 層）：これで学習したアダプターは、Studio が歌うモデルの上で歌います。",
+"For adapters meant for YuE2-3B and its merges (28 layers), and for a card smaller than the 4.6B needs.": "YuE2-3B とそのマージ（28 層）向けのアダプター、そして 4.6B に必要な量より小さいカード向け。",
+"the default, recommended": "既定、おすすめ",
+"Its trainer weights are not here: Engine → Models fetches them.": "トレーナー用の重みがここにありません：エンジン → モデル で取得できます。",
+"Remember my choice": "この選択を記憶する",
+"Remembered, a run starts on it without asking; Base among the knobs still changes it for one run, and Engine → Defaults → The Trainer's base asks again.": "記憶すると、実行は質問なしでこのベースで始まります。つまみの ベース で一回の実行だけ変えられ、エンジン → 既定値 → トレーナーのベース でまた質問するようにできます。",
+"On which base to train?": "どのベースで学習しますか？",
+"Choose this base": "このベースにする",
+"The Trainer's base": "トレーナーのベース",
+"ask when a training starts": "学習開始時に質問する",
+"YuE2-RS-FTW-4.6B, without asking": "YuE2-RS-FTW-4.6B（質問なし）",
+"YuE2-3B, without asking": "YuE2-3B（質問なし）",
+"The base a run of the Studio's own trainer learns on: asked in a dialog when a training starts (YuE2-RS-FTW-4.6B offered first, the default), or the one remembered there, without asking. Base among the Trainer's knobs still changes it for one run": "Studio のトレーナーの実行が学習するベース：学習開始時にダイアログで質問（最初に既定の YuE2-RS-FTW-4.6B を提示）、またはそこで記憶したものを質問なしで使用。トレーナーのつまみの ベース で一回の実行だけ変えられます"
 });

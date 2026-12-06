@@ -668,7 +668,12 @@
   .ftw-doc { border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); box-shadow: var(--shadow); padding: 18px 20px; }
   .ftw-doc h3 { margin: 0 0 6px; font-size: 19px; color: var(--amber); }
   .ftw-doc p { margin: 0 0 8px; color: var(--soft); }
-  .ftw-doc p.ftw-doc-links { margin: 0; font-weight: 600; color: var(--faint); }
+  /* 03.12.2026 (Viktor: «вместо ссылки кнопку достойную сделай»): the paper and the study reached by the model's page's own buttons, not a
+     text link: at the foot of each document's box, and under the two notes that name the study */
+  .ftw-doc { display: flex; flex-direction: column; }
+  .ftw-doc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; padding-top: 8px; }
+  .ftw-doc-acts.study-go { margin: 14px 0 0; padding: 0; }
+  .ftw-doc-acts .btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
   @media (max-width: 760px) { .ftw-docs { grid-template-columns: minmax(0, 1fr); } }
   .st-svg { display: block; width: 100%; height: auto; }
   .st-svg text { font-family: inherit; font-size: 16px; fill: var(--soft); }
@@ -908,7 +913,7 @@
     <div class="ctas"><a target="_blank" rel="noopener" class="btn main" href="https://github.com/igrbible/Ruach_Studio">Взять на GitHub</a> <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio/blob/main/docs/GUIDE.ru.md">Читать руководство</a> <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Модели на Hugging Face</a></div>
     <p class="tz-hint-p"><a class="tz-hint" href="#ftw" data-umami-event="card-hero-ftw"><span aria-hidden="true">▶</span> FTW 4.6B, наша собственная модель, вышла: YuE2, выращенная вглубь</a></p>   <!-- 26.11.2026: the way down to the teaser; 02.12.2026: to the model, out today -->
     <p class="star">⭐ Если Студия пришлась по душе, поставь звезду <a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">репозиторию YuE2 Studio на GitHub</a>.</p>
-    <span class="rc"><b>2.1.1</b> · исправление: партитура снова верна на картах RTX 50 (Blackwell); YuE2-RS-FTW-4.6B, наша собственная модель, — по умолчанию с 2.1.0 · декабрь 2026</span>
+    <span class="rc"><b>2.1.2</b> · свои LoRA на YuE2-RS-FTW-4.6B, нашей собственной модели, — по умолчанию с 2.1.0; рваное интро заполняется одним щелчком; настроения голоса у Чтеца · декабрь 2026</span>
   </div>
   </section>
   <div class="wrap hero-after">
@@ -971,12 +976,12 @@
         <div class="ftw-doc">
           <h3>Статья</h3>
           <p>Выращивание музыкальной модели в глубину: как выращивали и обучали 4.6B, что сломалось по дороге, и её технический паспорт.</p>
-          <p class="ftw-doc-links"><a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-paper" data-umami-event="card-ftw-paper">Читать</a> · <a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-paper-pdf" data-umami-event="card-ftw-paper-pdf">PDF</a></p>
+          <div class="ftw-doc-acts"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/ru/#the-paper" data-umami-event="card-ftw-paper">Читать статью</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/ru/#the-paper-pdf" data-umami-event="card-ftw-paper-pdf">Читать PDF</a></div>
         </div>
         <div class="ftw-doc">
           <h3>Исследование: органика и синтетика</h3>
           <p>Как звучат восемь генераторов на двадцати карточках Ринга, измеренные одной меркой: замер, а не рейтинг.</p>
-          <p class="ftw-doc-links"><a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study" data-umami-event="card-ftw-study">Читать</a> · <a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study-pdf" data-umami-event="card-ftw-study-pdf">PDF</a></p>
+          <div class="ftw-doc-acts"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/ru/#the-study" data-umami-event="card-ftw-study">Читать исследование</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/ru/#the-study-pdf" data-umami-event="card-ftw-study-pdf">Читать PDF</a></div>
         </div>
       </div>
     </div>
@@ -1255,7 +1260,8 @@
         </table>
       </div>
       <!-- /cmp:card-study -->
-      <p class="ring-note">Чем она отличается от таблицы выше: медианы, а не средние; файлы как доставлено; полоса — самая высокая частота в пределах 60 dB от уровня 1–4 kHz, а не верх спектра таблицы; RS-TW 2.0 — ×0.75 через Standard-декодер m-a-p, FTW 4.6B — через наш RS x3 v1. Whisper, щелчки и блуждающие тона в исследование не входили. Каждый замер и как он сделан: <a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study">исследование на странице модели</a>.</p>
+      <p class="ring-note">Чем она отличается от таблицы выше: медианы, а не средние; файлы как доставлено; полоса — самая высокая частота в пределах 60 dB от уровня 1–4 kHz, а не верх спектра таблицы; RS-TW 2.0 — ×0.75 через Standard-декодер m-a-p, FTW 4.6B — через наш RS x3 v1. Whisper, щелчки и блуждающие тона в исследование не входили. Каждый замер и как он сделан: исследование на странице модели.</p>
+      <div class="ftw-doc-acts study-go"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/ru/#the-study" data-umami-event="card-ring-study">Читать исследование</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/ru/#the-study-pdf" data-umami-event="card-ring-study-pdf">Читать PDF</a></div>
       <p class="cmp-disclaimer">Это исследование — для потного труда звукорежиссёров, аранжировщиков и музыкантов, и абсолютное НЕТ фермерам ИИ-музыки.</p>
       <div class="vocab-call" id="vocabulary">
         <div>
@@ -1290,7 +1296,8 @@
         </figure>
       </div>
       <p class="ring-note">Измерено нашим собственным кодом на CPU: третьоктавные полосы из спектра Уэлча, громкость и её диапазон — по ITU-R BS.1770-4 и EBU Tech 3342. Каждая картинка по щелчку открывается крупнее.</p>
-      <p class="ring-note">Эти картинки измеряют восемь сторон ноября. FTW 4.6B, MiniMax-Music3 и ACE-Step 1.5 XL в тех же полосах, как доли собственной мощности каждого дубля: <a href="#ring-study">таблица восьми генераторов</a> в Ринге выше и <a target="_blank" rel="noopener" href="https://ftw.ruachstudio.art/#the-study">исследование «Органика и синтетика»</a> на странице модели.</p>
+      <p class="ring-note">Эти картинки измеряют восемь сторон ноября. FTW 4.6B, MiniMax-Music3 и ACE-Step 1.5 XL в тех же полосах, как доли собственной мощности каждого дубля: <a href="#ring-study">таблица восьми генераторов</a> в Ринге выше и исследование «Органика и синтетика» на странице модели.</p>
+      <div class="ftw-doc-acts study-go"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/ru/#the-study" data-umami-event="card-spec-study">Читать исследование</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/ru/#the-study-pdf" data-umami-event="card-spec-study-pdf">Читать PDF</a></div>
     </div>
   </section>
 
@@ -1755,7 +1762,7 @@
     </div>
   </div>
   <div class="wrap">
-    <div class="foot-by">Руах Студия · 2.1.1 · творение <a target="_blank" rel="noopener" href="https://igr.bible">igr.bible</a></div> <div class="links"><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Awesome-YUE2" title="Наш отобранный список всего, что сделало сообщество YuE2">Awesome YUE2</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">Изменения</a></div>
+    <div class="foot-by">Руах Студия · 2.1.2 · творение <a target="_blank" rel="noopener" href="https://igr.bible">igr.bible</a></div> <div class="links"><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Awesome-YUE2" title="Наш отобранный список всего, что сделало сообщество YuE2">Awesome YUE2</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">Изменения</a><a href="/open-source-suno-alternative/">Открытая альтернатива SUNO</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a></div>
   </div>
 </footer>
 

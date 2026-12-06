@@ -103,6 +103,8 @@ def clean(plan, order, check_clip=None):
         if heroes and not plan.get("hero"):
             raise ValueError("the hero's picture first: pick it in «The look of the clip»")
         out["frames"] = {"prompts": p, "heroes": heroes, "refine": float(f["refine"]) if f.get("refine") is not None else frames_job.REFINE}
+        if frames_job.every_card(f.get("cards")):          # G10-3: the room's «Every free card», kept with the order
+            out["frames"]["cards"] = "all"
     s = order.get("shoot")
     if s:
         p = {k: v for k, v in _prompts(s).items() if int(k) < n}
@@ -228,7 +230,8 @@ def stage_frames(kit, o, ops):
     plan = vg.get(kit, name)
     heroes = [i for i in f["heroes"] if i in todo] if plan.get("hero") else []
     said = [] if plan.get("hero") or not f["heroes"] else ["the hero's picture was taken off: his shots drawn from their words"]
-    frames_job.start(kit, name, todo, {str(i): f["prompts"][str(i)] for i in todo}, heroes, f.get("refine", frames_job.REFINE))
+    frames_job.start(kit, name, todo, {str(i): f["prompts"][str(i)] for i in todo}, heroes, f.get("refine", frames_job.REFINE),
+                     **({"cards": f["cards"]} if f.get("cards") else {}))   # G10-3: asked only with the option, else the call as before
     try:
         while frames_job.status(kit, name).get("state") == "running":
             _nap(POLL)

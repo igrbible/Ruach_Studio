@@ -7,10 +7,13 @@ HERESY 1583 (Viktor 19.10.2026, after the A/B on Krik's voice: «тройка в
 first use), each is joined to the original below the cut, and above it they are blended as UVR blends separators: «avg» the complex
 average of the three (measured closest to a voice's true top, 9.5 dB LSD against 11.6–13.9 alone), «max» the loudest of them in each
 cell (the brightest), «air» the average up to 16 kHz and the loudest above it; «top» lifts or lowers what was drawn.
+HERESY 3264 (DAW Ф4 · 06's tail of 05): a link of a voice lane's chain in the DAW (the insert gives one lane's file as «_lane»): that file alone drawn
+anew, its version back at its own length and rate, whatever the set holds.
     vupscale.py STEMS_DIR OUTDIR PARAMS.json"""
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -75,22 +78,27 @@ def main():
     mode = p.get("mode") if p.get("mode") in ("subtle", "normal", "high") else "subtle"
     how = p.get("blend") if p.get("blend") in ("avg", "max", "air") else "universr"   # HERESY 1583: UniverSR alone, as before, unless asked
     lift_db = TOPS.get(str(p.get("top", "0")), 0.0)   # not top_db: that one measures
-    man = json.load(open(sdir / "manifest.json", encoding="utf-8"))
-    files = {f["name"]: f for f in man.get("files", []) if (sdir / f["file"]).is_file()}
-    names = [n for n in WHICH.get(p.get("which"), WHICH["voices"]) if n in files]
-    if "lead_vocal" in names and "vocals" in names:          # the eight's parts, not their sum
-        names.remove("vocals")
-    if not names:
-        raise SystemExit("this set has no voice stem: split the take into stems with the voices apart")
-    given = p.get("_versions") or {}
-    rel = sdir.resolve()
-    take = rel.parent.parent if rel.parent.name == "derived" else rel.parent
-    set_rel = rel.relative_to(take).as_posix()
+    one = p.get("_lane") if isinstance(p.get("_lane"), dict) else None   # HERESY 3264: the DAW's insert: one lane's file alone, its version back
+    if one:
+        lname = re.sub(r"[^A-Za-z0-9_-]+", "_", str(one.get("name") or "lane"))[:40] or "lane"
+        items = [(lname, str(one["file"]), str(one.get("source") or ""), str(one.get("title") or one.get("name") or lname))]
+    else:
+        man = json.load(open(sdir / "manifest.json", encoding="utf-8"))
+        files = {f["name"]: f for f in man.get("files", []) if (sdir / f["file"]).is_file()}
+        names = [n for n in WHICH.get(p.get("which"), WHICH["voices"]) if n in files]
+        if "lead_vocal" in names and "vocals" in names:          # the eight's parts, not their sum
+            names.remove("vocals")
+        if not names:
+            raise SystemExit("this set has no voice stem: split the take into stems with the voices apart")
+        given = p.get("_versions") or {}
+        rel = sdir.resolve()
+        take = rel.parent.parent if rel.parent.name == "derived" else rel.parent
+        set_rel = rel.relative_to(take).as_posix()
+        items = [(n, given.get(n) or str(sdir / files[n]["file"]), f"{set_rel}/{files[n]['file']}", NAMES.get(n, n)) for n in names]
     env = dict(os.environ)
     env.setdefault("HF_HOME", str(LAB.parent / "hf_cache"))
     out, said, measure = [], [], {}
-    for n in names:
-        src = given.get(n) or str(sdir / files[n]["file"])
+    for n, src, source, title in items:
         x, sr = sf.read(src, dtype="float64", always_2d=True)
         with tempfile.TemporaryDirectory(dir=outdir) as tmp:
             r = subprocess.run([sys.executable, str(LAB / "upscale_job.py"), src, tmp, mode, "1000", "keep"], env=env,
@@ -122,9 +130,9 @@ def main():
         sf.write(str(outdir / f"{n}.flac"), y.astype(np.float32), sr, subtype="PCM_24")
         before, after = top_db(x, sr), top_db(y, sr)
         measure[n] = {"top_before_db": round(before, 1), "top_after_db": round(after, 1), "peak_scaled": made.get("peak", 0) > 0.999}
-        said.append(f"{NAMES.get(n, n)} {after - before:+.1f} dB at 12–20 kHz")
-        out.append({"name": f"{NAMES.get(n, n)} (top redrawn" + ("" if how == "universr" else ", " + how) + ")", "file": f"{n}.flac", "seconds": round(len(x) / sr, 2),
-                    "source": f"{set_rel}/{files[n]['file']}"})
+        said.append(f"{title} {after - before:+.1f} dB at 12–20 kHz")
+        out.append({"name": f"{title} (top redrawn" + ("" if how == "universr" else ", " + how) + ")", "file": f"{n}.flac", "seconds": round(len(x) / sr, 2),
+                    "source": source})
     word = {"universr": "UniverSR", "avg": "the bundle, averaged", "max": "the bundle, the loudest", "air": "the bundle, air"}[how]
     print(json.dumps({"files": out, "measure": {"mode": mode, "blend": how, "top_db": lift_db, "stems": measure},
                       "summary": "the voices' top drawn anew (" + word + (f", top {lift_db:+g} dB" if lift_db and how != "universr" else "") + "): " + ", ".join(said),

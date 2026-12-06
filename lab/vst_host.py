@@ -22,7 +22,10 @@ the bundle as it is then): the listing says it, and it is not loaded again until
            set back byte for byte
     LV2    ffmpeg's lv2 filter in the sandbox, LV2_PATH holding that one bundle: its control ports as knobs, read from its .ttl (nothing runs to
            list them); a gain in «G» shown in dB. A plugin whose knobs are LV2 parameters (JUCE's) has no ports ffmpeg can set: said, its VST3 named
-    CLAP   listed; its host is the next stage (a host of our own on the CLAP SDK)
+    CLAP   HERESY 3266: the Studio's own host (build/clap-host/ruach-clap-host.c on the CLAP SDK, MIT; built apart by build/clap-host/build.sh
+           into build/build-clap-host/, never shipped built), run in the sandbox as ffmpeg is for LV2: its plugins listed from its factory, its
+           knobs from its params (a number within its bounds, a choice by its stepped values' own words, a switch), the knobs set at the first
+           sample, its latency taken out; no raw state carried yet. Not built here: listed, said, not hosted
 
     python3 lab/vst_host.py list                        the plugins here, each with its audit, as JSON
     python3 lab/vst_host.py info NAME                   its knobs and state, as JSON (the plugin loaded in the sandbox)
@@ -51,9 +54,12 @@ KIT = HERE.parent
 USER_DIR = "user/audio-plugins"
 CRASH_ENV = "RUACH_VST_SELFTEST_SEGV"        # the test's own plugin crash: the worker kills itself with SIGSEGV once the plugin is loaded
 RAW_MAX = 4 * 1024 * 1024                    # a plugin's raw state, at most (decompressed)
+RAW_TEXT_MAX = 16 * 1024                     # HERESY 3262: its packed text («z:» and base64) a link of the page keeps, at most (a step's text field holds 20 000 characters)
 _AUDIT = {}                                  # {(path, mtime): verdict}
 CRASHED = "audio-plugins-crashed.json"       # in the Studio's user/: the plugins that crashed, never loaded again until audited anew
 STATE_ENV = "RUACH_VST_STATE"                # a folder of its own for that record (a test's), the Studio's user/ when not set
+CLAP_ENV = "RUACH_CLAP_HOST"                 # HERESY 3266: the CLAP host's binary, when not the one build/clap-host/build.sh makes
+_CLAP = {}                                   # {(path, mtime): [the bundle's plugins]}
 _CRASH_LOCK = threading.Lock()
 _FF = {}
 
@@ -213,9 +219,122 @@ def hosted(fmt, kit=KIT):
         return "" if has_pedalboard(kit) else "pedalboard is not in the Studio's .venv: .venv/bin/pip install -r lab/requirements-plugins.txt"
     if fmt == "lv2":
         return ffmpeg_lv2()
-    if fmt == "clap":
-        return "CLAP is listed, not hosted yet: its own host is the next stage"
+    if fmt == "clap":                                   # HERESY 3266: the Studio's own host, when it is built here
+        return "" if os.access(clap_host(kit), os.X_OK) else ("CLAP is listed, not hosted here: the Studio's CLAP host is not built "
+                                                              "(bash build/clap-host/build.sh, with the CLAP SDK's headers)")
     return "not a plugin format the Studio knows"
+
+
+def clap_host(kit=KIT):
+    """HERESY 3266: the CLAP host's binary (RUACH_CLAP_HOST, else build/build-clap-host/ruach-clap-host)."""
+    return Path(os.environ.get(CLAP_ENV) or Path(kit) / "build" / "build-clap-host" / "ruach-clap-host")
+
+
+def _clap(args, kit=KIT, timeout=120):
+    """HERESY 3266: the CLAP host asked once, in the sandbox (no network for it or anything it loads); its JSON, or RuntimeError in words: its
+    crash (written down by the bundle, as the VST3 worker's), its silence, its time, its own refusal."""
+    cmd = [sys.executable, "-s", "-E", str(HERE / "vst_sandbox.py"), "exec", "--", str(clap_host(kit))] + [str(a) for a in args]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"the plugin did not finish in {timeout} s and was stopped; nothing was made") from None
+    except OSError as e:
+        raise RuntimeError(f"the CLAP host could not start: {e.strerror or e}") from None
+    who = Path(str(args[1])).stem if len(args) > 1 else "CLAP"
+    if p.returncode < 0:
+        mark_crashed(args[1], _signal_name(p.returncode), kit, str(args[0]))
+        raise RuntimeError(f"the plugin «{who}» crashed ({_signal_name(p.returncode)}) in its own process; nothing was made, and the Studio goes on")
+    lines = [l for l in (p.stdout or "").strip().splitlines() if l.startswith("{")]
+    try:
+        ans = json.loads(lines[-1]) if lines else None
+    except ValueError:
+        ans = None
+    if not isinstance(ans, dict):
+        tail = " ".join((p.stderr or "").strip().splitlines()[-3:])[:300]
+        raise RuntimeError(f"the plugin «{who}» said nothing that could be read (exit {p.returncode})" + (f": {tail}" if tail else ""))
+    if not ans.get("ok"):
+        raise ValueError(f"«{who}»: " + str(ans.get("error") or "the CLAP host refused")[:400])
+    return ans
+
+
+def clap_plugins(path, kit=KIT):
+    """HERESY 3266: the plugins of a .clap bundle, from its own factory (in the sandbox), kept while its files keep their time."""
+    key = (str(path), _stamp(path))
+    if key not in _CLAP:
+        _CLAP[key] = _clap(["list", path], kit, timeout=60)["plugins"]
+    return _CLAP[key]
+
+
+def _clap_pick(path, inner, kit=KIT):
+    plugs = clap_plugins(path, kit)
+    if not plugs:
+        raise ValueError(f"«{path.stem}» holds no CLAP plugin")
+    if inner:
+        hit = [q for q in plugs if q["id"] == inner]
+        if not hit:
+            raise ValueError(f"«{path.stem}» holds no plugin {inner}")
+        return hit[0], plugs
+    return next((q for q in plugs if q.get("effect")), plugs[0]), plugs
+
+
+def _clap_info(path, inner, kit=KIT):
+    pick, plugs = _clap_pick(path, inner, kit)
+    ans = _clap(["info", path, pick["id"]], kit, timeout=90)
+    params = []
+    for q in ans.get("params") or []:
+        k = {"key": q["key"], "name": q["name"] if not q.get("module") else f"{q['module']} · {q['name']}", "unit": "", "kind": q["kind"]}
+        if q["kind"] == "float":
+            k.update(min=q["min"], max=q["max"], value=q["value"])
+            if q.get("text"):                                  # the verifier's follow-up of 04.12: the plugin's words for its value, the page saying them beside a knob
+                k["text"] = q["text"]                          # not set (never stale once set); a knob it keeps as 0..1 whose words it reads back is set in its
+                k["words"] = bool(q.get("parse")) and q["min"] == 0 and q["max"] == 1   # words on the page («t:180 Hz»), the plugin reading them at the render
+        elif q["kind"] == "bool":
+            k["value"] = q["value"] >= 0.5
+        else:
+            k.update(choices=q.get("choices") or [], value=format(q["value"], "g"))
+        params.append(k)
+    return {"format": "clap", "name": pick["name"], "id": pick["id"], "names": [x["id"] for x in plugs], "params": params, "raw": "",
+            "note": "" if pick.get("effect") or not pick.get("instrument") else f"«{pick['name']}» is an instrument: it plays notes, it does not work on a sound",
+            "sandbox": {"seccomp": 2}}
+
+
+def _render_clap(path, inner, src, dst, values, timeout, kit=KIT):
+    """HERESY 3266: the CLAP plugin over the file src into dst (FLAC, 24 bits, its length and rate): the host in the sandbox reads and writes
+    float32, the knobs set at the first sample (a number, or «t:» and its words for a knob the plugin keeps normalised)."""
+    import numpy as np
+    import soundfile as sf
+    t0 = time.time()
+    pick, _plugs = _clap_pick(path, inner, kit)
+    kv = []
+    for k, v in (values or {}).items():
+        if not re.fullmatch(r"\d{1,10}", str(k)):
+            raise ValueError(f"«{path.stem}» has no knob {k}")
+        v = 1 if v is True else 0 if v is False else v
+        t = str(v).strip()
+        if not t.startswith("t:"):
+            try:
+                t = repr(float(t))
+            except ValueError:
+                raise ValueError(f"{k}: not a number ({v!r})") from None
+        kv.append(f"{k}={t}")
+    x, sr = sf.read(str(src), dtype="float32", always_2d=True)
+    with tempfile.TemporaryDirectory(prefix="ruach-clap-") as td:
+        fi, fo = Path(td) / "in.f32", Path(td) / "out.f32"
+        np.ascontiguousarray(x).tofile(fi)
+        ans = _clap(["render", path, pick["id"], sr, x.shape[1], fi, fo] + kv, kit, timeout=timeout)
+        y = np.fromfile(fo, dtype=np.float32).reshape(-1, x.shape[1])
+    if len(y) != len(x):
+        raise RuntimeError(f"«{pick['name']}» gave back {len(y)} frames for {len(x)}; nothing was made")
+    pin, pout = float(np.max(np.abs(x))) if len(x) else 0.0, float(np.max(np.abs(y))) if len(y) else 0.0
+    held = 0.0
+    if pout > 0.999:
+        held = 20 * np.log10(0.999 / pout)
+        y = y * (0.999 / pout)
+    sf.write(str(dst), y, sr, subtype="PCM_24", format="FLAC")
+    return {"name": pick["name"], "set": ans.get("set") or {}, "raw": "", "seconds": round(len(x) / sr, 3), "sr": sr, "channels": int(x.shape[1]),
+            "peak_in": round(pin, 6), "peak_out": round(pout, 6), "held_db": round(float(held), 2), "latency": ans.get("latency", 0),
+            "took": round(time.time() - t0, 2), "format": "clap", "sandbox": {"seccomp": 2}}
 
 
 def listing(kit=KIT):
@@ -389,6 +508,8 @@ def _ready(name, kit=KIT):
 def info(name, kit=KIT):
     """{name, names, params, raw, format}: the plugin's knobs and state (VST3: loaded in the sandbox; LV2: read from its Turtle)."""
     path, inner, fmt = _ready(name, kit)
+    if fmt == "clap":                                   # HERESY 3266
+        return _clap_info(path, inner, kit)
     if fmt == "lv2":
         plugs = lv2_plugins(path)
         if not plugs:
@@ -424,6 +545,8 @@ def render(name, src, dst, values=None, raw="", kit=KIT, timeout=None):
     tmo = timeout or int(60 + 3 * secs)
     if fmt == "lv2":
         return _render_lv2(path, inner, src, dst, values or {}, tmo, kit)
+    if fmt == "clap":                                   # HERESY 3266
+        return _render_clap(path, inner, src, dst, values or {}, tmo, kit)
     return _worker({"op": "render", "bundle": str(path), "name": inner, "values": values or {}, "raw": raw or "", "in": str(src), "out": str(dst),
                     "label": path.stem}, kit, timeout=tmo)
 

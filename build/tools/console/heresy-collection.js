@@ -662,7 +662,9 @@
     rows.sort(function (a, b) {
       if (sort === "old") return (a.created || 0) - (b.created || 0);
       if (sort === "title") return fold(a.title).localeCompare(fold(b.title));
+      if (sort === "titlez") return fold(b.title).localeCompare(fold(a.title));   // HERESY 3273: a column head's second click
       if (sort === "long") return (b.seconds || 0) - (a.seconds || 0);
+      if (sort === "short") return (a.seconds || 0) - (b.seconds || 0);           // HERESY 3273
       if (sort === "shuffle") return dealt(a.name) - dealt(b.name);   // HERESY 1863
       return (b.created || 0) - (a.created || 0);
     });
@@ -1155,6 +1157,8 @@
   }
   function paint() {
     paintSide();
+    colHeadSoon();                                         // HERESY 3273: the columns' heads, once the rows are laid out
+    if (state.place !== "__trash" && $("collTriage")) $("collTriage").hidden = true;
     var trash = inTrash();                                 // HERESY 1337: the takes' trash or the art's
     $("collBar").hidden = trash; $("collTrashBar").hidden = !trash; $("collSlot").hidden = trash; $("collHeadTools").hidden = trash;
     $("collTrashDays").closest("label").style.display = state.place === "__trash_art" ? "none" : "";   // the takes' trash's own
@@ -1211,6 +1215,7 @@
     LAZY.shown = Math.min(LAZY.rows.length, from + batch());
     $("collGrid").insertAdjacentHTML("beforeend", LAZY.rows.slice(from, LAZY.shown).map(cardOf).join(""));   // HERESY 2402
     iceCards();
+    colHeadSoon();                                 // HERESY 3273: the new rows' columns evened
     s.hidden = LAZY.shown >= LAZY.rows.length;
     requestAnimationFrame(function () {           // still in sight (a short batch, a tall window): the next one too
       var b = s.getBoundingClientRect();
@@ -1759,15 +1764,18 @@
     $("collNote").innerHTML = state.trashErr ? "<span>" + esc("The trash could not be read: " + state.trashErr) + "</span>"   // HERESY 2130: the list below is the one read before
       : "<span>" + state.trash.length + " in the trash</span> · <span>" + (state.trash.reduce(function (s, i) { return s + i.bytes; }, 0) / 1e9).toFixed(2) + " GB</span>";   // HERESY 1166
     $("collGrid").className = "coll-grid list";
+    var shownT = tshown();                                 // HERESY 3273: the chip's takes, in the heads' order
+    triagePaint();
     var nsel = Object.keys(state.tsel).length;             // HERESY 1058: the button says what it will do
-    $("collEmpty").textContent = nsel ? "Delete " + nsel + " for good" : "Wipe out the trash";
-    $("collEmpty").disabled = !state.trash.length;
+    $("collEmpty").textContent = nsel ? "Delete " + nsel + " for good" : state.tws ? "Delete the " + shownT.length + " shown for good" : "Wipe out the trash";
+    $("collEmpty").disabled = !shownT.length;
     $("collRestore").disabled = !nsel;
-    $("collGrid").innerHTML = state.trash.length ? state.trash.map(function (it) {
+    $("collGrid").innerHTML = shownT.length ? shownT.map(function (it) {
       var key = it.day + "/" + it.name, sel = !!state.tsel[key];
-      return '<article class="coll-card' + (sel ? " is-sel" : "") + '"><label class="coll-check"><input type="checkbox" data-tsel="' + esc(key) + '"' + (sel ? " checked" : "") + " /></label>" +
-        '<div class="coll-body"><div class="coll-title" translate="no">' + esc(it.title) + '</div><div class="coll-meta"><span>in the trash since ' + esc(it.day) + "</span>" + trashLeft(it) +
-        (it.seconds ? " · <span>" + clock(it.seconds) + "</span>" : "") + " · <span>" + (it.bytes / 1e6).toFixed(0) + " MB</span></div>" + trashMarks(it) + "</div></article>";
+      // HERESY 3273: its time, length and size each in a cell under its head (the day alone, the head says «In the trash since»)
+      return '<article class="coll-card coll-trow' + (sel ? " is-sel" : "") + '"><label class="coll-check"><input type="checkbox" data-tsel="' + esc(key) + '"' + (sel ? " checked" : "") + " /></label>" +
+        '<div class="coll-body"><div class="coll-title" translate="no">' + esc(it.title) + '</div><div class="coll-meta coll-tmeta"><span class="tm-since"><span translate="no">' + esc(it.day) + "</span>" + trashLeft(it) + "</span>" +
+        '<span class="tm-len">' + (it.seconds ? "<span>" + clock(it.seconds) + "</span>" : "") + '</span><span class="tm-size"><span>' + (it.bytes / 1e6).toFixed(0) + " MB</span></span></div>" + trashMarks(it) + "</div></article>";
     }).join("") : '<p class="row-hint coll-empty">' + (state.trashErr ? esc("The trash could not be read: " + state.trashErr) : "The trash is empty.") + "</p>";   // HERESY 2130
   }
   // HERESY 3107 (Viktor 28.11.2026: «добавь в список дублей мусорки информационно статусы кнопок лайков/дизлайков и заметок, чтобы можно было
@@ -1777,11 +1785,152 @@
   function trashMarks(it) {
     var mk = function (k, icon, tip) { return '<span class="coll-tmark coll-tmark-' + k + '" role="img" aria-label="' + esc(tr(tip)) + '" data-tip="' + esc(tr(tip)) + '">' + ico(icon) + "</span>"; };
     var re = it.react ? reactRow(it.react) : null, note = String(it.note || "").trim();
-    var h = (it.rating > 0 ? mk("like", "like", "Liked") : "") + (it.rating < 0 ? mk("dislike", "dislike", "Disliked") : "") + (it.fire ? mk("fire", "flame", "On fire") : "") +
+    var h = trashWsBadges(it) + (it.rating > 0 ? mk("like", "like", "Liked") : "") + (it.rating < 0 ? mk("dislike", "dislike", "Disliked") : "") + (it.fire ? mk("fire", "flame", "On fire") : "") +
       (it.gem ? mk("gem", "gem", "A gem") : "") + (it.favorite ? mk("star", "star", "Favourite") : "") +
       (re ? '<span class="coll-tmark coll-tmark-react" role="img" aria-label="' + esc(tr(re[2])) + '" data-tip="' + esc(tr(re[2])) + '">' + re[1] + "</span>" : "") +
       (note ? '<span class="coll-tnote" translate="no" data-tip="' + esc(note) + '">' + ico("note") + "<span>" + esc(note.replace(/\s+/g, " ")) + "</span></span>" : "");
     return h ? '<div class="coll-tmarks">' + h + "</div>" : "";
+  }
+
+  // HERESY 3273 (the plan's Librarian item «Вид списка колонками; разбор пространств для корзины», 02.11.2026; Viktor that night: «вид списка: колонки,
+  // длинные имена на вторую строку», which 2041 made): the List's and the trash's columns get their heads, each over its column as the first row lays it
+  // out (one head a column of cards past 2880 px), and a head sorts: its first click as the column reads best (A to Z, the newest, the longest, the
+  // biggest), the next click the other way, the sort's own menu the same choice. The trash is sorted out by the workspaces its takes stood in when they
+  // went (GET /trash says them since 3273, the ones a restore puts them back in): a chip each and «Not in a workspace», with their counts; a chip
+  // shows only its takes, Select all ticks the shown, and with none ticked the red button deletes the shown, not the whole trash (asked first, as ever)
+  var TSORT_KEY = "yue2.trashSort";
+  var COLS = {
+    lib: [{ at: ".coll-title", label: "Title", first: "title", then: "titlez", dir: "ascending" },
+          { at: ".coll-body > .coll-meta", label: "Date", first: "new", then: "old", dir: "descending" },
+          { at: ".coll-body > .coll-meta", label: "Length", first: "long", then: "short", dir: "descending" }],
+    trash: [{ at: ".coll-title", label: "Title", first: "title", then: "titlez", dir: "ascending" },
+            { at: ".tm-since", label: "In the trash since", first: "since", then: "sinceold", dir: "descending" },
+            { at: ".tm-len", label: "Length", first: "long", then: "short", dir: "descending" },
+            { at: ".tm-size", label: "Size", first: "big", then: "small", dir: "descending" }]
+  };
+  var COL_TIP = "A click sorts by it; a second click, the other way";
+  function colWhich() {                                // the columns of what the grid shows now, or none
+    var g = $("collGrid");
+    if (!g || !g.classList.contains("list")) return null;
+    if (state.place === "__trash") return "trash";
+    return inTrash() || state.place === "__playlist" ? null : "lib";
+  }
+  function colSortNow(which) { return which === "trash" ? recall(TSORT_KEY) || "" : recall(SORT_KEY) || "new"; }
+  var colRaf = 0;
+  function colHeadSoon() { if (!colRaf) colRaf = requestAnimationFrame(function () { colRaf = 0; colHead(); }); }
+  function colHead() {
+    var g = $("collGrid"), h = $("collColHead");
+    if (!g) return;
+    if (!h) {
+      h = document.createElement("div");
+      h.id = "collColHead"; h.className = "coll-colhead"; h.setAttribute("role", "row"); h.hidden = true;
+      g.insertAdjacentElement("beforebegin", h);
+      h.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-colsort]");
+        if (!b) return;
+        var which = colWhich(), c = which && COLS[which][+b.dataset.colsort];
+        if (!c) return;
+        var v = colSortNow(which) === c.first ? c.then : c.first;
+        if (which === "trash") { store(TSORT_KEY, v); paint(); return; }
+        $("collSort").value = v; $("collSort").dispatchEvent(new Event("change"));   // the sort's own way: kept, painted
+      });
+      if (window.ResizeObserver) new ResizeObserver(colHeadSoon).observe(g);
+    }
+    var which = colWhich();
+    if (which !== "lib") ["--coll-acts-w", "--coll-art-w", "--coll-blind-w"].forEach(function (k) { g.style.removeProperty(k); });   // the trash's rows and the tiles as they were
+    var cards = which ? Array.prototype.filter.call(g.children, function (c) { return c.classList.contains("coll-card") && c.querySelector(".coll-body .coll-meta"); }) : [];
+    if (!cards.length) { h.hidden = true; h.innerHTML = ""; return; }
+    if (which === "lib") colEven(g);
+    h.hidden = false;
+    var top0 = cards[0].getBoundingClientRect().top, hr = h.getBoundingClientRect(), now = colSortNow(which);
+    var row = cards.filter(function (c) { return Math.abs(c.getBoundingClientRect().top - top0) < 2; });
+    var cell = function (cols, left, right) {
+      return '<span class="coll-colcell" style="left:' + Math.round(left - hr.left) + "px;max-width:" + Math.max(40, Math.round(right - left)) + 'px">' + cols.map(function (c) {
+        var i = COLS[which].indexOf(c), on = now === c.first ? c.dir : now === c.then ? (c.dir === "ascending" ? "descending" : "ascending") : "";
+        return '<button type="button" class="coll-colsort" data-colsort="' + i + '" role="columnheader" aria-sort="' + (on || "none") + '" data-tip="' + esc(COL_TIP) + '"><span>' + esc(c.label) + "</span>" +
+          (on ? '<i aria-hidden="true">' + (on === "ascending" ? "▲" : "▼") + "</i>" : "") + "</button>";
+      }).join("") + "</span>";
+    };
+    h.innerHTML = row.map(function (card) {                // a head over each cell of the row; heads over one cell side by side (the List's Date and Length)
+      var cr = card.getBoundingClientRect(), groups = [];
+      COLS[which].forEach(function (c) { var last = groups[groups.length - 1]; if (last && last.at === c.at) last.cols.push(c); else groups.push({ at: c.at, cols: [c] }); });
+      var lefts = groups.map(function (gr) { var el = card.querySelector(gr.at); return el ? el.getBoundingClientRect().left : null; });
+      return groups.map(function (gr, i) {
+        if (lefts[i] == null) return "";
+        var right = cr.right - 8;
+        for (var j = i + 1; j < lefts.length; j++) if (lefts[j] != null) { right = lefts[j] - 8; break; }
+        return cell(gr.cols, lefts[i], right);
+      }).join("");
+    }).join("");
+  }
+  // every row's columns where the others' are: a row's acts (a family tree, a workspace's button), its picture and a blind take's mark took their width
+  // out of its columns (2041's grid), so the length stood 83 px off from row to row; each now as wide as the widest, a row without one keeps its place
+  function colEven(g) {
+    var cs = Array.prototype.filter.call(g.children, function (c) { return c.classList.contains("coll-card"); }), w = { acts: 0, art: 0, blind: 0 };
+    g.style.setProperty("--coll-acts-w", "0px");
+    cs.forEach(function (c) {
+      var a = c.querySelector(":scope > .coll-acts"), p = c.querySelector(":scope > .coll-art"), b = c.querySelector(":scope > .coll-blindmark");
+      if (a) w.acts = Math.max(w.acts, a.offsetWidth);
+      if (p) w.art = Math.max(w.art, p.offsetWidth);
+      if (b) w.blind = Math.max(w.blind, b.offsetWidth);
+    });
+    g.style.setProperty("--coll-acts-w", w.acts + "px");
+    g.style.setProperty("--coll-art-w", w.art ? w.art + 8 + "px" : "0px");     // and the card's gap
+    g.style.setProperty("--coll-blind-w", w.blind ? w.blind + 8 + "px" : "0px");
+  }
+  // the trash's takes as shown: those of the chip chosen, in the order its heads chose (none: as the lab lists them)
+  function tshown() {
+    var w = state.tws || "";
+    if (w && !triageCounts()[w]) w = state.tws = "";   // its takes gone (given back, deleted): the whole trash again
+    var rows = state.trash.filter(function (it) {
+      var ws = it.workspaces || [];
+      return !w || (w === "__none" ? !ws.length : ws.indexOf(w) >= 0);
+    });
+    var s = recall(TSORT_KEY) || "", back = { titlez: "title", sinceold: "since", short: "long", small: "big" };
+    var cmp = { title: function (a, b) { return fold(a.title).localeCompare(fold(b.title)); },
+                since: function (a, b) { return (b.trashed || 0) - (a.trashed || 0); },
+                long: function (a, b) { return (b.seconds || 0) - (a.seconds || 0); },
+                big: function (a, b) { return (b.bytes || 0) - (a.bytes || 0); } };
+    if (cmp[s]) rows.sort(cmp[s]);
+    else if (back[s]) rows.sort(function (a, b) { return -cmp[back[s]](a, b); });
+    return rows;
+  }
+  function triageCounts() {                            // a workspace's takes in the trash; "__none": stood in none; null: a lab that does not say
+    if (!state.trash.some(function (it) { return Array.isArray(it.workspaces); })) return {};
+    var n = {};
+    state.trash.forEach(function (it) {
+      var ws = it.workspaces || [];
+      if (!ws.length) n.__none = (n.__none || 0) + 1;
+      ws.forEach(function (w) { n[w] = (n[w] || 0) + 1; });
+    });
+    return n;
+  }
+  function triagePaint() {
+    var g = $("collGrid"), t = $("collTriage");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "collTriage"; t.className = "coll-triage"; t.hidden = true;
+      ($("collColHead") || g).insertAdjacentElement("beforebegin", t);   // over the heads, which stand right over the rows
+      t.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-tws]");
+        if (!b) return;
+        state.tws = b.dataset.tws; state.tsel = {};   // a tick out of sight is never acted on
+        paint();
+      });
+    }
+    var n = triageCounts(), keys = Object.keys(n).filter(function (k) { return k !== "__none"; });
+    if (state.place !== "__trash" || !state.trash.length || (!keys.length && !n.__none)) { t.hidden = true; t.innerHTML = ""; return; }
+    keys.sort(function (a, b) { return n[b] - n[a] || fold(wsShow(a)).localeCompare(fold(wsShow(b))); });
+    var w = state.tws || "", chip = function (k, label, own) {
+      return '<button type="button" class="coll-tws' + (w === k ? " is-on" : "") + '" data-tws="' + esc(k) + '" aria-pressed="' + (w === k) + '"' + (own ? ' translate="no"' : "") + ">" +
+        (own ? esc(label) : "<span>" + esc(label) + "</span>") + ' <b translate="no">' + (k ? n[k] : state.trash.length) + "</b></button>";
+    };
+    t.hidden = false;
+    t.innerHTML = '<span class="coll-triage-cap">Where they stood:</span>' + chip("", "All") + keys.map(function (k) { return chip(k, wsShow(k), true); }).join("") +
+      (n.__none ? chip("__none", "Not in a workspace") : "");
+  }
+  function trashWsBadges(it) {
+    return (it.workspaces || []).map(function (w) { return '<span class="coll-badge w coll-tws-badge" translate="no" data-tip="' + esc(wsShow(w)) + '">' + esc(wsShow(w)) + "</span>"; }).join("");
   }
 
   function loadTrash() {
@@ -2259,10 +2408,11 @@
   }
   function hubLoad() {
     if (!hub) return;
-    api("/collection/diamonds").then(function (d) { if (hub) hubPaint(d.sets || []); })
+    // HERESY 3244 (the 2.1.0 soak: 30 s on a slow line before the first row): quick, what the lab knows within 1.5 s, the sets still asked said so and looked at again
+    api("/collection/diamonds?quick=1").then(function (d) { if (hub) hubPaint(d.sets || [], d.asking || 0); })
       .catch(function (e) { if (hub) hub.back.querySelector(".hub-list").innerHTML = '<p class="row-hint">The lab does not answer: ' + esc(e.message) + "</p>"; });
   }
-  function hubPaint(sets) {
+  function hubPaint(sets, asking) {
     var running = false, came = [];
     hub.back.querySelector(".hub-list").innerHTML = sets.map(function (s) {
       var j = s.job || {}, run = j.status === "running";
@@ -2273,6 +2423,7 @@
         (s.date ? " · <span>published " + esc(s.date) + "</span>" : "") : "";
       var state = run ? '<span class="hub-state">files: ' + (j.done || 0) + " of " + (j.total || 0) + '</span> · <span translate="no">' + hubSize(j.got || 0) + "</span>"
         : j.status === "failed" ? '<span class="hub-state is-bad">failed: ' + esc(j.error || "") + "</span>"
+        : !s.published && s.asking ? '<span class="hub-state">Still asking Hugging Face…</span>'   // HERESY 3244: late, not refused: filled in on the next look
         : !s.published ? '<span class="hub-state is-bad">' + esc(s.error || "Not on Hugging Face yet") + "</span>"
         : s.here ? '<span class="hub-state is-here">' + s.here_takes + " takes here</span>"
         : '<span class="hub-state">Not here yet</span>';
@@ -2286,7 +2437,7 @@
     came.forEach(function (s) { toast("“" + s.name + "” " + ((s.job || {}).restore ? "restored from Hugging Face" : "came from Hugging Face")); });
     if (came.length) load();
     clearTimeout(hub.timer);
-    if (running) hub.timer = setTimeout(hubLoad, 1500);
+    if (running || asking) hub.timer = setTimeout(hubLoad, running ? 1500 : 2500);   // HERESY 3244: while a set is still asked, looked at again
   }
   function hubGet(name, restore) {
     fetch("/lab/collection/diamonds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name, restore: restore }) })
@@ -2301,7 +2452,7 @@
             .then(function (yes) { if (yes) return hubGet(name, true); if (hub) hubLoad(); });
         }
         if (x.status >= 400) throw new Error(x.body.error || String(x.status));
-        if (hub) hubPaint(x.body.sets || []);
+        if (hub) hubPaint(x.body.sets || [], x.body.asking || 0);
       }).catch(function (e) { toast(e.message, true); if (hub) hubLoad(); });
   }
 
@@ -2571,8 +2722,11 @@
       }
       // HERESY 1101 (Viktor: "повадки, как в Плазме под Кедами"): once one card is checked, a click anywhere on
       // another card that is not one of its buttons checks it too; Shift takes the range from the last one
+      // HERESY 3249 (the RELEASE-CHECKLIST: «после поиска в пространстве курсор остаётся в поле; при выделении дублей… фокус с поля поиска снимать»): with
+      // none checked yet, a Ctrl- or Shift-click on a card checked nothing, so the search field kept its focus and the keys meant for the takes were typed
+      // into it; now it checks the card (as Dolphin does) and lets go of the field (3134); a plain click with none checked is as it was
       var tapped = e.target.closest(".coll-card[data-name]");
-      if (tapped && names().length && !e.target.closest("button, input, a, label, [data-play], [data-ren], .coll-title-edit")) {
+      if (tapped && (names().length || e.ctrlKey || e.metaKey || e.shiftKey) && !e.target.closest("button, input, a, label, [data-play], [data-ren], .coll-title-edit")) {
         toggleCard(tapped.dataset.name, e.shiftKey); return;
       }
       if (play) {                                    // HERESY 1042: the same button as the player's for the take in it
@@ -2918,7 +3072,7 @@
     var chosen = function () { return Object.keys(state.tsel).map(function (k) { var p = k.split("/"); return { day: p[0], name: p[1] }; }); };
     $("collTSelAll").addEventListener("click", function () {
       if (state.place === "__trash_art") { artItems().forEach(function (it) { if (!it.frozen) state.asel[artKey(it)] = 1; }); return paint(); }   // HERESY 1337
-      state.trash.forEach(function (it) { state.tsel[it.day + "/" + it.name] = 1; }); paint();
+      tshown().forEach(function (it) { state.tsel[it.day + "/" + it.name] = 1; }); paint();   // HERESY 3273: the shown (a chip's)
     });
     $("collTSelNone").addEventListener("click", function () { state.tsel = {}; state.asel = {}; paint(); });
     $("collRestore").addEventListener("click", function () {
@@ -2930,6 +3084,7 @@
     $("collEmpty").addEventListener("click", function () {
       if (state.place === "__trash_art") return artBinAct("delete");    // HERESY 1337
       var items = chosen(), all = !items.length;
+      if (all && state.tws) { items = tshown().map(function (i) { return { day: i.day, name: i.name }; }); all = false; }   // HERESY 3273: a chip's, not the whole trash
       var n = all ? state.trash.length : items.length;
       if (!n) return;
       ask((all ? "Wipe out the whole trash: " : "Delete for good: ") + n + " take" + (n > 1 ? "s" : "") + ", with everything made from them.\n\nThis cannot be undone.", { ok: all ? "Wipe out" : "Delete for good", danger: true }).then(function (ok) {

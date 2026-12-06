@@ -19,6 +19,7 @@ HERESY 2934 (the rest, after 2.1.0-rc1's Windows soak):
     kill0(pid) · alive(pid)               os.kill(pid, 0) as a question on every system (on Windows signal 0 is a Ctrl+C)
     kill_group_of(pid, sig) · in_group(pid, leader)   os.killpg(os.getpgid(pid)) and os.getpgid(pid) == leader; the tree on Windows
     proc_cmdline · proc_exe · proc_environ · proc_ppid (pid)   /proc/PID/… on Linux, psutil elsewhere, OSError alike
+    net_ipv4(name)         HERESY 3256: /proc/sys/net/ipv4/NAME's words on Linux (the congestion controls), None elsewhere or unread
     listener_pid(port)     the process listening on a TCP port (psutil), None when it cannot be known
     lower_priority(n)      os.nice(n); below-normal or idle priority on Windows
     said(e)                an exception in words for the page, no [WinError N] nor [Errno N]
@@ -283,6 +284,17 @@ def proc_unit(pid):
         return ""
     units = re.findall(r"([^/\s]+)\.service", text)
     return units[-1] if units else ""
+
+
+def net_ipv4(name):
+    """HERESY 3256: the words of /proc/sys/net/ipv4/NAME (tcp_available_congestion_control: "reno cubic htcp"), None where there is no /proc
+    (Windows, macOS) or it cannot be read."""
+    if not PROC:
+        return None
+    try:
+        return Path("/proc/sys/net/ipv4/" + name).read_text(encoding="ascii").split()
+    except (OSError, ValueError):
+        return None
 
 
 def listener_pid(port):

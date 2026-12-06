@@ -1,6 +1,6 @@
 # Ruach Studio · MCP: the Studio for agents
 
-An agent (Claude Code, Claude Desktop, any client of the Model Context Protocol) can work the Studio as a tool: make a song, read the score a MIDI file becomes, look through the Librarian, mark and file takes, draw a take's artwork, run a step of the Refiner on it, pack it as a REAPER project. The door is `extras/ruach-mcp.py`, the Studio's MCP server: one file of Python that the agent's client starts on its own machine and that talks to the Studio's own API (`/api/v1`, [docs/API.md](API.md)) over HTTP, on this machine or across your network. It has twelve tools, listed below with their arguments and an example each.
+An agent (Claude Code, Claude Desktop, any client of the Model Context Protocol) can work the Studio as a tool: make a song, read the score a MIDI file becomes, look through the Librarian, mark and file takes, draw a take's artwork, run a step of the Refiner on it, see its lyric timing, plan an arrangement of it, keep a mix of its stems, pack it as a REAPER project. The door is `extras/ruach-mcp.py`, the Studio's MCP server: one file of Python that the agent's client starts on its own machine and that talks to the Studio's own API (`/api/v1`, [docs/API.md](API.md)) over HTTP, on this machine or across your network; `take_timing` and `save_stem_mix` also read and write through the routes of the lab that the page itself uses (`/lab/timing`, `/lab/section/mark`, `/lab/daw/set`, `/lab/daw/mixes`). It has sixteen tools, listed below with their arguments and an example each.
 
 The Studio is yours alone and has no login on purpose: read [Safety](#safety) before you connect an agent to it.
 
@@ -154,6 +154,11 @@ Every tool answers JSON. A refusal is an object with `error` (the Studio's own w
 | `export_reaper` | packs a take as a REAPER project (ZIP) |
 | `draw_artwork` | draws a take's artwork |
 | `refine_take` | runs a step of the Refiner on a take: stems, debuzz, remaster, upscale, lyrics check |
+| `score_from_midi` | reads a MIDI file as the Studio's score (ABC, key, tempo, the notes kept and dropped) before any song |
+| `check_intro` | the torn-intro guard on a score (a riff, then the instruments stopping dead before the voice, again and again), and with `fill` the score with those gaps filled by the key chord; nothing is sung |
+| `take_timing` | a take's lyrics and score, its lyric timing when the Studio has it, and what the Section editor sang anew |
+| `plan_arrangement` | lays stretches of a take, reordered or repeated, on a new timeline before any edit |
+| `save_stem_mix` | sets gain, pan and mute on the strips of a take's stem set and keeps them as a new named mix of the DAW |
 
 ### `studio_health`
 
@@ -179,6 +184,9 @@ Makes a song on the Studio's engine, in its queue after whatever is already bein
 | `music_seed`, `sound_seed` | none | the two seeds, to make a take again; left out, both random |
 | `midi_file` | `""` | a standard MIDI file **on the agent's machine** whose notes become the song's melody (the first track sung, the second played); the bridge reads it and sends it to the Studio |
 | `midi_key` | `""` | the key to write the MIDI in (`Em`, `Bb`, `F#m`…) when the file has none and the Studio's guess would not do |
+| `vae` | none | the decoder, by the id of one installed (`standard`, `rs-x3-v1`, `rs-x3-v2`…; the engine's `/props` lists them under `vaes`) |
+| `steps`, `solver` | none | the denoising steps and their solver (`multistep`, the default; `heun`; `euler`, a draft; `midpoint`, the original YuE2's) |
+| `cfg_scale`, `cfg_lyrics` | none | the guidance of the style and of the lyrics |
 | `wait` | `true` | wait for the take (a three-minute song takes one to a few minutes on a fast card); `false` answers the job at once, for `job_status` |
 
 With `wait`, the answer is the finished job: `status` (`done`, `failed` or `cancelled`), the seeds, `takes` (the new take's name), `take` (as `get_take` gives it) and `listen`, the address of its audio; after 30 minutes it stops waiting and says so, and the song goes on. With a MIDI file, `score` says how the Studio read it: the key and where it came from, the tempo, the bars, the notes kept and dropped. A song made this way takes the engine's own settings for what it is not told: the model and decoder the Studio has chosen (YuE2-RS-FTW-4.6B and RS x3 v1 from 2.1.0), 48 steps, the guidance 1.6 for the style and the lyrics alike (the page sends its own 2.4 and 1.6), WAV 24-bit.
@@ -313,9 +321,66 @@ With `wait`, answers `started` (what the step said when asked) and `tree`, the t
 
 *Split the last take into four stems, then remaster it from them with the voice forward, at 440 Hz.*
 
+### `score_from_midi`
+
+| argument | | what it is |
+|---|---|---|
+| `midi_b64` | required | a standard MIDI file, its bytes in base64 |
+| `key` | `""` | the key to write it in (`Em`, `Bb`…); empty: the file's own, or the Studio's guess |
+| `ins` | `"auto"` | the instruments' line: `auto` as the Studio decides, `keep` kept when the file has one, `none` left out |
+
+Answers the score the Studio reads from the file: `abc`, `key` and `key_from`, `bpm`, `meter`, `bars`, `seconds`, the notes kept and dropped for the voice and the instruments, `ins_line`. With `ins` at `auto` it is the score `generate_song` sings from the same file. Nothing is sung; a file that is not base64 or not MIDI is refused in words.
+
+```json
+{"midi_b64": "TVRoZAAAAAYAAQACAeBNVHJr…", "key": "Em"}
+```
+
+*Read melody.mid as a score first: which key and tempo does the Studio hear?*
+
+### `take_timing`
+
+| argument | | |
+|---|---|---|
+| `name` | required | the take |
+
+Answers `lyrics` and `abc` as the take was made, `seconds`, `timing` (each line and word with its time, when the Studio has timed the take already; `timing_cached` says whether it has) and `section_edit`, what of the take the Section editor sang anew. It only reads: it never starts Whisper.
+
+### `plan_arrangement`
+
+| argument | | |
+|---|---|---|
+| `name` | required | the take |
+| `spans` | required | the stretches in the order they will play, each `[start, end]` in seconds of the take: one to sixty-four, half a second each at least, a second in all; a stretch may come more than once |
+
+Answers `timeline`, each stretch's place in the new take (`source` and `output`), and `seconds_before_crossfades`. It only plans: nothing is cut or written, the edit itself is made in the page.
+
+```json
+{"name": "20261202-143400-morning", "spans": [[0, 32.5], [61, 92], [32.5, 61], [61, 92]]}
+```
+
+### `save_stem_mix`
+
+| argument | | |
+|---|---|---|
+| `name` | required | the take |
+| `stem_set` | required | its set of stems, as the take's tree names it (`derived/stems-four`, `derived/stems-vocals`…) |
+| `label` | required | the new mix's name, 1 to 65 characters; the bridge adds a short unique suffix, so no mix is ever overwritten |
+| `gain_db` | none | strip → gain in dB, −60 to 12 |
+| `pan` | none | strip → pan, −1 (left) to 1 (right) |
+| `mute` | none | strip → `true` or `false` |
+| `base_mix` | `""` | a named mix to start from; empty: the working mix (the DAW as it was left), or the defaults |
+
+The strips are the set's stems and `rest` (what the stems leave of the take); a name the set does not have is refused with the names it has. Answers `mix`, the name it was kept under, and `changed_strips`. The working mix and the other mixes stay as they were, and nothing is rendered: open the take's DAW and pick the mix.
+
+```json
+{"name": "20261202-143400-morning", "stem_set": "derived/stems-four", "label": "Voice up", "gain_db": {"vocals": 2.5, "drums": -3}, "pan": {"other": -0.3}}
+```
+
+*In the morning take's four stems, lift the voice 2.5 dB, pull the drums down 3 and keep it as «Voice up».*
+
 ## Safety
 
-**The bridge drives your Studio as you would.** Through it an agent can start work on your cards (songs up to eight minutes, artwork, the Refiner's steps), add takes, notes, marks and workspaces, and write files into a take's folder (a REAPER ZIP, a step's results). It cannot delete a take, empty the trash, change a setting, train, or read anything on the Studio's machine but the takes and what is made from them. `generate_song`'s `midi_file` is read on the agent's machine and sent to the Studio, so point it only at a MIDI file.
+**The bridge drives your Studio as you would.** Through it an agent can start work on your cards (songs up to eight minutes, artwork, the Refiner's steps), add takes, notes, marks and workspaces, and write files into a take's folder (a REAPER ZIP, a step's results, a named mix of its stems). It cannot delete a take, empty the trash, change a setting, train, or read anything on the Studio's machine but the takes and what is made from them. `generate_song`'s `midi_file` is read on the agent's machine and sent to the Studio, so point it only at a MIDI file.
 
 **The Studio has no login, on purpose.** It has no accounts and asks no password, so that it stays one musician's own studio and never becomes a service run for others. Whoever reaches its port can use it as you do, and so can every agent you connect. What guards it:
 
@@ -323,7 +388,7 @@ With `wait`, answers `started` (what the step said when asked) and `tree`, the t
 - `RUACH_API_TOKEN` in the Studio's environment makes its API ask a Bearer token of every caller not on its machine. The bridge sends the token from its own `RUACH_API_TOKEN`.
 - From outside your network, reach it only through a door of your own: a VPN (Tailscale, WireGuard; a Tailscale address is answered once `RUACH_HOSTS` names it) or a reverse proxy you guard yourself. Never put the Studio on the internet as it is. The bridge sends only the Bearer token, so a proxy that asks a password or a cookie of its own will not let it through: give the agent a VPN instead.
 
-**Agents act on what they read.** A web page, a file or a message can carry words that ask your agent to make songs, mark takes or move them. Keep your client's approval on for the tools that make or change something (`generate_song`, `cancel_job`, `mark_take`, `file_takes`, `export_reaper`, `draw_artwork`, `refine_take`); the ones that only read (`studio_health`, `job_status`, `list_takes`, `get_take`, `list_workspaces`) can be allowed freely.
+**Agents act on what they read.** A web page, a file or a message can carry words that ask your agent to make songs, mark takes or move them. Keep your client's approval on for the tools that make or change something (`generate_song`, `cancel_job`, `mark_take`, `file_takes`, `export_reaper`, `draw_artwork`, `refine_take`, `save_stem_mix`); the ones that only read (`studio_health`, `job_status`, `list_takes`, `get_take`, `list_workspaces`, `score_from_midi`, `take_timing`, `plan_arrangement`) can be allowed freely.
 
 **The cards are shared.** A song waits its turn in the engine's queue, a Refiner step its card from the GPU guard, as in the page. The bridge waits for a song 30 minutes, for an artwork 10 and for a Refiner step an hour, then says it stopped waiting; the work itself goes on, and `cancel_job` stops a song.
 

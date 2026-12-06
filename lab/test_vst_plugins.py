@@ -33,7 +33,8 @@ ZL = Q / "zl-eq" / "VST3"
 LSP = Q / "lsp" / "lsp-plugins-1.2.35-Linux-x86_64" / "LV2"
 ZLLV2 = Q / "zl-eq" / "LV2"
 DF = Q / "dragonfly" / "dragonfly-reverb-3.2.10"
-os.environ["RUACH_AUDIO_PLUGINS"] = os.pathsep.join(str(p) for p in (ZL, LSP, ZLLV2, DF))
+LSPC = Q / "lsp" / "lsp-plugins-1.2.35-Linux-x86_64" / "CLAP"           # HERESY 3266: LSP's CLAP bundle, for the Studio's own CLAP host
+os.environ["RUACH_AUDIO_PLUGINS"] = os.pathsep.join(str(p) for p in (ZL, LSP, ZLLV2, DF, LSPC))
 sys.path.insert(0, str(HERE))
 import plugins as plugin_kit  # noqa: E402
 import vst_audit  # noqa: E402
@@ -61,6 +62,9 @@ TK = TMP / "kit"
 (TK / "user" / "audio-plugins").mkdir(parents=True)
 if (KIT / ".venv").exists():
     os.symlink(KIT / ".venv", TK / ".venv")
+(TK / "build").mkdir()                                   # HERESY 3266: the Studio's CLAP host as built, the kit's own build/ holding nothing else
+if (KIT / "build" / "build-clap-host").exists():
+    os.symlink(KIT / "build" / "build-clap-host", TK / "build" / "build-clap-host")
 REAL_REC = KIT / "user" / vst_host.CRASHED
 REAL_WAS = REAL_REC.read_bytes() if REAL_REC.exists() else None
 
@@ -250,12 +254,67 @@ try:
     check("a bundle gone is refused", False, "no error")
 except ValueError as e:
     check(f"a bundle gone is refused in words: {e}", "not there any more" in str(e), e)
-if (DF / "DragonflyRoomReverb.clap").exists():
-    try:
-        vst_host.render(vst_host._shown(DF / "DragonflyRoomReverb.clap"), src, TMP / "never5.flac", {})
-        check("CLAP refused", False, "no error")
-    except ValueError as e:
-        check(f"CLAP is listed, not hosted yet, said: {e}", "not hosted yet" in str(e), e)
+# ── CLAP through the Studio's own host (build/clap-host), in the sandbox (HERESY 3266) ─────────────────────────────────────────────────
+lspc = vst_host._shown(LSPC / "lsp-plugins.clap")
+if not (LSPC / "lsp-plugins.clap").is_file():
+    skip("LSP's CLAP bundle is not in the quarantine here: the CLAP measure not taken")
+else:
+    was_host = os.environ.get(vst_host.CLAP_ENV)
+    os.environ[vst_host.CLAP_ENV] = str(TMP / "no-clap-host")
+    lst = {p["id"]: p for p in vst_host.listing(TK)["plugins"]}
+    check("no CLAP host built: the bundle listed, not hosted, said with how to build it", lst.get(lspc, {}).get("hosted") is False and "build/clap-host/build.sh" in lst[lspc]["not_hosted"], lst.get(lspc))
+    if was_host is None:
+        os.environ.pop(vst_host.CLAP_ENV)
+    else:
+        os.environ[vst_host.CLAP_ENV] = was_host
+    if vst_host.hosted("clap"):
+        skip("CLAP not hosted here: " + vst_host.hosted("clap"))
+    else:
+        lst = {p["id"]: p for p in vst_host.listing(TK)["plugins"]}
+        check("the CLAP host built: LSP's CLAP bundle listed, audited and hosted", lst.get(lspc, {}).get("ok") is True and lst[lspc]["hosted"] and lst[lspc]["format"] == "clap", lst.get(lspc))
+        cpeq = lspc + "#in.lsp-plug.para_equalizer_x8_stereo"
+        t0 = time.time()
+        inf = vst_host.info(cpeq)
+        kn = {p["name"]: p for p in inf["params"]}
+        check(f"its knobs read in the sandbox from the plugin's own params ({len(inf['params'])}, {time.time() - t0:.1f} s; its 198 plugins inside): a choice by its own words, a number within its bounds, a switch",
+              len(inf["names"]) == 198 and kn.get("Filter type 0", {}).get("kind") == "choice" and ["1", "Bell"] in kn["Filter type 0"]["choices"]
+              and kn.get("Gain 0", {}).get("kind") == "float" and kn["Gain 0"]["min"] < -2.5 < kn["Gain 0"]["max"] and kn.get("Bypass", {}).get("kind") == "bool",
+              {k: kn.get(k) for k in ("Filter type 0", "Gain 0", "Bypass")})
+        check("a knob it keeps as 0..1 (Frequency 0) comes with its words, to be set in them on the page («t:»); one in its own units (Gain 0, dB) as a number, its words beside it; no «now» baked in",
+              kn["Frequency 0"].get("words") is True and kn["Frequency 0"]["min"] == 0 and kn["Frequency 0"]["max"] == 1 and "Hz" in kn["Frequency 0"].get("text", "") and kn["Frequency 0"]["unit"] == ""
+              and kn["Gain 0"].get("words") is False and "dB" in kn["Gain 0"].get("text", "") and not kn["Gain 0"]["unit"].startswith("now"), {k: kn.get(k) for k in ("Frequency 0", "Gain 0")})
+        band = {kn["Filter type 0"]["key"]: "1", kn["Frequency 0"]["key"]: "t:180 Hz", kn["Gain 0"]["key"]: -2.5}   # as the page sends a knob in its words
+        out = TMP / "lsp-clap.flac"
+        r = vst_host.render(cpeq, src, out, band)
+        y, sr2 = sf.read(str(out), dtype="float64", always_2d=True)
+        g = gain_at(x, y, 180)
+        check(f"LSP Parametric Equalizer x8 Stereo as CLAP, a bell at 180 Hz −2.5 dB: {g:+.3f} dB at 180 Hz (±0.3); the length and rate kept; its knobs said in its words",
+              abs(g + 2.5) <= 0.3 and len(y) == len(x) and sr2 == SR and r["set"].get(kn["Frequency 0"]["key"]) == "180 Hz" and r["set"].get(kn["Filter type 0"]["key"]) == "Bell", (g, len(y), sr2, r.get("set")))
+        p = subprocess.run([sys.executable, "-s", "-E", str(HERE / "vst_sandbox.py"), "exec", "--", str(vst_host.clap_host()), "netprobe"], capture_output=True, text=True, timeout=60)
+        p2 = subprocess.run([str(vst_host.clap_host()), "netprobe"], capture_output=True, text=True, timeout=60)
+        check("the CLAP host in the sandbox gets no socket to the internet (EACCES); outside it, the same call opens one",
+              '"inet": "EACCES"' in p.stdout and '"inet": "open"' in p2.stdout, (p.stdout, p2.stdout))
+        try:
+            vst_host.render(cpeq, src, TMP / "never6.flac", {"123": 1})
+            check("a knob it does not have is refused", False, "no error")
+        except ValueError as e:
+            check(f"a knob the CLAP plugin does not have is refused in words: {e}", "has no knob" in str(e), e)
+        os.environ[vst_host.CRASH_ENV] = "1"
+        try:
+            vst_host.render(cpeq, src, TMP / "never7.flac", band)
+            check("a CLAP plugin that crashes is said", False, "no error")
+        except RuntimeError as e:
+            check(f"a CLAP plugin that crashes (SIGSEGV) is said in words, nothing made, and this process lives: {e}",
+                  "SIGSEGV" in str(e) and "nothing was made" in str(e) and not (TMP / "never7.flac").exists(), e)
+        finally:
+            os.environ.pop(vst_host.CRASH_ENV, None)
+        lst = {p["id"]: p for p in vst_host.listing(TK)["plugins"]}
+        a3 = vst_host.reaudit(lspc)
+        lst2 = {p["id"]: p for p in vst_host.listing(TK)["plugins"]}
+        check("  its crash written down (listed as crashed, refused) and audited anew (reaudit): listed and hosted again",
+              lst.get(lspc, {}).get("crashed") == "SIGSEGV" and lst[lspc]["ok"] is False and a3["ok"] and lst2.get(lspc, {}).get("ok") is True, (lst.get(lspc), lst2.get(lspc)))
+        rel = subprocess.run(["git", "-C", str(KIT / "build"), "check-ignore", "-q", "build-clap-host/ruach-clap-host"]).returncode
+        check("the host's binary is built apart and ignored by git: no binary in the release tree", rel == 0, rel)
 
 # ── the step: a script, and a link of the DAW's chain ───────────────────────────────────────────────────────────────
 if (ZL / "ZL Equalizer 2.vst3").is_dir() and not vst_host.hosted("vst3"):
@@ -273,6 +332,37 @@ if (ZL / "ZL Equalizer 2.vst3").is_dir() and not vst_host.hosted("vst3"):
     pf.write_text(json.dumps(plugin_kit.clean(run["vst"], {})), encoding="utf-8")
     p = subprocess.run(plugin_kit.command(pl, run["vst"], src, od, pf, sys.executable), capture_output=True, text=True, timeout=120, cwd=str(HERE / "builtin_steps" / "ruach"))
     check("no plugin chosen: the step stops, saying so", p.returncode != 0 and "choose a plugin" in p.stderr, p.stderr[-300:])
+    # HERESY 3262: the raw state the page carries: the step writes the plugin's state after its render beside the sound; that state given back as a link's
+    # {"values": {}, "raw": …} plays the same band and comes back byte for byte; a state's text over the link's limit refused in words; a mix keeps it as it is
+    sa = od / "plugin-state.txt"
+    raw1 = sa.read_text(encoding="ascii") if sa.is_file() else ""
+    check(f"the step writes the plugin's state after its render beside the sound (plugin-state.txt, {len(raw1)} characters, not one of its files), within the link's limit",
+          raw1.startswith("z:") and len(vst_host.unpack(raw1)) > 1000 and len(raw1) <= vst_host.RAW_TEXT_MAX and all(f["file"] != sa.name for f in res["files"]), (len(raw1), res["files"]))
+    od2 = TMP / "step-raw"
+    od2.mkdir()
+    link_state = json.dumps({"values": {}, "raw": raw1})
+    pf.write_text(json.dumps(plugin_kit.clean(run["vst"], {"plugin": zl, "state": link_state})), encoding="utf-8")
+    p = subprocess.run(plugin_kit.command(pl, run["vst"], src, od2, pf, sys.executable), capture_output=True, text=True, timeout=300, cwd=str(HERE / "builtin_steps" / "ruach"))
+    res2 = plugin_kit.result(p.stdout) if p.returncode == 0 else {"files": []}
+    y3 = sf.read(str(od2 / res2["files"][0]["file"]), dtype="float64", always_2d=True)[0] if res2["files"] else x
+    raw2 = (od2 / "plugin-state.txt").read_text(encoding="ascii") if (od2 / "plugin-state.txt").is_file() else ""
+    check(f"  that state carried by a link with no knobs plays the same band ({gain_at(x, y3, 180):+.3f} dB at 180 Hz) and comes back byte for byte ({len(vst_host.unpack(raw2)) if raw2 else 0} bytes)",
+          abs(gain_at(x, y3, 180) + 2.5) <= 0.3 and raw2 and vst_host.unpack(raw2) == vst_host.unpack(raw1), (p.stderr[-300:], len(raw2)))
+    pf.write_text(json.dumps(plugin_kit.clean(run["vst"], {"plugin": zl, "state": json.dumps({"values": {}, "raw": "z:" + "A" * vst_host.RAW_TEXT_MAX})})), encoding="utf-8")
+    p = subprocess.run(plugin_kit.command(pl, run["vst"], src, TMP / "step-big", pf, sys.executable), capture_output=True, text=True, timeout=120, cwd=str(HERE / "builtin_steps" / "ruach"))
+    big1 = p.returncode != 0 and "over the 16 KB a link keeps" in p.stderr and "cut" not in p.stderr
+    pf.write_text(json.dumps(plugin_kit.clean(run["vst"], {"plugin": zl, "state": json.dumps({"values": {}, "raw": "z:" + "A" * 30000})})), encoding="utf-8")
+    p = subprocess.run(plugin_kit.command(pl, run["vst"], src, TMP / "step-big", pf, sys.executable), capture_output=True, text=True, timeout=120, cwd=str(HERE / "builtin_steps" / "ruach"))
+    check("  a state's text over the link's limit (16 KB) refused in words; one past the step's 20 000 characters said as cut, not as broken JSON; nothing loaded",
+          big1 and p.returncode != 0 and "came cut at 20 000 characters" in p.stderr and "over the 16 KB a link keeps" in p.stderr, p.stderr[-300:])
+    import daw_mixes
+    md = TMP / "mixes-set"
+    md.mkdir()
+    mix = {"strips": {"other": {"insert": {"name": "EQ", "links": [{"plugin": "ruach", "sid": "vst", "params": {"plugin": zl, "state": link_state}}]}}}, "versions": {}}
+    daw_mixes.save_as(md, "with its state", mix)
+    back = [m for m in daw_mixes.load(md)["named"] if m["name"] == "with its state"]
+    check("  a named mix keeps the link's state as it is, byte for byte, through its file",
+          bool(back) and back[0]["state"]["strips"]["other"]["insert"]["links"][0]["params"]["state"] == link_state, len(link_state))
 
     spec = importlib.util.spec_from_file_location("lab_under_test", HERE / "lab.py")
     lab = importlib.util.module_from_spec(spec)
@@ -314,6 +404,10 @@ if (ZL / "ZL Equalizer 2.vst3").is_dir() and not vst_host.hosted("vst3"):
         man = json.load(open(take / Path(fin).parent / "manifest.json", encoding="utf-8"))
     check(f"a link of the DAW's chain on a lane (POST /daw/insert): done, the lane's one new version ({g if g is None else round(g, 3)} dB at 180 Hz), its source the lane's file",
           ok and abs(g + 2.5) <= 0.3 and len(y) == len(x) and all(f.get("source") == SET + "/other.flac" for f in man["files"] if f.get("file", "").endswith(".flac")), j)
+    lk = [x2 for x2 in j.get("steps", []) if x2.get("step") == "plugin"]
+    sv = take / Path(fin).parent / "plugin-state.txt" if ok else None
+    check("  its link in the insert's answer carries the plugin's state after the render (HERESY 3262), the same text as beside the version",
+          ok and lk and str(lk[0].get("raw", "")).startswith("z:") and sv.is_file() and lk[0]["raw"] == sv.read_text(encoding="ascii"), [{k: (v if k != "raw" else len(v)) for k, v in x2.items()} for x2 in lk])
     os.environ[vst_host.CRASH_ENV] = "1"
     TAKE_VST = "t-vst"
     lab.daw_insert_async(TAKE_VST, {"set": SET, "lane": "bass", "version": "", "label": "EQ",

@@ -54,6 +54,13 @@ def main():
     assert X.Clock([], 4).tick(1.0) == 960 and X.Clock([], 4, bpm=60).tick(1.0) == 480
     z = zipfile.ZipFile(io.BytesIO(X.zip_of({"bass.mid": b, "drums.mid": b})))
     assert sorted(z.namelist()) == ["bass.mid", "drums.mid"]
+    # HERESY 3268: a stem with no notes has no file, and the zip says so
+    files, empty = X.stem_files({"bass": parts, "piano": {}}, c, "off", 4, 4, "Кремний")
+    assert sorted(files) == ["bass.mid", "no-notes.txt"] and empty == ["piano"], (sorted(files), empty)
+    assert files["no-notes.txt"].decode() == "MuScriptor heard no notes in: piano. These stems have no MIDI file here.\n"
+    assert mido.MidiFile(file=io.BytesIO(files["bass.mid"]), charset="utf-8").tracks[0].name == "Кремний · bass"
+    files, empty = X.stem_files({"bass": parts}, c)
+    assert sorted(files) == ["bass.mid"] and empty == []
     sets = [{"size": "medium", "took": 70, "seconds": 100}, {"size": "medium", "took": 80, "seconds": 100}, {"size": "medium", "took": 90, "seconds": 100}]
     assert X.estimate(sets, "medium", 200) == 160 and X.estimate(sets, "small", 100) == 35 and X.estimate([], "large", 100, stems=6) == 1500
     print("test_midi_export_2913: ok")

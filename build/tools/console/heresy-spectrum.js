@@ -180,17 +180,25 @@
   // method in numpy), fetched through the Kit at /lab/spectrum: about 10 MB for 7 minutes, as it is
   // (HERESY 1166: nothing gzipped), instead of the whole take. 202 while it is computed. Its layout: "HSP1", uint32 header length, header
   // JSON, uint8 spectrogram (0.5 dB steps from -120 dB), float32 Welch average, float32 bands.
+  // HERESY 3219 (Viktor 02.12.2026 on his mobile line): asked gzipped (&z=1) where this browser inflates (DecompressionStream), 18–26 % fewer bytes on
+  // his takes, and with its validator (the lab's ETag: a spectrum asked again is a 304); a block that comes plain (an older lab) is read as it is
+  var GZ = typeof DecompressionStream === "function" && typeof Response === "function";
+  function inflate(raw) {
+    var b = new Uint8Array(raw, 0, Math.min(2, raw.byteLength));
+    if (!(b.length === 2 && b[0] === 0x1f && b[1] === 0x8b) || !GZ) return Promise.resolve(raw);
+    return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  }
   function fromLab(name, say, source, mode, signal) {
     var started = performance.now(), tries = 0;
     function ask() {
-      return fetch("/lab/spectrum?name=" + encodeURIComponent(name) + (source ? "&source=" + encodeURIComponent(source) : "") + (mode && mode !== "mono" ? "&mode=" + mode : ""), signal ? { signal: signal } : {}).then(function (r) {   // HERESY 1740; 3193: its signal
+      return fetch("/lab/spectrum?name=" + encodeURIComponent(name) + (GZ ? "&z=1" : "") + (source ? "&source=" + encodeURIComponent(source) : "") + (mode && mode !== "mono" ? "&mode=" + mode : ""), signal ? { signal: signal } : {}).then(function (r) {   // HERESY 1740; 3193: its signal; 3219: &z=1
         if (r.status === 202) {
           say("Forge is measuring\u2026 " + Math.round((performance.now() - started) / 1000) + "s");
           return new Promise(function (resolve) { setTimeout(resolve, 1000); }).then(ask);
         }
         if (r.status === 502) { var gone = new Error("heresy-lab is not running"); gone.noLab = true; throw gone; }
         if (!r.ok) throw new Error("heresy-lab answered " + r.status);
-        return readAll(r, say);
+        return readAll(r, say).then(inflate);           // HERESY 3219
       }).catch(function (error) {
         if (error && error.name === "AbortError") throw error;   // HERESY 3193: let go, never asked again
         // HERESY 1021: a transfer cut on a slow line is asked again, twice, before giving up

@@ -16,7 +16,8 @@ keep it (rename it first, then fetch: the original comes in beside it). Restorin
 takes it lacks come again, titles and notes return to the published ones, the workspace holds the published takes again
 (what was added leaves it and stays in the library; sections of its own stay), and it is locked.
 
-    GET  /collection/diamonds[?refresh=1]       the sets: where each is published, its takes and bytes, here or not, a job
+    GET  /collection/diamonds[?refresh=1][&quick=1]   the sets: where each is published, its takes and bytes, here or not, a job;
+                                                quick: within 1.5 s, what is still asked said so («asking»), filled in on the next look
     POST /collection/diamonds {name, restore}   fetch one; 409 while a workspace of that name is here and restore is false
 """
 import json, os, re, shutil, threading, time, urllib.error, urllib.parse, urllib.request
@@ -67,6 +68,8 @@ LOCK = threading.Lock()
 CACHE = {}                                       # name -> (when, manifest or None, the hub's words when it failed)
 TTL = 300
 WAIT = 30                                        # HERESY 3204: the listing's one deadline for all its sources together, not each in turn
+QUICK = 1.5                                      # HERESY 3244: the 💎 dialog's look answers within this, what is late filled in behind
+ASKING, ANSWERS, ASK_LOCK = {}, {}, threading.Lock()   # HERESY 3244: the thread asking each source now, what each asking got
 SAFE_NAME = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]{0,200}")
 SAFE_FILE = re.compile(r"[0-9A-Za-z][0-9A-Za-z._ -]{0,200}\.(mp3|jpg|jpeg|png|webp)")
 
@@ -154,27 +157,65 @@ def _here(d, outputs, name):
     return {n for w in collection.family(d, name) for n in d["workspaces"].get(w, []) if (outputs / n / "meta.json").is_file()}
 
 
-def listing(kit, outputs, config_dir, refresh=False):
-    d = collection.load(config_dir)
-    got = {}
-    threads = [threading.Thread(target=lambda s=s: got.__setitem__(s["name"], _manifest(kit, s, refresh)), daemon=True) for s in SOURCES]
-    for t in threads:
+def _ask(kit, src, refresh):
+    """HERESY 3244: the thread asking for src's manifest, started unless one asks already: a look after a look on a slow line waits for the
+    asking that is under way instead of starting it again beside it. What it got is in ANSWERS (and in CACHE)."""
+    name = src["name"]
+    with ASK_LOCK:
+        t = ASKING.get(name)
+        if t is not None and t.is_alive():
+            return t
+
+        def run():
+            try:
+                ANSWERS[name] = _manifest(kit, src, refresh)
+            finally:
+                with ASK_LOCK:
+                    if ASKING.get(name) is threading.current_thread():
+                        ASKING.pop(name, None)
+        t = threading.Thread(target=run, daemon=True)
+        ASKING[name] = t
+        ANSWERS.pop(name, None)
         t.start()
+        return t
+
+
+def listing(kit, outputs, config_dir, refresh=False, quick=False):
+    d = collection.load(config_dir)
+    # HERESY 3244 (the 2.1.0 soak's leftover: «/collection/diamonds 30 s on slow links»): quick (the 💎 dialog's look) answers within QUICK with what is
+    # known now: a set in CACHE as it is (older than TTL too, while it is asked anew behind), the others said as still asked («asking»: how many);
+    # the dialog looks again while any is, and the threads already asking are waited for, not started again. Without quick, WAIT as before
+    threads = {}
+    for s in SOURCES:
+        hit = CACHE.get(s["name"])
+        if hit and not refresh and time.time() - hit[0] < TTL:
+            ANSWERS[s["name"]] = hit[1:]
+            continue
+        threads[s["name"]] = _ask(kit, s, refresh)
     # HERESY 3204 (the 2.1.0 Windows soak, round 7: the first ask after a lab start took 90-96 s, each of the 11 threads joined for 30 s in turn, a
     # ceiling of 330 s under a message saying 30): one deadline shared by all; what has not come by then is said as not come, and its thread goes on
     # filling CACHE for the next ask
-    end = time.monotonic() + WAIT
-    for t in threads:
+    wait = min(QUICK, WAIT) if quick else WAIT
+    end = time.monotonic() + wait
+    for t in threads.values():
         t.join(max(0.0, end - time.monotonic()))
-    sets = []
-    late = dict(got)                                 # what came within the deadline; a thread that answers later is not half-read here
+    sets, asking = [], 0
     for s in SOURCES:
-        m, err = late.get(s["name"], (None, f"Hugging Face did not answer in {WAIT} s (asked again on the next look)"))
+        t = threads.get(s["name"])
+        late = t is not None and t.is_alive()        # still asked: a thread that answers later is not half-read here
+        if late:
+            asking += 1
+            old = CACHE.get(s["name"])
+            m, err = (old[1], old[2]) if old and old[1] else (None, f"Hugging Face did not answer in {wait:g} s (asked again on the next look)")
+        else:                                        # ended without an answer (an error the ask did not catch): not a late answer, said so
+            m, err = ANSWERS.get(s["name"]) or (None, "the ask for this set ended without an answer (asked again on the next look)")
         if s.get("soon") and not m and err.startswith("not in the bucket yet"):
             continue                                 # HERESY 3142: not published yet: no row nobody can use
         here = s["name"] in d["workspaces"]
         item = {"name": s["name"], "repo": BUCKET + "/" + s["folder"], "type": "bucket", "url": _url(s), "here": here,
                 "here_takes": len(_here(d, outputs, s["name"])) if here else 0, "published": bool(m), "error": err}
+        if late:
+            item["asking"] = True
         if m:
             takes = m.get("takes") or []
             item.update(takes=len(takes), bytes=sum(int(t.get("bytes") or 0) for t in takes), date=m.get("published", ""),
@@ -183,7 +224,10 @@ def listing(kit, outputs, config_dir, refresh=False):
         if job:
             item["job"] = {k: job.get(k) for k in ("status", "restore", "done", "total", "got", "bytes", "made", "titles", "error")}
         sets.append(item)
-    return {"sets": sets}
+    out = {"sets": sets}
+    if asking:
+        out.update(asking=asking, note=f"still asking {asking} source{'s' if asking != 1 else ''}: filled in on the next look")
+    return out
 
 
 def fetch(kit, outputs, config_dir, name, restore):
@@ -192,7 +236,7 @@ def fetch(kit, outputs, config_dir, name, restore):
     if not src:
         return 400, {"error": f"no published workspace named {name}"}
     if JOBS.get(name, {}).get("status") == "running":
-        return 202, listing(kit, outputs, config_dir)
+        return 202, listing(kit, outputs, config_dir, quick=True)
     d = collection.load(config_dir)
     if name in d["workspaces"] and not restore:
         return 409, {"error": "exists", "name": name, "here_takes": len(_here(d, outputs, name))}
@@ -201,10 +245,10 @@ def fetch(kit, outputs, config_dir, name, restore):
         return 502, {"error": err}
     with LOCK:
         if JOBS.get(name, {}).get("status") == "running":
-            return 202, listing(kit, outputs, config_dir)
+            return 202, listing(kit, outputs, config_dir, quick=True)
         JOBS[name] = {"status": "running", "restore": bool(restore), "started": time.time(), "done": 0, "total": 0, "got": 0, "bytes": 0}
     threading.Thread(target=_run, args=(kit, outputs, config_dir, src, m, bool(restore)), daemon=True).start()
-    return 202, listing(kit, outputs, config_dir)
+    return 202, listing(kit, outputs, config_dir, quick=True)
 
 
 def _write_json(path, value):

@@ -2,7 +2,7 @@
 // built by build_tr_cat.py from the translators' tables, so no key is retyped; {0}, {1}: the parts that change.
 // Terms: the rooms Δημιουργός · Συγγραφέας · Γυαλιστής · Βιβλιοθηκάριος · Εκπαιδευτής LoRA; take = λήψη; workspace = χώρος;
 // seed = σπόρος; the user is «εσύ».
-// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.1.1)
+// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.2.0)
 RuachI18n.add("el", {
 "Played by the Pianoteq installed here; by its licence its sound is never for training": "Παίζεται από το Pianoteq εγκατεστημένο εδώ· με την άδειά του ο ήχος του δεν είναι ποτέ για εκπαίδευση",
 "Plays the lane with this instrument (the whole lane renders again)": "Παίζει το κανάλι με αυτό το όργανο (όλο το κανάλι ξανα-αποδίδει)",
@@ -64,12 +64,25 @@ RuachI18n.add("el", {
 "Not played here: {0}": "Δεν παίζει εδώ: {0}",
 "No plugin here yet: put a VST3 or LV2 bundle into user/audio-plugins/ or the system's plugin folders": "Δεν υπάρχει ακόμη πρόσθετο εδώ: βάλε ένα πακέτο VST3 ή LV2 στο user/audio-plugins/ ή στους φακέλους πρόσθετων του συστήματος",
 "choose a plugin": "διάλεξε πρόσθετο",
+"Copy its state": "Αντιγραφή κατάστασης",
+"now {0}": "τώρα {0}",
+"In the plugin's own words, as it writes them (now «{0}»): it reads them itself when it renders": "Με τις λέξεις του ίδιου του πρόσθετου, όπως τις γράφει (τώρα «{0}»): τις διαβάζει μόνο του στην απόδοση",
+"The setup's choice is not here: {0}": "Η επιλογή της ρύθμισης δεν υπάρχει εδώ: {0}",
+"Paste a state": "Επικόλληση κατάστασης",
+"The plugin's whole state copied, its knobs and all it keeps beside them, to paste on another plugin link": "Αντιγράφεται όλη η κατάσταση του πρόσθετου, τα κουμπιά του και ό,τι κρατά δίπλα τους, για επικόλληση σε άλλο κρίκο με πρόσθετο",
+"Paste the state copied from {0}: the plugin, its knobs and all it keeps": "Επικόλληση της κατάστασης που αντιγράφηκε από {0}: το πρόσθετο, τα κουμπιά του και ό,τι κρατά",
+"Its own state is too large to keep with the link ({0} KB, at most {1} KB): its knobs are kept, the rest of it stays the plugin's default": "Η δική του κατάσταση είναι πολύ μεγάλη για να κρατηθεί στον κρίκο ({0} KB, το πολύ {1} KB): τα κουμπιά κρατιούνται, τα υπόλοιπα μένουν στις προεπιλογές του πρόσθετου",
+"Audit again": "Έλεγχος ξανά",
+"Auditing…": "Έλεγχος…",
+"Refused again: {0}": "Απορρίφθηκε ξανά: {0}",
+"Its files read again and its crash on record forgotten: if it passes, it can be chosen": "Τα αρχεία του διαβάζονται ξανά και η καταγεγραμμένη κατάρρευσή του ξεχνιέται: αν περάσει, μπορεί να επιλεγεί",
+"Its knobs stay the plugin's own here; a lane's chain in the DAW sets them": "Τα κουμπιά του μένουν εδώ του ίδιου του πρόσθετου· τα ρυθμίζει η αλυσίδα μιας λωρίδας στο DAW",
 "Its knobs did not load: {0}": "Τα κουμπιά του δεν φορτώθηκαν: {0}",
 "Back to its default": "Πίσω στην προεπιλογή",
 "Find a knob…": "Βρες ένα κουμπί…",
 "{0} of its {1} knobs here: find one by its name": "{0} από τα {1} κουμπιά του εδώ: βρες ένα με το όνομά του",
 "{0} knobs set": "κουμπιά ορισμένα: {0}",
-// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.1.1)
+// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.2.0)
 "Instrument (DDSP)": "Όργανο (DDSP)",
 "a lane played by an instrument of your own": "ένα κανάλι που το παίζει ένα δικό σου όργανο",
 "A lane played by an instrument learnt from a recording of it (DDSP: its harmonics, its breath, the recording's room), led by the lane's own pitch and loudness (a voice sings, the instrument plays the phrase with its glides and vibrato) or by the lane's notes (a MIDI lane, a stem the orchestra transcribed). At the lane's length and loudness; in the DAW a lane of its own or the lane's version.": "Ένα κανάλι που το παίζει ένα όργανο μαθημένο από μια ηχογράφησή του (DDSP: οι αρμονικές του, η ανάσα του, ο χώρος της ηχογράφησης), με οδηγό το ίδιο το τονικό ύψος και την ένταση του καναλιού (μια φωνή τραγουδά, το όργανο παίζει τη φράση με τα γλισάντο και το βιμπράτο της) ή τις νότες του καναλιού (ένα κανάλι MIDI, ένα stem που η ορχήστρα κατέγραψε σε νότες). Στο μήκος και την ένταση του καναλιού· στο DAW δικό του κανάλι ή έκδοση του καναλιού.",
@@ -160,7 +173,7 @@ RuachI18n.add("el", {
 "Drum kit": "Σετ ντραμς",
 "Off: the drums whole": "Όχι: τα ντραμς ολόκληρα",
 "Not here yet: {0}. Engine → Models and LoRAs fetches them": "Δεν υπάρχουν ακόμη εδώ: {0}. Το «Μηχανή → Μοντέλα και LoRA» τα φέρνει",
-"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about twice the time": "Τι χωρίζει τη φωνή από τα υπόλοιπα, σε κάθε διαχωρισμό. ep317: ένα μοντέλο, το ορχηστρικό δίπλα στη φωνή του. Leap Xe: ένα φωνητικό και ένα ορχηστρικό μοντέλο πάνω στη λήψη, κάθε πλευρά από το δικό της μοντέλο, ώστε καμία να μην είναι η μίξη μείον την άλλη· δύο περάσματα, περίπου διπλάσιος χρόνος",
+"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about a third longer": "Τι χωρίζει τη φωνή από τα υπόλοιπα, σε κάθε διαχωρισμό. ep317: ένα μοντέλο, το ορχηστρικό δίπλα στη φωνή του. Leap Xe: ένα φωνητικό και ένα ορχηστρικό μοντέλο πάνω στη λήψη, κάθε πλευρά από το δικό της μοντέλο, ώστε καμία να μην είναι η μίξη μείον την άλλη· δύο περάσματα, περίπου ένα τρίτο περισσότερος χρόνος",
 "What splits the instrumental into drums, bass, guitar, piano and the rest, in six and eight stems": "Τι χωρίζει το ορχηστρικό σε ντραμς, μπάσο, κιθάρα, πιάνο και τα υπόλοιπα, σε έξι και οκτώ stems",
 "What splits the voice into its lead and its backing, in eight stems": "Τι χωρίζει τη φωνή σε κύρια και δεύτερα, σε οκτώ stems",
 "The drums split once more into the kit by MDX23C DrumSep (aufr33, jarredou): kick, snare, toms, hi-hat, ride and crash beside the whole drums, which the Remaster and the DAW still mix; in four, six and eight stems": "Τα ντραμς χωρίζονται ξανά στο σετ με το MDX23C DrumSep (aufr33, jarredou): kick, snare, toms, hi-hat, ride και crash δίπλα στα ολόκληρα ντραμς, που το Remaster και το DAW συνεχίζουν να μιξάρουν· σε τέσσερα, έξι και οκτώ stems",
@@ -3088,6 +3101,7 @@ RuachI18n.add("el", {
 "💎 Sets from Hugging Face": "💎 Σύνολα από το Hugging Face",
 "The Studio's approved sets, as their author published them. Each comes in as a workspace of its own, locked against deletion: its takes as MP3 with their covers, titles and notes. Only what you ask for is downloaded.": "Τα εγκεκριμένα σύνολα του Στούντιο, όπως τα δημοσίευσε ο δημιουργός τους. Το καθένα έρχεται ως δικός του χώρος, κλειδωμένος για διαγραφή: οι λήψεις του σε MP3 με τα εξώφυλλα, τους τίτλους και τις σημειώσεις τους. Κατεβαίνει μόνο ό,τι ζητήσεις.",
 "Asking Hugging Face…": "Ρωτάω το Hugging Face…",
+"Still asking Hugging Face…": "Ρωτάω ακόμη το Hugging Face…",
 "published {0}": "δημοσιεύτηκε {0}",
 "{#0} takes here": {"one": "{0} λήψη εδώ", "other": "{0} λήψεις εδώ"},
 "Not here yet": "Δεν είναι ακόμη εδώ",
@@ -4121,6 +4135,9 @@ RuachI18n.add("el", {
 "Comfy-Org/YuE2 for the Trainer, with Mothersuperior's tokenizer head and m-a-p's MERT-v2-FullSong (the set's latent cache hears with it)": "Το Comfy-Org/YuE2 για τον Εκπαιδευτή, με την κεφαλή tokenizer του Mothersuperior και το MERT-v2-FullSong της m-a-p (η λανθάνουσα cache του σετ ακούει με αυτό)",
 "Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "Εκπαιδεύεται σε μη κβαντισμένα βάρη· ανάμεσά τους τα 2.5 GB του MERT-v2-FullSong, λιγότερα αν είναι ήδη εδώ",
 "For a smaller card; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "Για μικρότερη κάρτα· ανάμεσά τους τα 2.5 GB του MERT-v2-FullSong, λιγότερα αν είναι ήδη εδώ",
+"The Studio's default model's own trainer file, from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): the Trainer's Base offers YuE2-RS-FTW-4.6B with it; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "Το δικό αρχείο εκπαίδευσης του προεπιλεγμένου μοντέλου του Studio, από το goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): με αυτό η «Βάση» του Εκπαιδευτή προσφέρει το YuE2-RS-FTW-4.6B· ανάμεσά τους τα 2.5 GB του MERT-v2-FullSong και τα 0.2 GB της κεφαλής του tokenizer, λιγότερα αν είναι ήδη εδώ",
+"Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "Εκπαιδεύεται σε μη κβαντισμένα βάρη· ανάμεσά τους τα 2.5 GB του MERT-v2-FullSong και τα 0.2 GB της κεφαλής του tokenizer, λιγότερα αν είναι ήδη εδώ",
+"For a smaller card; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "Για μικρότερη κάρτα· ανάμεσά τους τα 2.5 GB του MERT-v2-FullSong και τα 0.2 GB της κεφαλής του tokenizer, λιγότερα αν είναι ήδη εδώ",
 "The Artist paints with it.": "Ο Καλλιτέχνης ζωγραφίζει με αυτό.",
 "The Artist offers it under Painter.": "Ο Καλλιτέχνης το προσφέρει στο «Ζωγράφος».",
 "The Trainer starts from it.": "Ο Εκπαιδευτής ξεκινά από αυτό.",
@@ -7260,6 +7277,45 @@ RuachI18n.add("el", {
 "Keep the voice's own: only what rises over its usual bulges at that moment (a singer's formant is its presence and stays). Every bulge: its colour lowered too": "Το δικό της χρώμα: μόνο ό,τι ανεβαίνει εκείνη τη στιγμή πάνω από τα συνηθισμένα εξογκώματά της (η τραγουδιστική φορμάντα είναι η παρουσία της και μένει). Κάθε εξόγκωμα: χαμηλώνει και το χρώμα της",
 // HERESY 1752: the Trainer's learning-rate fade
 "LR fade, epochs": "Σβήσιμο LR, εποχές",
+// G9-2: the learning rate by points, a half each (heresy-train.js lrCurveOf, lab/trainer/lr_curve.py)
+"LR curve, AR": "Καμπύλη LR, AR",
+// G9-5: the 4.6B among the Trainer's bases (lab/training.py FTW_BASE, heresy-train.js paintEngines)
+"{0}, the Studio's default model": "{0}, το προεπιλεγμένο μοντέλο του Studio",
+"{0}: its trainer weights are not here": "{0}: τα βάρη του για τον Εκπαιδευτή δεν είναι εδώ",
+"LR curve, NAR": "Καμπύλη LR, NAR",
+// G9-4: a preview sung with each save (lab/save_preview.py, heresy-train.js previewChip)
+"Preview each save": "Προεπισκόπηση κάθε αποθήκευσης",
+"Each save sings a short song (20 s) with itself through the Studio's queue, behind any song already there, with the same words and seeds every time, filed in the Library under «Trainer previews»; ▶ beside the save plays it. Only on the model the run trains for: on another, the save says why. Off: as before.": "Κάθε αποθήκευση τραγουδά με τον εαυτό της ένα σύντομο τραγούδι (20 δ) μέσα από την ουρά του Studio, πίσω από όποιο τραγούδι είναι ήδη εκεί, με τα ίδια λόγια και τους ίδιους σπόρους κάθε φορά· μπαίνει στη Βιβλιοθήκη στο «Trainer previews»· το ▶ δίπλα στην αποθήκευση το παίζει. Μόνο στο μοντέλο για το οποίο εκπαιδεύεται: σε άλλο, η αποθήκευση λέει γιατί. Ανενεργό: όπως πριν.",
+"Each save sings a 20 s preview through the Studio's queue.": "Κάθε αποθήκευση τραγουδά μια προεπισκόπηση 20 δ μέσα από την ουρά του Studio.",
+"preview waiting": "η προεπισκόπηση περιμένει",
+"preview queued in the Studio": "η προεπισκόπηση στην ουρά του Studio",
+"preview singing": "η προεπισκόπηση τραγουδιέται",
+"preview not sung: {0}": "η προεπισκόπηση δεν τραγουδήθηκε: {0}",
+// G9 (the verifier's follow-up of 04.12): the Base for every user, a preview's why in words, the AR's curve at speed 0
+"YuE2 3B, the Studio's own": "YuE2 3B, το δικό του Studio",
+"The weights the adapter learns on: YuE2 3B, the Studio's own (Base weights says which file), YuE2-RS-FTW-4.6B when its trainer weights are here, or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "Τα βάρη πάνω στα οποία μαθαίνει ο προσαρμογέας: YuE2 3B, το δικό του Studio (τα «Βασικά βάρη» λένε ποιο αρχείο), YuE2-RS-FTW-4.6B όταν τα βάρη του για τον Εκπαιδευτή είναι εδώ, ή ένα μοντέλο που έφτιαξε ο εκπαιδευτής ενός πρόσθετου. Ένας προσαρμογέας χρησιμοποιείται στα βάρη όπου έμαθε.",
+"preview not sung": "η προεπισκόπηση δεν τραγουδήθηκε",
+"the Studio sings on {0}, and this run was trained on another model: a preview there would not be this save's sound": "το Studio τραγουδά στο {0}, και αυτή η εκπαίδευση έγινε σε άλλο μοντέλο: μια προεπισκόπηση εκεί δεν θα ήταν ο ήχος αυτής της αποθήκευσης",
+"the save could not go into loras/: {0}": "η αποθήκευση δεν μπόρεσε να μπει στο loras/: {0}",
+"the Studio refused the preview: {0}": "το Studio αρνήθηκε την προεπισκόπηση: {0}",
+"the Studio did not answer: {0}": "το Studio δεν απάντησε: {0}",
+"the Studio no longer knows this job (it was restarted before the preview was sung)": "το Studio δεν γνωρίζει πια αυτή την εργασία (επανεκκινήθηκε πριν τραγουδηθεί η προεπισκόπηση)",
+"the job ended with no take": "η εργασία τελείωσε χωρίς λήψη",
+"the preview was cancelled in the Studio's queue": "η προεπισκόπηση ακυρώθηκε στην ουρά του Studio",
+"the Studio could not sing it: {0}": "το Studio δεν μπόρεσε να την τραγουδήσει: {0}",
+"not sung in {0} hours: the Studio's queue was full": "δεν τραγουδήθηκε σε {0} ώρες: η ουρά του Studio ήταν γεμάτη",
+"The AR's LR curve is not used: at AR speed 0 the AR does not learn.": "Η καμπύλη LR του AR δεν χρησιμοποιείται: με ταχύτητα AR 0 το AR δεν μαθαίνει.",
+"Play this save's preview": "Παίξε την προεπισκόπηση αυτής της αποθήκευσης",
+"The preview did not play: {0}": "Η προεπισκόπηση δεν έπαιξε: {0}",
+"The music half's learning rate by points, epoch:rate (for example 0:5e-5, 2:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate, the AR speed and the fade for this half. Empty: as above.": "Ο ρυθμός μάθησης του μουσικού μισού ανά σημεία, εποχή:ρυθμός (για παράδειγμα 0:5e-5, 2:1e-5), ομαλά ανάμεσά τους, κάθε τιμή μέσα στο 1e-6…1e-4· για αυτό το μισό παίρνει τη θέση του ρυθμού μάθησης, της ταχύτητας AR και του σβησίματος. Κενό: όπως πάνω.",
+"The sound half's learning rate by points, epoch:rate (for example 0:1e-4, 1:1e-4, 4:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate and the fade for this half. Empty: as above.": "Ο ρυθμός μάθησης του ηχητικού μισού ανά σημεία, εποχή:ρυθμός (για παράδειγμα 0:1e-4, 1:1e-4, 4:1e-5), ομαλά ανάμεσά τους, κάθε τιμή μέσα στο 1e-6…1e-4· για αυτό το μισό παίρνει τη θέση του ρυθμού μάθησης και του σβησίματος. Κενό: όπως πάνω.",
+"LR curve": "καμπύλη LR",
+"LR curve, {0}: «{1}» is not epoch:rate (for example 0:1e-4, 2:5e-5).": "Καμπύλη LR, {0}: το «{1}» δεν είναι εποχή:ρυθμός (για παράδειγμα 0:1e-4, 2:5e-5).",
+"LR curve, {0}: epoch {1} is outside 0…1000.": "Καμπύλη LR, {0}: η εποχή {1} είναι έξω από το 0…1000.",
+"LR curve, {0}: the rate at epoch {1} is outside 1e-6…1e-4.": "Καμπύλη LR, {0}: ο ρυθμός στην εποχή {1} είναι έξω από το 1e-6…1e-4.",
+"LR curve, {0}: epoch {1} twice.": "Καμπύλη LR, {0}: η εποχή {1} δύο φορές.",
+"LR curve, {0}: at most 32 points.": "Καμπύλη LR, {0}: το πολύ 32 σημεία.",
+"The learning rate follows its curve: {0}.": "Ο ρυθμός μάθησης ακολουθεί την καμπύλη του: {0}.",
 "Over the run's last this many epochs the learning rate goes down in a straight line, to the share below at its last step: the usual way to end a run, the last saves settling instead of stepping on as hard. It follows the run's length, so a run gone on longer fades at its new end. 0: none, the rate the same to the end.": "Στις τελευταίες τόσες εποχές του run ο ρυθμός μάθησης κατεβαίνει σε ευθεία γραμμή, ως το μερίδιο που ορίζεται παρακάτω στο τελευταίο του βήμα: ο συνήθης τρόπος να τελειώσει ένα run, ώστε οι τελευταίες αποθηκεύσεις να κατασταλάζουν αντί να βαδίζουν το ίδιο απότομα. Ακολουθεί το μήκος του run, οπότε ένα run που συνεχίζει περισσότερο σβήνει στο νέο του τέλος. 0: καθόλου, ο ρυθμός ίδιος ως το τέλος.",
 "LR at the end, %": "LR στο τέλος, %",
 "What is left of the learning rate at the run's last step, in per cent of it: 0 fades it out": "Πόσο μένει από τον ρυθμό μάθησης στο τελευταίο βήμα του run, ως ποσοστό του: 0 τον σβήνει εντελώς",
@@ -8220,6 +8276,8 @@ RuachI18n.add("el", {
 "{0}, assumed: the file does not say": "{0}, κατά τεκμήριο: το αρχείο δεν το λέει",
 "Trained on {0}; the model is {1}: what it learnt does not hold here. It goes in only when asked.": "Εκπαιδεύτηκε στο {0}· το μοντέλο είναι το {1}: ό,τι έμαθε δεν κρατά εδώ. Μπαίνει μόνο όταν το ζητήσεις.",
 "Trained on {0}; the model is {1}: the same fine-tune at another epoch, it may sound a little off.": "Εκπαιδεύτηκε στο {0}· το μοντέλο είναι το {1}: η ίδια εκπαίδευση σε άλλη εποχή, μπορεί να ακούγεται λίγο αλλιώς.",
+// G9-1: a 28-layer adapter on the 38-layer 4.6B, said in words (lab/lora_bases.py)
+"Made for {0} layers, and the model has {1}: the engine puts each layer by its number, so most of what it learnt lands on other layers here.": "Φτιαγμένο για {0} επίπεδα, ενώ το μοντέλο έχει {1}: η μηχανή βάζει κάθε επίπεδο με τον αριθμό του, οπότε το μεγαλύτερο μέρος όσων έμαθε πέφτει εδώ σε άλλα επίπεδα.",
 "Already folded into this model: added again, it counts twice.": "Ήδη ενσωματωμένο σε αυτό το μοντέλο: αν προστεθεί ξανά, μετρά διπλά.",
 "The model is {0}: muted, trained on another: {1}": "Το μοντέλο είναι το {0}: σε σίγαση όσα εκπαιδεύτηκαν σε άλλο: {1}",
 "The model is {0}: back in the run: {1}": "Το μοντέλο είναι το {0}: πίσω στην εκτέλεση: {1}",
@@ -8333,7 +8391,7 @@ RuachI18n.add("el", {
 "a flash": "λάμψη",
 "🎨 Draw the shots": "🎨 Ζωγράφισε τα πλάνα",
 "Draw the shots": "Ζωγράφισε τα πλάνα",
-"The Artist draws every shot that has no picture yet, two at a time on the free cards: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "Ο Καλλιτέχνης ζωγραφίζει κάθε πλάνο που δεν έχει ακόμη εικόνα, δύο τη φορά στις ελεύθερες κάρτες: τα πλάνα με τον ήρωα από την εικόνα του ήρωα (Qwen-Image 2.1, έπειτα 2512 από πάνω), τα άλλα με το 2512 από τη σκηνή τους· κάθε εικόνα μπαίνει στο πλάνο της μόλις είναι έτοιμη",
+"The Artist draws every shot that has no picture yet: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "Ο Καλλιτέχνης ζωγραφίζει κάθε πλάνο που δεν έχει ακόμη εικόνα: τα πλάνα με τον ήρωα από την εικόνα του ήρωα (Qwen-Image 2.1, έπειτα 2512 από πάνω), τα άλλα με το 2512 από τη σκηνή τους· κάθε εικόνα μπαίνει στο πλάνο της μόλις είναι έτοιμη",
 "Stop drawing": "Σταμάτα τη ζωγραφική",
 "the Artist: {0} of {1}": "Καλλιτέχνης: {0} από {1}",
 "the Artist drew {0} of {1}": "ο Καλλιτέχνης ζωγράφισε {0} από {1}",
@@ -9780,6 +9838,12 @@ RuachI18n.add("el", {
 "Not in this run's logs: its trainer did not record it. An empty chart, not a zero": "Δεν υπάρχει στα ημερολόγια αυτής της εκτέλεσης: ο εκπαιδευτής της δεν το κατέγραψε. Ένα άδειο γράφημα, όχι ένα μηδέν",
 "card {0}": "κάρτα {0}",
 "No key line (K:): the engine sings it as written, with no key signature": "Καμία γραμμή τονικότητας (K:): η μηχανή την τραγουδά όπως είναι γραμμένη, χωρίς οπλισμό",
+"Torn intro: {0} times in its first {1} s the instruments stop for about {2} s right after a riff, before the voice comes in. The music half plays such a score literally: riff, then near silence.": "Σκισμένη εισαγωγή: {0} φορές στα πρώτα {1} s τα όργανα σταματούν για περίπου {2} s αμέσως μετά από ένα riff, πριν μπει η φωνή. Το μουσικό μισό παίζει μια τέτοια παρτιτούρα κατά γράμμα: riff, μετά σχεδόν σιωπή.",
+"Keeps every bar, the meter, the riff, the chord symbols and the voice: only the instruments' held notes and rests after the riff become the key chord {0}, played at the riff's pulse": "Κρατά κάθε μέτρο, τον ρυθμικό τύπο, το riff, τα σύμβολα συγχορδιών και τη φωνή: μόνο οι κρατημένες νότες και οι παύσεις των οργάνων μετά το riff γίνονται η συγχορδία της τονικής {0}, στον παλμό του riff",
+"Fill the gaps with the key chord {0}": "Γέμισε τα κενά με τη συγχορδία της τονικής {0}",
+"Into the form with the gaps filled ({0})": "Στη φόρμα με τα κενά γεμάτα ({0})",
+"{0} gaps of the intro now play the key chord {1}": "{0} κενά της εισαγωγής παίζουν τώρα τη συγχορδία της τονικής {1}",
+"Replace the score in the form with this take's score, its intro filled?": "Να αντικατασταθεί η παρτιτούρα της φόρμας με την παρτιτούρα αυτής της λήψης, με γεμάτη την εισαγωγή;",
 "By its notes and chords:": "Από τις νότες και τις συγχορδίες της:",
 "By its melody alone (no chord symbols, less sure):": "Μόνο από τη μελωδία (χωρίς σύμβολα συγχορδιών, λιγότερο σίγουρα):",
 "Puts the line K:{0} into the score's header. Under it {#1} written notes sound a semitone apart from now: the key's own sharps and flats": "Βάζει τη γραμμή K:{0} στην κεφαλίδα της παρτιτούρας. Με αυτήν {#1} γραμμένες νότες ακούγονται ένα ημιτόνιο αλλιώς από τώρα: οι διέσεις και οι υφέσεις της ίδιας της τονικότητας",
@@ -11148,7 +11212,7 @@ RuachI18n.add("el", {
 "its timing guessed": "ο χρονισμός μαντεμένος",
 "{0} guessed": "μαντεμένοι: {0}",
 });
-// DAW Ф5 · 07 (dark until 2.1.1): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
+// DAW Ф5 · 07 (dark until 2.2.0): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
 RuachI18n.add("el", {
 "Forge is taking {0} back as a version of {1}… {2} s": "Το Forge παίρνει πίσω το {0} ως έκδοση του {1}… {2} s",
 "{0} came back as a version of {1}": "Το {0} επέστρεψε ως έκδοση του {1}",
@@ -11158,6 +11222,36 @@ RuachI18n.add("el", {
 "it carries this lane's own trim, polarity, width, silences and moves: they are set aside while it plays": "φέρει ήδη το trim, την πολικότητα, το πλάτος, τις σιωπές και τις μετακινήσεις αυτής της λωρίδας: όσο παίζει, μένουν στην άκρη",
 "it peaks at {0} dBFS: kept in floating point, nothing clipped": "η κορυφή του είναι {0} dBFS: κρατήθηκε σε κινητή υποδιαστολή, τίποτα δεν κόπηκε",
 "Bring a stem back…": "Φέρε πίσω ένα stem…",
+// G1-4: a box on a lane's spectrogram attenuated or healed into a new version (DAW: next features, 2.2.0)
+"Spectral box…": "Φασματικό πλαίσιο…",
+"Show this lane's spectrogram first (its spectrum button), then draw a box on it": "Δείξε πρώτα το φασματογράφημα αυτού του καναλιού (το κουμπί φάσματος), μετά σχεδίασε ένα πλαίσιο",
+"Stop comparing versions on this lane first": "Σταμάτα πρώτα τη σύγκριση εκδόσεων σε αυτό το κανάλι",
+"Draw a box on this lane's spectrogram (its time, its pitch range), then attenuate it or heal it into a new version of the lane": "Σχεδίασε ένα πλαίσιο στο φασματογράφημα (χρόνος, εύρος τονικού ύψους), μετά εξασθένισέ το ή θεράπευσέ το σε νέα έκδοση του καναλιού",
+"Drag a box over {0}'s spectrogram: its time and its pitch range; Esc cancels": "Σύρε ένα πλαίσιο στο φασματογράφημα του {0}: χρόνος και εύρος τονικού ύψους· το Esc ακυρώνει",
+"The box was too small: drag across the spectrogram": "Το πλαίσιο ήταν πολύ μικρό: σύρε κατά μήκος του φασματογραφήματος",
+"Attenuate by 20 dB": "Εξασθένιση κατά 20 dB",
+"Attenuate by 40 dB": "Εξασθένιση κατά 40 dB",
+"The box turned down; the rest of the lane as it was": "Το πλαίσιο χαμηλώνει· το υπόλοιπο κανάλι μένει όπως ήταν",
+"Heal from around it": "Θεραπεία από τον περίγυρο",
+"Each bin of the box brought down to the level around it, before and after; never louder than it was": "Κάθε ζώνη του πλαισίου πέφτει στη στάθμη γύρω της, πριν και μετά· ποτέ πιο δυνατά απ' ό,τι ήταν",
+"Forge is editing the box on {0}…": "Το Forge επεξεργάζεται το πλαίσιο στο {0}…",
+"{0}: the box healed into a new version; Ctrl+Z goes back to the one before": "{0}: το πλαίσιο θεραπεύτηκε σε νέα έκδοση· το Ctrl+Z γυρίζει στην προηγούμενη",
+"{0}: the box attenuated by {1} dB into a new version; Ctrl+Z goes back to the one before": "{0}: το πλαίσιο εξασθένισε κατά {1} dB σε νέα έκδοση· το Ctrl+Z γυρίζει στην προηγούμενη",
+"The box was not edited: {0}": "Το πλαίσιο δεν επεξεργάστηκε: {0}",
+"spectral · healed · {0} · {1}": "φάσμα · θεραπεύτηκε · {0} · {1}",
+"spectral · attenuated {0} dB · {1} · {2}": "φάσμα · εξασθένιση {0} dB · {1} · {2}",
+// G1-1: a stem back takes the print of the export it came from; the lane menu's limit said (DAW: next features, 2.2.0)
+"Which export was the stem rendered from?": "Από ποια εξαγωγή αποδόθηκε το stem;",
+"newest": "η πιο πρόσφατη",
+"What this export printed into the lane is set aside while the stem plays": "Ό,τι τύπωσε αυτή η εξαγωγή στο κανάλι παραμερίζεται όσο παίζει το stem",
+"{0} older exports are no longer on record: the set keeps what its newest {1} printed": "{0} παλαιότερες εξαγωγές δεν καταγράφονται πια: το σύνολο κρατά ό,τι τύπωσαν οι {1} πιο πρόσφατες",
+// G1-1 and G1-4, the verifier's follow-up: one older export said in the singular; a spectral box over a laid, comped or moved stretch refused in words (DAW: next features, 2.2.0)
+"1 older export is no longer on record: the set keeps what its newest {0} printed": "1 παλαιότερη εξαγωγή δεν καταγράφεται πια: το σύνολο κρατά ό,τι τύπωσαν οι {0} πιο πρόσφατες",
+"The box crosses the edge of a stretch laid on {0}: draw it wholly inside that stretch or wholly outside it": "Το πλαίσιο διασχίζει την άκρη ενός τμήματος τοποθετημένου στο {0}: σχεδίασέ το ολόκληρο μέσα σε αυτό το τμήμα ή ολόκληρο έξω από αυτό",
+"The box lies over a stretch of {0} comped from {1}: play that version on the lane to edit it there": "Το πλαίσιο βρίσκεται σε τμήμα του {0} συναρμολογημένο από την έκδοση {1}: παίξε αυτή την έκδοση στο κανάλι για να το επεξεργαστείς εκεί",
+"The box lies over a stretch of {0} that was moved elsewhere: draw it where the stretch plays now": "Το πλαίσιο βρίσκεται σε τμήμα του {0} που μετακινήθηκε αλλού: σχεδίασέ το εκεί όπου παίζει τώρα το τμήμα",
+"For a stem rendered from one of them, bring back a stem of the bare lane": "Για stem αποδοσμένο από μία από αυτές, φέρε πίσω ένα stem του γυμνού καναλιού",
+"as the export of {0} printed them": "όπως τα τύπωσε η εξαγωγή της {0}",
 "A stem worked on in another DAW (REAPER, Bitwig…) back as a version of this lane: the lane's length within 0.05 s, at its sample rate": "Ένα stem επεξεργασμένο σε άλλο DAW (REAPER, Bitwig…) πίσω ως έκδοση αυτής της λωρίδας: με το μήκος της λωρίδας ως 0,05 s και τη συχνότητα δειγματοληψίας της",
 "the DAW's mix as it plays: {0} lanes": "η μίξη του DAW όπως ακούγεται: {0} λωρίδες",
 "not carried over: {0} (the project's notes say what)": "δεν μεταφέρθηκαν: {0} (οι σημειώσεις του έργου λένε ποια)",
@@ -11291,8 +11385,8 @@ RuachI18n.add("el", {
 "Bounce again": "Ξανά bounce",
 "The bus bounced in place again, as its lanes sound now, into a new lane, and its chain rendered there; the lane before is muted and keeps its versions (Ctrl+Z gives it back)": "Ο δίαυλος ξανά με bounce στη θέση του, όπως ακούγονται τώρα οι λωρίδες του, σε νέα λωρίδα, και η αλυσίδα του αποδίδεται εκεί· η προηγούμενη λωρίδα σιγάζει και κρατά τις εκδόσεις της (το Ctrl+Z την επαναφέρει)",
 "Bounced {0} again into a new lane: its lanes and the lane before muted, the mix as its lanes sound now (Ctrl+Z gives the lane before back)": "{0} ξανά με bounce σε νέα λωρίδα: οι λωρίδες του και η προηγούμενη σε σίγαση, η μίξη όπως ακούγονται τώρα οι λωρίδες του (το Ctrl+Z επαναφέρει την προηγούμενη)",
-// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.1.1 unless switched on)
-"DAW: next features (2.1.1, experimental)": "DAW: επόμενες δυνατότητες (2.1.1, πειραματικά)",
+// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.2.0 unless switched on)
+"DAW: next features (2.2.0, experimental)": "DAW: επόμενες δυνατότητες (2.2.0, πειραματικά)",
 "Expert: the DAW's features made after 2.1.0 and still being tried, before they come for everyone: Re-sing a stretch, a stem back from your DAW, note lanes and plugins in a lane's chain, each as it lands. Off, the DAW is as 2.1.0 has it": "Ειδικοί: οι δυνατότητες του DAW που φτιάχτηκαν μετά την 2.1.0 και δοκιμάζονται ακόμη, πριν έρθουν σε όλους: «Ξανατραγούδησε ένα κομμάτι», ένα stem πίσω από το DAW σου, κανάλια νοτών και πρόσθετα στην αλυσίδα μιας λωρίδας, το καθένα όταν έρθει. Κλειστό, το DAW είναι όπως στην 2.1.0",
 // HERESY 3186: Engine → Defaults, the take cards in WAV and FLAC (2.2.0, dark unless switched on), the import that reads one and the passport's row
 "Take cards in WAV and FLAC (2.2.0, experimental)": "Κάρτες λήψεων σε WAV και FLAC (2.2.0, πειραματικά)",
@@ -11318,6 +11412,18 @@ RuachI18n.add("el", {
 "being split": "χωρίζεται",
 "being sung": "τραγουδιέται",
 "laid beside the set": "μπαίνει δίπλα στο σετ",
+// G1-2: each re-sung version heard by Whisper, its words checked (DAW: next features, 2.2.0)
+"being heard by Whisper": "το ακούει το Whisper",
+"sang its words": "τραγούδησε τους στίχους της",
+"did not sing: {0}": "δεν τραγούδησε: {0}",
+"Whisper heard: {0}": "Το Whisper άκουσε: {0}",
+"words not checked: {0}": "οι στίχοι δεν ελέγχθηκαν: {0}",
+"words not checked": "οι στίχοι δεν ελέγχθηκαν",
+"Whisper heard no words in its voice (it is often deaf to singing): listen to it": "Το Whisper δεν άκουσε λέξεις στη φωνή της (συχνά είναι κουφό στο τραγούδι): άκουσέ την",
+"no lines are known for this stretch": "δεν είναι γνωστοί στίχοι γι' αυτό το διάστημα",
+"its split has no voice stem": "ο διαχωρισμός της δεν έχει stem φωνής",
+"Whisper is not here": "Το Whisper δεν είναι εδώ",
+"Whisper did not run": "Το Whisper δεν έτρεξε",
 "line {0}": "γραμμή {0}",
 "{0}: as it was": "{0}: όπως ήταν",
 "{0}: as they were (their new versions wait)": "{0}: όπως ήταν (οι νέες τους εκδόσεις περιμένουν)",
@@ -11328,9 +11434,48 @@ RuachI18n.add("el", {
 "2 more versions": "Άλλες 2 εκδοχές",
 "Cancel all": "Ακύρωση όλων"
 });
-// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.1.1): the re-sung stretch's kind and version, a stem back with no export on record
+// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.2.0): the re-sung stretch's kind and version, a stem back with no export on record
 RuachI18n.add("el", {
 "Re-sung stretch": "Ξανατραγουδισμένο κομμάτι",
 "re-sung {0} · {1}": "ξανατραγουδισμένο {0} · {1}",
 "no project exported from this set with the DAW's mix is on record, so nothing is set aside": "δεν υπάρχει καταγραφή έργου που εξήχθη από αυτό το σετ με τη μίξη του DAW, οπότε τίποτα δεν παραμερίζεται"
+});
+// G10-3: the Videographer's key frames on every free card, an option off by default (heresy-video.js)
+RuachI18n.add("el", {
+"The Artist draws the {0} shots that have no picture yet?\n\n{1} of them with the hero: Qwen-Image 2.1 from the hero's picture, then 2512 over it; the others by 2512 from their scene. On one free card, its painter loaded once for all the shots; each picture goes into its shot as it comes.": "Να ζωγραφίσει ο Καλλιτέχνης τα {0} πλάνα που δεν έχουν ακόμη εικόνα;\n\n{1} από αυτά με τον ήρωα: Qwen-Image 2.1 από την εικόνα του ήρωα, έπειτα 2512 από πάνω· τα άλλα με το 2512 από τη σκηνή τους. Σε μία ελεύθερη κάρτα, ο ζωγράφος φορτώνεται μία φορά για όλα τα πλάνα· κάθε εικόνα μπαίνει στο πλάνο της μόλις είναι έτοιμη.",
+"Every free card: the shots drawn on every free card at once, each card loading its painter once for its share. Not pressed: one card, the other cards left to the songs and the rest": "Όλες οι ελεύθερες κάρτες: τα πλάνα ζωγραφίζονται σε όλες τις ελεύθερες κάρτες μαζί, κάθε κάρτα φορτώνει τον ζωγράφο μία φορά για το μερίδιό της. Χωρίς πάτημα: μία κάρτα, οι άλλες μένουν για τα τραγούδια και τα υπόλοιπα",
+"Every free card": "Όλες οι ελεύθερες κάρτες"
+});
+// HERESY 3273: the Librarian's column heads (the List and the trash), its two new orders, the trash sorted out by where its takes stood
+RuachI18n.add("el", {
+"Date": "Ημερομηνία",
+"by title, Z to A": "κατά τίτλο, από Ω έως Α",
+"shortest first": "μικρότερα πρώτα",
+"A click sorts by it; a second click, the other way": "Ένα κλικ ταξινομεί κατά αυτό· ένα δεύτερο, αντίστροφα",
+"In the trash since": "Στον κάδο από",
+"Where they stood:": "Πού βρίσκονταν:",
+"Delete the {#0} shown for good": "Οριστική διαγραφή των {0} που φαίνονται",
+"Its links are all VST3 plugins: in the Forge way the chain plays inside the mix as it is set, a knob heard from the next piece without a render, and Mix mixes it so; Render makes it a version, which the Live way plays": "Όλοι οι κρίκοι της είναι πρόσθετα VST3: στον τρόπο Forge η αλυσίδα παίζει μέσα στη μίξη όπως είναι ρυθμισμένη, ένα κουμπί ακούγεται από το επόμενο κομμάτι χωρίς απόδοση, και η Μίξη τη μιξάρει έτσι· η απόδοση την κάνει έκδοση, που παίζει ο τρόπος «Ζωντανά»"
+});
+
+// HERESY 3281: the Trainer's default base, YuE2-RS-FTW-4.6B, and «On which base to train?» (heresy-train.js, Engine → Defaults → The Trainer's base)
+RuachI18n.add("el", {
+"YuE2-RS-FTW-4.6B, the Trainer's default base: its trainer weights are not here. Engine → Models → LoRA trainer's base fetches them (12.5 GB), or choose YuE2 3B in Base.": "YuE2-RS-FTW-4.6B, η προεπιλεγμένη βάση του Εκπαιδευτή: τα βάρη του για τον Εκπαιδευτή δεν είναι εδώ. Τα φέρνει το Μηχανή → Μοντέλα → Η βάση του εκπαιδευτή LoRA (12.5 GB), ή διάλεξε YuE2 3B στη Βάση.",
+"The weights the adapter learns on: YuE2-RS-FTW-4.6B, the Studio's default model (its trainer weights from Engine → Models), YuE2 3B, the Studio's own (Base weights says which file), or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "Τα βάρη πάνω στα οποία μαθαίνει ο προσαρμογέας: το YuE2-RS-FTW-4.6B, το προεπιλεγμένο μοντέλο του Studio (τα βάρη του για τον Εκπαιδευτή από το Μηχανή → Μοντέλα), το YuE2 3B, το δικό του Studio (τα Βασικά βάρη λένε ποιο αρχείο), ή ένα μοντέλο που έφτιαξε ο εκπαιδευτής ενός πρόσθετου. Ένας προσαρμογέας χρησιμοποιείται στα βάρη όπου έμαθε.",
+"{0}: {1} at the peak on this machine (measured)": "{0}: {1} στην κορυφή σε αυτό το μηχάνημα (μετρημένο)",
+"{0}: not measured on this machine yet, the first run measures its peak": "{0}: δεν έχει μετρηθεί ακόμη σε αυτό το μηχάνημα, η πρώτη εκτέλεση μετρά την κορυφή της",
+"the largest card here has {0}": "η μεγαλύτερη κάρτα εδώ έχει {0}",
+"The Studio's default model (38 layers): an adapter learnt on it sings on the model the Studio sings with.": "Το προεπιλεγμένο μοντέλο του Studio (38 στρώσεις): ένας προσαρμογέας που έμαθε πάνω του τραγουδά στο μοντέλο με το οποίο τραγουδά το Studio.",
+"For adapters meant for YuE2-3B and its merges (28 layers), and for a card smaller than the 4.6B needs.": "Για προσαρμογείς φτιαγμένους για το YuE2-3B και τις συγχωνεύσεις του (28 στρώσεις), και για κάρτα μικρότερη απ' όσο χρειάζεται το 4.6B.",
+"the default, recommended": "η προεπιλογή, προτείνεται",
+"Its trainer weights are not here: Engine → Models fetches them.": "Τα βάρη του για τον Εκπαιδευτή δεν είναι εδώ: τα φέρνει το Μηχανή → Μοντέλα.",
+"Remember my choice": "Να θυμάσαι την επιλογή μου",
+"Remembered, a run starts on it without asking; Base among the knobs still changes it for one run, and Engine → Defaults → The Trainer's base asks again.": "Όταν τη θυμάται, μια εκτέλεση ξεκινά πάνω της χωρίς ερώτηση· η Βάση στα κουμπιά την αλλάζει ακόμη για μία εκτέλεση, και το Μηχανή → Προεπιλογές → Η βάση του Εκπαιδευτή ρωτά ξανά.",
+"On which base to train?": "Σε ποια βάση να γίνει η εκπαίδευση;",
+"Choose this base": "Αυτή τη βάση",
+"The Trainer's base": "Η βάση του Εκπαιδευτή",
+"ask when a training starts": "ερώτηση όταν ξεκινά μια εκπαίδευση",
+"YuE2-RS-FTW-4.6B, without asking": "YuE2-RS-FTW-4.6B, χωρίς ερώτηση",
+"YuE2-3B, without asking": "YuE2-3B, χωρίς ερώτηση",
+"The base a run of the Studio's own trainer learns on: asked in a dialog when a training starts (YuE2-RS-FTW-4.6B offered first, the default), or the one remembered there, without asking. Base among the Trainer's knobs still changes it for one run": "Η βάση πάνω στην οποία μαθαίνει μια εκτέλεση του εκπαιδευτή του Studio: ρωτιέται σε διάλογο όταν ξεκινά μια εκπαίδευση (πρώτο προτείνεται το YuE2-RS-FTW-4.6B, η προεπιλογή), ή όποια θυμάται εκεί, χωρίς ερώτηση. Η Βάση στα κουμπιά του Εκπαιδευτή την αλλάζει ακόμη για μία εκτέλεση"
 });

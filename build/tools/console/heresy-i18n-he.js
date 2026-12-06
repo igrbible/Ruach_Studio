@@ -17,7 +17,7 @@
 // Esc), the Tsunami Wave by its name. Section tags such as [Chorus] are never translated, nor made keys. Straight quotes "…" read
 // the same in RTL. A path or a sequence in a sentence takes ← in Hebrew (the reading runs leftward: מנוע ← ברירות מחדל); → stays
 // where the line reads left to right (a key's ← →, a number's change inside Latin).
-// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.1.1)
+// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.2.0)
 RuachI18n.add("he", {
 "Played by the Pianoteq installed here; by its licence its sound is never for training": "מנוגן על ידי Pianoteq המותקן כאן; לפי הרישיון שלו הצליל שלו אינו מיועד לאימון",
 "Plays the lane with this instrument (the whole lane renders again)": "מנגן את הערוץ עם כלי זה (כל הערוץ מנוגן מחדש)",
@@ -79,12 +79,25 @@ RuachI18n.add("he", {
 "Not played here: {0}": "לא מנגן כאן: {0}",
 "No plugin here yet: put a VST3 or LV2 bundle into user/audio-plugins/ or the system's plugin folders": "עדיין אין כאן תוסף: הכנס חבילת VST3 או LV2 ל-user/audio-plugins/ או לתיקיות התוספים של המערכת",
 "choose a plugin": "בחר תוסף",
+"Copy its state": "העתק את המצב שלו",
+"now {0}": "כעת {0}",
+"In the plugin's own words, as it writes them (now «{0}»): it reads them itself when it renders": "במילים של התוסף עצמו, כפי שהוא כותב אותן (כעת «{0}»): הוא קורא אותן בעצמו בעת הרינדור",
+"The setup's choice is not here: {0}": "הבחירה של ההגדרה אינה כאן: {0}",
+"Paste a state": "הדבק מצב",
+"The plugin's whole state copied, its knobs and all it keeps beside them, to paste on another plugin link": "כל המצב של התוסף מועתק, הכפתורים שלו וכל מה שהוא שומר לצידם, כדי להדביק על חוליית תוסף אחרת",
+"Paste the state copied from {0}: the plugin, its knobs and all it keeps": "הדבק את המצב שהועתק מ-{0}: התוסף, הכפתורים שלו וכל מה שהוא שומר",
+"Its own state is too large to keep with the link ({0} KB, at most {1} KB): its knobs are kept, the rest of it stays the plugin's default": "המצב של התוסף עצמו גדול מכדי להישמר בחוליה ({0} KB, לכל היותר {1} KB): הכפתורים נשמרים, השאר נשאר ברירת המחדל של התוסף",
+"Audit again": "בדוק שוב",
+"Auditing…": "בודק…",
+"Refused again: {0}": "נדחה שוב: {0}",
+"Its files read again and its crash on record forgotten: if it passes, it can be chosen": "הקבצים שלו נקראים מחדש והקריסה הרשומה נשכחת: אם יעבור, אפשר לבחור בו",
+"Its knobs stay the plugin's own here; a lane's chain in the DAW sets them": "כאן הכפתורים נשארים של התוסף עצמו; השרשרת של ערוץ ב-DAW קובעת אותם",
 "Its knobs did not load: {0}": "הכפתורים שלו לא נטענו: {0}",
 "Back to its default": "חזרה לברירת המחדל",
 "Find a knob…": "חפש כפתור…",
 "{0} of its {1} knobs here: find one by its name": "{0} מתוך {1} הכפתורים שלו כאן: חפש אחד לפי שמו",
 "{0} knobs set": "כפתורים שנקבעו: {0}",
-// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.1.1)
+// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.2.0)
 "Instrument (DDSP)": "כלי (DDSP)",
 "a lane played by an instrument of your own": "רצועה שמנגן כלי משלך",
 "A lane played by an instrument learnt from a recording of it (DDSP: its harmonics, its breath, the recording's room), led by the lane's own pitch and loudness (a voice sings, the instrument plays the phrase with its glides and vibrato) or by the lane's notes (a MIDI lane, a stem the orchestra transcribed). At the lane's length and loudness; in the DAW a lane of its own or the lane's version.": "רצועה שמנגן כלי שנלמד מהקלטה שלו (DDSP: ההרמוניות שלו, הנשימה שלו, החדר של ההקלטה), בהובלת גובה הצליל והעוצמה של הרצועה עצמה (קול שר, הכלי מנגן את המשפט עם הגלישות והוויברטו שלו) או בהובלת התווים של הרצועה (רצועת MIDI, סטם שהתזמורת תמללה לתווים). באורך ובעוצמה של הרצועה; ב-DAW רצועה משלו או גרסה של הרצועה.",
@@ -175,7 +188,7 @@ RuachI18n.add("he", {
 "Drum kit": "ערכת תופים",
 "Off: the drums whole": "כבוי: התופים בשלמותם",
 "Not here yet: {0}. Engine → Models and LoRAs fetches them": "עדיין לא כאן: {0}. מנוע ← מודלים ו-LoRA מוריד אותם",
-"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about twice the time": "מה שמפריד את השירה משאר הדברים, בכל הפרדה. ep317: מודל אחד, הליווי לצד השירה שלו. Leap Xe: מודל שירה ומודל ליווי על כל הטייק, כל צד מהמודל שלו, כך שאף אחד מהם אינו המיקס פחות השני; שני מעברים, בערך פי שניים זמן",
+"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about a third longer": "מה שמפריד את השירה משאר הדברים, בכל הפרדה. ep317: מודל אחד, הליווי לצד השירה שלו. Leap Xe: מודל שירה ומודל ליווי על כל הטייק, כל צד מהמודל שלו, כך שאף אחד מהם אינו המיקס פחות השני; שני מעברים, בערך שליש יותר זמן",
 "What splits the instrumental into drums, bass, guitar, piano and the rest, in six and eight stems": "מה שמחלק את הליווי לתופים, בס, גיטרה, פסנתר והשאר, בשישה ושמונה סטמים",
 "What splits the voice into its lead and its backing, in eight stems": "מה שמחלק את השירה לקול מוביל ולקולות רקע, בשמונה סטמים",
 "The drums split once more into the kit by MDX23C DrumSep (aufr33, jarredou): kick, snare, toms, hi-hat, ride and crash beside the whole drums, which the Remaster and the DAW still mix; in four, six and eight stems": "התופים מתחלקים פעם נוספת לערכה בעזרת MDX23C DrumSep (aufr33, jarredou): קיק, סנר, טומים, היי-האט, רייד וקראש לצד התופים השלמים, שה-Remaster וה-DAW עדיין מערבבים; בארבעה, שישה ושמונה סטמים",
@@ -3077,6 +3090,7 @@ RuachI18n.add("he", {
 "💎 Sets from Hugging Face": "💎 סטים מ-Hugging Face",
 "The Studio's approved sets, as their author published them. Each comes in as a workspace of its own, locked against deletion: its takes as MP3 with their covers, titles and notes. Only what you ask for is downloaded.": "הסטים המאושרים של הנפחות, כפי שהמחבר שלהם פרסם אותם. כל אחד נכנס כמרחב משלו, נעול מפני מחיקה: הטייקים שלו כ-MP3 עם העטיפות, השמות וההערות שלהם. רק מה שאתה מבקש יורד.",
 "Asking Hugging Face…": "שואל את Hugging Face…",
+"Still asking Hugging Face…": "עדיין שואל את Hugging Face…",
 "published {0}": "פורסם {0}",
 "{#0} takes here": {"one": "{0} טייק כאן", "two": "{0} טייקים כאן", "other": "{0} טייקים כאן"},
 "Not here yet": "עדיין לא כאן",
@@ -4073,6 +4087,9 @@ RuachI18n.add("he", {
 "Comfy-Org/YuE2 for the Trainer, with Mothersuperior's tokenizer head and m-a-p's MERT-v2-FullSong (the set's latent cache hears with it)": "Comfy-Org/YuE2 למאמן, עם ראש הטוקנייזר של Mothersuperior ו-MERT-v2-FullSong של m-a-p (מטמון הלטנטים של הסט שומע איתו)",
 "Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "מתאמן על משקלים ללא קוונטיזציה; ה-2.5 GB של MERT-v2-FullSong ביניהם, פחות כשהוא כבר כאן",
 "For a smaller card; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "לכרטיס קטן יותר; ה-2.5 GB של MERT-v2-FullSong ביניהם, פחות כשהוא כבר כאן",
+"The Studio's default model's own trainer file, from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): the Trainer's Base offers YuE2-RS-FTW-4.6B with it; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "קובץ האימון של מודל ברירת המחדל של ה-Studio עצמו, מ-goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): איתו ה«בסיס» של המאמן מציע את YuE2-RS-FTW-4.6B; ה-2.5 GB של MERT-v2-FullSong וה-0.2 GB של ראש הטוקנייזר ביניהם, פחות כשהם כבר כאן",
+"Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "מתאמן על משקלים ללא קוונטיזציה; ה-2.5 GB של MERT-v2-FullSong וה-0.2 GB של ראש הטוקנייזר ביניהם, פחות כשהם כבר כאן",
+"For a smaller card; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "לכרטיס קטן יותר; ה-2.5 GB של MERT-v2-FullSong וה-0.2 GB של ראש הטוקנייזר ביניהם, פחות כשהם כבר כאן",
 "The Artist paints with it.": "הצייר מצייר איתו.",
 "The Artist offers it under Painter.": "הצייר מציע אותו ברשימה \"צייר\".",
 "The Trainer starts from it.": "המאמן מתחיל ממנו.",
@@ -7027,6 +7044,45 @@ RuachI18n.add("he", {
 "Every bulge": "כל בליטה",
 "Keep the voice's own: only what rises over its usual bulges at that moment (a singer's formant is its presence and stays). Every bulge: its colour lowered too": "הצבע של הקול עצמו: רק מה שעולה באותו רגע מעל הבליטות הרגילות שלו (הפורמנט של הזמר הוא הנוכחות שלו, והוא נשאר). כל בליטה: גם הצבע שלו מונמך",
 "LR fade, epochs": "דעיכת LR, אפוקים",
+// G9-2: the learning rate by points, a half each (heresy-train.js lrCurveOf, lab/trainer/lr_curve.py)
+"LR curve, AR": "עקומת LR, AR",
+// G9-5: the 4.6B among the Trainer's bases (lab/training.py FTW_BASE, heresy-train.js paintEngines)
+"{0}, the Studio's default model": "{0}, מודל ברירת המחדל של ה-Studio",
+"{0}: its trainer weights are not here": "{0}: המשקלים שלו למאמן אינם כאן",
+"LR curve, NAR": "עקומת LR, NAR",
+// G9-4: a preview sung with each save (lab/save_preview.py, heresy-train.js previewChip)
+"Preview each save": "תצוגה מקדימה לכל שמירה",
+"Each save sings a short song (20 s) with itself through the Studio's queue, behind any song already there, with the same words and seeds every time, filed in the Library under «Trainer previews»; ▶ beside the save plays it. Only on the model the run trains for: on another, the save says why. Off: as before.": "כל שמירה שרה עם עצמה שיר קצר (20 ש') דרך התור של ה-Studio, אחרי כל שיר שכבר נמצא בו, עם אותן מילים ואותם זרעים בכל פעם; הוא נכנס לספרייה תחת «Trainer previews»; ▶ ליד השמירה מנגן אותו. רק על המודל שהאימון מיועד לו: על מודל אחר, השמירה אומרת למה. כבוי: כמו קודם.",
+"Each save sings a 20 s preview through the Studio's queue.": "כל שמירה שרה תצוגה מקדימה של 20 ש' דרך התור של ה-Studio.",
+"preview waiting": "התצוגה המקדימה ממתינה",
+"preview queued in the Studio": "התצוגה המקדימה בתור של ה-Studio",
+"preview singing": "התצוגה המקדימה מושרת",
+"preview not sung: {0}": "התצוגה המקדימה לא הושרה: {0}",
+// G9 (the verifier's follow-up of 04.12): the Base for every user, a preview's why in words, the AR's curve at speed 0
+"YuE2 3B, the Studio's own": "YuE2 3B, המודל של ה-Studio עצמו",
+"The weights the adapter learns on: YuE2 3B, the Studio's own (Base weights says which file), YuE2-RS-FTW-4.6B when its trainer weights are here, or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "המשקלים שעליהם המתאם לומד: YuE2 3B, המודל של ה-Studio עצמו («משקלי בסיס» אומר איזה קובץ), YuE2-RS-FTW-4.6B כשהמשקלים שלו למאמן נמצאים כאן, או מודל שמאמן של תוסף יצר. מתאם משמש על המשקלים שעליהם למד.",
+"preview not sung": "התצוגה המקדימה לא הושרה",
+"the Studio sings on {0}, and this run was trained on another model: a preview there would not be this save's sound": "ה-Studio שר על {0}, והאימון הזה נעשה על מודל אחר: תצוגה מקדימה שם לא הייתה הצליל של השמירה הזו",
+"the save could not go into loras/: {0}": "לא ניתן היה להכניס את השמירה ל-loras/: {0}",
+"the Studio refused the preview: {0}": "ה-Studio סירב לתצוגה המקדימה: {0}",
+"the Studio did not answer: {0}": "ה-Studio לא ענה: {0}",
+"the Studio no longer knows this job (it was restarted before the preview was sung)": "ה-Studio כבר לא מכיר את המשימה הזו (הוא הופעל מחדש לפני שהתצוגה המקדימה הושרה)",
+"the job ended with no take": "המשימה הסתיימה בלי טייק",
+"the preview was cancelled in the Studio's queue": "התצוגה המקדימה בוטלה בתור של ה-Studio",
+"the Studio could not sing it: {0}": "ה-Studio לא הצליח לשיר אותה: {0}",
+"not sung in {0} hours: the Studio's queue was full": "לא הושרה תוך {0} שעות: התור של ה-Studio היה מלא",
+"The AR's LR curve is not used: at AR speed 0 the AR does not learn.": "עקומת ה-LR של ה-AR אינה בשימוש: במהירות AR 0 ה-AR לא לומד.",
+"Play this save's preview": "נגן את התצוגה המקדימה של השמירה הזו",
+"The preview did not play: {0}": "התצוגה המקדימה לא התנגנה: {0}",
+"The music half's learning rate by points, epoch:rate (for example 0:5e-5, 2:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate, the AR speed and the fade for this half. Empty: as above.": "קצב הלמידה של החצי המוזיקלי לפי נקודות, אפוק:קצב (למשל 0:5e-5, 2:1e-5), חלק ביניהן, כל ערך בתוך 1e-6…1e-4; בחצי הזה הוא בא במקום קצב הלמידה, מהירות AR והדעיכה. ריק: כמו למעלה.",
+"The sound half's learning rate by points, epoch:rate (for example 0:1e-4, 1:1e-4, 4:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate and the fade for this half. Empty: as above.": "קצב הלמידה של חצי הצליל לפי נקודות, אפוק:קצב (למשל 0:1e-4, 1:1e-4, 4:1e-5), חלק ביניהן, כל ערך בתוך 1e-6…1e-4; בחצי הזה הוא בא במקום קצב הלמידה והדעיכה. ריק: כמו למעלה.",
+"LR curve": "עקומת LR",
+"LR curve, {0}: «{1}» is not epoch:rate (for example 0:1e-4, 2:5e-5).": "עקומת LR, {0}: «{1}» אינו אפוק:קצב (למשל 0:1e-4, 2:5e-5).",
+"LR curve, {0}: epoch {1} is outside 0…1000.": "עקומת LR, {0}: האפוק {1} מחוץ ל-0…1000.",
+"LR curve, {0}: the rate at epoch {1} is outside 1e-6…1e-4.": "עקומת LR, {0}: הקצב באפוק {1} מחוץ ל-1e-6…1e-4.",
+"LR curve, {0}: epoch {1} twice.": "עקומת LR, {0}: האפוק {1} פעמיים.",
+"LR curve, {0}: at most 32 points.": "עקומת LR, {0}: לכל היותר 32 נקודות.",
+"The learning rate follows its curve: {0}.": "קצב הלמידה הולך לפי העקומה שלו: {0}.",
 "Over the run's last this many epochs the learning rate goes down in a straight line, to the share below at its last step: the usual way to end a run, the last saves settling instead of stepping on as hard. It follows the run's length, so a run gone on longer fades at its new end. 0: none, the rate the same to the end.": "במשך מספר האפוקים האחרונים הזה של ההרצה, קצב הלמידה יורד בקו ישר, עד החלק שלמטה בצעד האחרון שלה: הדרך המקובלת לסיים הרצה, השמירות האחרונות מתייצבות במקום להמשיך לצעוד באותה עוצמה. זה הולך לפי אורך ההרצה, כך שהרצה שהוארכה דועכת בסופה החדש. 0: ללא, אותו קצב עד הסוף.",
 "LR at the end, %": "LR בסוף, %",
 "What is left of the learning rate at the run's last step, in per cent of it: 0 fades it out": "מה שנשאר מקצב הלמידה בצעד האחרון של ההרצה, באחוזים ממנו: 0 מכבה אותו לגמרי",
@@ -7973,6 +8029,8 @@ RuachI18n.add("he", {
 "{0}, assumed: the file does not say": "{0}, בהנחה: הקובץ לא מציין",
 "Trained on {0}; the model is {1}: what it learnt does not hold here. It goes in only when asked.": "אומן על {0}; המודל הוא {1}: מה שלמד לא מחזיק כאן. הוא נכנס רק כשמבקשים.",
 "Trained on {0}; the model is {1}: the same fine-tune at another epoch, it may sound a little off.": "אומן על {0}; המודל הוא {1}: אותו פיינטיון באפוק אחר, ייתכן שיישמע קצת לא מדויק.",
+// G9-1: a 28-layer adapter on the 38-layer 4.6B, said in words (lab/lora_bases.py)
+"Made for {0} layers, and the model has {1}: the engine puts each layer by its number, so most of what it learnt lands on other layers here.": "נבנה עבור {0} שכבות, ולמודל יש {1}: המנוע מציב כל שכבה לפי המספר שלה, ולכן רוב מה שלמד נוחת כאן על שכבות אחרות.",
 "Already folded into this model: added again, it counts twice.": "כבר ממוזג לתוך המודל הזה: אם יתווסף שוב, הוא ייספר פעמיים.",
 "The model is {0}: muted, trained on another: {1}": "המודל הוא {0}: הושתקו, אומנו על אחר: {1}",
 "The model is {0}: back in the run: {1}": "המודל הוא {0}: חזרו להרצה: {1}",
@@ -8086,7 +8144,7 @@ RuachI18n.add("he", {
 "a flash": "הבזק",
 "🎨 Draw the shots": "🎨 ציור השוטים",
 "Draw the shots": "ציור השוטים",
-"The Artist draws every shot that has no picture yet, two at a time on the free cards: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "הצייר מצייר כל שוט שעדיין אין לו תמונה, שניים בכל פעם על הכרטיסים הפנויים: השוטים של הגיבור לפי התמונה של הגיבור (Qwen-Image 2.1, ואחריו 2512 מעליו), האחרים ב-2512 לפי הסצנה שלהם; כל תמונה נכנסת לשוט שלה ברגע שהיא מוכנה",
+"The Artist draws every shot that has no picture yet: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "הצייר מצייר כל שוט שעדיין אין לו תמונה: השוטים של הגיבור לפי התמונה של הגיבור (Qwen-Image 2.1, ואחריו 2512 מעליו), האחרים ב-2512 לפי הסצנה שלהם; כל תמונה נכנסת לשוט שלה ברגע שהיא מוכנה",
 "Stop drawing": "עצירת הציור",
 "the Artist: {0} of {1}": "הצייר: {0} מתוך {1}",
 "the Artist drew {0} of {1}": "הצייר צייר {0} מתוך {1}",
@@ -9562,6 +9620,12 @@ RuachI18n.add("he", {
 "Not in this run's logs: its trainer did not record it. An empty chart, not a zero": "לא ביומנים של ההרצה הזו: המאמן שלה לא רשם את זה. גרף ריק, לא אפס",
 "card {0}": "כרטיס {0}",
 "No key line (K:): the engine sings it as written, with no key signature": "אין שורת סולם (K:): המנוע שר אותה כפי שנכתבה, בלי סימני היתק",
+"Torn intro: {0} times in its first {1} s the instruments stop for about {2} s right after a riff, before the voice comes in. The music half plays such a score literally: riff, then near silence.": "פתיחה קרועה: {0} פעמים ב-{1} השניות הראשונות הכלים נעצרים לכ-{2} שניות מיד אחרי ריף, לפני שהקול נכנס. החצי המוזיקלי מנגן תווים כאלה כלשונם: ריף, ואז כמעט שקט.",
+"Keeps every bar, the meter, the riff, the chord symbols and the voice: only the instruments' held notes and rests after the riff become the key chord {0}, played at the riff's pulse": "שומר כל תיבה, את המשקל, את הריף, את סימני האקורדים ואת הקול: רק הצלילים המוחזקים וההפסקות של הכלים אחרי הריף הופכים לאקורד הטוניקה {0}, בדופק של הריף",
+"Fill the gaps with the key chord {0}": "מילוי הפערים באקורד הטוניקה {0}",
+"Into the form with the gaps filled ({0})": "אל הטופס עם הפערים מלאים ({0})",
+"{0} gaps of the intro now play the key chord {1}": "{0} פערים בפתיחה מנגנים עכשיו את אקורד הטוניקה {1}",
+"Replace the score in the form with this take's score, its intro filled?": "להחליף את התווים בטופס בתווים של טייק זה, עם הפתיחה מלאה?",
 "By its notes and chords:": "לפי התווים והאקורדים:",
 "By its melody alone (no chord symbols, less sure):": "לפי המלודיה בלבד (אין סמלי אקורדים, פחות בטוח):",
 "Puts the line K:{0} into the score's header. Under it {#1} written notes sound a semitone apart from now: the key's own sharps and flats": "מכניס את השורה K:{0} לכותרת הפרטיטורה. איתה {#1} תווים כתובים נשמעים בחצי טון אחרת מעכשיו: הדיאזים והבמולים של הסולם עצמו",
@@ -10930,7 +10994,7 @@ RuachI18n.add("he", {
 "its timing guessed": "התזמון נוחש",
 "{0} guessed": "נוחשו: {0}",
 });
-// DAW Ф5 · 07 (dark until 2.1.1): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
+// DAW Ф5 · 07 (dark until 2.2.0): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
 RuachI18n.add("he", {
 "Forge is taking {0} back as a version of {1}… {2} s": "Forge מחזיר את {0} כגרסה של {1}… {2} שנ׳",
 "{0} came back as a version of {1}": "{0} חזר כגרסה של {1}",
@@ -10940,6 +11004,36 @@ RuachI18n.add("he", {
 "it carries this lane's own trim, polarity, width, silences and moves: they are set aside while it plays": "הוא כבר נושא את הטרים, הקוטביות, הרוחב, ההשתקות וההזזות של הרצועה הזו: כל עוד הוא מתנגן, הם מונחים בצד",
 "it peaks at {0} dBFS: kept in floating point, nothing clipped": "השיא שלו {0} dBFS: נשמר בנקודה צפה, שום דבר לא נקטם",
 "Bring a stem back…": "החזר סטם…",
+// G1-4: a box on a lane's spectrogram attenuated or healed into a new version (DAW: next features, 2.2.0)
+"Spectral box…": "מסגרת ספקטרלית…",
+"Show this lane's spectrogram first (its spectrum button), then draw a box on it": "הצג קודם את הספקטרוגרמה של הערוץ (כפתור הספקטרום שלו), ואז צייר עליה מסגרת",
+"Stop comparing versions on this lane first": "הפסק קודם את השוואת הגרסאות בערוץ הזה",
+"Draw a box on this lane's spectrogram (its time, its pitch range), then attenuate it or heal it into a new version of the lane": "צייר מסגרת על הספקטרוגרמה של הערוץ (הזמן שלה, טווח הגבהים שלה), ואז הנמך אותה או רפא אותה לגרסה חדשה של הערוץ",
+"Drag a box over {0}'s spectrogram: its time and its pitch range; Esc cancels": "גרור מסגרת על הספקטרוגרמה של {0}: הזמן וטווח הגבהים; Esc מבטל",
+"The box was too small: drag across the spectrogram": "המסגרת קטנה מדי: גרור לאורך הספקטרוגרמה",
+"Attenuate by 20 dB": "הנמכה ב־20 dB",
+"Attenuate by 40 dB": "הנמכה ב־40 dB",
+"The box turned down; the rest of the lane as it was": "המסגרת מונמכת; שאר הערוץ כפי שהיה",
+"Heal from around it": "ריפוי לפי הסביבה",
+"Each bin of the box brought down to the level around it, before and after; never louder than it was": "כל פס במסגרת יורד לרמה שסביבו, לפני ואחרי; לעולם לא חזק מכפי שהיה",
+"Forge is editing the box on {0}…": "Forge עורך את המסגרת על {0}…",
+"{0}: the box healed into a new version; Ctrl+Z goes back to the one before": "{0}: המסגרת רופאה לגרסה חדשה; Ctrl+Z חוזר לקודמת",
+"{0}: the box attenuated by {1} dB into a new version; Ctrl+Z goes back to the one before": "{0}: המסגרת הונמכה ב־{1} dB לגרסה חדשה; Ctrl+Z חוזר לקודמת",
+"The box was not edited: {0}": "המסגרת לא נערכה: {0}",
+"spectral · healed · {0} · {1}": "ספקטרלי · רופא · {0} · {1}",
+"spectral · attenuated {0} dB · {1} · {2}": "ספקטרלי · הונמך {0} dB · {1} · {2}",
+// G1-1: a stem back takes the print of the export it came from; the lane menu's limit said (DAW: next features, 2.2.0)
+"Which export was the stem rendered from?": "מאיזה ייצוא רונדר הסטם?",
+"newest": "החדש ביותר",
+"What this export printed into the lane is set aside while the stem plays": "מה שהייצוא הזה הטביע בערוץ מונח בצד בזמן שהסטם מתנגן",
+"{0} older exports are no longer on record: the set keeps what its newest {1} printed": "{0} ייצואים ישנים יותר כבר אינם ברשומה: הסט שומר את מה שהטביעו {1} החדשים ביותר",
+// G1-1 and G1-4, the verifier's follow-up: one older export said in the singular; a spectral box over a laid, comped or moved stretch refused in words (DAW: next features, 2.2.0)
+"1 older export is no longer on record: the set keeps what its newest {0} printed": "ייצוא ישן אחד כבר אינו ברשומה: הסט שומר את מה שהטביעו {0} החדשים ביותר",
+"The box crosses the edge of a stretch laid on {0}: draw it wholly inside that stretch or wholly outside it": "המסגרת חוצה את קצה הקטע שהונח על {0}: צייר אותה כולה בתוך הקטע או כולה מחוצה לו",
+"The box lies over a stretch of {0} comped from {1}: play that version on the lane to edit it there": "המסגרת נמצאת על קטע של {0} שהורכב מ-{1}: נגן את הגרסה הזו בערוץ כדי לערוך אותה שם",
+"The box lies over a stretch of {0} that was moved elsewhere: draw it where the stretch plays now": "המסגרת נמצאת על קטע של {0} שהועבר למקום אחר: צייר אותה במקום שבו הקטע מתנגן עכשיו",
+"For a stem rendered from one of them, bring back a stem of the bare lane": "לסטם שרונדר מאחד מהם, החזר סטם של הערוץ החשוף",
+"as the export of {0} printed them": "כפי שהייצוא של {0} הטביע אותם",
 "A stem worked on in another DAW (REAPER, Bitwig…) back as a version of this lane: the lane's length within 0.05 s, at its sample rate": "סטם שעבדו עליו ב-DAW אחר (REAPER, Bitwig…) חוזר כגרסה של הרצועה הזו: אורך הרצועה בדיוק של 0.05 שנ׳, בקצב הדגימה שלה",
 "the DAW's mix as it plays: {0} lanes": "המיקס של ה-DAW כפי שהוא נשמע: {0} רצועות",
 "not carried over: {0} (the project's notes say what)": "לא הועבר: {0} (ההערות של הפרויקט אומרות מה)",
@@ -11073,8 +11167,8 @@ RuachI18n.add("he", {
 "Bounce again": "באונס מחדש",
 "The bus bounced in place again, as its lanes sound now, into a new lane, and its chain rendered there; the lane before is muted and keeps its versions (Ctrl+Z gives it back)": "האפיק עובר שוב באונס במקום, כפי שהרצועות שלו נשמעות עכשיו, לרצועה חדשה, והשרשרת שלו מרונדרת שם; הרצועה הקודמת מושתקת ושומרת את הגרסאות שלה (Ctrl+Z מחזיר אותה)",
 "Bounced {0} again into a new lane: its lanes and the lane before muted, the mix as its lanes sound now (Ctrl+Z gives the lane before back)": "{0} עבר שוב באונס לרצועה חדשה: הרצועות שלו והקודמת מושתקות, המיקס כפי שהרצועות שלו נשמעות עכשיו (Ctrl+Z מחזיר את הקודמת)",
-// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.1.1 unless switched on)
-"DAW: next features (2.1.1, experimental)": "DAW: התכונות הבאות (2.1.1, ניסיוני)",
+// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.2.0 unless switched on)
+"DAW: next features (2.2.0, experimental)": "DAW: התכונות הבאות (2.2.0, ניסיוני)",
 "Expert: the DAW's features made after 2.1.0 and still being tried, before they come for everyone: Re-sing a stretch, a stem back from your DAW, note lanes and plugins in a lane's chain, each as it lands. Off, the DAW is as 2.1.0 has it": "מומחה: תכונות ה-DAW שנבנו אחרי 2.1.0 ועדיין בניסוי, לפני שיגיעו לכולם: «לשיר מחדש קטע», stem בחזרה מה-DAW שלך, ערוצי תווים ותוספים בשרשרת של רצועה, כל אחת כשהיא מגיעה. כבוי, ה-DAW הוא כמו ב-2.1.0",
 // HERESY 3186: Engine → Defaults, the take cards in WAV and FLAC (2.2.0, dark unless switched on), the import that reads one and the passport's row
 "Take cards in WAV and FLAC (2.2.0, experimental)": "כרטיסי טייק ב-WAV וב-FLAC (2.2.0, ניסיוני)",
@@ -11100,6 +11194,18 @@ RuachI18n.add("he", {
 "being split": "בפיצול",
 "being sung": "בשירה",
 "laid beside the set": "מונח ליד הסט",
+// G1-2: each re-sung version heard by Whisper, its words checked (DAW: next features, 2.2.0)
+"being heard by Whisper": "Whisper מאזין",
+"sang its words": "שרה את המילים שלה",
+"did not sing: {0}": "לא שרה: {0}",
+"Whisper heard: {0}": "Whisper שמע: {0}",
+"words not checked: {0}": "המילים לא נבדקו: {0}",
+"words not checked": "המילים לא נבדקו",
+"Whisper heard no words in its voice (it is often deaf to singing): listen to it": "Whisper לא שמע מילים בקול שלה (הוא חירש לשירה לעתים קרובות): הקשב לה",
+"no lines are known for this stretch": "לא ידועות שורות לקטע הזה",
+"its split has no voice stem": "בהפרדה שלה אין סטם של קול",
+"Whisper is not here": "Whisper לא נמצא כאן",
+"Whisper did not run": "Whisper לא רץ",
 "line {0}": "שורה {0}",
 "{0}: as it was": "{0}: כמו שהיה",
 "{0}: as they were (their new versions wait)": "{0}: כמו שהיו (הגרסאות החדשות שלהן ממתינות)",
@@ -11110,9 +11216,48 @@ RuachI18n.add("he", {
 "2 more versions": "עוד 2 גרסאות",
 "Cancel all": "לבטל הכול"
 });
-// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.1.1): the re-sung stretch's kind and version, a stem back with no export on record
+// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.2.0): the re-sung stretch's kind and version, a stem back with no export on record
 RuachI18n.add("he", {
 "Re-sung stretch": "קטע שהושר מחדש",
 "re-sung {0} · {1}": "הושר מחדש {0} · {1}",
 "no project exported from this set with the DAW's mix is on record, so nothing is set aside": "אין רישום של פרויקט שיוצא מהסט הזה עם המיקס של ה-DAW, ולכן דבר אינו מוסט הצידה"
+});
+// G10-3: the Videographer's key frames on every free card, an option off by default (heresy-video.js)
+RuachI18n.add("he", {
+"The Artist draws the {0} shots that have no picture yet?\n\n{1} of them with the hero: Qwen-Image 2.1 from the hero's picture, then 2512 over it; the others by 2512 from their scene. On one free card, its painter loaded once for all the shots; each picture goes into its shot as it comes.": "לתת לצייר לצייר את {0} השוטים שעדיין אין להם תמונה?\n\n{1} מהם עם הגיבור: Qwen-Image 2.1 לפי התמונה של הגיבור, ואחריו 2512 מעליו; האחרים ב-2512 לפי הסצנה שלהם. על כרטיס פנוי אחד, המודל נטען פעם אחת לכל השוטים; כל תמונה נכנסת לשוט שלה ברגע שהיא מוכנה.",
+"Every free card: the shots drawn on every free card at once, each card loading its painter once for its share. Not pressed: one card, the other cards left to the songs and the rest": "כל הכרטיסים הפנויים: השוטים מצוירים על כל הכרטיסים הפנויים בבת אחת, כל כרטיס טוען את המודל פעם אחת לחלקו. לא לחוץ: כרטיס אחד, השאר נשארים לשירים ולשאר",
+"Every free card": "כל הכרטיסים הפנויים"
+});
+// HERESY 3273: the Librarian's column heads (the List and the trash), its two new orders, the trash sorted out by where its takes stood
+RuachI18n.add("he", {
+"Date": "תאריך",
+"by title, Z to A": "לפי שם, מ־ת עד א",
+"shortest first": "הקצרים קודם",
+"A click sorts by it; a second click, the other way": "לחיצה ממיינת לפיו; לחיצה שנייה – בכיוון ההפוך",
+"In the trash since": "בפח מאז",
+"Where they stood:": "איפה עמדו:",
+"Delete the {#0} shown for good": "מחיקה לצמיתות של {0} המוצגים",
+"Its links are all VST3 plugins: in the Forge way the chain plays inside the mix as it is set, a knob heard from the next piece without a render, and Mix mixes it so; Render makes it a version, which the Live way plays": "כל החוליות שלה הן תוספי VST3: בדרך Forge השרשרת מתנגנת בתוך המיקס כפי שהיא מכוונת, כפתור נשמע מהחתיכה הבאה בלי רינדור, ו«מיקס» ממקסס אותה כך; רינדור הופך אותה לגרסה, שאותה מנגנת הדרך «חי»"
+});
+
+// HERESY 3281: the Trainer's default base, YuE2-RS-FTW-4.6B, and «On which base to train?» (heresy-train.js, Engine → Defaults → The Trainer's base)
+RuachI18n.add("he", {
+"YuE2-RS-FTW-4.6B, the Trainer's default base: its trainer weights are not here. Engine → Models → LoRA trainer's base fetches them (12.5 GB), or choose YuE2 3B in Base.": "YuE2-RS-FTW-4.6B, בסיס ברירת המחדל של המאמן: משקלי המאמן שלו אינם כאן. מנוע ← מודלים ← הבסיס של מאמן ה-LoRA מוריד אותם (12.5 GB), או אפשר לבחור YuE2 3B בשדה בסיס.",
+"The weights the adapter learns on: YuE2-RS-FTW-4.6B, the Studio's default model (its trainer weights from Engine → Models), YuE2 3B, the Studio's own (Base weights says which file), or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "המשקלים שעליהם המתאם לומד: YuE2-RS-FTW-4.6B, מודל ברירת המחדל של ה-Studio (משקלי המאמן שלו ממנוע ← מודלים), YuE2 3B, המודל של ה-Studio עצמו (משקלי בסיס אומר איזה קובץ), או מודל שמאמן של תוסף יצר. מתאם משמש על המשקלים שעליהם למד.",
+"{0}: {1} at the peak on this machine (measured)": "{0}: {1} בשיא במכונה הזאת (נמדד)",
+"{0}: not measured on this machine yet, the first run measures its peak": "{0}: עוד לא נמדד במכונה הזאת, ההרצה הראשונה מודדת את השיא שלה",
+"the largest card here has {0}": "לכרטיס הגדול ביותר כאן יש {0}",
+"The Studio's default model (38 layers): an adapter learnt on it sings on the model the Studio sings with.": "מודל ברירת המחדל של ה-Studio (38 שכבות): מתאם שלמד עליו שר על המודל שבו ה-Studio שר.",
+"For adapters meant for YuE2-3B and its merges (28 layers), and for a card smaller than the 4.6B needs.": "למתאמים שנועדו ל-YuE2-3B ולמיזוגים שלו (28 שכבות), ולכרטיס קטן ממה שה-4.6B צריך.",
+"the default, recommended": "ברירת המחדל, מומלץ",
+"Its trainer weights are not here: Engine → Models fetches them.": "משקלי המאמן שלו אינם כאן: מנוע ← מודלים מוריד אותם.",
+"Remember my choice": "לזכור את הבחירה שלי",
+"Remembered, a run starts on it without asking; Base among the knobs still changes it for one run, and Engine → Defaults → The Trainer's base asks again.": "כשהיא זכורה, הרצה מתחילה עליה בלי לשאול; בסיס בין הכפתורים עדיין משנה אותה להרצה אחת, ומנוע ← ברירות מחדל ← הבסיס של המאמן שואל שוב.",
+"On which base to train?": "על איזה בסיס לאמן?",
+"Choose this base": "לבחור בבסיס הזה",
+"The Trainer's base": "הבסיס של המאמן",
+"ask when a training starts": "לשאול כשאימון מתחיל",
+"YuE2-RS-FTW-4.6B, without asking": "YuE2-RS-FTW-4.6B, בלי לשאול",
+"YuE2-3B, without asking": "YuE2-3B, בלי לשאול",
+"The base a run of the Studio's own trainer learns on: asked in a dialog when a training starts (YuE2-RS-FTW-4.6B offered first, the default), or the one remembered there, without asking. Base among the Trainer's knobs still changes it for one run": "הבסיס שעליו לומדת הרצה של המאמן של ה-Studio: נשאל בדיאלוג כשאימון מתחיל (YuE2-RS-FTW-4.6B מוצע ראשון, ברירת המחדל), או זה שנזכר שם, בלי לשאול. בסיס בין הכפתורים של המאמן עדיין משנה אותו להרצה אחת"
 });

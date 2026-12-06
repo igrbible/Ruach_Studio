@@ -849,8 +849,87 @@
     return lines.join(nl);
   }
 
+  // HERESY 3282 (Viktor 04.12.2026: «Да, можно добавить сторожа и расширение интро одним ключевым аккордом»): the torn intro, the same rule and
+  // the same fill as lab/intro_guard.py, word for word (its docstring says why and how it was calibrated; lab/test_intro_guard_3282.py holds
+  // the two to each other). A tear: in the lead-in, before the voice's first note, the Ins line starts no note for 1.4 s or more right after a
+  // riff (three gaps of a quarter or less). introGuard() flags the lead-in's first 30 s (a lead-in of 20 s or more) at three tears, three of
+  // them about as long as each other (within 20 %), their stillness 12 % of it or more. introFill() fills every tear of the lead-in with the
+  // key chord: the held note one pulse long (the riff's own, an eighth at least), the stillness after it the tonic triad at that pulse in its
+  // octave; the voice, the bars, the meter, the riff and every chord symbol stay, and a line it does not touch stays byte for byte (rewrite)
+  var INTRO = { window: 30, still: 1.4, riff: 3, tears: 3, same: 3, tol: 0.2, share: 0.12, lead: 20, passes: 8 };
+  function tonicOf(key) {
+    var m = /^\s*([A-G])(#|b)?\s*([A-Za-z]*)\s*$/.exec(key || ""), minor = ["m", "min", "dor", "phr", "aeo", "loc", "minor"];
+    if (!m) return null;
+    var mode = m[3].toLowerCase(), isMinor = minor.indexOf(mode) >= 0;
+    if (mode && !isMinor && ["maj", "major", "ion", "mix", "lyd"].indexOf(mode) < 0) return null;
+    return { pc: (NATURAL[m[1]] + ({ "#": 1, b: -1 }[m[2] || ""] || 0) + 12) % 12, minor: isMinor, name: m[1] + (m[2] || "") + (isMinor ? "m" : "") };
+  }
+  function introTears(ins, end, L, k) {           // [index of the held note, its start, the next note's start (or end), the riff's pulse]
+    var on = ins.filter(function (n) { return n[0] < end; }).map(function (n) { return n[0]; }).concat([end]), out = [];
+    for (var i = INTRO.riff; i < on.length - 1; i++) {
+      var gap = on[i + 1] - on[i], gaps = [];
+      if (gap * k < INTRO.still) continue;
+      for (var j = i - INTRO.riff; j < i; j++) gaps.push(on[j + 1] - on[j]);
+      if (gaps.every(function (g) { return g <= L / 4; })) out.push([i, on[i], on[i + 1], gaps.slice().sort(function (a, b) { return a - b; })[Math.floor(gaps.length / 2)]]);
+    }
+    return out;
+  }
+  function introGuard(text) {
+    var s;
+    try { s = parse(text); } catch (e) { return { read: false, flagged: false, why: e.message }; }
+    if (s.keyMissing) return { read: false, flagged: false, why: "Missing header K:" };
+    var G = grid(text), L = G.unit, k = 60 / G.bpm * 4 / L, ins = G.voices.Ins, voc = G.voices.Vocal.length ? G.voices.Vocal[0][0] : null;
+    var out = { read: true, flagged: false, tears: [], share: 0, lead_s: 0, same: 0, key: G.keys[0][1] };
+    if (!ins.length) return out;
+    var t0 = ins[0][0], end = t0 + INTRO.window / k;
+    if (voc !== null) end = Math.min(end, voc);
+    if (end <= t0) return out;
+    var tears = introTears(ins, end, L, k), lead = (end - t0) * k;
+    var still = tears.map(function (t) { return (t[2] - t[1]) * k; }), sum = still.reduce(function (a, b) { return a + b; }, 0);
+    out.same = still.reduce(function (m, x) { return Math.max(m, still.filter(function (y) { return Math.abs(y - x) <= INTRO.tol * x; }).length); }, 0);
+    out.lead_s = Math.round(lead * 100) / 100;
+    out.share = lead ? Math.round(sum / lead * 1000) / 1000 : 0;
+    out.tears = tears.map(function (t, n) {
+      return { bar: G.bars.filter(function (b) { return b[0] <= t[1]; }).length, at_s: Math.round(t[1] * k * 100) / 100, still_s: Math.round(still[n] * 100) / 100 };
+    });
+    out.flagged = lead >= INTRO.lead && tears.length >= INTRO.tears && out.same >= INTRO.same && sum / lead >= INTRO.share;
+    return out;
+  }
+  function introFill(text) {
+    var s = parse(text);
+    fail(s.keyMissing, "Missing header K:");
+    var G = grid(text), L = G.unit, k = 60 / G.bpm * 4 / L, want = G.voices.Ins.map(function (n) { return n.slice(); });
+    var voc = G.voices.Vocal.length ? G.voices.Vocal[0][0] : null, filled = 0, added = 0, key0 = G.keys[0][1];
+    var end = voc !== null ? voc : (want.length ? want[0][0] + Math.floor(INTRO.window / k) : 0);
+    for (var pass = 0; pass < INTRO.passes; pass++) {   // a filled gap is a riff itself: a long note after it may be a tear now
+      var tears = introTears(want, end, L, k), more = [];
+      if (!tears.length) break;
+      filled += tears.length;
+      tears.forEach(function (t) {
+        var key = keyAt(G.keys, t[1]), tn = tonicOf(key);
+        fail(!tn, "the key " + key + " names no tonic chord");
+        var pulse = Math.max(t[3], Math.max(1, Math.floor(L / 8))), held = want[t[0]][1], root = held - (((held - tn.pc) % 12) + 12) % 12;
+        var third = tn.minor ? 3 : 4, tones = [root, root + third, root + 7, root + third];
+        want[t[0]][2] = Math.min(want[t[0]][2], pulse);
+        for (var at = t[1] + pulse, j = 0; at < t[2]; j++) {
+          var ln = Math.min(pulse, t[2] - at), p = tones[j % tones.length];
+          fail(p < 0 || p > 127, "the key chord leaves the MIDI range at " + p);
+          more.push([at, p, ln]);
+          at += ln;
+        }
+      });
+      added += more.length;
+      want = want.concat(more).sort(function (a, b) { return a[0] - b[0]; });
+    }
+    if (!filled) return { abc: String(text), filled: 0, notes: 0, key: key0, chord: "" };
+    var r = rewrite(text, { Vocal: G.voices.Vocal, Ins: want });
+    var tn0 = tonicOf(key0);
+    return { abc: r.abc, filled: filled, notes: added, key: key0, chord: tn0 ? tn0.name : "" };
+  }
+
   window.HeresyAbc = { dress: dress, parse: parse, report: report, markers: markers, toMidi: toMidi, fromMidi: fromMidi, chordBed: chordBed,   // HERESY 1704
                        shiftVoice: shiftVoice, noteName: noteName, grid: grid, rewrite: rewrite, groups: groupsOf,   // HERESY 1578: grid, rewrite; 1587: groups
                        mend: mend, withWords: withWords,   // HERESY 1600
-                       inferKey: inferKey, insertKey: insertKey, keyEvidence: keyEvidence };   // HERESY 2444
+                       inferKey: inferKey, insertKey: insertKey, keyEvidence: keyEvidence,   // HERESY 2444
+                       introGuard: introGuard, introFill: introFill };   // HERESY 3282
 })();

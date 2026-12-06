@@ -31,6 +31,11 @@ import sys
 import time
 from pathlib import Path
 
+try:                                                       # HERESY 3256: the kernel's congestion controls read through it (no /proc on Windows);
+    import winx                                            # the door also runs as a file alone (test_https_door, the kitchens' copies)
+except ImportError:
+    winx = None
+
 try:                                                       # HERESY 2238: HTTP/2, when the Python running the door has it
     import h2.config
     import h2.connection
@@ -367,6 +372,24 @@ async def requests(r, w, peer, refused=None):
 # the page let go still came down to its last queued byte and every small answer waited behind it (/health 12.7 s). At most this much not yet sent
 # stays in the kernel; the rest waits in the door, where a stream reset stops it.
 NOTSENT_LOWAT = 128 * 1024
+# HERESY 3223: a visitor's connection idle this long is asked whether its far end is still there, again and again, and closed after so many
+# unanswered askings (seconds idle, seconds between, askings): a laptop gone from the VPN without a word is let go in four minutes
+KEEPALIVE = (120, 30, 4)
+# HERESY 3256 (the evening agents' report of 3219: «bytes in flight» on a slow line; the verifier's follow-up of 04.12.2026): what waits ahead of a
+# take clicked when the one before is let go. Measured packet by packet (tc netem in network namespaces of our own: 200 kB/s, 150 ms each way, a queue
+# of 1000 packets as a mobile line's; a 4.4 MB take let go 8 s in, the next asked at once, over HTTP/2 as the browser comes in): with the door as
+# it was, the next take's first byte came 5.3-5.7 s after the ask; asyncio's TLS transport held up to 512 KiB of the door's writes (its own default
+# mark) above the kernel's, so the take let go went on for that long after its reset. WRITE_AHEAD bounds it: 2.9 s, the whole take 2.8 s sooner
+# (25.9 s against 28.7), the same over a fast line (20 MB at 50 Mbit/s, 100 ms: 4.1 s against 4.2) and a LAN (100 MB in 0.93 s both ways).
+WRITE_AHEAD = 64 * 1024
+# The rest ahead is in the kernel and on the line: the kernel's default congestion control (cubic, htcp) fills whatever the line's buffers hold
+# before it slows; BBR keeps in flight about what the line carries in one round trip. Each visitor's socket asks for CONGESTION where the kernel has
+# it and lets this user choose it (tcp_bbr loaded and in net.ipv4.tcp_allowed_congestion_control; the door changes nothing of the system and says
+# at its start the lines that would). RUACH_TLS_SNDBUF=N caps a visitor's send buffer at N bytes where BBR is not taken, which bounds what is in
+# flight: 2.15 s with 256 KiB, 1.7 s with 128 KiB on the slow line above, but the 50 Mbit/s line's 20 MB in 7.9 s instead of 4.1: off unless asked.
+# RUACH_TLS_CC="" asks for none
+CONGESTION = os.environ.get("RUACH_TLS_CC", "bbr")
+SNDBUF_CAP = int(os.environ.get("RUACH_TLS_SNDBUF") or 0)
 H2_STREAMS = 32                # streams at once on one connection: well under the engine's threads (cpp-httplib: one per connection), far over six
 H2_HEADERS = 65536             # a header list's size, as HTTP/1.1 here (asyncio's line limit)
 H2_WINDOW = 1 << 20            # each stream's window for what the visitor sends (an upload): acknowledged as the Studio takes it
@@ -710,9 +733,88 @@ def short_queue(w):
         return False
 
 
+def short_buffer(w):
+    """HERESY 3256: what the door's TLS transport keeps for a visitor above the kernel's queue (asyncio's default: 512 KiB) bounded at WRITE_AHEAD,
+    so a stream the visitor resets stops within that and the kernel's NOTSENT_LOWAT, not half a megabyte later; every system (asyncio's own)"""
+    try:
+        w.transport.set_write_buffer_limits(high=WRITE_AHEAD)
+        return True
+    except (AttributeError, NotImplementedError, ValueError, RuntimeError):
+        return False
+
+
+def keep_alive(w):
+    """HERESY 3223 (the mobile probe of 02.12.2026: nine connections held from Viktor's laptop, seven dead for 3.5–9.6 days, the laptop holding two):
+    TCP keepalive on the visitor's socket (KEEPALIVE), so a far end gone without a FIN or a RST (a VPN dropped on a mobile line, a laptop asleep)
+    is closed by the kernel instead of held for ever. The options this system lacks are left at its own; no socket, nothing set."""
+    sock = w.get_extra_info("socket")
+    if sock is None:
+        return False
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        for name, v in zip(("TCP_KEEPIDLE", "TCP_KEEPINTVL", "TCP_KEEPCNT"), KEEPALIVE):
+            opt_ = getattr(socket, name, None)
+            if opt_ is not None:
+                sock.setsockopt(socket.IPPROTO_TCP, opt_, v)
+        return True
+    except OSError:
+        return False
+
+
+def slow_line(w):
+    """HERESY 3256: CONGESTION on the visitor's socket where the kernel lets it be chosen, else its send buffer capped at SNDBUF_CAP: which of
+    them («bbr», «sndbuf»), or None (no socket, or neither taken)"""
+    sock = w.get_extra_info("socket")
+    if sock is None or not sys.platform.startswith("linux"):     # Windows and macOS as before: measured only here
+        return None
+    opt_ = getattr(socket, "TCP_CONGESTION", None)
+    if CONGESTION and opt_ is not None:
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, opt_, CONGESTION.encode("ascii"))
+            return CONGESTION
+        except OSError:                                 # not loaded (ENOENT), or not allowed to this user (EPERM)
+            pass
+    if SNDBUF_CAP > 0:
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, SNDBUF_CAP)
+            return "sndbuf"
+        except OSError:
+            pass
+    return None
+
+
+def bbr_lines(allowed):
+    """HERESY 3256 (the verifier's follow-up): the lines that give an unprivileged door CONGESTION for good: the module loaded now and at every boot,
+    and the name added to net.ipv4.tcp_allowed_congestion_control (a user may choose only what that list holds: loaded alone it is refused, EPERM).
+    The file is named zz-… so that systemd-sysctl writes it after /etc/sysctl.conf (99-sysctl.conf), whose default (htcp on the Forge) loads that
+    module: the kernel refuses the whole list when one name in it is not loaded."""
+    keep = " ".join(dict.fromkeys(list(allowed or []) + [CONGESTION]))
+    conf = "/etc/sysctl.d/zz-ruach-tls-door.conf"
+    return (f"sudo modprobe tcp_{CONGESTION} && echo tcp_{CONGESTION} | sudo tee /etc/modules-load.d/tcp_{CONGESTION}.conf && "
+            f"echo 'net.ipv4.tcp_allowed_congestion_control = {keep}' | sudo tee {conf} && sudo sysctl -p {conf}, then restart the door")
+
+
+def slow_line_words():
+    """HERESY 3256: what the door does for a slow line here, said once at its start, with the lines that would give it BBR where it has none"""
+    cap = f"each visitor's send buffer capped at {SNDBUF_CAP // 1024} kB" if SNDBUF_CAP > 0 else "the kernel's own congestion control and send buffer"
+    if winx is None:
+        return f"slow lines: {cap} (whether {CONGESTION} can be had here is not read: no winx.py beside the door)" if CONGESTION else "slow lines: " + cap
+    avail = winx.net_ipv4("tcp_available_congestion_control")
+    allowed = winx.net_ipv4("tcp_allowed_congestion_control")
+    if not CONGESTION or avail is None:
+        return "slow lines: " + cap
+    if CONGESTION in (allowed or []):
+        return f"slow lines: {CONGESTION} on each visitor's connection"
+    state = "is loaded but not allowed to this user" if CONGESTION in avail else "is not loaded here"
+    return f"slow lines: {cap} ({CONGESTION} {state}; to have it: {bbr_lines(allowed)})"
+
+
 async def visit(r, w):
     peer = w.get_extra_info("peername") or ("?", 0)
     short_queue(w)
+    keep_alive(w)                                       # HERESY 3223
+    slow_line(w)                                        # HERESY 3256
+    short_buffer(w)                                     # HERESY 3256 (the verifier's follow-up)
     tls = w.get_extra_info("ssl_object")
     if tls is not None and tls.selected_alpn_protocol() == "h2":            # HERESY 2238: the same door, spoken in HTTP/2
         return await H2Visit(r, w, str(peer[0]), refused=not allowed(peer[0])).run()
@@ -768,6 +870,8 @@ async def main():
     say(f"https on :{PORT} → the Studio at {TO_HOST}:{TO_PORT}; for", ", ".join(names + ips), "· who may: user/access.json,", access()[0])
     say("HTTP/2 offered (h2 " + h2.__version__ + "), http/1.1 kept" if h2_on() else
         "http/1.1 only: " + ("RUACH_TLS_H2=0" if h2 else "this Python (" + sys.executable + ") has no «h2» package (pip install h2 in the Studio's .venv)"))
+    if sys.platform.startswith("linux"):
+        say(slow_line_words())                          # HERESY 3256
     async with server:
         await server.serve_forever()
 

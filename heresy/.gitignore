@@ -37,3 +37,7 @@ MISC/watch-rivals/digest/.fetch.err
 # 18.11.2026: Python's caches and the page checks' scratch under root/ (chrome homes, mock outputs) are never ours to keep
 __pycache__/
 /root/tmp/
+
+# 04.12.2026 · an agent's own git index (GIT_INDEX_FILE) in a kitchen folder, swept in once by 03a455c75: never ours to keep
+.idx
+.idx.lock

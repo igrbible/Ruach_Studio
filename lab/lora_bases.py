@@ -22,6 +22,18 @@ strength), «near» (RS-FW of another epoch: the same run, a little further on o
 way: the Tsunami Wave grew over RS-FW 2.4, the other wave of the same fine-tune), «other» (YuE2 against RS-FW or RS-TW, either
 way: muted by the page when the model changes, taken back in only when asked), «unknown». An adapter folded into the model
 already says so too (inside).
+
+G9-1 (03.12.2026; Viktor 27.10.2026: «адаптеры голосовые нужно тюнить/тренировать на тех весах, на которых собираешься их использовать»):
+the Studio's default since 3140, YuE2-RS-FTW-4.6B, is a line of its own («ftw»): YuE2 grown from 28 to 38 layers, one new layer after
+old layers 2, 5, 7, 10, 13, 16, 19, 21, 24 and 27 (x46_map.json beside the 4.6B's HF-format weights). Its file name read as YuE2 before (YUE2_RE
+matched «YuE2-RS-FTW-…»), so YuE2's adapters said «same» on it. The engine puts an adapter's layer N on the model's layer N, by name, and
+does not remap (build/src/lora.h lora_resolve; measured with build/build/test-lora merge, heresy/MISC/claude-arc/day-2026-12-03/g9/
+fit46.py): of a 28-layer adapter's layers only 0-2 land on their own layer, 7 land on inserted layers, 18 on another old layer (old 4's
+delta on old 3, ..., old 27's on old 20), and old 21-27's places get nothing; it loads without a word. So a 28-layer adapter (YuE2, RS-FW,
+RS-TW) on the 4.6B is «other», and a 4.6B adapter on a 28-layer model «other» too. A model's and an adapter's layer counts are read
+from their files (the GGUF's yue2.config_json, the adapter's highest model.layers.N) and reported, so the page can say it in words; a
+38-layer YuE2 GGUF named by none of the lines is the 4.6B's line, and an adapter whose layers reach past 27 with no base said is the
+4.6B's.
 """
 import json
 import re
@@ -31,11 +43,15 @@ from pathlib import Path
 import merges
 import paths                       # HERESY 2330: where the weights live
 
+FTW_RE = re.compile(r"RS[-_]FTW[-_](\d+(?:\.\d+)?)B", re.I)         # G9-1: YuE2-RS-FTW-4.6B-Q8_0.gguf, goldhub/YuE2-RS-FTW-4.6B; G9-5: yue2_rs_ftw_4.6b_bf16.safetensors
+FTW_LAYERS = {38: "4.6"}                                         # G9-1: the grown model's layer count, its line by that alone
+LAYER_RE = re.compile(r"(?:^|\.)layers\.(\d+)\.")                 # model.layers.N. in an adapter's tensor names (peft's, kohya's, ours)
 TW_RE = re.compile(r"RS-TW-e?0*(\d+(?:\.\d+)?)", re.I)          # HERESY 2111: YuE2-RS-TW-e002.0.safetensors, RS-TW-2.0x0.75, yue2_3b_RS-TW-2.0x0.75_bf16
 FW_RE = re.compile(r"RS-FW-e?0*(\d+(?:\.\d+)?)", re.I)          # YuE2-RS-FW-e002.4.safetensors, RS-FW-2.4x0.75, RS-FW-e003.4-m0.75
 YUE2_RE = re.compile(r"(^|[/_\-])yue2([_\-]3b)?([_\-.]|$)", re.I)   # yue2_3b_bf16.safetensors, m-a-p/YuE2-3B, YuE2-3B-Q8_0.gguf, «yue2»
 ROOT_RE = re.compile(r"^[A-Za-z0-9_.+\-]{1,200}\.gguf$")
 _HEAD = {}                                            # path -> ((size, mtime_ns), metadata)
+_LAYERS = {}                                          # G9-1: path -> ((size, mtime_ns), layer count) of adapters and models
 
 
 def _version(v):
@@ -48,6 +64,9 @@ def line_of(text):
     """(family, version) of a checkpoint's, a repo's or a model's name: ("tw", "2.0"), ("fw", "2.4"), ("yue2", ""), or None.
     HERESY 2111: the Tsunami Wave first, before RS-FW and YuE2 (a TW base file, yue2_3b_RS-TW-2.0x0.75_bf16, read YuE2's before)."""
     s = str(text or "").strip()
+    m = FTW_RE.search(s)                              # G9-1: the 4.6B first: «YuE2-RS-FTW-4.6B» read as YuE2 before
+    if m:
+        return "ftw", _version(m.group(1))
     m = TW_RE.search(s)
     if m:
         return "tw", _version(m.group(1))
@@ -62,6 +81,8 @@ def line_of(text):
 def label(line):
     if not line:
         return "unknown"
+    if line[0] == "ftw":
+        return f"YuE2-RS-FTW-{line[1]}B"
     return "YuE2" if line[0] == "yue2" else f"RS-TW {line[1]}" if line[0] == "tw" else f"RS-FW {line[1]}"
 
 
@@ -84,6 +105,43 @@ def _meta(path):
     return meta
 
 
+def adapter_layers(path):
+    """G9-1: how many layers an adapter's file reaches (its highest model.layers.N + 1, its header alone), 0 when it names none."""
+    st = path.stat()
+    key = (st.st_size, st.st_mtime_ns)
+    had = _LAYERS.get(str(path))
+    if had and had[0] == key:
+        return had[1]
+    top = -1
+    try:
+        with open(path, "rb") as f:
+            n, = struct.unpack("<Q", f.read(8))
+            if 0 < n < 100_000_000:
+                for k in json.loads(f.read(n)):
+                    m = LAYER_RE.search(k)
+                    if m:
+                        top = max(top, int(m.group(1)))
+    except (OSError, ValueError, struct.error):
+        top = -1
+    _LAYERS[str(path)] = (key, top + 1)
+    return top + 1
+
+
+def model_layers(path):
+    """G9-1: the GGUF's layer count, as the engine reads it (yue2.config_json num_hidden_layers), 0 when it does not say."""
+    st = path.stat()
+    key = (st.st_size, st.st_mtime_ns)
+    had = _LAYERS.get(str(path))
+    if had and had[0] == key:
+        return had[1]
+    try:
+        n = int(json.loads(merges.header_value(path, "yue2.config_json") or "{}").get("num_hidden_layers") or 0)
+    except (OSError, ValueError, TypeError, AttributeError):
+        n = 0
+    _LAYERS[str(path)] = (key, n)
+    return n
+
+
 def _run_base(kit, run):
     f = Path(kit) / "training" / run / "run.json"
     if not f.is_file():
@@ -98,13 +156,19 @@ def _run_base(kit, run):
 
 def adapter_line(kit, rel):
     """(line, how) of loras/<rel>: how is "file" (its metadata), "run" (this Studio's run) or "assumed"."""
-    p = Path(kit) / "loras" / rel
+    return file_line(kit, Path(kit) / "loras" / rel, rel.split("/", 1)[0] if "/" in rel else "")
+
+
+def file_line(kit, p, run=""):
+    """(line, how) of an adapter's file wherever it lies (G9-4: a run's save before it goes into loras/), its run named for the run's base."""
     meta = _meta(p) if p.is_file() else {}
     for k in ("base_model", "ss_base_model_version", "base_checkpoint"):
         got = line_of(meta.get(k))
         if got:
             return got, "file"
-    run = rel.split("/", 1)[0] if "/" in rel else ""
+    n = adapter_layers(p) if p.is_file() else 0          # G9-1: layers past 27 and no base said: the 4.6B's, by its layers
+    if n in FTW_LAYERS:
+        return ("ftw", FTW_LAYERS[n]), "layers"
     base = _run_base(kit, run) if run else None
     if base is not None:
         return (line_of(base) if base else ("yue2", "")) or ("yue2", ""), "run"
@@ -115,7 +179,7 @@ def model_line(kit, name):
     """{line, label, inside}: the model in use, and the adapters folded into it (their ids under loras/)."""
     p = paths.engine_gguf(name, kit)
     if not ROOT_RE.match(name) or ".." in name or not p.is_file():
-        return {"line": None, "label": "unknown", "inside": [], "under": None, "gone": []}
+        return {"line": None, "label": "unknown", "inside": [], "under": None, "gone": [], "layers": 0}
     try:
         said = merges.header_value(p, merges.KEY) or ""
     except (OSError, ValueError):
@@ -136,7 +200,13 @@ def model_line(kit, name):
     if not line:
         got = line_of(name)
         line = got if got and got[0] in ("fw", "tw") else ("yue2", "") if (said or (got and got[0] == "yue2")) else None
-    return {"line": line, "label": label(line), "inside": inside, "under": fw, "gone": gone}
+    layers = model_layers(p)
+    named = line_of(name)
+    if named and named[0] == "ftw":                   # G9-1: the 4.6B by its name, whatever is folded into it
+        line = named
+    elif layers in FTW_LAYERS and (not line or line[0] == "yue2"):   # a 38-layer YuE2 its name does not tell
+        line = ("ftw", FTW_LAYERS[layers])
+    return {"line": line, "label": label(line), "inside": inside, "under": fw, "gone": gone, "layers": layers}
 
 
 def merge_step(kit, name):
@@ -161,6 +231,8 @@ def merge_step(kit, name):
 def fit(model, adapter):
     if not model or not adapter:
         return "unknown"
+    if (model[0] == "ftw") != (adapter[0] == "ftw"):  # G9-1: 28 layers against 38: the engine lands most of them on other layers (measured)
+        return "other"
     if {model[0], adapter[0]} == {"fw", "tw"}:       # HERESY 2111: the Tsunami Wave grew over RS-FW 2.4: either wave's adapter on the other
         return "near"
     if model[0] != adapter[0]:
@@ -185,5 +257,6 @@ def report(kit, model, ids):
         inside = rel in m["inside"]
         if not inside and step and (root / rel).is_file():   # the Tsunami Wave's adapter under its run's folder: its step, over the epoch folded under it
             inside = str(_meta(root / rel).get("step") or "") == step and (not m["under"] or line == m["under"])
-        out[rel] = {"base": label(line), "how": how, "fit": fit(m["line"], line), "inside": inside}
-    return {"model": {"name": model, "label": m["label"], "known": m["line"] is not None}, "loras": out}
+        n = adapter_layers(root / rel) if (root / rel).is_file() else 0
+        out[rel] = {"base": label(line), "how": how, "fit": fit(m["line"], line), "inside": inside, "layers": n}
+    return {"model": {"name": model, "label": m["label"], "known": m["line"] is not None, "layers": m["layers"]}, "loras": out}

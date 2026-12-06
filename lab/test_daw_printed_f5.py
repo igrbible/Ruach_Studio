@@ -329,6 +329,50 @@ for k in range(9):
 recs = json.load(open(rec_p, encoding="utf-8"))["exports"]
 check("the record keeps the newest eight, the newest first", len(recs) == 8 and recs[0]["project"] == "p8.zip" and recs[-1]["project"] == "p1.zip", [r["project"] for r in recs])
 
+# 11. G1-1 (2.1.0's soak leftover: «daw-printed matching the newest export only»): two exports that printed the lane differently, a stem rendered
+# from the older one takes the older print (picked in the lane menu from the records shown with their time, ?export=ID), not the newest; past
+# eight records the listing says the older ones are gone, in words; the switch off, the listing answers nothing
+rec_p.unlink(missing_ok=True)
+st, b = ask("/daw/reaper", "POST", json.dumps({"name": T, "daw": {"set": SET, "mix": MIX, "versions": {}}}).encode(), "application/json")
+GUITAR_B = {"gain_db": -3.0, "pan": 0.3, "trim_db": -2.0, "width": 0.8}
+MIX_B = dict(MIX, strips=dict(MIX["strips"], guitar=GUITAR_B))
+st2, b2 = ask("/daw/reaper", "POST", json.dumps({"name": T, "daw": {"set": SET, "mix": MIX_B, "versions": {}}}).encode(), "application/json")
+st, b = ask("/daw/exports?" + q(name=T, set=SET))
+ex = js(b)
+ids = [r.get("id") for r in ex.get("exports") or []]
+check("two exports listed, the newest first, each with its own name and time, the lanes it printed into, nothing gone",
+      st == 200 and st2 == 200 and len(ids) == 2 and len(set(ids)) == 2 and all(ids) and all(r.get("made") for r in ex["exports"])
+      and "guitar" in ex["exports"][0]["lanes"] and ex.get("keep") == 8 and ex.get("dropped") == 0 and ex.get("said") == "", (st, b[:500]))
+old_id, new_id = (ids + ["", ""])[1], (ids + ["", ""])[0]
+st, b = ask("/daw/version?" + q(name=T, set=SET, lane="guitar", file="G old.wav", printed_from="export"), "POST", wav_float(g1.T))
+mn = js(b)
+check("asked with no export named it takes the newest export's print (as before): not what the older project printed",
+      st == 200 and mn.get("printed") == daw_return.snapshot(GUITAR_B) and (mn.get("printed_from") or {}).get("id") == new_id, (st, b[:400]))
+st, b = ask("/daw/version?" + q(name=T, set=SET, lane="guitar", file="G old.wav", printed_from="export", export=old_id), "POST", wav_float(g1.T))
+mo = js(b)
+po = (mo.get("files") or [{}])[0].get("path", "")
+check("a stem rendered from the older export, that export picked: the older record's print, named by its id and time",
+      st == 200 and mo.get("printed") == daw_return.snapshot(GUITAR) and (mo.get("printed_from") or {}).get("id") == old_id
+      and any("exported on" in s for s in mo.get("said") or []), (st, b[:400]))
+go = lane(daw_out.plan(d, {"set": SET, "mix": MIX, "versions": {"guitar": po}}, derived()), "guitar")["audio"] if po else g1 * 0 + 1
+check(f"…and as the lane's version it nulls against the lane that export printed: {dbfs(go - g1):.1f} dBFS (≤ −60)", dbfs(go - g1) <= -60, dbfs(go - g1))
+before = sorted(p.name for p in (d / "derived").glob("return-*"))
+st, b = ask("/daw/version?" + q(name=T, set=SET, lane="guitar", file="G.wav", printed_from="export", export="20200101-000000"), "POST", wav_float(g1.T))
+check("an export no longer on record: 400 in words (the newest eight kept, pick one of those), nothing written",
+      st == 400 and "no longer on record" in js(b).get("error", "") and "newest 8" in js(b).get("error", "")
+      and sorted(p.name for p in (d / "derived").glob("return-*")) == before, (st, b[:300]))
+for k in range(9):
+    daw_return.remember(d, {"set": SET, "printed": {"guitar": {"trim_db": k}}}, f"q{k}.zip")
+st, b = ask("/daw/exports?" + q(name=T, set=SET))
+ex = js(b)
+check("past eight records: eight listed and the older ones said gone, in words (3 of 11)", st == 200 and len(ex.get("exports") or []) == 8
+      and ex.get("dropped") == 3 and "3 older exports are no longer on record" in ex.get("said", ""), (st, b[:400]))
+check("…and the record of before (no id) is still named by its time", daw_return.rec_id({"made": "2026-12-03 10:00:00"}) == "2026-12-03 10:00:00")
+(lab.USER_DIR / "settings.json").write_text(json.dumps({"saved_at": 1, "keys": {}}), encoding="utf-8")
+st, b = ask("/daw/exports?" + q(name=T, set=SET))
+check("the switch off: the listing is refused as the way back is (403, in words), as in 2.1.0 nothing of it answers", st == 403 and "DAW: next features" in js(b).get("error", ""), (st, b[:200]))
+(lab.USER_DIR / "settings.json").write_text(json.dumps({"saved_at": 1, "keys": {"yue2.daw.next": "1"}}), encoding="utf-8")
+
 srv.shutdown()
 print("all passed" if not bad else f"{len(bad)} FAILED")
 sys.exit(1 if bad else 0)

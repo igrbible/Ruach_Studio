@@ -22,6 +22,9 @@ EN = {
     "bridge": "each piece read after the one before it (history)",
     "window": "the window: whole paragraphs, each with its voice's sample, the first piece and the latest in the window",
     "limits": "{#0} pieces reached the frame budget", "scene": "a scene a pass, up to {#0} voices",
+    "moods": "read in the moods' samples: {#0}", "moodMissing": "no sample of the mood, read in the voice's own clip: {#0}",   # HERESY 3253
+    "moodsOff": "the mood tags not heeded", "moodUnknown": "mood tags the Studio does not know, taken out: {#0}",   # 3253b
+    "windowCard": "a whole card's window: {#0} rows, the codec streamed",   # HERESY 3267
     "stalls": "{#0} pieces read again after a silence of more than 4 s inside", "pieceChars": "pieces up to {#0} characters",
     "read": "{#0} s read in {#1} s", "never": "never for training",
     "whisper": "Whisper {#0} % of letters off", "rereads": "{#0} piece(s) read again", "piece": "piece {#0}",

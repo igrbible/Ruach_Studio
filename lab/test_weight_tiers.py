@@ -38,9 +38,9 @@ with tempfile.TemporaryDirectory() as d:
     check("seven tiers, in the rooms' order (2374: the Narrator's, the second room, first)",
           list(t) == ["narrator", "writer", "refiner", "artist", "videographer", "trainer", "merges"], list(t))
     check("the Narrator on a 24 GB card: Drama 3 at Q8_0 (2441)", picks["narrator"] == [("narrator", "Q8_0")], picks["narrator"])   # 2441 (12.11.2026): Q8_0 on a card of 24 GB, Q4_K below; the release-tree lane 13.11 set the check to it
-    check("a 24 GB card: the writer's quality, the Qwen painter at Q6, H3 int8 and SeedVR2 7B, the trainer's bf16 and the listener's Q8_0",
+    check("a 24 GB card: the writer's quality, the Qwen painter at Q6, H3 int8 and SeedVR2 7B, the 4.6B's trainer file (3281) and the listener's Q8_0",
           picks["writer"] == [("writer", "quality")] and picks["artist"] == [("artwork", "all"), ("qwen", "2512-q6")] and
-          picks["videographer"] == [("h3", "int8"), ("upscaler", "7b")] and picks["trainer"] == [("trainer", "bf16"), ("listener", "Q8_0")], picks)
+          picks["videographer"] == [("h3", "int8"), ("upscaler", "7b")] and picks["trainer"] == [("trainer", "ftw-bf16"), ("listener", "Q8_0")], picks)
     check("  the Refiner: MuScriptor's suggested size and FlashSR", picks["refiner"] == [("muscriptor", "large"), ("flashsr", "all")], picks["refiner"])
     # HERESY 2074: the install brings RS-TW 2.0x0.75 now (2065): the room takes the seven RS-FW and RS-TW 2.0x0.9. HERESY 3140: the 4.6B is the
     # default now, so the room takes both RS-TW merges

@@ -22,6 +22,8 @@ from pathlib import Path
 
 import winx                        # HERESY 2934: the environment's Python, nvidia-smi's absence in words
 import paths as studio_paths       # HERESY 2330: where the weights live (not «paths»: paths(kit) below is this file's own)
+from trainer import lr_curve       # G9-2: the LR curve by points, a tower each (the trainer's own module)
+import save_preview                # G9-4: a short song sung with each save, through the Studio's queue (off by default)
 
 AUDIO = {".wav", ".flac", ".mp3", ".ogg", ".m4a"}
 RUNS = {}            # run name -> what its watcher knows: status, step, steps, loss, log tail, VRAM peak
@@ -142,7 +144,12 @@ def datasets(kit, with_runs=True):
     own.update(mert=(studio_paths.at(studio_paths.MISC, kit) / "MERT-v2-FullSong" / "model.safetensors").is_file(),
                head=(P["head"] / "tokenizer_head_joint_v4.pt").is_file())
     out = {"raw": raw, "prepared": prepared, "own": own, "head": P["head"].is_dir(), "gpus": gpus(), "engines": plugin_engines(kit),   # HERESY 2321
-           "no_runs": no_runs()}                    # HERESY 2932: no systemd here, the room says so
+           "no_runs": no_runs(),                    # HERESY 2932: no systemd here, the room says so
+           # G9-5: the Studio's own bases besides YuE2 3B, each with whether its trainer file is here (bf16)
+           "bases": [{"id": FTW_BASE, "label": FTW_BASE, "here": (P["models"] / "checkpoints" / FTW_CKPT["bf16"]).is_file(), "file": FTW_CKPT["bf16"], "default": True},
+                     # HERESY 3281: the 3B by its name too (a run of the Studio's own trainer names one of the two), here when a file of its quants is
+                     {"id": OWN_BASE, "label": OWN_BASE, "here": any(own[q] for q in OWN_CKPT), "file": OWN_CKPT["bf16"]}],
+           "default_base": DEFAULT_BASE}
     if with_runs:
         out["runs"] = runs(kit)["runs"]
     return out
@@ -480,12 +487,24 @@ DEFAULTS = {"steps": 1500, "rank": 32, "rank_ar": 0, "rank_nar": 0, "lr": 1e-4, 
             "nar_phase_epochs": 12,                          # HERESY 1622: at the plateau the sound half on alone, up to 12 epochs
             "ema_epochs": 1.0, "ar_max_tokens": 0,           # HERESY 1662: the moving average's span and the AR's tokens, as train.py's defaults
             "lr_tail_epochs": 0.0, "lr_tail_floor": 0.0,     # HERESY 1752: the rate's fade over the last epochs, down to floor × itself
+            "preview_saves": False,                          # G9-4: each save sings a short preview through the Studio's queue (the lab's, not the trainer's)
             "vram_meter": False, "ar_cap_tokens": 0, "long_off_card0": False,   # HERESY 1832: 1815's meter and guard, off as train.py's own
             "val_groups": {}, "stop_ce_groups": [], "stop_ce_rises": 2, "stop_kl_max": 0.0}   # HERESY 1944: held-out by group, the stop-crane (train.py)
 # HERESY 1085: engine "ruach" is the Studio's own trainer (lab/trainer, ported from Ostris' MIT code, exact on
 # parity: lab/trainer/PARITY.md), bf16 weights (Viktor: "не квантуй ничего"), Direct, score mode (1420), separated (1422).
 # HERESY 1422: the only one: AI-Toolkit, kept as the reference till then, left the Studio.
 OWN_CKPT = {"bf16": "yue2_3b_bf16.safetensors", "int8": "yue2_3b_int8_convrot.safetensors"}
+# G9-5 (the PLAN's order of 16.11.2026: «обучение своих LoRA на 4.6B переходит из приватного плагина в публичный Тренер»): the Studio's default
+# model a run's base by its name; its trainer files are the published comfy ones (goldhub/YuE2-RS-FTW-4.6B, comfyui/…), 38 layers, which
+# trainer/load.py takes at their own depth (HERESY 2321); its adapters say base_model «YuE2-RS-FTW-4.6B» (lora_bases: the 4.6B's line, 3243)
+FTW_BASE = "YuE2-RS-FTW-4.6B"
+FTW_CKPT = {"bf16": "yue2_rs_ftw_4.6b_bf16.safetensors", "int8": "yue2_rs_ftw_4.6b_int8_convrot.safetensors"}
+# HERESY 3281 (Viktor 04.12.2026: «База у Тренера по умолчанию - 4.6B. Но лучше прикрутить диалоговое окно.»): a new run that names no base trains on
+# the 4.6B; «YuE2-3B» names the 3B (the Studio's own trainer files, OWN_CKPT, by the quant asked). A run that goes on keeps its own base, and a run
+# whose options name none trained on the 3B (every run of the Studio's own trainer before 3281)
+OWN_BASE = "YuE2-3B"
+DEFAULT_BASE = FTW_BASE
+FTW_FETCH = "Engine → Models → LoRA trainer's base → YuE2-RS-FTW-4.6B bf16 fetches it (heresy/fetch-heresy.sh --trainer ftw-bf16), or choose the base YuE2-3B"
 BASE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,160}\.safetensors$")
 # HERESY 2112 (Viktor 27.10.2026: «адаптеры голосовые нужно тюнить/тренировать на тех весах YuE2, на которых собираешься их использовать»): the Studio's
 # default since 2.0.6, RS-TW 2.0x0.75, a run's base too. A merge named by itself (RS-TW-2.0x0.75) is its trainer file, yue2_3b_<merge>_bf16.safetensors,
@@ -494,11 +513,37 @@ MERGE_RE = re.compile(r"^RS-(?:FW|TW)-\d+(?:\.\d+)?x\d+(?:\.\d+)?$")
 FOLDED_RE = re.compile(r"^yue2_3b_(RS-(?:FW|TW)-\d+(?:\.\d+)?x\d+(?:\.\d+)?)_bf16\.safetensors$")
 
 
+def run_base(P, spec, run):
+    """HERESY 3281: the base a run of the Studio's own trainer trains on: the one its spec names; none named, a run that goes on (Go on, Resume, a run
+    of this name) its own, the 3B where its options name none; a new run the Studio's default, YuE2-RS-FTW-4.6B (base_checkpoint says in words, with
+    where to fetch it, when its trainer file is not here: never the 3B in its place)"""
+    base = str(spec.get("base") or "").strip()
+    if base:
+        return base
+    d = P["runs"] / run
+    if (d / "run.json").is_file():
+        try:
+            return str((_meta(d).get("options") or {}).get("base") or OWN_BASE)
+        except (ValueError, OSError):
+            return OWN_BASE
+    return DEFAULT_BASE
+
+
 def base_checkpoint(P, spec):
     """HERESY 1792: the weights a run trains on, (path, quant, base): «base», a file of models/comfy/checkpoints/ named by itself (a merge
     folded into the trainer's own layout: heresy/MISC/claude-tc/finetune/fold_base.py), bf16; else the Studio's own by its quant, as before.
     HERESY 2112: or a merge by its name (RS-TW-2.0x0.75), or its trainer file where the fold left it, models/<merge>/; the base said is the file's name"""
     base = str(spec.get("base") or "").strip()
+    if base == FTW_BASE:                               # G9-5: the 4.6B by its name, its trainer file by the quant asked
+        quant = str(spec.get("quant") or "bf16")
+        quant = quant if quant in FTW_CKPT else "bf16"
+        ckpt = P["models"] / "checkpoints" / FTW_CKPT[quant]
+        if not ckpt.is_file():
+            raise FileNotFoundError(f"the 4.6B's trainer weights, {ckpt.name}, are not in {studio_paths.COMFY}/checkpoints/ "
+                                    f"(they are comfyui/{ckpt.name} of goldhub/YuE2-RS-FTW-4.6B): " + FTW_FETCH)   # HERESY 3281: and where to fetch it
+        return ckpt, quant, FTW_BASE
+    if base == OWN_BASE:                               # HERESY 3281: the 3B by its name, its own files by the quant asked, as when none was named before
+        base = ""
     if base.startswith("plugin:"):                     # HERESY 2321: a base a plugin's trainer offers (its file; train() lays its overlay over it)
         b = plugin_base(P["runs"].parent, base)
         return Path(b["path"]), "bf16", base
@@ -835,6 +880,7 @@ def checkpoints(kit, run, d=None):
     per = meta.get("tracks") or (meta.get("options") or {}).get("steps_per_epoch") or 0
     out = []
     files = sorted((d / "output").rglob("*.safetensors")) if (d / "output").is_dir() else []
+    pv = save_preview.read(d) if (d / "previews.json").is_file() else {}   # G9-4: each save's preview, for its chip
     # HERESY 1167 (Viktor: «последний чекпоинт дублируется в списке. В каждой сессии»): the final file, no step in its name,
     # is the last epoch's twin: listed only when no numbered checkpoint has its step
     numbered = {int(m.group(1)) for m in (CKPT_RE.search(f.name) for f in files) if m}
@@ -847,6 +893,8 @@ def checkpoints(kit, run, d=None):
         out.append({"file": str(f.relative_to(d)), "step": step, "epoch": round(step / per, 2) if per and step else None,
                     "bytes": f.stat().st_size, "saved": f.stat().st_mtime,
                     "lora": f"{run}/{name}" if name and (P["loras"] / run / name).is_file() else None})
+        if pv.get(out[-1]["file"]):
+            out[-1]["preview"] = pv[out[-1]["file"]]
     return out
 
 
@@ -903,6 +951,8 @@ def publish(kit, run, file):
             if not target.exists():
                 try:
                     os.link(d / file, target)
+                except FileExistsError:                   # G9-4: made meanwhile (the run's end and a save's preview at once): the one there is it, no second copy
+                    pass
                 except OSError:
                     shutil.copy2(d / file, target)
             return {"name": run, "lora": f"{run}/{target.name}"}
@@ -1361,6 +1411,11 @@ def _watch(kit, run):
             job["vram_peak_mb"] = max(job["vram_peak_mb"], int(out.split()[0]))
         except (ValueError, IndexError, OSError, subprocess.SubprocessError):
             pass
+        if (meta.get("options") or {}).get("preview_saves"):   # G9-4: a new save sings its preview, one at a time
+            try:
+                save_preview.tick(kit, run, d, checkpoints(kit, run, d), publish)
+            except (OSError, ValueError) as e:
+                print(f"[train] {run}: the saves' previews: {e}", flush=True)
         if int(time.time()) % 60 < 5:                    # now and then into run.json, so a restart loses nothing
             m = _meta(d)                                  # as it is on disk: a stop may have marked it
             m.update(step=job["step"], loss=job["loss"], vram_peak_mb=job["vram_peak_mb"])
@@ -1398,6 +1453,11 @@ def _watch(kit, run):
         job["lora"] = f"{run}/{run}.safetensors"
     meta.update({k: job.get(k) for k in ("status", "step", "loss", "error", "lora", "lora_last", "vram_peak_mb")}, ended=time.time())
     _save_meta(d, meta)
+    if (meta.get("options") or {}).get("preview_saves"):   # G9-4: the last saves too, after the run's end
+        try:
+            save_preview.tick(kit, run, d, checkpoints(kit, run, d), publish)
+        except (OSError, ValueError) as e:
+            print(f"[train] {run}: the saves' previews: {e}", flush=True)
 
 
 _ADOPT = {"lock": threading.Lock(), "at": 0.0}
@@ -1449,6 +1509,8 @@ def resume(kit):
         except (ValueError, OSError):
             continue
     adopt(kit, every=0)
+    if P["runs"].is_dir():                               # G9-4: an ended run's previews left half-way (no watcher ticks it again) taken up
+        save_preview.resume(kit, P["runs"], checkpoints, publish)
 
 
 def run_cards(meta):
@@ -1487,6 +1549,7 @@ def train(kit, spec, gpu_picker, more_cards=None):
     for k, v in spec.items():
         if k in DEFAULTS:
             o[k] = type(DEFAULTS[k])(v) if not isinstance(DEFAULTS[k], bool) else bool(v)
+    o["lr_curve"] = {t: p for t, p in lr_curve.curves(spec.get("lr_curve")).items() if p}   # G9-2: refused in words before anything is written
     if not spec.get("transcriber"):                    # HERESY 2359: unsaid, the set's own (its sheets' transcriber); a set without sheets, bf16
         o["transcriber"] = set_transcriber(P["prepared"] / dataset) or NEW_SET_TRANSCRIBER
     # HERESY 1668: a new run given its rank alone, the halves 1:2 (the music half at half, the sound half at the rank)
@@ -1547,6 +1610,10 @@ def train(kit, spec, gpu_picker, more_cards=None):
             raise FileNotFoundError(f"SheetSage2-Refined is not installed: {studio_paths.MISC}/SheetSage2-Refined-F16.gguf")
         if o["do_separation"] and not (studio_paths.at(studio_paths.REFINER_SEPARATION, kit) / "roformer" / "model_bs_roformer_ep_317_sdr_12.9755.ckpt").is_file():
             raise FileNotFoundError(f"the separation needs the Studio's separator ({studio_paths.REFINER_SEPARATION}/roformer/model_bs_roformer_ep_317_sdr_12.9755.ckpt)")   # HERESY 1422
+        named = str(spec.get("base") or "").strip()
+        spec = dict(spec, base=run_base(P, spec, run))   # HERESY 3281: none named, the 4.6B for a new run, its own for a run that goes on
+        if not named and spec["base"] == FTW_BASE and not (P["models"] / "checkpoints" / FTW_CKPT.get(str(spec.get("quant") or "bf16"), "-")).is_file():
+            spec["quant"] = "bf16"                     # the quant asked was the 3B's (int8): the 4.6B in bf16, the file Engine → Models fetches
         ckpt, o["quant"], base = base_checkpoint(P, spec)   # HERESY 1792: a base the run names (a merge), else the Studio's own
         if base:
             o["base"] = base
@@ -1561,6 +1628,10 @@ def train(kit, spec, gpu_picker, more_cards=None):
                                     "val_groups", "stop_ce_groups", "stop_ce_rises", "stop_kl_max")}}   # HERESY 1944   # HERESY 1497, 1622, 1662, 1752, 1832
         if o.get("overlay"):
             cfg["overlay"] = o["overlay"]               # HERESY 2321: load.py lays it over the checkpoint
+        if base == FTW_BASE:
+            cfg["base_name"] = FTW_BASE                 # G9-5: the saves' base_model, the model's name rather than its trainer file's
+        if o["lr_curve"]:
+            cfg["lr_curve"] = o["lr_curve"]             # G9-2: the trainer's rate a step, each tower with points on its own
         if o["cot"] != "off":                         # HERESY 1420: score mode, AI-Toolkit's abc_dropout
             cfg["abc_dropout"] = 0.5
         if o["do_separation"]:                        # HERESY 1422: the separation, AI-Toolkit's weights

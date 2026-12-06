@@ -2058,12 +2058,14 @@
     var list = empty.length ? empty : p.shots.map(function (s, i) { return i; });
     var heroes = list.filter(heroIn);
     if (heroes.length && !p.hero) return say(tr("Pick the hero's picture first: «The look of the clip» → The hero"), true);
-    var ask = empty.length ? tr(ASK_DRAW).replace("{0}", list.length).replace("{1}", heroes.length) : tr(ASK_REDRAW).replace("{0}", list.length);
+    var ask = empty.length ? tr(DRAW_EVERY.on ? ASK_DRAW : ASK_DRAW_ONE).replace("{0}", list.length).replace("{1}", heroes.length) : tr(ASK_REDRAW).replace("{0}", list.length);
     window.HeresyDialog.confirm(ask, { ok: "Draw" }).then(function (ok) {
       if (!ok) return;
       var prompts = {};
       list.forEach(function (i) { prompts[i] = picturePromptOf(i); });
-      settled().then(function () { return api("/video/frames", { name: t.name, shots: list, prompts: prompts, heroes: heroes }); })
+      var ask = { name: t.name, shots: list, prompts: prompts, heroes: heroes };
+      if (DRAW_EVERY.on) ask.cards = "all";               // G10-3: the option on; off, the request as before
+      settled().then(function () { return api("/video/frames", ask); })
         .then(function (b) { state.frames = b; framesPaint(); say(tr("the Artist: {0} of {1}").replace("{0}", b.done || 0).replace("{1}", b.total || list.length)); framesLoad(); })
         .catch(function (e) { say(e.message, true); });
     });
@@ -2071,6 +2073,26 @@
   // HERESY 2322: on every free card at once, each card's painter loaded once for its share
   var ASK_DRAW = "The Artist draws the {0} shots that have no picture yet?\n\n{1} of them with the hero: Qwen-Image 2.1 from the hero's picture, then 2512 over it; the others by 2512 from their scene. On every free card at once, each card loading its painter once for all its shots; each picture goes into its shot as it comes.";
   var ASK_REDRAW = "Every shot has its picture. Draw all {0} again? The pictures they have are put aside, not deleted.";
+  // G10-3 (Viktor 28.11.2026 on 2322: «оставить опцией (по умолчанию выключено)»): every free card only when the toggle beside 🎨 is pressed (kept in
+  // this browser); off, one card, its painter loaded once for all the shots, the other cards left to the songs and the rest
+  var ASK_DRAW_ONE = "The Artist draws the {0} shots that have no picture yet?\n\n{1} of them with the hero: Qwen-Image 2.1 from the hero's picture, then 2512 over it; the others by 2512 from their scene. On one free card, its painter loaded once for all the shots; each picture goes into its shot as it comes.";
+  var EVERY_TIP = "Every free card: the shots drawn on every free card at once, each card loading its painter once for its share. Not pressed: one card, the other cards left to the songs and the rest";
+  var DRAW_EVERY = { on: false };
+  function drawEveryMount() {
+    var at = $("vdDrawAll");
+    if (!at || $("vdDrawEvery")) return;
+    try { DRAW_EVERY.on = localStorage.getItem("yue2.vdDrawEvery") === "1"; } catch (e) { /* private window */ }
+    var b = document.createElement("button");
+    b.type = "button"; b.id = "vdDrawEvery"; b.className = "btn ghost small icon-only";
+    b.setAttribute("aria-pressed", DRAW_EVERY.on ? "true" : "false");
+    b.setAttribute("aria-label", "Every free card"); b.dataset.tip = EVERY_TIP;
+    b.innerHTML = vdIco("layers", "\u29c9");
+    b.addEventListener("click", function () {
+      DRAW_EVERY.on = !DRAW_EVERY.on; b.setAttribute("aria-pressed", DRAW_EVERY.on ? "true" : "false");
+      try { if (DRAW_EVERY.on) localStorage.setItem("yue2.vdDrawEvery", "1"); else localStorage.removeItem("yue2.vdDrawEvery"); } catch (e) { /* private window */ }
+    });
+    at.insertAdjacentElement("afterend", b);
+  }
   function framesLoad() {
     var t = state.take;
     if (!t || t.session || !state.plan || !state.plan.exists) return;
@@ -2106,7 +2128,7 @@
     window.HeresyDialog.confirm(tr(ASK_ALL).replace("{0}", list.length) + (long ? "\n\n" + tr(ASK_LONG).replace("{0}", long) : ""), { ok: "Shoot all" }).then(function (ok) { if (ok) shoot(list, "draft"); });
   }
   var ASK_ALL = "Shoot all {0} shots with MiniMax H3 as drafts?\n\nOn the free cards, a few minutes a shot; the clip takes each shot's video as it comes.";
-  var DRAW_TIP = "The Artist draws every shot that has no picture yet, two at a time on the free cards: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes";   // HERESY 2588: #vdDrawAll's own
+  var DRAW_TIP = "The Artist draws every shot that has no picture yet: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes";   // HERESY 2588: #vdDrawAll's own
   var ASK_LONG = "{0} of them are longer than one pass of H3 at 1280 × 704 (about 5 s): each would get a seam every 5 s. «✂ Cut the long shots» first cuts them cleanly.";
   if (window.HeresyScreens) window.HeresyScreens.on(tlScreenPaint);   // HERESY 2900: a screen added or gone
   function wire() {
@@ -2223,6 +2245,7 @@
     if ($("vdShootAll")) $("vdShootAll").addEventListener("click", shootAll);   // HERESY 1868
     if ($("vdUpAll")) $("vdUpAll").addEventListener("click", upscaleAll);   // HERESY 1876b
     if ($("vdDrawAll")) $("vdDrawAll").addEventListener("click", drawAll);   // HERESY 1913
+    drawEveryMount();                                       // G10-3: the key frames on every free card, off by default
     if ($("vdSplitLong")) $("vdSplitLong").addEventListener("click", splitLong);   // HERESY 2356
     try { state.clipLyrics = localStorage.getItem("yue2.vdClipLyrics") === "1"; if ($("vdClipBetween")) $("vdClipBetween").value = localStorage.getItem("yue2.vdClipBetween") || "cut"; } catch (e) { /* private window */ }   // HERESY 1916
     try { state.clipTitles = localStorage.getItem("yue2.vdClipTitles") === "1"; } catch (e) { /* private window */ }   // HERESY 1948

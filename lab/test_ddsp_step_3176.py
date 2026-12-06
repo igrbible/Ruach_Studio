@@ -1,4 +1,4 @@
-"""HERESY 3176 (DAW Ф3 · 04): the step «Instrument (DDSP)» (builtin_steps/ruach/ddsp.py) on the processor, nothing fetched. Dark until 2.1.1: the
+"""HERESY 3176 (DAW Ф3 · 04): the step «Instrument (DDSP)» (builtin_steps/ruach/ddsp.py) on the processor, nothing fetched. Dark until 2.2.0: the
 Studio's /plugins lists it only to a page that asks (next=1), every other step listed as before; it works on one lane (the DAW's insert). Led by a
 vocal stem (a voice made here: a glide, a vibrato, a breath between its phrases) the result has the lane's length and rate and its pitch follows
 the voice's within 25 cents (median); led by a note lane (a MIDI set beside the lane, 3118's way) every note starts within 15 ms of its onset, at
@@ -40,7 +40,7 @@ spec = importlib.util.spec_from_file_location("ddsp_step", HERE / "builtin_steps
 step = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(step)
 
-# ── dark until 2.1.1 ─────────────────────────────────────────────────────────────────────────────────────────────────
+# ── dark until 2.2.0 ─────────────────────────────────────────────────────────────────────────────────────────────────
 plugs = plugin_kit.load_all(HERE / "no-such-user-plugins", HERE / "builtin_steps")[0]
 dark = [s["id"] for p in plugin_kit.public(plugs) for s in p["steps"]]
 lit = {s["id"]: s for p in plugin_kit.public(plugs, True) for s in p["steps"]}

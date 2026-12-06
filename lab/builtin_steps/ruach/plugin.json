@@ -1460,6 +1460,7 @@
   },
   {
    "id": "vupscale",
+   "lane": ["vocals", "lead_vocal", "backing_vocals"],
    "label": "Voice upscale",
    "say": "the voices' top redrawn",
    "tip": "The separators work at 44.1 kHz and dull a voice's top: its air, its breath, the edge of its consonants. UniverSR draws that top anew on the voice stems only, keeping each below its cutoff sample for sample, and gives them back at the set's own rate as versions of their stems for the DAW. The rest of the set is left as it is. The bundle (HERESY 1583) draws it three times, with UniverSR, Apollo-vocal and FlashSR, and blends them above the cut as the separators' ensembles do: averaged, the loudest, or air (averaged up to 16 kHz, the loudest above). Apollo-vocal (baicai1145, CC BY-NC-SA 4.0: not for commercial use) and FlashSR (Jaekwon Im, no licence stated yet) come from their authors on first use, never with the Studio.",

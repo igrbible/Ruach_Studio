@@ -39,8 +39,28 @@
       '<table class="sc-table"><tr><th></th><th>notes</th><th>a minute</th><th>range</th><th>sounding</th><th>chords</th></tr>' +
       row("Vocal", v) + row("Ins", i) + "</table>" +
       '<p class="sc-ratio">Ins : Vocal = <strong class="mono">' + esc(r.ratioText) + "</strong>" +
-      (r.ratio !== null ? ' = <strong class="mono">' + r.ratio.toFixed(2) + "</strong>" : "") + " · " + lead + "</p>" + keyLine(host, abc, s);
+      (r.ratio !== null ? ' = <strong class="mono">' + r.ratio.toFixed(2) + "</strong>" : "") + " · " + lead + "</p>" + keyLine(host, abc, s) + introLine(host, abc);
     return s;
+  }
+  // HERESY 3282 (Viktor 04.12.2026: «Да, можно добавить сторожа и расширение интро одним ключевым аккордом»): a torn intro said under the score
+  // (heresy-abc.js introGuard: a riff, then the instruments stop dead before the voice comes in, again and again), and its fix at a click: on the
+  // form's score the gaps are filled with the key chord in place; on a take's score its filled copy goes into the form, to be sung from there.
+  // Nothing is changed unasked, and a score it cannot read is not said to be whole (the check's own line says why it is not read)
+  function introLine(host, abc) {
+    var g = null, f = null;
+    try { g = A.introGuard ? A.introGuard(abc) : null; } catch (e) { g = null; }
+    if (!g || !g.flagged) return "";
+    try { f = A.introFill(abc); } catch (e) { f = null; }
+    var mean = g.tears.reduce(function (a, t) { return a + t.still_s; }, 0) / g.tears.length;
+    var say = tr("Torn intro: {0} times in its first {1} s the instruments stop for about {2} s right after a riff, before the voice comes in. The music half plays such a score literally: riff, then near silence.")
+      .replace("{0}", g.tears.length).replace("{1}", Math.round(g.lead_s)).replace("{2}", (Math.round(mean * 10) / 10).toFixed(1));
+    var form = host.id === "formScoreCheck", btn = "";
+    if (f && f.filled) {
+      var tip = tr("Keeps every bar, the meter, the riff, the chord symbols and the voice: only the instruments' held notes and rests after the riff become the key chord {0}, played at the riff's pulse").replace("{0}", f.chord);
+      btn = '<button type="button" class="btn ghost small sc-intro" data-sc-intro="1" data-tip="' + esc(tip) + '">' +
+        esc((form ? tr("Fill the gaps with the key chord {0}") : tr("Into the form with the gaps filled ({0})")).replace("{0}", f.chord)) + "</button>";
+    }
+    return '<p class="sc-warn sc-intro-warn" data-intro-tears="' + g.tears.length + '">⚠ ' + esc(say) + "</p>" + (btn ? '<p class="sc-keys">' + btn + "</p>" : "");
   }
   // HERESY 2444 (Viktor 12.11.2026: «ДА… Смягчи и если можно, чтобы высчитать по расположению базового нотного ряда, предложить один или два
   // варианта для K:»): a score without its key line is read and sung as written (2433), never refused; the line says so, and offers the key
@@ -129,10 +149,28 @@
     $("formMidi").addEventListener("click", function () { midiOut($("abc").value, hooks.title()); });
     // HERESY 2444: a key the check offers, put into the form's score at a click
     $("formScoreCheck").addEventListener("click", function (e) {
+      if (e.target.closest("[data-sc-intro]")) return fillIntro($("abc").value, false);   // HERESY 3282
       var b = e.target.closest("[data-sc-key]");
       if (!b) return;
       try { set(A.insertKey($("abc").value, b.dataset.scKey)); toast(tr("K:{0} is in the score's header").replace("{0}", b.dataset.scKey)); }
       catch (error) { toast(error.message, true); }
+    });
+    // HERESY 3282: the torn intro's fix, on the form's score in place, from a take's score into the form (asked first when the form holds a score)
+    function fillIntro(abc, fromTake) {
+      var r;
+      try { r = A.introFill(abc); } catch (error) { toast(error.message, true); return; }
+      if (!r.filled) return;
+      var put = function () {
+        set(r.abc);
+        var off = document.querySelector('input[name="cot"]:checked'), full = document.querySelector('input[name="cot"][value="full"]');
+        if (fromTake && full && (!off || off.value === "off")) full.click();   // a score with its chord symbols is sung in Full, as the chord bed's
+        toast(tr("{0} gaps of the intro now play the key chord {1}").replace("{0}", r.filled).replace("{1}", r.chord));
+      };
+      if (!fromTake || !($("abc").value || "").trim()) return put();
+      window.HeresyDialog.confirm(tr("Replace the score in the form with this take's score, its intro filled?"), { ok: tr("Replace") }).then(function (ok) { if (ok) put(); });
+    }
+    if ($("takeScoreCheck")) $("takeScoreCheck").addEventListener("click", function (e) {
+      if (e.target.closest("[data-sc-intro]") && takeAbc) fillIntro(takeAbc, true);
     });
     $("formMarkers").addEventListener("click", function () { markersOut($("abc").value, hooks.title()); });
     // HERESY 1704: the chord bed's row: the key and the tempo from the style when it names them, a new draw at each press

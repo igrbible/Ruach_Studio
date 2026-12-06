@@ -148,4 +148,72 @@ with tempfile.TemporaryDirectory() as t:
     check("2216: with the named file in place, the header alone says inside", p["YuE2-RS-TW/YuE2-RS-TW-e002.0.safetensors"]["inside"]
           and not p["a-run/a-run-e002.safetensors"]["inside"], p)
 
+
+# G9-1: the 4.6B (YuE2 grown to 38 layers) is a line of its own; the engine lands a 28-layer adapter's layers by number (measured:
+# heresy/MISC/claude-arc/day-2026-12-03/g9/fit46.json), so YuE2's, RS-FW's and RS-TW's adapters are «other» on it, and its own «other» on 28 layers
+def gguf_cfg(p, layers, recipe=None):
+    """A GGUF with yue2.config_json (num_hidden_layers) and, when asked, heresy.merged_loras."""
+    p.parent.mkdir(parents=True, exist_ok=True)
+    kvs = [(b"yue2.config_json", json.dumps({"model_type": "yue2", "num_hidden_layers": layers}).encode())]
+    if recipe is not None:
+        kvs.append((b"heresy.merged_loras", recipe.encode()))
+    kv = b"".join(struct.pack("<Q", len(k)) + k + struct.pack("<I", 8) + struct.pack("<Q", len(v)) + v for k, v in kvs)
+    p.write_bytes(b"GGUF" + struct.pack("<I", 3) + struct.pack("<QQ", 0, len(kvs)) + kv)
+
+
+def layered(p, meta, layers):
+    """An adapter whose tensors name model.layers.0 … layers-1 (peft's names), its metadata as given."""
+    p.parent.mkdir(parents=True, exist_ok=True)
+    head = {"__metadata__": meta}
+    off = 0
+    for i in range(layers):
+        for ab in ("lora_A", "lora_B"):
+            head[f"base_model.model.model.layers.{i}.self_attn.q_proj.{ab}.weight"] = {"dtype": "F32", "shape": [1], "data_offsets": [off, off + 4]}
+            off += 4
+    b = json.dumps(head).encode()
+    p.write_bytes(struct.pack("<Q", len(b)) + b + b"\0" * off)
+
+
+with tempfile.TemporaryDirectory() as t:
+    kit = Path(t)
+    L = kit / "loras"
+    layered(L / "voice-3b/voice-3b-e010.safetensors", {"studio": "Ruach Studio"}, 28); run(kit, "voice-3b", "")
+    layered(L / "fw24/fw24-e001.safetensors", {"base_model": "yue2_3b_RS-FW-e002.4-m0.75_bf16.safetensors"}, 28)
+    layered(L / "tw20/tw20-e001.safetensors", {"base_model": "yue2_3b_RS-TW-2.0x0.75_bf16.safetensors"}, 28)
+    layered(L / "v46/v46-e001.safetensors", {"studio": "Ruach Studio", "base_model": "YuE2-RS-FTW-4.6B"}, 38)
+    layered(L / "bare46/bare46.safetensors", {}, 38)
+    layered(L / "bare28/bare28.safetensors", {}, 28)
+    for q in ("Q8_0", "Q6_K", "BF16"):
+        gguf_cfg(B.paths.engine_gguf(f"YuE2-RS-FTW-4.6B-{q}.gguf", kit), 38)
+    gguf_cfg(B.paths.engine_gguf("YuE2-3B-Q8_0.gguf", kit), 28)
+    gguf_cfg(B.paths.engine_gguf("my-grown-model.gguf", kit), 38)
+    gguf_cfg(B.paths.engine_gguf("YuE2-RS-FTW-4.6B-voice-Q8_0.gguf", kit), 38, "loras/fw24/fw24-e001.safetensors@0.5,0.5")
+    check("G9-1 names: the 4.6B is its own line by its file, its repo, its trainer's word; not YuE2 any more", B.line_of("YuE2-RS-FTW-4.6B-Q8_0.gguf") == ("ftw", "4.6")
+          and B.line_of("goldhub/YuE2-RS-FTW-4.6B") == ("ftw", "4.6") and B.line_of("YuE2-RS-FTW-4.6B") == ("ftw", "4.6") and B.label(("ftw", "4.6")) == "YuE2-RS-FTW-4.6B"
+          and B.line_of("YuE2-3B-Q8_0.gguf") == ("yue2", "") and B.line_of("YuE2-RS-TW-e002.0.safetensors") == ("tw", "2.0"))
+    ids = ["voice-3b/voice-3b-e010.safetensors", "fw24/fw24-e001.safetensors", "tw20/tw20-e001.safetensors", "v46/v46-e001.safetensors", "bare46/bare46.safetensors", "bare28/bare28.safetensors"]
+    r = B.report(kit, "YuE2-RS-FTW-4.6B-Q8_0.gguf", ids)
+    rl = r["loras"]
+    check("G9-1 on the 4.6B: known, 38 layers; YuE2's, RS-FW's and RS-TW's 28-layer adapters other, each with its 28 layers said", r["model"]["label"] == "YuE2-RS-FTW-4.6B" and r["model"]["known"]
+          and r["model"]["layers"] == 38 and all(rl[i]["fit"] == "other" and rl[i]["layers"] == 28 for i in ids[:3]) and rl["bare28/bare28.safetensors"]["fit"] == "other", r)
+    check("G9-1 on the 4.6B: an adapter trained on it same (by its file's word), one of 38 layers with no word same too, by its layers", rl["v46/v46-e001.safetensors"]["fit"] == "same"
+          and rl["v46/v46-e001.safetensors"]["how"] == "file" and rl["v46/v46-e001.safetensors"]["layers"] == 38 and rl["bare46/bare46.safetensors"]["fit"] == "same"
+          and rl["bare46/bare46.safetensors"]["how"] == "layers" and rl["bare46/bare46.safetensors"]["base"] == "YuE2-RS-FTW-4.6B", rl)
+    q6 = B.report(kit, "YuE2-RS-FTW-4.6B-Q6_K.gguf", ids[:1])["loras"]["voice-3b/voice-3b-e010.safetensors"]["fit"]
+    y = B.report(kit, "YuE2-3B-Q8_0.gguf", ids)
+    check("G9-1: every quant of the 4.6B the same; on YuE2-3B (28 layers) the 4.6B's adapters other, YuE2's same", q6 == "other" and y["model"]["layers"] == 28
+          and y["loras"]["v46/v46-e001.safetensors"]["fit"] == "other" and y["loras"]["bare46/bare46.safetensors"]["fit"] == "other"
+          and y["loras"]["voice-3b/voice-3b-e010.safetensors"]["fit"] == "same" and y["loras"]["fw24/fw24-e001.safetensors"]["fit"] == "other", y)
+    g = B.report(kit, "my-grown-model.gguf", ids[:1] + ["v46/v46-e001.safetensors"])
+    v = B.report(kit, "YuE2-RS-FTW-4.6B-voice-Q8_0.gguf", ids[1:2])
+    check("G9-1: a 38-layer GGUF its name does not tell reads as the 4.6B; an RS-FW adapter folded into the 4.6B leaves it the 4.6B (the folded one inside and other)",
+          g["model"]["label"] == "YuE2-RS-FTW-4.6B" and g["loras"]["voice-3b/voice-3b-e010.safetensors"]["fit"] == "other" and g["loras"]["v46/v46-e001.safetensors"]["fit"] == "same"
+          and v["model"]["label"] == "YuE2-RS-FTW-4.6B" and v["loras"]["fw24/fw24-e001.safetensors"]["inside"] and v["loras"]["fw24/fw24-e001.safetensors"]["fit"] == "other", (g, v))
+    check("G9-1 fit by families: ftw against yue2, fw, tw other either way; ftw on ftw same", B.fit(("ftw", "4.6"), ("yue2", "")) == "other" and B.fit(("ftw", "4.6"), ("fw", "2.4")) == "other"
+          and B.fit(("ftw", "4.6"), ("tw", "2.0")) == "other" and B.fit(("yue2", ""), ("ftw", "4.6")) == "other" and B.fit(("tw", "2.0"), ("ftw", "4.6")) == "other"
+          and B.fit(("ftw", "4.6"), ("ftw", "4.6")) == "same")
+    old = B.report(kit, "YuE2-3B-Q8_0.gguf", [])
+    check("G9-1: the old keys stay as they were (base, how, fit, inside) beside the new layers", all({"base", "how", "fit", "inside", "layers"} <= set(x) for x in old["loras"].values())
+          and {"name", "label", "known", "layers"} <= set(old["model"]), old)
+
 sys.exit(1 if FAILS else 0)

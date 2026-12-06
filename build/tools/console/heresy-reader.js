@@ -222,6 +222,15 @@
     ".rd-voice { display: flex; gap: 8px; align-items: flex-start; }",
     ".rd-voice > .hc-box, .rd-voice > select { flex: 1 1 auto; min-width: 0; }",
     ".rd-cast { display: flex; flex-direction: column; gap: 8px; }",
+    // HERESY 3253: the voice's moods, a chip each: its name marks the paragraph at the cursor, beside it the sample's listen, add or replace, put aside
+    ".rd-mood-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }",
+    ".rd-mood { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 2px; border: 1px dashed var(--line-soft); border-radius: 999px; }",
+    ".rd-mood.has { border-style: solid; border-color: color-mix(in srgb, var(--amber) 55%, var(--line-soft)); }",
+    ".rd-mood .rd-mood-tag { border-radius: 999px; padding: 0 10px; } .rd-mood:not(.has) .rd-mood-tag { color: var(--muted); }",
+    ".rd-mood .rd-ib { min-width: 28px; height: 28px; }",
+    ".rd-own.is-mood .rd-own-id { display: none; }",
+    ".rd-own-run { flex: 0 1 220px; min-width: 0; }",
+    ".rd-own-runbox:not([hidden]) { display: contents; }",   // 3253b: the box only shows or hides; the bar lays out its select as before
     ".rd-spk { display: grid; grid-template-columns: minmax(80px, 170px) minmax(0, 1fr) auto; gap: 8px; align-items: center; }",
     ".rd-spk-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
     ".rd-spk-v { min-width: 0; }",
@@ -464,6 +473,9 @@
       '<select id="rdVoice" data-hc-pick="1" data-tip="' + esc(E("reader.voice.tip")) + '"></select>' +
       ib("vol-hi", "rdListen", E("reader.listen"), E("reader.listen.tip")) + ib("square-pen", "rdVoiceEdit", E("reader.voice.edit"), E("reader.voice.edit.tip")) +   // HERESY 2885
       ib("trash-2", "rdVoiceDel", E("reader.voice.del"), E("reader.voice.del.tip")) + "</div></div>" +   // HERESY 2645
+      // HERESY 3253 (the mockup of 18.11.2026, «A · настроения внутри голоса», approved 20.11; 2.2.0, behind Engine → Defaults → «DAW: next features»)
+      '<div class="field rd-moods" id="rdMoods" hidden><span class="label" data-tip="' + esc(E("reader.moods.tip")) + '">' + esc(E("reader.moods")) + '</span>' +
+      '<div class="rd-mood-row" id="rdMoodRow"></div></div>' +
       '<div class="field" id="rdCastBox" hidden><span class="label">' + esc(E("reader.speakers")) + '</span><div class="rd-cast" id="rdCast"></div></div>' +
       '<div class="rd-row"><label class="field"><span class="label">' + esc(E("reader.lang")) + '</span><select id="rdLang" data-tip="' + esc(E("reader.lang.tip")) + '">' +
       '<option value="auto">' + esc(E("reader.lang.auto")) + "</option>" + LANG_CODES.map(function (l) { return '<option value="' + l + '" translate="no">' + l + "</option>"; }).join("") + "</select></label>" +
@@ -526,10 +538,10 @@
       '<div class="rd-ovl-head"><h3 id="rdOwnTitle">' + esc(E("reader.own.title")) + '</h3></div>' +
       '<p class="rd-warn" role="alert">' + esc(E("reader.own.warn")) + "</p>" +
       '<label class="check" data-tip="' + esc(E("reader.own.consent.tip")) + '"><input type="checkbox" id="rdOwnOk" /> <span>' + esc(E("reader.own.consent")) + "</span></label>" +
-      '<div class="rd-row"><label class="field"><span class="label">' + esc(E("reader.own.name")) + '</span><input type="text" id="rdOwnName" maxlength="60" data-tip="' + esc(E("reader.own.name.tip")) + '" /></label>' +
-      '<label class="field"><span class="label">' + esc(E("reader.own.lang")) + '</span><select id="rdOwnLang" data-hc-pick="1" data-tip="' + esc(E("reader.own.lang.tip")) + '"></select></label>' +
+      '<div class="rd-row"><label class="field rd-own-id"><span class="label">' + esc(E("reader.own.name")) + '</span><input type="text" id="rdOwnName" maxlength="60" data-tip="' + esc(E("reader.own.name.tip")) + '" /></label>' +
+      '<label class="field rd-own-id"><span class="label">' + esc(E("reader.own.lang")) + '</span><select id="rdOwnLang" data-hc-pick="1" data-tip="' + esc(E("reader.own.lang.tip")) + '"></select></label>' +
       // HERESY 2891 (Viktor 15.11.2026: a high man's voice was taken for a woman's): the voice's profile by its pitch, or set by hand
-      '<label class="field"><span class="label">' + esc(E("reader.own.sex")) + '</span><select id="rdOwnSex" data-hc-pick="1" data-tip="' + esc(E("reader.own.sex.tip")) + '">' +
+      '<label class="field rd-own-id"><span class="label">' + esc(E("reader.own.sex")) + '</span><select id="rdOwnSex" data-hc-pick="1" data-tip="' + esc(E("reader.own.sex.tip")) + '">' +
       '<option value="auto">' + esc(E("reader.own.sex.auto")) + '</option><option value="male">' + esc(E("reader.own.sex.male")) + '</option><option value="female">' +
       esc(E("reader.own.sex.female")) + "</option></select></label>" +
       // HERESY 2894 (Viktor 15.11.2026: «Шумодав и апскейлер для донорских семплов в блоке своих голосов (опция)»): the clip cleaned before it is kept
@@ -540,6 +552,8 @@
       '<div class="rd-wave-empty" id="rdOwnEmpty">' + esc(E("reader.own.drop")) + "</div></div>" +
       '<div class="rd-wave-bar"><label class="btn ghost small icon-only rd-ib" aria-label="' + esc(E("reader.own.file")) + '" data-tip="' + esc(E("reader.own.file.tip")) + '">' + (UI("upload") || esc(E("reader.own.file"))) +
       '<input type="file" id="rdOwnFile" accept=".wav,.flac,.ogg,.opus,.mp3,.m4a,.aac,.3gp,.amr" hidden /></label>' +
+      // HERESY 3253; 3253b (the G6 verifier): in a box the switch shows, so with «DAW: next features» off the window is as it was (the hc-box drawn beside the select goes with it)
+      '<span class="rd-own-runbox" id="rdOwnRunBox" hidden><select id="rdOwnRun" class="rd-own-run" data-hc-pick="1" aria-label="' + esc(E("reader.own.fromRun")) + '" data-tip="' + esc(E("reader.own.fromRun.tip")) + '"></select></span>' +
       ib("waveform", "rdOwnAll", E("reader.own.playAll"), E("reader.own.playAll")) + ib("play", "rdOwnSel", E("reader.own.playSel"), E("reader.own.playSel")) +
       ib("stop-circle", "rdOwnStop", E("reader.own.stop"), E("reader.own.stop")) +
       '<button type="button" class="btn small rd-own-trim" id="rdOwnTrim" data-tip="' + esc(E("reader.own.trim.tip")) + '">' + esc(E("reader.own.trim")) + "</button>" +   // HERESY 2643b
@@ -666,6 +680,133 @@
   function paintVoice() {
     var cur = recall("yue2.readerVoice") || "", o = voiceOpts(cur);
     setOpts($("rdVoice"), o.html, o.ok ? cur : "");
+    paintMoods();
+  }
+  // HERESY 3253 (the PLAN's «Живость: 2–3 образца разного настроения на голос»; the mockup of 18.11.2026 approved 20.11: «строим как нарисовано»): a voice's
+  // moods. Calm is its own clip, moved and firm a sample each (lab/reader.py voice_mood); a paragraph that opens with [mood:moved] reads from that
+  // sample, and the paragraphs after it, until another tag. 2.2.0, behind Engine → Defaults → «DAW: next features»: off, no row and the run says
+  // moods: false (the tags taken out, every piece in its voice's own clip)
+  var MOODS = ["calm", "moved", "firm"];
+  function moodsOn() { return !!(window.ruachDawNext && window.ruachDawNext()); }
+  function moodVoice() {
+    var v = $("rdVoice") ? $("rdVoice").value || "" : "", id = /^v:/.test(v) ? v.slice(2) : "";
+    var it = (st.voices || []).filter(function (x) { return x.id === id; })[0];
+    return it && it.kind !== "stock" ? it : null;   // the Studio's stock voices keep no samples of their own
+  }
+  function paintMoods() {
+    var box = $("rdMoods"), row = $("rdMoodRow");
+    if (!box) return;
+    var v = moodsOn() ? moodVoice() : null, ms = (v && v.moods) || {};
+    box.hidden = !v;
+    if (!v) { row.innerHTML = ""; return; }
+    row.innerHTML = MOODS.map(function (m) {
+      var has = m === "calm" || !!ms[m], tag = "[mood:" + m + "]";
+      return '<span class="rd-mood' + (has ? " has" : "") + '" data-mood="' + m + '">' +
+        '<button type="button" class="btn ghost small rd-mood-tag" data-mood-tag="' + m + '" data-tip="' + esc(fill("reader.mood.tag", { 0: tag })) + '">' + esc(E("reader.mood." + m)) + "</button>" +
+        (has ? ib("vol-hi", "", E("reader.mood.play"), E(m === "calm" ? "reader.mood.calm.tip" : "reader.mood.play"), ' data-mood-play="' + m + '"') : "") +
+        (m === "calm" ? "" : ib(ms[m] ? "square-pen" : "plus", "", E(ms[m] ? "reader.mood.redo" : "reader.mood.add"), E(ms[m] ? "reader.mood.redo" : "reader.mood.add"), ' data-mood-add="' + m + '"') +
+          (ms[m] ? ib("trash-2", "", E("reader.mood.del"), E("reader.mood.del"), ' data-mood-del="' + m + '"') : "")) + "</span>";
+    }).join("");
+  }
+  // the tag at the start of the paragraph the cursor is in (a dialog's line after its speaker's name); a mood tag there already is replaced
+  function moodTag(m) {
+    var ta = $("rdText"), v = ta.value, c = ta.selectionStart || 0, tag = "[mood:" + m + "] ", at;
+    if (st.mode === "dialog" || $("rdSplit").value === "verse") {
+      at = c > 0 ? v.lastIndexOf("\n", c - 1) + 1 : 0;
+      var nm = st.mode === "dialog" ? /^\s*[^\s:<>|\d[][^:<>|\n]{0,39}?\s*[:：]\s*/.exec(v.slice(at)) : null;
+      if (nm) at += nm[0].length;
+    } else {
+      var re = /\n\s*\n/g, x; at = 0;
+      while ((x = re.exec(v)) && x.index + x[0].length <= c) at = x.index + x[0].length;
+    }
+    var old = /^\s*\[\s*mood\s*:[^\[\]\n]{0,160}\]\s*/i.exec(v.slice(at)), cut = old ? old[0].length : 0;   // 3253b: as long as the lab's MOOD_TAG
+    ta.value = v.slice(0, at) + tag + v.slice(at + cut);
+    var caret = Math.max(at + tag.length, c - cut + tag.length);
+    ta.focus(); ta.setSelectionRange(caret, caret);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  function moodListen(m, btn) {
+    var v = moodVoice();
+    if (!v) return;
+    if (m === "calm") { listen("v:" + v.id, { id: "mood:calm", dataset: {} }); return; }
+    var from = "mood:" + m;
+    if (st.audio) { var was = st.audio.from; st.audio.el.pause(); st.audio = null; if (was === from) return; }
+    var a = new Audio("/lab/reader/voice-file?id=" + encodeURIComponent(v.id) + "&mood=" + encodeURIComponent(m));
+    st.audio = { el: a, from: from };
+    a.addEventListener("ended", function () { if (st.audio && st.audio.el === a) st.audio = null; });
+    a.play().catch(function () { /* the browser said no: nothing to say */ });
+  }
+  function moodDel(m) {
+    var v = moodVoice();
+    if (!v) return;
+    var ask = fill("reader.mood.del.ask", { 0: E("reader.mood." + m), 1: v.name });
+    (window.HeresyDialog ? window.HeresyDialog.confirm(ask, { ok: E("reader.mood.del"), cancel: E("reader.own.cancel") }) : Promise.resolve(window.confirm(ask))).then(function (yes) {
+      if (!yes) return;
+      api("/reader/voice-mood", { id: v.id, mood: m, remove: true }).then(function () { toast(fill("reader.mood.del.done", { 0: E("reader.mood." + m), 1: v.name })); return voicesAgain(); })
+        .catch(function (x) { toast(x.message, "bad"); });
+    });
+  }
+  // the voice's window in a mood's hand: the clip and its words only (the voice's name, language and profile stay as they are), kept on the word of consent
+  function moodOpen(m) {
+    var v = moodVoice();
+    if (!v || m === "calm") return;
+    if (!$("rdOwnBack").hidden) ovlClose("rdOwnBack");
+    ownEditEnd();
+    OW.mood = { id: v.id, mood: m, name: v.name };
+    $("rdOwn").classList.add("is-mood");
+    $("rdOwnTitle").textContent = fill("reader.mood.title", { 0: E("reader.mood." + m), 1: v.name });
+    $("rdOwnKeep").textContent = E("reader.own.save");
+    $("rdOwnText").value = ((v.moods || {})[m] || {}).text || ""; $("rdOwnOk").checked = false; $("rdOwnFile").value = "";
+    ownLoad(null); ownCleanSet("off"); ownRuns();
+    ovlOpen("rdOwnBack", "rdOwnText");
+    ownTimes(); requestAnimationFrame(ownDraw);
+    if (!(v.moods || {})[m]) return;
+    fetch("/lab/reader/voice-file?id=" + encodeURIComponent(v.id) + "&mood=" + encodeURIComponent(m)).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); }).then(function (b) {
+      if (!OW.mood || OW.mood.id !== v.id || OW.mood.mood !== m) return;
+      ownLoad(new File([b], v.name + " · " + m + ".wav", { type: "audio/wav" }));
+    }).catch(function (e) { toast(e.message, "bad"); });
+  }
+  function moodEnd() {
+    if (!OW.mood) return;
+    OW.mood = null;
+    $("rdOwn").classList.remove("is-mood");
+    $("rdOwnTitle").textContent = E("reader.own.title"); $("rdOwnKeep").textContent = E("reader.own.keep");
+    $("rdOwnText").value = ""; $("rdOwnOk").checked = false; $("rdOwnFile").value = ""; ownLoad(null); ownCleanSet("off");
+  }
+  function moodSave() {
+    var md = OW.mood, text = $("rdOwnText").value.trim(), btn = $("rdOwnKeep");
+    if (!OW.buf || !$("rdOwnOk").checked) { toast(E("reader.own.clipConsent"), "bad"); return; }
+    if (!ownCut()) { toast(E("reader.own.needTrim"), "bad"); return; }
+    if (!text) { toast(E("reader.own.needText"), "bad"); $("rdOwnText").focus(); return; }
+    var clean = $("rdOwnClean").value;
+    btn.disabled = true;
+    if (clean !== "off") ownBusy(btn, true, E("reader.own.cleaning"));
+    ownWav(OW.buf, OW.a, OW.b).then(function (b64) {
+      return api("/reader/voice-mood", { id: md.id, mood: md.mood, text: text, consent: true, audio_b64: b64, ext: "wav", clean: clean });
+    }).then(function () {
+      toast(fill("reader.mood.kept", { 0: E("reader.mood." + md.mood), 1: md.name }));
+      ovlClose("rdOwnBack");
+      return voicesAgain();
+    }).catch(function (e) { toast(e.message || String(e), "bad"); }).then(function () { ownBusy(btn, false); btn.disabled = false; });
+  }
+  // a reading of this room as the clip to trim (a phrase this voice read with a tag of the mood, say): its joined take, a book's parts not
+  function ownRuns() {
+    var sel = $("rdOwnRun"), box = $("rdOwnRunBox");
+    if (!sel) return;
+    if (box) box.hidden = !moodsOn();                    // 3253b: behind «DAW: next features», as the moods it serves
+    if (!moodsOn()) { sel.innerHTML = ""; return; }
+    var rs = (st.runs || []).filter(function (r) { return r.status === "done" && !r.book; }).slice(0, 40);
+    sel.innerHTML = '<option value="">' + esc(E(rs.length ? "reader.own.fromRun" : "reader.own.fromRun.none")) + "</option>" +
+      rs.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.title || r.id) + "</option>"; }).join("");
+    sel.value = ""; sel.disabled = !rs.length;
+    if (sel._hcPaint) sel._hcPaint();
+  }
+  function ownFromRun(rid) {
+    var r = (st.runs || []).filter(function (x) { return x.id === rid; })[0];
+    if (!r || !moodsOn()) return;
+    fetch("/lab/reader/file?id=" + encodeURIComponent(rid) + "&f=take.wav").then(function (x) { if (!x.ok) throw new Error("HTTP " + x.status); return x.blob(); }).then(function (b) {
+      ownLoad(new File([b], (r.title || rid) + ".wav", { type: "audio/wav" }));
+    }).catch(function (e) { toast(e.message, "bad"); });
   }
   function paintEngines() {
     var sel = $("rdEngine"), cur = recall("yue2.readerEngine") || "";
@@ -1335,6 +1476,7 @@
       top_p: engine() && engine().top_p === true ? num("rdTopp") : undefined,   // HERESY 2921: none for an engine without it (the lab keeps its own)
       card: $("rdCard").value || "auto", title: fullTitle(), workspace: C && C.currentIn ? C.currentIn("reader") : C && C.current ? C.current() : "",
       lang: $("rdLang").value, stress: $("rdStress").checked, style: engine() && engine().style ? $("rdStyle").value.trim() : "" };
+    body.moods = moodsOn();                              // HERESY 3253: a paragraph's [mood:…] heeded only with the switch on
     var pvs = pvSend(text);                              // HERESY 2947: a voice for each paragraph, when any is chosen
     if (pvs) body.par_voices = pvs;
     if (lang() === "el") body.greek = $("rdGreek").value === "monotonic" ? "monotonic" : "polytonic";   // HERESY 2696
@@ -2146,7 +2288,7 @@
     if (!back || back.hidden) return;
     back.classList.remove("is-on", "hd-back"); back.hidden = true;
     if (back.firstElementChild) back.firstElementChild.classList.remove("hd-box");   // HERESY 2624c
-    if (id === "rdOwnBack") { ownStop(); ownEditEnd(); }
+    if (id === "rdOwnBack") { ownStop(); ownEditEnd(); moodEnd(); }   // HERESY 3253: a mood's too
   }
   function ovlBind(id) {
     var back = $(id);
@@ -2190,7 +2332,7 @@
   function ownEdit(id) {
     var it = (st.voices || []).filter(function (x) { return x.id === id; })[0];
     if (!/^own-/.test(id) || !it) return;
-    ownEditEnd();
+    moodEnd(); ownEditEnd(); ownRuns();   // HERESY 3253
     OW.edit = { id: id, name: it.name, lang: it.lang || "", text: it.text || "", file: null };
     ownSexSet(it.gender_set || "auto", it.gender_heard);   // HERESY 2891
     ownCleanSet("off");                                  // HERESY 2894: a cleaning is asked anew each time
@@ -2259,6 +2401,7 @@
     }).catch(function (e) { toast(e.message || String(e), "bad"); }).then(function () { ownBusy(btn, false); btn.disabled = false; });
   }
   function ownSend() {
+    if (OW.mood) return moodSave();                      // HERESY 3253
     if (OW.edit) return ownSave();
     var f = OW.file, name = $("rdOwnName").value.trim();
     if (!$("rdOwnOk").checked || !f || !name) { toast(E("reader.own.need"), "bad"); return; }
@@ -2743,7 +2886,7 @@
       if (recall(PREV_KEY)) { keep(PREV_KEY, ""); paintBack(); }   // HERESY 2511: the text changed by hand, the form's way back let go
     });
     $("rdText").addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
-    $("rdVoice").addEventListener("change", function () { keep("yue2.readerVoice", this.value); voiceDelFace(); });
+    $("rdVoice").addEventListener("change", function () { keep("yue2.readerVoice", this.value); voiceDelFace(); paintMoods(); });   // HERESY 3253: its moods
     $("rdVoiceEdit").addEventListener("click", function () { ownEdit(($("rdVoice").value || "").replace(/^v:/, "")); });   // HERESY 2885
     $("rdVoiceDel").addEventListener("click", function () {   // HERESY 2645: one's own voice put aside, asked first, recoverable
       var v = $("rdVoice").value, id = v.replace(/^v:/, ""), it = (st.voices || []).filter(function (x) { return x.id === id; })[0];
@@ -2948,12 +3091,22 @@
     $("rdOwnOpen").addEventListener("click", function () {   // HERESY 2624: a window over the room, the warning first in it
       if (!$("rdOwnBack").hidden) { ovlClose("rdOwnBack"); return; }
       ownEditEnd();                                       // HERESY 2885: a new voice's window, never an edit's left over
+      ownRuns();                                          // HERESY 3253: a reading of the room as the clip
       ovlOpen("rdOwnBack", "rdOwnName");
       ownTimes();
       requestAnimationFrame(ownDraw);
     });
     $("rdOwnCancel").addEventListener("click", function () { ovlClose("rdOwnBack"); });
     $("rdOwnFile").addEventListener("change", function () { ownLoad(this.files && this.files[0]); });
+    $("rdOwnRun").addEventListener("change", function () { if (this.value) ownFromRun(this.value); });   // HERESY 3253
+    $("rdMoodRow").addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.moodTag) moodTag(b.dataset.moodTag);
+      else if (b.dataset.moodPlay) moodListen(b.dataset.moodPlay, b);
+      else if (b.dataset.moodAdd) moodOpen(b.dataset.moodAdd);
+      else if (b.dataset.moodDel) moodDel(b.dataset.moodDel);
+    });
     $("rdOwnKeep").addEventListener("click", ownSend);
     ownBind();
     ovlBind("rdOwnBack");

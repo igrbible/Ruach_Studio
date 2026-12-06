@@ -25,9 +25,10 @@
 #                                      their authors' leave (Civitai: share and sell)
 #   heresy/fetch-heresy.sh --art-loras all [--yes]
 #                                      HERESY 1347: also the Artist's adapters whose authors let them be shared (ten, 7.5 GB)
-#   heresy/fetch-heresy.sh --trainer bf16|int8 [--yes]
+#   heresy/fetch-heresy.sh --trainer bf16|int8|ftw-bf16 [--yes]
 #                                      also the base for the Studio's own LoRA trainer (lab/trainer), asked first
-#                                      with its size; bf16 trains on unquantized weights, int8 on a smaller card
+#                                      with its size; bf16 trains on unquantized weights, int8 on a smaller card;
+#                                      HERESY 3277: ftw-bf16 the 4.6B's own trainer file, for adapters made on YuE2-RS-FTW-4.6B
 #   heresy/fetch-heresy.sh --backbone BF16|Q8_0|Q6_K|Q5_K_M [--yes]
 #                                      also another YuE2 backbone beside the one the install took for the card, asked
 #                                      first with its size (HERESY 1285: BF16 where a 16 GB card took Q8_0)
@@ -93,7 +94,7 @@ while [ $# -gt 0 ]; do
     --qwen) QWEN="${2:-}"; shift ;;
     --qwen-fine) QFINE="${2:-}"; shift ;;           # HERESY 1347
     --art-loras) ARTLORAS="${2:-all}"; shift ;;
-    *) echo "--check, --replace, --h3 int8|all|bf16, --upscaler 3b|7b|all, --muscriptor small|medium|large, --flashsr all, --narrator Q4_K|Q6_K|Q8_0, --refined F16, --writer quality|compact, --listener Q8_0|Q5_K_M|Q4_K_M|bf16, --trainer bf16|int8, --backbone BF16|Q8_0|Q6_K|Q5_K_M, --ira BF16|Q8_0|Q6_K, --irae IRAE|IRAEv2|IRAEv3-BF16|Q8_0|Q6_K, --fw 2.4x0.75-BF16|Q8_0|Q6_K (and 0.7x0.75, 1.5x0.75, 3.4x0.7, 3.4x0.75, 4.0x0.65, 4.0x0.7), --tw 2.0x0.75-BF16|Q8_0|Q6_K (and 2.0x0.9), --ftw Q8_0|Q6_K|BF16, --artwork, --artwork-q8, --qwen 2512-q4|2512-q6|2.1, --qwen-fine jibmix-v6|intorealism-v1|real-v2|base-fp8, --art-loras all, --only extras,whisper,stems,upscale,loras|none, --yes"; exit 2 ;;
+    *) echo "--check, --replace, --h3 int8|all|bf16, --upscaler 3b|7b|all, --muscriptor small|medium|large, --flashsr all, --narrator Q4_K|Q6_K|Q8_0, --refined F16, --writer quality|compact, --listener Q8_0|Q5_K_M|Q4_K_M|bf16, --trainer bf16|int8|ftw-bf16, --backbone BF16|Q8_0|Q6_K|Q5_K_M, --ira BF16|Q8_0|Q6_K, --irae IRAE|IRAEv2|IRAEv3-BF16|Q8_0|Q6_K, --fw 2.4x0.75-BF16|Q8_0|Q6_K (and 0.7x0.75, 1.5x0.75, 3.4x0.7, 3.4x0.75, 4.0x0.65, 4.0x0.7), --tw 2.0x0.75-BF16|Q8_0|Q6_K (and 2.0x0.9), --ftw Q8_0|Q6_K|BF16, --artwork, --artwork-q8, --qwen 2512-q4|2512-q6|2.1, --qwen-fine jibmix-v6|intorealism-v1|real-v2|base-fp8, --art-loras all, --only extras,whisper,stems,upscale,loras|none, --yes"; exit 2 ;;
   esac
   shift
 done
@@ -133,12 +134,32 @@ LIST=""; [ -z "$ONLY" ] && LIST="$ROOT/tmp/fetch-heresy.list.part" && : >"$LIST"
 note() { [ -n "$LIST" ] && printf '%s\t%s\t%s\n' "$1" "$2" "$3" >>"$LIST"; return 0; }
 part() { echo; echo "$2 ${D}(--only $1)${X}"; note "##" "$1" "$2"; }    # a part of what the install brings
 asked() { echo; echo "$2"; note "##" "$1" "$2"; }                         # what an option asks for
-why() { grep -av "^[[:space:]]*$" "$LOG" 2>/dev/null | grep -aviE "it/s|%\||Fetching [0-9]+ files|Download complete|Moving file|Downloading" | tail -2 | tr '\n' ' ' | cut -c1-260; }
+why() { grep -av "^[[:space:]]*$" "$LOG" 2>/dev/null | grep -aviE "it/s|%\||Fetching [0-9]+ files|Download complete|Moving file|Downloading" \
+  | grep -avE ": line [0-9]+: +[0-9]+ (Killed|Terminated|Segmentation fault|Aborted|Bus error)" | tail -2 | tr '\n' ' ' | cut -c1-260; }   # not bash's own job line (3241)
+# HERESY 3241 (the 2.1.0 soak's leftover): a downloader stopped from outside (a signal, 128+N here; the guard's own «was stopped from outside»)
+# is not a failure to try again: «failed once ()» with nothing in it, and a second try half a minute on, came before the lab's «stopped» line.
+# The run stops as its downloader was stopped (SIGTERM on itself), so the lab reads a signal and says «stopped» once; a failure of the
+# downloader's own says why, or its exit status when it said nothing. A stop is HUP, INT or TERM (128+1, 2, 15: a closed terminal, Ctrl+C, the lab
+# or systemd ending the run); a downloader the kernel killed for memory (SIGKILL, 137) or that crashed (SIGSEGV, 139) failed: said and tried again
+stopped_out() {   # stopped_out RC: true when that exit was a stop from outside
+  [ "$1" != 0 ] || return 1
+  case $1 in 129|130|143) return 0 ;; esac
+  grep -aqE "was stopped from outside \((exit -1|signal (1|2|15))\)" "$LOG" 2>/dev/null
+}
+attempt() {   # attempt CMD…: run it into $LOG (bash's own «Terminated» for it there too, not among the run's words); a stop ends the run
+  local rc
+  { "$@" >"$LOG" 2>&1; } 2>>"$LOG"; rc=$?
+  if stopped_out $rc; then trap - TERM; kill -TERM $$; exit $rc; fi
+  return $rc
+}
 again() {   # again CMD…: run into $LOG; once more after 30 s when it fails
-  "$@" >"$LOG" 2>&1 && return 0
-  echo "${D}          failed once ($(why)); once more in 30 s${X}"
-  sleep 30
-  "$@" >"$LOG" 2>&1
+  local rc w
+  attempt "$@" && return 0
+  rc=$?; w=$(why | sed 's/ *$//')
+  [ -z "$w" ] && [ "$rc" -gt 128 ] && [ "$rc" -lt 160 ] && w="killed by signal $((rc - 128)), it said nothing"   # SIGKILL: the memory killer
+  echo "${D}          failed once (${w:-exit $rc, it said nothing}); once more in ${FETCH_AGAIN_WAIT:-30} s${X}"
+  sleep "${FETCH_AGAIN_WAIT:-30}"
+  attempt "$@"
 }
 # the second channel (Viktor 21.11.2026, tools/hf_channels.py): a file Hugging Face did not give, delivered by another channel and held to the same
 # SHA-256, says which channel gave it on a «via» line of the guard's; that line is shown here, not left in $LOG (nothing shows when Hugging Face gave all)
@@ -775,21 +796,29 @@ fi
 # клади в v2»): all three from v2, unchanged, their authors named (CC BY-NC 4.0 lets them be shared, not for gain, with credit;
 # checked byte for byte against their repos at the pins). HERESY 1303: MERT comes with it,
 # 2.5 GB: a fresh install fetches no checkpoints since rc4, and the card said «missing → tools/download-checkpoints.sh».
+# HERESY 3277 (the night's leftover of 04.12.2026: «Строка скачки файла тренера 4.6B. В скачке Студии её нет»): ftw-bf16, the trainer file
+# lab/training.py reads for a run on YuE2-RS-FTW-4.6B (FTW_CKPT), from the 4.6B's own repo at its pin (comfyui/, the published one) into
+# models/comfy/checkpoints/ beside the 3B's, with the same MERT-v2-FullSong and tokenizer head
 if [ -n "$TRAINER" ]; then
-  asked trainer "The LoRA trainer's base: Comfy-Org/YuE2 ($TRAINER)"
+  T_REPO=goldhub/Ruach_Studio_Models_v2; T_FROM=Comfy-Org/YuE2; T_INC=""
   case "$TRAINER" in
     bf16) T_FILE=checkpoints/yue2_3b_bf16.safetensors; SIZE="7.8 GB" ;;   # paths: repo
     int8) T_FILE=checkpoints/yue2_3b_int8_convrot.safetensors; SIZE="4.0 GB" ;;   # paths: repo
-    *) echo "${R}--trainer takes bf16 or int8${X}"; exit 2 ;;
+    ftw-bf16) T_FILE=checkpoints/yue2_rs_ftw_4.6b_bf16.safetensors; T_INC=comfyui/yue2_rs_ftw_4.6b_bf16.safetensors; SIZE="9.8 GB"   # paths: repo
+              T_REPO=goldhub/YuE2-RS-FTW-4.6B; T_FROM=YuE2-RS-FTW-4.6B ;;
+    *) echo "${R}--trainer takes bf16, int8 or ftw-bf16${X}"; exit 2 ;;
   esac
+  [ -n "$T_INC" ] || T_INC="checkpoints/comfy/$T_FILE"   # paths: repo
+  if [ "$T_REPO" = goldhub/Ruach_Studio_Models_v2 ]; then asked trainer "The LoRA trainer's base: Comfy-Org/YuE2 ($TRAINER)"
+  else asked trainer "The LoRA trainer's base: YuE2-RS-FTW-4.6B's own trainer file (bf16)"; fi
   go=1
   MERT_DIR="$RS_MISC/MERT-v2-FullSong"
   MERT_SAY=""; [ -s "$MERT_DIR/model.safetensors" ] || MERT_SAY=", and MERT-v2-FullSong 2.5 GB"     # HERESY 1303
-  if [ $MODE != check ] && [ $YES = 0 ] && { [ -n "$MERT_SAY" ] || ! hf_here goldhub/Ruach_Studio_Models_v2 "checkpoints/comfy/$T_FILE"; }; then   # paths: repo
+  if [ $MODE != check ] && [ $YES = 0 ] && { [ -n "$MERT_SAY" ] || ! hf_here $T_REPO "$T_INC"; }; then
     printf "%s" "Download $SIZE$MERT_SAY? [y/N] "
     read -r answer; case "$answer" in y|Y|yes|да|Да) ;; *) go=0; echo "${D}          not downloaded${X}" ;; esac
   fi
-  [ $go = 1 ] && hf_into "${RS_COMFY#"$ROOT"/}/$T_FILE (Comfy-Org/YuE2)" goldhub/Ruach_Studio_Models_v2 "checkpoints/comfy/$T_FILE"   # paths: repo
+  [ $go = 1 ] && hf_into "${RS_COMFY#"$ROOT"/}/$T_FILE ($T_FROM)" $T_REPO "$T_INC"
   hf_into "${RS_ENGINE_TOKENIZERS#"$ROOT"/}/yue2-mothersuperior-realaudio-tokenizer-v4 (its head)" goldhub/Ruach_Studio_Models_v2 "checkpoints/yue2-mothersuperior-realaudio-tokenizer-v4/*"   # paths: repo
   if [ $go = 1 ] || [ $MODE = check ]; then hf_into "${RS_MISC#"$ROOT"/}/MERT-v2-FullSong (m-a-p)" goldhub/Ruach_Studio_Models_v2 "checkpoints/MERT-v2-FullSong/*"      # HERESY 1303: here, fetched, or said · paths: repo
   elif [ -s "$MERT_DIR/model.safetensors" ]; then say_here "$MERT_DIR" "(m-a-p/MERT-v2-FullSong)"

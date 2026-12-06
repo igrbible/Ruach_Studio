@@ -13,11 +13,19 @@ mix plays until chosen. Only edits that keep the length: a line, a section repla
 Remove, Insert, re-sing to the end, Extend) is the Section editor's. A take with no kept request or no music codes (an import, a MIDI file's take, a
 DAW project) is refused in the chain's own words, before anything is sung.
 
-    start(body)          POST /daw/resing {name, set, op, a, b, section, lines, lyrics | row+words, versions, hw} · {more: id, versions} ·
+    start(body)          POST /daw/resing {name, set, op, a, b, section, lines, lyrics | row+words, expect, versions, hw} · {more: id, versions} ·
                          {resume: id, hw} · {stop: id} · {keep: id, v} · {discard: id}
     state(name)          GET /daw/resing?name=: the take's jobs, newest first (their ledgers, cache/daw-resing/), each version's take, set and branch
     live()               the jobs not ended, for /health
+
+G1-2 (TODO-2.0.0-PLUS: «Replace a section, дальше: Whisper проверяет, спела ли каждая версия свои слова»): each version made is heard by Whisper on
+its own voice stem over the stretch (setup's hear: the lab's whisper_job.py; a stand-in in the test), and the lines the stretch should hold (the
+line's new words, the page's «expect», else the take's own timing over the stretch) are looked for in what it heard. A line under half heard is
+said «did not sing: «…»»: the version is made and kept as any other, only flagged for the ear. When Whisper hears no words at all (it is often
+deaf to singing: its VAD and its music filter), or there are no lines to look for, no voice stem, no Whisper, the version is «not checked», never
+«passed»: an empty hearing is no evidence that the words were sung.
 """
+import difflib
 import json
 import os
 import random
@@ -237,7 +245,13 @@ def _check(name, body):
     hw = str(body.get("hw") or "")
     if hw not in ("", "cpu", "wait"):
         raise ValueError("hw: a card, the processor (cpu) or a wait for a card (wait)")
-    return {"name": name, "op": op, "a": a, "b": b, "section": label, "lines": one.get("lines"), "lyrics": lyrics, "n": n, "hw": hw,
+    expect = body.get("expect")                        # G1-2: the lines the stretch should hold, for Whisper's check (the page's words lane)
+    if expect is not None and (not isinstance(expect, list) or len(expect) > 40 or not all(isinstance(x, str) and len(x) <= 400 for x in expect)):
+        raise ValueError("expect: the stretch's lines, forty at most, 400 characters each")
+    expect = [re.sub(r"\s+", " ", x).strip() for x in expect or [] if x.strip()]
+    if body.get("row") is not None and body.get("words") is not None:
+        expect = [re.sub(r"\s+", " ", str(body["words"])).strip()]   # a line sung anew: its new words
+    return {"name": name, "op": op, "a": a, "b": b, "section": label, "lines": one.get("lines"), "lyrics": lyrics, "n": n, "hw": hw, "expect": expect,
             "set": str(body.get("set")), "mode": man.get("mode"), "engines": man.get("engines") or {}, "seconds": round(own[0], 3), "rate": own[1]}
 
 
@@ -417,6 +431,87 @@ def _branch(led, ver, take, man):
     return bid, {f["stem"]: f["path"] for f in files}
 
 
+HEARD_SHARE = 0.5                                     # a line with less than half its words heard was not sung (timing.align's own measure)
+NOT_CHECKED = {"deaf": "Whisper heard no words in its voice over the stretch (it is often deaf to singing): listen to it",
+               "no_lines": "no lines are known for this stretch (its words not timed yet)", "no_voice": "its split has no voice stem",
+               "no_whisper": "Whisper is not here", "failed": "Whisper did not run",
+               "no_words": "the stretch's lines hold no words to listen for (only parentheses, tags or nothing)"}
+CJK = re.compile(r"([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f])")   # written without spaces: each sign a word of its own
+
+
+def _toks(text):
+    """the words of a text, parentheses and tags left out; Chinese and Japanese, written without spaces, sign by sign (G1-2, the verifier's
+    follow-up: a whole line was one word, and Whisper's run of two lines in one segment flagged a line sung right)"""
+    from gloss_core import norm
+    out = []
+    for w in norm(re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", str(text or ""))).split():
+        out += [x for x in CJK.split(w) if x] if CJK.search(w) else [w]
+    return out
+
+
+def _share(line, heard):
+    """the part of a line's words found among the words heard (each heard word used once; a near spelling counts, as timing.align's)"""
+    want, pool = _toks(line), list(heard)
+    if not want:
+        return 0.0                                    # nothing to find is never «found»: _heard leaves such lines out before it asks
+    got = 0
+    for w in want:
+        k = next((i for i, h in enumerate(pool) if h == w or difflib.SequenceMatcher(None, w, h).ratio() >= 0.75), None)
+        if k is not None:
+            got += 1
+            pool.pop(k)
+    return got / len(want)
+
+
+def _expected(led):
+    """the lines the stretch should hold: those sent (a line's new words, the page's words lane), else the take's own timing's lines whose middle
+    falls inside the stretch (the lab's cache of /timing), else []"""
+    if led.get("expect"):
+        return list(led["expect"])
+    try:
+        rows = json.loads((Path(P["cache"]) / f"{led['name']}.timing.json").read_text(encoding="utf-8")).get("rows") or []
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        return []
+    out = []
+    for r in rows:
+        try:
+            m = (float(r["start"]) + float(r["end"])) / 2
+        except (KeyError, TypeError, ValueError):
+            continue
+        if led["a"] <= m <= led["b"] and _toks(r.get("text")):
+            out.append(str(r["text"]).strip())
+    return out
+
+
+def _heard(led, ver):
+    """G1-2: what Whisper heard of the version's voice over the stretch against the lines it should hold. {status: passed | flagged | not
+    checked, missing, said, heard, why}: «not checked» when nothing can be told (never «passed» from an empty hearing)."""
+    def no(code, extra=""):
+        return {"status": "not checked", "why": code, "said": "not checked: " + NOT_CHECKED[code] + (f" ({extra})" if extra else "")}
+    known = _expected(led)
+    if not known:
+        return no("no_lines")
+    want = [x for x in known if _toks(x)]             # G1-2, the verifier's follow-up: «(ooh, ooh)», «[instrumental]» or nothing passed whatever was heard
+    if not want:
+        return no("no_words", ", ".join(f"«{x}»" for x in known)[:200])
+    voice = next((ver["paths"][n] for n in VOICE if n in (ver.get("paths") or {})), None)
+    if not voice:
+        return no("no_voice")
+    if not P.get("hear"):
+        return no("no_whisper")
+    try:
+        text = P["hear"](Path(P["outputs"]) / led["name"] / voice, led["a"], led["b"], led.get("lyrics") or "")
+    except Exception as e:                            # Whisper missing, failed or cut: said, the version stays made
+        return no("failed", str(e)[:200])
+    heard = _toks(text)
+    if not heard:
+        return no("deaf")
+    missing = [x for x in want if _share(x, heard) < HEARD_SHARE]
+    if missing:
+        return {"status": "flagged", "missing": missing, "heard": str(text)[:400], "said": "did not sing: " + ", ".join(f"«{x}»" for x in missing)}
+    return {"status": "passed", "heard": str(text)[:400], "said": "sang its words"}
+
+
 def _seed(take):
     try:
         ops = json.load(open(Path(P["outputs"]) / take / "meta.json", encoding="utf-8")).get("section_editor", {}).get("ops") or []
@@ -460,8 +555,12 @@ def _run(led, resuming=False):
                 ver["engines"] = stem_engines.label(man.get("mode"), man.get("engines"))
                 ver["phase"] = "laid beside the set"
                 ver["branch"], ver["paths"] = _branch(led, ver, ver["take"], man)
+                ver["phase"] = "heard by Whisper"            # G1-2: did it sing its words
+                _save(led)
+                ver["words"] = _heard(led, ver)
                 ver.update(status="done", phase="done")
-                P["say"](f"re-sing in the DAW · {name} · version {ver['v']}: {ver['take']}, split as {man['id']}, its stems versions of the lanes")
+                P["say"](f"re-sing in the DAW · {name} · version {ver['v']}: {ver['take']}, split as {man['id']}, its stems versions of the lanes; "
+                         + ver["words"]["said"])
             except Stopped:
                 raise
             except Exception as e:                    # a version that fails says why; the next one still tries
@@ -583,7 +682,7 @@ def discard(jid):
 
 def _public(led):
     keys = ("id", "name", "op", "a", "b", "section", "set", "status", "why", "at", "since", "seconds", "rate", "hw", "more")
-    vs = [{k: v.get(k) for k in ("v", "status", "phase", "error", "take", "seed", "seconds", "rate", "split", "engines", "branch", "paths", "busy")
+    vs = [{k: v.get(k) for k in ("v", "status", "phase", "error", "take", "seed", "seconds", "rate", "split", "engines", "branch", "paths", "busy", "words")
            if v.get(k) is not None} for v in led["versions"]]
     return dict({k: led.get(k) for k in keys}, versions=vs, voice=list(VOICE))
 

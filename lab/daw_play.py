@@ -16,6 +16,11 @@ window), the song's fade. The rest of the strip, the groups, buses, returns and 
 differ from the bounce, both as the page's own live way plays: no lowering of a mix that peaks above −0.3 dBFS (a piece cannot know the
 song's peak; what passes full scale is cut flat there, as the speakers would), and a change of a knob heard from the next piece rendered.
 
+HERESY 3235 (G3-1; DAW vision 08: «Правишь ноту — Голем перерендеривает кусок»): a new mix that differs from the one before only in a stretch of the song (the
+silence drawn, a stretch copied, moved or comped, a re-sing woven in, a version of a stem that differs only there, as a note lane's) keeps every
+piece made whose window holds none of it; only the pieces over the change are made again, and the lab's log says how many of each
+(changed_spans, touched). Any other change (an EQ, a fader, a send, automation, the master, the reference) makes every piece again.
+
 Each piece also brings its meters, a 100 ms block a key (each lane, the returns, the buses, the master): the peak and the sum of squares of
 both sides, and for the master its K-weighted power (BS.1770, as the page's loudness meter), its correlation term and its peak, so the
 console's meters and loudness move in this way too. The page's Mono is rendered here; its Dim is the element's volume; its reference
@@ -27,6 +32,10 @@ console's meters and loudness move in this way too. The page's Mono is rendered 
     POST /daw/play/stop {id}        the session let go
 
     python3 daw_play.py --worker    a renderer: one JSON line in (a piece asked), one JSON line and the piece's float32 samples out
+    python3 daw_play.py --plugins   HERESY 3246: a renderer's plugin host, in vst_sandbox: a window and a link in, the window through it out
+
+HERESY 3246 (DAW Ф4 · 06, stage B; dark until a page sends «plugins»): a strip's links of the user's VST3 plugins play inside the pieces, each
+renderer with one sandboxed host of its own; a plugin's tail raises PRE for the session's pieces (measured once a setting), and the log says it.
 """
 from __future__ import annotations
 
@@ -207,6 +216,239 @@ def _meters(x, rate, b0, nb, kw=None):
     return o
 
 
+# --------------------------------------------------------------------------------------------------------------------------------------------
+# HERESY 3246 (DAW Ф4 · 06, stage B: «Почти вживую. Плагин в рендере пути Forge: куски по 5 с, 3 с прогрева, два процесса»): the user's VST3
+# plugins as links of a strip's chain (daw_mix's «plugins»), played inside this render. Each renderer has one plugin host of its own: a process
+# under vst_sandbox (no network for it or anything it starts), its plugins loaded once and kept, set and reset before every window, so a plugin
+# that crashes takes only its host (written down as stage A writes it, refused until audited anew) and the piece says so. A plugin's warm-up is
+# measured once a setting (its tail after a burst, down to −60 dBFS) and the piece's PRE raised to hold it; then a piece of the plugin alone is
+# held against its whole, raised further while it stays above −60 dBFS, and what it reached is said (a plugin that modulates, its LFO starting
+# again with every window, never reaches it: said, played, and an insert of stage A plays its exact sound). Measured 03.12.2026: ZL Equalizer 2
+# and ZL Compressor exact from 3 s (−156 dBFS); DragonflyPlateReverb and DragonflyEarlyReflections time-invariant, the plate's tail of 2.9 s
+# raising PRE to 3.2 s (−73 dBFS in a mix); DragonflyHallReverb time-variant inside even with its modulation, spin and wander at 0 (−46 dBFS
+# between a sound and itself 1 s later, −26 for a piece in the mix), DragonflyRoomReverb not the same twice (−40).
+
+PRE_CAP = 12.0                                # seconds before a piece at most, whatever a plugin's tail
+TAIL_FLOOR_DB = -60.0                         # a plugin's tail ends where its answer to a burst stays under this, and a piece is held to it
+TAIL_LISTEN = 15.0                            # seconds of silence a burst is listened to after
+HOST_WAIT = 120                               # seconds a plugin host may take over one window before it is stopped
+_TAILS = {}                                   # (bundle, inner, values, raw, rate) -> {tail, pre, drift_db}
+
+
+def plugin_main():
+    """python3 daw_play.py --plugins: the sandboxed host. A JSON line in (and its float32 samples), a JSON line out (and the samples made)."""
+    proto = os.fdopen(os.dup(1), "wb")                # the answers' own pipe; a plugin that prints writes to stderr, never into them
+    os.dup2(2, 1)
+    inp = sys.stdin.buffer
+    sys.path.insert(0, str(HERE))
+    import vst_sandbox
+    try:
+        vst_sandbox.apply()                           # before any plugin is loaded: all that follows is inside
+        refused = ""
+    except RuntimeError as e:
+        refused = f"no sandbox, no plugin: {e}"
+    plugs = {}                                        # slot -> [bundle, inner, plugin, its state as loaded, the setting applied]
+
+    def say(head, data=b""):
+        proto.write(json.dumps(head).encode() + b"\n")
+        if data:
+            proto.write(data)
+        proto.flush()
+
+    for line in inp:
+        try:
+            req = json.loads(line)
+            data = inp.read(int(req.get("bytes") or 0)) if req.get("bytes") else b""
+            if refused:
+                raise RuntimeError(refused)
+            import pedalboard
+            import vst_host
+            ln, rate = req["link"], float(req["rate"])
+            have = plugs.get(ln["slot"])
+            if not have or have[0] != ln["bundle"] or have[1] != (ln.get("inner") or ""):
+                names = []
+                try:
+                    names = list(pedalboard.VST3Plugin.get_plugin_names_for_file(ln["bundle"]))
+                except Exception:
+                    pass
+                inner = ln.get("inner") or (names[0] if len(names) > 1 else None)
+                p = pedalboard.load_plugin(ln["bundle"], plugin_name=inner) if inner else pedalboard.load_plugin(ln["bundle"])
+                if p.is_instrument and not p.is_effect:
+                    raise ValueError(f"«{p.name}» is an instrument: it plays notes, it does not work on a sound")
+                have = plugs[ln["slot"]] = [ln["bundle"], ln.get("inner") or "", p, bytes(p.raw_state), None]
+            p = have[2]
+            setting = json.dumps([ln.get("raw") or "", ln.get("values") or {}], sort_keys=True)
+            if have[4] != setting:                    # the state as loaded (or the link's own), then its knobs over it
+                p.raw_state = vst_host.unpack(ln["raw"]) if ln.get("raw") else have[3]
+                vst_host._apply(p, ln.get("values") or {})
+                have[4] = setting
+
+            def run(x):
+                try:
+                    y = p.process(np.ascontiguousarray(x, dtype=np.float32), rate, reset=True)
+                except (ValueError, RuntimeError):
+                    if x.shape[0] != 1:
+                        raise
+                    y = p.process(np.ascontiguousarray(np.repeat(x, 2, axis=0), dtype=np.float32), rate, reset=True).mean(axis=0, keepdims=True)
+                y = np.asarray(y, dtype=np.float32)
+                if y.shape[0] != x.shape[0]:
+                    y = y[:x.shape[0]] if y.shape[0] > x.shape[0] else np.repeat(y[:1], x.shape[0], axis=0)
+                if y.shape[1] != x.shape[1]:
+                    y = y[:, :x.shape[1]] if y.shape[1] > x.shape[1] else np.pad(y, ((0, 0), (0, x.shape[1] - y.shape[1])))
+                if not np.all(np.isfinite(y)):
+                    raise ValueError(f"«{p.name}» gave back a sound with NaN or infinite samples")
+                return y
+
+            if req["op"] == "process":
+                x = np.frombuffer(data, dtype=np.float32).reshape(int(req["ch"]), -1)
+                y = np.ascontiguousarray(run(x))
+                say({"ok": True, "bytes": y.nbytes, "ch": y.shape[0], "name": p.name}, y.tobytes())
+            elif req["op"] == "tail":                 # the warm-up a setting needs, measured on this very plugin
+                r, ch = int(rate), int(req.get("ch") or 2)
+                rng = np.random.default_rng(3236)
+                burst = int(0.25 * r)
+                x = np.zeros((ch, burst + int(TAIL_LISTEN * r)), np.float32)
+                x[:, :burst] = rng.uniform(-0.5, 0.5, (ch, burst))
+                above = np.flatnonzero(np.abs(run(x)).max(axis=0) > 10 ** (TAIL_FLOOR_DB / 20))
+                tail = max(0.0, (int(above[-1]) - burst) / r) if above.size else 0.0
+                pre0 = pre = min(PRE_CAP, max(PRE, round(tail + 0.25, 2)))
+
+                def drift(pre):                       # a piece of the plugin alone against its whole, on bursts of noise and tones
+                    n = int((pre + 6.0) * r)
+                    t = np.arange(n) / r
+                    sig = (np.sin(2 * np.pi * 220 * t) * 0.05 * ((t % 1.0) < 0.6)
+                           + rng.standard_normal((ch, n)) * 0.05 * ((t % 0.5) < 0.05)).astype(np.float32)
+                    sig = np.ascontiguousarray(np.broadcast_to(sig, (ch, n)))
+                    whole = run(sig)
+                    a = int((pre + 3.0) * r)          # the piece starts pre + 3 s into the whole, its window pre before that
+                    w0 = a - int(pre * r)
+                    piece = run(sig[:, w0:])
+                    d = float(np.abs(piece[:, a - w0:] - whole[:, a:]).max())
+                    return 20 * math.log10(max(d, 1e-12))
+
+                got = drift(pre)
+                while got > TAIL_FLOOR_DB and pre < PRE_CAP:
+                    pre = min(PRE_CAP, round(pre * 1.5, 2))
+                    got = drift(pre)
+                if got > TAIL_FLOOR_DB:               # no PRE reaches it: it modulates; the tail's PRE, not the cap's cost
+                    pre = pre0
+                    got = drift(pre)
+                say({"ok": True, "tail": round(tail, 3), "pre": pre, "drift_db": round(got, 1), "name": p.name,
+                     "latency": int(getattr(p, "reported_latency_samples", 0) or 0)})
+            else:
+                raise ValueError(f"no such request: {req.get('op')}")
+        except Exception as e:                        # said to the renderer, never a dead host
+            say({"ok": False, "error": f"{type(e).__name__}: {e}"[:400]})
+
+
+class _PlugHost:
+    """the renderer's side of its plugin host: started with the first link, kept, started again after a crash"""
+
+    def __init__(self):
+        self.p = None
+        self.lock = threading.Lock()
+
+    def _spawn(self):
+        if self.p is None or self.p.poll() is not None:
+            import vst_host
+            env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+            env["OMP_NUM_THREADS"] = env.get("OMP_NUM_THREADS", "4")
+            self.p = subprocess.Popen([str(vst_host.venv_python()), "-s", "-E", str(HERE / "daw_play.py"), "--plugins"], stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=str(HERE), env=env)
+
+    def ask(self, link, head, data=b""):
+        import select
+        import vst_host
+        with self.lock:
+            self._spawn()
+            p = self.p
+            try:
+                p.stdin.write(json.dumps(dict(head, link=link, bytes=len(data))).encode() + b"\n")
+                if data:
+                    p.stdin.write(data)
+                p.stdin.flush()
+                ready = select.select([p.stdout], [], [], HOST_WAIT)[0]
+                line = p.stdout.readline() if ready else b""
+            except (BrokenPipeError, OSError):
+                line = b""
+            who = link.get("label") or Path(link["bundle"]).stem
+            if not line:
+                if not ready and p.poll() is None:
+                    p.kill()
+                    p.wait()
+                    self.p = None
+                    raise RuntimeError(f"the plugin «{who}» did not finish a window in {HOST_WAIT} s and was stopped")
+                rc = p.wait()
+                self.p = None
+                if rc < 0:
+                    sig = vst_host._signal_name(rc)
+                    vst_host.mark_crashed(link["bundle"], sig, by="forge")
+                    raise RuntimeError(f"the plugin «{who}» crashed ({sig}) in its own process; the piece was not made, and the Studio goes on")
+                raise RuntimeError(f"the plugin «{who}»'s host ended (exit {rc})")
+            said = json.loads(line)
+            if not said.get("ok"):
+                raise ValueError(said.get("error") or f"the plugin «{who}» failed")
+            out = p.stdout.read(said["bytes"]) if said.get("bytes") else b""
+            return said, out
+
+
+_HOST = []
+
+
+def _host():
+    if not _HOST:
+        _HOST.append(_PlugHost())
+    return _HOST[0]
+
+
+def _link(ln):
+    """a strip's link as the host takes it: resolved, audited, never a plugin that crashed, VST3 (refused in words otherwise)"""
+    import vst_host
+    path, inner, fmt = vst_host._ready(ln["plugin"])
+    if fmt != "vst3":
+        raise ValueError(f"«{path.stem}» is {fmt.upper()}: in the Forge's render only VST3 plays for now; as an insert (Input → Insert) it plays, "
+                         "or its VST3, if it has one, plays here")
+    return {"bundle": str(path), "inner": inner or "", "values": ln.get("values") or {}, "raw": ln.get("raw") or "", "slot": ln["slot"],
+            "label": path.stem}
+
+
+def plugin_chain(x, rate, links):
+    """daw_mix.PLUGIN_HOST: x [channels, frames] through the links in order, each in this process's sandboxed host"""
+    y = np.ascontiguousarray(x, dtype=np.float32)
+    for ln in links:
+        said, out = _host().ask(_link(ln), {"op": "process", "rate": rate, "ch": y.shape[0]}, y.tobytes())
+        y = np.frombuffer(out, dtype=np.float32).reshape(said["ch"], -1)
+    return y.astype(np.float64)
+
+
+def _spec_links(spec):
+    """[(strip, link)] of the links on in a session's mix (daw_mix.parse's own reading)"""
+    out = []
+    for name, st in (spec["mix"].get("strips") or {}).items():
+        if isinstance(st, dict) and st.get("plugins"):
+            import daw_mix
+            for ln in daw_mix.plugins_of(st["plugins"], f"strip {name!r}", name):
+                out.append((name, ln))
+    return out
+
+
+def piece_pre(spec):
+    """(PRE for the session's pieces, what each plugin's warm-up measured): PRE when no plugin plays, else raised to the longest one's"""
+    links = _spec_links(spec)
+    if not links:
+        return PRE, []
+    pre, said = PRE, []
+    for name, ln in links:
+        lk = _link(ln)
+        key = (lk["bundle"], lk["inner"], json.dumps(lk["values"], sort_keys=True), lk["raw"], int(spec["rate"]))
+        m = _TAILS.get(key)
+        if m is None:
+            m = _TAILS[key] = _host().ask(lk, {"op": "tail", "rate": int(spec["rate"]), "ch": int(spec["ch"])})[0]
+        pre = max(pre, float(m["pre"]))
+        said.append({"strip": name, "plugin": m.get("name") or lk["label"], "tail": m["tail"], "pre": m["pre"], "drift_db": m["drift_db"]})
+    return pre, said
+
+
 def render_piece(spec, k):
     """the piece k of the session's mix: (float32 [channels, frames] of [start, end + XF), its meters)"""
     import daw
@@ -217,7 +459,10 @@ def render_piece(spec, k):
     s, e = k * pf, min(total, (k + 1) * pf)
     if s >= total:
         raise ValueError("past the song's end")
-    a = max(0, s - round(PRE * rate))
+    if daw_mix.PLUGIN_HOST is None:                    # HERESY 3246: this module's host (run as --worker it is __main__, not daw_play)
+        daw_mix.PLUGIN_HOST = plugin_chain
+    pre, plugs = piece_pre(spec)                       # HERESY 3246: raised for a plugin's tail
+    a = max(0, s - round(pre * rate))
     b = min(total, e + round(XF * rate))
     c = min(total, e + round((XF + POST) * rate))    # rendered to c, kept to b
     n = c - a
@@ -266,7 +511,7 @@ def render_piece(spec, k):
     keep_to = b - a
     piece = np.ascontiguousarray(mon[:, i:keep_to], dtype=np.float32)
     return piece, {"k": k, "start": s, "frames": e - s, "tail": keep_to - j, "b0": s // round(BLOCK * rate), "blocks": nb, "m": meters,
-                   "peak_db": report.get("peak_db")}
+                   "peak_db": report.get("peak_db"), "pre": pre, **({"plugs": plugs} if plugs else {})}
 
 
 def worker_main():
@@ -330,6 +575,7 @@ SESSIONS = collections.OrderedDict()          # id -> {id, rev, key, spec, hash,
 PIECES = collections.OrderedDict()            # (key, k) -> _Job
 TODO = queue.PriorityQueue()
 _SEQ = [0]
+_SAID_PLUGS = set()                           # HERESY 3246: the mixes whose plugins' warm-up the log has said
 _STARTED = []
 
 
@@ -358,6 +604,16 @@ def _run(w):
             job.said, job.pcm = w.ask({"key": key, "k": k, "spec": spec})
         except Exception as e:                        # said to whoever waits for it
             job.error = str(e) or type(e).__name__
+        if job.said and job.said.get("plugs") and key not in _SAID_PLUGS:   # HERESY 3246: each plugin's warm-up, once a mix
+            _SAID_PLUGS.add(key)
+            if len(_SAID_PLUGS) > 512:
+                _SAID_PLUGS.clear()
+            sid, _, rev = key.partition(":")
+            for m in job.said["plugs"]:
+                print(f"[lab] daw_play {sid} rev {rev}: «{m['plugin']}» on {m['strip']}: tail {m['tail']:.2f} s to {TAIL_FLOOR_DB:.0f} dBFS, "
+                      f"PRE {m['pre']:.2f} s, its piece {m['drift_db']:.0f} dBFS from its whole"
+                      + ("" if m["drift_db"] <= TAIL_FLOOR_DB else ": it modulates (started anew it does not sound as it did), so the Forge plays "
+                         "it near, not exact; as an insert (Input → Insert) it plays exact"), file=sys.stderr, flush=True)
         job.ev.set()
 
 
@@ -407,6 +663,178 @@ def _drop_idle():
             SESSIONS.popitem(last=False)
 
 
+# --------------------------------------------------------------------------------------------------------------------------------------------
+# HERESY 3235 (G3-1; DAW vision 08: «Правишь ноту — Голем перерендеривает кусок»): a change confined to a stretch of the song keeps every piece it cannot
+# reach. A piece is rendered from its own window alone (PRE before it, XF and POST after it), so a piece whose window holds none of the change is
+# the very piece the new mix would render; it is served from what is made, and only the pieces over the change are made again.
+
+MARGIN = 0.01                                 # seconds on both sides of a changed stretch: frames rounded, the cuts' edges
+_DIFFS = collections.OrderedDict()            # (two versions' paths, sizes and times) -> the frames where they differ, or None
+
+
+def _file_diff(pa, pb):
+    """the frames [first, last) where two versions of a stem differ as _window reads them (float32), None when not one sample differs;
+    files of other channels, or not to be read, differ everywhere"""
+    whole = (0, 1 << 62)
+    try:
+        sa, sb = os.stat(pa), os.stat(pb)
+    except OSError:
+        return whole
+    key = (pa, pb, sa.st_size, sa.st_mtime_ns, sb.st_size, sb.st_mtime_ns)
+    with LOCK:
+        if key in _DIFFS:
+            return _DIFFS[key]
+    import soundfile as sf
+    first = last = None
+    try:
+        with sf.SoundFile(pa) as fa, sf.SoundFile(pb) as fb:
+            if fa.channels != fb.channels:
+                first, last = whole
+            else:
+                i = 0
+                while True:
+                    xa, xb = fa.read(1 << 18, dtype="float32", always_2d=True), fb.read(1 << 18, dtype="float32", always_2d=True)
+                    m = max(len(xa), len(xb))
+                    if not m:
+                        break
+                    xa, xb = (np.pad(x, ((0, m - len(x)), (0, 0))) for x in (xa, xb))   # past a file's end it reads as silence (_window)
+                    at = np.flatnonzero(np.any(xa != xb, axis=1))
+                    if at.size:
+                        first = i + int(at[0]) if first is None else first
+                        last = i + int(at[-1]) + 1
+                    i += m
+    except (OSError, RuntimeError, ValueError):
+        first, last = whole
+    got = None if first is None else (first, last)
+    with LOCK:
+        _DIFFS[key] = got
+        while len(_DIFFS) > 64:
+            _DIFFS.popitem(last=False)
+    return got
+
+
+def _only(a, b):
+    """the items of list a not in list b (each matched once), and the rest of a in its order"""
+    pool, only, common = list(b), [], []
+    for x in a:
+        if x in pool:
+            pool.remove(x)
+            common.append(x)
+        else:
+            only.append(x)
+    return only, common
+
+
+def _cut_spans(old, new):
+    """the stretches where two lists of drawn silence may sound differently: each cut added or taken away, with every cut of either list it runs
+    into (cut_envelope merges touching cuts, and a merged cut's edges are its own), as one stretch"""
+    changed = _only(old, new)[0] + _only(new, old)[0]
+    groups = []
+    for a, b, *_ in sorted(list(old) + list(new)):
+        if groups and a <= groups[-1][1]:
+            groups[-1][1] = max(groups[-1][1], b)
+        else:
+            groups.append([a, b])
+    return [(a, b) for a, b in groups if any(a <= c[0] and c[1] <= b for c in changed)]
+
+
+def _edit_spans(e):
+    """where one copy, move or comped stretch sounds: its «to» for its length, and a move's source, silenced"""
+    op, a, b, to = e[:4]
+    return [(to, to + (b - a))] + ([(a, b)] if op == "move" else [])
+
+
+def changed_spans(old, new):
+    """where the sound of the mix `new` may differ from `old`'s: [(t0, t1), …] seconds of the song, [] when nowhere, None when everywhere.
+    Confined to a stretch: the silence drawn on a lane, a stretch copied, moved or comped (a re-sing woven in, HERESY 2948), a version of a stem
+    that differs from the one played before only there (a note lane's touched pieces), each where it sounds, and a version's change wherever a copy
+    lays what changed. Everywhere: all else (an EQ, a fader, a send, the master, a lane's shift or channel, automation, the reference, Mono)."""
+    import daw
+    import daw_mix
+    if not old or any(old.get(k) != new.get(k) for k in ("names", "rate", "frames", "ch")):
+        return None
+    names, rate = new["names"], new["rate"]
+    moved = [n for n in names if n != daw.REST and old["paths"].get(n) != new["paths"].get(n)]
+
+    def plain(sp):
+        x = copy.deepcopy(sp)
+        x.pop("alts", None)                           # read only through a comped stretch, which is compared below
+        for n in moved:
+            x["paths"].pop(n, None)
+        strips = {}
+        for n, st in (x["mix"].get("strips") or {}).items():
+            if isinstance(st, dict):
+                st = {k: v for k, v in st.items() if k not in ("muted", "edits")}
+                if st:
+                    strips[n] = st
+            else:
+                strips[n] = st
+        x["mix"]["strips"] = strips
+        return json.dumps(x, sort_keys=True)
+
+    if plain(old) != plain(new):
+        return None
+    try:
+        vo, vn = daw_mix.parse(old["mix"], names, rate), daw_mix.parse(new["mix"], names, rate)
+    except Exception:
+        return None
+    spans = []
+    for n in names:
+        so, sn = vo["strips"].get(n, daw_mix.NEUTRAL), vn["strips"].get(n, daw_mix.NEUTRAL)
+        if so["muted"] != sn["muted"]:
+            spans += _cut_spans(so["muted"], sn["muted"])
+        eo, en = list(so["edits"]), list(sn["edits"])
+        if eo != en:
+            gone, keep_o = _only(eo, en)
+            came, keep_n = _only(en, eo)
+            if keep_o != keep_n:                      # the same stretches laid in another order: a later one over an earlier, everywhere they meet
+                return None
+            for e in gone + came:
+                spans += _edit_spans(e)
+        if n in moved:
+            got = _file_diff(old["paths"][n], new["paths"][n])
+            if got:
+                k = round(float(sn["offset_s"]) * rate)   # the lane's shift: the file's frame f sounds at the song's f + k
+                t0, t1 = (got[0] + k) / rate, min(1e9, (got[1] + k) / rate)
+                spans.append((t0, t1))
+                for e in eo + en:                     # a stretch copied or moved from the lane lays what changed where it goes
+                    if not (len(e) > 4 and e[4]) and e[1] < t1 and e[2] > t0:
+                        spans.append((e[3], e[3] + (e[2] - e[1])))
+    seconds = new["frames"] / rate
+    out = []
+    for a, b in sorted((max(0.0, a), min(seconds, b)) for a, b in spans):
+        if b < a:
+            continue
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [(round(a, 6), round(b, 6)) for a, b in out]
+
+
+def touched(spec, k, spans, pre=PRE):
+    """whether the piece k's window (pre before it, XF and POST after it; HERESY 3246: a plugin's tail raises pre) holds any of the stretches"""
+    seconds = spec["frames"] / spec["rate"]
+    lo, hi = max(0.0, k * PIECE - pre), min(seconds, (k + 1) * PIECE + XF + POST)
+    return any(t0 - MARGIN < hi and t1 + MARGIN > lo for t0, t1 in spans)
+
+
+def _carry(sess, old_key, spans):
+    """under LOCK: the pieces made for the mix before that the change cannot reach, served for the new one; (kept, made again)"""
+    kept = again = 0
+    for k in range(_pieces(sess)):
+        job = PIECES.get((old_key, k))
+        if job is None or not job.ev.is_set() or job.error or job.pcm is None:
+            continue
+        if spans is None or touched(sess["spec"], k, spans, float(job.said.get("pre") or PRE)):
+            again += 1
+            continue
+        if (sess["key"], k) not in PIECES:
+            PIECES[(sess["key"], k)] = job
+        kept += 1
+    return kept, again
+
+
 def open_session(d, info, body, refs_path, python):
     """POST /daw/play: the session's mix set (a new rev when it changed) and its first pieces asked from `at`"""
     import daw
@@ -426,6 +854,8 @@ def open_session(d, info, body, refs_path, python):
         daw_mix.parse(mix, names, rate)
     except Exception as e:                              # a typo or a value out of range: said now
         raise ValueError(str(e))
+    for _name, ln in _spec_links({"mix": mix}):         # HERESY 3246: a plugin that may not play here is said now, not by every piece
+        _link(ln)
     versions = {k: str(v) for k, v in (body.get("versions") or {}).items() if isinstance(k, str)}
     paths, strips = {}, []
     for s in info["strips"]:
@@ -460,23 +890,37 @@ def open_session(d, info, body, refs_path, python):
     sid = str(body.get("id") or "")
     with LOCK:
         sess = SESSIONS.get(sid) if sid else None
+        before = sess.get("spec") if sess and sess["hash"] != h else None
+    spans = changed_spans(before, spec) if before is not None else None   # HERESY 3235: read outside the lock (a version's change reads both files)
+    said = None
+    with LOCK:
+        sess = SESSIONS.get(sid) if sid else None
         if sess is None:
             sid = uuid.uuid4().hex[:12]
             sess = SESSIONS[sid] = {"id": sid, "rev": 0, "hash": ""}
         if sess["hash"] != h:
+            old_key, old_spec = sess.get("key"), sess.get("spec")
             sess.update(rev=sess["rev"] + 1, hash=h, spec=spec, key=f"{sid}:{sess['rev'] + 1}", frames=frames, rate=rate, ch=ch)
+            if old_key:                               # HERESY 3235: what the change cannot reach is served from the pieces made
+                kept, again = _carry(sess, old_key, spans if old_spec is before else None)
+                sess["kept"] = kept
+                said = (f"[lab] daw_play {sid} rev {sess['rev']}: {kept} piece{'s' if kept != 1 else ''} kept, {again} made again "
+                        + ("(a change of the whole mix)" if spans is None or old_spec is not before else
+                           "(changed " + ", ".join(f"{a:.2f}–{b:.2f} s" for a, b in spans) + ")" if spans else "(nothing heard changed)"))
             olds = sess.setdefault("specs", collections.OrderedDict())   # the mixes before it, played on until the page swaps
             olds[sess["rev"]] = spec
             while len(olds) > 3:
                 olds.popitem(last=False)
         sess["last"] = time.time()
         SESSIONS.move_to_end(sid)
+    if said:
+        print(said, file=sys.stderr, flush=True)
     at = max(0.0, float(body.get("at") or 0))
     k = min(_pieces(sess) - 1, int(at // PIECE))
     _want(sess, k, 0)
     _ahead(sess, k, 2)
     return {"id": sid, "rev": sess["rev"], "url": f"/lab/daw/play.wav?id={sid}&rev={sess['rev']}", "seconds": round(frames / rate, 3),
-            "rate": rate, "channels": ch, "piece": PIECE}
+            "rate": rate, "channels": ch, "piece": PIECE, "kept": sess.get("kept", 0)}
 
 
 def close_session(sid):
@@ -584,3 +1028,5 @@ def meters(sid, rev, t0, t1):
 
 if __name__ == "__main__" and "--worker" in sys.argv:
     worker_main()
+elif __name__ == "__main__" and "--plugins" in sys.argv:
+    plugin_main()

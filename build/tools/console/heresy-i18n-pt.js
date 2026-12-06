@@ -1,7 +1,7 @@
 // HERESY 1169 · 1379: the page in Portuguese (Brazil), keyed by its English (heresy-i18n.js): the same keys as the Russian catalog,
 // built by build_new5.py from the translators' tables (MISC/claude-i18n/new5), so no key is retyped; {0}, {1}: the parts that change.
 // Terms: the rooms Criador · Escritor · Lapidador · Bibliotecário · Pintor · Treinador LoRA; take = take; workspace = espaço; seed = semente; painter = pintor; the user is «você».
-// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.1.1)
+// the DAW's note lane and its editor, the words placed by sections, MuScriptor's notes (DAW Ф3 · 08, Ф1 · 01's tails; dark until 2.2.0)
 RuachI18n.add("pt", {
 "Played by the Pianoteq installed here; by its licence its sound is never for training": "Tocado pelo Pianoteq instalado aqui; pela sua licença, seu som nunca é para treinamento",
 "Plays the lane with this instrument (the whole lane renders again)": "Toca a faixa com este instrumento (toda a faixa é renderizada novamente)",
@@ -63,12 +63,25 @@ RuachI18n.add("pt", {
 "Not played here: {0}": "Não toca aqui: {0}",
 "No plugin here yet: put a VST3 or LV2 bundle into user/audio-plugins/ or the system's plugin folders": "Ainda não há plugins aqui: põe um pacote VST3 ou LV2 em user/audio-plugins/ ou nas pastas de plugins do sistema",
 "choose a plugin": "escolhe um plugin",
+"Copy its state": "Copiar o seu estado",
+"now {0}": "agora {0}",
+"In the plugin's own words, as it writes them (now «{0}»): it reads them itself when it renders": "Com as palavras do próprio plugin, como ele as escreve (agora «{0}»): ele mesmo as lê ao renderizar",
+"The setup's choice is not here: {0}": "A escolha da configuração não está aqui: {0}",
+"Paste a state": "Colar um estado",
+"The plugin's whole state copied, its knobs and all it keeps beside them, to paste on another plugin link": "Copia-se todo o estado do plugin, os seus botões e tudo o que guarda ao lado deles, para colar noutro elo com plugin",
+"Paste the state copied from {0}: the plugin, its knobs and all it keeps": "Colar o estado copiado de {0}: o plugin, os seus botões e tudo o que guarda",
+"Its own state is too large to keep with the link ({0} KB, at most {1} KB): its knobs are kept, the rest of it stays the plugin's default": "O seu próprio estado é grande demais para ficar no elo ({0} KB, no máximo {1} KB): os botões ficam, o resto fica como o plugin traz",
+"Audit again": "Auditar de novo",
+"Auditing…": "A auditar…",
+"Refused again: {0}": "Recusado de novo: {0}",
+"Its files read again and its crash on record forgotten: if it passes, it can be chosen": "Os seus ficheiros são lidos de novo e a falha registada esquecida: se passar, pode ser escolhido",
+"Its knobs stay the plugin's own here; a lane's chain in the DAW sets them": "Aqui os seus botões ficam os do próprio plugin; a cadeia de uma faixa no DAW define-os",
 "Its knobs did not load: {0}": "Os seus botões não carregaram: {0}",
 "Back to its default": "Voltar ao valor predefinido",
 "Find a knob…": "Procurar um botão…",
 "{0} of its {1} knobs here: find one by its name": "{0} dos seus {1} botões aqui: procura um pelo nome",
 "{0} knobs set": "botões definidos: {0}",
-// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.1.1)
+// the DAW's DDSP instrument (HERESY 3176, Ф3 · 04; dark until 2.2.0)
 "Instrument (DDSP)": "Instrumento (DDSP)",
 "a lane played by an instrument of your own": "uma faixa tocada por um instrumento teu",
 "A lane played by an instrument learnt from a recording of it (DDSP: its harmonics, its breath, the recording's room), led by the lane's own pitch and loudness (a voice sings, the instrument plays the phrase with its glides and vibrato) or by the lane's notes (a MIDI lane, a stem the orchestra transcribed). At the lane's length and loudness; in the DAW a lane of its own or the lane's version.": "Uma faixa tocada por um instrumento aprendido de uma gravação dele (DDSP: os seus harmónicos, o seu sopro, a sala da gravação), guiado pela altura e pelo volume da própria faixa (uma voz canta, o instrumento toca a frase com os seus glissandos e o seu vibrato) ou pelas notas da faixa (uma faixa MIDI, um stem que a orquestra transcreveu). Com a duração e o volume da faixa; no DAW uma faixa própria ou a versão da faixa.",
@@ -159,7 +172,7 @@ RuachI18n.add("pt", {
 "Drum kit": "Kit de bateria",
 "Off: the drums whole": "Desligado: a bateria inteira",
 "Not here yet: {0}. Engine → Models and LoRAs fetches them": "Ainda não estão aqui: {0}. Motor → Modelos e LoRAs os baixa",
-"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about twice the time": "O que separa a voz do resto, em cada separação. ep317: um modelo, o instrumental ao lado da sua voz. Leap Xe: um modelo vocal e um instrumental sobre a tomada, cada lado do seu próprio modelo, assim nenhum é a mixagem menos o outro; duas passadas, cerca do dobro do tempo",
+"What splits the voice from the rest, in every split. ep317: one model, the instrumental beside its voice. Leap Xe: a vocal model and an instrumental model over the take, each side its own model's, so neither is the mix less the other; two passes, about a third longer": "O que separa a voz do resto, em cada separação. ep317: um modelo, o instrumental ao lado da sua voz. Leap Xe: um modelo vocal e um instrumental sobre a tomada, cada lado do seu próprio modelo, assim nenhum é a mixagem menos o outro; duas passadas, cerca de um terço a mais de tempo",
 "What splits the instrumental into drums, bass, guitar, piano and the rest, in six and eight stems": "O que divide o instrumental em bateria, baixo, guitarra, piano e o resto, em seis e oito stems",
 "What splits the voice into its lead and its backing, in eight stems": "O que divide a voz em principal e backing, em oito stems",
 "The drums split once more into the kit by MDX23C DrumSep (aufr33, jarredou): kick, snare, toms, hi-hat, ride and crash beside the whole drums, which the Remaster and the DAW still mix; in four, six and eight stems": "A bateria é dividida mais uma vez no kit pelo MDX23C DrumSep (aufr33, jarredou): bumbo, caixa, tons, chimbal, ride e crash ao lado da bateria inteira, que o Remaster e a DAW continuam mixando; em quatro, seis e oito stems",
@@ -3089,6 +3102,7 @@ RuachI18n.add("pt", {
 "💎 Sets from Hugging Face": "💎 Conjuntos do Hugging Face",
 "The Studio's approved sets, as their author published them. Each comes in as a workspace of its own, locked against deletion: its takes as MP3 with their covers, titles and notes. Only what you ask for is downloaded.": "Os conjuntos aprovados do Estúdio, como o autor os publicou. Cada um entra como um espaço próprio, travado contra exclusão: os takes em MP3 com capas, títulos e notas. Só o que você pedir é baixado.",
 "Asking Hugging Face…": "Perguntando ao Hugging Face…",
+"Still asking Hugging Face…": "Ainda perguntando ao Hugging Face…",
 "published {0}": "publicado {0}",
 "{#0} takes here": {"one": "{#0} take aqui", "other": "{#0} takes aqui"},
 "Not here yet": "Ainda não está aqui",
@@ -4092,6 +4106,9 @@ RuachI18n.add("pt", {
 "Comfy-Org/YuE2 for the Trainer, with Mothersuperior's tokenizer head and m-a-p's MERT-v2-FullSong (the set's latent cache hears with it)": "Comfy-Org/YuE2 para o Treinador, com a cabeça de tokenizer da Mothersuperior e o MERT-v2-FullSong da m-a-p (o cache latente do conjunto ouve com ele)",
 "Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "Treina em pesos não quantizados; os 2,5 GB do MERT-v2-FullSong entre eles, menos quando ele já está aqui",
 "For a smaller card; MERT-v2-FullSong's 2.5 GB among them, less when it is here": "Para uma placa menor; os 2,5 GB do MERT-v2-FullSong entre eles, menos quando ele já está aqui",
+"The Studio's default model's own trainer file, from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): the Trainer's Base offers YuE2-RS-FTW-4.6B with it; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "O arquivo de treino próprio do modelo predefinido do Studio, de goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): com ele, a Base do Treinador oferece o YuE2-RS-FTW-4.6B; os 2,5 GB do MERT-v2-FullSong e os 0,2 GB da cabeça do tokenizer entre eles, menos quando já estão aqui",
+"Trains on unquantized weights; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "Treina em pesos não quantizados; os 2,5 GB do MERT-v2-FullSong e os 0,2 GB da cabeça do tokenizer entre eles, menos quando já estão aqui",
+"For a smaller card; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here": "Para uma placa menor; os 2,5 GB do MERT-v2-FullSong e os 0,2 GB da cabeça do tokenizer entre eles, menos quando já estão aqui",
 "The Artist paints with it.": "O Pintor pinta com ele.",
 "The Artist offers it under Painter.": "O Pintor o oferece em Pintor.",
 "The Trainer starts from it.": "O Treinador parte dele.",
@@ -7144,6 +7161,45 @@ RuachI18n.add("pt", {
 "Keep the voice's own: only what rises over its usual bulges at that moment (a singer's formant is its presence and stays). Every bulge: its colour lowered too": "A da própria voz: só o que sobe nesse instante acima das suas saliências habituais (o formante do cantor é a sua presença e fica). Cada saliência: a sua cor também baixa",
 // HERESY 1752: the Trainer's learning-rate fade
 "LR fade, epochs": "Esmaecer o LR, épocas",
+// G9-2: the learning rate by points, a half each (heresy-train.js lrCurveOf, lab/trainer/lr_curve.py)
+"LR curve, AR": "Curva do LR, AR",
+// G9-5: the 4.6B among the Trainer's bases (lab/training.py FTW_BASE, heresy-train.js paintEngines)
+"{0}, the Studio's default model": "{0}, o modelo predefinido do Studio",
+"{0}: its trainer weights are not here": "{0}: os seus pesos para o Treinador não estão aqui",
+"LR curve, NAR": "Curva do LR, NAR",
+// G9-4: a preview sung with each save (lab/save_preview.py, heresy-train.js previewChip)
+"Preview each save": "Prévia de cada gravação",
+"Each save sings a short song (20 s) with itself through the Studio's queue, behind any song already there, with the same words and seeds every time, filed in the Library under «Trainer previews»; ▶ beside the save plays it. Only on the model the run trains for: on another, the save says why. Off: as before.": "Cada gravação canta consigo uma canção curta (20 s) pela fila do Studio, atrás de qualquer canção que já lá esteja, com as mesmas palavras e sementes de cada vez; vai para a Biblioteca em «Trainer previews»; ▶ ao lado da gravação toca-a. Só no modelo para o qual o treino é feito: noutro, a gravação diz porquê. Desligado: como antes.",
+"Each save sings a 20 s preview through the Studio's queue.": "Cada gravação canta uma prévia de 20 s pela fila do Studio.",
+"preview waiting": "prévia em espera",
+"preview queued in the Studio": "prévia na fila do Studio",
+"preview singing": "prévia a ser cantada",
+"preview not sung: {0}": "prévia não cantada: {0}",
+// G9 (the verifier's follow-up of 04.12): the Base for every user, a preview's why in words, the AR's curve at speed 0
+"YuE2 3B, the Studio's own": "YuE2 3B, o próprio do Studio",
+"The weights the adapter learns on: YuE2 3B, the Studio's own (Base weights says which file), YuE2-RS-FTW-4.6B when its trainer weights are here, or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "Os pesos sobre os quais o adaptador aprende: YuE2 3B, o próprio do Studio («Pesos de base» diz qual ficheiro), YuE2-RS-FTW-4.6B quando os seus pesos para o Treinador estão aqui, ou um modelo feito pelo treinador de um plugin. Um adaptador usa-se sobre os pesos em que aprendeu.",
+"preview not sung": "prévia não cantada",
+"the Studio sings on {0}, and this run was trained on another model: a preview there would not be this save's sound": "o Studio canta com {0}, e este treino foi feito noutro modelo: uma prévia lá não seria o som desta gravação",
+"the save could not go into loras/: {0}": "a gravação não pôde ir para loras/: {0}",
+"the Studio refused the preview: {0}": "o Studio recusou a prévia: {0}",
+"the Studio did not answer: {0}": "o Studio não respondeu: {0}",
+"the Studio no longer knows this job (it was restarted before the preview was sung)": "o Studio já não conhece esta tarefa (foi reiniciado antes de a prévia ser cantada)",
+"the job ended with no take": "a tarefa terminou sem take",
+"the preview was cancelled in the Studio's queue": "a prévia foi cancelada na fila do Studio",
+"the Studio could not sing it: {0}": "o Studio não a conseguiu cantar: {0}",
+"not sung in {0} hours: the Studio's queue was full": "não cantada em {0} horas: a fila do Studio estava cheia",
+"The AR's LR curve is not used: at AR speed 0 the AR does not learn.": "A curva do LR do AR não é usada: com velocidade AR 0 o AR não aprende.",
+"Play this save's preview": "Tocar a prévia desta gravação",
+"The preview did not play: {0}": "A prévia não tocou: {0}",
+"The music half's learning rate by points, epoch:rate (for example 0:5e-5, 2:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate, the AR speed and the fade for this half. Empty: as above.": "A taxa de aprendizado da metade musical por pontos, época:taxa (por exemplo 0:5e-5, 2:1e-5), suave entre eles, cada valor dentro de 1e-6…1e-4; para esta metade substitui a taxa de aprendizado, a velocidade AR e o esmaecimento. Vazio: como acima.",
+"The sound half's learning rate by points, epoch:rate (for example 0:1e-4, 1:1e-4, 4:1e-5), smooth between them, each rate within 1e-6…1e-4; it takes the place of the learning rate and the fade for this half. Empty: as above.": "A taxa de aprendizado da metade sonora por pontos, época:taxa (por exemplo 0:1e-4, 1:1e-4, 4:1e-5), suave entre eles, cada valor dentro de 1e-6…1e-4; para esta metade substitui a taxa de aprendizado e o esmaecimento. Vazio: como acima.",
+"LR curve": "curva do LR",
+"LR curve, {0}: «{1}» is not epoch:rate (for example 0:1e-4, 2:5e-5).": "Curva do LR, {0}: «{1}» não é época:taxa (por exemplo 0:1e-4, 2:5e-5).",
+"LR curve, {0}: epoch {1} is outside 0…1000.": "Curva do LR, {0}: a época {1} está fora de 0…1000.",
+"LR curve, {0}: the rate at epoch {1} is outside 1e-6…1e-4.": "Curva do LR, {0}: a taxa na época {1} está fora de 1e-6…1e-4.",
+"LR curve, {0}: epoch {1} twice.": "Curva do LR, {0}: a época {1} duas vezes.",
+"LR curve, {0}: at most 32 points.": "Curva do LR, {0}: no máximo 32 pontos.",
+"The learning rate follows its curve: {0}.": "A taxa de aprendizado segue a sua curva: {0}.",
 "Over the run's last this many epochs the learning rate goes down in a straight line, to the share below at its last step: the usual way to end a run, the last saves settling instead of stepping on as hard. It follows the run's length, so a run gone on longer fades at its new end. 0: none, the rate the same to the end.": "Nas últimas tantas épocas do treino a taxa de aprendizado desce em linha reta, até a parte indicada abaixo no seu último passo: o jeito usual de terminar um treino, com os últimos salvamentos assentando em vez de seguir com passos tão fortes. Acompanha a duração do treino, então um treino prolongado esmaece no seu novo fim. 0: nenhum, a taxa igual até o fim.",
 "LR at the end, %": "LR no fim, %",
 "What is left of the learning rate at the run's last step, in per cent of it: 0 fades it out": "Quanto resta da taxa de aprendizado no último passo do treino, em porcentagem dela: 0 a apaga de vez",
@@ -8104,6 +8160,8 @@ RuachI18n.add("pt", {
 "{0}, assumed: the file does not say": "{0}, presumido: o arquivo não diz",
 "Trained on {0}; the model is {1}: what it learnt does not hold here. It goes in only when asked.": "Treinado em {0}; o modelo é {1}: o que aprendeu não se sustenta aqui. Entra só se você pedir.",
 "Trained on {0}; the model is {1}: the same fine-tune at another epoch, it may sound a little off.": "Treinado em {0}; o modelo é {1}: o mesmo ajuste fino noutra época, pode soar um pouco diferente.",
+// G9-1: a 28-layer adapter on the 38-layer 4.6B, said in words (lab/lora_bases.py)
+"Made for {0} layers, and the model has {1}: the engine puts each layer by its number, so most of what it learnt lands on other layers here.": "Feito para {0} camadas, e o modelo tem {1}: o motor coloca cada camada pelo seu número, por isso a maior parte do que aprendeu cai aqui noutras camadas.",
 "Already folded into this model: added again, it counts twice.": "Já fundido neste modelo: adicionado de novo, conta em dobro.",
 "The model is {0}: muted, trained on another: {1}": "O modelo é {0}: silenciados os treinados em outro: {1}",
 "The model is {0}: back in the run: {1}": "O modelo é {0}: de volta à execução: {1}",
@@ -8217,7 +8275,7 @@ RuachI18n.add("pt", {
 "a flash": "um clarão",
 "🎨 Draw the shots": "🎨 Desenhar os planos",
 "Draw the shots": "Desenhar os planos",
-"The Artist draws every shot that has no picture yet, two at a time on the free cards: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "O Pintor desenha cada plano que ainda não tem imagem, dois de cada vez nas placas livres: os planos com o herói a partir da imagem do herói (Qwen-Image 2.1, depois 2512 por cima), os outros com o 2512 a partir da sua cena; cada imagem entra no seu plano assim que fica pronta",
+"The Artist draws every shot that has no picture yet: the hero's shots from the hero's picture (Qwen-Image 2.1, then 2512 over it), the others by 2512 from their scene; each picture goes into its shot as it comes": "O Pintor desenha cada plano que ainda não tem imagem: os planos com o herói a partir da imagem do herói (Qwen-Image 2.1, depois 2512 por cima), os outros com o 2512 a partir da sua cena; cada imagem entra no seu plano assim que fica pronta",
 "Stop drawing": "Parar o desenho",
 "the Artist: {0} of {1}": "o Pintor: {0} de {1}",
 "the Artist drew {0} of {1}": "o Pintor desenhou {0} de {1}",
@@ -9664,6 +9722,12 @@ RuachI18n.add("pt", {
 "Not in this run's logs: its trainer did not record it. An empty chart, not a zero": "Não está nos registros desta execução: o treinador dela não o anotou. Um gráfico vazio, não um zero",
 "card {0}": "placa {0}",
 "No key line (K:): the engine sings it as written, with no key signature": "Sem linha de tonalidade (K:): o motor a canta como está escrita, sem armadura",
+"Torn intro: {0} times in its first {1} s the instruments stop for about {2} s right after a riff, before the voice comes in. The music half plays such a score literally: riff, then near silence.": "Intro rasgada: {0} vezes nos primeiros {1} s os instrumentos param por cerca de {2} s logo após um riff, antes de a voz entrar. A metade musical toca uma partitura assim à letra: riff, depois quase silêncio.",
+"Keeps every bar, the meter, the riff, the chord symbols and the voice: only the instruments' held notes and rests after the riff become the key chord {0}, played at the riff's pulse": "Mantém cada compasso, a métrica, o riff, as cifras e a voz: só as notas sustentadas e as pausas dos instrumentos após o riff tornam-se o acorde da tónica {0}, no pulso do riff",
+"Fill the gaps with the key chord {0}": "Preencher as lacunas com o acorde da tónica {0}",
+"Into the form with the gaps filled ({0})": "Para o formulário com as lacunas preenchidas ({0})",
+"{0} gaps of the intro now play the key chord {1}": "{0} lacunas da intro tocam agora o acorde da tónica {1}",
+"Replace the score in the form with this take's score, its intro filled?": "Substituir a partitura do formulário pela desta gravação, com a intro preenchida?",
 "By its notes and chords:": "Pelas notas e acordes:",
 "By its melody alone (no chord symbols, less sure):": "Só pela melodia (sem símbolos de acorde, menos seguro):",
 "Puts the line K:{0} into the score's header. Under it {#1} written notes sound a semitone apart from now: the key's own sharps and flats": "Põe a linha K:{0} no cabeçalho da partitura. Com ela, {#1} notas escritas soam um semitom diferente de agora: os sustenidos e bemóis da própria tonalidade",
@@ -11032,7 +11096,7 @@ RuachI18n.add("pt", {
 "its timing guessed": "tempo adivinhado",
 "{0} guessed": "adivinhados: {0}",
 });
-// DAW Ф5 · 07 (dark until 2.1.1): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
+// DAW Ф5 · 07 (dark until 2.2.0): a stem back from another DAW as a version of a lane, and the DAW's mix in the REAPER project and the DAWproject
 RuachI18n.add("pt", {
 "Forge is taking {0} back as a version of {1}… {2} s": "O Forge está a receber {0} de volta como versão de {1}… {2} s",
 "{0} came back as a version of {1}": "{0} voltou como versão de {1}",
@@ -11042,6 +11106,36 @@ RuachI18n.add("pt", {
 "it carries this lane's own trim, polarity, width, silences and moves: they are set aside while it plays": "já traz o trim, a polaridade, a largura, os silêncios e os movimentos desta faixa: enquanto toca, ficam de lado",
 "it peaks at {0} dBFS: kept in floating point, nothing clipped": "o seu pico é {0} dBFS: guardado em vírgula flutuante, nada cortado",
 "Bring a stem back…": "Trazer um stem de volta…",
+// G1-4: a box on a lane's spectrogram attenuated or healed into a new version (DAW: next features, 2.2.0)
+"Spectral box…": "Caixa espectral…",
+"Show this lane's spectrogram first (its spectrum button), then draw a box on it": "Mostra primeiro o espectrograma desta faixa (o seu botão de espectro) e depois desenha uma caixa",
+"Stop comparing versions on this lane first": "Para primeiro de comparar versões nesta faixa",
+"Draw a box on this lane's spectrogram (its time, its pitch range), then attenuate it or heal it into a new version of the lane": "Desenha uma caixa no espectrograma da faixa (o seu tempo, a sua gama de alturas) e depois atenua-a ou cura-a numa nova versão da faixa",
+"Drag a box over {0}'s spectrogram: its time and its pitch range; Esc cancels": "Arrasta uma caixa sobre o espectrograma de {0}: o seu tempo e a sua gama de alturas; Esc cancela",
+"The box was too small: drag across the spectrogram": "A caixa era demasiado pequena: arrasta através do espectrograma",
+"Attenuate by 20 dB": "Atenuar 20 dB",
+"Attenuate by 40 dB": "Atenuar 40 dB",
+"The box turned down; the rest of the lane as it was": "A caixa baixada; o resto da faixa como estava",
+"Heal from around it": "Curar a partir do que o rodeia",
+"Each bin of the box brought down to the level around it, before and after; never louder than it was": "Cada banda da caixa desce ao nível que a rodeia, antes e depois; nunca mais alta do que era",
+"Forge is editing the box on {0}…": "O Forge está a editar a caixa em {0}…",
+"{0}: the box healed into a new version; Ctrl+Z goes back to the one before": "{0}: a caixa curada numa nova versão; Ctrl+Z volta à anterior",
+"{0}: the box attenuated by {1} dB into a new version; Ctrl+Z goes back to the one before": "{0}: a caixa atenuada {1} dB numa nova versão; Ctrl+Z volta à anterior",
+"The box was not edited: {0}": "A caixa não foi editada: {0}",
+"spectral · healed · {0} · {1}": "espectral · curado · {0} · {1}",
+"spectral · attenuated {0} dB · {1} · {2}": "espectral · atenuado {0} dB · {1} · {2}",
+// G1-1: a stem back takes the print of the export it came from; the lane menu's limit said (DAW: next features, 2.2.0)
+"Which export was the stem rendered from?": "De qual exportação o stem foi renderizado?",
+"newest": "a mais recente",
+"What this export printed into the lane is set aside while the stem plays": "O que esta exportação imprimiu na faixa é posto de lado enquanto o stem toca",
+"{0} older exports are no longer on record: the set keeps what its newest {1} printed": "{0} exportações mais antigas já não constam: o conjunto guarda o que imprimiram as suas {1} mais recentes",
+// G1-1 and G1-4, the verifier's follow-up: one older export said in the singular; a spectral box over a laid, comped or moved stretch refused in words (DAW: next features, 2.2.0)
+"1 older export is no longer on record: the set keeps what its newest {0} printed": "1 exportação mais antiga já não consta: o conjunto guarda o que imprimiram as suas {0} mais recentes",
+"The box crosses the edge of a stretch laid on {0}: draw it wholly inside that stretch or wholly outside it": "A caixa atravessa a borda de um trecho colocado em {0}: desenha-a toda dentro desse trecho ou toda fora dele",
+"The box lies over a stretch of {0} comped from {1}: play that version on the lane to edit it there": "A caixa está sobre um trecho de {0} montado a partir de {1}: toca essa versão na faixa para o editar aí",
+"The box lies over a stretch of {0} that was moved elsewhere: draw it where the stretch plays now": "A caixa está sobre um trecho de {0} que foi movido para outro lugar: desenha-a onde o trecho soa agora",
+"For a stem rendered from one of them, bring back a stem of the bare lane": "Para um stem renderizado de uma delas, traz de volta um stem da faixa nua",
+"as the export of {0} printed them": "tal como a exportação de {0} os imprimiu",
 "A stem worked on in another DAW (REAPER, Bitwig…) back as a version of this lane: the lane's length within 0.05 s, at its sample rate": "Um stem trabalhado noutro DAW (REAPER, Bitwig…) de volta como versão desta faixa: a duração da faixa com 0,05 s de margem, à sua frequência de amostragem",
 "the DAW's mix as it plays: {0} lanes": "a mistura do DAW tal como soa: {0} faixas",
 "not carried over: {0} (the project's notes say what)": "não transportado: {0} (as notas do projeto dizem o quê)",
@@ -11175,8 +11269,8 @@ RuachI18n.add("pt", {
 "Chrome had put this page to sleep while it stood in the background; the Studio's work went on. Engine → Defaults says how to keep it awake.": "O Chrome tinha feito esta página dormir enquanto ela estava em segundo plano; o trabalho do Estúdio continuou. Motor → Predefinições diz como mantê-la acordada.",
 "Show me": "Mostre-me",
 "The browser refused to copy": "O navegador se recusou a copiar",
-// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.1.1 unless switched on)
-"DAW: next features (2.1.1, experimental)": "DAW: próximas funções (2.1.1, experimental)",
+// HERESY 3172: Engine → Defaults, the DAW's features made after 2.1.0 (dark until 2.2.0 unless switched on)
+"DAW: next features (2.2.0, experimental)": "DAW: próximas funções (2.2.0, experimental)",
 "Expert: the DAW's features made after 2.1.0 and still being tried, before they come for everyone: Re-sing a stretch, a stem back from your DAW, note lanes and plugins in a lane's chain, each as it lands. Off, the DAW is as 2.1.0 has it": "Expert: as funções do DAW feitas depois da 2.1.0 e ainda em teste, antes de chegarem a todos: «Recantar um trecho», um stem de volta do seu DAW, faixas de notas e plugins na cadeia de uma pista, cada uma conforme chega. Desligado, o DAW é o da 2.1.0",
 // HERESY 3186: Engine → Defaults, the take cards in WAV and FLAC (2.2.0, dark unless switched on), the import that reads one and the passport's row
 "Take cards in WAV and FLAC (2.2.0, experimental)": "Cartões dos takes em WAV e FLAC (2.2.0, experimental)",
@@ -11202,6 +11296,18 @@ RuachI18n.add("pt", {
 "being split": "a separar",
 "being sung": "a cantar",
 "laid beside the set": "posto ao lado do conjunto",
+// G1-2: each re-sung version heard by Whisper, its words checked (DAW: next features, 2.2.0)
+"being heard by Whisper": "o Whisper está a ouvir",
+"sang its words": "cantou a sua letra",
+"did not sing: {0}": "não cantou: {0}",
+"Whisper heard: {0}": "O Whisper ouviu: {0}",
+"words not checked: {0}": "letra não verificada: {0}",
+"words not checked": "letra não verificada",
+"Whisper heard no words in its voice (it is often deaf to singing): listen to it": "O Whisper não ouviu palavras na sua voz (é muitas vezes surdo ao canto): ouve-a",
+"no lines are known for this stretch": "não se conhecem versos para este trecho",
+"its split has no voice stem": "a sua separação não tem stem de voz",
+"Whisper is not here": "O Whisper não está aqui",
+"Whisper did not run": "O Whisper não correu",
 "line {0}": "linha {0}",
 "{0}: as it was": "{0}: como estava",
 "{0}: as they were (their new versions wait)": "{0}: como estavam (as suas versões novas esperam)",
@@ -11212,9 +11318,48 @@ RuachI18n.add("pt", {
 "2 more versions": "Mais 2 versões",
 "Cancel all": "Cancelar tudo"
 });
-// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.1.1): the re-sung stretch's kind and version, a stem back with no export on record
+// DAW Ф2·02 and Ф5 · 07, the skeptic of 03.12.2026 (dark until 2.2.0): the re-sung stretch's kind and version, a stem back with no export on record
 RuachI18n.add("pt", {
 "Re-sung stretch": "Trecho recantado",
 "re-sung {0} · {1}": "recantado {0} · {1}",
 "no project exported from this set with the DAW's mix is on record, so nothing is set aside": "não há registro de projeto exportado deste conjunto com a mixagem do DAW, então nada é deixado de lado"
+});
+// G10-3: the Videographer's key frames on every free card, an option off by default (heresy-video.js)
+RuachI18n.add("pt", {
+"The Artist draws the {0} shots that have no picture yet?\n\n{1} of them with the hero: Qwen-Image 2.1 from the hero's picture, then 2512 over it; the others by 2512 from their scene. On one free card, its painter loaded once for all the shots; each picture goes into its shot as it comes.": "O Pintor desenha os {0} planos que ainda não têm imagem?\n\n{1} deles com o herói: Qwen-Image 2.1 a partir da imagem do herói, depois 2512 por cima; os outros com o 2512 a partir da sua cena. Numa placa livre, o seu modelo carregado uma só vez para todos os planos; cada imagem entra no seu plano assim que fica pronta.",
+"Every free card: the shots drawn on every free card at once, each card loading its painter once for its share. Not pressed: one card, the other cards left to the songs and the rest": "Todas as placas livres: os planos desenhados em todas as placas livres ao mesmo tempo, cada placa carregando o seu modelo uma só vez para a sua parte. Sem premir: uma placa, as outras ficam para as canções e o resto",
+"Every free card": "Todas as placas livres"
+});
+// HERESY 3273: the Librarian's column heads (the List and the trash), its two new orders, the trash sorted out by where its takes stood
+RuachI18n.add("pt", {
+"Date": "Data",
+"by title, Z to A": "por título, de Z a A",
+"shortest first": "mais curtos primeiro",
+"A click sorts by it; a second click, the other way": "Um clique ordena por isto; um segundo, ao contrário",
+"In the trash since": "Na lixeira desde",
+"Where they stood:": "Onde estavam:",
+"Delete the {#0} shown for good": "Excluir para sempre os {0} mostrados",
+"Its links are all VST3 plugins: in the Forge way the chain plays inside the mix as it is set, a knob heard from the next piece without a render, and Mix mixes it so; Render makes it a version, which the Live way plays": "Todos os seus elos são plugins VST3: no modo Forge a cadeia toca dentro da mistura tal como está ajustada, um botão ouve-se a partir do pedaço seguinte sem renderizar, e Mixar mistura-a assim; renderizar torna-a uma versão, a que o modo Ao vivo toca"
+});
+
+// HERESY 3281: the Trainer's default base, YuE2-RS-FTW-4.6B, and «On which base to train?» (heresy-train.js, Engine → Defaults → The Trainer's base)
+RuachI18n.add("pt", {
+"YuE2-RS-FTW-4.6B, the Trainer's default base: its trainer weights are not here. Engine → Models → LoRA trainer's base fetches them (12.5 GB), or choose YuE2 3B in Base.": "YuE2-RS-FTW-4.6B, a base predefinida do Treinador: os seus pesos de treino não estão aqui. Motor → Modelos → Base do treinador LoRA descarrega-os (12.5 GB), ou escolhe YuE2 3B em Base.",
+"The weights the adapter learns on: YuE2-RS-FTW-4.6B, the Studio's default model (its trainer weights from Engine → Models), YuE2 3B, the Studio's own (Base weights says which file), or a model a plugin's trainer made. An adapter is used on the weights it learnt on.": "Os pesos sobre os quais o adaptador aprende: YuE2-RS-FTW-4.6B, o modelo predefinido do Studio (os seus pesos de treino de Motor → Modelos), YuE2 3B, o próprio do Studio (Pesos de base diz que ficheiro), ou um modelo feito pelo treinador de um plugin. Um adaptador usa-se nos pesos em que aprendeu.",
+"{0}: {1} at the peak on this machine (measured)": "{0}: {1} no pico nesta máquina (medido)",
+"{0}: not measured on this machine yet, the first run measures its peak": "{0}: ainda não medido nesta máquina, a primeira execução mede o seu pico",
+"the largest card here has {0}": "a maior placa aqui tem {0}",
+"The Studio's default model (38 layers): an adapter learnt on it sings on the model the Studio sings with.": "O modelo predefinido do Studio (38 camadas): um adaptador aprendido nele canta no modelo com que o Studio canta.",
+"For adapters meant for YuE2-3B and its merges (28 layers), and for a card smaller than the 4.6B needs.": "Para adaptadores feitos para o YuE2-3B e as suas fusões (28 camadas), e para uma placa menor do que o 4.6B precisa.",
+"the default, recommended": "o predefinido, recomendado",
+"Its trainer weights are not here: Engine → Models fetches them.": "Os seus pesos de treino não estão aqui: Motor → Modelos descarrega-os.",
+"Remember my choice": "Lembrar a minha escolha",
+"Remembered, a run starts on it without asking; Base among the knobs still changes it for one run, and Engine → Defaults → The Trainer's base asks again.": "Lembrada, uma execução começa nela sem perguntar; Base entre os controlos ainda a muda para uma execução, e Motor → Predefinições → A base do Treinador volta a perguntar.",
+"On which base to train?": "Em que base treinar?",
+"Choose this base": "Escolher esta base",
+"The Trainer's base": "A base do Treinador",
+"ask when a training starts": "perguntar ao começar um treino",
+"YuE2-RS-FTW-4.6B, without asking": "YuE2-RS-FTW-4.6B, sem perguntar",
+"YuE2-3B, without asking": "YuE2-3B, sem perguntar",
+"The base a run of the Studio's own trainer learns on: asked in a dialog when a training starts (YuE2-RS-FTW-4.6B offered first, the default), or the one remembered there, without asking. Base among the Trainer's knobs still changes it for one run": "A base em que aprende uma execução do treinador do Studio: perguntada num diálogo ao começar um treino (YuE2-RS-FTW-4.6B oferecido primeiro, o predefinido), ou a lembrada aí, sem perguntar. Base entre os controlos do Treinador ainda a muda para uma execução"
 });

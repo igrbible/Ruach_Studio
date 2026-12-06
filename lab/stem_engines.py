@@ -5,6 +5,8 @@ One list for the lab (the route, the chain, what is here), stems_job.py (what it
 
     voice  ep317     BS-Roformer ep317 (viperx): the voice, and the instrumental beside it           every mode
            leapxe    BS-Roformer-Leap Xe (pcunwa): a vocal model and an instrumental model           every mode
+           (HERESY 3258, measured 04.12.2026 on one RTX 3090, a 4-minute take, the voice stage alone, twice each: Leap Xe 4692 MB at peak
+           and 178–182 s, ep317 3244 MB and 138 s; the split's card ask, 8000 MB, holds either)
     band   sw        BS-Roformer-SW (jarredou) on the instrumental                                   six, eight
            6s        HTDemucs 6s (Meta) on the instrumental                                          six, eight
     lead   becruily  becruily's karaoke Mel-Roformer on the voice                                    eight

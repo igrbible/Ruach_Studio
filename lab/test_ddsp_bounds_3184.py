@@ -133,6 +133,179 @@ with tempfile.TemporaryDirectory() as td:
     check("only a broken one here: the listing says it with its why and is not empty (the page says «none reads», not «none here»); the step refuses in words",
           one["count"] == 0 and one["empty"] == "" and one["instruments"][0]["ok"] is False and said == ds.NONE_HERE, (one, said))
 
+# ── HERESY 3239: a gate that can fail, on material of its own (nothing private needed) ────────────────────────────
+# The «recording» is a small instrument's own sound, so the instrument passes on it, and each degenerate twin of it must fail for its own reason.
+inst = ds.new(channels=48, rnn=48, n_harmonics=40, reverb_s=0.3, ld_mean=-25.0, ld_std=6.0, midi_lo=55, midi_hi=69).eval()
+wn = int(round(2.0 * R / ds.HOP)) * ds.HOP
+wT = ds.frames_for(wn)
+own = []
+for i in range(10):
+    f = (196.0 * 2 ** ((i % 5) / 12) * 2 ** (0.04 * np.sin(np.linspace(0, 6, wT)) / 12)).astype(np.float32)     # 4 cents of vibrato: steady frames
+    ld = (-25.0 + 4.0 * np.sin(np.linspace(0, 3 + i, wT))).astype(np.float32)
+    own.append((ds.play(inst, f, ld, wn), f, ld, np.ones(wT, np.float32)))
+mine = dt.measures(inst, own, wn)
+check(f"the instrument on its own sound passes every gate, each a finite number: {dt.said(mine)}",
+      mine["gates_ok"] and all(g["ok"] and g["value"] is not None for g in mine["gates"].values()) and set(mine["gates"]) == set(dt.GATES), mine)
+check(f"the breath is measured (between the harmonics above 1 kHz: the original's {mine['breath_share_original']}, the model's {mine['breath_share_model']}) "
+      f"and the noise's magnitudes (median {mine['noise_mag_median']})", mine["breath_gap_db"] is not None and abs(mine["breath_gap_db"]) < 0.5
+      and mine["noise_mag_median"] and mine["noise_mag_median"] > 1e-4, mine)
+with torch.no_grad():
+    nb = inst.cfg["noise_bias"]
+    inst.cfg["noise_bias"] = -30.0                                             # the noise at exp_sigmoid's floor: round 1's way
+    dead = dt.measures(inst, own, wn)
+    inst.cfg["noise_bias"] = nb
+check(f"its twin whose noise sits at the floor fails the breath gate, in words: «{dead['refused']}»",
+      not dead["gates_ok"] and not dead["gates"]["breath_gap_db"]["ok"] and "breath_gap_db" in dead["refused"] and dead["noise_mag_median"] < 1e-5, dead)
+with torch.no_grad():
+    inst.room_gain.fill_(50.0)                                                 # a bounded room at its top: as loud as the dry
+    wetm = dt.measures(inst, own, wn)
+    inst.room_gain.fill_(ds.ROOM_GAIN0)
+check(f"its twin whose bounded room is turned to the top fails the room gate ({wetm['room_wet_db']:+.1f} dB; the old bound ≤ 0 dB could never fail a bounded room)",
+      not wetm["gates"]["room_wet_db"]["ok"] and "room_wet_db" in wetm["refused"], wetm["gates"])
+few = dt.measures(inst, own[:3], wn)
+none = dt.measures(inst, [], wn)
+check(f"three windows fail the gate («{few['refused']}»), no window fails it in words without a traceback («{dt.said(none)}»)",
+      not few["gates_ok"] and "windows" in few["refused"] and not none["gates_ok"] and "windows" in none["refused"] and "fail" in dt.said(none), (few["refused"], none))
+v = dt.gate_verdict(dict(mine, level_gap_db=float("nan"), centroid_ratio=None))
+v2 = dt.gate_verdict({k: val for k, val in mine.items() if k != "breath_gap_db"})
+check(f"a measure that is no number or was not taken fails its gate, never passes it: «{v['refused']}»; «{v2['refused']}»",
+      not v["gates_ok"] and "level_gap_db not measured" in v["refused"] and "centroid_ratio not measured" in v["refused"]
+      and not v2["gates_ok"] and "breath_gap_db not measured" in v2["refused"], (v["refused"], v2["refused"]))
+three = dt.measures(inst, [w[:3] for w in own], wn)
+check("windows without pyin's confidence: the breath is not measured and its gate fails saying so (never a pass on nothing)",
+      three["breath_gap_db"] is None and not three["gates"]["breath_gap_db"]["ok"] and "breath_gap_db not measured" in three["refused"], three["refused"])
+
+# the command line: a material folder of its own (one run in ten its validation split), a first-format save, a garbled one
+with tempfile.TemporaryDirectory() as td:
+    out = Path(td) / "out"
+    out.mkdir()
+    audio, f0a, confa, lda, runs = [], [], [], [], []
+    at = fat = 0
+    count = {"val": 0, "train": 0}
+    for s in range(0, 7 * 10000, 7):
+        if min(count.values()) >= 6:
+            break
+        r = {"file": "synthetic", "s": s, "seconds": 5, "held": False}
+        sp = dt.split_of(r)
+        if count[sp] >= 6:
+            continue
+        count[sp] += 1
+        rn = 5 * R // ds.HOP * ds.HOP
+        rT = ds.frames_for(rn)
+        f = np.full(rT, 196.0 * 2 ** ((s % 7) / 12), np.float32)
+        ld = (-25.0 + 3.0 * np.sin(np.linspace(0, 5, rT))).astype(np.float32)
+        x = ds.play(inst, f, ld, rn)
+        runs.append(dict(r, at=at, n=rn, fat=fat, frames=rT))
+        audio.append(x), f0a.append(f), confa.append(np.ones(rT, np.float32)), lda.append(ld)
+        at, fat = at + rn, fat + rT
+    for nm, arr in (("audio", audio), ("f0", f0a), ("conf", confa), ("ld", lda)):
+        np.save(out / f"{nm}.npy", np.concatenate(arr))
+    (out / "runs.json").write_text(json.dumps(runs), encoding="utf-8")
+    (out / "stats.json").write_text(json.dumps({"stats": {"ld_mean": -25.0, "ld_std": 6.0, "midi_lo": 55, "midi_hi": 69}}), encoding="utf-8")
+    ds.save(inst, out / "good.ddsp.pt")
+    st = {k: v for k, v in inst.state_dict().items() if not k.startswith("room_")}
+    st["room"] = torch.randn(int(R * 0.3)) * 0.3                                 # the first format's free taps, loud (round 1: 461× a unit impulse)
+    st["head.bias"] = st["head.bias"] - torch.cat([torch.full((1,), 12.0), torch.zeros(inst.k + inst.m)])   # and its dry synth turned far down
+    torch.save({"format": "ruach-ddsp/1", "config": {k: v for k, v in inst.cfg.items() if k not in ("noise_bias", "room_kind")}, "meta": "{}",
+                "state": st}, str(out / "first.ddsp.pt"))
+    (out / "garbled.ddsp.pt").write_bytes(b"not an instrument at all")
+
+    def cli(*args):
+        r = subprocess.run([sys.executable, str(LAB / "ddsp_train.py"), *args], capture_output=True, text=True, cwd=str(KIT),
+                           env=dict(os.environ, CUDA_VISIBLE_DEVICES=""))
+        return r.returncode, r.stdout + r.stderr
+
+    c, o = cli("gate", str(out / "good.ddsp.pt"), str(out), "--json", str(out / "g.json"))
+    check(f"«ddsp_train.py gate» on the instrument and its own material: exit {c}, gates pass", c == 0 and "gates pass" in o
+          and json.loads((out / "g.json").read_text())["gates_ok"] is True, o[-800:])
+    c, o = cli("gate", str(out / "first.ddsp.pt"), str(out))
+    check(f"a first-format save (a free loud room, the dry far down) is measured, not refused unread: exit {c}, its measures in words",
+          c == 2 and "refused:" in o and "level_gap_db" in o and "room_wet_db" in o and "ruach-ddsp/1" in o and "Traceback" not in o, o[-900:])
+    c, o = cli("gate", str(out / "garbled.ddsp.pt"), str(out))
+    check(f"a garbled save: exit {c}, «the save does not read», no traceback", c == 2 and "does not read" in o and "Traceback" not in o, o[-600:])
+    (out / "best.ddsp.pt").symlink_to(out / "first.ddsp.pt")
+    made = KIT / ds.USER / "gate-probe-v1.ddsp.pt"
+    c, o = cli("export", str(out), "gate-probe-v1", "--to", "user", "--force")
+    check(f"export with --force still refuses the first format: exit {c}, nothing written, said why", c == 2 and not made.exists()
+          and "--force cannot export" in o and "Traceback" not in o, o[-700:])
+    if made.exists():
+        made.unlink()
+    # the verifier's follow-up (3239, 04.12): a material folder missing or incomplete is refused in words, exit 2, never a traceback
+    empty = Path(td) / "empty"
+    empty.mkdir()
+    c, o = cli("gate", str(out / "good.ddsp.pt"), str(empty))
+    check(f"the gate on a good save and an empty material folder: exit {c}, «lacks audio.npy …: prepare it first», no traceback",
+          c == 2 and "lacks" in o and "audio.npy" in o and "prepare" in o and "Traceback" not in o, o[-700:])
+    half = Path(td) / "half"
+    half.mkdir()
+    for nm in ("f0", "conf", "ld"):
+        (half / f"{nm}.npy").write_bytes((out / f"{nm}.npy").read_bytes())
+    (half / "runs.json").write_text((out / "runs.json").read_text(), encoding="utf-8")
+    (half / "stats.json").write_text((out / "stats.json").read_text(), encoding="utf-8")
+    (half / "audio.npy").write_bytes(b"not an array at all")
+    c, o = cli("gate", str(out / "good.ddsp.pt"), str(half))
+    check(f"a material folder whose audio does not read: exit {c}, «the material folder … does not read», no traceback",
+          c == 2 and "material folder" in o and "does not read" in o and "Traceback" not in o, o[-700:])
+    (empty / "best.ddsp.pt").symlink_to(out / "good.ddsp.pt")
+    made = KIT / ds.USER / "gate-probe-nodata.ddsp.pt"
+    c, o = cli("export", str(empty), "gate-probe-nodata", "--to", "user")
+    check(f"export of a good save beside no material: exit {c}, nothing written, «not exported: … lacks», no traceback", c == 2 and not made.exists()
+          and "not exported" in o and "lacks" in o and "Traceback" not in o, o[-700:])
+    if made.exists():
+        made.unlink()
+check(f"a breath not measured is said without a unit after it: «{dt.said(three)[:160]}…»",
+      "not measured dB" not in dt.said(three) and "above 1 kHz not measured of the original's" in dt.said(three), dt.said(three))
+
+# ── HERESY 3263: prepare keeps only the runs pyin hears a pitch in for most of their frames ───────────────────────────
+import soundfile as sf  # noqa: E402
+
+with tempfile.TemporaryDirectory() as td:
+    bank = Path(td) / "bank"
+    (bank / "files" / "a" / "p000").mkdir(parents=True)
+    (bank / "plan.json").write_text(json.dumps({"range": [55, 67], "files": [{"id": "a", "title": "a"}]}), encoding="utf-8")
+    t = np.arange(5 * R) / R
+    tone = 0.3 * sum(np.sin(2 * np.pi * 220.0 * k * t) / k for k in range(1, 6))             # five seconds a pitch is heard in throughout
+    rn = np.random.default_rng(3)
+    mostly = np.concatenate([tone[:R], 0.2 * rn.uniform(-1, 1, 4 * R)])                      # one second of it, then four of hiss
+    sound = np.concatenate([tone, np.zeros(R), mostly, np.zeros(R)]).astype(np.float32)
+    sf.write(str(bank / "files" / "a" / "p000" / "winds.flac"), sound, R)
+    rows = [{"kept": i < 5 or 6 <= i < 11} for i in range(12)]                               # two runs: 0–5 s and 6–11 s
+    (bank / "files" / "a" / "rows.json").write_text(json.dumps(rows), encoding="utf-8")
+    got = {}
+    for v, name in ((0.0, "all"), (0.7, "heard")):
+        o = Path(td) / name
+        r = subprocess.run([sys.executable, str(LAB / "ddsp_train.py"), "prepare", str(bank), str(o), "--min-s", "3", "--workers", "2", "--voiced", str(v)],
+                           capture_output=True, text=True, cwd=str(KIT), env=dict(os.environ, CUDA_VISIBLE_DEVICES=""))
+        try:
+            got[name] = (json.loads((o / "runs.json").read_text()), json.loads((o / "stats.json").read_text()))
+        except (OSError, ValueError):
+            got[name] = (None, r.stdout[-400:] + r.stderr[-400:])
+    allr, heard = got["all"], got["heard"]
+    check(f"prepare without --voiced keeps both runs, the mostly hissing one too ({len(allr[0] or [])} runs)", allr[0] is not None and len(allr[0]) == 2, allr[1])
+    check(f"with --voiced 0.7 only the run heard in most of its frames stays, the other dropped and counted "
+          f"({len(heard[0] or [])} run kept, {heard[1].get('dropped_runs') if isinstance(heard[1], dict) else heard[1]} dropped)",
+          heard[0] is not None and len(heard[0]) == 1 and heard[0][0]["s"] == 0 and heard[1]["dropped_runs"] == 1 and heard[1]["voiced_min"] == 0.7
+          and (Path(td) / "heard" / "dropped.json").is_file(), heard[1])
+
+    # the verifier's follow-up (3263, 04.12): a share out of 0…1, nothing kept, nothing left to train on: each refused in words, exit 2
+    def prep(name, *extra):
+        o = Path(td) / name
+        r = subprocess.run([sys.executable, str(LAB / "ddsp_train.py"), "prepare", str(bank), str(o), "--min-s", "3", "--workers", "2", *extra],
+                           capture_output=True, text=True, cwd=str(KIT), env=dict(os.environ, CUDA_VISIBLE_DEVICES=""))
+        return r.returncode, r.stdout + r.stderr, o
+
+    c, o, od = prep("percent", "--voiced", "70")
+    check(f"--voiced 70 (a percent, not a share) refused before anything is measured: exit {c}, «0…1», no folder made, no traceback",
+          c == 2 and "not prepared" in o and "0…1" in o and not od.exists() and "Traceback" not in o, o[-600:])
+    c, o, od = prep("nan", "--voiced", "nan")
+    check(f"--voiced nan refused too: exit {c}", c == 2 and "not prepared" in o and "Traceback" not in o, o[-600:])
+    c, o, od = prep("none", "--only", "zzzz")
+    check(f"no run kept (--only matches nothing): exit {c}, «no run kept», nothing written, no traceback",
+          c == 2 and "no run kept" in o and not (od / "audio.npy").exists() and "Traceback" not in o, o[-600:])
+    c, o, od = prep("allheld", "--held", "a")
+    check(f"every kept run held out: exit {c}, «nothing left to learn from», nothing written, no traceback",
+          c == 2 and "nothing left to learn from" in o and not (od / "audio.npy").exists() and "Traceback" not in o, o[-600:])
+
 # ── the measures and the gate: the first duduk's failure is caught ──────────────────────────────────────────────────
 DATA = KIT / "training" / "ddsp-duduk"
 if not (DATA / "runs.json").is_file():
@@ -190,6 +363,18 @@ else:
                   r.returncode == 2 and not made.exists() and "not exported" in r.stdout and "level_gap_db" in r.stdout, (r.returncode, r.stdout[-600:], r.stderr[-600:]))
             if made.exists():
                 made.unlink()
+    first = DATA / "r1-unbounded" / "best.ddsp.pt"
+    if first.is_file():                                                        # HERESY 3239: the real round 1, measured as it would have sounded
+        g1 = dt.gate(first, DATA)
+        check(f"round 1's duduk (its free room 461× a unit impulse, its noise at the floor) is refused by the gate, its measures in words: «{g1['refused']}»",
+              not g1["gates_ok"] and g1["format"] == "ruach-ddsp/1" and "level_gap_db" in g1["refused"] and "room_wet_db" in g1["refused"]
+              and "train it again" in g1["refused"], dt.said(g1))
+    if trained.is_file():
+        g2 = dt.gate(trained, DATA)
+        failing = [k for k, gg in g2["gates"].items() if not gg["ok"]]
+        print(f"  ..    round 2's duduk (training/ddsp-duduk/best.ddsp.pt) at the gate: {dt.said(g2)}", flush=True)
+        check("its verdict is honest: it passes only when every gate stands, and a refusal names exactly the gates that fail",
+              g2["gates_ok"] == (not failing) and all(k in g2["refused"] for k in failing) and (g2["refused"] == "") == (not failing), (failing, g2["refused"]))
 
 print(("\n" + str(len(bad)) + " FAILED: " + "; ".join(bad)) if bad else "\nall passed")
 sys.exit(1 if bad else 0)

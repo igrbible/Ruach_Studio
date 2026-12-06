@@ -9,6 +9,7 @@
  "seed": true,
  "scene": {"voices": 3},
  "window": {"context": 16384, "frames": 2048, "history_rows": 8192, "piece_chars": 1200},
+ "window_cuda": {"context": 32768, "frames": 2048, "history_rows": 24576, "piece_chars": 1200, "stream": true, "cel": {"Q4_K": 12, "Q6_K": 24, "Q8_0": 28}, "card_mb": 20000},
  "top_k": false,
  "top_p": true,
  "stress": "acute",
