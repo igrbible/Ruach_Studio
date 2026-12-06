@@ -332,8 +332,12 @@ fi
 
 # ── HERESY 1169: our fixes to ggml (a submodule, someone else's fork) are patch files of our own, build/ggml-patches/:
 #    put on before the server is built, each once (one already on is passed over; one that no longer fits is said)
+#    06.12.2026 (the 2.1.2 cut): only where ggml has a git of its own (the dev studio's submodule). In a clone of the public repository it has
+#    none: there `git -C build/ggml apply` worked in the clone's repository, where the patches' paths name nothing, so every check passed, every
+#    patch was skipped, «put on» was said and the server built again each time; and a patch truly put on there would change files git tracks,
+#    which stops the Studio's own updates (lab/updates.py). The release carries every patch on already: make-release.sh stops a tree without one
 GGML_PUT=0
-for p in "$ROOT"/build/ggml-patches/*.patch; do
+[ -e "$ROOT/build/ggml/.git" ] && for p in "$ROOT"/build/ggml-patches/*.patch; do
     [ -f "$p" ] || continue
     if git -C "$ROOT/build/ggml" apply --check "$p" 2>/dev/null; then
         git -C "$ROOT/build/ggml" apply "$p" && GGML_PUT=1 && echo -e "  ggml: ${p##*/} put on"
