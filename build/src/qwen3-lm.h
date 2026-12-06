@@ -248,6 +248,9 @@ static void qw3lm_kv_free(Qw3lmKvCache * kv) {
 // HERESY 3121: the rows a cache holds for a need of n rows: rounded up to the attention's window of 256, so the window a forward reads
 // (its kv_len rounded up to 256, clamped to the rows) is the one the whole context gave, byte for byte; never past the context
 static int qw3lm_kv_rows_for(const Qw3lmKvCache * kv, long long n) {
+    if (yue2_env_on("YUE2_KV_FULL")) {   // HERESY 3287, a diagnostic for the RTX 50 series: the whole context, as before HERESY 3121
+        return kv->cfg.max_seq_len;
+    }
     const long long padded = (n + 255) / 256 * 256;
     return padded < kv->cfg.max_seq_len ? (int) (padded > 256 ? padded : 256) : kv->cfg.max_seq_len;
 }
@@ -520,7 +523,7 @@ static struct ggml_tensor * qw3lm_build_attn(struct ggml_context * ctx,
     // projection read in place; the sliders, the runtime LoRA and the sub-Ampere clamp keep the contiguous copies, byte for byte
     struct ggml_tensor *q, *k, *v;
     // never in place with the clamp while our ggml is at 210138933: its SYCL CLAMP walks flat memory whatever the view
-    const bool          in_place = !clamp_fp16 && !sliders_active(sliders) && !lora_rt_active(lora_rt);
+    const bool          in_place = !yue2_env_on("YUE2_NO_INPLACE") && !clamp_fp16 && !sliders_active(sliders) && !lora_rt_active(lora_rt);   // HERESY 3287: YUE2_NO_INPLACE=1, the contiguous Q, K, V of 2.0.10
     int                 q_dim    = Nh * D;
     int                 kv_dim   = Nkv * D;
     if (in_place) {
@@ -932,7 +935,7 @@ static bool qw3lm_forward_batch(Qwen3LM *      m,
             // Batched QKV projections (fused, partial, or separate). After ServeurpersoCom/yue2.cpp 7df78e9 (MIT): in place
             // unless the sliders, the runtime LoRA or the sub-Ampere clamp ask for the contiguous copies
             struct ggml_tensor *q, *k, *v;
-            const bool          in_place = !m->clamp_fp16 && !sliders_active(m->sliders) && !lora_rt_active(m->lora_rt);
+            const bool          in_place = !yue2_env_on("YUE2_NO_INPLACE") && !m->clamp_fp16 && !sliders_active(m->sliders) && !lora_rt_active(m->lora_rt);   // HERESY 3287: YUE2_NO_INPLACE=1, the contiguous Q, K, V of 2.0.10
             int                 q_dim    = Nh * D;
             int                 kv_dim   = Nkv * D;
             if (in_place) {

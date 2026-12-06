@@ -430,6 +430,10 @@ static bool pipeline_configure(Yue2Pipeline *             p,
     p->model_path = model_path;
     p->vae_path   = vae_path;
     p->params     = params;
+    if (yue2_env_on("YUE2_NO_FA_LM")) {   // HERESY 3287, a diagnostic for the RTX 50 series: yue-synth's --no-fa-lm for yue-server too
+        p->params.no_fa_lm = true;
+        fprintf(stderr, "[Pipeline] YUE2_NO_FA_LM: flash attention disabled in the music half (AR) only\n");
+    }
     p->vae_has_encoder = vae_gguf_has_encoder(vae_path, &p->vae_encoder_missing);   // HERESY 2484
     if (!p->vae_has_encoder) {
         fprintf(stderr, "[Pipeline] WARNING: %s carries no VAE encoder (%s): every encode (POST /vae with audio) will be refused; "

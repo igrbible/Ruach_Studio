@@ -559,6 +559,19 @@ static bool ggml_cuda_fattn_kv_type_supported(const ggml_type type) {
     }
 }
 
+// Ruach Studio, HERESY 3287 (issue 26): YUE2_FA_VEC_N1=0 keeps a single-sequence decode off the vector kernel on Ada and newer
+// (the MMA kernel, as on Ampere), =1 sends it there on any card with tensor cores, unset: as upstream
+static bool ruach_fa_vec_n1(const int cc) {
+    static const char * e    = getenv("YUE2_FA_VEC_N1");
+    const bool          r    = e && *e ? *e == '1' : cc >= GGML_CUDA_CC_ADA_LOVELACE;
+    static bool         said = false;
+    if (!said) {
+        said = true;
+        fprintf(stderr, "[FA] a single-sequence decode may take the %s kernel (YUE2_FA_VEC_N1=%s, cc %d)\n", r ? "vector" : "MMA", e ? e : "unset", cc);
+    }
+    return r;
+}
+
 static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const ggml_tensor * dst) {
 #ifndef FLASH_ATTN_AVAILABLE
     GGML_UNUSED(device); GGML_UNUSED(dst);
@@ -673,7 +686,7 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
                 const bool sparse_decode = gqa_opt_applies && gqa_ratio > 4 &&
                     ggml_cuda_flash_attn_ext_mma_f16_may_use_sparse(K->ne[0], V->ne[0], 1, 8) &&
                     ggml_cuda_flash_attn_ext_mma_f16_shall_use_sparse(cc, dst, 1, 8);
-                if (!sparse_decode && cc >= GGML_CUDA_CC_ADA_LOVELACE && Q->ne[1] == 1 && Q->ne[3] == 1 &&
+                if (!sparse_decode && ruach_fa_vec_n1(cc) && Q->ne[1] == 1 && Q->ne[3] == 1 &&
                         !(gqa_ratio > 4 && (Q->ne[0] >= 256 || K->ne[1] >= 8192))) {
                     return BEST_FATTN_KERNEL_VEC;
                 }

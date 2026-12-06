@@ -1167,6 +1167,10 @@ void launch_fattn(
             if (prefer_whole_tiles && tiles_efficiency_percent >= 75) {
                 return false;
             }
+            static const char * ruach_sk = getenv("YUE2_FA_STREAM_K");   // Ruach Studio, HERESY 3287 (issue 26): 1 as on Ada and newer, 0 never
+            if (ruach_sk && *ruach_sk) {
+                return *ruach_sk == (char) 49;
+            }
             if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_ADA_LOVELACE) {
                 return true;
             }

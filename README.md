@@ -634,6 +634,7 @@ Everything that changed: [CHANGELOG.md](CHANGELOG.md).
 A fix for 2.1.0, from [#26](https://github.com/igrbible/Ruach_Studio/issues/26) and [#28](https://github.com/igrbible/Ruach_Studio/issues/28):
 
 - **The score right again on RTX 50 cards**: on Blackwell cards (the RTX 5070, the 5070 Ti and the rest of the series) the engine no longer writes garbage instead of a score; CUDA's programmatic dependent launch, used only on cards of compute 9.0 and newer, is off unless you set `GGML_CUDA_PDL` yourself. Every other card sings exactly as in 2.1.0.
+- **Diagnostic switches for RTX 50 owners**, all off by default: `YUE2_NO_INPLACE=1` (the attention's Q, K, V as copies, as in 2.0.10), `YUE2_KV_FULL=1` (the music cache for the whole context), `YUE2_FA_VEC_N1=0` (a single-sequence decode on the MMA kernel, as on an RTX 30), `YUE2_FA_STREAM_K=0` (the prefill without stream-K) and `YUE2_NO_FA_LM=1` (no flash attention in the music half); one at a time, if a score still comes out garbled.
 
 Everything that changed: [CHANGELOG.md](CHANGELOG.md).
 

@@ -29,6 +29,13 @@ static void yue2_pdl_default_off() {
     }
 }
 
+// HERESY 3287 (issue 26, 2.1.1): the RTX 50 series' diagnostic switches (YUE2_NO_INPLACE, YUE2_KV_FULL, YUE2_NO_FA_LM) are on only when set, not
+// empty and not "0": unset, the engine is 3286's byte for byte
+static inline bool yue2_env_on(const char * name) {
+    const char * e = getenv(name);
+    return e && *e && strcmp(e, "0") != 0;
+}
+
 struct BackendPair {
     ggml_backend_t backend;
     ggml_backend_t cpu_backend;

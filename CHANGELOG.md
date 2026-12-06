@@ -26,6 +26,7 @@ After 2.1.0.
 A fix for 2.1.0 on the RTX 50 series.
 
 - **The score right again on RTX 50 cards (Blackwell)**: on an RTX 5070 or 5070 Ti, 2.1.0 wrote garbage instead of a score and stopped the song before its music, on Linux and Windows alike. Our engine launched its CUDA kernels with programmatic dependent launch (PDL), which ggml turns on only for cards of compute 9.0 and newer; it is now off unless you set `GGML_CUDA_PDL` yourself, and nothing changes on any other card. Thanks to [fixou5576](https://github.com/igrbible/Ruach_Studio/issues/26) and [gruzonik](https://github.com/igrbible/Ruach_Studio/issues/28), whose tests on their cards found it. With such a card on 2.1.0, set the environment variable `GGML_CUDA_PDL=0` before the Studio starts (HERESY 3286)
+- **Diagnostic switches for RTX 50 owners, all off by default**: if a score on an RTX 50 card still comes out garbled with 2.1.1, set one of these environment variables before the Studio starts, one at a time, and tell us in [#26](https://github.com/igrbible/Ruach_Studio/issues/26) which one makes the score right: `YUE2_NO_INPLACE=1` (the attention's Q, K, V as copies, as in 2.0.10), `YUE2_KV_FULL=1` (the music cache for the whole context), `YUE2_FA_VEC_N1=0` (a single-sequence decode on the MMA kernel, as on an RTX 30), `YUE2_FA_STREAM_K=0` (the prefill without stream-K) and `YUE2_NO_FA_LM=1` (no flash attention in the music half). Unset, the engine is exactly 2.1.1's fix (HERESY 3287)
 
 ## 2.1.0 · 2026-12-03
 
