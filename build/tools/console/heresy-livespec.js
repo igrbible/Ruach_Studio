@@ -141,8 +141,19 @@
     for (var i = 0; i < b.length; i++) if (b.start(i) <= t + 0.5 && b.end(i) >= want) return true;
     return false;
   }
+  // HERESY 3289 (Viktor 06.12.2026; the coordinator: «the live spectrum shows what is actually playing»): an element on a copy made with the equalizer's
+  // curve is measured from that copy itself, here in the worker (its lift and its cut in it, so nothing is added after); one on the lab's stream made
+  // with the curve, from the lab's measure of that stream (&lift=&eq=, lab/spectrum_job.py makes it as lift_stream.py streams it)
+  function shaped(el) {
+    var A = window.RuachStudioAudio, src = el ? el.getAttribute("src") || "" : "", c = A && src ? A.of(src) : null;
+    if (c && c.eq) return { copy: src };
+    var e = A && A.streamEq && src ? A.streamEq(src) : "";
+    return e ? { stream: src, shape: "lift=" + A.streamGain(src) + "&eq=" + e } : null;
+  }
   function resolve(el) {
-    var s = takeOf(el);
+    var s = takeOf(el), sh = shaped(el);
+    if (s && sh && sh.copy) s = { name: "", url: sh.copy, whole: sh.copy, streamed: false, own: true };
+    else if (s && sh) s = Object.assign({}, s, { url: sh.stream, shape: sh.shape });
     if (!s || !s.url) { if (D.key) { D.key = ""; D.data = null; D.where = ""; } D.why = s ? "no address" : "no take"; return; }
     if (D.key === s.url && (D.data || D.why === "coming" || (D.why !== WAITS && performance.now() < D.retry))) return;
     if (!due(el, s)) {                                 // HERESY 3219: asked again at the next event or frame, as soon as it is due
@@ -170,9 +181,10 @@
     };
     // HERESY 3219: on a line measured slow (app.js, 3222) the take the page holds whole is measured here, in a worker: none of the lab's megabytes
     if (s.slow && s.whole) return void here("a slow line");
+    if (s.own) return void here("its copy with the curve");   // HERESY 3289
     var H = window.HeresySpectrum;
     if (s.name && H && typeof H.labData === "function") {
-      H.labData({ name: s.name, url: s.url }, null, true).then(function (d) {   // HERESY 3193: as the live spectrum, let go with its take
+      H.labData({ name: s.name, url: s.url, shape: s.shape || "" }, null, true).then(function (d) {   // HERESY 3193: as the live spectrum, let go with its take; 3289: its curve
         got({ sr: d.sr || 48000, hop: d.spec.hop, frames: d.spec.frames, bins: d.spec.bins, db: d.spec.db, q: null }, "lab");
       }, function (e) {
         if (e && e.name === "AbortError") { if (token === D.token) { D.key = ""; D.why = "let go"; } return; }   // HERESY 3193: the player left it; asked anew if heard
@@ -206,6 +218,7 @@
   function gainDb(el) {               // a lifted take (2835) plays a copy raised by its gain: the picture rises with it
     var c = null;
     try { c = window.RuachStudioAudio && el ? window.RuachStudioAudio.of(el.getAttribute("src") || "") : null; } catch (e) { c = null; }
+    if (shaped(el)) return 0;          // HERESY 3289: measured from what plays, its gain in it already
     return c && c.g > 0 ? 20 * Math.log10(c.g) : 0;
   }
 

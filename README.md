@@ -650,6 +650,7 @@ What was made since 2.1.0, with [#29](https://github.com/igrbible/Ruach_Studio/i
 - **A preview with each save** and **the learning rate by points** for the AR and the NAR, both optional.
 - **A torn intro filled at a click**: the score check says when an opening's riff keeps stopping dead, and fills those stops with the key chord.
 - **The Narrator**: a voice's moods (calm, moved, firm), and a whole chapter in one window on a free 3090.
+- **An equalizer in the player and the compare window**: 30 bands from 25 Hz to 20 kHz, presets with why and where from, linked faders, 0 dB that stays 0 dB, bypassed by default; played by the browser's own player, never through Web Audio. **Opus 192** beside Opus 128 for a slow line, and the compare window fetches two versions at a time.
 - **Behind their switches** (Engine → Defaults, off until you turn them on): the DAW's re-sing, plugins and DDSP instruments on a lane's chain, note lanes, a spectral box; take cards in WAV and FLAC.
 
 Everything that changed: [CHANGELOG.md](CHANGELOG.md).

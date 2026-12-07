@@ -591,9 +591,9 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
         </div>
         <label class="field"><span class="label">Start playing</span>
           <select data-def="yue2.holdStart" data-def-is="minute" data-tip="At once: the player streams the take itself and starts when a few seconds are in, buffering ahead as a video player does; nothing else is downloaded beside it and the sound is never switched while it plays. With +dB or the volume past 100 %, the Studio's machine streams the take raised and cut flat at full scale on the fly (a 24-bit WAV, nothing saved). When the whole take is in: all of it comes into the page first (the bar shows how much), then it plays from memory, and +dB is made in the browser."><option value="minute">at once, streamed with the browser's own buffer</option><option value="whole">when the whole take is in</option></select></label>
-        <!-- HERESY 1851: the player's stream: FLAC, or Opus 128 for a slow line -->
+        <!-- HERESY 1851: the player's stream: FLAC, or Opus 128 for a slow line; 3289: or Opus 192 (Viktor: «OPUS 192 ближе к CD качеству») -->
         <label class="field"><span class="label">The player's stream</span>
-          <select data-def="yue2.listenCodec" data-def-is="flac" data-tip="What the player in the rooms' footer and the window comparing takes stream: FLAC is the take itself, lossless (about 30 MB for a song of four minutes); Opus at 128 kbit/s is about 4 MB, made on the Studio's machine the first time a take plays, for a slow line (a phone, a VPN). Everywhere else the Studio hears and measures the lossless FLAC, and downloads stay WAV and FLAC."><option value="flac">FLAC (lossless)</option><option value="opus">Opus 128 kbit/s (a slow line)</option></select></label>
+          <select data-def="yue2.listenCodec" data-def-is="flac" data-tip="What the player in the rooms' footer and the window comparing takes stream: FLAC is the take itself, lossless (about 30 MB for a song of four minutes); Opus at 128 kbit/s is about 4 MB and Opus at 192 kbit/s about 6 MB, near a CD to the ear, each made on the Studio's machine the first time a take plays, for a slow line (a phone, a VPN). Everywhere else the Studio hears and measures the lossless FLAC, and downloads stay WAV and FLAC."><option value="flac">FLAC (lossless)</option><option value="opus">Opus 128 kbit/s (a slow line)</option><option value="opus192">Opus 192 kbit/s (near a CD, a slow line)</option></select></label>
         <!-- HERESY 1820: how solid the player's buttons and texts stand at rest -->
         <label class="field pb-rest-field"><span class="label">The player's buttons and texts at rest <output class="mono" id="pbRestSay"></output></span>
           <input type="range" min="30" max="100" step="5" data-def="yue2.pbRest" data-def-is="60" data-tip="How solid the player's buttons, marks and times stand while the pointer is not on them; under the pointer they are always whole. The Studio's own: 60 %" /></label>
@@ -618,20 +618,9 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <label class="check"><input type="checkbox" data-def-check="yue2.reactMark" data-def-on="on" /> <span>A take's reaction faint in its card's background</span></label>   <!-- HERESY 1877 -->
           <label class="check" data-tip="A live spectrum of what plays, faint behind the player's buttons: the lows on the left (25 Hz), the highs on the right (20 kHz), rising from the player's foot; drawn from the take's own spectrum in step with the playhead, it never touches the sound; it rests when nothing plays"><input type="checkbox" data-def-check="yue2.liveSpectrum" data-def-off="off" /> <span>Live spectrum behind the player</span></label>   <!-- HERESY 2354 -->
         </div>
-        <!-- HERESY 3168 (Viktor, late November 2026: Chrome's Memory Saver put the installed Studio to sleep in the middle of a long render, the live queue
-             lost): what the Studio does about it, and the Studio's address on the sites Chrome always keeps active (heresy-pulse.js fills the address and copies) -->
-        <div class="field awake-tip" id="awakeTip" data-no-icon><span class="label" data-awake-for="chrome">When Chrome puts the Studio to sleep</span><span class="label" data-awake-for="edge" hidden>When Edge puts the Studio to sleep</span>
-          <!-- HERESY 3212 (the 2.1.0 Windows soak, round 7): the Studio's window on Windows is Edge's, and these words sent it to chrome://; Edge's own words and
-               address beside Chrome's, the browser's pair shown (heresy-pulse.js) -->
-          <p class="row-hint" data-awake-for="edge" hidden>Edge's sleeping tabs and efficiency mode put pages they think idle to sleep, in the middle of a long render too: the render goes on in the Studio, but the page loses its live view of the queue until you come back to it. While something renders, the Studio asks Edge to keep this page awake (it holds a Web Lock), and the installed app keeps itself awake with the switch above. To be sure, put the Studio's address on the sites Edge always keeps active:</p>
-          <p class="row-hint" data-awake-for="chrome">Chrome's Memory Saver and Energy Saver put pages they think idle to sleep, in the middle of a long render too: the render goes on in the Studio, but the page loses its live view of the queue until you come back to it. While something renders, the Studio asks Chrome to keep this page awake (it holds a Web Lock, and Chrome does not freeze a page that holds one), and the installed app keeps itself awake with the switch above. To be sure, put the Studio's address on the sites Chrome always keeps active:</p>
-          <ol class="awake-steps">
-            <li data-awake-for="edge" hidden><span>Open Edge's system and performance settings: paste this address into a new tab's address bar (a page cannot open Edge's own pages for you)</span><br /><span class="awake-copy"><code translate="no">edge://settings/system</code><button type="button" class="btn ghost small icon-btn" data-awake-copy="edge://settings/system" data-ui="copy" aria-label="Copy" data-tip="Copy the address">Copy</button></span></li>
-            <li data-awake-for="edge" hidden><span>There open Performance and, beside «Always keep these sites active» (in an older Edge «Never put these sites to sleep»), press Add</span></li>
-            <li data-awake-for="chrome"><span>Open Chrome's performance settings: paste this address into a new tab's address bar (a page cannot open Chrome's own pages for you)</span><br /><span class="awake-copy"><code translate="no">chrome://settings/performance</code><button type="button" class="btn ghost small icon-btn" data-awake-copy="chrome://settings/performance" data-ui="copy" aria-label="Copy" data-tip="Copy the address">Copy</button></span></li>
-            <li data-awake-for="chrome"><span>Under Memory, beside «Always keep these sites active», press Add</span></li>
-            <li><span>Paste the Studio's address there and press Add</span><br /><span class="awake-copy"><code id="awakeOrigin" translate="no"></code><button type="button" class="btn ghost small icon-btn" data-awake-copy="origin" data-ui="copy" aria-label="Copy" data-tip="Copy the address">Copy</button></span></li>
-          </ol></div>
+        <!-- HERESY 3168's recipe (the Studio's address on Chrome's or Edge's «Always keep these sites active») taken out by HERESY 3291 (Viktor 07.12.2026: «как только
+             в Хром добавил по рецепту из Движка айпи адрес, у меня Хром начал тормозить… к хуям вырежь тот рецепт»): the pulse above keeps the installed app awake,
+             and the Web Lock held while something renders (heresy-pulse.js) stays -->
         <!-- HERESY 2912: the history of plays and downloads, opened and cleared from here too -->
         <div class="field hist-defs" data-no-icon><span class="label">History and downloads</span>
           <div class="hist-defs-row">
@@ -3148,9 +3137,14 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       data-tip="Sections and lyrics on the wave: Whisper hears a take to find its sections and bind its lines, and they are drawn on the wave. Click for the bare wave: no Whisper, nothing drawn over it (for a run of tests); click again and they come back." data-ui="ear">👂</button>
     <button type="button" class="icon-btn pb-tog autoplay-btn" id="waveScopeBtn" aria-pressed="true" aria-label="Spectrum over the wave"
       data-tip="Spectrum over the wave: the pointer on the wave brings the whole take's spectrogram up over the player, as wide as the wave, the section's words above it. Click to turn it off." data-ui="scope">▥</button>
-    <select class="speed-pick mono" id="playSpeed" aria-label="Playback speed" data-tip="Playback speed: slower to hear a detail, faster to skim; the pitch stays">
+    <select class="speed-pick mono" id="playSpeed" aria-label="Playback speed" data-tip="Playback speed: slower to hear a detail, faster to skim; the pitch stays. The keys [ and ] step it slower and faster">
     <option value="0.5">0.50×</option><option value="0.75">0.75×</option><option value="1" selected>1.00×</option><option value="1.25">1.25×</option><option value="1.5">1.50×</option><option value="1.75">1.75×</option><option value="2">2.00×</option>
     </select>
+    <!-- HERESY 3288 (Viktor 06.12.2026: «a 20-band equalizer with a few dozen presets… An SVG button; in an overlay popup, a preset choice or manual EQ setting;
+         bypass by default»): the equalizer, grey while bypassed, lit while the take plays its copy made with the curve; a click opens its popup (heresy-eq.js).
+         HERESY 3289: 30 bands, no Web Audio at all, its drawing the loading veil's wave, half again as wide -->
+    <button type="button" class="icon-btn pb-tog autoplay-btn" id="eqBtn" aria-pressed="false" aria-expanded="false" aria-label="Equalizer"
+      data-tip="Equalizer: 30 bands and a few dozen presets over what you hear. Grey, the default: bypassed, the raw sound, untouched. Lit: the take plays its copy made with the curve, as +dB makes its copy (no Web Audio)" data-ui="eq">EQ</button>
     <div class="volume">
       <button class="icon-btn" id="muteBtn" aria-label="Mute"><span id="muteGlyph">🔊</span></button>
       <input type="range" id="volume" min="0" max="1.5" step="0.01" value="1" aria-label="Volume" data-tip="Volume. Past 100 % a boost up to 150 % for a quiet take, heard once you let go (the peaks over full scale cut flat, as the old Peak clip cut them): the slider stops at 100 % first; let go and drag again to go past it" />   <!-- HERESY 1700: to 150 %; 2835: heard as you let go -->
@@ -3437,7 +3431,9 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-assist.js"></script>
 <script src="heresy-gloss.js"></script>
 <script src="heresy-inspect.js"></script>
+<script src="heresy-eqlib.js"></script>   <!-- HERESY 3289: the Studio's one equalizer library (its bands, presets and arithmetic; lab/eqlib.py its twin), before the players' sound -->
 <script src="heresy-rsaudio.js"></script>   <!-- HERESY 2835 · 2837: RuachStudioAudio, the players' sound: the take, or it raised and clipped as the old Peak clip did; no Web Audio in the players -->
+<script src="heresy-eq.js"></script>   <!-- HERESY 3288 · 3289: the players' equalizer, bypassed until chosen (the player and the compare window), no Web Audio -->
 <script src="heresy-derived.js"></script>
 <script src="heresy-post.js"></script>
 <script src="heresy-pianoteq.js"></script>

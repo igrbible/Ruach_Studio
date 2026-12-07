@@ -9659,12 +9659,12 @@ html.by-pointer .mode input:focus-visible + .mode-body { outline: none; }
 /* the steps past the marks: what the bar can spare, the least asked for first; the title goes whole rather than a sliver */
 #playbar[data-fit~="3"] #playSpeed { display: none; }
 #playbar[data-fit~="4"] .volume #volume { display: none; }
-#playbar[data-fit~="6"] :is(#waveScopeBtn, #waveEarBtn) { display: none; }
+#playbar[data-fit~="6"] :is(#waveScopeBtn, #waveEarBtn, #eqBtn:not(.is-on)) { display: none; }   /* HERESY 3288 · 3289: the equalizer bypassed with them */
 #playbar[data-fit~="7"] .pb-names { display: none; }
 #playbar[data-fit~="8"] :is(#playNew, #clickPlay) { display: none; }
 #playbar[data-fit~="9"] :is(#tailGuard, #runChime) { display: none; }
 #playbar[data-fit~="10"] :is(#pbFire, #pbGem, #pbReact) { display: none; }
-#playbar[data-fit~="11"] :is(#autoplay, #loudBtn) { display: none; }
+#playbar[data-fit~="11"] :is(#autoplay, #loudBtn, #eqBtn) { display: none; }   /* HERESY 3289: the equalizer lit stays to here, a sound changed always with its sign and its Bypass */
 #playbar[data-fit~="12"] .pb-cover { display: none; }
 #playbar[data-fit~="13"] :is(#pbShuffle, #pbRepeat, #pbPlaylist) { display: none; }
 #playbar[data-fit~="14"] :is(#pbRew, #pbFwd) { display: none; }
@@ -11271,13 +11271,6 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 .store-mark[hidden] { display: none; }
 .store-mark .ui-ico { width: 15px; height: 15px; }
 .store-mark:hover, .store-mark:focus-visible { outline: none; border-color: currentColor; }
-/* HERESY 3168: Engine → Defaults, when Chrome puts the Studio to sleep: the steps, each address with its copy button */
-.awake-tip .row-hint { margin: 0 0 6px; }
-.awake-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; }
-.awake-copy { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; }
-.awake-copy code { font: 12px var(--mono, monospace); padding: 2px 6px; border-radius: var(--r-sm, 4px); background: var(--sunk); border: 1px solid var(--line-soft, var(--line)); -webkit-user-select: all; user-select: all; }
-.awake-copy .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; }
-.awake-copy .icon-btn svg { width: 15px; height: 15px; }
 /* HERESY 3173 (DAW Ф2·02, behind «DAW: next features (2.2.0)»): Re-sing a stretch, its question and its job's panel */
 .mx-fadebox.mx-rsbox { width: 360px; }
 .mx-fadebox.mx-rspanel { width: 420px; max-height: calc(100vh - 24px); overflow: auto; }
@@ -11353,7 +11346,6 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
   .topbar .ws-btn, .topbar .ws-btn.is-set, .topbar .ws-btn.is-none { padding-left: 10px; padding-right: 10px; }
   .topbar .ws-btn, .topbar.ws-tight .ws-btn, .topbar.ws-tighter .ws-btn { max-width: 104px; }
 }
-.awake-tip [data-awake-for][hidden] { display: none !important; }   /* HERESY 3212: the browser's pair of words shown, the other one hidden */
 
 /* HERESY 3281: «On which base to train?», the Trainer's two bases as the Studio's dialog draws a choice: each a card, the chosen one amber as .hd-item.is-current */
 .hd-box.tr-bask-box { width: min(600px, 100%); }
@@ -11367,3 +11359,74 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 .tr-bask-why, .tr-bask-mem { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
 .tr-bask-mem { font-variant-numeric: tabular-nums; }
 .tr-bask-row .tr-warn { margin: 6px 0 0; }
+
+/* HERESY 3288: the players' equalizer (heresy-eq.js). Its popup stands over the player or the compare window (80), under the dialogs (120), in the
+   look of the Studio's menus (.hm-menu): the panel, its strong line, its shadow. The faders and the curve run left to right in every language (a
+   scale of frequency, as the spectrum is: the box says dir=ltr, and a rule naming input[type=range] is never mirrored by heresy-rtl.js) */
+.eq-pop { position: fixed; z-index: 92; width: min(1080px, calc(100vw - 16px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong-a); border-radius: var(--r-md);
+  box-shadow: 0 12px 34px var(--shadow-lg); font-size: 12.5px; line-height: 1.4; outline: none; }
+.eq-pop[hidden] { display: none; }
+.eq-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.eq-title { flex: none; font-size: 13px; font-weight: 600; }
+/* HERESY 3289 (the review of 3288): one height for the popup's buttons and its field, the bar's own (his rule: a row's controls of one height) */
+.eq-bypass, .eq-auto, .eq-hbtn { flex: none; box-sizing: border-box; height: var(--bar-ctl-h); padding: 0 10px; border: 1px solid var(--line-a); border-radius: var(--r-sm);
+  background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.eq-hbtn.eq-x { width: var(--bar-ctl-h); padding: 0; }
+.eq-bypass:hover, .eq-auto:hover, .eq-hbtn:hover { background: var(--hover); color: var(--ink); }
+.eq-bypass[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
+/* HERESY 3289 (Viktor's critique): linked faders, their bell's width, and «over» when the copy passed full scale */
+.eq-linkbox { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.eq-hbtn.eq-link { width: var(--bar-ctl-h); padding: 0; }
+.eq-link .ui-ico { width: 16px; height: 16px; }
+.eq-hbtn.eq-link[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
+.eq-hbtn.eq-wb { width: var(--bar-ctl-h); padding: 0; font-size: 14px; }
+.eq-hbtn.eq-wb:disabled { opacity: 0.4; cursor: default; background: none; }
+.eq-w { min-width: 14px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.eq-pop:has(.eq-link[aria-pressed="true"]) .eq-w { color: var(--amber); }
+.eq-over { flex: none; font-size: 11.5px; color: var(--bad); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.eq-over[hidden] { display: none; }
+.eq-state { margin-top: -4px; color: var(--muted); font-size: 11.5px; }
+.eq-pop.is-on .eq-state { color: var(--amber); }
+.eq-fill { flex: 1 1 auto; }
+.eq-x .ui-ico { width: 16px; height: 16px; }
+.eq-body { display: flex; gap: 12px; min-height: 0; }
+.eq-side { flex: 0 0 200px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.eq-find { box-sizing: border-box; width: 100%; height: var(--bar-ctl-h); padding: 0 8px; border: 1px solid var(--line-a); border-radius: var(--r-sm); background: var(--raise);
+  color: var(--ink); font: inherit; font-size: 12px; }
+.eq-list { flex: 1 1 auto; height: 300px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; }
+.eq-grp { padding: 7px 8px 2px; color: var(--dim); font-size: 11px; }
+.eq-item { flex: none; display: block; width: 100%; padding: 3px 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit;
+  text-align: start; cursor: pointer; }
+.eq-item:hover, .eq-item:focus-visible { background: var(--hover); outline: none; }
+.eq-item[aria-selected="true"] { color: var(--amber); }
+.eq-none { padding: 8px; color: var(--muted); }
+.eq-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.eq-now { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.eq-name { font-weight: 600; }
+.eq-pop.is-on .eq-name { color: var(--amber); }
+.eq-curve { display: block; width: 100%; height: 104px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.eq-faders { display: flex; gap: 2px; }
+.eq-band { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.eq-v, .eq-hz { font-size: 10px; line-height: 1.2; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.eq-band.is-set .eq-v { color: var(--amber); }
+.eq-pop input[type="range"].eq-f { writing-mode: vertical-lr; direction: rtl; width: 18px; height: 118px; margin: 0; padding: 0; accent-color: var(--amber); cursor: ns-resize; }
+.eq-prerow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.eq-prek { flex: none; color: var(--muted); white-space: nowrap; }
+.eq-pop input[type="range"].eq-pref { flex: 1 1 auto; min-width: 80px; margin: 0; accent-color: var(--amber); }
+.eq-prev { flex: none; min-width: 66px; text-align: end; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.eq-foot { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--muted); font-size: 11.5px; }
+.eq-why { color: var(--ink); }
+.eq-srck { color: var(--dim); }
+.cmp-eq-on { flex: none; align-self: center; padding: 1px 8px; border: 1px solid var(--amber); border-radius: 999px; color: var(--amber); font-size: 11px; white-space: nowrap; }
+.cmp-eq-on[hidden] { display: none; }
+
+/* HERESY 3289 (Viktor 06.12.2026: the button half again as wide, «с чёткой волной, как на странице загрузки»): the equalizer's button a third of the
+   width more than the bar's other toggles, its drawing the loading veil's wave (heresy-icons.js, 36 × 24) at the toggles' height */
+#playbar #eqBtn.pb-tog { padding-left: 9px; padding-right: 9px; }
+#playbar #eqBtn svg.ui-eq, .cmp-box .cmp-eq svg.ui-eq { width: 24px; height: 16px; stroke-width: 1.8; }
+/* HERESY 3289 (Viktor 06.12.2026: with many versions the load bars grew far too thin): each version's bar 4 px wide, 2 px apart, never squeezed; past
+   a row of 24 they go on in a second row (the graph grows: heresy-derived.js sizes it) */
+/* and in the rows, where the playing dot stands: a version whole in memory a green dot, the pulsing play dot over it while it plays */
+.cmp-row.is-in:not(.is-playing)::before { background: var(--good); }
+

@@ -2930,6 +2930,75 @@ check("  none when the player is muted or at nothing; a click makes none (kept),
   ch75.offKept === "off" && ch75.offPressed === "false" && ch75.off === false && ch75.backKept === null && ch75.backPressed === "true" && ch75.rung === "done,failed",
   JSON.stringify(ch75));
 
+// HERESY 3290 (Viktor 06.12.2026: «…не использовать Web Audio в плеерах, кроме как в DAW миксере… Я абсолютно против Web Audio»): the run's chime a WAV
+// made once in the page for each of its two sounds, played by an <audio> at the player's volume, no oscillator, no AudioContext
+section("the run's chime without Web Audio (3290): each of its two sounds a WAV made once in the page (16-bit mono 48 kHz, 1.15 s), played by an <audio> at the player's volume; no AudioContext; it and the keep-awake pulse sound beside the song, never instead of it (3292)");
+const ch90 = await ev(`(async () => {
+  const a = document.getElementById("audio"), was = { muted: a.muted, vol: a.volume }, ACwas = window.AudioContext, o = {}; let made = 0;
+  const rung = window.RuachChime.rung.slice();
+  try {
+    if (ACwas) { window.AudioContext = function (opt) { made++; return new ACwas(opt); }; window.AudioContext.prototype = ACwas.prototype; }
+    const wavOf = async (ok) => {
+      const b = new Uint8Array(await (await fetch(window.RuachChime.wav(ok))).arrayBuffer()), dv = new DataView(b.buffer), n = (b.length - 44) / 2, rate = dv.getUint32(24, true);
+      const s = (i) => dv.getInt16(44 + 2 * i, true);
+      let peak = 0, lead = 0, ups = 0, prev = 0;
+      for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(s(i)));
+      for (let i = 0; i < Math.round(0.03 * rate); i++) lead = Math.max(lead, Math.abs(s(i)));
+      for (let i = Math.round(0.05 * rate); i < Math.round(0.18 * rate); i++) { const v = s(i); if (prev <= 0 && v > 0) ups++; prev = v; }
+      return { riff: String.fromCharCode(b[0], b[1], b[2], b[3]), ch: dv.getUint16(22, true), rate, bits: dv.getUint16(34, true), secs: +(n / rate).toFixed(3), peak: +(peak / 32767).toFixed(3), lead, hz: Math.round(ups / 0.13) };
+    };
+    a.muted = false; a.volume = 0.5;
+    // HERESY 3292: a song playing (an element of its own, muted, so the probe sounds nothing) is not paused by the chime: 1476's one sound at a
+    // time leaves what is marked aside (the 2.1.2 round 4 suite: «the playing song kept playing» paused by 3290's chime)
+    const song = new Audio(window.RuachChime.wav(false)); song.loop = true; song.muted = true;
+    await song.play().catch(() => {});
+    const songOn = !song.paused;
+    o.rings = window.RuachChime.ring(true);
+    const el = window.RuachChime.playing();
+    await new Promise((r) => setTimeout(r, 150));
+    o.beside = { songOn, song: !song.paused, aside: !!el && el.dataset.oneSound === "aside" };
+    song.pause();
+    o.el = { isAudio: !!el && el instanceof HTMLAudioElement, volume: el && el.volume, src: !!el && el.src === window.RuachChime.wav(true) };
+    o.done = await wavOf(true); o.failed = await wavOf(false);
+    o.same = window.RuachChime.wav(true) === window.RuachChime.wav(true);   // made once
+    if (el) el.pause();
+    o.made = made;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally { window.AudioContext = ACwas; a.muted = was.muted; a.volume = was.vol; window.RuachChime.rung.length = 0; rung.forEach((x) => window.RuachChime.rung.push(x)); }
+  return o; })()`);
+check("a run's end rung: an <audio> playing the done sound's WAV at the player's volume (0.5), no AudioContext made",
+  !ch90.err && ch90.rings === true && ch90.el.isAudio && ch90.el.volume === 0.5 && ch90.el.src && ch90.made === 0, JSON.stringify({ err: ch90.err, rings: ch90.rings, el: ch90.el, made: ch90.made }));
+check("  its two WAVs, made once: 16-bit mono at 48 kHz, 1.15 s, 30 ms of silence first, peaks about 0.2 (the oscillators' level); done rises from A5 (880 Hz), failed falls from E5 (659 Hz)",
+  !ch90.err && [ch90.done, ch90.failed].every((w) => w.riff === "RIFF" && w.ch === 1 && w.rate === 48000 && w.bits === 16 && w.secs === 1.15 && w.lead === 0 && w.peak >= 0.19 && w.peak <= 0.26) &&
+  Math.abs(ch90.done.hz - 880) <= 12 && Math.abs(ch90.failed.hz - 659) <= 12 && ch90.same, JSON.stringify({ done: ch90.done, failed: ch90.failed, same: ch90.same }));
+check("  rung over a song that plays, the song plays on (3292: the chime is marked aside of the one-sound rule, as its oscillators never stopped anything)",
+  !ch90.err && ch90.beside && ch90.beside.songOn && ch90.beside.song && ch90.beside.aside, JSON.stringify(ch90.beside));
+const pu92 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, mode = window.ruachTestDisplayMode;
+  let keep = null; try { keep = localStorage.getItem("yue2.pwaPulse"); localStorage.removeItem("yue2.pwaPulse"); } catch (e) {}
+  const pulse = () => window.HeresyPulse.state().el, on = (x) => !!x && !x.paused;
+  const song = new Audio(window.RuachChime.wav(false)); song.loop = true; song.muted = true;
+  try {
+    await song.play().catch(() => {});
+    o.songOn = on(song);
+    window.ruachTestDisplayMode = "standalone"; window.HeresyPulse.sync();
+    window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    for (let i = 0; i < 100 && !on(pulse()); i++) await wait(30);
+    o.started = { pulse: on(pulse()), song: on(song), aside: !!pulse() && pulse().dataset.oneSound === "aside" };
+    song.pause(); await wait(30); await song.play().catch(() => {}); await wait(150);   // the song started again while the pulse plays
+    o.again = { pulse: on(pulse()), song: on(song) };
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    song.pause();
+    if (mode === undefined) delete window.ruachTestDisplayMode; else window.ruachTestDisplayMode = mode;
+    try { if (keep === null) localStorage.removeItem("yue2.pwaPulse"); else localStorage.setItem("yue2.pwaPulse", keep); } catch (e) {}
+    try { window.HeresyPulse.sync(); } catch (e) {}
+  }
+  return o; })()`);
+check("  the installed app's keep-awake pulse the same: it starts beside a song that plays and leaves it playing, and a song started over it leaves the pulse on (3292)",
+  !pu92.err && pu92.songOn && pu92.started.pulse && pu92.started.song && pu92.started.aside && pu92.again.pulse && pu92.again.song, JSON.stringify(pu92));
+
+
 // HERESY 1169 · 1276 (Viktor 09.10.2026: «В редактор можно добавить F4/Ctrl+H, с учётом регистра и без»)
 section("find and replace in the lyrics: F4 and Ctrl+H, the case as typed or any");
 const fr76Was = await ev(`(() => { document.querySelector('#tabs [data-tab="create"]').click(); const f = document.querySelector('[data-fold="lyrics"]'); if (f.classList.contains("is-folded")) f.querySelector(".label").click();
@@ -3314,25 +3383,22 @@ check("  in Russian: the tab, the cards and the watchdog's line (the catalog's u
   /^Место на диске \| Надзор за выходами \| Выходы: 300 ГБ · 30\s632 файла · их диск: свободно 900 ГБ из 4 ТБ\/s\/outputs \| Папка Студии \| Модели$/.test(st1.ru), st1.ru);
 check("  a lab without Disk space (404): no mark, no toast, its line not an error", st1.gone.mark === "hidden" && st1.gone.toasts === 0 && !/does not answer/.test(st1.gone.line), JSON.stringify(st1.gone));
 
-// HERESY 3168 (Viktor, late November 2026: Chrome's Memory Saver put the installed Studio to sleep in the middle of a long render): Engine → Defaults says
-// when Chrome puts the Studio to sleep and how to keep it awake, the two addresses each with its copy button; a Web Lock held while something renders
-section("Engine → Defaults (3168): when Chrome puts the Studio to sleep: the steps with chrome://settings/performance and the Studio's own address, each copied by its button; a Web Lock held while the engine's lamp says it renders, let go when it rests; in Russian");
+// HERESY 3168 (Viktor, late November 2026: Chrome's Memory Saver put the installed Studio to sleep in the middle of a long render): a Web Lock held while
+// something renders. HERESY 3291 (Viktor 07.12.2026: «как только в Хром (chrome://settings/performance) добавил по рецепту из Движка айпи адрес, у меня Хром
+// начал тормозить… к хуям вырежь тот рецепт»): Engine → Defaults no longer tells him to put the Studio's address on the browser's «Always keep these sites
+// active» (3168's recipe and 3212's Edge twin); the inaudible pulse keeps the installed app awake
+section("Engine → Defaults (3168, 3291): no recipe for the browser's «Always keep these sites active» any more, the pulse's switch still there; a Web Lock held while the engine's lamp says it renders, let go when it rests");
 const st3 = await ev(`(async () => {
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, copied = [];
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = await fn(); if (v) return v; await wait(50); } return null; };
-  const clip = navigator.clipboard, lamp = document.getElementById("engineLamp"), was = lamp.dataset.s;
-  Object.defineProperty(navigator, "clipboard", { value: { writeText: (t) => { copied.push(t); return Promise.resolve(); } }, configurable: true });
+  const lamp = document.getElementById("engineLamp"), was = lamp.dataset.s;
   try {
     window.ruachOpenEngineAt("defaults");
     await wait(100);
-    const tip = document.getElementById("awakeTip");
-    o.here = !!tip && !!tip.closest("#defaultsCard") && !tip.closest(".is-tab-off");
-    o.codes = [...tip.querySelectorAll("li:not([hidden]) code")].map((c) => c.textContent);   // HERESY 3212: the browser's pair of words, Chrome's here
-    o.steps = tip.querySelectorAll("ol li:not([hidden])").length;
-    [...tip.querySelectorAll("li:not([hidden]) [data-awake-copy]")].forEach((b) => b.click());
-    await wait(100);
-    o.copied = copied.slice();
-    o.icons = [...tip.querySelectorAll("li:not([hidden]) [data-awake-copy] svg")].length;
+    const card = document.getElementById("defaultsCard");
+    o.recipe = { tip: !!document.getElementById("awakeTip"), steps: document.querySelectorAll(".awake-steps, [data-awake-for], [data-awake-copy], #awakeOrigin").length,
+      words: ["settings/performance", "edge://settings", "Always keep these sites active"].some((w) => (card ? card.textContent + " " + [...card.querySelectorAll("*")].map((e) => [...e.attributes].map((x) => x.value).join(" ")).join(" ") : "").includes(w)), hook: typeof window.ruachAwakeFor };   // its words and attributes (the comment that says why it went is no word of the page)
+    o.pulse = !!document.querySelector('#defaultsCard [data-def-check="yue2.pwaPulse"]');
     lamp.dataset.s = "busy";
     o.held = await until(async () => window.HeresyPulse.state().lock && (await navigator.locks.query()).held.some((l) => l.name === "ruach-studio-render" && l.mode === "shared"));
     lamp.dataset.s = "idle";
@@ -3341,23 +3407,27 @@ const st3 = await ev(`(async () => {
     o.lab = await until(async () => window.HeresyPulse.state().lock);
     lamp.dataset.s = was || "idle";
     o.after = await until(async () => !window.HeresyPulse.state().lock);
-    window.RuachI18n.set("ru");
-    await wait(150);
-    o.ru = tip.querySelector(".label:not([hidden])").textContent + " | " + tip.querySelector("ol li:not([hidden]) span").textContent;
   } finally {
-    window.RuachI18n.set("en");
     lamp.dataset.s = was || "idle";
-    Object.defineProperty(navigator, "clipboard", { value: clip, configurable: true });
     [...document.querySelectorAll("#toasts .toast")].forEach((t) => t.remove());
     if (!document.getElementById("view-engine").classList.contains("is-hidden")) document.getElementById("engineBack").click();
   }
-  o.origin = location.origin;
   return o; })()`);
-check("Defaults (3168): «When Chrome puts the Studio to sleep» under the player's switches: three steps, chrome://settings/performance and the Studio's own address, each copied by its icon button",
-  st3.here && st3.steps === 3 && st3.codes.join() === "chrome://settings/performance," + st3.origin && st3.copied.join() === "chrome://settings/performance," + st3.origin && st3.icons === 2, JSON.stringify(st3));
+check("Defaults (3291): no recipe for the browser's settings (no steps, no chrome://settings/performance, no edge://settings, no «Always keep these sites active», no copy buttons); «Keep the installed app awake» still there",
+  !st3.recipe.tip && st3.recipe.steps === 0 && !st3.recipe.words && st3.recipe.hook === "undefined" && st3.pulse, JSON.stringify(st3.recipe) + " pulse " + st3.pulse);
 check("  a Web Lock (shared, «ruach-studio-render») held while the engine's lamp says it renders or the lab works, let go when it rests",
   st3.held && st3.free && st3.lab && st3.after, JSON.stringify({ held: st3.held, free: st3.free, lab: st3.lab, after: st3.after }));
-check("  in Russian", st3.ru === "Когда Chrome усыпляет Студию | Открой настройки производительности Chrome: вставь этот адрес в адресную строку новой вкладки (страница не может открыть собственные страницы Chrome за тебя)", st3.ru);
+const st3i = (() => {   // the recipe's words gone from the catalogs too, the toast of a page the browser discarded without its way to the recipe
+  const gone = ["When Chrome puts the Studio to sleep", "When Edge puts the Studio to sleep", "Under Memory, beside «Always keep these sites active», press Add", "Paste the Studio's address there and press Add", "Copy the address", "Show me"];
+  const out = { left: [], toast: 0 };
+  for (const l of ["ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja", "zh", "he"]) {
+    const t = readFileSync(resolve(ROOT, "build/tools/console/heresy-i18n-" + l + ".js"), "utf-8");
+    gone.forEach((g) => { if (t.includes(JSON.stringify(g) + ":")) out.left.push(l + ": " + g); });
+    if (t.includes(JSON.stringify("Chrome had put this page to sleep while it stood in the background; the Studio's work went on.") + ":") && !/says how to keep it awake/.test(t)) out.toast++;
+  }
+  return out;
+})();
+check("  the recipe's strings gone from the twelve catalogs; the toast of a page the browser discarded says only that, in all twelve", st3i.left.length === 0 && st3i.toast === 12, JSON.stringify(st3i));
 
 // HERESY 1169 · 1283 (Viktor 09.10.2026: «…в Engine — опции по изменению локации с переносом данных с одного места в другое»)
 section("Engine → Folders: where the work lives, and a move asked twice");
@@ -8133,37 +8203,45 @@ check("  the program monitor's window opens where it stood (its kept size and pl
   !sc00.err && sc00.prog.name === "ruach-program" && sc00.prog.feat === "popup,left=120,top=60,width=900,height=560" && sc00.prog.kept && sc00.prog.kept.w === 820 && sc00.prog.kept.h === 480, JSON.stringify(sc00.prog));
 
 // HERESY 2901 (Viktor's evening answers of 20.11.2026, item 3): the installed app kept awake by a 12 Hz pulse at 0.001 (Chrome's audible line measured
-// at 0.00028 for that sine), only in the app and only while the default is on; a waking shows the card and the player first, the heavy after
-section("the installed app kept awake (2901): a 12 Hz pulse at 0.001 only in the installed app, from the first gesture, closed when the default goes off; a waking paints the card and the player first, the library and the hardware in the idle time after; its lifecycle in the journal");
+// at 0.00028 for that sine), only in the app and only while the default is on; a waking shows the card and the player first, the heavy after.
+// HERESY 3290 (Viktor 06.12.2026: «…не использовать Web Audio в плеерах, кроме как в DAW миксере… Я абсолютно против Web Audio»): the pulse a looping
+// <audio> of a WAV made in the page (24-bit mono 48 kHz, 2 s, 24 whole cycles), no AudioContext; Chrome counts that element audible at 0.001 as it
+// counted the oscillator (kitchen pulse-thr3.mjs)
+section("the installed app kept awake (2901, 3290): a 12 Hz pulse at 0.001 only in the installed app, a looping <audio> of a WAV made in the page (no AudioContext), from the first gesture, let go when the default goes off; a waking paints the card and the player first, the library and the hardware in the idle time after; its lifecycle in the journal");
 const pu01 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, ACwas = window.AudioContext, mode = window.ruachTestDisplayMode, noteWas = window.HeresyDebug && window.HeresyDebug.note;
-  const made = [], notes = [], asks = [];
+  const notes = [], asks = []; let made = 0;
   let keep = null; try { keep = localStorage.getItem("yue2.pwaPulse"); localStorage.removeItem("yue2.pwaPulse"); } catch (e) {}
-  class FakeAC { constructor(opts) { this.opts = opts; this.state = "suspended"; this.destination = { d: 1 }; this.wires = []; made.push(this); }
-    createOscillator() { const c = this; return { type: "", frequency: { value: 0 }, connect(n) { c.wires.push(["osc", n.kind || "dest"]); c.osc = this; return n; }, start() { c.started = true; }, stop() {} }; }
-    createGain() { const c = this; return { kind: "gain", gain: { value: 1 }, connect(n) { c.wires.push(["gain", n === c.destination ? "dest" : "?"]); c.gainNode = this; return n; } }; }
-    resume() { this.state = "running"; return Promise.resolve(); } close() { this.state = "closed"; return Promise.resolve(); } }
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 30; i++) { if (fn()) return true; await wait(30); } return !!fn(); };
   try {
-    window.AudioContext = FakeAC;
+    if (ACwas) { window.AudioContext = function (opt) { made++; return new ACwas(opt); }; window.AudioContext.prototype = ACwas.prototype; }   // every AudioContext made meanwhile, counted
     if (window.HeresyDebug) window.HeresyDebug.note = (e) => { notes.push(e); };
     window.fetch = (u, opt) => { const s = String(u && u.url || u); if (/\\/(library|hardware)(\\?|$)/.test(s)) asks.push([s.replace(/\\?.*$/, ""), performance.now()]); return real(u, opt); };
     const press = () => window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     // a browser tab: no pulse, whatever the hand does
     window.ruachTestDisplayMode = "browser"; window.HeresyPulse.sync(); press(); await wait(50);
-    o.tab = { made: made.length, state: window.HeresyPulse.state() };
+    o.tab = { el: !!window.HeresyPulse.state().el, state: window.HeresyPulse.state().ctx };
     // the installed app: the first gesture starts it
     window.ruachTestDisplayMode = "standalone"; window.HeresyPulse.sync(); await wait(30);
-    press(); await wait(80);
-    const c = made[made.length - 1];
-    o.app = { made: made.length, hz: c && c.osc && c.osc.frequency.value, type: c && c.osc && c.osc.type, gain: c && c.gainNode && c.gainNode.gain.value, wires: c && c.wires.map((w) => w.join(">")).join(","),
-      started: !!(c && c.started), state: c && c.state, said: window.HeresyPulse.state().ctx };
-    // the default turned off in Engine → Defaults: closed; on again: a new one
+    press();
+    await until(() => { const s = window.HeresyPulse.state(); return s.el && !s.el.paused; }, 3000);
+    const s1 = window.HeresyPulse.state(), el = s1.el;
+    const b = el ? new Uint8Array(await (await real(s1.wav)).arrayBuffer()) : new Uint8Array(0), dv = new DataView(b.buffer);
+    const i24 = (at) => (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)) << 8 >> 8;
+    let peak = 0, ups = 0, prev = 0;
+    const frames = b.length > 44 ? (b.length - 44) / 3 : 0;
+    for (let i = 0; i < frames; i++) { const v = i24(44 + i * 3); peak = Math.max(peak, Math.abs(v)); if (prev <= 0 && v > 0) ups++; prev = v; }
+    o.app = { el: !!el, isAudio: !!el && el instanceof HTMLAudioElement, loop: !!el && el.loop, blob: !!el && /^blob:/.test(el.currentSrc || el.src), playing: !!el && !el.paused, said: s1.ctx,
+      wav: b.length > 44 ? { riff: String.fromCharCode(b[0], b[1], b[2], b[3]), ch: dv.getUint16(22, true), rate: dv.getUint32(24, true), bits: dv.getUint16(34, true), frames,
+        peakDb: +(20 * Math.log10(peak / 8388607)).toFixed(2), cycles: ups, first: i24(44), last: i24(44 + (frames - 1) * 3) } : null, hz: s1.hz, gain: s1.gain, secs: s1.secs };
+    // the default turned off in Engine → Defaults: let go; on again: a new one
     const box = document.querySelector('#defaultsCard [data-def-check="yue2.pwaPulse"]');
     o.box = !!box && box.checked;
     if (box) { box.click(); await wait(80); }
-    o.off = { stored: localStorage.getItem("yue2.pwaPulse"), closed: !!c && c.state === "closed", said: window.HeresyPulse.state().ctx };
-    if (box) { box.click(); await wait(80); }
-    o.on = { made: made.length, said: window.HeresyPulse.state().ctx, stored: localStorage.getItem("yue2.pwaPulse") };
+    o.off = { stored: localStorage.getItem("yue2.pwaPulse"), paused: !!el && el.paused, released: !!el && !el.getAttribute("src"), said: window.HeresyPulse.state().ctx };
+    if (box) { box.click(); await until(() => { const s = window.HeresyPulse.state(); return s.el && !s.el.paused; }, 3000); }
+    const s2 = window.HeresyPulse.state();
+    o.on = { fresh: !!s2.el && s2.el !== el, said: s2.ctx, stored: localStorage.getItem("yue2.pwaPulse") };
     // a waking: the active card and the play button painted at once; the library and the hardware asked only afterwards
     const card = document.querySelector("#libList .take[data-name]"); if (card && !card.classList.contains("is-active")) { card.click(); await wait(300); }
     o.hadActive = document.querySelectorAll("#libList .take.is-active").length;
@@ -8176,9 +8254,11 @@ const pu01 = await ev(`(async () => {
     o.wake.later = asks.map((a) => a[0].replace(/^.*\\//, "")).sort().join(",");
     o.wake.after = asks.length ? Math.round(Math.min(...asks.map((a) => a[1])) - t0) : -1;
     o.wake.notes = notes.filter((n) => n.k === "life").map((n) => n.ev + (n.why ? ":" + n.why : "") + (n.pulse ? ":" + n.pulse : "")).join(",");
-    // back in a tab: the pulse closes
+    // back in a tab: the pulse let go
+    const s3 = window.HeresyPulse.state();
     window.ruachTestDisplayMode = "browser"; window.HeresyPulse.sync(); await wait(30);
-    o.back = { said: window.HeresyPulse.state().ctx, closed: made[made.length - 1].state === "closed" };
+    o.back = { said: window.HeresyPulse.state().ctx, paused: !!s3.el && s3.el.paused, el: !!window.HeresyPulse.state().el };
+    o.made = made;
   } catch (e) { o.err = String(e && e.stack || e); }
   finally {
     window.AudioContext = ACwas; window.fetch = real; if (window.HeresyDebug && noteWas) window.HeresyDebug.note = noteWas;
@@ -8187,12 +8267,15 @@ const pu01 = await ev(`(async () => {
     try { if (keep === null) localStorage.removeItem("yue2.pwaPulse"); else localStorage.setItem("yue2.pwaPulse", keep); } catch (e) {}
   }
   return o; })()`);
-check("in a browser tab no pulse, whatever the hand does; in the installed app the first gesture starts it: a 12 Hz sine through a gain of 0.001 to the output, running",
-  !pu01.err && pu01.tab.made === 0 && pu01.tab.state.ctx === "off" && pu01.app.made === 1 && pu01.app.hz === 12 && pu01.app.type === "sine" && pu01.app.gain === 0.001 &&
-  pu01.app.wires === "osc>gain,gain>dest" && pu01.app.started && pu01.app.state === "running" && pu01.app.said === "running", JSON.stringify({ err: pu01.err, tab: pu01.tab, app: pu01.app }));
-check("  its switch in Engine → Defaults, on by default: off closes it (kept as off), on again starts a new one; back in a tab it closes",
-  !pu01.err && pu01.box && pu01.off.stored === "off" && pu01.off.closed && pu01.off.said === "off" && pu01.on.made === 2 && pu01.on.said === "running" && pu01.on.stored === null &&
-  pu01.back.said === "off" && pu01.back.closed, JSON.stringify({ box: pu01.box, off: pu01.off, on: pu01.on, back: pu01.back }));
+check("in a browser tab no pulse, whatever the hand does; in the installed app the first gesture starts it: a looping <audio> of a WAV made in the page, playing",
+  !pu01.err && !pu01.tab.el && pu01.tab.state === "off" && pu01.app.el && pu01.app.isAudio && pu01.app.loop && pu01.app.blob && pu01.app.playing && pu01.app.said === "running", JSON.stringify({ err: pu01.err, tab: pu01.tab, app: pu01.app }));
+check("  its WAV: 24-bit mono at 48 kHz, 2 s, a 12 Hz sine (24 cycles) peaking at −60 dBFS (0.001), from zero to zero so its loop has no seam; no AudioContext made",
+  !pu01.err && pu01.app.wav && pu01.app.wav.riff === "RIFF" && pu01.app.wav.ch === 1 && pu01.app.wav.rate === 48000 && pu01.app.wav.bits === 24 && pu01.app.wav.frames === 96000 &&
+  Math.abs(pu01.app.wav.peakDb + 60) < 0.01 && pu01.app.wav.cycles === 24 && pu01.app.wav.first === 0 && Math.abs(pu01.app.wav.last) <= 20 && pu01.app.hz === 12 && pu01.app.gain === 0.001 && pu01.app.secs === 2 && pu01.made === 0,
+  JSON.stringify({ wav: pu01.app.wav, made: pu01.made }));
+check("  its switch in Engine → Defaults, on by default: off pauses it and lets it go (kept as off), on again starts a new one; back in a tab it goes",
+  !pu01.err && pu01.box && pu01.off.stored === "off" && pu01.off.paused && pu01.off.released && pu01.off.said === "off" && pu01.on.fresh && pu01.on.said === "running" && pu01.on.stored === null &&
+  pu01.back.said === "off" && pu01.back.paused && !pu01.back.el, JSON.stringify({ box: pu01.box, off: pu01.off, on: pu01.on, back: pu01.back }));
 check("  a waking paints the active card at once and asks the library and the hardware only afterwards, in the idle time; the journal has the wake with the pulse's state",
   !pu01.err && pu01.hadActive === 1 && pu01.wake.activeAtOnce === 1 && pu01.wake.asksAtOnce === 0 && /hardware/.test(pu01.wake.later) && /library/.test(pu01.wake.later) && pu01.wake.after > 0 &&
   /^wake:visible:running(,long:visible)*$/.test(pu01.wake.notes), JSON.stringify({ hadActive: pu01.hadActive, wake: pu01.wake }));
@@ -22540,6 +22623,404 @@ check("  back at 100 % and +dB dark: the take's own file again",
 check("  no Web Audio context made for the player, no element taken into Web Audio (no graph, no limiter)",
   VB00.made === 0 && VB00.mes === 0, vb00);
 
+// HERESY 3288 (Viktor 06.12.2026: «a 20-band equalizer with a few dozen presets? An SVG button; in an overlay popup, a preset choice or manual EQ setting;
+// bypass by default») · HERESY 3289 (Viktor 06.12.2026: «Херово, что нужна перезагрузка страницы для сброса EQ… Я абсолютно против Web Audio»): no Web Audio
+// at all, the curve made into the take as the lift is (the page's worker for a take whole, the lab's stream otherwise), 30 bands, Opus 192, the compare
+// window's loads two at a time with bars of 4 px and green dots. Viktor's critique of its first build (06.12.2026: «zero does not hold across presets… The base
+// loudness of the wave must not change with fader movements, neither up nor down»; neighbours pulled along «into one smooth sinusoid»; «+ and −» for its sharpness)
+section("The players' equalizer (3288, 3289): no AudioContext and no MediaElementSource, engaged or not; the take whole plays its copy made with the curve, the same samples as the lab's stream; Bypass gives the file back at once, no reload; 0 dB is 0 dB (the preamp where the hand leaves it, Auto once); linked faders on a raised cosine, its width by − and +; a stream carries the curve; 30 bands in one row; the compare window's versions too, loaded two at a time, their bars 4 px, their dots green; Opus 192; kept across a reload");
+const eqKeys = ["yue2.eq.on", "yue2.eq.preset", "yue2.eq.gains", "yue2.eq.pre", "yue2.eq.link", "yue2.eq.w"];
+// at 1920 × 1080, where the player shows all its switches (the room's own size given back at the end)
+const eqView = JSON.parse(await ev(`JSON.stringify([innerWidth, innerHeight, devicePixelRatio])`));
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+await sleep(400);
+const eqKept = await ev(`JSON.stringify(${JSON.stringify(eqKeys.concat(["yue2.holdStart", "yue2.listenCodec"]))}.map((k) => [k, localStorage.getItem(k)]))`);
+// every AudioContext the page makes from here (the live spectrum's own, which plays to no device, apart) and every element taken into Web Audio, counted
+// until the section ends; and the same from the first line of each page loaded meanwhile
+const EQ_WA = `(() => { if (window.__eqWA) return; const AC = window.AudioContext; window.__eqWA = { made: 0, mes: 0, AC: AC, MES: AC && AC.prototype.createMediaElementSource };
+  if (!AC) return; window.AudioContext = function (opt) { if (!(opt && opt.sinkId && opt.sinkId.type === "none")) window.__eqWA.made++; return new AC(opt); };
+  window.AudioContext.prototype = AC.prototype; AC.prototype.createMediaElementSource = function () { window.__eqWA.mes++; return window.__eqWA.MES.apply(this, arguments); }; })();`;
+const eqNewDoc = (await send("Page.addScriptToEvaluateOnNewDocument", { source: EQ_WA })).result.identifier;
+await ev(EQ_WA + "true");
+const eqHelp = `const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v; try { v = fn(); } catch (e) { v = false; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return false; } };
+  const E = window.HeresyEq, L = window.RuachEq, A = window.RuachStudioAudio, btn = document.getElementById("eqBtn"), pop = () => document.getElementById("eqPop"), audio = document.getElementById("audio");
+  const i24 = (b, at) => (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)) << 8 >> 8;
+  const geo = (anchor) => { const p = pop(), pr = p.getBoundingClientRect(), shown = anchor.getClientRects().length > 0, br = (shown ? anchor : document.getElementById("playbar")).getBoundingClientRect();
+    return { above: pr.bottom <= br.top + 1, inView: pr.left >= 0 && pr.top >= 0 && pr.right <= innerWidth && pr.bottom <= innerHeight, box: [Math.round(pr.top), Math.round(pr.bottom), Math.round(br.top), shown ? "button" : "bar"].join() }; };`;
+const eq89 = JSON.parse(await ev(`(async () => {
+  ${eqHelp}
+  const o = {};
+  ${JSON.stringify(eqKeys)}.forEach((k) => localStorage.removeItem(k)); E.reset();
+  localStorage.setItem("yue2.holdStart", "whole");   // the take whole in the page: its copy made by the page's worker
+  audio.loop = true;                                 // the mock's takes are four seconds: playing on through the section
+  try {
+    o.api = { bands: E.bands.join(","), n: L.presets.length, bw: L.bw, webAudio: E.state().webAudio };
+    const other = [...document.querySelectorAll("#playbar .pb-tog")].find((b) => b !== btn && b.offsetWidth > 0), svg = btn.querySelector("svg.ui-eq");
+    o.btn = { svg: !!svg, vb: svg && svg.getAttribute("viewBox"), w: btn.offsetWidth, other: other ? other.offsetWidth : 0, pressed: btn.getAttribute("aria-pressed"), lit: btn.classList.contains("is-on"),
+      tip: /30 bands/.test(btn.dataset.tip || "") && /raw sound, untouched/.test(btn.dataset.tip || "") && /no Web Audio/.test(btn.dataset.tip || "") };
+    o.first = E.state();
+    btn.click(); await wait(150);
+    const p = pop(), cs = getComputedStyle(p), fs = [...p.querySelectorAll("input.eq-f")];
+    o.pop = Object.assign(geo(btn), { shown: !p.hidden, fixed: cs.position === "fixed", z: +cs.zIndex, role: p.getAttribute("role"), faders: fs.length,
+      rows: new Set(fs.map((f) => Math.round(f.getBoundingClientRect().top))).size, stereo: /linked stereo/.test(p.querySelector(".eq-faders").dataset.tip || ""),
+      items: p.querySelectorAll(".eq-item").length, bypass: p.querySelector('[data-eq="bypass"]').getAttribute("aria-pressed"), native: p.querySelectorAll("select").length,
+      expanded: btn.getAttribute("aria-expanded"), vertical: getComputedStyle(fs[0]).writingMode, state: p.querySelector(".eq-state").textContent,
+      heights: [".eq-bypass", ".eq-auto", ".eq-find", '[data-eq="link"]', '[data-eq="w-"]', '[data-eq="w+"]', '[data-eq="reset"]', '[data-eq="close"]'].map((q) => p.querySelector(q).offsetHeight).join(),
+      ctl: getComputedStyle(document.documentElement).getPropertyValue("--bar-ctl-h").trim() });
+    const find = p.querySelector(".eq-find");
+    find.value = "sand"; find.dispatchEvent(new Event("input", { bubbles: true })); await wait(50);
+    o.found = [...p.querySelectorAll(".eq-item")].map((b) => b.dataset.id).join(",");
+    find.value = ""; find.dispatchEvent(new Event("input", { bubbles: true })); await wait(50);
+    o.allBack = p.querySelectorAll(".eq-item").length;
+    // a take whole in the player, its own file; then Warmer: its copy with the curve
+    const takes = (window.ruachTakes() || []).filter((x) => !(window.ruachFindTakeFull(x.name) || {}).session), now = ((window.ruachPlayerTake && window.ruachPlayerTake()) || {}).name;
+    const t = takes.find((x) => x.name !== now) || takes[0];
+    o.take = !!t;
+    window.ruachPlayNamed(t.name);
+    await until(() => window.ruachLift().plays === "file" && !audio.paused, 15000);
+    o.file = window.ruachLift().plays;
+    const whole = audio.getAttribute("src");
+    p.querySelector('.eq-item[data-id="warm"]').click();
+    await until(() => { const l = window.ruachLift(); return l.plays === "copy" && l.eq && l.eq === E.state().sig && !audio.paused; }, 15000);
+    const lw = window.ruachLift(), s = E.state(), warm = L.presets.find((x) => x.id === "warm");
+    o.warm = { plays: lw.plays, eq: !!s.sig && lw.eq === s.sig, g: lw.copy && lw.copy.g, on: s.on, preset: s.preset, gainsOk: JSON.stringify(s.gains) === JSON.stringify(warm.gains), pre: s.pre, peak: s.peak,
+      lit: btn.classList.contains("is-on") && btn.getAttribute("aria-pressed") === "true", bypass: p.querySelector('[data-eq="bypass"]').getAttribute("aria-pressed"),
+      name: p.querySelector(".eq-name").textContent, preShown: p.querySelector(".eq-prev").textContent, kept: localStorage.getItem("yue2.eq.on") + "|" + localStorage.getItem("yue2.eq.preset"),
+      state: p.querySelector(".eq-state").textContent, geo: geo(btn) };
+    // the page's copy against the lab's stream of the same take with the same curve (the mock streams through the lab's own lift_stream.py and eqlib.py)
+    const cp = A.of(audio.getAttribute("src")), u8 = new Uint8Array(await (await fetch(cp.url)).arrayBuffer());
+    const sUrl = A.streamUrl(t.name, 1, "", E.params()), lr = await fetch(sUrl), lab = new Uint8Array(await lr.arrayBuffer());
+    let worst = 0, differ = 0, n = Math.min(u8.length, lab.length);
+    for (let at = 44; at + 2 < n; at += 3) { const d = Math.abs(i24(u8, at) - i24(lab, at)); if (d) differ++; if (d > worst) worst = d; }
+    const st = 44 + 6 * 96000 + 6 * 777, en = st + 6 * 20000 - 1, pr = await fetch(sUrl, { headers: { Range: "bytes=" + st + "-" + en } }), piece = new Uint8Array(await pr.arrayBuffer());
+    let worstR = 0;
+    for (let at = 0; at + 2 < piece.length; at += 3) worstR = Math.max(worstR, Math.abs(i24(piece, at) - i24(u8, st + at)));
+    o.parity = { page: u8.length, lab: lab.length, worst, differ, samples: (n - 44) / 3, said: lr.headers.get("X-Ruach-Eq") ? L.param.apply(null, (function (v) { return [v[0], v.slice(1)]; })(lr.headers.get("X-Ruach-Eq").split(",").map(Number))) === s.sig : false,
+      range: pr.status, pieceLen: piece.length, worstR, url: /&eq=/.test(sUrl) && /lift=1&/.test(sUrl) };
+    if (!lr.ok) o.parity.why = lr.status + " " + new TextDecoder().decode(lab).slice(0, 240);   // HERESY 3292: the mock's own words (no lab Python beside a clean clone)
+    if (window.HeresySettings) { window.HeresySettings.flush(); await wait(400); }
+    o.fileEq = await fetch("/lab/settings").then((r) => r.ok ? r.json() : {}).then((j) => Object.keys((j && j.keys) || {}).filter((k) => /^yue2\\.eq\\./.test(k)).length, () => -1);
+    // Bypass: the take's own file back at once, at the same second, no reload; then the curve again (its copy kept: at once too)
+    let playing = 0; audio.addEventListener("playing", () => { playing = performance.now(); }, { once: true });
+    const at0 = audio.currentTime, c0 = performance.now();
+    p.querySelector('[data-eq="bypass"]').click();
+    await until(() => window.ruachLift().plays === "file" && !audio.paused && audio.readyState >= 3, 5000);
+    o.bypassed = { plays: window.ruachLift().plays, same: audio.getAttribute("src") === whole, ms: Math.round(performance.now() - c0), gapMs: playing ? Math.round(playing - c0) : null,
+      at0: Math.round(at0 * 100) / 100, at1: Math.round(audio.currentTime * 100) / 100, lit: btn.classList.contains("is-on"), kept: localStorage.getItem("yue2.eq.on"), state: p.querySelector(".eq-state").textContent,
+      nav: performance.getEntriesByType("navigation").length };
+    const c1 = performance.now();
+    p.querySelector('[data-eq="bypass"]').click();
+    await until(() => window.ruachLift().plays === "copy" && window.ruachLift().eq === E.state().sig && !audio.paused, 8000);
+    o.again = { plays: window.ruachLift().plays, ms: Math.round(performance.now() - c1) };
+    // a fader moved: the curve and the words follow, the sound waits; let go: its copy
+    const f3 = p.querySelector('input.eq-f[data-band="3"]'), before = audio.getAttribute("src"), pk = E.state().peak;
+    f3.value = "6"; f3.dispatchEvent(new Event("input", { bubbles: true })); await wait(500);
+    o.drag = { same: audio.getAttribute("src") === before, pending: E.state().sig !== E.state().sent, name: p.querySelector(".eq-name").textContent };
+    f3.dispatchEvent(new Event("change", { bubbles: true }));
+    await until(() => window.ruachLift().plays === "copy" && window.ruachLift().eq === E.state().sig && E.state().sig === E.state().sent, 15000);
+    const c = E.state();
+    o.release = { preset: c.preset, g3: c.gains[3], eq: window.ruachLift().eq === c.sig, peakUp: c.peak > pk, pre: c.pre, geo: geo(btn) };
+    const keptGains = c.gains.slice();
+    const fire = (f, v) => { f.value = String(v); f.dispatchEvent(new Event("input", { bubbles: true })); };
+    const letGo = (f) => f.dispatchEvent(new Event("change", { bubbles: true }));
+    const fader = (i) => p.querySelector('input.eq-f[data-band="' + i + '"]');
+    // 0 dB is 0 dB: a preset or a fader never moves the preamp; a 1 kHz tone (2 s, made in the page) made with the curve by the same worker keeps its
+    // level when the 40 Hz band moves, as it did not when Auto followed the curve
+    const tone = (() => { const rate = 48000, n = rate * 2, b = new ArrayBuffer(44 + n * 4), dv = new DataView(b), put = (at, x) => { for (let k = 0; k < x.length; k++) dv.setUint8(at + k, x.charCodeAt(k)); };
+      put(0, "RIFF"); dv.setUint32(4, 36 + n * 4, true); put(8, "WAVE"); put(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true); dv.setUint32(24, rate, true);
+      dv.setUint32(28, rate * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true); put(36, "data"); dv.setUint32(40, n * 4, true);
+      for (let i = 0; i < n; i++) { const v = Math.round(8192 * Math.sin(2 * Math.PI * 1000 * i / rate)); dv.setInt16(44 + i * 4, v, true); dv.setInt16(46 + i * 4, v, true); }
+      return URL.createObjectURL(new Blob([b], { type: "audio/wav" })); })();
+    const rmsDb = async (eq) => { const r = await A.render(tone, 1, eq), b = new Uint8Array(await (await fetch(r.url)).arrayBuffer()); let s2 = 0;
+      for (let i = 24000; i < 72000; i++) { const v = i24(b, 44 + i * 6); s2 += v * v; } A.revoke(r.url); return 10 * Math.log10(s2 / 48000); };
+    const r0 = await rmsDb(null);
+    p.querySelector('.eq-item[data-id="bass_boost"]').click(); await wait(80);
+    const preB = E.state().pre, rB = await rmsDb(E.params());
+    fire(fader(2), 12); letGo(fader(2)); await wait(80);
+    const preB2 = E.state().pre, rB2 = await rmsDb(E.params());
+    o.zero = { preCustom: c.pre, preBass: preB, preBass40: preB2, shown: p.querySelector(".eq-prev").textContent, autoToggle: p.querySelector('[data-eq="auto"]').hasAttribute("aria-pressed"),
+      bass: Math.round((rB - r0) * 1000) / 1000, moved40: Math.round((rB2 - rB) * 10000) / 10000, g40: E.state().gains[2] };
+    // Auto, once: the headroom for the curve as it is then; a band raised after does not move it
+    const gA = E.state().gains.slice();
+    p.querySelector('[data-eq="auto"]').click(); await wait(50);
+    const preA = E.state().pre, shownA = p.querySelector(".eq-prev").textContent;
+    fire(fader(7), 12); letGo(fader(7)); await wait(50);
+    o.auto = { pre: preA, want: L.autoPre(gA), shown: shownA, after: E.state().pre, peakUp: L.peak(E.state().gains) > L.peak(gA), kept: localStorage.getItem("yue2.eq.pre") };
+    // past full scale: every band at +12 makes the take's copy pass it; «over» says by how much (measured in the copy); Auto then gives it room
+    E.set({ gains: Array(30).fill(12), pre: 0 });
+    await until(() => window.ruachLift().plays === "copy" && window.ruachLift().eq === E.state().sig && E.state().over !== null, 15000);
+    const oe = p.querySelector(".eq-over"), lo = window.ruachLift();
+    o.over = { db: E.state().over, shown: oe.hidden ? null : oe.textContent, clipped: lo.copy && lo.copy.clipped, tip: /full scale/.test(oe.dataset.tip || "") };
+    p.querySelector('[data-eq="auto"]').click();
+    await until(() => window.ruachLift().plays === "copy" && window.ruachLift().eq === E.state().sig && E.state().sig === E.state().sent && E.state().over !== null, 15000);
+    o.over.auto = { pre: E.state().pre, db: E.state().over, hidden: oe.hidden };
+    // linked faders: off first; on, a fader drags its neighbours by Δ·cos²(π·d/(2·(w+1))) from where they stood as the drag began (w = 3 first)
+    E.set({ gains: Array(30).fill(0), pre: 0 });
+    const lb = p.querySelector('[data-eq="link"]'), wm = p.querySelector('[data-eq="w-"]'), wp = p.querySelector('[data-eq="w+"]'), wv = () => +p.querySelector(".eq-w").textContent;
+    o.link = { first: lb.getAttribute("aria-pressed"), w0: wv(), st0: E.state().w, icon: !!lb.querySelector("svg"), tips: [lb, wm, wp].every((b) => (b.dataset.tip || "").length > 20) };
+    lb.click(); await wait(30);
+    fire(fader(15), 3); fire(fader(15), 6); letGo(fader(15)); await wait(30);   // one drag through +3 to +6: the neighbours from their place before it, once
+    const law = (i, dv, w) => Array.from({ length: 30 }, (_, j) => { const d = Math.abs(j - i); return d === 0 ? dv : d <= w ? Math.round(dv * Math.cos(Math.PI * d / (2 * (w + 1))) ** 2 * 10) / 10 : 0; });
+    o.link.on = lb.getAttribute("aria-pressed"); o.link.g = E.state().gains.join(); o.link.want = law(15, 6, 3).join();
+    wm.click(); wm.click(); wm.click(); await wait(30);
+    o.link.w1 = { w: wv(), st: E.state().w, minusOff: wm.disabled };
+    fire(fader(5), -6); letGo(fader(5)); await wait(30);
+    const g1 = E.state().gains; o.link.narrow = [g1[3], g1[4], g1[5], g1[6], g1[7]].join();
+    for (let k = 0; k < 10; k++) wp.click();
+    await wait(30);
+    o.link.w8 = { w: wv(), st: E.state().w, plusOff: wp.disabled, kept: localStorage.getItem("yue2.eq.w"), linkKept: localStorage.getItem("yue2.eq.link") };
+    const b15 = E.state().gains.slice(); fader(15).dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await wait(30);
+    const a15 = E.state().gains; o.link.dbl = { g15: a15[15], others: a15.every((x, j) => j === 15 || x === b15[j]) };
+    lb.click(); await wait(30);
+    fire(fader(25), 4); letGo(fader(25)); await wait(30);
+    const g2 = E.state().gains; o.link.single = { off: lb.getAttribute("aria-pressed"), g: [g2[24], g2[25], g2[26]].join() };
+    E.set({ gains: keptGains, pre: 0, link: false, w: 3 });   // the curve of the drag above again, for what follows and the reload
+    // the bar's fit: bypassed, the button stays until step 6; lit, until step 11
+    const bar = document.getElementById("playbar"), keepFit = bar.getAttribute("data-fit"), at = (f) => { bar.setAttribute("data-fit", f); return getComputedStyle(btn).display !== "none"; };
+    const steps = (k) => Array.from({ length: k }, (_, i) => i + 1).join(" ");
+    o.fitLit = { s6: at(steps(6)), s10: at(steps(10)), s11: at(steps(11)) };
+    btn.classList.remove("is-on");                   // as bypassed (painted back below)
+    o.fitOff = { s2: at(steps(2)), s5: at(steps(5)), s6: at(steps(6)) };
+    if (keepFit === null) bar.removeAttribute("data-fit"); else bar.setAttribute("data-fit", keepFit);
+    btn.classList.toggle("is-on", E.state().on);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(50);
+    o.esc = { hidden: pop().hidden, expanded: btn.getAttribute("aria-expanded") };
+    // streamed «at once»: the lab's stream made with the curve (its address carries it); Bypass: the take's own stream
+    localStorage.setItem("yue2.holdStart", "minute");
+    // a take the page does not hold whole, and none on its way (a whole come while it plays turns its stream into its copy, as it should): the wholes
+    // the sections before left in the page let go (3222's hook for the checks), the player's own kept
+    const PC = window.ruachPlayerChecks;
+    if (window.ruachXfForget) window.ruachXfForget();
+    await wait(200);
+    const free = takes.filter((x) => x.name !== t.name && !PC.held(x)), t2 = free[free.length - 1];
+    o.t2 = !!t2; o.free = free.length;
+    window.ruachPlayNamed((t2 || t).name);
+    await until(() => { const l = window.ruachLift(); return l.plays === "lifted stream" && l.eq === E.state().sig && !audio.paused; }, 15000);
+    const ls = window.ruachLift();
+    o.stream = { plays: ls.plays, eq: ls.eq === E.state().sig, src: (ls.src || "").replace(/&eq=[^&]+/, "&eq=…"), lift1: /^\\/lab\\/listen\\?lift=1&/.test(ls.src || "") };
+    E.set({ on: false });
+    await until(() => window.ruachLift().plays === "stream" && !audio.paused, 8000);
+    o.streamOff = { plays: window.ruachLift().plays, src: (audio.getAttribute("src") || "").slice(0, 40) };
+    E.set({ on: true });
+    await until(() => window.ruachLift().plays === "lifted stream", 8000);
+    o.streamOn = window.ruachLift().plays;
+    audio.pause();
+  } finally {
+    audio.loop = false;
+    if (pop() && !pop().hidden) E.close();
+  }
+  o.wa = { made: window.__eqWA.made, mes: window.__eqWA.mes };
+  return JSON.stringify(o); })()`));
+check("the equalizer's library: the 30 ISO third-octave bands (25 Hz to 20 kHz), a third of an octave each, 33 presets; the equalizer says it uses no Web Audio",
+  eq89.api.bands === "25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000" && eq89.api.n === 33 && Math.abs(eq89.api.bw - 1 / 3) < 1e-12 && eq89.api.webAudio === false, JSON.stringify(eq89.api));
+check("  its button in the player: the loading veil's wave (36 × 24), half again as wide as the toggles beside it, grey and unpressed on a first visit, its tip says the raw sound and no Web Audio",
+  eq89.btn.svg && eq89.btn.vb === "0 0 36 24" && eq89.btn.other > 0 && eq89.btn.w >= 1.4 * eq89.btn.other && eq89.btn.w <= 1.6 * eq89.btn.other && eq89.btn.pressed === "false" && !eq89.btn.lit && eq89.btn.tip, JSON.stringify(eq89.btn));
+check("  a click opens its popup as an overlay above the player: Bypass lit, 30 vertical faders in one row for both channels (its tip says linked stereo), the presets, no native select; its buttons and field one height, the bar's",
+  eq89.pop.shown && eq89.pop.fixed && eq89.pop.z > 80 && eq89.pop.role === "dialog" && eq89.pop.inView && eq89.pop.above && eq89.pop.faders === 30 && eq89.pop.rows === 1 && eq89.pop.stereo &&
+  eq89.pop.items === 33 && eq89.pop.bypass === "true" && eq89.pop.native === 0 && eq89.pop.expanded === "true" && /vertical/.test(eq89.pop.vertical) &&
+  eq89.pop.heights.split(",").every((h) => h + "px" === eq89.pop.ctl), JSON.stringify(eq89.pop));
+check("  the presets' filter: «sand» finds Tame sand alone; emptied, all of them again", eq89.found === "tame_sand" && eq89.allBack === 33, eq89.found);
+check("  a preset (Warmer) on a take whole: the element plays its copy made with the curve (gain 1), the 30 gains set, the button lit, kept in this browser (none in the Studio's settings file); the popup still above its button",
+  eq89.take && eq89.file === "file" && eq89.warm.plays === "copy" && eq89.warm.eq && eq89.warm.g === 1 && eq89.warm.on && eq89.warm.preset === "warm" && eq89.warm.gainsOk && eq89.warm.lit && eq89.warm.bypass === "false" &&
+  eq89.warm.name === "Warmer" && eq89.warm.kept === "1|warm" && eq89.fileEq === 0 && eq89.warm.geo.above && eq89.warm.geo.inView, JSON.stringify(Object.assign({ fileEq: eq89.fileEq }, eq89.warm)));
+check("  0 dB is 0 dB: the preset leaves the preamp at 0.0 dB (Auto no longer follows the curve)",
+  eq89.warm.peak > 0 && eq89.warm.pre === 0 && eq89.warm.preShown === "0.0 dB", JSON.stringify(eq89.warm));
+check("  the page's copy and the lab's stream with the same curve: the same samples, at most a step of 24 bits apart, whole and in a piece asked by Range; the stream says its curve",
+  eq89.parity.url && eq89.parity.lab === eq89.parity.page && eq89.parity.worst <= 1 && eq89.parity.said && eq89.parity.range === 206 && eq89.parity.pieceLen === 120000 && eq89.parity.worstR <= 1, JSON.stringify(eq89.parity));
+check("  Bypass: the take's own file back at once, at the same second, no reload; the button grey, «on» no longer kept",
+  eq89.bypassed.plays === "file" && eq89.bypassed.same && eq89.bypassed.ms < 1500 && Math.abs(eq89.bypassed.at1 - eq89.bypassed.at0) < 1 && !eq89.bypassed.lit && eq89.bypassed.kept === null && eq89.bypassed.nav === 1, JSON.stringify(eq89.bypassed));
+check("  the curve again: its copy, kept, back at once", eq89.again.plays === "copy" && eq89.again.ms < 1500, JSON.stringify(eq89.again));
+check("  a fader moved: the curve and «Your own curve» at once, the sound unchanged while the hand moves; let go: its copy, the preamp still at 0 dB for the higher boost, the popup still above its button",
+  eq89.drag.same && eq89.drag.pending && eq89.drag.name === "Your own curve" && eq89.release.preset === "custom" && eq89.release.g3 === 6 && eq89.release.eq && eq89.release.pre === 0 && eq89.release.peakUp && eq89.release.geo.above,
+  JSON.stringify({ drag: eq89.drag, release: eq89.release }));
+check("  Viktor's zero: another preset and a band moved leave the preamp at 0.0 dB, Auto no toggle; a 1 kHz tone made with the curve keeps its level to 0.02 dB when the 40 Hz band goes to +12",
+  eq89.zero.preCustom === 0 && eq89.zero.preBass === 0 && eq89.zero.preBass40 === 0 && eq89.zero.shown === "0.0 dB" && !eq89.zero.autoToggle && eq89.zero.g40 === 12 && Math.abs(eq89.zero.moved40) < 0.02, JSON.stringify(eq89.zero));
+check("  Auto, once: the preamp set to take away the curve's highest boost then (shown, kept), and left there when a band is raised after",
+  eq89.auto.want < 0 && eq89.auto.pre === eq89.auto.want && eq89.auto.shown === "−" + Math.abs(eq89.auto.want).toFixed(1) + " dB" && eq89.auto.peakUp && eq89.auto.after === eq89.auto.pre && eq89.auto.kept === String(eq89.auto.pre), JSON.stringify(eq89.auto));
+check("  past full scale (every band +12): the copy cut flat there and «over +N dB» measured in it beside the preamp; Auto then: the preamp down, less or nothing over",
+  eq89.over.db > 0 && eq89.over.clipped > 0 && eq89.over.shown === "over +" + eq89.over.db.toFixed(1) + " dB" && eq89.over.tip && eq89.over.auto.pre < 0 && (eq89.over.auto.db < eq89.over.db), JSON.stringify(eq89.over));
+check("  linked faders: off first (w 3); on, a fader dragged to +6 moves its neighbours by 6·cos²(π·d/8) (5.1, 3, 0.9), once through the whole drag",
+  eq89.link.first === "false" && eq89.link.w0 === 3 && eq89.link.st0 === 3 && eq89.link.icon && eq89.link.tips && eq89.link.on === "true" && eq89.link.g === eq89.link.want, JSON.stringify(eq89.link));
+check("  − and +: the bell from 1 (one neighbour a side at half, −3 for −6) to 8, never past, the width kept; a double click puts one fader back alone; off: one fader alone",
+  eq89.link.w1.w === 1 && eq89.link.w1.st === 1 && eq89.link.w1.minusOff && eq89.link.narrow === "0,-3,-6,-3,0" && eq89.link.w8.w === 8 && eq89.link.w8.st === 8 && eq89.link.w8.plusOff &&
+  eq89.link.w8.kept === "8" && eq89.link.w8.linkKept === "1" && eq89.link.dbl.g15 === 0 && eq89.link.dbl.others && eq89.link.single.off === "false" && eq89.link.single.g === "0,4,0", JSON.stringify(eq89.link));
+check("  the bar's fit: bypassed, the button stays to step 5 and gives its room at step 6 with the spectrum and the ear; lit, it stays to step 10 (a changed sound always shows its sign)",
+  eq89.fitOff.s2 && eq89.fitOff.s5 && !eq89.fitOff.s6 && eq89.fitLit.s6 && eq89.fitLit.s10 && !eq89.fitLit.s11, JSON.stringify({ off: eq89.fitOff, lit: eq89.fitLit }));
+check("  Esc closes the popup", eq89.esc.hidden && eq89.esc.expanded === "false", JSON.stringify(eq89.esc));
+check("  streamed at once: the lab's stream made with the curve, its address carrying it (lift=1, eq=…); Bypass: the take's own stream; on again: the curve's",
+  eq89.t2 && eq89.stream.plays === "lifted stream" && eq89.stream.eq && eq89.stream.lift1 && eq89.streamOff.plays === "stream" && eq89.streamOn === "lifted stream", JSON.stringify({ free: eq89.free, s: eq89.stream, off: eq89.streamOff, on: eq89.streamOn }));
+check("  through all of it no AudioContext made and no element taken into Web Audio", eq89.wa.made === 0 && eq89.wa.mes === 0, JSON.stringify(eq89.wa));
+// the compare window: six versions (the takes again, each its own address), loaded two at a time in order, bars 4 px and 2 apart, green dots, the curve
+const eq89c = JSON.parse(await ev(`(async () => {
+  ${eqHelp}
+  const o = {}, keptFetch = window.fetch, log = []; let inflight = 0, most = 0;
+  localStorage.setItem("yue2.holdStart", "whole");
+  window.fetch = function (u, opt) {
+    const s = String(u && u.url || u), m = /&v=(\\d+)/.exec(s);
+    if (!m || !/^\\/library\\/listen\\?/.test(s)) return keptFetch.call(this, u, opt);
+    inflight++; most = Math.max(most, inflight); log.push(+m[1]);
+    return keptFetch.call(this, u, opt).then((r) => {
+      const rd = r.body.getReader();
+      const body = new ReadableStream({ async pull(c) { const x = await rd.read(); if (x.done) { inflight--; c.close(); } else c.enqueue(x.value); }, cancel() { inflight--; return rd.cancel(); } });
+      return new Response(body, { status: r.status, headers: r.headers });
+    }, (e) => { inflight--; throw e; });
+  };
+  try {
+    const ts = window.ruachTakes().map((x) => window.ruachFindTakeFull(x.name)).filter((x, i, a) => x && !x.session && a.indexOf(x) === i);
+    o.takes = ts.length;
+    const vs = [0, 1, 2, 3, 4, 5].map((i) => { const x = ts[i % ts.length]; return { label: "v" + (i + 1), path: "take:" + x.name + "#" + i, seconds: x.seconds || 4, url: "/library/listen?name=" + encodeURIComponent(x.name) + "&v=" + i, take: x.name, group: "" }; });
+    window.HeresyDerived.compareList("eq 3289", vs, 0);
+    const back = await until(() => document.querySelector(".cmp-back"), 3000), box = back && back.querySelector(".cmp-box"), K = back && back.cmpChecks;
+    await until(() => K.lift().cached.every(Boolean), 20000);
+    o.load = { most, order: log.join(","), all: K.lift().cached.every(Boolean) };
+    const g = box.querySelector(".cmp-mem-g"), bg = [...g.querySelectorAll("rect.cmp-mem-bg")];
+    o.bars = { n: bg.length, widths: [...new Set(bg.map((r) => r.getAttribute("width")))].join(), xs: bg.map((r) => r.getAttribute("x")).join(), svgW: g.getBoundingClientRect().width };
+    const probe = document.createElement("i"); probe.style.color = "var(--good)"; box.appendChild(probe); const green = getComputedStyle(probe).color; probe.remove();
+    const rows = [...box.querySelectorAll(".cmp-row")];
+    const still = rows.filter((r) => !r.classList.contains("is-playing"));   // the one playing (the window goes on with what played) pulses instead
+    o.dots = { inAll: rows.every((r) => r.classList.contains("is-in")), green, still: still.length, before: [...new Set(still.map((r) => getComputedStyle(r, "::before").backgroundColor))].join("|") };
+    // the curve: the version playing plays its copy made with it; Bypass there: its whole file back; the dot of the one playing pulses over its green
+    const cb = box.querySelector('[data-cmp="eq"]'), chip = box.querySelector(".cmp-eq-on");
+    o.cmp = { btn: !!cb && !!cb.querySelector("svg.ui-eq"), afterVol: !!cb && !!cb.previousElementSibling && cb.previousElementSibling.classList.contains("cmp-volbox"), pressed: cb && cb.getAttribute("aria-pressed"),
+      chip: chip && !chip.hidden ? chip.textContent : null };
+    if (K.audio().paused && !K.wants()) box.querySelector('[data-cmp="play"]').click();
+    await until(() => !K.audio().paused && K.lift().plays === "copy" && K.lift().eq === K.lift().eqWanted && !!K.lift().eqWanted, 15000);
+    await until(() => rows.some((r) => r.classList.contains("is-playing")), 3000);
+    const lc = K.lift(), playRow = rows.find((r) => r.classList.contains("is-playing")), pb = playRow && getComputedStyle(playRow, "::before");
+    o.play = { plays: lc.plays, eq: !!lc.eqWanted && lc.eq === lc.eqWanted, row: !!playRow, anim: pb && pb.animationName, bg: pb && pb.backgroundColor };
+    cb.click(); await wait(150);
+    const q = pop();
+    o.cmpPop = Object.assign(geo(cb), { shown: !q.hidden, anchor: E.state().anchor, over: +getComputedStyle(q).zIndex > +getComputedStyle(back).zIndex });
+    q.querySelector('[data-eq="bypass"]').click();
+    await until(() => K.lift().plays === "file" && !K.audio().paused, 5000);
+    o.cmpBypass = { plays: K.lift().plays, pressed: cb.getAttribute("aria-pressed"), chipHidden: chip.hidden };
+    q.querySelector('[data-eq="bypass"]').click();
+    await until(() => K.lift().plays === "copy" && K.lift().eq === K.lift().eqWanted, 15000);
+    o.cmpAgain = K.lift().plays;
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(80);
+    o.cmpEsc = { popHidden: pop().hidden, windowStays: !!document.querySelector(".cmp-back") };
+    K.audio().pause();
+    box.querySelector('[data-cmp="close"]').click(); await wait(200);
+    o.gone = !document.querySelector(".cmp-back");
+    // Opus 192: offered beside 128, the player's address asks it, the lab answers it
+    const sel = document.querySelector('[data-def="yue2.listenCodec"]'), PC = window.ruachPlayerChecks, t = ts[0];
+    localStorage.setItem("yue2.listenCodec", "opus192"); PC.opusOff(false);
+    const url = PC.audioUrl(t), r = await keptFetch(url, { headers: { Range: "bytes=0-99" } });
+    o.opus = { options: [...sel.options].map((x) => x.value).join(), url: url.replace(/name=.*/, "name=…"), status: r.status, said: [...sel.options].some((x) => /192/.test(x.textContent)) };
+  } finally {
+    window.fetch = keptFetch;
+    if (pop() && !pop().hidden) E.close();
+  }
+  o.wa = { made: window.__eqWA.made, mes: window.__eqWA.mes };
+  return JSON.stringify(o); })()`));
+check("  the compare window: its six versions fetched whole two at a time, in the list's order", eq89c.load.all && eq89c.load.most === 2 && eq89c.load.order === "0,1,2,3,4,5", JSON.stringify(eq89c.load));
+check("  their load bars 4 px wide and 2 px apart, the graph as wide as they need (34 px for six), never squeezed",
+  eq89c.bars.n === 6 && eq89c.bars.widths === "4" && eq89c.bars.xs === "0,6,12,18,24,30" && Math.abs(eq89c.bars.svgW - 34) < 0.6, JSON.stringify(eq89c.bars));
+check("  a version whole in memory a green dot in its row", eq89c.dots.inAll && eq89c.dots.still >= 5 && eq89c.dots.before === eq89c.dots.green, JSON.stringify(eq89c.dots));
+check("  the equalizer there: its button after the volume, lit, «EQ: Your own curve» in the head; the version playing plays its copy made with the curve, its dot pulsing over the green",
+  eq89c.cmp.btn && eq89c.cmp.afterVol && eq89c.cmp.pressed === "true" && eq89c.cmp.chip === "EQ: Your own curve" && eq89c.play.plays === "copy" && eq89c.play.eq && eq89c.play.row && eq89c.play.anim === "status-pulse" &&
+  eq89c.play.bg !== eq89c.dots.green, JSON.stringify({ cmp: eq89c.cmp, play: eq89c.play }));
+check("  its popup over the compare window, anchored to its button; Bypass there: the version's whole file at once, the sign off; on again: the curve's copy; Esc closes the popup, not the window",
+  eq89c.cmpPop.shown && eq89c.cmpPop.anchor === "eq" && eq89c.cmpPop.over && eq89c.cmpPop.inView && eq89c.cmpBypass.plays === "file" && eq89c.cmpBypass.pressed === "false" && eq89c.cmpBypass.chipHidden &&
+  eq89c.cmpAgain === "copy" && eq89c.cmpEsc.popHidden && eq89c.cmpEsc.windowStays && eq89c.gone, JSON.stringify({ pop: eq89c.cmpPop, bypass: eq89c.cmpBypass, again: eq89c.cmpAgain, esc: eq89c.cmpEsc }));
+check("  Opus 192 beside Opus 128 for the player's stream: offered, asked (codec=opus192), answered by the lab",
+  eq89c.opus.options === "flac,opus,opus192" && eq89c.opus.said && eq89c.opus.url === "/lab/listen?codec=opus192&name=…" && (eq89c.opus.status === 200 || eq89c.opus.status === 206), JSON.stringify(eq89c.opus));
+check("  and still no AudioContext, no element taken into Web Audio", eq89c.wa.made === 0 && eq89c.wa.mes === 0, JSON.stringify(eq89c.wa));
+// kept across a reload: on, its curve; a take whole plays its copy at once (no Web Audio, so no first click waited for); then all given back
+await boot();   // the page loaded again as the suite loads it (its own settings for the checks after this one, the Refiner's canvas off)
+await waitFor(`!!window.HeresyEq && !!window.__eqWA`, 10000);
+const eq89b = JSON.parse(await ev(`(async () => {
+  ${eqHelp}
+  const s0 = E.state(), o = { on: s0.on, preset: s0.preset, g3: s0.gains[3], pre: s0.pre, link: s0.link, lit: btn.classList.contains("is-on") && btn.getAttribute("aria-pressed") === "true" };
+  localStorage.setItem("yue2.holdStart", "whole");
+  audio.loop = true;
+  const t = (window.ruachTakes() || []).filter((x) => !(window.ruachFindTakeFull(x.name) || {}).session)[0];
+  window.ruachPlayNamed(t.name);
+  await until(() => { const l = window.ruachLift(); return l.plays === "copy" && l.eq === E.state().sig && !audio.paused; }, 15000);
+  o.after = { plays: window.ruachLift().plays, eq: window.ruachLift().eq === E.state().sig };
+  audio.pause(); audio.loop = false;
+  E.reset();
+  await until(() => window.ruachLift().plays === "file", 5000);
+  o.reset = { on: E.state().on, keys: Object.keys(localStorage).filter((k) => /^yue2\\.eq\\./.test(k)).length, plays: window.ruachLift().plays };
+  o.wa = { made: window.__eqWA.made, mes: window.__eqWA.mes };
+  for (const [k, v] of ${eqKept}) { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); }
+  return JSON.stringify(o); })()`));
+check("  after a reload: still on, its own curve, the preamp at 0 dB, single faders, the button lit; a take whole plays its copy with the curve at once; no AudioContext made by the page",
+  eq89b.on && eq89b.preset === "custom" && eq89b.g3 === 6 && eq89b.pre === 0 && eq89b.link === false && eq89b.lit && eq89b.after.plays === "copy" && eq89b.after.eq && eq89b.wa.made === 0 && eq89b.wa.mes === 0, JSON.stringify(eq89b));
+check("  Reset: bypassed, the take's own file, nothing of it kept (as a first visit)", eq89b.reset.on === false && eq89b.reset.keys === 0 && eq89b.reset.plays === "file", JSON.stringify(eq89b.reset));
+await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: eqNewDoc });
+await boot();   // the page as the suite loads it, without the counters
+await waitFor(`!!window.HeresyEq`, 10000);
+await send("Emulation.setDeviceMetricsOverride", { width: eqView[0], height: eqView[1], deviceScaleFactor: eqView[2], mobile: false });
+await sleep(200);
+check("  and the page loaded again as it was: bypassed, the popup closed", (await ev(`(() => { const s = window.HeresyEq.state(); return !s.on && !s.open; })()`)) === true);
+// HERESY 3290 (Viktor 06.12.2026: «мы договорились месяц назад не использовать Web Audio в плеерах, кроме как в DAW миксере… Я абсолютно против Web
+// Audio»): what sounds to him goes through the browser's media pipeline; Web Audio only in the DAW mixer and the piano roll's voice (instruments, not
+// players of takes), and OfflineAudioContext only where a sound is decoded or rendered offline, never heard from it. The console's sources read as
+// the page is built from them (comments left out): a new file with an AudioContext, or one in a file not on the list, fails here
+section("No Web Audio outside the DAW mixer and the piano roll (3290): the console's sources say AudioContext only there, OfflineAudioContext only where a sound is decoded, no MediaElementSource; the Narrator's own voice heard through an <audio> of the WAV the lab gets");
+const { readdirSync: wa90List } = await import("node:fs");   // by its own name: the suite's readdirSync is declared further down
+const wa90 = (() => {
+  const dir = resolve(ROOT, "build/tools/console"), out = { ac: {}, off: {}, mes: {}, abc: {}, files: 0 };
+  for (const f of wa90List(dir).filter((x) => /\.(js|html)$/.test(x) && !/^heresy-i18n-/.test(x))) {
+    out.files++;
+    const code = readFileSync(resolve(dir, f), "utf8").split("\n").map((l) => l.replace(/(^|\s)\/\/.*$/, "$1")).join("\n");
+    const n = (re) => (code.match(re) || []).length;
+    const ac = n(/(?<![A-Za-z])(?:webkit)?AudioContext\b/g), off = n(/(?:webkit)?OfflineAudioContext\b/g), mes = n(/createMediaElementSource/g);
+    const abc = n(/\b(?:CreateSynth|SynthController|SynthSequence|playEvent)\b/g);   // vendor/abcjs-basic-min.js carries abcjs's synth (Web Audio): never called
+    if (ac) out.ac[f] = ac; if (off) out.off[f] = off; if (mes) out.mes[f] = mes; if (abc) out.abc[f] = abc;
+  }
+  return out;
+})();
+const WA90_AC = ["heresy-mixer.js", "heresy-roll.js"], WA90_OFF = ["app.js", "heresy-derived.js", "heresy-livespec.js", "heresy-reader.js", "heresy-rsaudio.js", "heresy-spectrum.js"];
+check("the console's sources (every script and page but the catalogs): AudioContext only in the DAW mixer (heresy-mixer.js) and the piano roll's voice (heresy-roll.js)",
+  wa90.files > 20 && Object.keys(wa90.ac).length > 0 && Object.keys(wa90.ac).every((f) => WA90_AC.includes(f)), JSON.stringify(wa90.ac));
+check("  OfflineAudioContext (a sound decoded or rendered offline, none heard from it) only in the decoders: " + WA90_OFF.join(", ") + "; createMediaElementSource nowhere; abcjs's synth (Web Audio, in vendor/abcjs-basic-min.js) never called",
+  Object.keys(wa90.off).every((f) => WA90_OFF.includes(f)) && Object.keys(wa90.mes).length === 0 && Object.keys(wa90.abc).length === 0, JSON.stringify({ off: wa90.off, mes: wa90.mes, abc: wa90.abc }));
+const ow90 = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, ACwas = window.AudioContext; let made = 0;
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 30; i++) { let v; try { v = fn(); } catch (e) { v = false; } if (v) return true; await wait(30); } return false; };
+  const tabWas = document.body.dataset.tab;
+  try {
+    if (ACwas) { window.AudioContext = function (opt) { made++; return new ACwas(opt); }; window.AudioContext.prototype = ACwas.prototype; }
+    document.querySelector('.topbar [data-tab="read"]').click(); await wait(300);
+    const R = window.ruachReaderOwn;
+    // a clip of 6 s made here: 440 Hz at 0.3 in both channels, 16-bit stereo at 44.1 kHz
+    const rate = 44100, n = rate * 6, b = new ArrayBuffer(44 + n * 4), dv = new DataView(b), put = (at, x) => { for (let k = 0; k < x.length; k++) dv.setUint8(at + k, x.charCodeAt(k)); };
+    put(0, "RIFF"); dv.setUint32(4, 36 + n * 4, true); put(8, "WAVE"); put(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true); dv.setUint32(24, rate, true);
+    dv.setUint32(28, rate * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true); put(36, "data"); dv.setUint32(40, n * 4, true);
+    for (let i = 0; i < n; i++) { const v = Math.round(0.3 * 32767 * Math.sin(2 * Math.PI * 440 * i / rate)); dv.setInt16(44 + i * 4, v, true); dv.setInt16(46 + i * 4, v, true); }
+    R.load(new File([b], "own-3290.wav", { type: "audio/wav" }));
+    await until(() => R.state().buf, 6000);
+    const s0 = R.state();
+    o.loaded = { buf: s0.buf, rate: s0.rate, len: +s0.len.toFixed(2) };
+    R.play(1, 3);
+    await until(() => { const s = R.state(); return s.el && !s.el.paused; }, 6000);
+    const s1 = R.state(), el = s1.el;
+    const w = new Uint8Array(await (await fetch(s1.url)).arrayBuffer()), wv = new DataView(w.buffer), frames = (w.length - 44) / 2;
+    let peak = 0; for (let i = 0; i < frames; i++) peak = Math.max(peak, Math.abs(wv.getInt16(44 + 2 * i, true)));
+    o.play = { isAudio: !!el && el instanceof HTMLAudioElement, playing: !!el && !el.paused, blob: /^blob:/.test(s1.url), from: s1.from, to: s1.to,
+      wav: { ch: wv.getUint16(22, true), rate: wv.getUint32(24, true), bits: wv.getUint16(34, true), frames, first: wv.getInt16(44, true), last: wv.getInt16(44 + 2 * (frames - 1), true), peak: +(peak / 32767).toFixed(3) } };
+    R.stop(); await wait(60);
+    const s2 = R.state(); let gone = false;
+    try { await fetch(s1.url); } catch (e) { gone = true; }
+    o.stop = { asked: s2.asked, el: !!s2.el, paused: !!el && el.paused, url: s2.url, revoked: gone };
+    o.made = made;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.AudioContext = ACwas;
+    try { window.ruachReaderOwn.stop(); window.ruachReaderOwn.load(null); } catch (e) {}
+    const back = document.querySelector('.topbar [data-tab="' + (tabWas || "create") + '"]'); if (back) back.click();
+  }
+  return JSON.stringify(o); })()`));
+check("  the Narrator's own voice: a clip decoded without an AudioContext (an OfflineAudioContext, 48 kHz), its piece heard through an <audio> of a WAV made as the lab gets it (24 kHz mono 16-bit, 10 ms fades at its cuts)",
+  !ow90.err && ow90.loaded.buf && ow90.loaded.rate === 48000 && Math.abs(ow90.loaded.len - 6) < 0.01 && ow90.play.isAudio && ow90.play.playing && ow90.play.blob && ow90.play.from === 1 && ow90.play.to === 3 &&
+  ow90.play.wav.ch === 1 && ow90.play.wav.rate === 24000 && ow90.play.wav.bits === 16 && ow90.play.wav.frames === 48000 && ow90.play.wav.first === 0 && Math.abs(ow90.play.wav.last) <= 1 &&
+  Math.abs(ow90.play.wav.peak - 0.3) < 0.01, JSON.stringify({ err: ow90.err, loaded: ow90.loaded, play: ow90.play }));
+check("  stopped: the element paused and let go, its WAV's address revoked; no AudioContext made through all of it",
+  !ow90.err && !ow90.stop.asked && !ow90.stop.el && ow90.stop.paused && ow90.stop.url === "" && ow90.stop.revoked && ow90.made === 0, JSON.stringify({ stop: ow90.stop, made: ow90.made }));
+
 // HERESY 1701 (Viktor 21.10.2026: «Замки выровняй, бро»)
 section("The workspaces' column: the locks stand in one column whatever the counts after them (0, 7, 120)");
 const lk01 = await ev(`(async () => {
@@ -23082,8 +23563,8 @@ const cw1724 = await ev(`(async () => {
   if (was === null) localStorage.removeItem("yue2.cmpHideDisliked"); else localStorage.setItem("yue2.cmpHideDisliked", was);
   return JSON.stringify(o); })()`);
 const CW1724 = JSON.parse(cw1724);
-check("Compare: 👎 lit when nothing was asked (1995: the disliked shown); a note button on each take; the time «now / length» and no second one; the strip ⏪ ⏩, the time, the keep switch, then 👎 at its end",
-  !CW1724.few && !CW1724.nobox && CW1724.shown && CW1724.notes === 2 && /^\d+:\d\d \/ \d+:\d\d$/.test(CW1724.time) && !CW1724.total && CW1724.order === "rew,fwd,playon,ring,shuffle,time,vol,keep,align,sheet,mark,blind,spec,ab,fill,dis", cw1724);   // 2281: Before and after (2286: First and second) after the bands   // 2045: ×2 in the head   // 2044b: +dB in the head; 2044d: the player's own first   // 2000: align and mark, blind; 2037: +dB; 2043: the sheet's one button, blind by the flag; 2044: Play on, Ring, Shuffle, the volume, the colours, ×2, Wide
+check("Compare: 👎 lit when nothing was asked (1995: the disliked shown); a note button on each take; the time «now / length» and no second one; the strip ⏪ ⏩, the time, the volume and the equalizer (3289: its button after the volume), the keep switch, then 👎 at its end",
+  !CW1724.few && !CW1724.nobox && CW1724.shown && CW1724.notes === 2 && /^\d+:\d\d \/ \d+:\d\d$/.test(CW1724.time) && !CW1724.total && CW1724.order === "rew,fwd,playon,ring,shuffle,time,vol,eq,keep,align,sheet,mark,blind,spec,ab,fill,dis", cw1724);   // 2281: Before and after (2286: First and second) after the bands   // 2045: ×2 in the head   // 2044b: +dB in the head; 2044d: the player's own first   // 2000: align and mark, blind; 2037: +dB; 2043: the sheet's one button, blind by the flag; 2044: Play on, Ring, Shuffle, the volume, the colours, ×2, Wide
 check("  its two switches say what they are (2001): Keep the second, Sync by sound", CW1724.heads === "Keep the second|Sync by sound", cw1724);
 
 // HERESY 2001 (Viktor: «на кнопочку синхронизации треков добавь тултип»): the compare window (80) stood over the tips (50): a tip stands over
@@ -31984,8 +32465,8 @@ const op51 = await ev(`(async () => {
   if (o.def === null) localStorage.removeItem("yue2.listenCodec"); else localStorage.setItem("yue2.listenCodec", o.def);
   a.pause(); a.muted = muted;
   return o; })()`);
-check("the player's stream: FLAC by default, Opus 128 from the lab when chosen, and the FLAC again when the lab has no Opus",
-  op51.sel === "flac,opus" && /\/library\/listen\?name=/.test(op51.flac) && /\/lab\/listen\?codec=opus&name=/.test(op51.opus) && /\/library\/listen\?name=/.test(op51.back) &&
+check("the player's stream: FLAC by default, Opus 128 (or 192, HERESY 3289) from the lab when chosen, and the FLAC again when the lab has no Opus",
+  op51.sel === "flac,opus,opus192" && /\/library\/listen\?name=/.test(op51.flac) && /\/lab\/listen\?codec=opus&name=/.test(op51.opus) && /\/library\/listen\?name=/.test(op51.back) &&
   /\/library\/listen\?name=/.test(op51.later), JSON.stringify(op51));
 
 // HERESY 1854: the end not sung, in signal red
@@ -32178,7 +32659,7 @@ const cw44 = await ev(`(async () => {
     for (let i = 0; i < 100 && !box.querySelector(".cmp-mem.is-full"); i++) await wait(100);
     const mg = box.querySelector(".cmp-mem-g").getBoundingClientRect();
     o.mem = { cols: box.querySelectorAll(".cmp-mem-g rect.cmp-mem-in").length, full: !!box.querySelector(".cmp-mem.is-full"), words: box.querySelector(".cmp-cache").textContent,
-      tip: /in memory/.test(box.querySelector(".cmp-mem").dataset.tip || ""), ratio: Math.round(mg.width / mg.height * 10) / 10, op: +getComputedStyle(box.querySelector(".cmp-mem")).opacity };
+      tip: /in memory/.test(box.querySelector(".cmp-mem").dataset.tip || ""), ratio: Math.round(mg.width / mg.height * 10) / 10, w: Math.round(mg.width), h: Math.round(mg.height), op: +getComputedStyle(box.querySelector(".cmp-mem")).opacity };
     const wave = box.querySelector(".cmp-wave"), h0 = wave.clientHeight, w0 = Math.round(box.getBoundingClientRect().width);
     box.querySelector('[data-cmp="tall"]').click(); await wait(100); o.tall = h0 + ">" + wave.clientHeight + "/" + localStorage.getItem("yue2.cmpTall");
     box.querySelector('[data-cmp="wide"]').click(); await wait(150);
@@ -32189,8 +32670,10 @@ const cw44 = await ev(`(async () => {
     vol.value = "0.8"; vol.dispatchEvent(new Event("input", { bubbles: true }));
     vol.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); vol.value = "1.4"; vol.dispatchEvent(new Event("input", { bubbles: true })); vol.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
     o.detent = vol.value + "/" + vol.classList.contains("is-over") + "/" + localStorage.getItem("yue2.cmpVol");
-    const vb = box.querySelector(".cmp-volbox"), kp = box.querySelector('[data-cmp="keep"]');   // 2057: no speed; the second group 20 px after the volume
-    o.groups = Math.round(kp.getBoundingClientRect().left - vb.getBoundingClientRect().right);
+    const vb = box.querySelector(".cmp-volbox"), kp = box.querySelector('[data-cmp="keep"]'), eb = box.querySelector('[data-cmp="eq"]');   // 2057: no speed; the second group 20 px after the volume
+    // HERESY 3292: since 3289 the equalizer's button stands between them, a group of its own 20 px after the volume, and the second group 20 px after it
+    o.groups = eb ? { eqNext: vb.nextElementSibling === eb, eq: Math.round(eb.getBoundingClientRect().left - vb.getBoundingClientRect().right), keep: Math.round(kp.getBoundingClientRect().left - eb.getBoundingClientRect().right) }
+      : { eqNext: false, keep: Math.round(kp.getBoundingClientRect().left - vb.getBoundingClientRect().right) };
     const wb = box.querySelector(".cmp-head > .cmp-wide-btn"), tt = box.querySelector(".cmp-head .cmp-title");
     o.speed = { gone: !box.querySelector(".cmp-speed"), wideHead: !!wb && !box.querySelector('.cmp-transport [data-cmp="wide"]') && wb.getBoundingClientRect().right + 8 <= tt.getBoundingClientRect().left };
     if (box.querySelector(".cmp-play").getAttribute("aria-label") === "Pause") box.querySelector('[data-cmp="play"]').click();   // paused: the playhead stays put
@@ -32246,8 +32729,8 @@ const cw44 = await ev(`(async () => {
   return o; })()`);
 check("Compare (2044): Play on, Ring, Shuffle, the colours, ×2 and Wide off until lit (2996: ×2 was on by 2047); Ring lights Play on, Play on out takes Ring out",
   !cw44.few && !cw44.nobox && cw44.off === "false,false,false,false,false,false" && cw44.ringLights === "true/true/1" && cw44.onOut === "false/false/null", JSON.stringify(cw44));
-check("  the memory a graph: a column a version (three), full when all three are fetched, its words in its tip, three wide to one high, half seen",
-  !!cw44.mem && cw44.mem.cols === 3 && cw44.mem.full && /in memory/.test(cw44.mem.words) && cw44.mem.tip && Math.abs(cw44.mem.ratio - 3) <= 0.1 && cw44.mem.op < 0.8, JSON.stringify(cw44.mem));
+check("  the memory a graph: a column a version (three), full when all three are fetched, its words in its tip, each column 4 px wide and 2 apart, 18 high (3289: never squeezed, so three are 16 × 18, no longer three wide to one high), half seen",
+  !!cw44.mem && cw44.mem.cols === 3 && cw44.mem.full && /in memory/.test(cw44.mem.words) && cw44.mem.tip && cw44.mem.w === 16 && cw44.mem.h === 18 && cw44.mem.op < 0.8, JSON.stringify(cw44.mem));
 check("  +dB in the window's head (2044b): 20 px left of Close, no border, a wave under its word with red tips, not in the strip; a pointer's focus draws no ring",
   !!cw44.loud && Math.abs(cw44.loud.gap - 20) <= 1 && cw44.loud.border === "none" && cw44.loud.wave && /dB/.test(cw44.loud.word) && !cw44.loud.inStrip &&
   !!cw44.focus && cw44.focus.pointer && cw44.focus.outline === "none", JSON.stringify([cw44.loud, cw44.focus]));
@@ -32255,8 +32738,8 @@ check("  ×2 in the head (2045): 8 px left of +dB, on a wave of its own, not in 
   !!cw44.tallHead && cw44.tallHead.gap === 8 && cw44.tallHead.wave && cw44.tallHead.word === "×2" && !cw44.tallHead.inStrip, JSON.stringify(cw44.tallHead));
 check("  ×2 (off by default since 2996) doubles the wave, on remembered; Wide takes the window to the screen less 40 px (2000 at most); both remembered",
   cw44.tall === "164>328/1" && !!cw44.wide && Math.abs(cw44.wide.after - cw44.wide.want) <= 2 && cw44.wide.after > cw44.wide.before && cw44.wide.kept === "1", JSON.stringify([cw44.tall, cw44.wide]));   // 2094: the wave 82 px, 164 twice as tall (72 and 144 before); 2996: 164 px, 328 at ×2
-check("  no speed in the window (2057): each version at its own pace; Wide heads the window before its title; the second group (keep, sync…) 20 px after the volume",
-  !!cw44.speed && cw44.speed.gone && cw44.speed.wideHead && cw44.groups === 20, JSON.stringify([cw44.speed, cw44.groups]));
+check("  no speed in the window (2057): each version at its own pace; Wide heads the window before its title; the equalizer 20 px after the volume (3289), the second group (keep, sync…) 20 px after it",
+  !!cw44.speed && cw44.speed.gone && cw44.speed.wideHead && cw44.groups.eqNext && cw44.groups.eq === 20 && cw44.groups.keep === 20, JSON.stringify([cw44.speed, cw44.groups]));
 check("  the volume to 150 %: 130 % red with its word and kept; a drag from 80 % stops at 100 % (the player's detent)",
   !!cw44.vol && cw44.vol.over && cw44.vol.n === "130 %" && cw44.vol.shown && cw44.vol.kept === "1.3" && cw44.vol.max === "1.5" && cw44.detent === "1/false/null", JSON.stringify([cw44.vol, cw44.detent]));
 check("  the bands' colours: lit and kept; where the bass leads warm (red over blue), where the highs lead cold (blue over red)",
@@ -35611,6 +36094,18 @@ section("The look before 2.0.6: a dialog's answer keeps its word inside (the jou
   // spectrum and the ear hidden for the title narrowed it, 368 → 287 → 166 → 86 px at 1920, until step 7 hid it): a title squeezed by its likes made
   // 444 px wide for the probe, in the Creator and the Librarian from 1660 px: the marks' icons give it room, nothing on the right is hidden for it
   const lkSq = [];
+  // HERESY 3292: ] a step faster, [ a step slower, by the keys right of P; a toast says the speed only where the bar has hidden the select
+  const lkSpeedKeys = async () => {
+    const was = await ev(`(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); document.querySelectorAll(".toast").forEach((t) => { t.dataset.lkSeen = "1"; }); return { rate: document.getElementById("audio").defaultPlaybackRate, kept: localStorage.getItem("yue2.speed") }; })()`);
+    const press = async (code, key, vk) => { await send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: vk, text: key }); await send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk }); await sleep(150); };
+    const read = `({ rate: document.getElementById("audio").defaultPlaybackRate, sel: document.getElementById("playSpeed").value, hidden: !document.getElementById("playSpeed").getClientRects().length,
+      kept: localStorage.getItem("yue2.speed"), toasts: [...document.querySelectorAll(".toast:not([data-lk-seen])")].map((t) => t.textContent).filter((t) => /Playback speed: /.test(t)) })`;   // only the toasts since the press
+    await press("BracketRight", "]", 221); const up = await ev(read);
+    await press("BracketLeft", "[", 219); const down = await ev(read);
+    await ev(`(() => { const s = document.getElementById("playSpeed"); s.value = String(${JSON.stringify(was.rate)}); s.dispatchEvent(new Event("change")); return true; })()`);
+    if (was.kept === null) await ev(`localStorage.removeItem("yue2.speed"), true`);
+    return { was: was.rate, up, down };
+  };
   for (const w of [1660, 1920, 2560, 3840]) {   // 1660: the speed goes for a part over another there, as before; past it nothing for the title alone
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: 1000, deviceScaleFactor: 1, mobile: false });
     for (const room of ["create", "collection"]) {
@@ -35620,15 +36115,24 @@ section("The look before 2.0.6: a dialog's answer keeps its word inside (the jou
       const m = await ev(`(() => { const pb = document.getElementById("playbar"), n = pb.querySelector(".pb-names"), nw = () => n.getClientRects().length ? Math.round(n.getBoundingClientRect().width) : null;
         const shown = (id) => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0; };
         const o = { two: getComputedStyle(pb.querySelector(".pb-row")).display === "grid", fit: pb.dataset.fit || "", names: nw(), clash: window.ruachPlayerClashes().length,
-          right: ["playSpeed", "volume", "waveScopeBtn", "waveEarBtn"].filter(shown).length };
+          right: ["playSpeed", "volume", "waveScopeBtn", "waveEarBtn"].filter(shown).length, eq: shown("eqBtn") };
         delete pb.dataset.fit; window.ruachMirrorPlayer(); o.bare = nw(); window.ruachFitPlayer(); o.stable = (pb.dataset.fit || "") === o.fit; return o; })()`);
+      if (room === "create" && (w === 1920 || w === 2560)) m.keys = await lkSpeedKeys();   // HERESY 3292: the speed by [ and ], said where the bar hides it
       await ev(`document.getElementById("lkSqueeze").remove(), true`); await sleep(150);
       m.at = `${w} ${room}`; lkSq.push(m);
     }
   }
-  check("  2122: a title squeezed in the two-row player (its likes 444 px wide for the probe): from 1920 px the marks turn to icons for it, the speed, the slider, the spectrum and the ear stay, the title wider with the steps; at 1660 nothing past the speed, which a part over another takes",
+  // HERESY 3292: since 3289 the bypassed equalizer's button (42 px, about twice that for the title by 1741's mirror) stands beside the speed until step 6,
+  // so at 1920 the select may go at step 3 for the title: the speed is reached there by [ and ] and a toast says it; from 2560 it stays
+  check("  2122: a title squeezed in the two-row player (its likes 444 px wide for the probe): from 1920 px the marks turn to icons for it, the slider, the spectrum, the ear and the bypassed equalizer stay, the title wider with the steps; the speed stays from 2560 px, at 1920 it may go for the title (3292: [ and ] reach it there); at 1660 nothing past the speed, which a part over another takes",
     lkSq.length === 8 && lkSq.every((m) => m.two && m.clash === 0 && m.stable && (m.at.startsWith("1660") ? !/\b[56]\b/.test(m.fit) && m.right >= 2 :   /* HERESY 2604: the log's button stands in the player since 2522; at 1660 the volume slider (step 4) gives it room */
-      m.fit === "1 2" && m.right === 4 && m.names !== null && m.names >= 60 && (m.bare === null || m.names > m.bare))), JSON.stringify(lkSq.map((m) => [m.at, m.fit, m.names, m.bare, m.right, m.clash])));
+      (m.at.startsWith("1920") ? ["1", "1 2", "1 2 3"] : ["1", "1 2"]).includes(m.fit) && m.right === (/\b3\b/.test(m.fit) ? 3 : 4) && m.eq &&
+      m.names !== null && m.names >= 60 && (m.bare === null || m.names > m.bare))), JSON.stringify(lkSq.map((m) => [m.at, m.fit, m.names, m.bare, m.right, m.clash, m.eq])));
+  const lkKeys = lkSq.filter((m) => m.keys);
+  check("  3292: ] and [ step the speed one of the select's values up and down (1.00× → 1.25× → 1.00×), kept as the select keeps it; where the bar hid the select a toast says the speed, where it shows it none",
+    lkKeys.length === 2 && lkKeys.every((m) => m.keys.was === 1 && m.keys.up.rate === 1.25 && m.keys.up.sel === "1.25" && m.keys.up.kept === "1.25" && m.keys.down.rate === 1 && m.keys.down.kept === null &&
+      (m.keys.up.hidden ? m.keys.up.toasts.some((t) => t.startsWith("Playback speed: 1.25×")) && m.keys.down.toasts.some((t) => t.startsWith("Playback speed: 1.00×")) : m.keys.down.toasts.length === 0)) &&
+      lkKeys.some((m) => m.keys.up.hidden) === lkKeys.some((m) => /\b3\b/.test(m.fit)), JSON.stringify(lkKeys.map((m) => [m.at, m.fit, m.keys])));
   await ev(`(async () => { const HC = window.HeresyCollection, K = window.__lk; HC.sungMark(K.T, K.sung); HC.tailMark(K.T, K.tail); document.getElementById("playbarTitle").textContent = K.title;
     document.getElementById("audio").muted = K.muted; return true; })()`);
 
@@ -42519,45 +43023,7 @@ section("A take the API files into a workspace shows there in an open Librarian 
   check("  no polling: the catalog asked at most three times in the 12 s after the run (the landing's read and the one after the filing)", res3225.asks >= 1 && res3225.asks <= 3, r3225);
 }
 
-// HERESY 3212 (the 2.1.0 Windows soak, round 7: the Studio's window on Windows is Edge's, and Engine → Defaults told it to open chrome://settings/performance)
-section("Defaults name the browser's own settings (3212): Chrome's address and words in Chrome, Edge's (edge://settings/system, its Performance) in Edge; in Russian too");
-{
-  const r3212 = await ev(`(async () => {
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
-    const tip = document.getElementById("awakeTip");
-    const shown = () => [...tip.querySelectorAll("[data-awake-for]")].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.dataset.awakeFor);
-    const look = () => ({ for: [...new Set(shown())].join(), label: [...tip.querySelectorAll(".label")].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.textContent).join("|"),
-      codes: [...tip.querySelectorAll("ol li")].filter((e) => getComputedStyle(e).display !== "none").map((li) => (li.querySelector("code") || {}).textContent || "-").join(),
-      copy: [...tip.querySelectorAll("ol li")].filter((e) => getComputedStyle(e).display !== "none").map((li) => (li.querySelector("[data-awake-copy]") || { dataset: {} }).dataset.awakeCopy || "-").join(),
-      steps: [...tip.querySelectorAll("ol li")].filter((e) => getComputedStyle(e).display !== "none").length });
-    try {
-      window.ruachOpenEngineAt("defaults");
-      await wait(150);
-      o.here = window.ruachAwakeFor ? window.ruachAwakeFor("") : "none";
-      o.chrome = look();
-      o.edgeSaid = window.ruachAwakeFor ? window.ruachAwakeFor("edge") : "none";
-      o.edge = look();
-      window.RuachI18n.set("ru");
-      await wait(150);
-      o.edgeRu = look().label + " | " + ([...tip.querySelectorAll("ol li")].filter((e) => getComputedStyle(e).display !== "none")[1] || {}).textContent;
-      window.RuachI18n.set("en");
-      await wait(100);
-      o.back = window.ruachAwakeFor ? window.ruachAwakeFor("") : "none";
-      o.after = look().for;
-    } catch (e) { o.err = String(e && e.stack || e); } finally {
-      window.RuachI18n.set("en");
-      if (window.ruachAwakeFor) window.ruachAwakeFor("");
-      if (!document.getElementById("view-engine").classList.contains("is-hidden")) document.getElementById("engineBack").click();
-    }
-    return JSON.stringify(o); })()`);
-  const res3212 = JSON.parse(r3212);
-  check("this headless Chrome is told Chrome's: its words only, three steps, chrome://settings/performance and the Studio's address", res3212.here === "chrome" && res3212.chrome.for === "chrome" && res3212.chrome.steps === 3 &&
-    /^chrome:\/\/settings\/performance,-,http/.test(res3212.chrome.codes) && /^When Chrome puts/.test(res3212.chrome.label), r3212);
-  check("  as Edge: Edge's words only, three steps, edge://settings/system (its copy button too), its Performance and «Always keep these sites active»", res3212.edgeSaid === "edge" && res3212.edge.for === "edge" && res3212.edge.steps === 3 &&
-    /^edge:\/\/settings\/system,-,http/.test(res3212.edge.codes) && /^edge:\/\/settings\/system,-,origin$/.test(res3212.edge.copy) && res3212.edge.label === "When Edge puts the Studio to sleep", r3212);
-  check("  in Russian", res3212.edgeRu === "Когда Edge усыпляет Студию | Там открой «Производительность» и рядом с «Всегда держать эти сайты активными» (в старом Edge — «Никогда не переводить эти сайты в спящий режим») нажми «Добавить»", res3212.edgeRu);
-  check("  and back to the browser's own (Chrome here)", res3212.back === "chrome" && res3212.after === "chrome" && !res3212.err, r3212);
-}
+// HERESY 3212's section (the recipe's Edge words) went with the recipe (HERESY 3291); what is left of it is held in 3168's section
 
 // HERESY 3226 (the 2.1.0 Windows soak, round 9: «generating now — click to watch» stayed English on a Russian page): the run's line in the Takes column is
 // .take-style, the user's own words that the translation keeps, so the page says it in its language itself

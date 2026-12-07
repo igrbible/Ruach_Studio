@@ -72,6 +72,59 @@ import socketserver
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
+# HERESY 3289: the lab's lift_stream.send run in the lab's environment for the mock's /lab/listen?lift=…: its status, head and body on stdout
+# (4 bytes of the head's length, the head as JSON, the body), argv: the lab's folder, the WAV, lift, codec, eq, Range, the method
+LIFT_CHILD = """
+import io, json, sys
+sys.path.insert(0, sys.argv[1])
+import byte_ranges, lift_stream
+class H:
+    def __init__(s):
+        s.headers, s.command, s.wfile, s.code, s.h = ({"Range": sys.argv[6]} if sys.argv[6] else {}), sys.argv[7], io.BytesIO(), 0, {}
+    def send_response(s, c):
+        s.code = c
+    def send_header(s, k, v):
+        s.h[k] = v
+    def end_headers(s):
+        pass
+h = H()
+try:
+    lift_stream.send(h, sys.argv[2], sys.argv[3], byte_ranges.span, sys.argv[4], sys.argv[5])
+    head = {"code": h.code, "headers": h.h}
+except ValueError as e:
+    head = {"error": str(e)}
+b = json.dumps(head).encode()
+sys.stdout.buffer.write(len(b).to_bytes(4, "little") + b + h.wfile.getvalue())
+"""
+
+LAB_PYS = {}
+
+
+def lab_python(labdir):
+    """HERESY 3292: the Python that runs LIFT_CHILD, found as the lab finds its own (lab.py's LAB_NUMPY_PY, then LAB_PY, then the .venv
+    beside the lab), and the mock's own only when it has numpy; none of them: what was tried, said (a 501), never a 500 that reads like a
+    broken stream. A clean clone has no .venv until one is made beside it: the 2.1.2 round 4 suite ran before its .venv, and the mock's
+    python3 (no numpy) failed lift_stream for every lifted take"""
+    if labdir in LAB_PYS:
+        return LAB_PYS[labdir]
+    import subprocess
+    tried, found = [], None
+    for c in (os.environ.get("LAB_NUMPY_PY"), os.environ.get("LAB_PY"), labdir.parent / ".venv" / "bin" / "python",
+              labdir.parent / ".venv" / "Scripts" / "python.exe", sys.executable):
+        if not c or not Path(c).is_file() or str(c) in tried:
+            continue
+        tried.append(str(c))
+        try:
+            if subprocess.run([str(c), "-c", "import numpy"], capture_output=True, timeout=120).returncode == 0:
+                found = Path(c)
+                break
+        except (OSError, subprocess.SubprocessError):
+            pass
+    LAB_PYS[labdir] = found or ("no Python with numpy for the lab's lift_stream.py: set LAB_PY or make a .venv beside the lab ("
+                                + str(labdir.parent / ".venv") + "); tried " + (", ".join(tried) or "nothing"))
+    return LAB_PYS[labdir]
+
+
 class LoopbackServer(ThreadingHTTPServer):
     """ThreadingHTTPServer without its reverse-DNS lookup of the bound address: socket.getfqdn("127.0.0.1")
     took about 35 s on a Mac, longer than the page test waits for the mock to start."""
@@ -1080,12 +1133,33 @@ def make_handler(mock):
                 return self.send(200, dict(m.gather(run=fx.smi(nvidia=t["nvidia"]), sysfs=t["root"], arc=fx.ARC), probed=0, age_s=0))
             if path == "/lab/listen":   # HERESY 2088: the player's Opus stream, the take's audio through the lab's own byte_ranges.py
                 m, name = self.labmod("byte_ranges"), q.get("name", "")
-                if not m or q.get("codec") != "opus" or not name or "/" in name or name.startswith("."):
-                    return self.error(404 if not m else 400, "no lab/byte_ranges.py beside the mock" if not m else "codec=opus and a take")
+                if m and q.get("lift") and name and "/" not in name and not name.startswith("."):
+                    # HERESY 3289: the lifted stream and the equalizer's curve made by the lab's own lift_stream.py and eqlib.py from the take's WAV, in the
+                    # lab's own environment (numpy and scipy, which the mock's Python need not have), its head and body passed on as the lab sends them
+                    labdir, wav = Path(m.__file__).resolve().parent, mock.outputs / name / "audio.wav"
+                    if not wav.is_file():
+                        return self.error(404, "no WAV in take " + name)
+                    py = lab_python(labdir)
+                    if isinstance(py, str):
+                        return self.error(501, py)
+                    mock.requests.append({"path": path, "name": name, "range": self.headers.get("Range", ""), "lift": q.get("lift"), "eq": q.get("eq", ""), "codec": q.get("codec", "")})
+                    import subprocess
+                    p = subprocess.run([str(py), "-c", LIFT_CHILD, str(labdir), str(wav), q.get("lift", ""), q.get("codec", ""), q.get("eq", ""), self.headers.get("Range", ""), self.command],
+                                       capture_output=True, timeout=180)
+                    if p.returncode != 0 or len(p.stdout) < 4:
+                        return self.error(500, "lift_stream: " + p.stderr.decode(errors="replace")[-300:])
+                    hl = int.from_bytes(p.stdout[:4], "little")
+                    head, body = json.loads(p.stdout[4:4 + hl]), p.stdout[4 + hl:]
+                    if head.get("error"):
+                        return self.error(415, head["error"])
+                    hh = head["headers"]
+                    return self.send(head["code"], body, hh.get("Content-Type", "application/octet-stream"), {k: v for k, v in hh.items() if k not in ("Content-Type", "Content-Length")})
+                if not m or q.get("codec") not in ("opus", "opus192") or not name or "/" in name or name.startswith("."):   # HERESY 3289: or Opus 192
+                    return self.error(404 if not m else 400, "no lab/byte_ranges.py beside the mock" if not m else "codec=opus or opus192 and a take")
                 audio = next((mock.outputs / name / f for f in ("audio.mp3", "audio.wav") if (mock.outputs / name / f).is_file()), None)
                 if audio is None:
                     return self.error(404, "no take " + name)
-                mock.requests.append({"path": path, "name": name, "range": self.headers.get("Range", "")})
+                mock.requests.append({"path": path, "name": name, "range": self.headers.get("Range", ""), "codec": q.get("codec")})
                 return m.send(self, audio, "audio/ogg", cache="no-cache")
             if path == "/lab/trash":   # HERESY 1168
                 return self.send(200, {"items": []})

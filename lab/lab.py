@@ -1386,22 +1386,52 @@ def spec_mode(mode):
     return mode
 
 
-def spectrum_file(name, source="", mode="mono"):
+def spec_shape(q):
+    """HERESY 3289: the live spectrum of a take streamed with its lift and the equalizer's curve (&lift=G&eq=PRE,G1,…,G30): «G;PRE,G1,…», "" for the
+    take as it is"""
+    import math
+    if not q.get("lift") and not q.get("eq"):
+        return ""
+    try:
+        g = float(q.get("lift") or 1)
+    except ValueError:
+        raise ValueError("lift: a number, the gain")
+    if not math.isfinite(g) or g < 1 or g > lift_stream.GAIN_MAX:
+        raise ValueError(f"lift: a gain from 1 to {lift_stream.GAIN_MAX:g}")
+    eq = lift_stream.eq_parse(q.get("eq", ""))
+    if g == 1 and not eq:
+        return ""
+    return repr(g) + ";" + (",".join(repr(x) for x in (eq[0],) + eq[1]) if eq else "")
+
+
+def spec_out(name, tag, mode, shape):
+    """where a spectrum is kept: each mode its own file (1740), each lift and curve its own too (3289)"""
+    sfx = "." + hashlib.sha1(shape.encode()).hexdigest()[:12] + ".s" if shape else ""
+    return CACHE / f"{name}{tag}{'' if mode == 'mono' else '.' + mode}{sfx}.spec"
+
+
+def spectrum_file(name, source="", mode="mono", shape=""):
     audio, tag = source_of(name, source)
     if not audio or not audio.is_file():
         raise FileNotFoundError(f"{name} has no audio")
     CACHE.mkdir(exist_ok=True)
     mode = spec_mode(mode)
-    out = CACHE / f"{name}{tag}{'' if mode == 'mono' else '.' + mode}.spec"   # HERESY 1740: each mode its own file
+    out = spec_out(name, tag, mode, shape)              # HERESY 1740: each mode its own file; 3289: each curve
     if out.is_file() and out.stat().st_mtime >= audio.stat().st_mtime:
         return out
     with cpu:
         tmp = out.with_name(out.name + ".part")
-        p = subprocess.run([str(NUMPY_PY), str(HERE / "spectrum_job.py"), str(audio), str(tmp), mode],
+        p = subprocess.run([str(NUMPY_PY), str(HERE / "spectrum_job.py"), str(audio), str(tmp), mode] + ([shape] if shape else []),
                            capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
         if p.returncode != 0:
             raise RuntimeError("spectrum failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1])
         tmp.replace(out)
+    if shape:                                           # HERESY 3289: of a take's curves, the last three kept
+        import glob
+        shaped = sorted(CACHE.glob(f"{glob.escape(name + tag)}*.s.spec"), key=lambda f: f.stat().st_mtime, reverse=True)
+        for f in shaped[3:]:
+            f.unlink(missing_ok=True)
+            f.with_name(f.name + ".gz").unlink(missing_ok=True)
     return out
 
 
@@ -1424,12 +1454,12 @@ def spectrum_gz(spec):
     return gz
 
 
-def spectrum_async(name, source="", mode="mono"):
+def spectrum_async(name, source="", mode="mono", shape=""):
     """The file when it is ready; otherwise the job's state, starting the job if needed."""
     audio, tag = source_of(name, source)
     mode = spec_mode(mode)
-    out = CACHE / f"{name}{tag}{'' if mode == 'mono' else '.' + mode}.spec"   # HERESY 1740
-    key = "spectrum:" + name + tag + ("" if mode == "mono" else ":" + mode)
+    out = spec_out(name, tag, mode, shape)              # HERESY 1740; 3289
+    key = "spectrum:" + name + tag + ("" if mode == "mono" else ":" + mode) + (":" + shape if shape else "")
     with jobs_lock:
         job = jobs.get(key)
         if job and job["status"] in ("queued", "running"):
@@ -1444,7 +1474,7 @@ def spectrum_async(name, source="", mode="mono"):
 
     def work():
         try:
-            spectrum_file(name, source, mode)
+            spectrum_file(name, source, mode, shape)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
@@ -2834,17 +2864,21 @@ def sung_marks():
 _OPUS_LOCKS = {}
 
 
-def listen_opus(name):
+def listen_opus(name, kbps=128):
     """HERESY 1851 (Viktor 29.10.2026: «поток плеера на страницу вместо listen.flac — это да и амен… OPUS 128 или FLAC. Как раз для мобильного и
     VPN»): the take's listen.opus beside it (libopus 128 kbit/s VBR, its title in the tags), made the first time it is asked and again when the
-    take's sound is newer; one encode at a time a take. Only for the player: downloads stay WAV and FLAC."""
+    take's sound is newer; one encode at a time a take. Only for the player: downloads stay WAV and FLAC.
+    HERESY 3289 (Viktor 06.12.2026: «OPUS 128 маловато… OPUS 192 ближе к CD качеству супротив жирному FLAC, который у меня на мобильном инете
+    медленнее черепахи»): kbps 192 makes listen192.opus beside it the same way."""
+    if kbps not in (128, 192):
+        raise ValueError("Opus at 128 or 192 kbit/s")
     d = take_dir(name)
     src = source_of(name, "")[0]
     if not src:
         raise FileNotFoundError(f"no audio in {name}")
-    out = d / "listen.opus"
+    out = d / ("listen.opus" if kbps == 128 else f"listen{kbps}.opus")
     with jobs_lock:
-        lock = _OPUS_LOCKS.setdefault(name, threading.Lock())
+        lock = _OPUS_LOCKS.setdefault((name, kbps), threading.Lock())
     with lock:
         if out.is_file() and out.stat().st_mtime >= src.stat().st_mtime:
             return out
@@ -2852,8 +2886,8 @@ def listen_opus(name):
             title = json.load(open(d / "meta.json", encoding="utf-8")).get("title") or name
         except (OSError, ValueError):
             title = name
-        part = d / "listen.opus.part"
-        p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-map", "0:a:0", "-c:a", "libopus", "-b:a", "128k", "-vbr", "on",
+        part = d / (out.name + ".part")
+        p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-map", "0:a:0", "-c:a", "libopus", "-b:a", f"{kbps}k", "-vbr", "on",
                             "-application", "audio", "-metadata", f"title={title}", "-f", "ogg", str(part)], capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not part.is_file():
             part.unlink(missing_ok=True)
@@ -5613,19 +5647,19 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if url.path == "/perf":                         # HERESY 1821: Engine → Performance
                 return self.send(200, perf.report())
-            if url.path == "/listen":                       # HERESY 1851: the player's stream in Opus 128 (codec=opus), with Range
+            if url.path == "/listen":                       # HERESY 1851: the player's stream in Opus 128 (codec=opus), with Range; 3289: or 192 (opus192)
                 if q.get("lift"):                           # HERESY 2837: the take raised and cut flat at full scale on the fly (lift_stream.py)
                     src = source_of(q.get("name", ""), "")[0]
                     if not src:
                         return self.send(404, {"error": "no audio in this take"})
-                    try:
-                        return lift_stream.send(self, src, q.get("lift"), byte_ranges.span, q.get("codec", ""))
+                    try:                                    # HERESY 3289: and the equalizer's curve (eq=PRE,G1,…,G30) made in it
+                        return lift_stream.send(self, src, q.get("lift"), byte_ranges.span, q.get("codec", ""), q.get("eq", ""))
                     except ValueError as e:
                         return self.send(415, {"error": str(e)})
-                if q.get("codec") != "opus":
-                    return self.send(400, {"error": "codec=opus, the FLAC is the engine's own /library/listen"})
+                if q.get("codec") not in lift_stream.KBPS:
+                    return self.send(400, {"error": "codec=opus or opus192, the FLAC is the engine's own /library/listen"})
                 # HERESY 3220 (Viktor 02.12.2026 on his mobile line): with its validator, so a take played again is a 304, not its whole once more
-                return self.send_file(listen_opus(q.get("name", "")), "audio/ogg", cache="no-cache", keyed="")
+                return self.send_file(listen_opus(q.get("name", ""), lift_stream.KBPS[q["codec"]]), "audio/ogg", cache="no-cache", keyed="")
             if url.path == "/playback":                     # HERESY 1852: where the player left each take (the takes gone are dropped)
                 return self.send(200, {"marks": playback_marks.listing(config_dir(), OUTPUTS)})
             if url.path == "/history":                      # HERESY 2912: the plays and the downloads kept (history.json, or history-SCOPE.json)
@@ -6384,7 +6418,7 @@ class Handler(BaseHTTPRequestHandler):
                 p, _ = source_of(q.get("name", ""), q.get("path", ""))
                 return self.send_file(p, AUDIO_TYPES.get(p.suffix.lower(), "application/octet-stream"))
             if url.path == "/spectrum":
-                r = spectrum_async(q.get("name", ""), q.get("source", ""), q.get("mode", "mono"))   # HERESY 1740: &mode=
+                r = spectrum_async(q.get("name", ""), q.get("source", ""), q.get("mode", "mono"), spec_shape(q))   # HERESY 1740: &mode=; 3289: &lift=&eq=
                 if isinstance(r, Path):
                     # HERESY 3219 (Viktor 02.12.2026 on his mobile line): its validator (a spectrum asked again is a 304), and &z=1 gzipped
                     if q.get("z") == "1":

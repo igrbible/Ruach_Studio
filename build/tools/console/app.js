@@ -527,6 +527,13 @@
       seekMark(event.shiftKey ? seekStep("shift") : seekStep("key"), event.key === "ArrowRight" ? 1 : -1);   // HERESY 1804
     }
     if ((event.key === "m" || event.key === "M") && !event.ctrlKey && !event.metaKey && !event.altKey) $("muteBtn").click();
+    // HERESY 3292: the speed a step slower and faster by [ and ] (the keys right of P, whatever the layout), as ← → and M: outside text fields and
+    // menus, and not under a dialog, the piano roll (its ] is a key of its keyboard), the Artist's mask (its brush) or a compare window
+    if ((event.code === "BracketLeft" || event.code === "BracketRight") && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+        !typingField(event.target) && !event.target.closest(".menu-pop, [role=menu]") &&
+        !document.querySelector(".hd-back:not(.is-leaving), .roll-back, .ar-mask, .cmp-back")) {
+      event.preventDefault(); speedStep(event.code === "BracketRight" ? 1 : -1);
+    }
   });
 
   /* ------------------------------------------------------------ info tips */
@@ -7431,9 +7438,16 @@
   // loseless flac»): the take's own address is its lossless FLAC (the spectrum, the edit dialogs' waves, the peaks); playerAudioUrl is what the
   // footer's player and the window comparing takes stream
   function playerAudioUrl(take) {
-    // HERESY 1851: Engine → Defaults → the player's stream: Opus 128 from the lab for a slow line, else the engine's FLAC
-    if (!take.session && recall("yue2.listenCodec") === "opus" && !STATE.opusOff && !STATE.listenOff) return "/lab/listen?codec=opus&name=" + encodeURIComponent(take.name);
+    // HERESY 1851: Engine → Defaults → the player's stream: Opus 128 from the lab for a slow line, else the engine's FLAC; 3289: or Opus 192
+    var codec = listenOpus();
+    if (!take.session && codec) return "/lab/listen?codec=" + codec + "&name=" + encodeURIComponent(take.name);
     return takeAudioUrl(take);
+  }
+  // HERESY 3289 (Viktor 06.12.2026: «OPUS 128 маловато… OPUS 192 ближе к CD качеству супротив жирному FLAC, который у меня на мобильном инете медленнее
+  // черепахи»): the Opus the player streams, "opus" (128 kbit/s) or "opus192", or "" for the FLAC
+  function listenOpus() {
+    var c = recall("yue2.listenCodec");
+    return (c === "opus" || c === "opus192") && !STATE.opusOff && !STATE.listenOff ? c : "";
   }
   function takeAudioUrl(take) {
     if (take.session) return take.url;
@@ -9536,36 +9550,48 @@
   // element's own volume turns the copy down after its clip, as the old clipped file was turned down. A change of the gain puts its copy in at the
   // same second (made in a second or two for a 6-minute take; the element stands about a tenth of a second at the change); the volume past 100 %
   // when the hand lets go of the slider
+  // HERESY 3289 (Viktor 06.12.2026: «Я абсолютно против Web Audio»): the equalizer's curve is made into the copy with the gain (heresy-rsaudio.js,
+  // its worker: the preamp, the 30 bands, the gain, the cut), or into the lab's stream (lift_stream.py): a copy is asked when the gain passes 1 or a
+  // curve is on (liftNeed), and a copy is the same only with the same gain and the same curve. Bypass puts the take's own file back at once (or its
+  // copy at the gain alone, kept beside the curve's for that); a new curve is asked when the hand lets go (heresy-eq.js says so with «ruach-eq»)
   var VOL = { v: 1 };                                  // the slider as the hand left it, 0 to 1.5
   var LIFT = { copies: [], making: {}, busy: 0, swaps: 0, why: "", broken: {}, timer: 0, last: null, ahead: "", pend: null }, LIFT_MIN = 1 + 1e-6;
   function boostable() { try { return !audio.currentSrc || new URL(audio.currentSrc, location.href).origin === location.origin; } catch (e) { return false; } }
   function liftGain() { return loudGain() * Math.max(1, VOL.v); }
-  function liftWanted() { return loud.on || VOL.v > 1; }   // a lift asked for (the take's own +dB may still be on its way)
+  function liftWanted() { return loud.on || VOL.v > 1 || !!liftEq(); }   // a lift asked for (the take's own +dB may still be on its way); 3289: or a curve
+  function liftEq() { return window.HeresyEq && window.HeresyEq.params ? window.HeresyEq.params() : null; }   // HERESY 3289: the curve on, or null
+  function liftSig(e) { return e && window.RuachEq ? window.RuachEq.param(e.pre, e.g) : ""; }
+  function liftNeed(g) { return g > LIFT_MIN || !!liftEq(); }   // HERESY 3289: a copy, not the file: a gain past 1, or a curve
   function liftOf(src) { return src && window.RuachStudioAudio ? window.RuachStudioAudio.of(src) : null; }
-  function liftSame(c, whole, g) { return !!c && c.src === whole && Math.abs(c.g - g) < 1e-9; }
+  function liftSame(c, whole, g) { return !!c && c.src === whole && Math.abs(c.g - g) < 1e-9 && (c.eq || "") === liftSig(liftEq()); }
   function liftWhole() { var u = audio.dataset.url || ""; return xfBlob(u) || (/^blob:/.test(u) ? u : ""); }   // the take whole in the page (1746), or kept in this tab
   function liftTrim() {                                // kept: the copy the element plays, the take's last one made, the next take's (made ahead); the rest let go
-    var src = audio.getAttribute("src") || "", whole = liftWhole();
+    var src = audio.getAttribute("src") || "", whole = liftWhole(), g = liftGain();
     LIFT.copies = LIFT.copies.filter(function (c) {
       if (c.url === src || (c === LIFT.last && c.src === whole) || c.url === LIFT.ahead) return true;
+      if (c.src === whole && !c.eq && g > LIFT_MIN && Math.abs(c.g - g) < 1e-9) return true;   // HERESY 3289: the gain's own copy, for Bypass at once
       if (window.RuachStudioAudio) window.RuachStudioAudio.revoke(c.url);
       return false;
     });
   }
-  function liftMake(whole, g) {                        // the copy at this gain, made once
-    var have = LIFT.copies.filter(function (c) { return liftSame(c, whole, g); })[0], key = whole + "|" + g;
-    if (have) return Promise.resolve(have);
+  function liftMake(whole, g) {                        // the copy at this gain and this curve (3289), made once
+    var eq = liftEq(), have = LIFT.copies.filter(function (c) { return liftSame(c, whole, g); })[0], key = whole + "|" + g + "|" + liftSig(eq);
+    var mine = !!eq && whole === liftWhole() && !!window.HeresyEq;   // the popup says the copy being made for the take playing, not the next one's
+    if (have) { if (mine) window.HeresyEq.report({ copy: have }); return Promise.resolve(have); }   // its «over» too (Viktor's critique of 3289)
     if (LIFT.making[key]) return LIFT.making[key];
     if (!window.RuachStudioAudio || LIFT.broken[whole]) return Promise.resolve(null);
     LIFT.busy++; holdPaint();
-    var p = LIFT.making[key] = window.RuachStudioAudio.render(whole, g).then(function (c) {
+    if (mine) window.HeresyEq.report({ making: true });
+    var p = LIFT.making[key] = window.RuachStudioAudio.render(whole, g, eq).then(function (c) {
       LIFT.copies.push(c); LIFT.last = c; liftTrim();
+      if (mine) window.HeresyEq.report({ copy: c });
       return c;
     }, function (e) {                                  // said, never silent: the take plays as it is
       LIFT.why = String((e && e.message) || e); LIFT.broken[whole] = true;
-      toast(tr("The take plays as it is, without its lift: {0}").replace("{0}", LIFT.why), "bad");
+      if (mine) window.HeresyEq.report({ why: LIFT.why });
+      toast(tr(eq ? "The take plays as it is, without the curve: {0}" : "The take plays as it is, without its lift: {0}").replace("{0}", LIFT.why), "bad");
       return null;
-    }).then(function (c) { delete LIFT.making[key]; LIFT.busy--; holdPaint(); return c; });
+    }).then(function (c) { delete LIFT.making[key]; LIFT.busy--; holdPaint(); if (mine) window.HeresyEq.report({ making: false }); return c; });
     return p;
   }
   function liftPut(src) {                              // the element on another sound of the same take: the same second, playing as it was
@@ -9590,7 +9616,7 @@
   // nothing fetched whole beside it and its source never changed while it plays (1803's start from what had come swapped sources at quiet moments
   // and 1820 covered each swap with a second AudioContext: each was a seam). Lifted, the element streams the lab's copy made on the fly by the
   // same rule as the page's (lab/lift_stream.py: a 24-bit WAV it can seek in, nothing kept on disk)
-  function liftStreamUrl(name, g) { return window.RuachStudioAudio ? window.RuachStudioAudio.streamUrl(name, g, recall("yue2.listenCodec") === "opus" && !STATE.opusOff && !STATE.listenOff ? "opus" : "") : ""; }   // Opus streamed, Opus lifted (2837b)
+  function liftStreamUrl(name, g) { return window.RuachStudioAudio ? window.RuachStudioAudio.streamUrl(name, g, listenOpus(), liftEq()) : ""; }   // Opus streamed, Opus lifted (2837b); 3289: Opus 192, and the curve
   function liftStreamOf(src) { return window.RuachStudioAudio ? window.RuachStudioAudio.streamGain(src) : 0; }
   function streamTake(take, url) {
     HOLD.url = ""; HOLD.want = false; earlyReset(url, take);
@@ -9602,27 +9628,28 @@
     loudKnown(take.name, function () {
       if (audio.dataset.url !== url || HOLD.url !== url) return;
       var g = liftGain();
-      holdLand(url, g > LIFT_MIN ? liftStreamUrl(take.name, g) : url);
+      holdLand(url, liftNeed(g) ? liftStreamUrl(take.name, g) : url);
     });
   }
   function liftSync() {                                // the element on what the gain asks: the file, or its copy at this gain
     clearTimeout(LIFT.timer); LIFT.timer = 0;
     var u = audio.dataset.url || "", whole = liftWhole(), src = audio.getAttribute("src") || "", g = liftGain();
     if (u && !whole && HOLD.url !== u && STATE.playerTake && !STATE.playerTake.session && (src === u || liftStreamOf(src))) {   // HERESY 2837: on its stream
-      var sw = g > LIFT_MIN && !LIFT.broken[u] && window.RuachStudioAudio ? liftStreamUrl(STATE.playerTake.name, g) : u;   // the lab's lifted one, or the file's
+      var sw = liftNeed(g) && !LIFT.broken[u] && window.RuachStudioAudio ? liftStreamUrl(STATE.playerTake.name, g) : u;   // the lab's lifted one, or the file's
       if (src === sw) return;
       if (sw === u) { liftPut(sw); return; }
       fetch(sw, { headers: { Range: "bytes=0-1" } }).then(function (r) { return r.ok; }, function () { return false; }).then(function (ok) {   // the lab ready first
         if ((audio.getAttribute("src") || "") !== src || audio.dataset.url !== u || !STATE.playerTake || liftStreamUrl(STATE.playerTake.name, liftGain()) !== sw) return;   // changed since
         if (ok) { liftPut(sw); return; }
         LIFT.broken[u] = true; LIFT.why = "the lab could not lift it on the fly";
+        if (liftEq() && window.HeresyEq) window.HeresyEq.report({ why: LIFT.why });   // HERESY 3289
         toast(tr("The take plays as it is, without its lift: {0}").replace("{0}", LIFT.why), "bad");
       });
       return;
     }
     if (!u || !whole || HOLD.url === u || (EARLY.url === u && (EARLY.part || EARLY.resumeAt != null))) return;   // not whole yet: its arrival lifts it (holdWhole)
     if (src !== whole && !liftOf(src)) return;         // on its stream, or a fallback after an error: as it is
-    if (!(g > LIFT_MIN)) { if (src !== whole) liftPut(whole); return; }
+    if (!liftNeed(g)) { if (src !== whole) liftPut(whole); return; }
     if (liftSame(liftOf(src), whole, g)) return;
     liftMake(whole, g).then(function (c) {
       if (!c || audio.dataset.url !== u || liftWhole() !== whole || !liftSame(c, whole, liftGain())) return;   // another take or another gain since
@@ -9630,12 +9657,13 @@
     });
   }
   function liftSoon(ms) { clearTimeout(LIFT.timer); LIFT.timer = setTimeout(liftSync, ms == null ? 300 : ms); }
+  window.addEventListener("ruach-eq", function () { LIFT.broken = {}; LIFT.why = ""; liftSync(); });   // HERESY 3289: a new curve, or Bypass: at once
   function liftFor(url, whole, cb) {                   // the whole as the player is to play it: its file, or its copy at the gain asked (once its +dB is known)
     var name = STATE.playerTake ? STATE.playerTake.name : "";
     loudKnown(name, function () {
       if (audio.dataset.url !== url) return;
       var g = liftGain();
-      if (!(g > LIFT_MIN) || !window.RuachStudioAudio) { cb(whole); return; }
+      if (!liftNeed(g) || !window.RuachStudioAudio) { cb(whole); return; }
       liftMake(whole, g).then(function (c) {
         if (audio.dataset.url !== url) return;
         cb(c ? c.url : whole);
@@ -9661,7 +9689,7 @@
     if (!take || !blob || !liftWanted() || !window.RuachStudioAudio || LIFT.broken[blob]) return;
     var go = function (db) {
       var g = (loud.on ? Math.pow(10, (db || 0) / 20) : 1) * Math.max(1, VOL.v);
-      if (!(g > LIFT_MIN) || xfNextName() !== take.name) return;
+      if (!liftNeed(g) || xfNextName() !== take.name) return;
       liftMake(blob, g).then(function (c) { if (c && xfNextName() === take.name) { LIFT.ahead = c.url; liftTrim(); } });
     };
     if (!loud.on || take.session) return go(0);
@@ -9685,7 +9713,9 @@
   window.ruachLift = function () {                     // HERESY 2835: for the checks
     var src = audio.getAttribute("src") || "", c = liftOf(src), whole = liftWhole();
     return { gain: liftGain(), wanted: liftWanted(), v: VOL.v, volume: audio.volume, muted: audio.muted, on: loud.on, db: loud.db, known: loud.name,
-             plays: c ? "copy" : src && src === whole ? "file" : liftStreamOf(src) ? "lifted stream" : src && src === audio.dataset.url ? "stream" : src ? "other" : "", streamed: streamMode(), streamGain: liftStreamOf(src), copy: c ? { g: c.g, clipped: c.clipped, over: c.over, bytes: c.bytes, ms: c.ms, decodeMs: c.decodeMs, packMs: c.packMs, rate: c.rate, frames: c.frames, src: c.src === whole } : null,
+             plays: c ? "copy" : src && src === whole ? "file" : liftStreamOf(src) ? "lifted stream" : src && src === audio.dataset.url ? "stream" : src ? "other" : "", streamed: streamMode(), streamGain: liftStreamOf(src),
+             eq: c ? c.eq || "" : window.RuachStudioAudio && window.RuachStudioAudio.streamEq ? window.RuachStudioAudio.streamEq(src) : "", eqWanted: liftSig(liftEq()), src: src,   // HERESY 3289
+             copy: c ? { g: c.g, clipped: c.clipped, over: c.over, bytes: c.bytes, ms: c.ms, decodeMs: c.decodeMs, packMs: c.packMs, rate: c.rate, frames: c.frames, src: c.src === whole } : null,
              whole: !!whole, copies: LIFT.copies.length, busy: LIFT.busy, swaps: LIFT.swaps, why: LIFT.why, ahead: !!LIFT.ahead };
   };
   // HERESY 2037 (Viktor 03.11.2026: «кнопочка… для увеличения dB на 1-3.4dB ради восстановления громкости по усреднённому максимуму»): since
@@ -10097,6 +10127,17 @@
   }
   setSpeed(recall("yue2.speed") || 1);
   $("playSpeed").addEventListener("change", function () { setSpeed(this.value); });
+  // HERESY 3292 (the 2.1.2 round 4 suite, 2122: since 3289 the bypassed equalizer stands beside the speed, and a squeezed title at 1920 px takes
+  // the select at the bar's fit step 3): [ and ] step through the select's own values, and where the bar has hidden it a toast says the speed
+  function speedStep(dir) {
+    var sel = $("playSpeed"), now = audio.defaultPlaybackRate || 1, next = now;
+    Array.prototype.forEach.call(sel.options, function (o) {
+      var v = parseFloat(o.value);
+      if (dir > 0 ? v > now + 1e-6 && (next === now || v < next) : v < now - 1e-6 && (next === now || v > next)) next = v;
+    });
+    setSpeed(next);
+    if (!sel.getClientRects().length && sel.selectedIndex >= 0) toast("Playback speed: " + sel.options[sel.selectedIndex].textContent);
+  }
   audio.addEventListener("loadedmetadata", function () { if (audio.playbackRate !== audio.defaultPlaybackRate) audio.playbackRate = audio.defaultPlaybackRate; });
   // The play button's glyph, its state (the DMM theme draws icons from it) and its label for screen readers
   // HERESY 1111: the system's media keys, a headset's buttons and the desktop's media panel drive the player
@@ -10159,7 +10200,7 @@
   }
   audio.addEventListener("play", watchStart);
   ["playing", "pause", "emptied"].forEach(function (ev) { audio.addEventListener(ev, function () { clearTimeout(stall.timer); }); });
-  window.ruachPlayerChecks = { stall: stall, marks: PP, pp: { keep: ppKeep, arm: ppArm, leave: ppLeave }, audioUrl: function (t) { return playerAudioUrl(t); }, flacUrl: function (t) { return takeAudioUrl(t); }, opusOff: function (v) { if (v !== undefined) STATE.opusOff = !!v; return !!STATE.opusOff; },   // 1852, 1851
+  window.ruachPlayerChecks = { stall: stall, marks: PP, pp: { keep: ppKeep, arm: ppArm, leave: ppLeave }, audioUrl: function (t) { return playerAudioUrl(t); }, held: function (t) { return !!xfBlob(playerAudioUrl(t)); }, flacUrl: function (t) { return takeAudioUrl(t); }, opusOff: function (v) { if (v !== undefined) STATE.opusOff = !!v; return !!STATE.opusOff; },   // 1852, 1851
     listenOff: function (v) { if (v !== undefined) STATE.listenOff = !!v; return !!STATE.listenOff; } };   // for the checks (1852: the marks)
   window.ruachPlayerChecks.zone = function (v) { if (v !== undefined) STATE.playZone = v; return STATE.playZone; };   // HERESY 2406: for the checks
   audio.addEventListener("ended", function () {
@@ -10279,9 +10320,9 @@
   // «END NOT SUNG» taking the room): the player never covers itself. Its parts are laid out as before (the take's group as wide as what it holds, its
   // title the one part that gives way: app.css); then, while a part would cover another, leave the bar or fall to a second line, or the title would
   // be under its floor (120 px) while the lesser parts still take room, the next step is taken: 1 the amber mark (the tail heard) to its icon, 2 the
-  // red one (the end not sung) to its icon, 3 the speed, 4 the volume's slider, 5 the one-row wave down to 60 px, 6 the spectrum and the ear; 7 the
+  // red one (the end not sung) to its icon, 3 the speed, 4 the volume's slider, 5 the one-row wave down to 60 px, 6 the spectrum and the ear (and the equalizer while bypassed, HERESY 3288 · 3289); 7 the
   // title itself when it would still be a sliver (under 60 px); past these only a part over another: 8 Play new takes and Play on click, 9 the tail
-  // guards and the bell, 10 the fire, the gem and the reaction, 11 Play on and the loudness, 12 the cover, 13 shuffle, repeat and the playlist,
+  // guards and the bell, 10 the fire, the gem and the reaction, 11 Play on and the loudness (and the equalizer lit, 3289), 12 the cover, 13 shuffle, repeat and the playlist,
   // 14 back and on 15 s. The steps are data-fit on #playbar; measured anew from none whenever the bar, one of its parts or the room changes
   var PB_FLOOR = 120, PB_SLIVER = 60, PB_STEPS = 14, PB_FLOOR_STEPS = 6, PB_SLIVER_STEPS = 7;
   function pbParts(pb) {
@@ -10583,7 +10624,7 @@
     }
     return realPlay();
   };
-  audio.pause = function () { if (HOLD.want) { HOLD.want = false; playWanted = false; holdPaint(); } if (BR.node) bridgeDrop(); if (LIFT.pend) LIFT.pend.go = false; return realPause(); };   // 1820: a pause stops the bridge; 2835: and a lift's change plays on no more
+  audio.pause = function () { if (HOLD.want) { HOLD.want = false; playWanted = false; holdPaint(); } if (LIFT.pend) LIFT.pend.go = false; return realPause(); };   // 2835: a lift's change plays on no more
   function holdPaint() {
     var el = $("pbHold");
     if (!el) return;
@@ -10606,13 +10647,13 @@
   var EARLY = { url: "", take: null, part: null, next: null, timer: 0, resumeAt: null, swaps: 0 };
   // HERESY 2606 (Viktor 13.11.2026, on a slow line with Opus chosen: clicks in twos and threes while a take first plays, none after a step back):
   // each early swap is a seam. Opus is small (about 5 MB for five minutes), so with it the player waits for the whole take unless he chose otherwise
-  function holdDefault() { return recall("yue2.listenCodec") === "opus" ? "whole" : "minute"; }   // HERESY 2606: the one default, the card says it too
+  function holdDefault() { return /^opus/.test(recall("yue2.listenCodec") || "") ? "whole" : "minute"; }   // HERESY 3289: Opus 192 too   // HERESY 2606: the one default, the card says it too
   function streamMode() { return (recall("yue2.holdStart") || holdDefault()) !== "whole"; }   // HERESY 2837: «minute» is «at once», the element's own stream
-  function earlyOn() { return false; }                 // HERESY 2837: no start from what came, so no swap and no bridge (1803 and 1820 stand unused)
+  function earlyOn() { return false; }                 // HERESY 2837: no start from what came, so no swap and no bridge (1803 and 1820 stand unused; 3290 took 1820 out)
   function earlySecs() { var s = +(EARLY.take && EARLY.take.seconds) || 0; return s > 0 ? s : (isFinite(audio.duration) ? audio.duration : 0); }
   function earlyDrop(p) { if (p && p.mine) { try { URL.revokeObjectURL(p.src); } catch (e) { /* gone */ } } }
   function earlyReset(url, take) {
-    clearTimeout(EARLY.timer); bridgeDrop();   // HERESY 1820
+    clearTimeout(EARLY.timer);
     earlyDrop(EARLY.part); earlyDrop(EARLY.next);
     EARLY.url = url || ""; EARLY.take = take || null; EARLY.part = null; EARLY.next = null; EARLY.resumeAt = null; EARLY.swaps = 0;
   }
@@ -10640,70 +10681,11 @@
     for (var i = a; i <= b; i++) if (pk[i] < pk[best]) best = i;
     return Math.max(from, best / n * d);
   }
-  // HERESY 1820 (Viktor 28.10.2026: «где-то на 55-й секунде микро-провал по звуку»): the element's change of source stands about 0.3 s silent. A second,
-  // silent player runs beside the piece playing from a moment before the change, sounds while the player loads the new piece, and fades out once it plays
-  var BR = { ctx: null, buf: null, src: "", node: null, gain: null, t0: 0, c0: 0, timer: 0, n: 0, why: "", busy: false, landed: 0 }, BR_LEAD = 1.2;
-  function bridgeCtx() {
-    if (!BR.ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; try { BR.ctx = new AC(); } catch (e) { return null; } }
-    if (BR.ctx.state === "suspended") BR.ctx.resume();
-    return BR.ctx;
-  }
-  function bridgeDrop() {
-    clearTimeout(BR.timer); BR.timer = 0;
-    if (BR.node) { try { BR.node.stop(); BR.node.disconnect(); } catch (e) { /* stopped */ } }
-    if (BR.gain) { try { BR.gain.disconnect(); } catch (e) { /* gone */ } }
-    BR.node = BR.gain = null; BR.buf = null; BR.src = "";
-  }
-  function bridgeReady() {                             // the piece playing, decoded ahead of the change
-    var src = audio.currentSrc, ctx = bridgeCtx();
-    if (!src || !/^blob:/.test(src) || !ctx || BR.busy || (BR.buf && BR.src === src)) return;
-    BR.busy = true; BR.src = src; BR.buf = null;
-    fetch(src).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return ctx.decodeAudioData(b); })
-      .then(function (ab) { if (BR.src === src) BR.buf = ab; }, function (e) { BR.why = "decode: " + e; })
-      .then(function () { BR.busy = false; });
-  }
-  function bridgeOn() {                                // at the change: it sounds from where the player stands
-    var ctx = BR.ctx, rate = audio.playbackRate || 1;
-    BR.why = !BR.buf ? (BR.busy ? "decoding" : "not decoded") : BR.src !== audio.currentSrc ? "another source" : !ctx || ctx.state !== "running" ? "audio " + (ctx ? ctx.state : "none") :
-      rate !== 1 ? "speed " + rate : audio.currentTime >= BR.buf.duration - 0.5 ? "past what was decoded" : "";
-    if (BR.why) { bridgeDrop(); return false; }
-    var g = ctx.createGain(), sn = ctx.createBufferSource();
-    g.gain.value = audio.muted ? 0 : Math.min(1, audio.volume);
-    sn.buffer = BR.buf; sn.connect(g); g.connect(ctx.destination);
-    BR.t0 = audio.currentTime; BR.c0 = ctx.currentTime;
-    sn.start(0, BR.t0);
-    BR.node = sn; BR.gain = g; BR.n++;
-    return true;
-  }
-  function bridgeAt() { return BR.node ? BR.t0 + (BR.ctx.currentTime - BR.c0) : null; }
-  function bridgeLand() {                              // the player finds its place paused, ahead of the bridge, and starts when the bridge reaches it
-    var last = BR.buf ? BR.buf.duration - 0.25 : 0, target = 0, tries = 0;
-    var go = function () { clearTimeout(BR.timer); BR.timer = 0; audio.removeEventListener("seeked", ready); realPlay().catch(playRefused); bridgeFade(); };
-    var aim = function () {
-      target = Math.min(last, bridgeAt() + BR_LEAD);
-      if (!BR.node || target <= bridgeAt() + 0.05) return go();   // no room ahead: as before
-      audio.addEventListener("seeked", ready, { once: true });
-      try { audio.currentTime = target; } catch (e) { return go(); }
-      clearTimeout(BR.timer); BR.timer = setTimeout(go, 4000);   // a seek that never ends
-    };
-    var ready = function () {
-      if (!BR.node) return go();
-      var wait = (target - bridgeAt()) * 1000;
-      if (wait < 25) return ++tries < 3 ? aim() : go();   // the place found too late: further on
-      clearTimeout(BR.timer);
-      BR.timer = setTimeout(function () { BR.landed++; go(); }, wait - 10);
-    };
-    aim();
-  }
-  function bridgeFade() {
-    clearTimeout(BR.timer); BR.timer = 0;
-    if (!BR.node) return;
-    var ctx = BR.ctx, g = BR.gain, sn = BR.node, now = ctx.currentTime;
-    g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, now + 0.09);
-    sn.stop(now + 0.1);
-    BR.node = BR.gain = null; BR.buf = null; BR.src = "";
-    setTimeout(function () { try { g.disconnect(); } catch (e) { /* gone */ } }, 300);
-  }
+  // HERESY 1820 (Viktor 28.10.2026: «где-то на 55-й секунде микро-провал по звуку») covered the element's change from a piece of the take to a longer
+  // one (about 0.3 s silent) with a second player in an AudioContext. HERESY 3290 (Viktor 06.12.2026: «мы договорились месяц назад не использовать Web
+  // Audio в плеерах, кроме как в DAW миксере… Я абсолютно против Web Audio») took it out: since 2837 earlyOn() is false, no take starts from a piece, so
+  // that change never comes and the bridge never ran (its AudioContext was never made). Should 1803 come back, its cover is a hidden <audio> on the
+  // piece playing, faded by its volume, not Web Audio
   function earlyPut(p, at, play) {                     // the new file in the old one's place, at a time, playing as it was
     var old = EARLY.part;
     clearTimeout(EARLY.timer); EARLY.timer = 0;
@@ -10711,13 +10693,10 @@
     EARLY.next = null;
     EARLY.part = p.whole ? null : p;
     EARLY.swaps++;
-    var bridged = play && bridgeOn();                  // HERESY 1820: the silent player sounds while this one loads
-    if (!bridged) bridgeDrop();
     audio.src = p.src;
     var back = function () {
       audio.removeEventListener("loadedmetadata", back);
       if (p.whole) liftSoon(400);                      // HERESY 2835: a lift asked meanwhile, now that the whole is in
-      if (bridged && BR.node) return bridgeLand();     // HERESY 1820: lands on the bridge
       try { audio.currentTime = at; } catch (e) { /* not seekable yet */ }
       if (play) realPlay().catch(playRefused);
     };
@@ -10736,8 +10715,6 @@
       if (EARLY.url !== url || audio.dataset.url !== url || EARLY.next !== p) return;
       earlyPut(p, audio.currentTime, !audio.paused);
     }, Math.max(0, (at - now) / (audio.playbackRate || 1) * 1000));
-    clearTimeout(BR.timer);                            // HERESY 1820: the silent player a moment ahead of the change
-    BR.timer = setTimeout(function () { if (EARLY.next === p && !audio.paused) bridgeReady(); }, Math.max(0, (at - now) / (audio.playbackRate || 1) * 1000 - 3000));
   }
   function earlyWhole(blob) {                          // the whole is in: in its place (at once when the bar was waiting or nothing plays)
     var p = { src: blob, whole: true, mine: false };
@@ -10767,8 +10744,7 @@
   });
   window.ruachEarly = function () {                    // for the checks
     return { on: earlyOn(), url: EARLY.url, part: EARLY.part ? +EARLY.part.secs.toFixed(1) : null, next: !!EARLY.next, swaps: EARLY.swaps, resumeAt: EARLY.resumeAt,
-             blob: /^blob:/.test(audio.currentSrc || ""), at: +audio.currentTime.toFixed(2), paused: audio.paused, bridged: BR.n, landed: BR.landed, why: BR.why || "",
-             bridge: { decoded: BR.buf ? +BR.buf.duration.toFixed(1) : null, sounding: !!BR.node, at: BR.node ? +bridgeAt().toFixed(2) : null } };
+             blob: /^blob:/.test(audio.currentSrc || ""), at: +audio.currentTime.toFixed(2), paused: audio.paused };
   };
   window.ruachHeld = function () {                     // for the checks
     var u = audio.dataset.url || "";
@@ -10928,26 +10904,40 @@
   }
   $("runChime").addEventListener("click", function () { store("yue2.runChime", runChime() ? "off" : null); paintRunChime(); });
   paintRunChime();
-  var chimeCtx = null;
+  // HERESY 3290 (Viktor 06.12.2026: «…не использовать Web Audio в плеерах, кроме как в DAW миксере… Я абсолютно против Web Audio»): the two notes are
+  // no longer oscillators in an AudioContext but a WAV made once in the page for each (16-bit mono, 48 kHz, 1.15 s: the same notes, the same
+  // exponential rise of 15 ms and fall to 0.0001 by 0.9 s, cut at 0.95 s, the peak 0.2), played by an <audio> at the player's volume
+  var CHIME = { wav: {}, el: null };
+  function chimeWav(ok) {
+    var key = ok ? "done" : "failed";
+    if (CHIME.wav[key]) return CHIME.wav[key];
+    var rate = 48000, n = Math.round(1.15 * rate), x = new Float64Array(n), i;
+    (ok ? [880, 1318.5] : [659.25, 440]).forEach(function (hz, j) {   // a fifth up (A5, E6) or down (E5, A4)
+      var at = 0.03 + j * 0.17;
+      for (var k = Math.ceil(at * rate); k < n; k++) {
+        var t = k / rate - at;
+        if (t >= 0.95) break;
+        var g = t < 0.015 ? 0.0001 * Math.pow(2000, t / 0.015) : t < 0.9 ? 0.2 * Math.pow(0.0005, (t - 0.015) / 0.885) : 0.0001;
+        x[k] += g * Math.sin(2 * Math.PI * hz * t);
+      }
+    });
+    var dv = new DataView(new ArrayBuffer(44 + 2 * n)), put = function (o, t) { for (var q = 0; q < t.length; q++) dv.setUint8(o + q, t.charCodeAt(q)); };
+    put(0, "RIFF"); dv.setUint32(4, 36 + 2 * n, true); put(8, "WAVE"); put(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, rate, true); dv.setUint32(28, 2 * rate, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); put(36, "data"); dv.setUint32(40, 2 * n, true);
+    for (i = 0; i < n; i++) dv.setInt16(44 + 2 * i, Math.round(Math.max(-1, Math.min(1, x[i])) * 32767), true);
+    return (CHIME.wav[key] = URL.createObjectURL(new Blob([dv.buffer], { type: "audio/wav" })));
+  }
   function chime(ok) {
     var level = audio.muted ? 0 : audio.volume;
     if (!runChime() || !level) return false;
     try {
-      chimeCtx = chimeCtx || new (window.AudioContext || window.webkitAudioContext)();
-      if (chimeCtx.state === "suspended") chimeCtx.resume();
-      var t0 = chimeCtx.currentTime + 0.03;
-      (ok ? [880, 1318.5] : [659.25, 440]).forEach(function (hz, i) {   // a fifth up (A5, E6) or down (E5, A4)
-        var o = chimeCtx.createOscillator(), g = chimeCtx.createGain(), at = t0 + i * 0.17;
-        o.type = "sine";
-        o.frequency.value = hz;
-        g.gain.setValueAtTime(0.0001, at);
-        g.gain.exponentialRampToValueAtTime(0.2 * level, at + 0.015);
-        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.9);
-        o.connect(g);
-        g.connect(chimeCtx.destination);
-        o.start(at);
-        o.stop(at + 0.95);
-      });
+      var a = new Audio(chimeWav(ok));
+      a.dataset.oneSound = "aside";                    // 3292: over the song, as the oscillators were, never instead of it
+      a.volume = Math.min(1, level);
+      CHIME.el = a;                                    // held while it sounds
+      a.addEventListener("ended", function () { if (CHIME.el === a) CHIME.el = null; });
+      var p = a.play();
+      if (p && p.catch) p.catch(function () { /* the browser waits for a click before any sound */ });
     } catch (e) { return false; }
     window.RuachChime.rung.push(ok ? "done" : "failed");
     if (window.RuachChime.rung.length > 20) window.RuachChime.rung.shift();
@@ -10960,7 +10950,7 @@
     if (ok && STATE.jobs.some(function (j) { return j !== job && isLive(j) && !j.provisional && j.kind !== "external"; })) return;
     chime(ok);
   }
-  window.RuachChime = { ring: chime, rung: [] };   // the other rooms ring it too (the Artist, the Refiner, the Trainer)
+  window.RuachChime = { ring: chime, rung: [], wav: chimeWav, playing: function () { return CHIME.el; } };   // the other rooms ring it too (the Artist, the Refiner, the Trainer); 3290: its WAV and its element for the checks
   function paintPlayOn() {
     var on = playOn();
     $("autoplay").setAttribute("aria-pressed", on ? "true" : "false");
@@ -12843,6 +12833,9 @@
     var live = [];
     function oneSound(el) {
       var g = el.dataset ? el.dataset.oneSound || "" : "";
+      // HERESY 3292: what sounds beside the song (the run's chime, the keep-awake pulse: <audio> since 3290, oscillators before) neither
+      // stops it nor is stopped by it, nor turns the live spectrum to itself: the 2.1.2 round 4 suite caught the chime pausing the player
+      if (g === "aside") return;
       live = live.filter(function (b) { return b.isConnected || !b.paused; });
       live.forEach(function (b) { if (b !== el && !b.paused && !(g && b.dataset && b.dataset.oneSound === g)) b.pause(); });
       if (live.indexOf(el) < 0) live.push(el);

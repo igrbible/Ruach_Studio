@@ -2042,12 +2042,11 @@
   // the clip decoded in the page and drawn; the piece chosen on its wave (30 s at most, its quiet edges left out to begin with), heard whole or as
   // chosen; only the chosen piece goes to the lab, at the 24 kHz mono the lab keeps, with 10 ms fades at its cuts. A file the browser cannot decode
   // goes as it is, and the lab keeps its first 30 s as before.
-  var OWN_MAX = 30, OWN_MIN = 1, OWN_SHORT = 6;
-  var OW = { file: null, buf: null, peaks: null, a: 0, b: 0, ac: null, src: null, at: 0, from: 0, to: 0, raf: 0, drag: null, edit: null };   // HERESY 2885: edit, one's own voice in hand
-  function ownAc() {
-    if (!OW.ac) { var C = window.AudioContext || window.webkitAudioContext; OW.ac = C ? new C() : null; }
-    return OW.ac;
-  }
+  // HERESY 3290 (Viktor 06.12.2026: «мы договорились месяц назад не использовать Web Audio в плеерах, кроме как в DAW миксере… Я абсолютно против Web
+  // Audio»): no AudioContext here any more. The clip is decoded by an OfflineAudioContext (decoding only, at 48 kHz), and what is heard is an <audio>
+  // playing a WAV of the piece made as the lab gets it (24 kHz mono, 10 ms fades at its cuts, ownPcm): what you hear is what is sent
+  var OWN_MAX = 30, OWN_MIN = 1, OWN_SHORT = 6, OWN_RATE = 48000;
+  var OW = { file: null, buf: null, peaks: null, a: 0, b: 0, src: null, url: "", from: 0, to: 0, raf: 0, drag: null, edit: null };   // HERESY 2885: edit, one's own voice in hand; 3290: src the <audio> playing (or {} while its WAV is made)
   function ownClock(t) { t = Math.round(Math.max(0, t || 0) * 10) / 10; var m = Math.floor(t / 60), x = t - 60 * m; return m + ":" + (x < 10 ? "0" : "") + x.toFixed(1); }
   function ownParse(v) {
     v = String(v || "").trim().replace(",", ".");
@@ -2078,10 +2077,10 @@
   }
   function ownCut() { return !!(OW.buf && OW.trimmed && OW.a <= 0.001 && Math.abs(OW.b - ownLen()) < 0.02); }
   function ownTrim() {
-    var ac = ownAc(), d = OW.b - OW.a;
-    if (!OW.buf || !ac || d < OWN_MIN || d > OWN_MAX + 0.01) { toast(E("reader.own.needTrim"), "bad"); return; }
+    var d = OW.b - OW.a;
+    if (!OW.buf || typeof window.AudioBuffer !== "function" || d < OWN_MIN || d > OWN_MAX + 0.01) { toast(E("reader.own.needTrim"), "bad"); return; }
     ownStop();
-    var sr = OW.buf.sampleRate, a = Math.round(OW.a * sr), n = Math.max(1, Math.round(d * sr)), out = ac.createBuffer(OW.buf.numberOfChannels, n, sr);
+    var sr = OW.buf.sampleRate, a = Math.round(OW.a * sr), n = Math.max(1, Math.round(d * sr)), out = new AudioBuffer({ numberOfChannels: OW.buf.numberOfChannels, length: n, sampleRate: sr });
     for (var c = 0; c < OW.buf.numberOfChannels; c++) out.copyToChannel(OW.buf.getChannelData(c).subarray(a, a + n), c);
     OW.buf = out; OW.peaks = ownPeaks(out); OW.a = 0; OW.b = out.duration; OW.trimmed = true;
     ownTimes(); ownDraw();
@@ -2134,15 +2133,16 @@
     g.fillStyle = "rgba(217,157,16,.32)"; g.fillRect(xa, 0, xb - xa, h);
     g.fillStyle = acc; g.fillRect(xa - 1, 0, 2, h); g.fillRect(xb - 1, 0, 2, h);
     g.fillRect(xa - 4, h / 2 - 10, 8, 20); g.fillRect(xb - 4, h / 2 - 10, 8, 20);   // the grips
-    if (OW.src && OW.ac) { g.fillStyle = ink; g.fillRect(Math.round(X(Math.min(OW.to, OW.from + OW.ac.currentTime - OW.at))), 0, 1, h); }
+    if (OW.src && OW.src.currentTime != null) { g.fillStyle = ink; g.fillRect(Math.round(X(Math.min(OW.to, OW.from + OW.src.currentTime))), 0, 1, h); }
     g.fillStyle = ink; g.font = "10px " + (css.getPropertyValue("--mono").trim() || "monospace"); g.textBaseline = "top";
     var la = ownClock(OW.a), lb = ownClock(OW.b);
     g.fillText(la, Math.min(w - g.measureText(la).width - 2, xa + 6), 3); g.fillText(lb, Math.max(2, xb - g.measureText(lb).width - 6), h - 13);
   }
   function ownStop() {
-    var s0 = OW.src;
-    OW.src = null;
-    if (s0) { try { s0.onended = null; s0.stop(); } catch (e) { /* ended already */ } }
+    var s0 = OW.src, u = OW.url;
+    OW.src = null; OW.url = "";
+    if (s0 && s0.pause) { try { s0.onended = null; s0.pause(); s0.removeAttribute("src"); s0.load(); } catch (e) { /* gone already */ } }
+    if (u) { try { URL.revokeObjectURL(u); } catch (e) { /* gone */ } }
     if (OW.raf) cancelAnimationFrame(OW.raf);
     OW.raf = 0;
     if ($("rdOwnStop")) $("rdOwnStop").disabled = true;
@@ -2150,19 +2150,23 @@
     ownDraw();
   }
   function ownPlay(a, b) {
-    var ac = ownAc();
-    if (!ac || !OW.buf) return;
+    if (!OW.buf) return;
     ownStop();
-    if (ac.state === "suspended") ac.resume();
-    var src = ac.createBufferSource();
-    src.buffer = OW.buf; src.connect(ac.destination);
-    src.onended = function () { if (OW.src === src) ownStop(); };
-    OW.src = src; OW.from = a; OW.to = b; OW.at = ac.currentTime;
-    src.start(0, a, Math.max(0.05, b - a));
+    b = Math.max(a + 0.05, b);
+    var want = {}, buf = OW.buf;                       // asked: the stop button at once, the sound once its WAV is made
+    OW.src = want; OW.from = a; OW.to = b;
     $("rdOwnStop").disabled = false;
     ownPlayFace();   // HERESY 2643c
-    var tick = function () { if (OW.src !== src) return; ownDraw(); OW.raf = requestAnimationFrame(tick); };
-    OW.raf = requestAnimationFrame(tick);
+    ownPcm(buf, a, b).then(function (wav) {
+      if (OW.src !== want || OW.buf !== buf) return;   // stopped, or another clip, meanwhile
+      var url = URL.createObjectURL(new Blob([wav], { type: "audio/wav" })), el = new Audio(url);
+      OW.src = el; OW.url = url;
+      el.onended = function () { if (OW.src === el) ownStop(); };
+      var p = el.play();
+      if (p && p.catch) p.catch(function () { if (OW.src === el) ownStop(); });
+      var tick = function () { if (OW.src !== el) return; ownDraw(); OW.raf = requestAnimationFrame(tick); };
+      OW.raf = requestAnimationFrame(tick);
+    }, function () { if (OW.src === want) ownStop(); });
   }
   function ownLoad(f) {
     ownStop();
@@ -2171,10 +2175,11 @@
     $("rdOwnEmpty").textContent = tr(f ? E("reader.own.reading") : E("reader.own.drop"));
     $("rdOwnEmpty").hidden = false;
     ownTimes(); ownDraw();
-    var ac = ownAc();
-    if (!f || !ac) { if (f) $("rdOwnEmpty").textContent = tr(E("reader.own.raw")); return; }
+    var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, dec = null;
+    try { dec = OAC ? new OAC(1, 1, OWN_RATE) : null; } catch (e) { dec = null; }   // HERESY 3290: decoding only, no sound from it
+    if (!f || !dec) { if (f) $("rdOwnEmpty").textContent = tr(E("reader.own.raw")); return; }
     f.arrayBuffer().then(function (bytes) {
-      return new Promise(function (ok, no) { var q = ac.decodeAudioData(bytes, ok, no); if (q && q.then) q.then(ok, no); });
+      return new Promise(function (ok, no) { var q = dec.decodeAudioData(bytes, ok, no); if (q && q.then) q.then(ok, no); });
     }).then(function (buf) {
       if (OW.file !== f) return;
       OW.buf = buf; OW.peaks = ownPeaks(buf);
@@ -2188,7 +2193,8 @@
     });
   }
   function ownB64(bytes) { var t = "", k = 0x8000; for (var i = 0; i < bytes.length; i += k) t += String.fromCharCode.apply(null, bytes.subarray(i, i + k)); return btoa(t); }
-  function ownWav(buf, a, b) {
+  function ownWav(buf, a, b) { return ownPcm(buf, a, b).then(function (wav) { return ownB64(new Uint8Array(wav)); }); }
+  function ownPcm(buf, a, b) {                         // the piece as the lab gets it, a WAV's bytes: 24 kHz mono 16-bit, 10 ms fades at its cuts (HERESY 3290: heard so too)
     var sr = 24000, n = Math.max(1, Math.round((b - a) * sr)), C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     var oc = new C(1, n, sr), src = oc.createBufferSource();
     src.buffer = buf; src.connect(oc.destination); src.start(0, a, b - a);
@@ -2199,9 +2205,11 @@
       w(0, "RIFF"); dv.setUint32(4, 36 + 2 * n, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
       dv.setUint32(24, sr, true); dv.setUint32(28, 2 * sr, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, 2 * n, true);
       for (i = 0; i < n; i++) { var v = Math.max(-1, Math.min(1, x[i])); dv.setInt16(44 + 2 * i, v < 0 ? v * 32768 : v * 32767, true); }
-      return ownB64(new Uint8Array(dv.buffer));
+      return dv.buffer;
     });
   }
+  window.ruachReaderOwn = { load: function (f) { ownLoad(f); }, play: function (a, b) { ownPlay(a, b); }, stop: function () { ownStop(); },   // HERESY 3290: for the checks
+    state: function () { return { buf: !!OW.buf, rate: OW.buf ? OW.buf.sampleRate : 0, len: ownLen(), a: OW.a, b: OW.b, el: OW.src && OW.src.pause ? OW.src : null, asked: !!OW.src, url: OW.url, from: OW.from, to: OW.to }; } };
   function ownBind() {
     var cv = $("rdOwnWave"), box = $("rdOwnWaveBox");
     var tAt = function (ev) { var r = cv.getBoundingClientRect(); return Math.max(0, Math.min(ownLen(), (ev.clientX - r.left) / r.width * ownLen())); };

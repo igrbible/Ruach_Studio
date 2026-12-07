@@ -190,6 +190,9 @@
     gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
     braces: '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
     music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    // HERESY 3289 (Viktor 06.12.2026: the button half again as wide, «с чёткой волной, как на странице загрузки»): the players' equalizer, the loading
+    // veil's own sine (index.html, HERESY 2892: three and a half waves tapered to the line at both ends) drawn still, on a canvas 36 wide (WIDE below)
+    eq: '<path d="M2 12 L2.33 12 L2.67 11.98 L3 11.95 L3.33 11.88 L3.67 11.78 L4 11.66 L4.33 11.54 L4.67 11.42 L5 11.33 L5.33 11.30 L5.67 11.35 L6 11.50 L6.33 11.75 L6.67 12.12 L7 12.58 L7.33 13.12 L7.67 13.72 L8 14.31 L8.33 14.86 L8.67 15.31 L9 15.60 L9.33 15.70 L9.67 15.57 L10 15.18 L10.33 14.53 L10.67 13.64 L11 12.53 L11.33 11.26 L11.67 9.91 L12 8.54 L12.33 7.26 L12.67 6.15 L13 5.30 L13.33 4.78 L13.67 4.63 L14 4.90 L14.33 5.59 L14.67 6.68 L15 8.11 L15.33 9.83 L15.67 11.72 L16 13.69 L16.33 15.62 L16.67 17.39 L17 18.89 L17.33 20.04 L17.67 20.76 L18 21 L18.33 20.76 L18.67 20.04 L19 18.89 L19.33 17.39 L19.67 15.62 L20 13.69 L20.33 11.72 L20.67 9.83 L21 8.11 L21.33 6.68 L21.67 5.59 L22 4.90 L22.33 4.63 L22.67 4.78 L23 5.30 L23.33 6.15 L23.67 7.26 L24 8.54 L24.33 9.91 L24.67 11.26 L25 12.53 L25.33 13.64 L25.67 14.53 L26 15.18 L26.33 15.57 L26.67 15.70 L27 15.60 L27.33 15.31 L27.67 14.86 L28 14.31 L28.33 13.72 L28.67 13.12 L29 12.58 L29.33 12.12 L29.67 11.75 L30 11.50 L30.33 11.35 L30.67 11.30 L31 11.33 L31.33 11.42 L31.67 11.54 L32 11.66 L32.33 11.78 L32.67 11.88 L33 11.95 L33.33 11.98 L33.67 12 L34 12"/>',
     spectrum: '<path d="M3 21h18"/><path d="M5 17v-3"/><path d="M9 17V7"/><path d="M13 17V4"/><path d="M17 17v-6"/><path d="M21 17v-2"/>',
     folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
     star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
@@ -324,8 +327,9 @@
     if (!(name in CLOSED)) CLOSED[name] = String(UI[name] || "").replace(/<path(?![^>]*\bclass=)([^>]*\bd="[^"]*[zZ]\s*")/g, '<path class="c"$1');
     return CLOSED[name];
   }
+  var WIDE = { eq: 36 };                               // HERESY 3289: drawings wider than the 24 of the rest (their CSS gives the width)
   function ui(name, cls) {
-    return UI[name] ? '<svg class="ui-ico ui-' + name + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + closed(name) + "</svg>" : "";
+    return UI[name] ? '<svg class="ui-ico ui-' + name + (cls ? " " + cls : "") + '" viewBox="0 0 ' + (WIDE[name] || 24) + ' 24" aria-hidden="true" focusable="false">' + closed(name) + "</svg>" : "";
   }
   function paths(name) { return UI[name] ? closed(name) : ""; }   // HERESY 2873: a drawing's inside, for an <svg> that keeps its own classes
   window.HeresyIcons = { svg: svg, dress: dress, ui: ui, paths: paths, names: Object.keys(ICONS) };

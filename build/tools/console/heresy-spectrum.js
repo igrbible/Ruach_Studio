@@ -188,10 +188,10 @@
     if (!(b.length === 2 && b[0] === 0x1f && b[1] === 0x8b) || !GZ) return Promise.resolve(raw);
     return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   }
-  function fromLab(name, say, source, mode, signal) {
+  function fromLab(name, say, source, mode, signal, shape) {
     var started = performance.now(), tries = 0;
     function ask() {
-      return fetch("/lab/spectrum?name=" + encodeURIComponent(name) + (GZ ? "&z=1" : "") + (source ? "&source=" + encodeURIComponent(source) : "") + (mode && mode !== "mono" ? "&mode=" + mode : ""), signal ? { signal: signal } : {}).then(function (r) {   // HERESY 1740; 3193: its signal; 3219: &z=1
+      return fetch("/lab/spectrum?name=" + encodeURIComponent(name) + (GZ ? "&z=1" : "") + (source ? "&source=" + encodeURIComponent(source) : "") + (mode && mode !== "mono" ? "&mode=" + mode : "") + (shape ? "&" + shape : ""), signal ? { signal: signal } : {}).then(function (r) {   // HERESY 1740; 3193: its signal; 3219: &z=1; 3289: &lift=&eq=
         if (r.status === 202) {
           say("Forge is measuring\u2026 " + Math.round((performance.now() - started) / 1000) + "s");
           return new Promise(function (resolve) { setTimeout(resolve, 1000); }).then(ask);
@@ -239,7 +239,7 @@
     for (var j = 0; j < cache.length; j++) if (cache[j].url === take.url) return live ? cache[j].promise : joined(cache[j]);
     if (!take.name) return Promise.reject(new Error("no take name"));
     var ctl = live && typeof AbortController === "function" ? new AbortController() : null;
-    var p = fromLab(take.name, say || function () {}, take.source, "", ctl ? ctl.signal : null);
+    var p = fromLab(take.name, say || function () {}, take.source, "", ctl ? ctl.signal : null, take.shape || "");   // HERESY 3289: a stream made with its curve
     var c = { url: take.url, promise: p, ctl: ctl, name: take.name };
     cache.unshift(c);
     if (cache.length > 6) cache.length = 6;

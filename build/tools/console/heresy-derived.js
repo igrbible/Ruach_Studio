@@ -1246,7 +1246,7 @@
       '<span class="cmp-fill"></span>' +
       (rated ? '<button type="button" class="cmp-dis" data-cmp="dis" aria-pressed="' + !hideDis + '" aria-label="Disliked" data-tip="' + DIS_TIP + '">' + ico("dislike") + "</button>" : "") +   // HERESY 1995
       '<span class="cmp-cache cmp-mem" data-tip="Each version fetched whole into memory as the window opens: a switch plays from memory, not the network">' +   // HERESY 1621; 2044: a graph, its words in the tip
-      '<svg class="cmp-mem-g" viewBox="0 0 60 20" aria-hidden="true"></svg><span class="cmp-mem-t"></span></span>' +
+      '<svg class="cmp-mem-g" viewBox="0 0 4 18" aria-hidden="true"></svg><span class="cmp-mem-t"></span></span>' +
       "</div>" +
       '<ol class="cmp-list">' + versions.map(function (v, i) {
         return '<li class="cmp-li" data-cmp-li="' + i + '"><button type="button" class="cmp-row" data-cmp-i="' + i + '"><span class="cmp-n mono">' + (i + 1) + '</span><span class="cmp-name">' + esc(v.label) + '<span class="cmp-off mono" data-cmp-off="' + i + '" hidden></span></span>' +   // HERESY 2000: its lag
@@ -1254,6 +1254,9 @@
       }).join("") + "</ol></div>";
     document.body.appendChild(back);
     var box = back.querySelector(".cmp-box"), wave = box.querySelector(".cmp-wave"), playBtn = box.querySelector(".cmp-play"), dragging = false;
+    // HERESY 3288: the player's equalizer here too, one setting for every version (heresy-eq.js puts its button after the volume and its sign in the
+    // head); taken away as the window closes. HERESY 3289: each version makes its copy with the curve as with its lift (ldMake, below), no Web Audio
+    var eqOff = window.HeresyEq && window.HeresyEq.compare ? window.HeresyEq.compare(box) : null;
     box.classList.toggle("is-tall", cmpGet(CMP_TALL) === "1");   // HERESY 2996: off until lit
     // HERESY 2057 (Viktor: «куда подевалась кнопка вывода второго оверлея листовкой сравниваемых треков?»): in Blind the sheet hid with the titles; it stays
     // when every version has the same style and lyrics (it tells nothing apart then), its name masked
@@ -1343,6 +1346,12 @@
                known: versions.map(function (v) { return !v.take; }), copies: versions.map(function () { return null; }), stale: [], used: versions.map(function () { return 0; }),
                making: {}, swaps: 0, why: "", timer: 0 };
     var LD_KEEP = 4;                                    // copies kept at most (a 6-minute take's is about 105 MB)
+    // HERESY 3289 (Viktor 06.12.2026: «Я абсолютно против Web Audio»): the equalizer's curve made into each version's copy with its gain, one curve
+    // for all (heresy-eq.js); a version needs a copy when its gain passes 1 or a curve is on, and a copy is its own only with the same gain and curve
+    function ldEq() { return window.HeresyEq && window.HeresyEq.params ? window.HeresyEq.params() : null; }
+    function ldSig() { var e = ldEq(); return e && window.RuachEq ? window.RuachEq.param(e.pre, e.g) : ""; }
+    function ldNeed(g) { return g > 1 + 1e-6 || !!ldEq(); }
+    function ldOwn(c, u, g) { return !!c && c.src === u && Math.abs(c.g - g) < 1e-9 && (c.eq || "") === ldSig(); }
     // HERESY 2044: the window's volume, to 150 %: to 100 % the elements' own, past it the lift's (2835)
     var VOL = { v: 1, from: null }, volKept = parseFloat(cmpGet(CMP_VOL));
     if (isFinite(volKept)) VOL.v = Math.max(0, Math.min(1.5, volKept));
@@ -1358,8 +1367,8 @@
       if (!u) return null;
       if (!window.RuachStudioAudio || LD.why) return u;
       if (LD.on && !LD.known[i]) return null;          // its +dB still on its way
-      if (!(g > 1 + 1e-6)) return u;
-      return c && c.src === u && Math.abs(c.g - g) < 1e-9 ? c.url : null;
+      if (!ldNeed(g)) return u;
+      return ldOwn(c, u, g) ? c.url : null;
     }
     function ldTrim() {                                 // past four copies the least played one goes (never the one playing, nor one waited for)
       LD.stale = LD.stale.filter(function (c) {
@@ -1377,14 +1386,17 @@
         LD.stale.push(LD.copies[j]); LD.copies[j] = null;
       }
     }
-    function ldMake(i) {                                // version i's copy at its gain now, one at a time, then put in (ldLanded)
-      var u = cached[i], g = ldGain(i), key = i + "|" + g, c0 = LD.copies[i];
-      if (!u || !window.RuachStudioAudio || LD.why || (LD.on && !LD.known[i]) || !(g > 1 + 1e-6)) return;
-      if (c0 && c0.src === u && Math.abs(c0.g - g) < 1e-9) return;
+    function ldMake(i) {                                // version i's copy at its gain and the curve now, one at a time, then put in (ldLanded)
+      var u = cached[i], g = ldGain(i), eq = ldEq(), key = i + "|" + g + "|" + ldSig(), c0 = LD.copies[i];
+      if (!u || !window.RuachStudioAudio || LD.why || (LD.on && !LD.known[i]) || !ldNeed(g)) return;
+      var mine = !!eq && i === active && !!window.HeresyEq;   // the popup says the copy being made for the version playing, and its «over»
+      if (ldOwn(c0, u, g)) { if (mine) window.HeresyEq.report({ copy: c0 }); return; }
       if (LD.making[key]) return;
       LD.making[key] = true;
-      window.RuachStudioAudio.render(u, g).then(function (c) {
+      if (mine) window.HeresyEq.report({ making: true });
+      window.RuachStudioAudio.render(u, g, eq).then(function (c) {
         delete LD.making[key];
+        if (mine) window.HeresyEq.report({ making: false, copy: c });
         if (!back.isConnected) { window.RuachStudioAudio.revoke(c.url); return; }
         if (LD.copies[i]) LD.stale.push(LD.copies[i]);
         LD.copies[i] = c; LD.used[i] = Date.now();
@@ -1392,7 +1404,8 @@
       }, function (e) {                                 // said, never silent: the versions play as they are
         delete LD.making[key];
         LD.why = String((e && e.message) || e);
-        (window.HeresyToast || say)(tt("The take plays as it is, without its lift: {0}").replace("{0}", LD.why));
+        if (mine) window.HeresyEq.report({ making: false, why: LD.why });
+        (window.HeresyToast || say)(tt(eq ? "The take plays as it is, without the curve: {0}" : "The take plays as it is, without its lift: {0}").replace("{0}", LD.why));
         ldLanded(i);
       });
     }
@@ -1483,18 +1496,22 @@
     // HERESY 1716 (Viktor 22.10.2026: «Форсированную загрузку треков для сравнения, кеширование и прогресс бар, пока не загрузится, чтобы переключение
     // было моментальным»): every version fetched whole as the window opens, three at a time, the chosen one first, each read as it comes so a bar shows
     // the bytes and the line says the megabytes; a version streams as before only until its copy is in
+    // HERESY 3289 (Viktor 06.12.2026: a dozen at once is forever on remote access, and their bars grew far too thin): two at a time, in the list's order
+    // after the chosen one; each bar 4 px wide and 2 px apart, never squeezed, past 24 a second row; a version whole in memory a green dot in its row
     var got = versions.map(function () { return 0; }), size = versions.map(function () { return 0; });
     function paintLoad() {                               // HERESY 2044 (Viktor: «динамичный SVG граф 1x3… полупрозрачно… не кнопка, а статистика»): a column a version, filled as it comes
       var g = box.querySelector(".cmp-mem-g");
       if (!g) return;
-      var n = versions.length, W = 60, H = 20, gap = n > 8 ? 1.5 : 4,   // HERESY 2044e: air between the columns
-          cw = Math.max(1, (W - gap * (n - 1)) / n), out = "";
+      var n = versions.length, H = 18, cw = 4, gap = 2, ROW = 24, cols = Math.min(n, ROW), rows = Math.ceil(n / ROW) || 1,   // HERESY 3289: 4 px, 2 apart
+          W = cols * (cw + gap) - gap, HH = rows * (H + gap) - gap, out = "";
       for (var i = 0; i < n; i++) {
-        var fr = cached[i] ? 1 : size[i] > 0 ? Math.min(1, got[i] / size[i]) : 0, x = (i * (cw + gap)).toFixed(2), fh = fr * H;
-        out += '<rect class="cmp-mem-bg" x="' + x + '" y="0" width="' + cw.toFixed(2) + '" height="' + H + '" rx="1"/>' +
-          '<rect class="cmp-mem-in' + (cached[i] ? " is-in" : "") + '" x="' + x + '" y="' + (H - fh).toFixed(2) + '" width="' + cw.toFixed(2) + '" height="' + fh.toFixed(2) + '" rx="1"/>';
+        var fr = cached[i] ? 1 : size[i] > 0 ? Math.min(1, got[i] / size[i]) : 0, x = (i % ROW) * (cw + gap), y0 = Math.floor(i / ROW) * (H + gap), fh = fr * H;
+        out += '<rect class="cmp-mem-bg" x="' + x + '" y="' + y0 + '" width="' + cw + '" height="' + H + '" rx="1"/>' +
+          '<rect class="cmp-mem-in' + (cached[i] ? " is-in" : "") + '" x="' + x + '" y="' + (y0 + H - fh).toFixed(2) + '" width="' + cw + '" height="' + fh.toFixed(2) + '" rx="1"/>';
       }
+      g.setAttribute("viewBox", "0 0 " + W + " " + HH); g.style.width = W + "px"; g.style.height = HH + "px";
       g.innerHTML = out;
+      Array.prototype.forEach.call(box.querySelectorAll(".cmp-row"), function (r) { r.classList.toggle("is-in", !!cached[+r.dataset.cmpI]); });   // HERESY 3289: the green dot
       box.querySelector(".cmp-mem").classList.toggle("is-full", cached.every(Boolean));
     }
     function fetchWhole(i) {
@@ -1521,7 +1538,7 @@
       var order = versions.map(function (v, i) { return i; }).sort(function (x, y) { return (x === active ? 0 : 1) - (y === active ? 0 : 1); });
       var k = 0, running = 0;
       var go = function () {
-        while (running < 3 && k < order.length && back.isConnected) {
+        while (running < 2 && k < order.length && back.isConnected) {   // HERESY 3289: two at a time (three, a dozen were forever far away)
           (function (i) {
             running++;
             fetchWhole(i).then(function (b) { if (!back.isConnected) return; cached[i] = URL.createObjectURL(b); useCached(i); wantPeaks(i); wholeIn(i); if (window.RuachStudioAudio) ldAhead(); },   // HERESY 2835: lifted ahead
@@ -1907,6 +1924,7 @@
       active = i; LD.used[i] = Date.now();
       var want = cached[i] ? ldSrc(i) : null;          // HERESY 2835: its sound for now (its whole, or that lifted) in before its second
       if (want && to.getAttribute("src") !== want) { to.src = want; to.dataset.cached = "1"; paintCached(); }
+      if (want && LD.copies[i] && want === LD.copies[i].url && LD.copies[i].eq && window.HeresyEq) window.HeresyEq.report({ copy: LD.copies[i] });   // HERESY 3289: its own «over»
       if (to.readyState >= 1) place(); else to.addEventListener("loadedmetadata", place, { once: true });
       if (playing && ((!cached[i] && !noWhole[i]) || (cached[i] && !want))) {   // HERESY 2627: the switch waits for the copy (2835: or its lift), the one it leaves silent meanwhile
         from.pause(); wantPlay = true; waitFor = i;
@@ -1979,6 +1997,7 @@
       if (window.HeresyLiveSpec && window.HeresyLiveSpec.mirror) window.HeresyLiveSpec.mirror(null);   // HERESY 3010: the head's copy given back
       clearInterval(tick);
       back.remove();
+      if (eqOff) eqOff();                                // HERESY 3288
     }
     function key(e) {
       if (document.querySelector(".hd-back")) return;   // HERESY 1724: a dialog over the window (the note) has the keys
@@ -2313,6 +2332,8 @@
       volPaint();
     });
     volEl.addEventListener("change", function () { clearTimeout(LD.timer); LD.timer = setTimeout(ldSync, 250); });   // HERESY 2835: the lift past 100 % once the hand lets go
+    var onEq = function () { if (!back.isConnected) return window.removeEventListener("ruach-eq", onEq); LD.why = ""; ldSync(); };   // HERESY 3289: a new curve, or Bypass: the one playing at once
+    window.addEventListener("ruach-eq", onEq);
     volPaint();
     var tick = setInterval(paint, 250);
     back.cmpChecks = { audio: function () { return cur(); }, wants: function () { return wantPlay; }, scale: function () { return typeof scaleTop === "function" ? scaleTop() : null; },   // HERESY 2092 · 2094: for the checks
@@ -2321,7 +2342,7 @@
         var a = cur(), src = a.getAttribute("src") || "", c = window.RuachStudioAudio ? window.RuachStudioAudio.of(src) : null;
         return { on: LD.on, v: VOL.v, active: active, gain: ldGain(active), db: LD.db[active], known: LD.known[active], volume: a.volume, plays: c ? "copy" : src && src === cached[active] ? "file" : src ? "other" : "",
                  copy: c ? { g: c.g, clipped: c.clipped, over: c.over, bytes: c.bytes, ms: c.ms, decodeMs: c.decodeMs, packMs: c.packMs, src: c.src === cached[active] } : null, copies: LD.copies.filter(Boolean).length, making: Object.keys(LD.making).length,
-                 swaps: LD.swaps, waitFor: waitFor, why: LD.why, cached: cached.map(Boolean) };
+                 swaps: LD.swaps, waitFor: waitFor, why: LD.why, cached: cached.map(Boolean), eq: c ? c.eq || "" : "", eqWanted: ldSig(), src: src };   // HERESY 3289
       } };
     if (cmpGet(CMP_BLIND) === "1") setBlind(true);       // HERESY 2009: blind as it was left
     paintRates();

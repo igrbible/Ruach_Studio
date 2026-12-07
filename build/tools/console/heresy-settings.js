@@ -22,6 +22,9 @@
   // too. Of what stays local here, the running jobs and the stamp are this browser's state and go with the page; everything else is a secret and stays
   // in the page it was typed into. One list, read there (HeresySettings.secrets): a key added to KEEP_LOCAL stays behind unless it is named below
   var MOVES_TO_HTTPS = { "yue2.jobs": 1, "yue2.savedAt": 1 };
+  // HERESY 3288: the players' equalizer (heresy-eq.js) stays in this browser and out of the file: a curve is for the headphones or speakers of this
+  // machine, and another device keeps its own; the Engine's Reset still clears it here
+  var BROWSER_ONLY = /^yue2\.eq\./;
   var SECRETS = Object.freeze(Object.keys(KEEP_LOCAL).filter(function (k) { return !MOVES_TO_HTTPS[k]; }));
   // ?scope=NAME in the page address keeps a separate file (a test page must not write into yours)
   var SCOPE = (function () { try { return new URLSearchParams(location.search).get("scope") || ""; } catch (e) { return ""; } })();
@@ -35,7 +38,7 @@
     if (!s) return keys;
     for (var i = 0; i < s.length; i++) {
       var k = s.key(i);
-      if (k && k.indexOf(PREFIX) === 0 && !KEEP_LOCAL[k]) keys[k] = s.getItem(k);
+      if (k && k.indexOf(PREFIX) === 0 && !KEEP_LOCAL[k] && !BROWSER_ONLY.test(k)) keys[k] = s.getItem(k);
     }
     return keys;
   }
@@ -61,7 +64,7 @@
       // patch) keeps its own where both have a key: the file may hold another browser's.
       if (!mine && Object.keys(local).length) diskNewer = false;
       Object.keys(keys).forEach(function (k) {
-        if (k.indexOf(PREFIX) !== 0 || KEEP_LOCAL[k]) return;
+        if (k.indexOf(PREFIX) !== 0 || KEEP_LOCAL[k] || BROWSER_ONLY.test(k)) return;
         if (!(k in local) || diskNewer) s.setItem(k, keys[k]);
       });
       // HERESY 3023 (the review, 26.11.2026: a draft taken out of the claude scope's file came back from a probe page's storage, sent as new): a key the
@@ -112,6 +115,7 @@
     var s = ls();
     met = false;            // nothing more from this page
     if (s) Object.keys(collect()).concat([STAMP]).forEach(function (k) { s.removeItem(k); });
+    if (s) for (var i = s.length - 1; i >= 0; i--) { var bk = s.key(i); if (bk && BROWSER_ONLY.test(bk)) s.removeItem(bk); }   // HERESY 3288
     return send({ reset: true, saved_at: Date.now() / 1000, keys: {}, removed: [] })
       .then(function () { location.reload(); }, function () { location.reload(); });
   }

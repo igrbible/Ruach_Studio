@@ -18,18 +18,26 @@ uint32 LE header length, the header JSON, then the spectrogram as uint8 (0.5 dB 
 -120 dB, frame after frame), the Welch average as float32 dB and the six band energies as
 float32 dB. About 10 MB for 7 minutes, against 80–120 MB of audio the page used to fetch.
 
-    spectrum_job.py AUDIO.wav OUT.spec [mono|lr|ms|pan]
+    spectrum_job.py AUDIO.wav OUT.spec [mono|lr|ms|pan] [G;PRE,G1,…,G30]
 """
 import json, struct, sys, wave
 import numpy as np
 
 src, out = sys.argv[1], sys.argv[2]
 mode = sys.argv[3] if len(sys.argv) > 3 else "mono"   # HERESY 1740
+# HERESY 3289: «G;PRE,G1,…,G30», the take as a player streams it with its lift and the equalizer's curve (lab/lift_stream.py makes both the same way)
+SHAPE = sys.argv[4] if len(sys.argv) > 4 else ""
+if SHAPE:
+    import lift_stream
+    _g, _e = SHAPE.split(";", 1)
+    G_LIFT, EQ = float(_g), lift_stream.eq_parse(_e)
 if mode not in ("mono", "lr", "ms", "pan"):
     raise SystemExit(f"unknown mode {mode}")
 if not src.lower().endswith(".wav"):          # HERESY 1021: FLAC stems, read by soundfile
     import soundfile as sf
     data, sr = sf.read(src, dtype="float64", always_2d=True)
+    if SHAPE:                                      # HERESY 3289
+        data = lift_stream.shaped(data.reshape(-1), data.shape[1], sr, G_LIFT, EQ).reshape(data.shape)
     x, sw, ch = data.mean(1), 0, 1
     both = data[:, :2] if data.shape[1] >= 2 else None   # HERESY 1740: the two sides, for the modes that want them
 else:
@@ -47,6 +55,8 @@ elif sw == 4:
     x = np.frombuffer(raw, np.int32) / 2 ** 31
 else:
     raise SystemExit(f"unsupported sample width {sw}")
+if sw != 0 and SHAPE:                              # HERESY 3289: the samples as the stream with its curve decodes them
+    x = lift_stream.shaped(np.asarray(x, np.float64), ch, sr, G_LIFT, EQ)
 if sw != 0:
     both = np.asarray(x, np.float64).reshape(-1, ch)[:, :2] if ch > 1 else None   # HERESY 1740
 x = x.reshape(-1, ch).mean(1).astype(np.float64) if ch > 1 else np.asarray(x, np.float64)
