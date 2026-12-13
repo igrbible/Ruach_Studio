@@ -3100,20 +3100,26 @@
     $("editGuard").addEventListener("change", function () { store(EDIT_KEY, this.value === "pitch" ? null : this.value); });
   }
 
-  $("abcInstrumental").addEventListener("click", function () {
+  function prepareInstrumentalScore(backing) {
     var abc = $("abc").value.trim();
-    if (!abc) return toast("Plan or paste a score first; this moves its vocal melody to the instrument", "bad");
+    if (!abc) return toast("Plan or paste a score first", "bad");
     try {
-      var result = YueInstrumental.convert(abc);
-      keepForm("before");                              // HERESY 1596
+      var result = YueInstrumental.convert(backing ? YueInstrumental.rests(abc) : abc);
+      keepForm("before");
       $("abc").value = result.abc;
       $("instrumental").checked = true;
-      allModesYield();                                 // HERESY 3030: the two never both; 3092: said when All modes was on
-      toast(result.check.vocalNotes + " vocal notes moved to the instrument; Instrumental is on for Generate", "good");
+      allModesYield();
+      var message = backing
+        ? "Accompagnement prêt. Lance Générer pour écouter le résultat."
+        : result.check.vocalNotes + " vocal notes moved to the instrument; Instrumental is on for Generate";
+      toast(message, "good");
     } catch (error) {
       toast("Cannot convert this score: " + error.message, "bad");
     }
-  });
+  }
+
+  $("abcInstrumental").addEventListener("click", function () { prepareInstrumentalScore(false); });
+  $("abcBacking").addEventListener("click", function () { prepareInstrumentalScore(true); });
 
   // HERESY 1169 (Viktor 08.10.2026: «Открыл `[` и не закрыл. Целый блок проебал в синтезе... И из-за этого срань пошла в конце
   // трека»): a tag not closed or astray in the lyrics asks before the run: to the line, or as it is
@@ -4324,7 +4330,13 @@
         .then(function (y) {
           // HERESY 2898: on a CUDA card the songs' engine shares with it, the writer's model leaves it too (the lab checks it is that very card), said
           if (y && y.yielded && y.card === "cuda") toast(tr("The Writer's model left the card the song sings on, so the song has its memory; it loads again when the Writer is asked"));
-          return post("/synth", sent);
+          if (meta.task !== "instru-render") return post("/synth", sent);
+          return api("/props").then(function (props) {
+            if (!props || props.instru_deferred_library !== true) {
+              throw new Error("Redémarre Ruach avec le moteur recompilé pour publier uniquement l’instru nettoyée.");
+            }
+            return post("/synth?defer_library=1", sent);
+          });
         });
     }).then(function (data) {
       var job = registerJob(data.id, meta, body);
@@ -4630,6 +4642,7 @@
   function finishJob(job, data) {
     if (!isLive(job) || job.finishing) return;
     job.finishing = true;
+    if (job.task === "instru-render") return instruPublish(job);
     if (job.kind === "transcribe") { settle(job, "done"); chimeFor(job, true); return finishTranscription(job); }   // HERESY 1275
     if (job.request.plan) { settle(job, "done"); return finishPlan(job, data); }
     var names = data.takes || [];
@@ -13103,6 +13116,344 @@
   });
   $("transcriberModes").addEventListener("change", function () { store("yue2.transcriberModes", this.checked ? "1" : "0"); });
 
+  let applioBusy = false;
+  let applioModels = [];
+  const applioStatus = $("applioCoverStatus");
+  const applioProgress = $("applioCoverProgress");
+  const applioReferences = $("applioReferences");
+
+  function updateCoverReset() {
+    $("coverReset").disabled = applioBusy || $("coverAceGenerate").disabled;
+  }
+
+  function updateApplioControls() {
+    updateCoverReset();
+    const model = applioModels.find(item => item.id === $("applioCoverModel").value);
+    $("applioContinueVoice").hidden = !model?.resumable;
+    $("applioDeleteVoice").disabled = applioBusy || !model;
+    $("applioTrainVoice").disabled = applioBusy || !applioReferences.querySelector("input:checked");
+    for (const id of ["applioReferencePrepare", "applioReferenceAudio", "applioContinueVoice", "applioGenerateCover"]) {
+      $(id).disabled = applioBusy;
+    }
+  }
+
+  async function refreshApplioModels(selected) {
+    const menu = $("applioCoverModel");
+    const previous = selected || menu.value;
+    applioModels = await api("/lab/applio-cover?models=1");
+    menu.replaceChildren(...applioModels.map(model => new Option(model.title, model.id)));
+    if (applioModels.some(model => model.id === previous)) menu.value = previous;
+    updateApplioControls();
+  }
+
+  function coverStopControl(button, endpoint, status) {
+    let activeId = "", sending = false;
+    button.addEventListener("click", async () => {
+      if (!activeId || sending || button.disabled) return;
+      const jobId = activeId;
+      sending = button.disabled = true;
+      status.textContent = "Demande d’arrêt…";
+      try {
+        const job = await api(endpoint + "?cancel=" + encodeURIComponent(jobId), {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: "{}"
+        });
+        if (activeId === jobId) paint(jobId, job);
+      } catch (error) {
+        if (activeId === jobId) {
+          button.disabled = false;
+          toast(error.message || String(error), "bad");
+        }
+      } finally {
+        sending = false;
+      }
+    });
+    function paint(id, job) {
+      activeId = job.status === "running" && job.cancelable ? id : "";
+      button.hidden = !activeId;
+      button.disabled = sending || !!job.cancelling;
+      if (job.cancelling && job.status === "running") status.textContent = "Arrêt en cours…";
+    }
+    return paint;
+  }
+
+  const applioStop = coverStopControl($("applioStopCover"), "/lab/applio-cover", applioStatus);
+  const voiceStop = coverStopControl($("applioStopVoice"), "/lab/applio-cover", applioStatus);
+  const aceStop = coverStopControl($("coverAceStop"), "/lab/ace-cover", $("coverAceStatus"));
+
+  async function waitApplio(job, prefix = "", batch = null, stop = null) {
+    const started = Date.now();
+    const jobId = job.id;
+    while (job.status === "running") {
+      const elapsed = Math.floor((Date.now() - started) / 1000);
+      if (job.phase === "Entraînement Applio" && job.epochs) {
+        const percent = Math.floor(100 * job.epoch / job.epochs);
+        applioProgress.value = percent;
+        applioStatus.textContent = job.phase + " · Époque " + job.epoch + "/" + job.epochs + " · " + percent + " %";
+      } else {
+        const completed = batch ? batch.done : job.step;
+        const total = batch ? batch.total : job.total;
+        const percent = Math.floor(100 * completed / total);
+        applioProgress.value = percent;
+        applioStatus.textContent = prefix + job.phase + " · " + percent + " % des étapes · " + elapsed + " s";
+      }
+      if (stop) stop(jobId, job);
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      job = await api("/lab/applio-cover?id=" + encodeURIComponent(jobId));
+    }
+    if (stop) stop(jobId, job);
+    if (job.status === "cancelled") return job;
+    if (job.status !== "done") throw new Error((job.phase ? job.phase + " · " : "") + (job.error || "Le travail a échoué."));
+    applioProgress.value = batch ? Math.floor(100 * (batch.done + 1) / batch.total) : 100;
+    return job;
+  }
+
+  async function applioAction(action) {
+    if (applioBusy) return;
+    applioBusy = true;
+    updateApplioControls();
+    applioProgress.removeAttribute("value");
+    try {
+      await action();
+    } catch (error) {
+      applioProgress.value = 0;
+      applioStatus.textContent = error.message || String(error);
+    } finally {
+      voiceStop("", { status: "idle" });
+      applioBusy = false;
+      updateApplioControls();
+    }
+  }
+
+  $("applioCoverModel").addEventListener("change", updateApplioControls);
+  $("applioDeleteVoice").addEventListener("click", async () => {
+    const model = applioModels.find(item => item.id === $("applioCoverModel").value);
+    if (!model || applioBusy) return;
+    const message = "Supprimer définitivement « " + model.title + " » ?\n\n" +
+      "Les poids, l’index et les fichiers d’entraînement associés seront supprimés de Ruach. Tes audios sources et tes covers enregistrés seront conservés.";
+    const confirmed = window.HeresyDialog
+      ? await window.HeresyDialog.confirm(message, { ok: "Supprimer la voix" })
+      : window.confirm(message);
+    if (!confirmed) return;
+
+    await applioAction(async () => {
+      applioStatus.textContent = "Suppression de la voix…";
+      const query = new URLSearchParams(location.search);
+      query.set("delete_model", "1");
+      await api("/lab/applio-cover?" + query, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: model.id })
+      });
+      await refreshApplioModels();
+      applioProgress.value = 0;
+      applioStatus.textContent = "Voix supprimée · " + model.title;
+    });
+  });
+
+  $("applioReferenceAudio").addEventListener("change", function () {
+    applioReferences.replaceChildren();
+    updateApplioControls();
+  });
+  applioReferences.addEventListener("change", updateApplioControls);
+
+  $("applioReferencePrepare").addEventListener("click", () => applioAction(async () => {
+    const files = Array.from($("applioReferenceAudio").files);
+    if (!files.length || files.length > 12) throw new Error("Choisis entre 1 et 12 morceaux.");
+    applioReferences.replaceChildren();
+    for (const [number, file] of files.entries()) {
+      const prefix = "Morceau " + (number + 1) + "/" + files.length + " · ";
+      applioStatus.textContent = prefix + "Envoi";
+      const query = new URLSearchParams({ file: file.name, reference: "1" });
+      const job = await waitApplio(await api("/lab/applio-cover?" + query, {
+        method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file
+      }), prefix, { done: number, total: files.length }, voiceStop);
+      if (job.status === "cancelled") {
+        applioStatus.textContent = "Séparation arrêtée. Les voix déjà isolées restent disponibles.";
+        return;
+      }
+      const row = document.createElement("div");
+      const label = document.createElement("label");
+      const keep = document.createElement("input");
+      keep.type = "checkbox";
+      keep.checked = true;
+      keep.value = job.reference;
+      label.append(keep, " " + file.name);
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.preload = "none";
+      audio.src = "/lab/applio-cover?preview=" + encodeURIComponent(job.reference);
+      row.append(label, audio);
+      applioReferences.append(row);
+    }
+    applioStatus.textContent = "Écoute les voix isolées et décoche les prises à écarter.";
+  }));
+
+  async function trainApplio(resume = "") {
+    await applioAction(async () => {
+      const references = Array.from(applioReferences.querySelectorAll("input:checked"), input => input.value);
+      const title = $("applioVoiceName").value.trim();
+      if (!resume && (!title || !references.length)) throw new Error("Nomme la voix et sélectionne les prises à entraîner.");
+      applioStatus.textContent = "Démarrage de l’entraînement…";
+      const job = await waitApplio(await api("/lab/applio-cover?train=1", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, references, resume, epochs: resume ? 100 : Number($("applioEpochs").value) })
+      }), "", null, voiceStop);
+      if (job.status === "cancelled") {
+        applioStatus.textContent = "Entraînement arrêté.";
+        return;
+      }
+      await refreshApplioModels(job.model);
+      applioStatus.textContent = "Voix prête et sélectionnée pour le cover.";
+    });
+  }
+
+  $("applioTrainVoice").addEventListener("click", () => trainApplio());
+  $("applioContinueVoice").addEventListener("click", () => trainApplio($("applioCoverModel").value));
+  $("applioGenerateCover").addEventListener("click", () => applioAction(async () => {
+    const audio = $("applioCoverAudio").files[0];
+    const model = $("applioCoverModel").value;
+    if (!audio || !model) throw new Error("Choisis un morceau et une voix.");
+    const query = new URLSearchParams({
+      model,
+      index_rate: $("applioIndexRate").value || "0",
+      file: audio.name,
+      title: audio.name.replace(/\.[^.]+$/, "") + " · Cover Applio",
+      scope: new URLSearchParams(location.search).get("scope") || ""
+    });
+    applioStatus.textContent = "Envoi du morceau…";
+    let job;
+    try {
+      job = await waitApplio(await api("/lab/applio-cover?" + query, {
+        method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: audio
+      }), "", null, applioStop);
+    } finally {
+      applioStop("", { status: "idle" });
+    }
+    if (job.status === "cancelled") {
+      applioStatus.textContent = "Cover arrêté.";
+      return;
+    }
+    if (window.HeresyCollection) window.HeresyCollection.landed([job.take.name]);
+    await refreshLibrary();
+    applioStatus.textContent = "Mix et voix seule enregistrés dans le Bibliothécaire.";
+  }));
+
+  $("coverWorkflow").addEventListener("change", function () {
+    $("coverWorkflowApplio").hidden = this.value !== "applio";
+    $("coverWorkflowAce").hidden = this.value !== "ace";
+  });
+  function resetCoverScreen() {
+    if (applioBusy || $("coverAceGenerate").disabled) return;
+
+    for (const input of $("view-cover").querySelectorAll('input[type="file"], input[type="text"], input[type="number"], textarea')) {
+      input.value = input.defaultValue;
+    }
+    for (const audio of applioReferences.querySelectorAll("audio")) audio.pause();
+    applioReferences.replaceChildren();
+
+    $("applioEpochs").value = "50";
+    const models = $("applioCoverModel");
+    if (Array.from(models.options).some(option => option.value === "wadoud")) models.value = "wadoud";
+    else models.selectedIndex = models.options.length ? 0 : -1;
+    $("coverAceMode").value = "cover";
+
+    applioProgress.value = 0;
+    applioStatus.textContent = "";
+    $("coverAceStatus").textContent = "";
+    for (const stop of [applioStop, voiceStop, aceStop]) stop("", { status: "idle" });
+
+    const workflow = $("coverWorkflow");
+    workflow.value = "applio";
+    workflow.dispatchEvent(new Event("change"));
+    $("view-cover").scrollTop = 0;
+    updateApplioControls();
+  }
+
+  $("coverReset").addEventListener("click", resetCoverScreen);
+  $("coverAceGenerate").addEventListener("click", generateAceCover);
+
+  async function generateAceCover() {
+    const field = name => $("coverAce" + name);
+    var button = $("coverAceGenerate"), status = field("Status");
+    if (button.disabled) return;
+    var audio = field("Audio").files[0], recipe = field("Recipe").files[0];
+    if (!audio) {
+      status.textContent = "Sélectionne le morceau source.";
+      return;
+    }
+    button.disabled = true;
+    updateCoverReset();
+    try {
+      var params = recipe ? JSON.parse((await recipe.text()).replace(/^\uFEFF/, "")) : {
+        task_type: "cover", audio_cover_strength: 1, cover_noise_strength: 0,
+        shift: 3, solver: "heun", scheduler: "linear_quadratic",
+        seed: crypto.getRandomValues(new Uint32Array(1))[0],
+        synth_batch_size: 1
+      };
+      if (!params || Array.isArray(params) || !["cover", "cover-nofsq"].includes(params.task_type)) {
+        throw new Error("Choisis un JSON exporté depuis un Cover ACE-Step.");
+      }
+      params.task_type = field("Mode").value;
+      var coverStrength = field("Strength");
+      if (coverStrength.value !== "") {
+        if (!coverStrength.checkValidity()) throw new Error("Indique une influence entière entre 0 et 100 %.");
+        params.audio_cover_strength = coverStrength.valueAsNumber / 100;
+      }
+      var coverSeed = field("Seed");
+      if (coverSeed.value !== "") {
+        if (!coverSeed.checkValidity()) throw new Error("Entre une graine entière entre 0 et 4 294 967 295.");
+        params.seed = coverSeed.valueAsNumber;
+      }
+      var style = field("Style").value.trim();
+      var lyrics = field("Lyrics").value.trim();
+      if (style) params.caption = style;
+      if (lyrics) params.lyrics = lyrics;
+      if (!String(params.caption || "").trim()) throw new Error("Indique le style du cover.");
+      if (!recipe && !lyrics) throw new Error("Colle les paroles à chanter dans le champ Paroles.");
+      params.output_format = "wav32";
+      delete params.music_source;
+      delete params.source_song_id;
+      delete params.reference_song_id;
+      var form = new FormData();
+      form.append("request", new Blob([JSON.stringify([params])], { type: "application/json" }), "request.json");
+      form.append("audio", audio);
+      form.append("ref_audio", field("Reference").files[0] || audio);
+      var query = new URLSearchParams({
+        title: audio.name.replace(/\.[^.]+$/, "") + " · Cover ACE-Step",
+        scope: new URLSearchParams(location.search).get("scope") || ""
+      });
+      status.textContent = "Envoi du morceau au serveur ACE-Step…";
+      // Ruach forwards raw uploads to the lab. Posting FormData directly
+      // lets the HTTP front end consume the parts before the lab sees them.
+      var encoded = new Response(form);
+      query.set("content_type", encoded.headers.get("Content-Type"));
+      var job = await api("/lab/ace-cover?" + query, {
+        method: "POST", headers: { "Content-Type": "application/octet-stream" },
+        body: await encoded.blob()
+      });
+      status.textContent = "Cover ACE-Step en cours…";
+      var result = { status: "running", cancelable: true };
+      do {
+        aceStop(job.id, result);
+        await new Promise(function (resolve) { setTimeout(resolve, 3000); });
+        result = await api("/lab/ace-cover?id=" + encodeURIComponent(job.id));
+      } while (result.status === "running");
+      if (result.status === "cancelled") {
+        status.textContent = "Cover arrêté.";
+        return;
+      }
+      if (result.status !== "done") throw new Error(result.error || "Le cover a échoué.");
+      if (window.HeresyCollection) window.HeresyCollection.landed([result.take.name]);
+      await refreshLibrary();
+      status.textContent = "Cover enregistré dans le Bibliothécaire : " + result.take.title;
+    } catch (error) {
+      status.textContent = error.message || String(error);
+    } finally {
+      aceStop("", { status: "idle" });
+      button.disabled = false;
+      updateCoverReset();
+    }
+  }
+
   $("coverFromAudio").addEventListener("click", function () {
     if (!STATE.transcriber) return packToast(PACK_LINES.cover, "transcriber");   // HERESY 2955
     var file = $("coverFile").files[0];
@@ -13163,6 +13514,16 @@
   });
 
   function finishTranscription(job) {
+    if (job.task === "instru") {
+      api("/job?id=" + encodeURIComponent(job.id) + "&result=1").then(function (data) {
+        if (!data || !data.abc) throw new Error("Le transcripteur n’a pas renvoyé de partition.");
+        $("instruAbc").value = data.abc;
+        instruStatus.textContent = "Partition prête. Vérifie la piste Ins, puis lance la génération.";
+      }).catch(function (error) {
+        instruStatus.textContent = error.message;
+      }).finally(function () { instruBusy(false); });
+      return;
+    }
     api("/job?id=" + encodeURIComponent(job.id) + "&result=1").then(function (data) {
       var abc = (data && data.abc) || "";
       if (!abc) throw new Error("The transcriber returned no score");
@@ -13185,11 +13546,243 @@
   }
 
   function transcriptionFailed(job, message) {
+    if (job.task === "instru") {
+      instruStatus.textContent = message;
+      instruBusy(false);
+      return;
+    }
     clearInterval(coverTicker);
     delete $("coverAudioStatus").dataset.busy;
     $("coverAudioStatus").textContent = message;
     $("coverFromAudio").disabled = !STATE.transcriber;
   }
+
+  /* INSTRU uses the native transcriber and the same score preparation as Minus. */
+  var instruStatus = $("instruStatus"), instruJob = null;
+
+  let instruVdjPair = null;
+  const instruVdjButton = $("instruSendVdj");
+
+  async function sendInstruToVdj(takeName, original) {
+    const query = new URLSearchParams({ name: takeName, file: original.name });
+    const result = await api("/lab/instru-vdj?" + query, {
+      method: "POST",
+      body: original.slice(0, original.size, "application/octet-stream")
+    });
+    if (!result.sent) throw new Error(result.error || "Envoi VirtualDJ incomplet.");
+  }
+
+  function sendLibraryInstruToVdj(takeName) {
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = ".wav,.flac,.ogg,.opus,.mp3,.m4a,.aac";
+    picker.hidden = true;
+    picker.addEventListener("cancel", function () { picker.remove(); }, { once: true });
+    picker.addEventListener("change", async function () {
+      const original = picker.files[0];
+      picker.remove();
+      if (!original) return;
+      toast("Export de l’instru vers VirtualDJ…");
+      try {
+        await sendInstruToVdj(takeName, original);
+        toast("Commandes envoyées à VirtualDJ · instru A, original B.");
+      } catch (error) {
+        toast("Envoi VirtualDJ : " + error.message, "bad");
+      }
+    }, { once: true });
+    document.body.appendChild(picker);
+    picker.click();
+  }
+
+  instruVdjButton.addEventListener("click", async function () {
+    const pair = instruVdjPair;
+    if (!pair || instruVdjButton.disabled) return;
+    instruVdjButton.disabled = true;
+    instruStatus.textContent = "Export de l’instru et de l’original…";
+    try {
+      await sendInstruToVdj(pair.take, pair.original);
+      instruStatus.textContent = "Commandes envoyées à VirtualDJ · instru A, original B.";
+    } catch (error) {
+      instruStatus.textContent = error.message;
+    } finally {
+      instruVdjButton.disabled = false;
+    }
+  });
+
+  async function instruPublish(job) {
+    instruBusy(true);
+    $("instruCancel").hidden = true;
+    instruStatus.textContent = "Préparation de la séparation…";
+    const started = Date.now();
+    const scope = new URLSearchParams(location.search).get("scope") || "";
+    const route = "/lab/instru-publish";
+    try {
+      let result = await post(route + "?" + new URLSearchParams({ scope: scope }), {
+        id: job.id, title: job.title, workspace: job.ws
+      });
+      while (result.status === "queued" || result.status === "running") {
+        instruStatus.textContent = "Séparation des voix · " + Math.floor((Date.now() - started) / 1000) + " s";
+        await new Promise(resolve => setTimeout(resolve, 2500));
+        result = await api(route + "?" + new URLSearchParams({ id: job.id }));
+      }
+      if (result.status !== "done" || !result.take || !result.take.name) {
+        throw new Error(result.error || "La publication n’a pas abouti.");
+      }
+
+      job.takes = [result.take.name];
+      settle(job, "done");
+      const url = "/lab/file?" + new URLSearchParams({ name: result.take.name, path: "original.flac" });
+      const download = $("instruDownload");
+      download.href = url;
+      download.download = job.title.replace(/[\\/:*?"<>|]/g, "_") + ".flac";
+      download.hidden = false;
+
+      if (job.vdjOriginal) {
+        instruVdjPair = { take: result.take.name, original: job.vdjOriginal };
+        instruVdjButton.hidden = false;
+      }
+      instruStatus.textContent = "Instru nettoyée disponible dans le Bibliothécaire.";
+      if (result.take.workspace_warning) instruStatus.textContent += " Espace de travail : " + result.take.workspace_warning;
+      if (window.HeresyCollection) window.HeresyCollection.reload();
+      refreshLibrary().catch(function () {});
+    } catch (error) {
+      job.error = error.message;
+      settle(job, "failed");
+      instruStatus.textContent = error.message;
+    } finally {
+      instruBusy(false);
+    }
+  }
+
+  function instruBusy(busy) {
+    ["instruAudio", "instruRead", "instruAbc", "instruImport", "instruStyle", "instruGenerate"].forEach(function (id) {
+      $(id).disabled = busy;
+    });
+    if (!busy) instruJob = null;
+    $("instruCancel").hidden = !instruJob;
+  }
+
+  $("instruAudio").addEventListener("change", function () {
+    $("instruAbc").value = "";
+    instruStatus.textContent = "";
+  });
+
+  $("instruImport").addEventListener("click", function () {
+    const score = $("abc").value.trim();
+    if (!score) {
+      instruStatus.textContent = "Musicien n’a pas de partition chargée.";
+      return;
+    }
+    $("instruAbc").value = score;
+    const style = $("instruStyle");
+    if (!style.value.trim()) {
+      style.value = $("style").value;
+      style.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    instruStatus.textContent = "Partition reprise de Musicien.";
+  });
+
+  $("instruRead").addEventListener("click", async function () {
+    const file = $("instruAudio").files[0];
+    if (!file || !STATE.transcriber) {
+      instruStatus.textContent = file ? tr(PACK_LINES.score) : "Choisis le morceau original.";
+      return;
+    }
+    instruBusy(true);
+    instruStatus.textContent = "Préparation du morceau…";
+    try {
+      const blob = await prepareAudio(file);
+      const transcriber = selectedTranscriber();
+      const form = new FormData();
+      form.append("audio", blob, blob === file ? file.name : file.name.replace(/\.[^.]+$/, "") + ".wav");
+      form.append("transcriber", transcriber);
+      const data = await api("/transcribe", { method: "POST", body: form });
+      instruJob = registerJob(data.id, { kind: "transcribe", title: file.name, task: "instru", fileName: file.name, transcriber: transcriber }, {});
+      instruStatus.textContent = "Transcription en cours…";
+      $("instruCancel").hidden = false;
+    } catch (error) {
+      instruStatus.textContent = error.cancelled ? "Préparation annulée." : error.message;
+      instruBusy(false);
+    }
+  });
+
+  function instruNormalizeFinalRests(abc) {
+    const lines = abc.split(/\r?\n/);
+    const lastMusicLine = new Map();
+    let voice = "";
+    lines.forEach(function (line, index) {
+      const field = line.trim();
+      const voiceHeader = /^V:\s*(\S+)/.exec(field);
+      if (voiceHeader) {
+        voice = voiceHeader[1];
+      } else if (voice && field && !/^(?:%|[A-Za-z]:)/.test(field)) {
+        lastMusicLine.set(voice, index);
+      }
+    });
+    for (const index of lastMusicLine.values()) {
+      lines[index] = lines[index].replace(
+        /\[K:[^\]\r\n]+\](?=(?:\s*z\d*)+\s*\|\s*$)/,
+        ""
+      );
+    }
+    return lines.join("\n");
+  }
+
+  $("instruGenerate").addEventListener("click", async function () {
+    const style = styleOneLine($("instruStyle").value);
+    const original = instruNormalizeFinalRests($("instruAbc").value.trim());
+    if (!style || !original) {
+      instruStatus.textContent = "Renseigne le style et relève ou colle la partition.";
+      return;
+    }
+    const file = $("instruAudio").files[0];
+    const title = cleanTitle(((file ? file.name.replace(/\.[^.]+$/, "") : "Partition") + " · Instru").slice(0, TITLE_MAX)).text;
+    instruBusy(true);
+    $("instruDownload").hidden = true;
+
+    instruVdjPair = null;
+    instruVdjButton.hidden = true;
+    try {
+      const library = YueInstrumental;
+      const before = library.parse(original);
+      const score = library.convert(library.rests(original)).abc;
+      const after = library.parse(score);
+      if (after.voices.Vocal.notes.length ||
+          JSON.stringify(after.voices.Ins.notes) !== JSON.stringify(before.voices.Ins.notes) ||
+          JSON.stringify(after.voices.Ins.bars) !== JSON.stringify(before.voices.Ins.bars)) {
+        throw new Error("La préparation a changé l’accompagnement. Génération interrompue.");
+      }
+      instruStatus.textContent = "Partition préparée. Envoi au moteur de Musicien…";
+      instruJob = await submitJob({
+        title: title, style: library.style(style), lyrics: library.lyricTags(score),
+        abc: score, cot: library.mode(score), output_format: "wav24",
+        vae: selectedVae(), solver: solverOf($("odeSolver").value)
+      }, { kind: "song", task: "instru-render", title: title, words: { title: title, style: style, lyrics: library.lyricTags(score), abc: score } });
+      instruJob.vdjOriginal = file;
+      $("instruCancel").hidden = false;
+      const job = instruJob;
+      const timer = setInterval(function () {
+        if (job.finishing) {
+          clearInterval(timer);
+          return;
+        }
+        if (isLive(job)) {
+          const elapsed = Math.round((Date.now() - (job.started || job.submitted)) / 1000);
+          instruStatus.textContent = (job.status === "queued" ? "En attente" : "Génération") + " · " + elapsed + " s";
+          return;
+        }
+        clearInterval(timer);
+        instruStatus.textContent = job.status === "cancelled" ? "Génération arrêtée." :
+          job.error || "La génération n’a pas abouti. Consulte le journal de Ruach.";
+        instruBusy(false);
+      }, 500);
+    } catch (error) {
+      instruStatus.textContent = error.message;
+      instruBusy(false);
+    }
+  });
+
+  $("instruCancel").addEventListener("click", function () { cancelJob(instruJob); });
 
   /* ------------------------------------------------- a vocal over my backing */
   // HERESY 2677 (Viktor 18.11.2026: «Голос поверх своей минусовки … строй, раз сам предложил, и строй основательно, чтобы не возвращаться к
@@ -15664,6 +16257,8 @@
   // HERESY 2491 (Viktor 12.11.2026: «в редактор стилей нужно подтянуть и теги инструментов»): the Writer's STYLE gets the Musician's chips and sheet
   if (window.HeresyInstruments && window.HeresyInstruments.attachStyle && $("wrStyle"))
     window.HeresyInstruments.attachStyle("wrStyle", "wrHiChips", null, $("wrStyle").closest(".field").querySelector(".label"));
+  if (window.HeresyInstruments && window.HeresyInstruments.attachStyle && $("instruStyle"))
+    window.HeresyInstruments.attachStyle("instruStyle", "instruHiChips", null, $("instruStyle").closest(".field").querySelector(".label"));
 
   // HERESY 1160: the lab makes them again (its own queue in the engine) and swaps each new take in when it lands, even
   // with this page closed; the activity log says each swap
@@ -15779,6 +16374,10 @@
       // HERESY 2020 (Viktor 02.11.2026: «Уведи Лист и Паспорт в корень вверху как Листовка и Паспорт»): the take's two readings head its menu
       HC && HC.openSheet && here === "collection" ? { icon: "\u25a4", label: "Sheet", action: function () { HC.openSheet(name); } } : null,
       HC && HC.datasheet ? { icon: "\u2630", label: "Datasheet", hint: "all it was made with", action: function () { HC.datasheet(name); } } : null,
+      !take.session && !bulk && !RDT &&
+        /(?:^|[^a-z0-9])instru(?:mental)?(?:[- _]*\d+)?(?:$|[^a-z0-9])/i.test(displayTitle(take) + " " + name)
+        ? { icon: "♫", label: "Envoyer à VirtualDJ…", hint: "Choisir le morceau original pour le deck B", action: function () { sendLibraryInstruToVdj(name); } }
+        : null,
       here !== "post" && !take.session && !RDT ? { icon: "✨", label: "Refine", action: go("post") } : null,   // HERESY 1877: the card's button, at the head
       { icon: now ? "❚❚" : "▶", label: now ? "Pause" : "Play", action: function () {
         if (now) return togglePlay();
@@ -16814,12 +17413,15 @@
   }
   function setTab(tab) {
     var extra = window.RuachRooms || {};   // HERESY 2241: a room a module brings (its tab, view and log its own: the Reader); a page without the module has none
-    if (["create", "write", "post", "artist", "video", "collection", "train"].indexOf(tab) < 0 && !(extra[tab] && $(extra[tab].view))) tab = "create";   // HERESY 1824: the Videographer   // HERESY 1255: the Artist
+    if (["create", "cover", "instru", "write", "post", "artist", "video", "collection", "train"].indexOf(tab) < 0 && !(extra[tab] && $(extra[tab].view))) tab = "create";   // HERESY 1824: the Videographer   // HERESY 1255: the Artist
     if (phoneSize() && !PHONE_ROOMS[tab]) { phoneSay(tab); tab = PHONE_ROOMS[currentTab()] ? currentTab() : "create"; }   // HERESY 1976: a phone's three rooms
     document.body.dataset.tab = tab;
     $("view-compose").classList.toggle("is-hidden", tab !== "create");
     $("view-take").classList.toggle("is-hidden", tab !== "create");
     if ($("canvas")) $("canvas").classList.toggle("is-hidden", tab !== "create");   // HERESY 3127
+    $("view-cover").classList.toggle("is-hidden", tab !== "cover");
+    $("view-instru").classList.toggle("is-hidden", tab !== "instru");
+    if (tab === "cover") refreshApplioModels().catch(error => { applioStatus.textContent = error.message; });
     $("view-write").classList.toggle("is-hidden", tab !== "write");
     $("view-post").classList.toggle("is-hidden", tab !== "post");
     $("view-artist").classList.toggle("is-hidden", tab !== "artist");            // HERESY 1255
