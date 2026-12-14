@@ -200,10 +200,15 @@ R["framebuzz"] = {"hz": list(FB.HZ_WIDE), "mean_of": len(FB.HZ), "windows": wins
 import lowhum as LH
 hw = []
 for a in range(0, max(1, int(secs) - 29), 30):
-    v, under = LH.window(mono[int(a * sr):int((a + 30) * sr)], sr)
+    seg = mono[int(a * sr):int((a + 30) * sr)]
+    if len(seg) < LH.MIN_S * sr:                           # HERESY 3448: too short to read lines ±0.15 Hz wide; said below, not read as no hum
+        continue
+    v, under = LH.window(seg, sr)
     hw.append({"at": a, "by_hz": [round(q, 1) for q in v], "mean_db": round(float(np.mean(v)), 1), "under_db": round(under, 1)})
 R["lowhum"] = {"hz": list(LH.HZ), "windows": hw, "mean_db": round(float(np.mean([w["mean_db"] for w in hw])), 1) if hw else None,
                "under_db": round(float(np.median([w["under_db"] for w in hw])), 1) if hw else None}
+if not hw:
+    R["lowhum"]["why"] = "shorter than %d s: too short to read the frame hum's lines" % LH.MIN_S
 if hw:                                                     # the line that stands highest over the whole song: its frequency and its mean reading
     per = np.mean([w["by_hz"] for w in hw], 0)
     R["lowhum"]["peak"] = {"hz": int(LH.HZ[int(np.argmax(per))]), "db": round(float(np.max(per)), 1)}

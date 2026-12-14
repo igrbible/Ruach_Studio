@@ -16,14 +16,24 @@ import numpy as np
 
 import framebuzz as FB
 
+MIN_S = 8                                     # HERESY 3448: a window shorter than this is not read (see window); Before and after's floor too (framebuzz.windows, short_ok)
 HZ = tuple(25 * k for k in range(1, 13))      # 25 … 300 Hz (Viktor 11.12, Ring 25 · 27: «Гул на 150 Гц. Можешь расширить измеритель гула до 300 Гц?»)
 
 def _line(X, f, t):
     at = (f > t - 0.15) & (f < t + 0.15)
     ref = ((f > t - 3) & (f < t - 0.5)) | ((f > t + 0.5) & (f < t + 3))
+    if not at.any() or not ref.any():    # HERESY 3448: no bin there (a short window's coarse spectrum, a control past 320 Hz): said as nan, never as a level
+        return float("nan")
     return float(20 * np.log10(X[at].max() / (np.median(X[ref]) + 1e-20) + 1e-20))
 
+def _ctrl(X, f, t, R):
+    """The control under the line at t: one rhythm step either side when the window has a grid, else (or where a step falls on no bin) 12.5 Hz above."""
+    c = 0.5 * (_line(X, f, t - R) + _line(X, f, t + R)) if R else float("nan")
+    return c if c == c else _line(X, f, t + 12.5)
+
 def window(seg, sr):
+    """HERESY 3448 (the 2.2.0 Windows CI: «inspect failed: ValueError: zero-size array…» on a 4 s take): the callers read only windows of MIN_S
+    seconds or more; under that the spectrum's bins stand too far apart for a line ±0.15 Hz wide."""
     n = len(seg)
     w = np.hanning(n)
     X = np.abs(np.fft.rfft(seg * w))
@@ -35,7 +45,7 @@ def window(seg, sr):
     # event grid as the frame buzz reads it (framebuzz.grid, HERESY 3422); without a grid, the same 12.5 Hz above
     E, fe = FB.envelope_spectrum(seg, sr)
     R, _s = FB.grid(E, fe)
-    v = [_line(X, f, t) - (0.5 * (_line(X, f, t - R) + _line(X, f, t + R)) if R else _line(X, f, t + 12.5)) for t in HZ]
+    v = [_line(X, f, t) - _ctrl(X, f, t, R) for t in HZ]
     at = (f > 24.85) & (f < 25.15)
     amp = 2 * X[at].max() / w.sum()                                       # the 25 Hz line as a sine's amplitude
     rms = float(np.sqrt(np.mean(seg ** 2))) + 1e-12

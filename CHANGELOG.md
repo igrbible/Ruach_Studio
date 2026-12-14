@@ -16,6 +16,7 @@ After 2.2.0.
 - The compare window's frame-buzz panel reads every multiple of 25 Hz up to 350, each value over its bar about one zero axis, full width, its words in (i); the verdict stays the mean of 25…150 Hz (HERESY 3434).
 - The compare window drops a version whose take left the library, and its picked rows go to a workspace, are moved, or go to the trash with the library's own dialogs and undo (HERESY 3435).
 - A take deleted twice in one day (a chain made again after it was deleted) goes to the trash beside the first instead of being refused; a regen badge whose parent is in the trash is greyed (HERESY 3433, 3435b).
+- A take shorter than 8 s is inspected again: the bass frame hum is left unread on it and said so, where it used to fail the whole inspection (HERESY 3448).
 - A click anywhere in the Style block no longer ticks Free tempo, nor one in the Lyrics block opens the big editor: each block's label names its own field (HERESY 3443).
 
 
