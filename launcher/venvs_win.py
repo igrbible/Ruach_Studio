@@ -90,11 +90,20 @@ def plan(name, root=ROOT, dev="cuda", uv="uv", nt=None):
     return cmds
 
 
+# HERESY 3300: a slow line's patience, setup_win.NET's (lab/test_slow_line_3300.py holds the lists equal): 300 s for a read, five retries; 3350:
+# four downloads at a time (issue #31)
+NET = {"UV_HTTP_TIMEOUT": "300", "UV_HTTP_RETRIES": "5", "UV_CONCURRENT_DOWNLOADS": "4"}
+
+
 def env_for(root=ROOT):
-    """uv's environment as install.ps1 sets it: the Python it brought (tmp/python), its cache in tmp/uv-cache, copies (no links)."""
+    """uv's environment as install.ps1 sets it: the Python it brought (tmp/python), its cache in tmp/uv-cache, copies (no links), and NET where
+    the user set nothing."""
     root = Path(root)
-    return dict(os.environ, UV_PYTHON_INSTALL_DIR=str(root / "tmp" / "python"), UV_CACHE_DIR=str(root / "tmp" / "uv-cache"),
-                UV_LINK_MODE="copy", PYTHONUTF8="1")
+    env = dict(os.environ, UV_PYTHON_INSTALL_DIR=str(root / "tmp" / "python"), UV_CACHE_DIR=str(root / "tmp" / "uv-cache"),
+               UV_LINK_MODE="copy", PYTHONUTF8="1")
+    for k, v in NET.items():
+        env.setdefault(k, v)
+    return env
 
 
 def make(name, root=ROOT, dev=None, out=None, run=subprocess.run, uv=None, nt=None):

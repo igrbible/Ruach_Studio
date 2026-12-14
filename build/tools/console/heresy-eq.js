@@ -24,6 +24,13 @@
 // Kept in this browser only (yue2.eq.on, .preset, .gains, .pre, .link, .w; heresy-settings.js leaves them out of the Studio's settings file: a
 // curve belongs to the headphones or speakers of this machine). A first visit has none of them: bypassed, flat, the preamp at 0 dB, single faders.
 // 3288's 20 gains kept are not 30: flat again; its «auto» preamp kept is 0 dB now.
+// HERESY 3307 (Viktor 07.12.2026: «Увеличим немного оверлей эквалайзера и добавим возможность сохранять пользовательские пресеты?», «И в EQ графе допиши
+// ещё разделители зон: sub-low, low, low-mid, mid, low-high, high ...»): the popup a little larger (1180 px wide, its faders and its curve taller as the
+// window allows); his own presets, the curve's 30 bands and its preamp under a name, kept by the lab in the library of presets (user/presets.json, kind
+// «eq», presets-SCOPE.json for a test page: every device of his sees them), listed first as «My presets», saved, renamed and deleted in the page's own
+// dialogs; one of them chosen puts its bands and its preamp back (a built-in preset moves the bands only, as before). The curve's seven zones (Sub 20–60 Hz,
+// Low to 250, Low-mid to 500, Mid to 2k, High-mid to 6k, High to 12k, Air to 20k) between thin dividers, their names in a strip over the curve, never
+// over its dots. The same library and the same list for the footer's player and the compare window (and the Musician and the Refiner when they take it).
 (function () {
   "use strict";
   var L = window.RuachEq;
@@ -31,7 +38,7 @@
   var BANDS = L.bands, N = BANDS.length, LIST = L.presets;
   var K_ON = "yue2.eq.on", K_PRESET = "yue2.eq.preset", K_GAINS = "yue2.eq.gains", K_PRE = "yue2.eq.pre", K_LINK = "yue2.eq.link", K_W = "yue2.eq.w";
   var G_MAX = L.G_MAX, PRE_LO = L.PRE_LO, PRE_HI = L.PRE_HI, W_LO = 1, W_HI = 8, W_FIRST = 3;
-  var S = { on: false, preset: "flat", gains: zeros(), pre: 0, link: false, w: W_FIRST, drag: null, over: null, ver: 0, peakAt: -1, peak: 0, timer: 0,
+  var S = { on: false, preset: "flat", gains: zeros(), pre: 0, link: false, w: W_FIRST, drag: null, over: null, ver: 0, peakAt: -1, peak: 0, timer: 0, mine: [], mineAt: 0, lastMine: "", zones: null,
             making: 0, why: "", sent: "", pop: null, anchor: null, btns: [], chips: [], query: "" };
 
   function t(s) { return window.RuachI18n && window.RuachI18n.t ? window.RuachI18n.t(s) : s; }
@@ -42,7 +49,17 @@
   function clampG(x) { x = +x; if (!isFinite(x)) x = 0; return Math.max(-G_MAX, Math.min(G_MAX, Math.round(x * 2) / 2)); }   // a fader's own step
   function clampN(x) { x = +x; if (!isFinite(x)) x = 0; return Math.max(-G_MAX, Math.min(G_MAX, Math.round(x * 10) / 10)); }   // a neighbour moved along: 0.1 dB
   function clampPre(x) { x = +x; if (!isFinite(x)) x = 0; return Math.max(PRE_LO, Math.min(PRE_HI, Math.round(x * 10) / 10)); }
-  function presetOf(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
+  // HERESY 3307: his own presets, as the lab's library keeps them ({name, saved, curve: {pre, gains}}), «u:NAME» among the ids
+  var SCOPE = (function () { try { return new URLSearchParams(location.search).get("scope") || ""; } catch (e) { return ""; } })();
+  var P_GET = "/lab/presets?kind=eq" + (SCOPE ? "&scope=" + encodeURIComponent(SCOPE) : ""), P_POST = "/lab/presets" + (SCOPE ? "?scope=" + encodeURIComponent(SCOPE) : "");
+  var MINE_WHY = "Your own preset: its 30 bands and its preamp as you saved them";
+  function mineOf(id) {
+    if (typeof id !== "string" || id.indexOf("u:") !== 0) return null;
+    var n = id.slice(2), m = S.mine.filter(function (x) { return x.name === n; })[0], c = m && m.curve;
+    if (!c || !Array.isArray(c.gains) || c.gains.length !== N) return null;
+    return { id: id, name: n, group: "My presets", why: MINE_WHY, source: "", gains: c.gains.map(clampN), pre: clampPre(c.pre), mine: true };
+  }
+  function presetOf(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return mineOf(id); }
   function nameOf() { var p = presetOf(S.preset); return p ? p.name : "Your own curve"; }
   function signed(x, d) { var s = (Math.abs(x) < 0.05 ? 0 : x).toFixed(d == null ? 1 : d); return (x > 0.05 ? "+" : x < -0.05 ? "−" : "") + s.replace("-", ""); }
   function icon(n) { return window.HeresyIcons && window.HeresyIcons.ui ? window.HeresyIcons.ui(n) : ""; }
@@ -55,7 +72,7 @@
     if (Array.isArray(g) && g.length === N && g.every(function (x) { return typeof x === "number" && isFinite(x); })) S.gains = g.map(clampN);
     else if (presetOf(id)) S.gains = presetOf(id).gains.slice();
     else S.gains = zeros();                            // 3288's twenty, or nothing kept
-    S.preset = id && presetOf(id) ? id : (S.gains.some(Boolean) ? "custom" : "flat");
+    S.preset = id && (presetOf(id) || id.indexOf("u:") === 0) ? id : (S.gains.some(Boolean) ? "custom" : "flat");   // 3307: his own, named once the lab answers
     var p = recall(K_PRE);
     S.pre = p === null || p === "auto" ? 0 : clampPre(parseFloat(p));   // «auto» kept by the first build: 0 dB, as every first visit
     S.link = recall(K_LINK) === "1";
@@ -76,6 +93,8 @@
 
   // ------------------------------------------------------------------ the curve (the library's analytic response)
   var DRAW = (function () { var a = []; for (var i = 0; i < 300; i++) a.push(20 * Math.pow(1000, i / 299)); return a; })();
+  // HERESY 3307 (his «sub-low, low, low-mid, mid, low-high, high ...»): the zones marked on the curve, the edges the engineers' usual ones
+  var ZONES = [["Sub", 20, 60], ["Low", 60, 250], ["Low-mid", 250, 500], ["Mid", 500, 2000], ["High-mid", 2000, 6000], ["High", 6000, 12000], ["Air", 12000, 20000]];
   function peak() { if (S.peakAt !== S.ver) { S.peak = L.peak(S.gains); S.peakAt = S.ver; } return S.peak; }
   function preDb() { return S.pre; }                  // where the hand left it, 0 dB first: never the curve's
   // what the players make into the take: null while bypassed, or with a flat curve and no preamp (the take's own file then, bit for bit)
@@ -103,7 +122,71 @@
     paintAll();
   }
   function setOn(v) { S.on = !!v; changed("now"); }   // Bypass: the take's own sound back at once
-  function choose(id) { var p = presetOf(id); if (!p) return; S.preset = id; S.gains = p.gains.slice(); S.on = true; S.drag = null; changed("now"); }   // its gains only: the preamp stays
+  function choose(id) {   // a built-in one: its gains only, the preamp stays; his own (3307): its gains and its preamp, as he saved them
+    var p = presetOf(id); if (!p) return;
+    S.preset = id; S.gains = p.gains.slice(); S.on = true; S.drag = null;
+    if (p.mine) { S.pre = p.pre; S.lastMine = p.name; }
+    changed("now");
+  }
+  // HERESY 3307: his own presets from the lab and back (the page's own dialogs ask the names and the deletion)
+  function say(text, kind) { if (window.HeresyToast) window.HeresyToast(text, kind); }
+  function mineLoad() {
+    return fetch(P_GET).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; }); })
+      .then(function (j) { S.mine = Array.isArray(j.eqs) ? j.eqs : []; S.mineAt = Date.now(); S.mineErr = ""; paintList(); paintButtons(); },
+            function (e) { S.mineErr = e.message; paintList(); });
+  }
+  function mineSend(o) {
+    return fetch(P_POST, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ kind: "eq" }, o)) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; }, function () { throw new Error("HTTP " + r.status); }); })
+      .then(function (j) { S.mine = Array.isArray(j.eqs) ? j.eqs : S.mine; S.mineAt = Date.now(); paintList(); return j; });
+  }
+  function nextName() {
+    var used = {}; S.mine.forEach(function (m) { used[m.name] = 1; });
+    for (var i = 1; ; i++) { var n = t("My curve {0}").replace("{0}", i); if (!used[n]) return n; }
+  }
+  function saveMine() {
+    var Dg = window.HeresyDialog; if (!Dg) return null;
+    var base = S.lastMine && S.mine.some(function (m) { return m.name === S.lastMine; }) ? S.lastMine : nextName(), curve = { pre: S.pre, gains: S.gains.slice() };
+    return Dg.prompt(t("Save the curve as a preset") + "\n\n" + t("Its 30 bands and its preamp under a name of yours, for every device of yours"), base, { name: true, max: 60, ok: t("Save") })
+      .then(function (name) {
+        name = String(name || "").trim();
+        if (!name) return null;
+        var had = S.mine.some(function (m) { return m.name === name; });
+        return (had ? Dg.confirm(t("«{0}» is one of your presets already").replace("{0}", name) + "\n\n" + t("Replace its curve with this one?"), { ok: t("Replace") }) : Promise.resolve(true))
+          .then(function (yes) {
+            if (!yes) return null;
+            return mineSend({ op: "put", name: name, data: curve }).then(function () {
+              S.preset = "u:" + name; S.lastMine = name; changed(false); say(t("Saved: «{0}»").replace("{0}", name)); return name;
+            });
+          });
+      }).catch(function (e) { say(t("Your presets could not be kept: {0}").replace("{0}", e.message), "bad"); return null; });
+  }
+  function renameMine(name) {
+    var Dg = window.HeresyDialog; if (!Dg) return null;
+    return Dg.prompt(t("Rename the preset «{0}»").replace("{0}", name), name, { name: true, max: 60, ok: t("Rename") })
+      .then(function (to) {
+        to = String(to || "").trim();
+        if (!to || to === name) return null;
+        if (S.mine.some(function (m) { return m.name === to; })) { say(t("Another of your presets is named «{0}»").replace("{0}", to), "bad"); return null; }
+        return mineSend({ op: "rename", name: name, to: to }).then(function () {
+          if (S.preset === "u:" + name) S.preset = "u:" + to;
+          if (S.lastMine === name) S.lastMine = to;
+          changed(false); say(t("Renamed: «{0}»").replace("{0}", to)); return to;
+        });
+      }).catch(function (e) { say(t("Your presets could not be kept: {0}").replace("{0}", e.message), "bad"); return null; });
+  }
+  function deleteMine(name) {
+    var Dg = window.HeresyDialog; if (!Dg) return null;
+    return Dg.confirm(t("Delete your preset «{0}»?").replace("{0}", name) + "\n\n" + t("Its curve goes from every device of yours; what plays now stays as it is"), { danger: true, ok: t("Delete") })
+      .then(function (yes) {
+        if (!yes) return false;
+        return mineSend({ op: "delete", name: name }).then(function () {
+          if (S.preset === "u:" + name) S.preset = "custom";   // the curve playing stays, now his own unnamed one
+          if (S.lastMine === name) S.lastMine = "";
+          changed(false); say(t("Deleted: «{0}»").replace("{0}", name)); return true;
+        });
+      }).catch(function (e) { say(t("Your presets could not be kept: {0}").replace("{0}", e.message), "bad"); return false; });
+  }
   // linked: the fader dragged at its step, each neighbour at distance d (1…w) moved by Δ·cos²(π·d/(2·(w+1))) from where it stood as the drag began,
   // a raised cosine centred on the fader, so the curve stays one smooth wave; at d = w + 1 the weight is 0
   function linked(i, v) {
@@ -162,7 +245,8 @@
         '<button type="button" class="eq-hbtn" data-eq="reset" data-tip="Back to the start: every band at 0 dB, the preamp at 0 dB, single faders, bypassed">Reset</button>' +
         '<button type="button" class="eq-hbtn eq-x" data-eq="close" aria-label="Close" data-tip="Close (Esc)">' + icon("x") + "</button></div>" +
       '<div class="eq-state" aria-live="polite"></div>' +
-      '<div class="eq-body"><div class="eq-side"><input type="search" class="eq-find" placeholder="Find a preset" aria-label="Find a preset" autocomplete="off" spellcheck="false">' +
+      '<div class="eq-body"><div class="eq-side"><div class="eq-findrow"><input type="search" class="eq-find" placeholder="Find a preset" aria-label="Find a preset" autocomplete="off" spellcheck="false">' +
+        '<button type="button" class="eq-hbtn eq-save" data-eq="save" aria-label="Save the curve as a preset" data-tip="Save the curve as your own preset: its 30 bands and its preamp under a name, for every device of yours (the phone too)">' + icon("floppy") + "</button></div>" +   // HERESY 3307
         '<div class="eq-list" role="listbox" aria-label="Presets"></div></div>' +
         '<div class="eq-main" dir="ltr"><div class="eq-now"><span class="eq-name"></span></div><canvas class="eq-curve" aria-hidden="true"></canvas>' +
           '<div class="eq-faders" data-tip="One row for both channels: each band moves the left and the right together (linked stereo)">' + fad + "</div>" +
@@ -186,6 +270,9 @@
       if (a === "link") return setLink(!S.link);
       if (a === "w-") return setW(S.w - 1);
       if (a === "w+") return setW(S.w + 1);
+      if (a === "save") return saveMine();               // HERESY 3307: his own presets
+      if (a === "ren") return renameMine(b.dataset.name);
+      if (a === "del") return deleteMine(b.dataset.name);
     });
     p.addEventListener("input", function (e) {           // while the hand moves: the setting and the curve, no copy yet
       var f = e.target.closest(".eq-f");
@@ -205,6 +292,16 @@
     var host = S.pop && S.pop.querySelector(".eq-list");
     if (!host) return;
     var q = S.query.trim().toLowerCase(), html = "", any = false;
+    var mine = S.mine.filter(function (m) { return m && typeof m.name === "string" && (!q || m.name.toLowerCase().indexOf(q) >= 0 || t("My presets").toLowerCase().indexOf(q) >= 0); });
+    if (S.mineErr) html += '<div class="eq-none eq-mine-err">' + esc(t("Your presets could not be read: {0}").replace("{0}", S.mineErr)) + "</div>";   // 3307: said, never an empty list that lies
+    if (mine.length) {                                  // HERESY 3307: his own first, each with its rename and its delete
+      any = true;
+      html += '<div class="eq-grp eq-grp-mine" role="presentation">My presets</div>' + mine.map(function (m) {
+        return '<div class="eq-mrow"><button type="button" role="option" class="eq-item eq-mine" data-id="' + esc("u:" + m.name) + '" aria-selected="false" translate="no" data-tip="' + esc(t(MINE_WHY)) + '">' + esc(m.name) + "</button>" +
+          '<button type="button" class="eq-mact" data-eq="ren" data-name="' + esc(m.name) + '" aria-label="Rename" data-tip="Rename">' + icon("pencil") + "</button>" +
+          '<button type="button" class="eq-mact" data-eq="del" data-name="' + esc(m.name) + '" aria-label="Delete" data-tip="Delete">' + icon("trash-2") + "</button></div>";
+      }).join("");
+    }
     L.groups.forEach(function (g) {
       var items = LIST.filter(function (p) {
         return p.group === g && (!q || p.name.toLowerCase().indexOf(q) >= 0 || t(p.name).toLowerCase().indexOf(q) >= 0 || t(g).toLowerCase().indexOf(q) >= 0);
@@ -251,7 +348,7 @@
     p.querySelector('[data-eq="w+"]').disabled = S.w >= W_HI;
     var pr = presetOf(S.preset);
     p.querySelector(".eq-why").textContent = pr ? pr.why : "Set with the faders";
-    p.querySelector(".eq-srcbox").hidden = !pr;
+    p.querySelector(".eq-srcbox").hidden = !pr || !pr.source;   // 3307: his own have no source
     p.querySelector(".eq-src").textContent = pr ? pr.source : "";
     drawCurve();
     place();                                           // its words grew or shrank: still over its button, growing upward
@@ -266,11 +363,27 @@
     var ink = cs.getPropertyValue("--ink").trim() || "#ccc", accent = cs.getPropertyValue("--amber").trim() || "#e8a33d", dim = cs.getPropertyValue("--muted").trim() || "#888";
     var r = L.respDb(S.gains, DRAW), pre = preDb(), most = 0, k;
     for (k = 0; k < r.length; k++) most = Math.max(most, Math.abs(r[k]), Math.abs(r[k] + pre));
-    var TOP = Math.max(15, Math.ceil(most + 1)), X = function (f) { return w * Math.log(f / 20) / Math.log(1000); }, Y = function (db) { return h / 2 - db / TOP * (h / 2 - 4); };   // the scale the curve needs
+    // HERESY 3307: a strip of ZH px over the curve for the zones' names; the curve and its dots below it, the scale they need
+    var ZH = 14, PH = h - ZH;
+    var TOP = Math.max(15, Math.ceil(most + 1)), X = function (f) { return w * Math.log(f / 20) / Math.log(1000); }, Y = function (db) { return ZH + PH / 2 - db / TOP * (PH / 2 - 4); };
+    var zs = { strip: ZH, plotTop: ZH, w: w, h: h, items: [] };
+    g.globalAlpha = 1; g.fillStyle = ink; g.globalAlpha = 0.045; g.fillRect(0, 0, w, ZH);
+    g.globalAlpha = 0.3; g.fillStyle = ink;
+    ZONES.forEach(function (z, i) {
+      var x0 = X(z[1]), x1 = X(z[2]);
+      if (i) { g.save(); g.globalAlpha = 0.26; g.strokeStyle = ink; g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(Math.round(x0) + 0.5, 0); g.lineTo(Math.round(x0) + 0.5, h); g.stroke(); g.restore(); }
+      var label = t(z[0]);
+      g.font = "600 9.5px " + (cs.getPropertyValue("--sans").trim() || "sans-serif");
+      var tw = g.measureText(label).width, cx = (x0 + x1) / 2, shown = tw + 6 <= x1 - x0;
+      if (shown) { g.globalAlpha = 0.85; g.fillStyle = dim; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(label, cx, ZH / 2 + 0.5); }
+      zs.items.push({ key: z[0], label: label, f0: z[1], f1: z[2], x0: Math.round(x0), x1: Math.round(x1), shown: shown, box: shown ? [Math.round(cx - tw / 2), 0, Math.ceil(tw), ZH] : null });
+    });
+    S.zones = zs;
     g.font = "9px " + (cs.getPropertyValue("--mono").trim() || "monospace"); g.fillStyle = dim; g.textBaseline = "middle";
     [-12, -6, 0, 6, 12].forEach(function (db) {
+      g.font = "9px " + (cs.getPropertyValue("--mono").trim() || "monospace");
       g.globalAlpha = db ? 0.12 : 0.32; g.fillStyle = ink; g.fillRect(0, Math.round(Y(db)), w, 1);
-      if (db === 12 || db === -12) { g.globalAlpha = 0.6; g.fillStyle = dim; g.textAlign = "left"; g.fillText(signed(db, 0), 3, Y(db) + (db > 0 ? -6 : 6)); }
+      if (db === 12 || db === -12) { g.globalAlpha = 0.6; g.fillStyle = dim; g.textAlign = "left"; g.fillText(signed(db, 0), 3, Math.max(ZH + 6, Y(db) + (db > 0 ? -6 : 6))); }
     });
     [100, 1000, 10000].forEach(function (f, i) {
       g.globalAlpha = 0.12; g.fillStyle = ink; g.fillRect(Math.round(X(f)), 0, 1, h);
@@ -278,6 +391,7 @@
     });
     var col = S.on ? accent : dim;
     g.globalAlpha = 1; g.textBaseline = "middle";
+    g.font = "9px " + (cs.getPropertyValue("--mono").trim() || "monospace");
     g.beginPath(); g.moveTo(0, Y(0));
     for (k = 0; k < r.length; k++) g.lineTo(X(DRAW[k]), Y(r[k]));
     g.lineTo(w, Y(0)); g.closePath(); g.globalAlpha = 0.14; g.fillStyle = col; g.fill();
@@ -304,12 +418,14 @@
   }
   function onKey(e) {                                   // before the page's keys and the compare window's (theirs listen on the document)
     if (!S.pop || S.pop.hidden) return;
+    if (document.querySelector(".hd-back:not([hidden]):not(.is-leaving)")) return;   // 3307: a dialog over it (a name, a deletion) takes the keys, wherever the focus is (its listener is the document's, after this one)
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
     if (S.pop.contains(e.target)) e.stopPropagation();   // typed into the popup: its own (Space on a fader is not Play)
   }
   function onDown(e) {
     if (!S.pop || S.pop.hidden) return;
     if (S.pop.contains(e.target) || (S.anchor && S.anchor.contains(e.target))) return;
+    if (e.target && e.target.closest && e.target.closest(".hd-back")) return;   // 3307: its own dialog over it
     close();
   }
   function open(anchor) {
@@ -318,6 +434,7 @@
     p.hidden = false;
     p.classList.toggle("in-cmp", !!(S.anchor && S.anchor.closest(".cmp-box")));
     S.query = ""; p.querySelector(".eq-find").value = ""; paintList();
+    mineLoad();                                        // 3307: his own presets as the lab has them now (another device may have changed them)
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("resize", place);
@@ -378,13 +495,15 @@
   // ------------------------------------------------------------------ for the players and the checks
   function state() {
     var p = params();
-    return { on: S.on, preset: S.preset, name: nameOf(), gains: S.gains.slice(), pre: preDb(), peak: Math.round(peak() * 100) / 100, link: S.link, w: S.w,
+    return { on: S.on, preset: S.preset, name: nameOf(), gains: S.gains.slice(), pre: preDb(), peak: Math.round(peak() * 100) / 100, link: S.link, w: S.w, mine: S.mine.map(function (m) { return m.name; }),
       over: overDb(), sig: p ? L.param(p.pre, p.g) : "", sent: S.sent, making: S.making, why: S.why, webAudio: false,
       open: !!(S.pop && !S.pop.hidden), anchor: S.anchor ? (S.anchor.id || S.anchor.dataset.cmp || "") : "" };
   }
 
   load();
   S.sent = sig();                                      // what the players will make from the start (app.js reads params())
+  setTimeout(mineLoad, 0);                             // 3307: his own presets' names for the popup and the compare window's sign
+  window.addEventListener("ruach-lang", function () { if (S.pop && !S.pop.hidden) { paintList(); drawCurve(); } });   // 3307: the zones' names are drawn, not walked
   wireButton(document.getElementById("eqBtn"));
   window.HeresyEq = { bands: BANDS, presets: LIST, state: state, params: params, report: report,
     set: function (o) {                                // for the checks: as a hand would, the copy asked at once
@@ -398,5 +517,10 @@
       changed("now");
       return state();
     },
-    open: open, close: close, toggle: toggle, reset: reset, compare: compare, curvePeak: peak, W: [W_LO, W_HI, W_FIRST] };
+    open: open, close: close, toggle: toggle, reset: reset, compare: compare, curvePeak: peak, W: [W_LO, W_HI, W_FIRST],
+    // HERESY 3307: his own presets (for the checks, and for the Musician and the Refiner when they take the same library): the list, read again,
+    // saved, renamed, deleted (each through the page's dialogs), a curve by its id; the curve's zones as last drawn
+    mine: function () { return S.mine.map(function (m) { return { name: m.name, saved: m.saved, pre: m.curve && m.curve.pre, gains: m.curve && m.curve.gains }; }); },
+    mineLoad: mineLoad, save: saveMine, rename: renameMine, remove: deleteMine, curveOf: function (id) { var p = presetOf(id); return p ? { name: p.name, gains: p.gains.slice(), pre: p.mine ? p.pre : null } : null; },
+    zones: function () { return S.zones; }, ZONES: ZONES };
 })();

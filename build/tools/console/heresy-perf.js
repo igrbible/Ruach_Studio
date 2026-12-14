@@ -83,6 +83,7 @@
         return '<tr><td class="mono" translate="no">' + esc(m[0]) + "</td><td>" + m[1] + "</td><td>" + (m[2] ? esc(tr("a minute in {0}").replace("{0}", span(1 / m[2]))) : "") + "</td></tr>";
       }).join("") + "</tbody></table>" : "") +
       bars((k.days || []).map(function (r) { return [r[0], r[1]]; }), ["takes"], function (r) { return day(r[0]) + " · " + r[1]; });
+    if ($("perfSpeed")) $("perfSpeed").innerHTML = speedHtml(d.speed);   // HERESY 3361
     var mc = d.machine || [];
     $("perfMachine").innerHTML = '<div class="perf-row"><span class="label">CPU</span>' + spark(mc, "cpu", " %") + "</div>" +
       '<div class="perf-row"><span class="label">RAM</span>' + spark(mc, "ram", " %") + "</div>" +
@@ -95,6 +96,28 @@
         return '<div class="perf-disk"><span class="mono" translate="no">' + esc(x.path) + '</span><span class="perf-used"><i style="width:' + (100 * x.used / Math.max(1, x.total)).toFixed(1) + '%"></i></span>' +
           '<span class="mono">' + esc(tr("{0} free of {1}").replace("{0}", tr(gb(x.free))).replace("{1}", tr(gb(x.total)))) + "</span></div>";
       }).join("");
+  }
+  // HERESY 3361 (Viktor 05.12.2026: «в общую статистику в Движке можно добавить аккумулятивные просчёты. Многих интересует, какая скорость генераций
+  // аудио»): every take that keeps the run that made it (lab/perf.py speed()), from the first: per kind of device (its cards and theirs in the row's
+  // tip) and per room, the audio made, the time it took and their ratio, «×1.3» (1.3 s of audio a second, a run of several takes once); under it how
+  // many takes it counts and since when, and what it leaves out: decodes of kept latents (the decoder alone), takes brought from another Studio
+  var ROOMS = { musician: "Musician", narrator: "Narrator" };
+  function times(v) { return v ? "\u00d7" + (v >= 10 ? String(Math.round(v)) : v >= 0.095 ? v.toFixed(1) : v.toFixed(2)) : "\u2014"; }
+  function speedHtml(s) {
+    if (!s || !s.counted) return '<span class="perf-none">' + esc(tr("No take keeps the run that made it yet: every take made from now on will")) + "</span>";
+    var row = function (name, b, tip, own) {
+      return "<tr" + (tip ? ' data-tip="' + esc(tip) + '"' : "") + "><td" + (own ? ' translate="no"' : "") + ">" + esc(name) + "</td><td>" + b.takes + "</td><td>" + esc(span(b.audio / 60)) +
+        "</td><td>" + esc(span(b.compute / 60)) + '</td><td class="mono">' + esc(times(b.rtf)) + "</td></tr>";
+    };
+    var when = s.since ? new Date(s.since * 1000).toLocaleDateString(window.RuachI18n ? window.RuachI18n.locales() : undefined) : "\u2014";
+    return '<table class="perf-models perf-speed"><thead><tr><th></th><th>' + esc(tr("Takes")) + "</th><th>" + esc(tr("Audio")) + "</th><th>" + esc(tr("Took")) + "</th><th>" +
+      esc(tr("Speed")) + "</th></tr></thead><tbody>" +
+      (s.backends || []).map(function (b) {
+        return row(b.family, b, (b.cards || []).map(function (c) { return [c.backend, c.device].filter(Boolean).join(" \u00b7 ") + ": " + c.takes + " \u00b7 " + times(c.rtf); }).join("\n"), true);
+      }).join("") + '<tr class="perf-sep"><td colspan="5"></td></tr>' +
+      (s.rooms || []).map(function (r) { return row(tr(ROOMS[r.room] || r.room), r, "", false); }).join("") + "</tbody></table>" +
+      '<p class="perf-note">' + esc(tr("From {0} takes that keep the run that made them, since {1}. Not counted: decodes of kept latents, the decoder alone ({2}), and takes brought from another Studio ({3}); a take made before 2.2.0 keeps no run")
+        .replace("{0}", s.counted).replace("{1}", when).replace("{2}", s.decodes || 0).replace("{3}", s.elsewhere || 0)) + "</p>";
   }
   function load() {
     if (!$("perfCard")) return;

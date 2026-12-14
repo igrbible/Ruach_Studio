@@ -9,14 +9,22 @@ the seams, 2e-3 at them, PRE as it was; the plate on the drums (DragonflyPlateRe
 renderer has one plugin host of its own and it runs under the sandbox (Seccomp 2), and a stretch changed near a piece is reckoned with the raised
 PRE (HERESY 3235); DragonflyHallReverb is said to modulate (measured 03.12.2026: time-variant inside even with its modulation,
 spin and wander at 0, −46 dBFS between a sound and itself 1 s later; DragonflyRoomReverb is not even the same twice, −40; the plate and the early
-reflections are exact); a knob's change is the whole song's; an LV2 link and a link to a
-plugin that is not there are refused in words. Crash records go to a folder of the test's own (RUACH_VST_STATE)."""
+reflections are exact); a knob's change is the whole song's; a link to a plugin that is not there is refused in words. Crash records go to a
+folder of the test's own (RUACH_VST_STATE).
+HERESY 3308 (the DAW vision's sweep of 07.12.2026, stage B whole): LV2 and CLAP links play in the pieces too, each window through the plugin
+in a process of its own in the sandbox, as a render runs it. LSP Parametric Equalizer x8 Stereo, LV2 (ffmpeg's lv2 filter) on the keys and
+CLAP (the Studio's CLAP host) on the bass, each a bell at 180 Hz −2.5 dB: their tail measured (an EQ: PRE stays), the pieces joined against
+the whole within 1e-4 away from the seams, the bell heard (−2.5 dB at 180 Hz on the lane, ±0.3), a VST3 and a CLAP link in one chain, through
+open_session's two workers and its log; a CLAP plugin that crashes in a piece is said, the piece not made, written down and refused after.
+LSP's bundles from the quarantine (RUACH_AUDIO_PLUGINS); skipped, and said, where they or the CLAP host are not."""
 import contextlib, io, json, os, sys, tempfile, time
 from pathlib import Path
 import numpy as np
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
 os.environ["RUACH_VST_STATE"] = tempfile.mkdtemp(prefix="daw-plugins-state-")
 LAB = Path(__file__).resolve().parent
+LSPQ = LAB.parent / "heresy" / "MISC" / "claude-vst" / "quarantine" / "x" / "lsp" / "lsp-plugins-1.2.35-Linux-x86_64"   # HERESY 3308
+os.environ["RUACH_AUDIO_PLUGINS"] = os.pathsep.join(str(LSPQ / d) for d in ("LV2", "CLAP"))
 sys.path.insert(0, str(LAB))
 import soundfile as sf  # noqa: E402
 import daw, daw_mix, daw_play, vst_host  # noqa: E402
@@ -215,12 +223,76 @@ check(daw_play.changed_spans(sess["spec"], dict(sess["spec"], mix=m3)) is None, 
 said, sess, jobs3, log = play(mix_of({"drums": {"plugins": [HALL_AS_IS]}}))
 print("  " + log.strip().replace("\n", "\n  "))
 check("it modulates" in log, "the hall (time-variant inside, its modulation knobs or not) is said to modulate, played near and not exact")
-for name, word in ((f"user/audio-plugins/lsp-plugins.lv2", "only VST3"), ("user/audio-plugins/Nothing Here.vst3", "")):
+for name, word in (("user/audio-plugins/Nothing Here.vst3", ""),):
     try:
         play(mix_of({"keys": {"plugins": [{"plugin": name}]}}))
         check(False, f"{name} refused")
     except (ValueError, FileNotFoundError) as e:
         check(word in str(e) and len(str(e)) > 10, f"{Path(name).name} refused in words: {str(e)[:120]}")
 daw_play.close_session(state["id"])
+
+
+# ── HERESY 3308: LV2 and CLAP links in the pieces ────────────────────────────────────────────────────────────────────────────────────────
+def gain_at(a, b, f):
+    """b's level against a's at f Hz (dB), over the whole of both, both sides summed"""
+    a, b = np.asarray(a).sum(axis=0), np.asarray(b).sum(axis=0)
+    w = np.hanning(len(a))
+    fa, fb = np.abs(np.fft.rfft(a * w)), np.abs(np.fft.rfft(b * w))
+    k = int(round(f * len(a) / RATE))
+    return 10 * np.log10((fb[k - 3:k + 4] ** 2).sum() / (fa[k - 3:k + 4] ** 2).sum())
+
+
+LV2EQ = vst_host._shown(LSPQ / "LV2" / "lsp-plugins.lv2") + "#http://lsp-plug.in/plugins/lv2/para_equalizer_x8_stereo"
+CLAPEQ = vst_host._shown(LSPQ / "CLAP" / "lsp-plugins.clap") + "#in.lsp-plug.para_equalizer_x8_stereo"
+if not (LSPQ / "LV2" / "lsp-plugins.lv2").is_dir() or not (LSPQ / "CLAP" / "lsp-plugins.clap").is_file():
+    print("  --    LSP's LV2 and CLAP bundles are not in the quarantine here: the LV2 and CLAP pieces not measured")
+elif vst_host.hosted("lv2") or vst_host.hosted("clap"):
+    print("  --    LV2 or CLAP not hosted here: " + (vst_host.hosted("lv2") or vst_host.hosted("clap")))
+else:
+    print("LV2 and CLAP in the pieces (HERESY 3308): LSP's EQ as LV2 on the keys, as CLAP on the bass, each a bell at 180 Hz −2.5 dB:")
+    ck = {p["name"]: p["key"] for p in vst_host.info(CLAPEQ)["params"]}
+    LV2_LINK = {"plugin": LV2EQ, "values": {"ft_0": 1, "f_0": 180, "g_0": -2.5}}
+    CLAP_LINK = {"plugin": CLAPEQ, "values": {ck["Filter type 0"]: "1", ck["Frequency 0"]: "t:180 Hz", ck["Gain 0"]: -2.5}}
+    spec4 = spec_of(mix_of({"keys": {"plugins": [LV2_LINK]}, "bass": {"plugins": [CLAP_LINK]}}))
+    t = time.time()
+    pre4, plugs4 = daw_play.piece_pre(spec4)
+    print(f"  measured in {time.time() - t:.1f} s: " + "; ".join(f"{m['strip']} {m['plugin']}: tail {m['tail']} s, PRE {m['pre']} s, {m['drift_db']} dBFS" for m in plugs4))
+    check(pre4 == daw_play.PRE and len(plugs4) == 2 and all(m["drift_db"] <= -60 for m in plugs4),
+          f"both EQs measured as the VST3 host measures: PRE stays {daw_play.PRE:g} s, each piece of it alone within −60 dBFS of its whole")
+    t = time.time()
+    p1 = daw_play.render_piece(spec4, 1)
+    print(f"  one piece with both: {time.time() - t:.2f} s")
+    against(spec4, "the LV2 and the CLAP EQ", 1e-4)
+    noise = np.random.default_rng(7).standard_normal((2, 4 * RATE)).astype(np.float32) * 0.1
+    links_of = lambda ln: daw_mix.plugins_of([ln], "strip 'x'", "x")
+    gk = gain_at(noise, daw_play.plugin_chain(noise, RATE, links_of(LV2_LINK)), 180)
+    gb = gain_at(noise, daw_play.plugin_chain(noise, RATE, links_of(CLAP_LINK)), 180)
+    heard = float(np.abs(whole_of(spec4)[0] - whole_of(plain)[0]).max())
+    check(abs(gk + 2.5) <= 0.3 and abs(gb + 2.5) <= 0.3 and heard > 1e-3,
+          f"the bells as set: {gk:+.2f} dB at 180 Hz through the LV2 link, {gb:+.2f} dB through the CLAP one (−2.5 ±0.3); the mix with them is not the mix without ({20 * np.log10(heard):.0f} dBFS)")
+    both = spec_of(mix_of({"keys": {"plugins": [EQ_LINK, CLAP_LINK]}}))
+    against(both, "a VST3 and a CLAP link in one chain", 1e-4)
+    said, sess, jobs4, log = play(spec4["mix"])
+    print("  " + log.strip().replace("\n", "\n  "))
+    check("on keys: tail" in log and "on bass: tail" in log and all(j.said["pre"] == daw_play.PRE for j in jobs4) and all(j.said.get("error") is None for j in jobs4),
+          "through open_session's two workers: the log says both plugins' tails, every piece made with PRE as it was")
+    os.environ[vst_host.CRASH_ENV] = "1"
+    try:
+        crashed_said = ""
+        try:
+            daw_play.plugin_chain(np.zeros((2, RATE), np.float32), RATE, daw_mix.plugins_of([CLAP_LINK], "strip 'bass'", "bass"))
+        except RuntimeError as e:
+            crashed_said = str(e)
+    finally:
+        os.environ.pop(vst_host.CRASH_ENV, None)
+    try:
+        daw_play._link({"plugin": CLAPEQ, "slot": "bass#0"})
+        refused_after = ""
+    except ValueError as e:
+        refused_after = str(e)
+    check("SIGSEGV" in crashed_said and "nothing was made" in crashed_said and "crashed" in refused_after.lower(),
+          f"a CLAP plugin that crashes in a piece is said ({crashed_said[:90]}…), written down and refused after ({refused_after[:80]}…)")
+    vst_host.reaudit(CLAPEQ)
+    daw_play.close_session(state["id"])
 print(f"test_daw_play_plugins: {passed[0]} passed" + (", FAILED: " + "; ".join(bad) if bad else ", all passed"))
 sys.exit(1 if bad else 0)

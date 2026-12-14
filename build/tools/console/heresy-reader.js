@@ -2831,7 +2831,10 @@
         grp("reader.ps.reading", [kv("reader.mode", E(mode === "dialog" ? "reader.dialog" : "reader.narration"), true),
           mode === "dialog" ? "" : kv("reader.split", val("split") ? E(val("split") === "verse" ? "reader.verses" : "reader.sentences") : "", true),
           kv("reader.tags", yes(val("tags")), true), kv("reader.ps.pieces", r ? r.of : rq.of), kv("reader.ps.length", t && t.seconds ? mmss(t.seconds) : ""),
-          kv("reader.ps.madeIn", x.read_s ? mmss(x.read_s) : rq.read_s ? mmss(rq.read_s) : ""), kv("reader.ps.lufs", x.lufs != null ? Number(x.lufs).toFixed(1) + " LUFS" : ""),
+          kv("reader.ps.madeIn", x.read_s ? mmss(x.read_s) : rq.read_s ? mmss(rq.read_s) : ""),
+          // HERESY 3361: the reading's real time (its audio over its «read in») and the device it read on, as a song's passport says them (app.js takeSpeed)
+          window.ruachTakeSpeed && window.ruachTakeSpeed(t) ? '<div class="ds-kv" data-ps-rtf="1"><span>' + esc(E("reader.ps.rtf")) + "</span><b>" + window.ruachTakeSpeed(t).html(esc) + "</b></div>" : "",
+          kv("reader.ps.lufs", x.lufs != null ? Number(x.lufs).toFixed(1) + " LUFS" : ""),
           book && book.k ? kv("reader.ps.part", book.k + " / " + book.of) : ""]) +
         grp("reader.voice", [kv("reader.voice", who), kv("reader.lang", val("lang")), kv("reader.style", val("style")), kv("reader.stress", yes(val("stress")), true),
           kv("reader.glyphs", yes(val("glyphs") == null ? null : !!val("glyphs")), true)]) +

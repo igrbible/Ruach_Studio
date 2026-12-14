@@ -14,7 +14,7 @@ import { B, C, D, G, R, ROOT, TMP, X, Y, ensurePage, finish, guard, launchChrome
 
 const OUT = TMP + "/shots/console";
 const t0 = Date.now();
-guard(3600);   // HERESY 3022: 2400 outgrown on 26.11.2026 (2309 checks in 2360 s on a quiet Forge; under load it ran out at 1985 and at 2296); HERESY 2923: 2100 outgrown on 21.11.2026 (2150 checks ran to 2100 s under three trainings); HERESY 1296–1299: 550 checks outgrew 240 s; 2.0.0-rc5: 652 checks in 326 s outgrew 330 (a clean clone ran out at 648); 1544: 940 outgrew 600; 23.10.2026: 1213 in 897 s under the first wave's load outgrew 900; 01.11.2026: 1409 under a training's load outgrew 1200; 06.11.2026: 1717 with 2126–2138's sections under the trainers' load outgrew 1500
+guard(7200);   // 11.12.2026: 3600 outgrown (2631 checks in 3600 s, the nightly dry under three trainings at load 40); HERESY 3022: 2400 outgrown on 26.11.2026 (2309 checks in 2360 s on a quiet Forge; under load it ran out at 1985 and at 2296); HERESY 2923: 2100 outgrown on 21.11.2026 (2150 checks ran to 2100 s under three trainings); HERESY 1296–1299: 550 checks outgrew 240 s; 2.0.0-rc5: 652 checks in 326 s outgrew 330 (a clean clone ran out at 648); 1544: 940 outgrew 600; 23.10.2026: 1213 in 897 s under the first wave's load outgrew 900; 01.11.2026: 1409 under a training's load outgrew 1200; 06.11.2026: 1717 with 2126–2138's sections under the trainers' load outgrew 1500
 mkdirSync(OUT, { recursive: true });
 
 // ---------------------------------------------------------------- preflight
@@ -208,6 +208,13 @@ for (const [w, h] of [[1536, 730], [1920, 960]]) {
   const down = await ev(engineProbe);
   check("engine scrolled to the end: the last card clears the player, the band stays in view under the bar (back to 52 px)", down.lastBottom > 0 && down.lastBottom <= down.pb + 1 &&
     down.headTop === (down.sys || down.bar) + 12 && down.bar === 52, `last card ends ${down.lastBottom}, player ${down.pb}, band ${down.headTop}, bar ${down.bar}, system bar ${down.sys}`);   // HERESY 1450: the cards scroll inside the overlay
+  if (tag === "1920x960") {   // HERESY 3413 (Viktor 10.12.2026: «В самой Студии в About Движка кратко также огласи условия для коммерческого использования»)
+    const songs = await ev(`(() => { const p = document.querySelector("#aboutCard .about-songs"); if (!p) return null;
+      return { text: p.textContent.replace(/\\s+/g, " ").trim(), links: [...p.querySelectorAll("a")].map(a => a.href) }; })()`);
+    check("About says the songs' terms: a creator on their own may sell songs of the 4.6B, the RS fine-tunes and the VAE-RS decoders, LoRA adapters and their merges left out, a company needs a licence; the README's Commercial use and the Q&A thread linked (3413)",
+      !!songs && /YuE2-RS-FTW-4\.6B/.test(songs.text) && /VAE-RS/.test(songs.text) && /LoRA adapters/.test(songs.text) && /company/.test(songs.text) &&
+      songs.links.includes("https://github.com/igrbible/Ruach_Studio#commercial-use") && songs.links.includes("https://github.com/igrbible/Ruach_Studio/discussions/39"), JSON.stringify(songs));
+  }
   if (tag === "1920x960") {
     const about = await ev(`(() => { const c = document.getElementById("aboutCard"); if (!c) return null; if (window.ruachEngineTab) window.ruachEngineTab(c);   /* HERESY 1450: About in its tab */
       const links = [...c.querySelectorAll("a")], cards = [...document.querySelectorAll("#view-engine .engine-grid > .card")];
@@ -659,7 +666,7 @@ await ev(`(() => { const s = document.getElementById("odeSolver"); s.value = "he
 await answerDialog(true);   // HERESY 1169: the reset asks first when something set would go
 const reset = await ev(`({ solver: document.getElementById("odeSolver").value, steps: document.getElementById("odeSteps").value, vars: document.getElementById("variations").value,
   time: document.querySelector('.knob-secs[data-secs-for="max_tokens"]').value, def: +document.getElementById("maxLength").getAttribute("value") })`);
-check("  Reset output puts the solver back to its default too (AB2 at 48 since 1710, Midpoint at 32 before), the steps and the length; Sounds, beside Generate now, keeps its number", reset.solver === "multistep" && reset.steps === "48" &&
+check("  Reset output puts the solver back to its default too (Heun at 64 since 3430, AB2 at 48 since 1710, Midpoint at 32 before), the steps and the length; Sounds, beside Generate now, keeps its number", reset.solver === "heun" && reset.steps === "64" &&
   reset.vars === "3" && reset.time === Math.floor(reset.def / 60) + ":" + String(reset.def % 60).padStart(2, "0"), JSON.stringify(reset));   // the engine's own default length
 await ev(`(() => { const v = document.getElementById("variations"); v.value = "1"; v.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
 // «Повторно Ctrl+F — всплыло браузерное… твой виджет больше не появляется»: a Russian layout gives «а» for the key F
@@ -946,8 +953,8 @@ dlg.samplingAtDefault = await asks(``, "#resetSampling");
 // HERESY 3124: the sliders went with their reset; Back to the preset (↺) asks when a number was changed from the preset in hand
 dlg.preset = await asks(`const k = ${temp}; k.value = String(Math.round((+k.value + 0.02) * 100) / 100); k.dispatchEvent(new Event("input", { bubbles: true })); HeresyPresets.paint()`, "#presetBack");
 await ev(`(() => { const k = ${temp}; k.value = String(Math.round((+k.value - 0.02) * 100) / 100); k.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
-dlg.output = await asks(`document.getElementById("odeSteps").value = "64"`, "#resetOutput");
-await ev(`document.getElementById("odeSteps").value = "48"; true`);   // HERESY 1710: back to the default, AB2's 48 (32 before)
+dlg.output = await asks(`document.getElementById("odeSteps").value = "80"`, "#resetOutput");
+await ev(`document.getElementById("odeSteps").value = "64"; true`);   // HERESY 1710: back to the default (3430: Heun's 64; AB2's 48 and 32 before)
 dlg.art = await (async () => { await ev(`HeresyArt.remove("no-such-take"); true`); const s = await waitFor(`!!document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes")`, 1200, 50); if (s) await answerDialog(false); return !!s; })();
 check("Asked first, and only when something would go: the score removed or replaced, sampling, a changed preset put back and the output reset, the artwork taken off; with nothing to lose, no question",
   dlg.scoreFull && dlg.scoreKept && dlg.replace && dlg.scoreGone && !dlg.scoreEmpty && dlg.samplingMoved && dlg.samplingKept !== null && !dlg.samplingAtDefault && dlg.preset && dlg.output && dlg.art,
@@ -1318,6 +1325,9 @@ const nm = await ev(`(async () => {
     if (s.startsWith("/lab/update")) return json(st);
     if (s.startsWith("/lab/collection/diamonds")) return json({ sets: [] });
     if (s.startsWith("/lab/weights") && !pass) { asked++; return json({ parts: {}, optional: optional }); }
+    // HERESY 3329: once the window is answered, the card's listing of a Studio no check has run in (no list), its parts' sizes the lab's
+    if (s.startsWith("/lab/weights") && pass) return json({ script: true, last: null, extras: [], parts: { stems: "1.0 GB", stemmers: "4.6 GB" }, tiers: [], free: 9e11, spare: 2e9,
+      job: null, now: Math.floor(Date.now() / 1000), optional: optional });
     return real(u, opt); };
   const shown = async () => { for (let i = 0; i < 60 && !document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-title"); i++) await wait(50);
     return document.querySelector(".hd-back.is-on:not(.is-leaving)"); };
@@ -1348,7 +1358,10 @@ const nm = await ev(`(async () => {
     pass = true;
     if (box) box.querySelector(".hd-yes").click();
     await done; await wait(600);
-    o.open = { models: prefs().models, engine: !document.getElementById("view-engine").classList.contains("is-hidden"), tab: document.getElementById("view-engine").dataset.etab };
+    const row29 = document.querySelector('#wtParts .wt-part[data-part="stemmers"]');   // HERESY 3329
+    o.open = { models: prefs().models, engine: !document.getElementById("view-engine").classList.contains("is-hidden"), tab: document.getElementById("view-engine").dataset.etab,
+      row: row29 ? { asked: row29.classList.contains("is-asked"), label: row29.querySelector(".wt-head b").textContent, size: row29.querySelector(".wt-size").textContent,
+        fetch: !!row29.querySelector('[data-wt-part="stemmers"]') } : null };
   } finally {
     window.fetch = real;
     localStorage.removeItem("yue2.updates");
@@ -1363,6 +1376,8 @@ check("Updates: after an update, the new optional models it brought, not here ye
   nm.first.yes === "Open Engine → Models" && nm.first.no === "Not now" && nm.first.alt === "Don't show again", JSON.stringify(nm));
 check("  Not now asks again at the next start; Don't show again closes it for this release; Open goes to Engine → Models and LoRAs",
   nm.later === "2.1.0-rc3" && nm.again && nm.closed === "2.1.0-rc4" && !nm.third && nm.open.models === "2.1.0-rc4" && nm.open.engine && nm.open.tab === "models", JSON.stringify(nm));
+check("  Open goes to the Stemmer engines' row, there with its Fetch though no check has run yet (3329: a Windows install keeps no list)",
+  !!nm.open.row && nm.open.row.asked && nm.open.row.label === "Stemmer engines" && nm.open.row.size === "4.6 GB" && nm.open.row.fetch, JSON.stringify(nm.open));
 
 // HERESY 1169 (Viktor 07.10.2026: «REV и FF… прикрути по 15 сек… как в видеоплеерах по аналогу ключевых фреймов… в чистой
 // кратности с 0:00»)
@@ -2092,7 +2107,8 @@ const eng3085 = await ev(`(async () => {
     const sels = [...box.querySelectorAll("select[data-eng]")];
     o.shown = !box.hidden; o.n = sels.length; o.picks = box.querySelectorAll(".hc-pick").length; o.values = sels.map((s) => s.value).join(",");
     const v = document.getElementById("stEngVoice");
-    o.leap = { disabled: v.options[1].disabled, text: v.options[1].textContent, say: document.getElementById("stEngSay").hidden ? "" : document.getElementById("stEngSay").textContent };
+    const engSay = document.getElementById("stEngSay");   // HERESY 3329: its words in .pack-say, beside the button to Engine → Models
+    o.leap = { disabled: v.options[1].disabled, text: v.options[1].textContent, say: engSay.hidden ? "" : (engSay.querySelector(".pack-say") || engSay).textContent };
     o.none1 = D.stemEngines("eight");
     const set = (id, val) => { const s = document.getElementById(id); s.value = val; s.dispatchEvent(new Event("change", { bubbles: true })); };
     set("stEngBand", "6s"); set("stEngLead", "aufr33"); set("stEngDrums", "kit");
@@ -2123,6 +2139,107 @@ check("  HTDemucs 6s, the aufr33 karaoke and the drum kit chosen: kept in this b
   eng3085.four === "drums=kit" && eng3085.vocals === "", JSON.stringify(eng3085));
 check("  a six split asks /lab/stems with the six's engines; the chain's eight stems carry the eight's",
   /mode=six&engines=band%3D6s%2Cdrums%3Dkit$/.test(eng3085.url) && eng3085.chain.mode === "eight" && eng3085.chain.engines === "band=6s,lead=aufr33,drums=kit", JSON.stringify(eng3085));
+// HERESY 3329 (Hugging Face, goldhub/Ruach_Studio_Models_v2 discussion 1, 09.12.2026, on the 2.1.2 Windows package: «I can't find where to download the new
+// engine and models for stem separation. They do not appear to be on the fetch page?»): a Studio no check has run in (the Windows package's first start keeps
+// no list) shows no part under What the install brings, so «Engine → Models and LoRAs fetches them» named a row that was not there. The stemmer's line and a
+// split refused for its models carry the button to Engine → Models at their part's row, which is there with its Fetch while asked for, as the transcriber's (2955)
+section("The stems' parts where no check has run (3329): the stemmer's line and a refused split carry the button to Engine → Models at the part's row, there with its Fetch; another refusal says its words alone");
+const st29 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), real = window.fetch, o = {}, asked = [];
+  const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+  const now = Math.round(Date.now() / 1000), tabWas = localStorage.getItem("yue2.engineTab");
+  let refusal = "stubbed", allHere = false;
+  const listing = () => ({ script: true, last: null, extras: [], parts: { stems: "1.0 GB", stemmers: "4.6 GB" }, tiers: [], free: 9e11, spare: 2e9, job: null, now });
+  window.fetch = (u, opt) => { u = String(u && u.url || u);
+    if (u === "/lab/stems/engines") return json({ engines: { voice: ["ep317", "leapxe"], band: ["sw", "6s"], lead: ["becruily", "aufr33"], drums: ["none", "kit"] },
+      modes: { voice: ["vocals", "four", "six", "eight"], band: ["six", "eight"], lead: ["eight"], drums: ["four", "six", "eight"] },
+      here: allHere ? { voice: { ep317: true, leapxe: true }, band: { sw: true, "6s": true }, lead: { becruily: true, aufr33: true }, drums: { none: true, kit: true } }
+        : { voice: { ep317: true, leapxe: false }, band: { sw: true, "6s": false }, lead: { becruily: true, aufr33: false }, drums: { none: true, kit: false } },
+      kit: ["kick", "snare", "toms", "hihat", "ride", "crash"] });
+    if (u.startsWith("/lab/stems?")) return json({ status: "failed", error: refusal }, 500);
+    if (u.startsWith("/lab/weights/fetch")) { asked.push(opt.body); return json(listing()); }
+    if (u.startsWith("/lab/weights")) return json(listing());
+    return real(u, opt); };
+  const D = window.HeresyDerived, box = $("stEngines");
+  const hadTake = ($("postTitle").textContent || "").trim() !== "", stub = { name: "suite-3329-take", label: "suite 3329", seconds: 21 };
+  if (!hadTake) { window.HeresyPost.setTake(stub); window.HeresyDerived.setTake(stub); }
+  const engWas = localStorage.getItem("yue2.stemEngines");
+  try { localStorage.removeItem("yue2.stemEngines"); } catch (e) { /* none kept */ }
+  try {
+    await D.loadEngines(); await wait(150);
+    const say = $("stEngSay"), btn = say.querySelector('button[data-pack="stemmers"]');
+    o.line = { shown: !say.hidden, say: (say.querySelector(".pack-say") || {}).textContent || "", btn: !!btn };
+    btn.click();
+    for (let i = 0; i < 40 && !document.querySelector('#wtParts .wt-part[data-part="stemmers"]'); i++) await wait(50);
+    await wait(100);
+    const row = document.querySelector('#wtParts .wt-part[data-part="stemmers"]');
+    o.open = { engine: !$("view-engine").classList.contains("is-hidden"), tab: $("view-engine").dataset.etab, row: !!row, asked: !!row && row.classList.contains("is-asked"),
+      label: row ? row.querySelector(".wt-head b").textContent : "", size: row ? row.querySelector(".wt-size").textContent : "", sum: row ? row.querySelector(".wt-sum").textContent : "",
+      focus: !!document.activeElement && document.activeElement.dataset.wtPart === "stemmers", line: $("wtLine").textContent };
+    row.querySelector('[data-wt-part="stemmers"]').click();
+    for (let i = 0; i < 40 && !document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes"); i++) await wait(50);
+    o.question = (document.querySelector(".hd-back.is-on .hd-title") || {}).textContent || "";
+    document.querySelector(".hd-back.is-on .hd-yes").click();
+    for (let i = 0; i < 40 && !asked.length; i++) await wait(50);
+    o.asked = asked.slice();
+    // the fetch ends (the card's load says so with «ruach-weights»): the node asks its engines again, and what came is offered
+    allHere = true;
+    window.dispatchEvent(new CustomEvent("ruach-weights", { detail: { job: { kind: "fetch", what: "the stemmer engines and six and eight's own", status: "done", started: now, ended: now + 5 } } }));
+    for (let i = 0; i < 40 && !$("stEngSay").hidden; i++) await wait(50);
+    o.after = { hidden: $("stEngSay").hidden, off: [...box.querySelectorAll("select[data-eng] option")].filter((x) => x.disabled).length };
+    allHere = false;
+    if (!$("view-engine").classList.contains("is-hidden")) $("engineToggle").click();
+    await wait(200);
+    // a split the lab refuses: for the stems' models, for the Stemmer engines, for anything else
+    const split = async (words) => {
+      refusal = words; $("derivedState").textContent = "";
+      document.querySelector('[data-dv-split="four"]').click();
+      for (let i = 0; i < 60 && !/Could not split/.test($("derivedState").textContent); i++) await wait(50);
+      for (let i = 0; i < 40 && document.querySelector('[data-dv-split="four"]').disabled; i++) await wait(50);
+      const el = $("derivedState"), b = el.querySelector("button[data-pack]");
+      return { say: (el.querySelector(".pack-say") || el).textContent, pack: b ? b.dataset.pack : "", bad: el.classList.contains("is-bad") };
+    };
+    o.stems = await split("The stems' models are not whole in this Studio yet: Engine → Models and LoRAs fetches them (1.0 GB)");
+    o.engines = await split("The stemmer engine you chose is not here yet (bs_leap_xe_voc.ckpt): Engine → Models and LoRAs fetches it (Stemmer engines, 4.6 GB)");
+    o.other = await split("the take is not here");
+    if (o.stems.pack === "stems") {                  // the stems' own row, asked as well, from the refusal's button
+      $("derivedState").textContent = "";
+      o.stems = await split("The stems' models are not whole in this Studio yet: Engine → Models and LoRAs fetches them (1.0 GB)");
+      $("derivedState").querySelector('button[data-pack="stems"]').click();
+      for (let i = 0; i < 40 && !document.querySelector('#wtParts .wt-part[data-part="stems"]'); i++) await wait(50);
+      const r2 = document.querySelector('#wtParts .wt-part[data-part="stems"]');
+      o.stemsRow = r2 ? { asked: r2.classList.contains("is-asked"), label: r2.querySelector(".wt-head b").textContent, size: r2.querySelector(".wt-size").textContent } : null;
+    }
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real;
+    document.querySelectorAll(".hd-back.is-on .hd-no").forEach((b) => b.click());
+    if (!$("view-engine").classList.contains("is-hidden")) $("engineToggle").click();
+    await wait(200);
+    if (tabWas === null) localStorage.removeItem("yue2.engineTab"); else localStorage.setItem("yue2.engineTab", tabWas);
+    try { if (engWas === null) localStorage.removeItem("yue2.stemEngines"); else localStorage.setItem("yue2.stemEngines", engWas); } catch (e) { /* as it was */ }
+    $("derivedState").textContent = ""; delete $("derivedState").dataset.pack; delete $("derivedState").dataset.packSaid;
+    box.hidden = true;
+    if (!hadTake) { window.HeresyPost.setTake(null); window.HeresyDerived.setTake(null); }
+  }
+  return o; })()`);
+check("the stemmer's line names the engines not here, with its button to Engine → Models",
+  !st29.err && st29.line.shown && st29.line.say === "Not here yet: BS-Roformer-Leap Xe (pcunwa), HTDemucs 6s (Meta), Karaoke Mel-Band Roformer (aufr33, viperx), MDX23C DrumSep (aufr33, jarredou). Engine → Models and LoRAs fetches them" &&
+  st29.line.btn, JSON.stringify(st29.line || st29.err));
+check("  the button opens Engine › Models and LoRAs at the Stemmer engines' row, marked, its Fetch in focus; with no check run yet the row is there by the lab's list of parts (4.6 GB)",
+  !st29.err && st29.open.engine && st29.open.tab === "models" && st29.open.row && st29.open.asked && st29.open.label === "Stemmer engines" && st29.open.size === "4.6 GB" &&
+  /not in the last check here/.test(st29.open.sum) && st29.open.focus && /No check has run here yet/.test(st29.open.line), JSON.stringify(st29.open || st29.err));
+check("  its Fetch asks first and fetches the part «stemmers»",
+  /^Fetch Stemmer engines\?/.test(st29.question) && st29.asked.length === 1 && JSON.parse(st29.asked[0]).part === "stemmers", JSON.stringify({ q: st29.question, a: st29.asked }));
+check("  the fetch ended: the node asks the lab again, every engine offered, the line gone, with no new load of the page",
+  !st29.err && !!st29.after && st29.after.hidden && st29.after.off === 0, JSON.stringify(st29.after || st29.err));
+check("a split the lab refuses for the stems' models: its words, red, with the button to the Stems row (1.0 GB, there with no check run)",
+  !st29.err && /^Could not split: The stems' models are not whole/.test(st29.stems.say) && st29.stems.pack === "stems" && st29.stems.bad &&
+  !!st29.stemsRow && st29.stemsRow.asked && st29.stemsRow.label === "Stems" && st29.stemsRow.size === "1.0 GB", JSON.stringify({ s: st29.stems, r: st29.stemsRow, e: st29.err }));
+check("  refused for a Stemmer engine: the button to the Stemmer engines' row; refused for anything else: its words alone, no button",
+  !st29.err && /^Could not split: The stemmer engine you chose is not here yet/.test(st29.engines.say) && st29.engines.pack === "stemmers" &&
+  st29.other.say === "Could not split: the take is not here" && st29.other.pack === "" && st29.other.bad, JSON.stringify({ e: st29.engines, o: st29.other }));
+
 // HERESY 3258 (G5-5, PLAN «Leap Xe: память на 3090»): the voice stage measured on one RTX 3090 on a 4-minute take, twice each: Leap Xe 4692 MB at peak
 // and 178–182 s, ep317 3244 MB and 138 s; the tip's «about twice the time» was not what the card does (1.3 ×): it says «about a third longer» now
 const tip3258 = await ev(`(async () => {
@@ -3060,14 +3177,16 @@ await answerDialog(true);
 await sleep(200);
 const tx77In = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), a = document.getElementById("lyrics"), t = document.getElementById("title");
+  const until = async (fn, ms) => { for (let k = 0; k < (ms || 3000) / 50; k++) { if (fn()) return true; await wait(50); } return false; };   // 3416: a file is read asynchronously; under load 300 ms was not always enough
   const o = { lyrics: a.value, title: t.value };
   a.focus(); document.execCommand("undo"); await wait(50); o.undo = a.value;
   const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array([0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2])], "cp1251.txt", { type: "text/plain" }));
-  const i = document.getElementById("lyricsTxtFile"); i.files = dt.files; i.dispatchEvent(new Event("change")); await wait(300);
+  const i = document.getElementById("lyricsTxtFile"); i.files = dt.files; i.dispatchEvent(new Event("change"));
+  await until(() => [...document.querySelectorAll(".toast")].some((x) => /UTF-8/.test(x.textContent)), 3000); await wait(100);
   o.refused = a.value === o.undo; o.toast = [...document.querySelectorAll(".toast")].map((x) => x.textContent).filter((x) => /UTF-8/.test(x)).length > 0;
   a.value = ""; a.dispatchEvent(new Event("input", { bubbles: true })); t.value = ""; t.dispatchEvent(new Event("input", { bubbles: true }));
   const dt2 = new DataTransfer(); dt2.items.add(new File(["[Intro]\\nтихо"], "Песня из файла.txt", { type: "text/plain" }));
-  i.files = dt2.files; i.dispatchEvent(new Event("change")); await wait(300);
+  i.files = dt2.files; i.dispatchEvent(new Event("change")); await until(() => a.value !== "", 3000); await wait(150);
   o.empty = { lyrics: a.value, title: t.value, asked: !!document.querySelector(".hd-back.is-on:not(.is-leaving)") };
   return o; })()`);
 await ev(`(() => { const a = document.getElementById("lyrics"), t = document.getElementById("title"); a.value = ${JSON.stringify(tx77Was.lyrics)}; a.dispatchEvent(new Event("input", { bubbles: true })); a.blur();
@@ -3392,6 +3511,13 @@ const st3 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = await fn(); if (v) return v; await wait(50); } return null; };
   const lamp = document.getElementById("engineLamp"), was = lamp.dataset.s;
+  // HERESY 3312: the page paints the lamp itself with the true state (its hardware tick every 5 s); one paint landing inside a step put «idle» over the
+  // faked state and the lock went with it (the full runs of 07.12 under load: held or lab null). The faked state is kept against those paints while a
+  // step waits, each counted
+  let fake = null; o.repaints = 0;
+  const keep = new MutationObserver(() => { if (fake !== null && lamp.dataset.s !== fake) { o.repaints++; lamp.dataset.s = fake; } });
+  keep.observe(lamp, { attributes: true, attributeFilter: ["data-s"] });
+  const put = (s) => { fake = s; lamp.dataset.s = s; };
   try {
     window.ruachOpenEngineAt("defaults");
     await wait(100);
@@ -3399,15 +3525,16 @@ const st3 = await ev(`(async () => {
     o.recipe = { tip: !!document.getElementById("awakeTip"), steps: document.querySelectorAll(".awake-steps, [data-awake-for], [data-awake-copy], #awakeOrigin").length,
       words: ["settings/performance", "edge://settings", "Always keep these sites active"].some((w) => (card ? card.textContent + " " + [...card.querySelectorAll("*")].map((e) => [...e.attributes].map((x) => x.value).join(" ")).join(" ") : "").includes(w)), hook: typeof window.ruachAwakeFor };   // its words and attributes (the comment that says why it went is no word of the page)
     o.pulse = !!document.querySelector('#defaultsCard [data-def-check="yue2.pwaPulse"]');
-    lamp.dataset.s = "busy";
+    put("busy");
     o.held = await until(async () => window.HeresyPulse.state().lock && (await navigator.locks.query()).held.some((l) => l.name === "ruach-studio-render" && l.mode === "shared"));
-    lamp.dataset.s = "idle";
+    put("idle");
     o.free = await until(async () => !window.HeresyPulse.state().lock && !(await navigator.locks.query()).held.some((l) => l.name === "ruach-studio-render"));
-    lamp.dataset.s = "working";
+    put("working");
     o.lab = await until(async () => window.HeresyPulse.state().lock);
-    lamp.dataset.s = was || "idle";
+    fake = null; lamp.dataset.s = was || "idle";
     o.after = await until(async () => !window.HeresyPulse.state().lock);
   } finally {
+    keep.disconnect();
     lamp.dataset.s = was || "idle";
     [...document.querySelectorAll("#toasts .toast")].forEach((t) => t.remove());
     if (!document.getElementById("view-engine").classList.contains("is-hidden")) document.getElementById("engineBack").click();
@@ -3416,7 +3543,7 @@ const st3 = await ev(`(async () => {
 check("Defaults (3291): no recipe for the browser's settings (no steps, no chrome://settings/performance, no edge://settings, no «Always keep these sites active», no copy buttons); «Keep the installed app awake» still there",
   !st3.recipe.tip && st3.recipe.steps === 0 && !st3.recipe.words && st3.recipe.hook === "undefined" && st3.pulse, JSON.stringify(st3.recipe) + " pulse " + st3.pulse);
 check("  a Web Lock (shared, «ruach-studio-render») held while the engine's lamp says it renders or the lab works, let go when it rests",
-  st3.held && st3.free && st3.lab && st3.after, JSON.stringify({ held: st3.held, free: st3.free, lab: st3.lab, after: st3.after }));
+  st3.held && st3.free && st3.lab && st3.after, JSON.stringify({ held: st3.held, free: st3.free, lab: st3.lab, after: st3.after, repaints: st3.repaints }));
 const st3i = (() => {   // the recipe's words gone from the catalogs too, the toast of a page the browser discarded without its way to the recipe
   const gone = ["When Chrome puts the Studio to sleep", "When Edge puts the Studio to sleep", "Under Memory, beside «Always keep these sites active», press Add", "Paste the Studio's address there and press Add", "Copy the address", "Show me"];
   const out = { left: [], toast: 0 };
@@ -6218,14 +6345,18 @@ const ab37 = await ev(`(async () => {
     if (u.startsWith("/lab/artist/bin")) return json(bin);
     if (u.startsWith("/lab/artist/trashed")) return json({ runs: bin.runs });
     if (u.startsWith("/lab/artist/asides")) return json({ pictures: bin.pictures });
+    if (window.__f3417 && u.startsWith("/lab/catalog")) return json({ error: "not found" }, 404);   // 3417: the Library read failing while Trash (Art) is open
     return real(u, o); };
   const yes = async () => { const b = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes"), 2000); const said = b ? b.closest(".hd-back").textContent : ""; if (b) b.click(); await wait(250); return said; };
   const $ = (id) => document.getElementById(id), o = {};
   document.querySelector('.topbar [data-tab="collection"]').click(); await wait(300);
   const place = () => document.querySelector('#collSide [data-place="__trash_art"]');
   o.placeThere = !!place();
-  place().click(); await until(() => document.querySelector("#collGrid .coll-binart"), 3000); await wait(100);
+  place().click(); await until(() => document.querySelectorAll("#collGrid .coll-binart").length >= 4, 5000); await wait(100);   // 3416: all four cards, not the first (under load they came one by one and the cover was not there yet)
   o.cards = [...document.querySelectorAll("#collGrid .coll-binart")].map((c) => c.dataset.akind + ":" + c.querySelector(".coll-title").textContent);
+  window.__f3417 = 1; await Promise.resolve(window.HeresyCollection.reload()).catch(() => {}); await wait(300);
+  o.kept3417 = { cards: document.querySelectorAll("#collGrid .coll-binart").length, hint: !!document.querySelector("#collGrid .row-hint") };
+  window.__f3417 = 0; await Promise.resolve(window.HeresyCollection.reload()).catch(() => {}); await until(() => document.querySelectorAll("#collGrid .coll-binart").length >= 4, 5000);
   o.count = ((place() || document.body).querySelector(".coll-n") || {}).textContent || "";
   o.frozenOff = !!document.querySelector("#collGrid .coll-binart.is-frozen input[data-asel]:disabled");
   o.daysHidden = $("collTrashDays").closest("label").style.display === "none";
@@ -6245,6 +6376,7 @@ const ab37 = await ev(`(async () => {
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); await wait(300);
   const asked = document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-no");
   o.noAsk = !asked; if (asked) { asked.click(); await wait(250); }
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(50);   // 3410: the Librarian clears the checked on Esc twice
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(50);
   document.querySelector('#collSide [data-place="__trash"]').click(); await wait(400);
   o.daysBack = $("collTrashDays").closest("label").style.display === "";
@@ -6272,6 +6404,8 @@ const ab37 = await ev(`(async () => {
 check("Trash (Art) stands in the library's column; opened, it lists the Artist's run, the picture put aside and both covers, 4 in the column; a frozen workspace's cover cannot be ticked; Empty by itself is the takes' trash's own",
   ab37.placeThere && ab37.cards.join("|") === "run:A trashed run|picture:Put aside|cover:Song One|cover:Frozen Song" && ab37.count === "4" && ab37.frozenOff && ab37.daysHidden &&
   ab37.empty0 === "Wipe out the art's trash" && ab37.restoreOff && /Trash \(Art\)/.test(ab37.where), JSON.stringify(ab37));
+check("  3417: a Library read that fails while Trash (Art) is open leaves its four cards standing, no «The Librarian … does not answer» written over them",
+  ab37.kept3417 && ab37.kept3417.cards === 4 && !ab37.kept3417.hint, JSON.stringify(ab37.kept3417));
 check("  a cover ticked is given back; all ticked (not the frozen) are deleted for good after the question; none ticked, Wipe out asks and sends the whole trash, the frozen said to stay",
   ab37.empty1 === "Delete 1 for good" && JSON.stringify(ab37.restore) === '{"op":"restore","items":[{"kind":"cover","take":"t1337a","stamp":"20261009-100000"}]}' && ab37.ticked === 3 &&
   /Delete for good: 1 run, 1 picture, 1 cover/.test(ab37.ask1) && !!ab37.del && ab37.del.op === "delete" && ab37.del.items.length === 3 &&
@@ -7585,6 +7719,41 @@ check("  a 2512 adapter from Qwen-Image 2.1's library goes into Qwen-Image 2512'
   /Made for Qwen: it goes into the folder of Qwen-Image 2512\./.test(cv60.qwenNote) && cv60.posted[3] && cv60.posted[3][1].family === "qwen-image-2512" &&
   /This is a Checkpoint on Civitai, not an adapter/.test(cv60.ckptNote) && cv60.ckptFetchOff && /Civitai does not know this version/.test(cv60.err || "") && cv60.closed,
   JSON.stringify({ qwen: cv60.qwenNote, posted: cv60.posted.slice(2), ckpt: cv60.ckptNote, off: cv60.ckptFetchOff, err: cv60.err, closed: cv60.closed }));
+
+// HERESY 3314 (07.12.2026: a Studio restart cut the stream of the take in Viktor's player, and the handler read the cut as a missing route, the
+// session fallen to WAV): the browser offline for 3 s through DevTools, a take's FLAC asked meanwhile, then the network back
+section("the player: a stream cut by the Studio away for a moment keeps its route and plays on once it answers, no fallback, nothing said");
+const evgCut = async (expr) => { const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true, userGesture: true });
+  return r.result && r.result.result ? r.result.result.value : r; };
+const cut0 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), a = document.getElementById("audio"), P = window.ruachPlayerChecks;
+  const T = window.ruachTakes().map((t) => t.name).find((n) => window.ruachFindTakeFull(n) && !window.ruachFindTakeFull(n).session), take = window.ruachFindTakeFull(T);
+  window.__cut = { muted: a.muted, listenOff: P.listenOff(), opusOff: P.opusOff(), codec: localStorage.getItem("yue2.listenCodec") };
+  P.listenOff(false); P.opusOff(false); localStorage.removeItem("yue2.listenCodec");
+  a.muted = true; window.ruachSeekTake(take, 0); await wait(400); a.pause(); await wait(200);
+  const said = () => [...document.querySelectorAll("#toasts .toast")].filter((x) => /No FLAC route|No Opus stream|without its lift/.test(x.textContent)).length;
+  window.__cut.said = said; window.__cut.before = said();
+  return { url: P.flacUrl(take) + "&cut=" + Date.now() }; })()`);   // an address no cache holds: the offline browser cannot answer it from one
+await send("Network.enable");
+await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+const cut1 = await evgCut(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), a = document.getElementById("audio"), P = window.ruachPlayerChecks, url = ${JSON.stringify(cut0.url)};
+  a.dataset.url = url; a.src = url; a.play().catch(() => {});
+  await wait(3000);
+  return { src: a.getAttribute("src") === url, err: a.error ? a.error.code : 0, listenOff: P.listenOff(), said: window.__cut.said() - window.__cut.before }; })()`);
+await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+const cut2 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), a = document.getElementById("audio"), P = window.ruachPlayerChecks, url = ${JSON.stringify(cut0.url)};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const o = { played: !!(await until(() => a.getAttribute("src") === url && !a.paused && a.currentTime > 0.05, 12000)) };
+  o.src = (a.getAttribute("src") || "").replace(/name=[^&]+/, "name=…"); o.listenOff = P.listenOff(); o.opusOff = P.opusOff(); o.said = window.__cut.said() - window.__cut.before;
+  a.pause(); await wait(200);
+  const c = window.__cut; a.muted = c.muted; P.listenOff(c.listenOff); P.opusOff(c.opusOff); if (c.codec !== null) localStorage.setItem("yue2.listenCodec", c.codec);
+  return o; })()`);
+check("a take's FLAC asked while the Studio does not answer: its route kept (not the WAV), the session's stream not given up, nothing said",
+  cut1.src && cut1.err > 0 && cut1.listenOff === false && cut1.said === 0, JSON.stringify(cut1));
+check("  the Studio back: the same address plays on by itself, still the FLAC route, nothing said",
+  cut2.played && /^\/library\/listen\?/.test(cut2.src) && cut2.listenOff === false && cut2.opusOff === false && cut2.said === 0, JSON.stringify(cut2));
 
 // HERESY 1169 · 1361 (TODO.md: «A take that does not play on late in the long page test (buffered at readyState 1), and the WAV fallback that
 // does not resume a take asked to play»)
@@ -8917,16 +9086,18 @@ section("the downloads window (3083, 3084): Ctrl+J draws what the page holds at 
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, mk = URL.createObjectURL, made = [], asked = [];
     const fsaWas = Object.getOwnPropertyDescriptor(window, "showSaveFilePicker"); window.showSaveFilePicker = undefined;   // HERESY 3135: the old way, whatever click came before
     const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 25; i++) { const v = fn(); if (v) return v; await wait(25); } return null; };
-    let hold = null;
+    let hold = null, labRows = [{ id: "lab3083", t: Date.now() / 1000 - 3 * 86400, name: "", title: "The lab's own", file: "old-3083.flac", fmt: "flac" }];
     const stream = (n, size, gap, sig) => new ReadableStream({ async pull(c) {
       if (sig && sig.aborted) return c.error(new DOMException("stopped", "AbortError"));
       if (!n--) return c.close();
       await wait(gap); if (sig && sig.aborted) return c.error(new DOMException("stopped", "AbortError"));
       c.enqueue(new Uint8Array(size)); } });
     window.fetch = (u, opt) => { const s = new URL(String(u), location.href).pathname + new URL(String(u), location.href).search, sig = opt && opt.signal;
-      if (s.startsWith("/lab/history") && opt && opt.method === "POST") return Promise.resolve(new Response("{}", { status: 200 }));
+      if (s.startsWith("/lab/history") && opt && opt.method === "POST") {   // HERESY 3325: the mock lab does what the lab does with a clear and a drop
+        try { const q = JSON.parse(opt.body || "{}"); if (q.kind === "downloads" && q.op === "clear") labRows = []; if (q.kind === "downloads" && q.op === "drop") labRows = labRows.filter((x) => (q.ids || []).indexOf(x.id) < 0); } catch (e) { /* not ours */ }
+        return Promise.resolve(new Response("{}", { status: 200 })); }
       if (s.startsWith("/lab/history")) return new Promise((r) => { hold = () => r(new Response(JSON.stringify({ keep: { plays: { days: 30, most: 2000 }, downloads: { days: 90, most: 1000 } }, plays: [],
-        downloads: [{ id: "lab3083", t: Date.now() / 1000 - 3 * 86400, name: "", title: "The lab's own", file: "old-3083.flac", fmt: "flac" }] }), { status: 200, headers: { "Content-Type": "application/json" } })); });
+        downloads: labRows.slice() }), { status: 200, headers: { "Content-Type": "application/json" } })); });
       if (s.startsWith("/dl-3084/")) asked.push(s);
       if (s.startsWith("/dl-3084/slow")) return wait(1400).then(() => new Response(stream(8, 65536, 300, sig), { status: 200, headers: { "Content-Type": "audio/flac", "Content-Length": String(8 * 65536) } }));
       if (s.startsWith("/dl-3084/stop")) return Promise.resolve(new Response(stream(1000, 65536, 200, sig), { status: 200, headers: { "Content-Type": "application/octet-stream" } }));
@@ -8957,6 +9128,14 @@ section("the downloads window (3083, 3084): Ctrl+J draws what the page holds at 
       o.made = made.slice();
       link("/dl-3084/stop?a", "stop-3084.bin");
       o.stopRun = await until(() => { const v = live("stop-3084.bin"); return v && v.state === "run" ? v : null; });
+      // HERESY 3325 (Viktor 08.12.2026: «клик по "очистить" удаляет и активное скачивание. А потом по переклику по табу это скачивание на месте»)
+      o.clrBefore = [...b.querySelectorAll(".hist-row .hist-sub")].map((x) => x.textContent);
+      document.getElementById("histClear").click(); await wait(400);
+      { const d = document.querySelector(".hd-back.is-on:not(.is-leaving)"); o.clrAsk = d ? d.textContent : null; if (d) d.querySelector(".hd-yes").click(); await wait(400); }
+      o.clr = { rows: [...b.querySelectorAll(".hist-row .hist-sub")].map((x) => x.textContent), live: live("stop-3084.bin"), off: document.getElementById("histClear").disabled };
+      { const p = H.load(); await wait(50); if (hold) hold(); await p; await wait(100); }
+      b.querySelector('[data-hist-tab="plays"]').click(); await wait(200); b.querySelector('[data-hist-tab="downloads"]').click(); await wait(300);
+      o.clrTurn = { rows: [...b.querySelectorAll(".hist-row .hist-sub")].map((x) => x.textContent), live: live("stop-3084.bin") };
       const x = [...b.querySelectorAll(".hist-row")].find((r) => (r.querySelector(".hist-sub") || {}).textContent === "stop-3084.bin").querySelector(".hist-stop"); x.click();
       o.stopped = await until(() => { const v = live("stop-3084.bin"); return v && v.state === "stop" ? v : null; });
       link("/dl-3084/bad?a", "bad-3084.flac");
@@ -8973,8 +9152,12 @@ section("the downloads window (3083, 3084): Ctrl+J draws what the page holds at 
     d1.after.includes("The lab's own"), JSON.stringify(d1));
   check("  a link of the Studio's own: a toast while the window is closed, «Preparing the file…» until the answer, then the percent and the bytes on a bar with ✕, then the whole file handed to the browser, said so with its size (3135: never «Saved» on this way); leaving asks first only while it runs",
     !d1.err && d1.toast && !!d1.first && d1.first.state === "wait" && d1.first.text === "Preparing the file…" && d1.first.stop &&
-    !!d1.running && /^\d+ % · [\d.]+ MB of 0\.5 MB$/.test(d1.running.text) && /%$/.test(d1.running.bar) && d1.running.stop && d1.unload === true &&
-    !!d1.done && /^Handed to the browser · 0\.5 MB$/.test(d1.done.text) && !d1.done.stop && d1.made.includes(8 * 65536) && d1.unloadAfter === false, JSON.stringify(d1));
+    !!d1.running && /^\d+ % · [\d.]+ K?B of 512 KB$/.test(d1.running.text) && /%$/.test(d1.running.bar) && d1.running.stop && d1.unload === true &&   // 3381: KB under 1 MB
+    !!d1.done && /^Handed to the browser · 512 KB$/.test(d1.done.text) && !d1.done.stop && d1.made.includes(8 * 65536) && d1.unloadAfter === false, JSON.stringify(d1));
+  check("  Clear while a download runs (3325): the running row stays with its bar and ✕, every other row goes, Clear goes grey, and the lab's answer and a turn of the tabs bring none back",
+    !d1.err && d1.clrBefore.length >= 3 && d1.clrBefore.includes("stop-3084.bin") && !!d1.clrAsk &&
+    d1.clr.rows.length === 1 && d1.clr.rows[0] === "stop-3084.bin" && !!d1.clr.live && d1.clr.live.state === "run" && d1.clr.live.stop && d1.clr.off === true &&
+    d1.clrTurn.rows.length === 1 && d1.clrTurn.rows[0] === "stop-3084.bin" && !!d1.clrTurn.live && d1.clrTurn.live.state === "run", JSON.stringify({ clrBefore: d1.clrBefore, clr: d1.clr, clrTurn: d1.clrTurn, err: d1.err }));
   check("  ✕ stops a download (no length known: the bytes so far), a failure says the server's words, a link whose own handler keeps it from saving is not read (its row as before)",
     !d1.err && !!d1.stopRun && /so far$/.test(d1.stopRun.text) && !!d1.stopped && d1.stopped.text === "Stopped" && !d1.stopped.stop &&
     !!d1.bad && d1.bad.text === "Failed: no such take" && d1.kept.asked === 0 && d1.kept.row && d1.kept.live === null, JSON.stringify(d1));
@@ -10703,6 +10886,11 @@ const ar49 = await ev(`(async () => {
       all: (document.querySelector('#collSide [data-place=""] .coll-n') || {}).textContent, posted: JSON.stringify(posts.filter((p) => p.op === "archive")) };
     archItem && archItem.click(); await wait(300);
     o.inArchived = document.querySelectorAll("#collGrid .coll-card[data-name]").length;
+    /* HERESY 3391 (the verifier of the archive tidy): Archived open, the heading names it as the Studio's other places, in the page's language */
+    const where = () => document.getElementById("collWhere");
+    o.head = { en: where().textContent, key: /__archived/.test(where().innerHTML), asTyped: !!where().querySelector('[translate="no"]') };
+    const lang0 = window.RuachI18n.lang();
+    try { await window.RuachI18n.set("ru"); await wait(300); o.head.ru = where().textContent; } finally { await window.RuachI18n.set(lang0 || "en"); await wait(300); }
     o.back = await wsMenu("Old") && /Send to the trash/.test(top() ? top().textContent : "") && await pick(/Bring it back/);
     await wait(300);
     o.afterBack = { archivedItem: !!document.querySelector('#collSide [data-place="__archived"]'), all: (document.querySelector('#collSide [data-place=""] .coll-n') || {}).textContent };
@@ -10734,6 +10922,8 @@ const ar49 = await ev(`(async () => {
 check("Archive (2049): a workspace's ⋯ Archive…, asked; then under Archived (out of the tree), its takes out of All Workspaces, shown in Archived",
   !ar49.few && ar49.menu && ar49.asked && !!ar49.after && ar49.after.archivedItem && ar49.after.archivedN === "2" && ar49.after.oldArchived && +ar49.after.all === +ar49.allBefore - 2 &&
   /"on":true/.test(ar49.after.posted) && ar49.inArchived === 2, JSON.stringify(ar49));
+check("  Archived open, the heading says so (HERESY 3391, the verifier of the archive tidy): «› Archived», in Russian «› В архиве», never the key «__archived» kept as typed",
+  !!ar49.head && /^\s*›\s*Archived\s*$/.test(ar49.head.en) && !ar49.head.key && !ar49.head.asTyped && /^\s*›\s*В архиве\s*$/.test(ar49.head.ru || ""), JSON.stringify(ar49.head));
 check("  an archived workspace's ⋯: Send to the trash… and Bring it back; back, Archived is gone and All Workspaces counts them again",
   ar49.back && !!ar49.afterBack && !ar49.afterBack.archivedItem && ar49.afterBack.all === ar49.allBefore, JSON.stringify([ar49.back, ar49.afterBack]));
 check("  the playlist's albums (2050): Everything and + New album in a strip; a take's menu makes an album with it; Everything plays it after the playlist's own, its card says the album",
@@ -11106,7 +11296,7 @@ const cw47 = await ev(`(async () => {
     stripIn: strip.bottom <= b.bottom, wave: box.querySelector(".cmp-wave").clientHeight, tall: box.classList.contains("is-tall") };
   box.querySelector('[data-cmp="close"]').click(); await wait(150);
   return o; })()`);
-check("Compare (2047): thirty versions stay inside the screen; the window itself does not scroll, its list does; the strip in sight; the wave 164 px by default, ×2 off (2996: 2047's tall height)",
+check("Compare (2047): thirty versions stay inside the screen; the window itself does not scroll, its list does; the strip in sight; the wave 164 px, its one height (2996: 2047's tall height; 3331: no ×2)",
   !cw47.few && !cw47.nobox && cw47.bottom <= cw47.vh && cw47.top >= 0 && !cw47.boxScroll && cw47.listScroll && cw47.stripIn && cw47.wave === 164 && !cw47.tall, JSON.stringify(cw47));
 
 // HERESY 2046 (Viktor's orders 03.11.2026, «Карточки в Библиотекаре», «Дерево пространств»)
@@ -11922,7 +12112,7 @@ check("  «By the cards» says Qwen-Image 2512 first (Q6 from 20 GB, Q4 from 16 
   !ap23.none && /^By the cards: Qwen-Image 2512 .*else Q4 streamed from RAM$/.test(ap23.auto) && !/Krea/.test(ap23.auto + ap23.tip) && /105 s/.test(ap23.tip) && /95 s/.test(ap23.tip), JSON.stringify(ap23));
 
 // HERESY 1169 · 1425 (Viktor 13.10.2026, before RC7): compare at 1200 px with its wave and thumbs; Compute's VAE, the preset gone; the Colour; the cover to the namesakes; the sections of one go
-section("compare: 1200 px, its wave, thumbs and star, the disliked hidden; Engine → Compute's VAE, no preset; the Refiner's Colour; the replaced bands; a cover to the namesakes");
+section("compare: as wide as the screen up to 1800 px (3331; 1200 before), its wave, thumbs and star, the disliked hidden; Engine → Compute's VAE, no preset; the Refiner's Colour; the replaced bands; a cover to the namesakes");
 const cp25 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
@@ -11954,8 +12144,8 @@ const cp25 = await ev(`(async () => {
   HC.rate = own.rate; HC.rating = own.rating;
   if (showWas === null) localStorage.removeItem("yue2.cmpShowDisliked"); else localStorage.setItem("yue2.cmpShowDisliked", showWas);
   return o; })()`);
-check("compare: as wide as 1200 px or the window, the playing version's wave for the seek bar, each take's thumbs and star, 👎 lit (the disliked shown: 1995)",
-  !cp25.few && !cp25.nobox && cp25.w <= 1200 && (cp25.w >= 1150 || cp25.w >= cp25.vw - 40) && cp25.wave && cp25.waveH >= 60 && cp25.rates === 4 && cp25.stars === 2 && cp25.hide && cp25.shownOn && cp25.seekGone, JSON.stringify(cp25));
+check("compare: as wide as the screen less its 16 px each side, up to 1800 px (3331: one size, no Wide), the playing version's wave for the seek bar, each take's thumbs and star, 👎 lit (the disliked shown: 1995)",
+  !cp25.few && !cp25.nobox && cp25.w <= 1800 && Math.abs(cp25.w - Math.min(1800, cp25.vw - 32)) <= 1 && cp25.wave && cp25.waveH >= 60 && cp25.rates === 4 && cp25.stars === 2 && cp25.hide && cp25.shownOn && cp25.seekGone, JSON.stringify(cp25));
 check("  (1995) a take disliked there stays in the list while 👎 is lit (its thumb pressed); 👎 grey hides it, remembered; lit again, it comes back",
   JSON.stringify(cp25.afterDis) === "[false,false]" && cp25.pressed === "true" && JSON.stringify(cp25.hiddenNow) === "[false,true]" && cp25.keptOff === "0" && cp25.grey === "false" &&
   JSON.stringify(cp25.shownAgain) === "[false,false]" && cp25.kept === null, JSON.stringify(cp25));
@@ -13510,6 +13700,7 @@ check("  the kick unmuted: heard, the snare still muted; the value and Mix say k
 section("The DAW's split (3116): split into lanes from the DAW, the set's name as it will be; «Split again» with the other engines, a split here already refused; another split's voice a version of its lane, «two splits» while it plays; spectra one over the other");
 const sp3116 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-3116-take", asked = [];
+  let refuse = "";                                 // HERESY 3329: the lab's words for a split it refuses, while set
   const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
   const wav = (secs) => { const sr = 48000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
     w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
@@ -13523,7 +13714,7 @@ const sp3116 = await ev(`(async () => {
       ? [{ id: "split:" + B, label: "\\u2194 four \\u00b7 Leap Xe", path: B + "/" + n + ".flac", created: "2026-11-29 11:00", split: B }] : []) }));
   window.fetch = (u, opt) => { u = String(u); asked.push(u);
     if (u.startsWith("/lab/stems/engines")) return json(ENG);
-    if (u.startsWith("/lab/stems?")) return json({ id: "stems-eight-leapxe", kind: "stems", files: [{ name: "vocals" }], took: 12 });
+    if (u.startsWith("/lab/stems?")) return refuse ? json({ status: "failed", error: refuse }, 500) : json({ id: "stems-eight-leapxe", kind: "stems", files: [{ name: "vocals" }], took: 12 });
     if (u.startsWith("/lab/daw/set")) return json({ set: A, mode: "four", source: "audio.wav", seconds: 20, rate: 48000, channels: 2, strips, rest: "rest",
       rest_of: "four \\u00b7 ep317", splits: [{ set: B, label: "four \\u00b7 Leap Xe", created: "2026-11-29 11:00" }] });
     if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, (_, i) => Math.abs(Math.sin(i / 30)) * 0.8), seconds: 20 });
@@ -13547,11 +13738,20 @@ const sp3116 = await ev(`(async () => {
   o.first = !!box() && box().classList.contains("is-first") && !box().hidden && sel("mode").value === "six" && !!sel("voice") && !!sel("band") && !!sel("drums") && !sel("lead");
   o.sixNotHere = sel("band") ? [...sel("band").options].filter((x) => x.disabled).map((x) => x.value).join(",") : "?";
   o.name0 = nameNow();
+  o.gone = { say: (box().querySelector(".mx-split-gone .pack-say") || {}).textContent || "", btn: !!box().querySelector('.mx-split-gone button[data-pack="stemmers"]') };   // HERESY 3329
   pick(sel("voice"), "leapxe"); await wait(60);
   o.name1 = nameNow();
   try { o.pref = JSON.parse(localStorage.getItem("yue2.stemEngines") || "{}").voice || ""; } catch (e) { o.pref = "?"; }
   pick(sel("mode"), "eight"); await wait(60);
   o.lead = !!sel("lead"); o.name2 = nameNow();
+  // HERESY 3329: the lab refuses the split for the Stemmer engines: said with the button to their row; then it splits
+  refuse = "Six and eight stems need models not here yet (BS-Roformer-SW.ckpt): Engine → Models and LoRAs fetches them (Stemmer engines, 4.6 GB)";
+  document.getElementById("mxSplitGo").click();
+  for (let i = 0; i < 40 && !/Could not split/.test((document.getElementById("mxSplitState") || {}).textContent || ""); i++) await wait(50);
+  await wait(150);
+  const st29 = document.getElementById("mxSplitState"), b29 = st29 && st29.querySelector("button[data-pack]");
+  o.refused = { text: st29 ? st29.textContent : "", pack: b29 ? b29.dataset.pack : "", bad: !!st29 && st29.classList.contains("is-bad"), go: !document.getElementById("mxSplitGo").disabled };
+  refuse = "";
   document.getElementById("mxSplitGo").click();
   for (let i = 0; i < 30 && !asked.some((u) => u.startsWith("/lab/stems?")); i++) await wait(50);
   await wait(200);
@@ -13610,6 +13810,9 @@ check("The DAW's split: a take with no stems opens on it, six stems by default w
   sp3116.first && sp3116.sixNotHere === "6s" && /stems-six(?!-)/.test(sp3116.name0), JSON.stringify(sp3116));
 check("  Leap Xe picked: the name stems-six-leapxe and the Stemmer node's choice kept (yue2.stemEngines); eight: the lead picker comes, stems-eight-leapxe",
   /stems-six-leapxe/.test(sp3116.name1) && sp3116.pref === "leapxe" && sp3116.lead && /stems-eight-leapxe/.test(sp3116.name2), JSON.stringify(sp3116));
+check("  the engines not here say so with the button to Engine → Models at the Stemmer engines' row; a split the lab refuses for them says its words, red, with that button, and splits again (3329)",
+  /^Not here yet: HTDemucs 6s \(Meta\)\. Engine → Models and LoRAs fetches them$/.test(sp3116.gone.say) && sp3116.gone.btn &&
+  /^Could not split: Six and eight stems need models not here yet/.test(sp3116.refused.text) && sp3116.refused.pack === "stemmers" && sp3116.refused.bad && sp3116.refused.go, JSON.stringify({ gone: sp3116.gone, refused: sp3116.refused }));
 check("  Split into lanes asks /lab/stems for that take, mode eight, engines voice=leapxe, and says it split",
   /name=x-3116-take/.test(sp3116.ask) && /mode=eight/.test(sp3116.ask) && /engines=voice%3Dleapxe/.test(sp3116.ask) && /stems-eight-leapxe/.test(sp3116.said) && /12/.test(sp3116.said), JSON.stringify(sp3116));
 check("A set open: no split box; Split again opens it on the set's mode with the other voice engine (Leap Xe) and the kit as the set has it, stems-four-leapxe",
@@ -14921,8 +15124,8 @@ const bb90 = await ev(`(async () => {
   o.restored = pick.value === was && o.after === was;
   return o; })()`);
 check("  (the mock's model when this section began and when it ended: " + bb90.was + " → " + bb90.after + ")", bb90.was === bb90.after, bb90.was + " → " + bb90.after);
-check("the bar's model list by the files' names, in order (3131: by sections, the merges before m-a-p's own at the end; BF16 before its quants, whatever order the engine gives): YuE2 IRA BF16, YuE2 IRA Q8_0, YuE2 IRAX Q6_K · 2.9 GB, YuE2 BF16 · 7.2 GB, YuE2 Q8_0 · 3.8 GB; the merge chosen",
-  bb90.bar === "YuE2 IRA BF16 · 7.2 GB|YuE2 IRA Q8_0 · 3.8 GB|YuE2 IRAX Q6_K · 2.9 GB|YuE2 BF16 · 7.2 GB|YuE2 Q8_0 · 3.8 GB" && bb90.value === "IRA-Q8_0", JSON.stringify(bb90));
+check("the bar's model list by the files' names, in order (3131: by sections, the merges before m-a-p's own at the end; BF16 before its quants, whatever order the engine gives): YuE2 IRA BF16, YuE2 IRA Q8_0, YuE2 IRAX Q6_K (a merge's size only from the lab, 3428), YuE2 BF16 · 7.2 GB, YuE2 Q8_0 · 3.8 GB; the merge chosen",
+  bb90.bar === "YuE2 IRA BF16|YuE2 IRA Q8_0|YuE2 IRAX Q6_K|YuE2 BF16 · 7.2 GB|YuE2 Q8_0 · 3.8 GB"   /* 3428: a merge's size only from the lab (the mock sends none) */ && bb90.value === "IRA-Q8_0", JSON.stringify(bb90));
 check("  Compute's list says what each is: release weights, quantized, the IRA merge (Instrumental + Real Audio), another merge; the choice goes back",
   bb90.compute === "YuE2 IRA BF16 (IRA merge: Instrumental + Real Audio)|YuE2 IRA Q8_0 (IRA merge, quantized)|YuE2 IRAX Q6_K (merge, quantized)|YuE2 BF16 (release weights)|YuE2 Q8_0 (quantized)" && bb90.restored, JSON.stringify(bb90));
 
@@ -15279,11 +15482,11 @@ const st98 = await ev(`(async () => {
   o.fit = [ruachFitBatchFor(23.56, "IRA-BF16", 120, 3, 1), ruachFitBatchFor(23.56, "IRA-Q8_0", 120, 2, 1), ruachFitBatchFor(23.56, "BF16", 120, 3, 0.5)].join(",");
   n.value = was; await wait(500);
   return o; })()`);
-check("Denoising steps: a slider of nine stops (8 16 24 32 48 64 96 128 160), 48 at first (AB2's default since 1710; 32 before); a stop sets the field; a count the page sets (92) shown as it is, the thumb at its nearest stop; the road amber, green, amber, red",
-  st98.stops === "0,8,1" && /^4@48$/.test(st98.first) && st98.five === "64@64" && st98.own === "6@92" && /linear-gradient/.test(st98.road) && st98.hidden &&
-  /64 the sweet spot; 128 likely overburn; 160 overburn/.test(st98.tip), JSON.stringify(st98));
+check("Denoising steps: a slider of nine stops (8 16 24 32 48 64 96 128 160), 64 at first (Heun's default since 3430; AB2's 48 and 32 before); a stop sets the field; a count the page sets (92) shown as it is, the thumb at its nearest stop; the road amber, green, amber, red",
+  st98.stops === "0,8,1" && /^5@64$/.test(st98.first) && st98.five === "64@64" && st98.own === "6@92" && /linear-gradient/.test(st98.road) && st98.hidden &&
+  /64 with Heun the default since 13\.12\.2026; 128 cleaner still.*160 overburn/.test(st98.tip)   /* 3430: his ear */, JSON.stringify(st98));
 check("  the solvers short by name (2670: Multistep · AB2, Heun, Euler · draft; Midpoint in the API alone), their calls a step in the selector's tip (Heun two, Multistep and Euler one); the guard counts 3 KV sets with the lyrics' own CFG: two probes of 2 min do not fit on 24 GB with BF16 (IRA-BF16 as BF16), a shorter context makes room",
-  st98.solvers === "Multistep · AB2|Heun|Euler · draft" && /Heun two calls a step/.test(st98.solverTip) && /Multistep \(AB2, the default\) one call a step/.test(st98.solverTip) &&
+  st98.solvers === "Multistep · AB2|Heun|Euler · draft" && /Heun, the default since 13\.12\.2026 and softer to Viktor's ear: two calls a step/.test(st98.solverTip) && /Multistep \(AB2\) one call a step/.test(st98.solverTip) &&
   /Midpoint, the original YuE2's, is no longer offered here/.test(st98.solverTip) && st98.fit === "1,2,2", JSON.stringify(st98));
 
 section("Also render with: each take of a run rendered again by the solvers ticked, from its own codes and sound seed; the titles say whose sound");
@@ -15606,6 +15809,183 @@ check("the passport's model: «IRAE-BF16» is IRAE, BF16, 16 bits; the base «BF
 check("  in a take's passport the model row («model», its name, quant and bits) stands right above the VAE",
   !!mp02.take && mp02.row === mp02.want && mp02.label === "model" && mp02.next === "VAE", JSON.stringify(mp02));
 
+// HERESY 3361 (Viktor 05.12.2026: «на паспорт карточек Музыканта и Чтеца… добавить бы просчёт RTF… и в общую статистику в Движке можно добавить аккумулятивные
+// просчёты»): a take's real time from the run that made it (its meta.json's «rtf», as the engine and the Narrator write it), the device it ran on; none for a take
+// made before; Engine → Studio performance's generation speed per kind of device and per room (the lab's answer held in the page)
+section("A take's real time (3361): «×N of real time» and the device it ran on in the Musician's passport, Full passport's run, the Librarian's datasheet of a song and the Narrator's passport of a reading, the decoder alone said; none for a take made before; Engine → Studio performance's generation speed per device and per room");
+const rt61 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch;
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v; try { v = await fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } return null; };
+  const lib = ((await (await fetch("/library")).json()).takes || []).filter((x) => x.model && x.model !== "import" && x.model !== "reader" && x.model !== "daw");
+  const A = lib[0] && window.ruachFindTakeFull(lib[0].name), B = lib[1] && window.ruachFindTakeFull(lib[1].name), C = lib[2] && window.ruachFindTakeFull(lib[2].name);
+  o.takes = [A, B, C].filter(Boolean).length;
+  if (o.takes < 3) return o;
+  const keep = [A, B, C].map((t) => t.rtf);
+  const RUN = { audio: 40, seconds: 20, takes: 2, backend: "CUDA0", device: "NVIDIA GeForce RTX 3090", run: "song" };
+  A.rtf = Object.assign({}, RUN); delete B.rtf;
+  const head = () => { const e = document.getElementById("takeEyebrow"), s = e.querySelector(".take-rtf");
+    return { text: e.textContent, tip: s ? s.dataset.tip : null, own: s && s.querySelector('[translate="no"]') ? s.querySelector('[translate="no"]').textContent : null }; };
+  const cell = (k) => { const d = document.querySelector('#metaGrid [data-field="' + k + '"]'); return d ? d.dataset.value : null; };
+  const open = async (t) => { window.ruachOpenTake(t.name); await until(() => document.getElementById("takeTitle").textContent.length > 0 && document.querySelector('#metaGrid [data-field="Realtime"]'), 6000); await wait(250); };
+  try {
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+    if (window.ruachCv) window.ruachCv("pass");
+    await open(A);
+    o.a = head(); o.aReal = cell("Realtime"); o.aDev = cell("Device");
+    await open(B);
+    o.b = head(); o.bReal = cell("Realtime"); o.bDev = cell("Device"); o.bOld = B.render_seconds && B.seconds ? "\\u00d7" + (B.seconds / B.render_seconds).toFixed(2) : "\\u2014";
+    A.rtf = { audio: 60, seconds: 1.5, takes: 1, backend: "SYCL0", device: "Intel(R) Arc(TM) Pro B50 Graphics", run: "decode" };
+    await open(A);
+    o.dec = head();
+    A.rtf = Object.assign({}, RUN, { audio: 3, seconds: 60 });
+    await open(A);
+    o.slow = head();
+    A.rtf = Object.assign({}, RUN);
+    // the Librarian's datasheet of a song
+    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(300);
+    window.HeresyCollection.datasheet(A.name);
+    await until(() => document.querySelector(".ds-box .ds-head .coll-meta"), 5000); await wait(200);
+    const dh = document.querySelector(".ds-box .ds-head");
+    o.ds = dh ? { text: dh.textContent, tip: (dh.querySelector(".take-rtf") || {}).dataset ? dh.querySelector(".take-rtf").dataset.tip : null } : null;
+    document.querySelectorAll(".ds-back").forEach((b) => b.remove());
+    window.HeresyCollection.datasheet(B.name);
+    await until(() => document.querySelector(".ds-box .ds-head .coll-meta"), 5000); await wait(200);
+    o.dsOld = (document.querySelector(".ds-box .ds-head") || {}).textContent || "";
+    document.querySelectorAll(".ds-back").forEach((b) => b.remove());
+    // the Narrator's passport of a reading (its request a reading's; no run kept: its hint)
+    C.rtf = { audio: 30, seconds: 60, takes: 1, backend: "XPU0", device: "Intel(R) Arc(TM) Pro B50 Graphics", run: "reading" };
+    const ps = async (t) => {
+      const back = document.createElement("div"); back.className = "ds-back"; back.innerHTML = '<div class="ds-box"></div>'; document.body.appendChild(back);
+      window.fetch = (u, x) => /\\/reader\\//.test(String(u)) ? Promise.resolve(new Response("{}", { status: 404, headers: { "Content-Type": "application/json" } })) : real(u, x);
+      try { await window.RuachReaderMirror.passport(t.name, back, () => back.remove(), { title: "x", lyrics: "Одна фраза.", reader: { mode: "narration", engine: "drama3", read_s: 60 } }, t); } finally { window.fetch = real; }
+      await until(() => back.querySelector(".ds-knobs"), 4000);
+      const row = back.querySelector("[data-ps-rtf]"), out = row ? { label: row.querySelector("span").textContent, value: row.querySelector("b").textContent,
+        tip: (row.querySelector(".take-rtf") || { dataset: {} }).dataset.tip, after: row.previousElementSibling ? row.previousElementSibling.querySelector("span").textContent : "" } : null;
+      back.remove(); return out; };
+    o.read = await ps(C);
+    delete C.rtf;
+    o.readOld = await ps(C);
+    // the words in the catalogs
+    const L = window.RuachI18n;
+    o.ru = [L.look("\\u00d71.3 of real time", "ru"), L.look("\\u00d745 of real time, the decoder alone", "ru"), L.look("Generation speed", "ru"), L.look("Device", "ru")].join(" | ");
+    o.langs = ["ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja", "zh", "he"].filter((l) => L.look("\\u00d71.3 of real time", l) && L.look("Took", l) &&
+      L.look("From 4 takes that keep the run that made them, since 1/1/2027. Not counted: decodes of kept latents, the decoder alone (1), and takes brought from another Studio (0); a take made before 2.2.0 keeps no run", l)).length;
+  } finally {
+    [A, B, C].forEach((t, i) => { if (keep[i] === undefined) delete t.rtf; else t.rtf = keep[i]; });
+    document.querySelectorAll(".ds-back").forEach((b) => b.remove());
+    window.fetch = real;
+  }
+  // Engine → Studio performance: the lab's answer held in the page
+  const SPEED = { counted: 9, decodes: 2, elsewhere: 1, since: 1796000000,
+    backends: [{ family: "CUDA", takes: 6, audio: 8400, compute: 6900, rtf: 1.217, cards: [{ backend: "CUDA0", device: "NVIDIA GeForce RTX 3090", takes: 4, audio: 6000, compute: 4000, rtf: 1.5 },
+                                                                                            { backend: "CUDA2", device: "NVIDIA GeForce RTX 4070 Ti SUPER", takes: 2, audio: 2400, compute: 2900, rtf: 0.828 }] },
+               { family: "Arc", takes: 2, audio: 72, compute: 144, rtf: 0.5, cards: [{ backend: "SYCL0", device: "Intel(R) Arc(TM) Pro B50 Graphics", takes: 1, audio: 12, compute: 24, rtf: 0.5 }] },
+               { family: "CPU", takes: 1, audio: 10, compute: 50, rtf: 0.2, cards: [] }],
+    rooms: [{ room: "musician", takes: 5, audio: 6012, compute: 4024, rtf: 1.494 }, { room: "narrator", takes: 4, audio: 2470, compute: 3070, rtf: 0.805 }] };
+  const perf = (speed) => { window.fetch = (u, x) => String(u).indexOf("/lab/perf") === 0 && !(x && x.method) ? Promise.resolve(new Response(JSON.stringify({ time: { today: [1, 0], days: [] }, takes: {}, machine: [], speed: speed }), { headers: { "Content-Type": "application/json" } })) : real(u, x); };
+  const was = localStorage.getItem("yue2.engineTab");
+  try {
+    perf(SPEED);
+    document.getElementById("engineToggle").click(); await wait(300);
+    window.ruachEngineTab("perf"); await until(() => document.querySelector("#perfSpeed table"), 4000); await wait(150);
+    const rows = [...document.querySelectorAll("#perfSpeed tbody tr:not(.perf-sep)")];
+    o.heads = [...document.querySelectorAll("#perfSpeed thead th")].map((th) => th.textContent).join("|");
+    o.rows = rows.map((r) => [...r.cells].map((c) => c.textContent).join("|"));
+    o.cudaTip = rows[0] ? rows[0].dataset.tip : "";
+    o.note = (document.querySelector("#perfSpeed .perf-note") || {}).textContent || "";
+    const box = (id) => { const e = document.getElementById(id); return e ? e.closest(".perf-part").getBoundingClientRect() : null; };
+    const tm = box("perfTime"), sp = box("perfSpeed"), tk = box("perfTakes"), mc = box("perfMachine");
+    o.place = !!(tm && sp && tk && mc) && Math.abs(sp.left - tm.left) < 2 && sp.top >= tm.bottom - 1 && sp.left < tk.left && sp.bottom <= mc.top + 1;
+    perf({ counted: 0, decodes: 0, elsewhere: 0, since: null, backends: [], rooms: [] });
+    if (document.getElementById("perfSpeed")) document.getElementById("perfSpeed").innerHTML = "";
+    window.ruachEngineTab("server"); await wait(100); window.ruachEngineTab("perf");
+    o.empty = (await until(() => (document.getElementById("perfSpeed") || {}).textContent, 4000)) || "";
+  } finally {
+    window.fetch = real;
+    window.ruachEngineTab(was || "server");
+    document.getElementById("engineToggle").click(); await wait(200);
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+  }
+  return o; })()`);
+check("the Musician's passport says its run's real time and its device beside «made in»: «×2.0 of real time · CUDA0», the card's own name and the run's figures in the tip",
+  rt61.takes === 3 && / · ×2\.0 of real time · CUDA0( · |$)/.test(rt61.a?.text || "") && rt61.a?.own === "CUDA0" && rt61.a?.tip === "The run that made it and its other takes: 40.0 s of audio in 20.0 s on NVIDIA GeForce RTX 3090", JSON.stringify(rt61.a));
+check("  Full passport's run: Realtime from the run (×2.00), Device «CUDA0 · NVIDIA GeForce RTX 3090»", rt61.aReal === "×2.00" && rt61.aDev === "CUDA0 · NVIDIA GeForce RTX 3090", JSON.stringify([rt61.aReal, rt61.aDev]));
+check("  a take made before keeps no run: no real time beside «made in», Device «—», Realtime as it was", !!rt61.b && !/of real time/.test(rt61.b.text) && rt61.b.tip === null && rt61.bDev === "—" && rt61.bReal === rt61.bOld,
+  JSON.stringify([rt61.b, rt61.bDev, rt61.bReal, rt61.bOld]));
+check("  a decode of kept latents says the decoder alone (×40), a slow run two places (×0.05)", /×40 of real time, the decoder alone · SYCL0/.test(rt61.dec?.text || "") && /×0\.05 of real time · CUDA0/.test(rt61.slow?.text || ""),
+  JSON.stringify([rt61.dec?.text, rt61.slow?.text]));
+check("the Librarian's datasheet of a song says it beside «made in», its tip the run; a take made before none",
+  / · ×2\.0 of real time · CUDA0( · |$)/.test(rt61.ds?.text || "") && /40\.0 s of audio in 20\.0 s on NVIDIA GeForce RTX 3090/.test(rt61.ds?.tip || "") && !!rt61.dsOld && !/of real time/.test(rt61.dsOld),
+  JSON.stringify([rt61.ds, rt61.dsOld]));
+check("the Narrator's passport of a reading: «speed» right after «read in», «×0.5 of real time · XPU0», the Intel card's name in the tip; a reading made before none",
+  rt61.read?.label === "speed" && rt61.read?.value === "×0.5 of real time · XPU0" && rt61.read?.after === "read in" && /on Intel\(R\) Arc\(TM\) Pro B50 Graphics$/.test(rt61.read?.tip || "") && rt61.readOld === null,
+  JSON.stringify([rt61.read, rt61.readOld]));
+check("  in every catalog: Russian «×1.3 реального времени», «…, только декодер», «Скорость генерации», «Устройство»; the twelve languages have the words",
+  rt61.ru === "×1.3 реального времени | ×45 реального времени, только декодер | Скорость генерации | Устройство" && rt61.langs === 12, JSON.stringify([rt61.ru, rt61.langs]));
+check("Engine → Studio performance: «Generation speed» under the time, in the first column above the machine: Takes, Audio, Took, Speed",
+  rt61.place === true && rt61.heads === "|Takes|Audio|Took|Speed", JSON.stringify([rt61.place, rt61.heads]));
+check("  a row per kind of device and per room: the takes, the audio, the time it took, ×real time; a kind's cards in its tip",
+  JSON.stringify(rt61.rows) === JSON.stringify(["CUDA|6|2 h 20 min|1 h 55 min|×1.2", "Arc|2|1 min|2 min|×0.5", "CPU|1|10 s|50 s|×0.2", "Musician|5|1 h 40 min|1 h 7 min|×1.5", "Narrator|4|41 min|51 min|×0.8"])
+  && rt61.cudaTip === "CUDA0 · NVIDIA GeForce RTX 3090: 4 · ×1.5\nCUDA2 · NVIDIA GeForce RTX 4070 Ti SUPER: 2 · ×0.8", JSON.stringify([rt61.rows, rt61.cudaTip]));
+check("  under it what it counts and since when, what it leaves out (2 decodes, 1 from another Studio); with nothing kept yet it says every take from now on will",
+  /^From 9 takes that keep the run that made them, since .+\. Not counted: decodes of kept latents, the decoder alone \(2\), and takes brought from another Studio \(1\); a take made before 2\.2\.0 keeps no run$/.test(rt61.note || "")
+  && rt61.empty === "No take keeps the run that made it yet: every take made from now on will", JSON.stringify([rt61.note, rt61.empty]));
+
+// HERESY 3362 (the verifier of 3361): Full passport's run columns hold a label to 64 % of the column (in Russian, Ukrainian and German at 1920 the run's labels
+// took all of it or nearly, its values, the new Realtime and Device among them, 0 to 23 px); the Librarian's datasheet line says each «·» as the Library's cards do (a bare « · » between
+// the line's flex items lost its spaces, the run's «×N of real time · CUDA0» kept its own). A take cut from another keeping no run is the lab's (test_rtf_3361.py)
+section("A take's real time, as its verifier found it (3362): Full passport's run columns keep their values beside a long label; the Librarian's datasheet line says every «·» alike");
+const rtv3362 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v; try { v = await fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } return null; };
+  const lib = ((await (await fetch("/library")).json()).takes || []).filter((x) => x.model && x.model !== "import" && x.model !== "reader" && x.model !== "daw");
+  const A = lib[0] && window.ruachFindTakeFull(lib[0].name);
+  if (!A) return o;
+  const keep = A.rtf;
+  A.rtf = { audio: 40, seconds: 20, takes: 2, backend: "CUDA0", device: "NVIDIA GeForce RTX 3090", run: "song" };
+  let card = null, was = "", full = false;
+  try {
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+    if (window.ruachCv) window.ruachCv("pass");
+    window.ruachOpenTake(A.name); await until(() => document.getElementById("takeTitle").textContent.length > 0 && document.querySelector('#metaGrid [data-field="Device"]'), 6000); await wait(250);
+    full = document.body.dataset.frame !== "take";
+    if (full) { document.getElementById("cvFull").click(); await until(() => document.body.dataset.frame === "take", 3000); await wait(300); }
+    card = document.querySelector("#metaGrid .meta-row.medcard").closest(".meta-card"); was = card.style.width;
+    card.style.width = "720px"; await wait(300);   // three narrow columns, as Russian has them at 1920 (the run's «Plan a broken score again» longer than 64 % of its column)
+    o.cols = [...card.querySelectorAll(".meta-row.medcard .meta-col")].map((c) => { const dl = c.querySelector("dl"), cs = getComputedStyle(dl), w = parseFloat(cs.width);
+      const t = cs.gridTemplateColumns.split(" ").map(parseFloat), dds = [...dl.querySelectorAll("dd")];
+      return { h: (c.querySelector("h4") || {}).textContent, w: Math.round(w), label: Math.round(t[0]), value: Math.round(t[1]), zero: dds.filter((d) => d.getBoundingClientRect().width < 1).length,
+        dtCut: [...dl.querySelectorAll("dt")].filter((d) => d.scrollWidth > d.clientWidth + 1).length }; });
+    const dev = document.querySelector('#metaGrid [data-field="Device"] dd');
+    o.dev = dev ? [dev.textContent, Math.round(dev.getBoundingClientRect().width / dev.closest("dl").getBoundingClientRect().width * 100) / 100] : null;
+  } finally {
+    if (card) card.style.width = was;
+    if (full && document.body.dataset.frame === "take") { document.getElementById("cvFull").click(); await wait(250); }
+  }
+  try {
+    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(300);
+    window.HeresyCollection.datasheet(A.name);
+    await until(() => document.querySelector(".ds-box .ds-head .take-rtf"), 5000); await wait(200);
+    const rt = document.querySelector(".ds-box .ds-head .take-rtf"), line = rt && rt.closest(".coll-meta");
+    if (line) {
+      const seps = [], tw = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) { const s = n.nodeValue; for (let i = s.indexOf("\\u00b7"); i >= 0; i = s.indexOf("\\u00b7", i + 1)) {
+        let a = i, z = i + 1; while (a > 0 && s[a - 1] === " ") a--; while (z < s.length && s[z] === " ") z++;
+        const r = document.createRange(); r.setStart(n, a); r.setEnd(n, z); seps.push([Math.round(r.getBoundingClientRect().width * 10) / 10, !!n.parentElement.closest(".take-rtf")]); } }
+      o.seps = seps; o.text = line.textContent;
+    }
+  } finally {
+    if (keep === undefined) delete A.rtf; else A.rtf = keep;
+    document.querySelectorAll(".ds-back").forEach((b) => b.remove());
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+  }
+  return o; })()`);
+check("Full passport's three run columns: a label holds 64 % of its column at most (a longer one wraps, whole), every value keeps 30 % or more and none is 0 px wide",
+  (rtv3362.cols || []).length === 3 && rtv3362.cols.every((c) => c.label <= 0.64 * c.w + 1 && c.value >= 0.3 * c.w && c.zero === 0 && c.dtCut === 0), JSON.stringify(rtv3362.cols));
+check("  its Device «CUDA0 · NVIDIA GeForce RTX 3090» has 30 % of the run's column or more to show itself in (its whole words in its tip)", !!rtv3362.dev && rtv3362.dev[0] === "CUDA0 · NVIDIA GeForce RTX 3090" && rtv3362.dev[1] >= 0.3, JSON.stringify(rtv3362.dev));
+check("the Librarian's datasheet line: every «·» as wide as the next, the line's own and the one inside «×2.0 of real time · CUDA0»",
+  (rtv3362.seps || []).length >= 3 && rtv3362.seps.some((s) => s[1]) && rtv3362.seps.some((s) => !s[1]) && Math.max(...rtv3362.seps.map((s) => s[0])) - Math.min(...rtv3362.seps.map((s) => s[0])) <= 0.1 * Math.max(...rtv3362.seps.map((s) => s[0])),
+  JSON.stringify([rtv3362.seps, rtv3362.text]));
 // HERESY 1169 · 1504 (Viktor 15.10.2026: likes, dislikes and stars on the branch and stem rows of the compare window)
 section("Compare: a branch's and a stem's 👍 👎 ★ kept by the lab, Hide disliked hiding a disliked branch, a refused mark taken back; the DAW's mixes in the comparison");
 const mk04 = await ev(`(async () => {
@@ -18169,165 +18549,6 @@ check("A bus: Bounce and render bounces it in place (its lanes, its name), its c
 check("The master: its Print keeps the gateway's quick chips and takes a chain of the steps on a file; Print through the chain sends the set, the DAW's mix and its versions, then the links; said when it lands",
   ch05.mOffer === "gate,ruach|glue,ruach|vgpu" && ch05.mprint && ch05.print === "stems:derived/stems-four daw plugin:glue gate:tape" && ch05.printMix && /printed through the chain/.test(ch05.printed), JSON.stringify(ch05));
 
-// HERESY 3176 (DAW Ф3 · 04 «ИИ-инструмент из твоей записи»): the DDSP step in a lane's chain insert, dark until 2.2.0. Over a stub of the lab: with
-// «DAW: next features» off the page asks /lab/plugins as before and offers no DDSP step; on (this section's own mock state, put back after) it asks
-// /lab/plugins?next=1 and offers «Instrument (DDSP)» on a lane; its instruments as chips from /lab/ddsp/instruments (a broken one left out, none
-// chosen the first one on), the lane's own choices (stem, lay) hidden, its choices and numbers; a chip chosen said on its line; rendered, the insert
-// asks the lab with the step and its choices; with no instrument here the lab's own words; in Russian
-section("The DDSP instrument in a lane's chain (3176): dark until 2.2.0 (no step and /lab/plugins as before with «DAW: next features» off; asked with next=1 and offered on a lane when on), its instruments as chips, the lane's own choices hidden, rendered through the insert, none here said; Russian");
-const dd = await ev(`(async () => {
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-ddsp-take", posts = [], asked = [];
-  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
-  const wav = (secs) => { const sr = 48000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o2, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o2 + i, s.charCodeAt(i)); };
-    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
-    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; };
-  const S4 = "derived/stems-four", R1 = "derived/plugin-ruach-ddsp-1/ddsp.flac";
-  let phase = "", made = 0, instFail = 0, inst = [{ id: "studio:duduk", name: "Duduk", ok: true, rate: 44100 }, { id: "user:mine/flute", name: "My flute", ok: true, rate: 44100 }, { id: "user:broken", name: "broken", ok: false, why: "x" }];
-  const strip = (n, vs) => ({ name: n, title: n, path: S4 + "/" + n + ".flac", versions: [{ id: "", label: "as split", path: S4 + "/" + n + ".flac" }].concat(vs || []) });
-  const setInfo = () => ({ set: S4, mode: "four", source: "audio.wav", seconds: 40, rate: 48000, channels: 2, rest: "rest",
-    strips: [strip("vocals", made ? [{ id: "plugin-ruach-ddsp-1", label: "INS · Duduk", path: R1, insert: { from: S4 + "/vocals.flac", label: "", links: ["Instrument (DDSP)"] } }] : []), strip("other"), strip("bass")] });
-  const num = (key, label, lo, hi, d) => ({ key: key, label: label, type: "number", min: lo, max: hi, step: 1, default: d, tip: "" });
-  const sel = (key, label, opts, d) => ({ key: key, label: label, type: "select", options: opts, default: d, tip: "" });
-  const step = (id, label, input, group, lane, params) => ({ id: id, label: label, say: "", tip: "", gpu: false, input: input, group: group, lane: lane, realm: "", hardware: false, stem: "", prefer: [], after: "", params: params });
-  const NAM = step("nam", "Amp (NAM)", "stems", "mend", true, [num("drive", "Drive, dB", -12, 24, 0)]);
-  const GLUE = step("glue", "Peak glue", "file", "finish", false, []);
-  const DDSP = step("ddsp", "Instrument (DDSP)", "stems", "mend", true, [sel("stem", "Stem", [["vocals", "Vocals"], ["other", "Other"]], "vocals"),
-    { key: "instrument", label: "Instrument", type: "text", default: "", tip: "" },
-    sel("lead", "Led by", [["auto", "Auto: its notes when it has them"], ["sound", "Its sound: pitch and loudness"], ["notes", "Its notes"]], "auto"),
-    num("transpose", "Transpose, semitones", -24, 24, 0), num("breath", "Breath (noise), %", 0, 200, 100),
-    sel("vibrato", "Vibrato", [["voice", "From the voice"], ["half", "Half of it"], ["none", "None"]], "voice"),
-    sel("room", "Room", [["recorded", "The recording's room"], ["dry", "Dry"]], "recorded"), num("level", "Output, dB", -24, 12, 0),
-    sel("lay", "In the DAW", [["lane", "A lane of its own"], ["version", "The stem's version"]], "lane")]);
-  const plugs = (next) => ({ plugins: [{ id: "ruach", name: "Ruach Studio", builtin: true, midi: [], page: false, steps: next ? [NAM, DDSP, GLUE] : [NAM, GLUE] }] });
-  window.fetch = (u, opt) => { u = String(u);
-    if (u.startsWith("/lab/plugins")) { asked.push(u); return json(plugs(u === "/lab/plugins?next=1")); }
-    if (u.startsWith("/lab/ddsp/instruments")) { asked.push(u); return instFail ? json({ error: "the lab fell over" }, 500) : json({ instruments: inst, count: inst.filter((x) => x.ok).length, empty: inst.length ? "" : "none" }); }
-    if (u.startsWith("/lab/nam/captures")) return json({ groups: [] });
-    if (u.startsWith("/lab/daw/set")) return json(setInfo());
-    if (u === "/lab/daw/insert" && opt && opt.method === "POST") { posts.push(JSON.parse(opt.body)); phase = "running"; return json({ status: "running", steps: [] }, 202); }
-    if (u.startsWith("/lab/daw/insert?name=")) {
-      if (phase === "running") { phase = "done"; return json({ status: "running", steps: [{ step: "lane", status: "done" }, { step: "plugin", plugin: "ruach", sid: "ddsp", label: "Instrument (DDSP)", status: "running" }] }); }
-      if (phase === "done") { made = 1; phase = ""; return json({ status: "done", final: R1, steps: [] }); }
-      return json({ status: "none" }); }
-    if (u.startsWith("/lab/refiner/profiles")) return json({ profiles: [], pipelines: [] });
-    if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, () => 0.3), seconds: 40 });
-    if (u.startsWith("/lab/daw/chunk")) return Promise.resolve(new Response(wav(8), { status: 200, headers: { "Content-Type": "audio/wav" } }));
-    if (u.startsWith("/lab/daw/ir")) return Promise.resolve(new Response(wav(0.1), { status: 200, headers: { "Content-Type": "audio/wav" } }));
-    if (u.startsWith("/lab/daw/mixes")) return json({ working: null, named: [] });
-    if (u.startsWith("/lab/derived?name=" + T)) return json({ name: T, running: [], derived: [] });
-    if (u.startsWith("/lab/orchestra/suggest")) return json({ offer: [] });
-    return real(u, opt); };
-  let flagWas = null, langWas = null;
-  try { flagWas = localStorage.getItem("yue2.daw.next"); langWas = localStorage.getItem("yue2.lang"); localStorage.removeItem("yue2.daw.next"); localStorage.removeItem("yue2.mixer:" + T + ":" + S4); } catch (e) {}
-  try {
-    HeresyConsole.chains.reset();
-    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
-    document.querySelector('#postSteps [data-step-panel="dawPanel"]').click(); await wait(200);
-    HeresyMixer.setTake({ name: T, label: "Take DDSP", seconds: 40 });
-    window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [{ kind: "stems", source: S4 + "/vocals.flac", label: "↳ Vocals" }] } }));
-    for (let i = 0; i < 40 && document.querySelectorAll("#mxLanes .mx-lane").length < 3; i++) await wait(100);
-    await wait(150);
-    const dock = () => document.getElementById("mxDock"), card = () => dock().querySelector(".dv-row .dv-insc"), say = () => ((card() && card().querySelector(".dv-insc-say")) || {}).textContent || "";
-    const adds = () => card() ? [...card().querySelectorAll('[data-act="lnkadd"]')].map((b) => b.dataset.v).join(",") : "no card";
-    const click = (s) => { const b = card().querySelector(s); if (b && !b.disabled) b.click(); return !!b; };
-    const links = () => [...card().querySelectorAll(".dv-link")], ins = (k) => HeresyMixer.k.insOf(k || "vocals");
-    const openFirst = async () => { const b = card() && card().querySelector('[data-act="lnkset"][data-v="0"]'); if (b && b.getAttribute("aria-expanded") !== "true") { b.click(); await wait(200); } };   // its settings, closed by chains.reset
-    // ---- off: the page as 2.1.0's
-    HeresyConsole.select("vocals", "devices"); await wait(400);
-    o.offOffer = adds();
-    o.offAsked = asked.filter((u) => u.startsWith("/lab/plugins")).join(",");
-    o.offInst = asked.filter((u) => u.startsWith("/lab/ddsp")).length;
-    // ---- on: this section's own mock state
-    localStorage.setItem("yue2.daw.next", "1");
-    asked.length = 0;
-    HeresyConsole.chains.reset();
-    HeresyConsole.select("other", "devices"); await wait(200);
-    HeresyConsole.select("vocals", "devices"); await wait(400);
-    o.onOffer = adds();
-    o.onAsked = asked.filter((u) => u.startsWith("/lab/plugins")).join(",");
-    o.addLabel = (card().querySelector('[data-act="lnkadd"][data-v="ruach|ddsp"]') || {}).textContent || "";
-    click('[data-act="lnkadd"][data-v="ruach|ddsp"]'); await wait(300);
-    o.n = links().map((li) => li.querySelector(".dv-link-n").textContent + " " + li.querySelector(".dv-link-name").textContent).join("|");
-    o.chips = [...links()[0].querySelectorAll('[data-v^="0|instrument|"]')].map((b) => b.textContent + (b.classList.contains("is-on") ? "*" : "")).join(",");
-    o.hidden = !links()[0].querySelector('[data-v^="0|stem"]') && !links()[0].querySelector('[data-v^="0|lay"]');
-    o.choices = ["lead", "vibrato", "room"].map((k) => [...links()[0].querySelectorAll('[data-v^="0|' + k + '|"]')].length).join(",");
-    o.nums = ["transpose", "breath", "level"].map((k) => !!links()[0].querySelector('.dv-lnum[data-lnk="0|' + k + '"]')).join(",");
-    o.instAsked = asked.filter((u) => u.startsWith("/lab/ddsp/instruments")).length;
-    links()[0].querySelector('[data-v="0|instrument|user:mine/flute"]').click(); await wait(80);
-    links()[0].querySelector('[data-v="0|lead|sound"]').click(); await wait(80);
-    const tp = links()[0].querySelector('.dv-lnum[data-lnk="0|transpose"]'); tp.value = "12"; tp.dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
-    o.params = JSON.stringify(ins().links[0].params);
-    o.said = links()[0].querySelector(".dv-link-say").textContent;
-    click('[data-act="insrender"]'); await wait(300);
-    for (let i = 0; i < 30 && say().indexOf("✓") !== 0; i++) await wait(150);
-    o.post = posts[0] ? JSON.stringify({ lane: posts[0].lane, links: posts[0].links }) : "none";
-    o.landed = say();
-    o.version = HeresyMixer.k.versionOf("vocals");
-    // ---- HERESY 3184: the switch moved with the page open: the steps asked again for it, no reload (off: no DDSP step; on again: offered)
-    localStorage.removeItem("yue2.daw.next"); asked.length = 0;
-    HeresyConsole.select("other", "devices"); await wait(200);
-    HeresyConsole.select("vocals", "devices"); await wait(400);
-    o.flipOffOffer = adds();
-    o.flipOffAsked = asked.filter((u) => u.startsWith("/lab/plugins")).join(",");
-    localStorage.setItem("yue2.daw.next", "1"); asked.length = 0;
-    HeresyConsole.select("other", "devices"); await wait(200);
-    HeresyConsole.select("vocals", "devices"); await wait(400);
-    o.flipOnOffer = adds();
-    o.flipOnAsked = asked.filter((u) => u.startsWith("/lab/plugins")).join(",");
-    // ---- none here: the lab's own words
-    inst = [];
-    HeresyConsole.chains.reset();
-    HeresyConsole.select("other", "devices"); await wait(200);
-    HeresyConsole.select("vocals", "devices"); await wait(400);
-    await openFirst(); await wait(300);
-    const l0 = links()[0];
-    o.none = l0 ? ((l0.querySelector(".dv-caps .row-hint") || {}).textContent || "") : "no link";
-    // ---- HERESY 3184: every instrument here broken, said with its why; the lab failing to list them, said as a failure (never «none here»)
-    const hintNow = async () => { HeresyConsole.chains.reset(); HeresyConsole.select("other", "devices"); await wait(200); HeresyConsole.select("vocals", "devices"); await wait(400);
-      await openFirst(); await wait(300); const l = links()[0]; return l ? ((l.querySelector(".dv-caps .row-hint") || {}).textContent || "") : "no link"; };
-    inst = [{ id: "user:broken", name: "broken", ok: false, why: "x" }];
-    o.broken = await hintNow();
-    instFail = 1;
-    o.failed = await hintNow();
-    instFail = 0;
-    // ---- Russian
-    inst = [{ id: "studio:duduk", name: "Duduk", ok: true }];
-    localStorage.setItem("yue2.lang", "ru"); if (window.RuachI18n && RuachI18n.set) RuachI18n.set("ru"); await wait(300);
-    HeresyConsole.chains.reset();
-    HeresyConsole.select("other", "devices"); await wait(200);
-    HeresyConsole.select("vocals", "devices"); await wait(500);
-    await openFirst(); await wait(300);
-    o.ru = links()[0] ? links()[0].querySelector(".dv-link-name").textContent + " | " + [...links()[0].querySelectorAll(".dv-sub")].map((x) => x.textContent).join(",") : "no link";
-  } catch (e) { o.err = String(e && e.stack || e); }
-  window.fetch = real;
-  try {
-    if (flagWas === null) localStorage.removeItem("yue2.daw.next"); else localStorage.setItem("yue2.daw.next", flagWas);
-    if (langWas === null) localStorage.removeItem("yue2.lang"); else localStorage.setItem("yue2.lang", langWas);
-    localStorage.removeItem("yue2.mixer:" + T + ":" + S4);
-  } catch (e) {}
-  if (window.RuachI18n && RuachI18n.set) RuachI18n.set(langWas || "en");
-  await wait(200);
-  HeresyMixer.setTake(null);
-  HeresyConsole.chains.reset();
-  document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
-  return o; })()`);
-check("dark: «DAW: next features» off, the lane's chain offers no DDSP step and the page asks /lab/plugins as 2.1.0 does, never the instruments",
-  !dd.err && dd.offOffer === "gate,ruach|nam,ruach|glue" && dd.offAsked === "/lab/plugins" && dd.offInst === 0, JSON.stringify(dd));
-check("  on: asked with next=1, «Instrument (DDSP)» offered on a lane among the steps that work on one lane",
-  dd.onAsked === "/lab/plugins?next=1" && dd.onOffer === "gate,ruach|nam,ruach|ddsp,ruach|glue" && /Instrument \(DDSP\)/.test(dd.addLabel), JSON.stringify(dd));
-check("  added: its instruments as chips from the lab (a broken one left out, none chosen the first one on), the lane's own stem and lay hidden, its choices and numbers there",
-  dd.n === "1 Instrument (DDSP)" && dd.chips === "Duduk*,My flute" && dd.hidden && dd.choices === "3,3,2" && dd.nums === "true,true,true" && dd.instAsked === 1, JSON.stringify(dd));
-check("  an instrument, a lead and a transpose chosen: kept with the link, said on its line by name",
-  dd.params === '{"instrument":"user:mine/flute","lead":"sound","transpose":12}' && /My flute/.test(dd.said) && /12/.test(dd.said), JSON.stringify(dd));
-check("  rendered: POST /lab/daw/insert with the lane and the step with its choices; the render lands as the lane's version",
-  dd.post === JSON.stringify({ lane: "vocals", links: [{ plugin: "ruach", sid: "ddsp", params: { instrument: "user:mine/flute", lead: "sound", transpose: 12 } }] }) && dd.version === "derived/plugin-ruach-ddsp-1/ddsp.flac", JSON.stringify(dd));
-check("  the switch moved with the page open (HERESY 3184): off, the steps asked again as 2.1.0 asks them and no DDSP step offered; on again, asked with next=1 and offered; no reload",
-  dd.flipOffAsked === "/lab/plugins" && dd.flipOffOffer === "gate,ruach|nam,ruach|glue" && dd.flipOnAsked === "/lab/plugins?next=1" && dd.flipOnOffer === "gate,ruach|nam,ruach|ddsp,ruach|glue", JSON.stringify(dd));
-check("  every instrument here broken: said with its why; the lab failing to list them: said as a failure, never as «none here» (HERESY 3184)",
-  dd.broken === "No DDSP instrument here reads: broken (x)" && dd.failed === "The DDSP instruments did not load: the lab fell over", JSON.stringify({ broken: dd.broken, failed: dd.failed, err: dd.err }));
-check("  no instrument here: the link says so in the lab's own words; in Russian the step and its fields in Russian",
-  /^No DDSP instrument here yet/.test(dd.none) && /^Инструмент \(DDSP\) \| /.test(dd.ru) && /Ведёт/.test(dd.ru) && /Вибрато/.test(dd.ru), JSON.stringify({ none: dd.none, ru: dd.ru, err: dd.err }));
-
 // DAW Ф4 · 06, stage A (2.2.0, In the Making): «Plugin (VST3, LV2)», a plugin of the user's on a lane's chain, dark until then: its plugins as chips
 // from the lab (a bundle that failed its audit and one not hosted said, never offered), a bundle's own plugins inside it, its knobs from the lab (a
 // choice, a number, a switch), those set first and kept with the link as its state, the rest found by name, ↺ back to its default; rendered through
@@ -18489,21 +18710,19 @@ check("  a plugin that crashes while its knobs are read: said in the lab's words
 check("  in Russian: the step and its fields in Russian",
   /^Плагин \(VST3, LV2\) \| /.test(vp.ru) && /Плагин/.test(vp.ru.split("|")[1] || "") && /Ручки/.test(vp.ru), JSON.stringify({ ru: vp.ru, err: vp.err }));
 
-// HERESY 3242 (DAW Ф4 · 06 and Ф3 · 04 on the Refiner's canvas, 2.2.0 dark): the Refiner asks /lab/plugins?next=1 while «DAW: next features» is on, as
-// the Chain card does, so «Plugin (VST3, LV2)» and «Instrument (DDSP)» are steps and nodes there; off, neither, and nothing asked of /lab/vst; the
-// switch moved in Engine → Defaults asks again with no reload; the plugin chosen from the lab's list (the refused and the unhosted said), Run shut
-// until one is chosen, the instrument from the lab's; the lab failing to list said as a failure
-section("The Refiner's canvas lists the next release's steps (3242): with «DAW: next features» on, Plugin (VST3, LV2) and Instrument (DDSP) as steps and nodes, the plugin and the instrument chosen from the lab's lists; off, neither and nothing asked of /lab/vst; the switch moved asks again without a reload; Russian");
+// HERESY 3242 (DAW Ф4 · 06 on the Refiner's canvas, 2.2.0 dark): the Refiner asks /lab/plugins?next=1 while «DAW: next features» is on, as the Chain
+// card does, so «Plugin (VST3, LV2)» is a step and a node there; off, it is not, and nothing asked of /lab/vst; the switch moved in Engine → Defaults
+// asks again with no reload; the plugin chosen from the lab's list (the refused and the unhosted said), Run shut until one is chosen; the lab failing
+// to list said as a failure. HERESY 3390: the instrument step that stood beside it cut, its half of this section with it
+section("The Refiner's canvas lists the next release's steps (3242): with «DAW: next features» on, Plugin (VST3, LV2) as a step and a node, the plugin chosen from the lab's list; off, not there and nothing asked of /lab/vst; the switch moved asks again without a reload; Russian");
 const rn = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "x-next-refiner", asked = [], runs = [], P = HeresyPost.canvas;
   const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
   const step = (id, label, input, group, after, params) => ({ id: id, label: label, say: "s", tip: "", gpu: false, input: input, prefer: [], group: group, after: after, params: params });
   const NAM = step("nam", "Amp (NAM)", "stems", "mend", "derivedPanel", [{ key: "drive", label: "Drive, dB", type: "number", min: -12, max: 24, step: 1, default: 0, tip: "" }]);
-  const DDSP = step("ddsp", "Instrument (DDSP)", "stems", "mend", "pl-ruach-namPanel", [{ key: "instrument", label: "Instrument", type: "text", default: "", tip: "" },
-    { key: "transpose", label: "Transpose, semitones", type: "number", min: -24, max: 24, step: 1, default: 0, tip: "" }]);
   const VST = step("vst", "Plugin (VST3, LV2)", "file", "finish", "remasterPanel", [{ key: "plugin", label: "Plugin", type: "text", default: "", tip: "" }, { key: "state", label: "Knobs", type: "text", default: "", tip: "" }]);
   const GLUE = step("glue", "Peak glue", "file", "finish", "remasterPanel", []);
-  const plugs = (next) => ({ plugins: [{ id: "ruach", name: "Ruach Studio", builtin: true, midi: [], page: false, steps: next ? [NAM, DDSP, VST, GLUE] : [NAM, GLUE] }], errors: [] });
+  const plugs = (next) => ({ plugins: [{ id: "ruach", name: "Ruach Studio", builtin: true, midi: [], page: false, steps: next ? [NAM, VST, GLUE] : [NAM, GLUE] }], errors: [] });
   let vstFail = 0, vstSlow = 0;
   const vsts = { plugins: [{ id: "user/audio-plugins/ZL Equalizer 2.vst3", name: "ZL Equalizer 2", format: "vst3", ok: true, why: "", hosted: true, not_hosted: "" },
     { id: "user/audio-plugins/Bad.vst3", name: "Bad", format: "vst3", ok: false, why: "it calls connect", hosted: true, not_hosted: "" },
@@ -18511,7 +18730,6 @@ const rn = await ev(`(async () => {
   window.fetch = (u, opt) => { u = String(u);
     if (u.startsWith("/lab/plugins")) { asked.push(u); return json(plugs(u === "/lab/plugins?next=1")); }
     if (u.startsWith("/lab/vst/")) { asked.push(u); return vstFail ? json({ error: "the lab fell over" }, 500) : vstSlow ? new Promise((r) => setTimeout(() => r(json(vsts)), 600)) : json(vsts); }
-    if (u.startsWith("/lab/ddsp/instruments")) { asked.push(u); return json({ instruments: [{ id: "studio:duduk", name: "Duduk", ok: true }, { id: "user:x", name: "x", ok: false, why: "unreadable" }] }); }
     if (u.startsWith("/lab/nam/captures")) return json({ groups: [] });
     if (u === "/lab/plugin/run" && opt && opt.method === "POST") { runs.push(JSON.parse(opt.body)); return json({ id: "j-next-1" }); }
     if (u.startsWith("/lab/derived?name=" + T)) return json({ name: T, derived: [], running: [], marks: {} });
@@ -18520,8 +18738,8 @@ const rn = await ev(`(async () => {
   try { flagWas = localStorage.getItem("yue2.daw.next"); langWas = localStorage.getItem("yue2.lang"); localStorage.removeItem("yue2.daw.next"); } catch (e) {}
   const box = document.querySelector('#defaultsCard [data-def-check="yue2.daw.next"]');
   const flip = async (on) => { box.checked = on; box.dispatchEvent(new Event("change", { bubbles: true })); await wait(500); };
-  const has = () => ["pl-ruach-vstPanel", "pl-ruach-ddspPanel"].map((id) => (HeresyPost.has(id) ? "S" : "-") + (document.getElementById(id) ? "P" : "-")).join(",");
-  const nodes = () => { const cv = document.getElementById("postCanvas"); return ["pl-ruach-vstPanel", "pl-ruach-ddspPanel"].map((id) => cv && cv.querySelector('.pcv-node[data-node="' + id + '"]') ? "N" : "-").join(","); };
+  const has = () => ["pl-ruach-vstPanel"].map((id) => (HeresyPost.has(id) ? "S" : "-") + (document.getElementById(id) ? "P" : "-")).join(",");
+  const nodes = () => { const cv = document.getElementById("postCanvas"); return ["pl-ruach-vstPanel"].map((id) => cv && cv.querySelector('.pcv-node[data-node="' + id + '"]') ? "N" : "-").join(","); };
   try {
     if (P.way && P.way.reset) P.way.reset();
     document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
@@ -18531,21 +18749,19 @@ const rn = await ev(`(async () => {
     HeresyPost.unplug(); HeresyPost.plugins(); await wait(400);
     o.offHas = has(); o.offNodes = nodes();
     o.offAsked = asked.join(",");
-    // ---- on, by the switch itself: asked again, both steps, both nodes
+    // ---- on, by the switch itself: asked again, the step and its node
     asked.length = 0;
     o.box = !!box;
     await flip(true);
     o.onAsked = asked.filter((u) => u.startsWith("/lab/plugins")).join(",");
     o.onHas = has(); o.onNodes = nodes();
-    const vp = document.getElementById("pl-ruach-vstPanel"), dp = document.getElementById("pl-ruach-ddspPanel");
-    const vsel = vp && vp.querySelector('select[data-pl-key="plugin"]'), dsel = dp && dp.querySelector('select[data-pl-key="instrument"]');
+    const vp = document.getElementById("pl-ruach-vstPanel");
+    const vsel = vp && vp.querySelector('select[data-pl-key="plugin"]');
     o.vopts = vsel ? [...vsel.options].map((x) => x.value + "=" + x.textContent).join("|") : "no select";
     o.vsay = vp ? vp.querySelector(".pl-pick-say").textContent : "";
     o.vbad = vp ? [...vp.querySelectorAll(".pl-pick-say .is-bad")].map((x) => x.textContent).join("|") : "";
     o.hidden = vp ? vp.querySelectorAll('input[type="hidden"][data-pl-key="plugin"]').length + "," + vp.querySelectorAll('input[type="hidden"][data-pl-key="state"]').length : "";
     o.runShut = vp ? vp.querySelector(".pl-run").disabled : null;
-    o.dopts = dsel ? [...dsel.options].map((x) => x.value + "=" + x.textContent).join("|") : "no select";
-    o.dbad = dp ? [...dp.querySelectorAll(".pl-pick-say .is-bad")].map((x) => x.textContent).join("|") : "";
     vsel.value = "user/audio-plugins/ZL Equalizer 2.vst3"; vsel.dispatchEvent(new Event("change", { bubbles: true })); await wait(50);
     o.runOpen = !vp.querySelector(".pl-run").disabled;
     vp.querySelector(".pl-run").click(); await wait(400);
@@ -18568,7 +18784,7 @@ const rn = await ev(`(async () => {
     const vp2 = document.getElementById("pl-ruach-vstPanel");
     o.failed = vp2 ? [...vp2.querySelectorAll(".pl-pick-say .is-bad")].map((x) => x.textContent).join("|") + "|" + vp2.querySelector(".pl-run").disabled : "no panel";
     vstFail = 0;
-    // ---- off again, by the switch: asked again as 2.1.0 asks, both gone from the list and the canvas, nothing asked of /lab/vst
+    // ---- off again, by the switch: asked again as 2.1.0 asks, gone from the list and the canvas, nothing asked of /lab/vst
     asked.length = 0;
     await flip(false);
     o.offAgainAsked = asked.join(",");
@@ -18592,23 +18808,22 @@ const rn = await ev(`(async () => {
   HeresyPost.select("spectrumPanel");
   document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
   return o; })()`);
-check("dark: «DAW: next features» off, the Refiner asks /lab/plugins as 2.1.0 does and offers neither Plugin (VST3, LV2) nor Instrument (DDSP), on the list or the canvas; nothing asked of /lab/vst",
-  !rn.err && rn.offAsked === "/lab/plugins" && rn.offHas === "--,--" && rn.offNodes === "-,-", JSON.stringify(rn));
-check("  the switch turned on in Engine → Defaults: asked again with next=1, no reload; both steps on the list and both nodes on the canvas",
-  rn.box && rn.onAsked === "/lab/plugins?next=1" && rn.onHas === "SP,SP" && rn.onNodes === "N,N", JSON.stringify(rn));
+check("dark: «DAW: next features» off, the Refiner asks /lab/plugins as 2.1.0 does and offers no Plugin (VST3, LV2), on the list or the canvas; nothing asked of /lab/vst",
+  !rn.err && rn.offAsked === "/lab/plugins" && rn.offHas === "--" && rn.offNodes === "-", JSON.stringify(rn));
+check("  the switch turned on in Engine → Defaults: asked again with next=1, no reload; the step on the list and its node on the canvas",
+  rn.box && rn.onAsked === "/lab/plugins?next=1" && rn.onHas === "SP" && rn.onNodes === "N", JSON.stringify(rn));
 check("  the plugin chosen from the lab's list (the hosted one; the refused said in the bad colour with its why, the CLAP said as not played here); Run shut until one is chosen; its knobs said to stay its own",
   rn.vopts === "=choose a plugin|user/audio-plugins/ZL Equalizer 2.vst3=ZL Equalizer 2 · VST3" && rn.vbad === "Never loaded, its audit refused it: Bad (it calls connect)" &&
   /Not played here: Surge XT Effects \(CLAP is listed, not hosted yet\)/.test(rn.vsay) && /Its knobs stay the plugin's own here/.test(rn.vsay) && rn.hidden === "0,1" && rn.runShut === true && rn.runOpen === true, JSON.stringify(rn));
-check("  Run sends the plugin chosen and the knobs' state empty (the plugin's defaults); the instrument from the lab's list, the unreadable one said",
-  rn.run === JSON.stringify({ step: "vst", plugin: "ruach", params: { plugin: "user/audio-plugins/ZL Equalizer 2.vst3", state: "" } }) && rn.dopts === "studio:duduk=Duduk" &&
-  rn.dbad === "No DDSP instrument here reads: x (unreadable)", JSON.stringify(rn));
+check("  Run sends the plugin chosen and the knobs' state empty (the plugin's defaults)",
+  rn.run === JSON.stringify({ step: "vst", plugin: "ruach", params: { plugin: "user/audio-plugins/ZL Equalizer 2.vst3", state: "" } }), JSON.stringify(rn));
 check("  a setup applied before the lab's list comes: its plugin kept and counted, set when the list comes, Run open; one not here said in the bad colour, nothing chosen",
   rn.slowN === 1 && rn.slowKept === "user/audio-plugins/ZL Equalizer 2.vst3" && rn.slowSet === "user/audio-plugins/ZL Equalizer 2.vst3|false" &&
   /^\|/.test(rn.slowGone) && /The setup's choice is not here: Gone\.vst3/.test(rn.slowGone), JSON.stringify({ slowN: rn.slowN, slowKept: rn.slowKept, slowSet: rn.slowSet, slowGone: rn.slowGone, err: rn.err }));
 check("  the lab failing to list the plugins: said as a failure, never as «none here», Run shut",
   rn.failed === "The plugins did not load: the lab fell over|true", JSON.stringify({ failed: rn.failed, err: rn.err }));
-check("  the switch turned off: asked again as 2.1.0 asks, both steps leave the list, the panels and the canvas, the Studio's other steps stay; nothing asked of /lab/vst",
-  rn.offAgainAsked === "/lab/plugins" && rn.offAgainHas === "--,--" && rn.offAgainNodes === "-,-" && rn.namStays, JSON.stringify(rn));
+check("  the switch turned off: asked again as 2.1.0 asks, the step leaves the list, its panel and the canvas, the Studio's other steps stay; nothing asked of /lab/vst",
+  rn.offAgainAsked === "/lab/plugins" && rn.offAgainHas === "--" && rn.offAgainNodes === "-" && rn.namStays, JSON.stringify(rn));
 check("  in Russian: the choice and the words in Russian",
   /^выбери плагин \| /.test(rn.ru) && !/Its knobs/.test(rn.ru), JSON.stringify({ ru: rn.ru, err: rn.err }));
 
@@ -18947,7 +19162,8 @@ const pf = await ev(`(async () => {
     // ---- chains that cannot play in the pieces, and a bypassed link
     const live = (links) => { K().insSet("bass", chain(links)); return K().plugLive ? K().plugLive("bass") : "none"; };
     o.kinds = [live([vst(ZL, { gain0_gain: 1 })]), live([vst(LSP, {})]), live([{ gate: true, params: { character: "tape" } }, vst(ZL, {})]), live([vst(ZL, {}, "", true), vst(ZL, { gain0_gain: 2 })]),
-      live([1, 2, 3, 4, 5].map(() => vst(ZL, {}))), live([vst("", {})]), live([vst(ZL, {}, "", true)])].join(",");
+      live([1, 2, 3, 4, 5].map(() => vst(ZL, {}))), live([vst("", {})]), live([vst(ZL, {}, "", true)]),
+      live([vst("user/audio-plugins/lsp-plugins.clap#in.lsp-plug.para_equalizer_x8_stereo", {}), vst(ZL, {})])].join(",");   // HERESY 3308: an LV2 and a CLAP link play too
     K().insSet("bass", chain([vst(ZL, {}, "", true), vst(ZL, { gain0_gain: 2 })]));
     p = await playOnce();
     o.bypassed = plugs(p, "bass");
@@ -18991,10 +19207,10 @@ check("  Mix in the Forge way mixes it as heard (the plugins on the stem); in th
   !pf.err && pf.mixForge === PZ({ gain0_gain: -4 }, "z:x") + " true" && pf.mixLive === true, JSON.stringify(pf));
 check("  the lane put back on the version its render was made from plays it as it is: no plugins",
   !pf.err && pf.before === "null the stem", JSON.stringify(pf));
-check("  only a chain of one to four VST3 links plays in the pieces: an LV2, a Digital Gateway beside it, five links, a plugin not chosen or every link bypassed do not; a bypassed link is left out",
-  !pf.err && pf.kinds === "true,false,false,true,false,false,false" && pf.bypassed === PZ({ gain0_gain: 2 }), JSON.stringify(pf));
-check("  the chain card says a chain of VST3 links plays in the Forge way as it is set; a chain with another link keeps the old words; in Russian",
-  !pf.err && /^Its links are all VST3 plugins: in the Forge way the chain plays inside the mix as it is set/.test(pf.onHint) && /not live/.test(pf.gateHint) && /^Все её звенья — плагины VST3/.test(pf.ru), JSON.stringify({ on: pf.onHint, gate: pf.gateHint, ru: pf.ru, err: pf.err }));
+check("  a chain of one to four VST3, LV2 or CLAP links plays in the pieces (HERESY 3308: an LV2 alone, a CLAP beside a VST3): a Digital Gateway beside it, five links, a plugin not chosen or every link bypassed do not; a bypassed link is left out",
+  !pf.err && pf.kinds === "true,true,false,true,false,false,false,true" && pf.bypassed === PZ({ gain0_gain: 2 }), JSON.stringify(pf));
+check("  the chain card says a chain of VST3, LV2 or CLAP links plays in the Forge way as it is set; a chain with another link keeps the old words; in Russian",
+  !pf.err && /^Its links are all VST3, LV2 or CLAP plugins: in the Forge way the chain plays inside the mix as it is set/.test(pf.onHint) && /not live/.test(pf.gateHint) && /^Все её звенья — плагины VST3, LV2 или CLAP/.test(pf.ru), JSON.stringify({ on: pf.onHint, gate: pf.gateHint, ru: pf.ru, err: pf.err }));
 
 // HERESY 3264 (DAW Ф4 · 06's tail of 05): Voice upscale a link of a voice lane's chain, dark until 2.2.0: offered on the voice lanes only with «DAW: next
 // features» on, its «which» the insert's (the lane), its depth, upscaler and top as chips, GPU said; rendered through the insert; the cards busy, the
@@ -22955,6 +23171,207 @@ await waitFor(`!!window.HeresyEq`, 10000);
 await send("Emulation.setDeviceMetricsOverride", { width: eqView[0], height: eqView[1], deviceScaleFactor: eqView[2], mobile: false });
 await sleep(200);
 check("  and the page loaded again as it was: bypassed, the popup closed", (await ev(`(() => { const s = window.HeresyEq.state(); return !s.on && !s.open; })()`)) === true);
+// HERESY 3307 (Viktor 07.12.2026: «Увеличим немного оверлей эквалайзера и добавим возможность сохранять пользовательские пресеты?» and «И в EQ графе допиши
+// ещё разделители зон: sub-low, low, low-mid, mid, low-high, high ...»): the popup a little larger, his own presets kept by the lab (the library of presets,
+// kind eq, by scope: every device of his) and listed first, saved, replaced, renamed and deleted in the page's own dialogs; the curve's seven zones between
+// dividers, their names in a strip of their own over the curve
+section("The equalizer's own presets and zones (3307): the popup larger (1180 px, its curve and faders taller) and still whole at 1280 × 720, in the compare window too; «My presets» first, kept by the lab; save, replace, rename and delete in the page's dialogs; his own puts back its bands and its preamp; a library unread is said, never an empty list; seven zones between dividers, their names in a strip over the curve, never over its dots, by day and by night, in every language");
+const eqmKeys = ["yue2.eq.on", "yue2.eq.preset", "yue2.eq.gains", "yue2.eq.pre", "yue2.eq.link", "yue2.eq.w"];
+const eqmView = JSON.parse(await ev(`JSON.stringify([innerWidth, innerHeight, devicePixelRatio])`));
+const eqmKept = await ev(`JSON.stringify({ keys: ${JSON.stringify(eqmKeys)}.map((k) => [k, localStorage.getItem(k)]), theme: document.documentElement.dataset.theme || "", lang: window.RuachI18n.lang() })`);
+const eqmHelp = `const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v; try { v = fn(); } catch (e) { v = false; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return false; } };
+  const E = window.HeresyEq, btn = document.getElementById("eqBtn"), pop = () => document.getElementById("eqPop");
+  const sc = new URLSearchParams(location.search).get("scope"), PG = "/lab/presets?kind=eq" + (sc ? "&scope=" + encodeURIComponent(sc) : ""), PP = "/lab/presets" + (sc ? "?scope=" + encodeURIComponent(sc) : "");
+  const labNames = async () => ((await (await fetch(PG)).json()).eqs || []).map((m) => m.name + ":" + m.curve.pre + ":" + m.curve.gains.length).join("|");
+  const dlg = () => document.querySelector(".hd-back.is-on:not(.is-leaving)");
+  const answer = async (yes, value) => { const d = await until(dlg, 3000); if (!d) return null;
+    const o = { title: (d.querySelector(".hd-title") || {}).textContent || "", body: (d.querySelector(".hd-body") || {}).textContent || "", danger: !!d.querySelector(".hd-yes.danger-fill"), ok: d.querySelector(".hd-yes").textContent };
+    const inp = d.querySelector(".hd-input"); if (inp) { o.value = inp.value; if (value != null) { inp.value = value; inp.dispatchEvent(new Event("input", { bubbles: true })); } }
+    d.querySelector(yes ? ".hd-yes" : ".hd-no").click(); await until(() => !dlg(), 2000); return o; };
+  const rgbOf = (c) => { const k = document.createElement("canvas"); k.width = k.height = 1; const x = k.getContext("2d"); x.fillStyle = "#000"; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const lum = (c) => { const f = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return Math.round((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) * 100) / 100; };
+  const size = () => { const p = pop(), r = p.getBoundingClientRect(), c = p.querySelector(".eq-curve"), f = p.querySelector("input.eq-f"), l = p.querySelector(".eq-list"), sd = p.querySelector(".eq-side");
+    return { w: Math.round(r.width), top: Math.round(r.top), bottom: Math.round(r.bottom), inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+      curve: c.clientHeight, fader: f.offsetHeight, list: l.clientHeight, listBottom: Math.round(l.getBoundingClientRect().bottom), sideBottom: Math.round(sd.getBoundingClientRect().bottom), vw: innerWidth, vh: innerHeight }; };
+  // the canvas read back: the accent's own pixels (the curve's line, its dots) in the zones' strip and under it; the strip's ink (the names, the dividers)
+  const strip = () => { const c = pop().querySelector(".eq-curve"), z = E.zones(), k = c.width / z.w, x = c.getContext("2d"), H = Math.round(z.strip * k), d = x.getImageData(0, 0, c.width, c.height).data;
+    const a = rgbOf(getComputedStyle(pop()).getPropertyValue("--amber").trim());
+    let inStrip = 0, below = 0, ink = 0;
+    for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++) { const o = (y * c.width + i) * 4; if (d[o + 3] < 40) continue;
+      const near = d[o + 3] > 200 && Math.abs(d[o] - a[0]) + Math.abs(d[o + 1] - a[1]) + Math.abs(d[o + 2] - a[2]) < 60; if (y < H) { if (near) inStrip++; else ink++; } else if (near) below++; }
+    const cs = getComputedStyle(pop());
+    return { inStrip, below, ink, contrast: contrast(rgbOf(cs.getPropertyValue("--muted").trim()), rgbOf(cs.getPropertyValue("--panel").trim())), theme: document.documentElement.dataset.theme }; };`;
+// at 1920 × 1080: the popup's sizes, the zones in every language and both lights, his own presets through the page's dialogs
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+await sleep(400);
+const eqm = JSON.parse(await ev(`(async () => {
+  ${eqmHelp}
+  const o = {}, said = [], keptToast = window.HeresyToast, keptFetch = window.fetch;
+  ${JSON.stringify(eqmKeys)}.forEach((k) => localStorage.removeItem(k)); E.reset();
+  window.HeresyToast = function (m, k) { said.push((k || "") + ":" + m); return keptToast && keptToast.apply(this, arguments); };
+  try {
+    for (const m of ((await (await fetch(PG)).json()).eqs || [])) await fetch(PP, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "eq", op: "delete", name: m.name }) });
+    E.open(btn); await until(() => pop() && !pop().hidden, 2000); await E.mineLoad(); await wait(150);
+    o.big = size();
+    o.none = { mine: E.mine().length, grp: (pop().querySelector(".eq-list .eq-grp") || {}).textContent, mineGrp: !!pop().querySelector(".eq-grp-mine"),
+      save: (() => { const b = pop().querySelector('[data-eq="save"]'), f = pop().querySelector(".eq-find"); return !!b && b.offsetHeight === f.offsetHeight && !!b.querySelector("svg") && /every device of yours/.test(b.dataset.tip || ""); })() };
+    // the zones: a curve at the top of its scale, so its line and its dots stand as high as they ever do
+    E.set({ gains: E.bands.map(() => 12), pre: 0, on: true }); await wait(120);
+    const z = E.zones();
+    o.zones = { keys: z.items.map((i) => i.key).join(), shown: z.items.filter((i) => i.shown).length, strip: z.strip, edges: z.items.map((i) => i.x0).join(),
+      want: [20, 60, 250, 500, 2000, 6000, 12000].map((f) => Math.round(z.w * Math.log(f / 20) / Math.log(1000))).join(),
+      boxes: z.items.every((i) => !i.shown || (i.box[1] >= 0 && i.box[1] + i.box[3] <= z.strip && i.box[0] >= i.x0 && i.box[0] + i.box[2] <= i.x1)) };
+    document.documentElement.dataset.theme = "igr-night"; E.set({ on: true }); await wait(120); o.night = strip();
+    document.documentElement.dataset.theme = "igr-day"; E.set({ on: true }); await wait(120); o.day = strip();
+    o.langs = {};
+    for (const l of ["en", "ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja", "zh", "he"]) {
+      window.RuachI18n.set(l); await wait(60);
+      const zz = E.zones(); o.langs[l] = { shown: zz.items.filter((i) => i.shown).length, labels: zz.items.map((i) => i.label).join("|"), grp: (pop().querySelector(".eq-list .eq-grp") || {}).textContent };
+    }
+    window.RuachI18n.set("en"); await wait(60);
+    // saved: a curve of his, a name asked in the page's own dialog; the lab keeps it; «My presets» first, the one chosen
+    const g1 = E.bands.map((f, i) => (i < 8 ? 3 : i > 24 ? -2.5 : 0));
+    E.set({ gains: g1, pre: -3, on: true }); await wait(80);
+    pop().querySelector('[data-eq="save"]').click();
+    o.ask1 = await answer(true, "Warm room");
+    await until(() => E.mine().length === 1, 3000);
+    const L0 = pop().querySelector(".eq-list");
+    o.saved = { mine: E.mine().map((m) => m.name + ":" + m.pre).join("|"), gains: JSON.stringify(E.mine()[0] && E.mine()[0].gains) === JSON.stringify(g1), preset: E.state().preset, lab: await labNames(),
+      firstGrp: (L0.querySelector(".eq-grp") || {}).textContent, mineCls: L0.querySelector(".eq-grp").classList.contains("eq-grp-mine"), firstItem: (L0.querySelector(".eq-item") || {}).dataset.id,
+      selected: (L0.querySelector('.eq-item[aria-selected="true"]') || {}).dataset.id, acts: L0.querySelectorAll(".eq-mrow .eq-mact").length, noTr: L0.querySelector(".eq-mine").getAttribute("translate"),
+      name: pop().querySelector(".eq-name").textContent, srcHidden: pop().querySelector(".eq-srcbox").hidden, popOpen: !pop().hidden, said: said.slice(-1)[0] };
+    // a built-in one moves the bands only; his own puts back its bands and its preamp
+    pop().querySelector('.eq-item[data-id="warm"]').click(); await wait(80);
+    E.set({ pre: 0 }); await wait(50);
+    o.builtIn = { preset: E.state().preset, pre: E.state().pre };
+    pop().querySelector('.eq-item[data-id="u:Warm room"]').click(); await wait(80);
+    const s2 = E.state();
+    o.back = { preset: s2.preset, pre: s2.pre, gains: JSON.stringify(s2.gains) === JSON.stringify(g1), on: s2.on, name: pop().querySelector(".eq-name").textContent };
+    // saved again under its name: the page asks before it replaces
+    const g2 = g1.map((x) => -x);
+    E.set({ gains: g2, pre: -1 }); await wait(50);
+    pop().querySelector('[data-eq="save"]').click();
+    o.ask2 = await answer(true, null);
+    o.replace = await answer(true);
+    await until(() => (E.mine()[0] || {}).pre === -1, 3000);
+    o.replaced = { n: E.mine().length, pre: (E.mine()[0] || {}).pre, gains: JSON.stringify((E.mine()[0] || {}).gains) === JSON.stringify(g2) };
+    // a second one; renamed onto the first's name: refused; renamed: the list and the one chosen follow
+    pop().querySelector('[data-eq="save"]').click();
+    await answer(true, "Bright desk");
+    await until(() => E.mine().length === 2, 3000);
+    o.order = E.mine().map((m) => m.name).join("|");
+    const act = (a, n) => [...pop().querySelectorAll('.eq-mact[data-eq="' + a + '"]')].find((b) => b.dataset.name === n);
+    act("ren", "Bright desk").click();
+    o.ren1 = await answer(true, "Warm room"); await wait(150);
+    o.taken = { names: E.mine().map((m) => m.name).join("|"), said: said.slice(-1)[0] };
+    act("ren", "Bright desk").click();
+    o.ren2 = await answer(true, "Desk bright");
+    await until(() => E.mine().some((m) => m.name === "Desk bright"), 3000);
+    o.renamed = { names: E.mine().map((m) => m.name).join("|"), preset: E.state().preset, lab: await labNames() };
+    // a name asked and Esc (the focus anywhere): the dialog goes, the popup stays
+    pop().querySelector('[data-eq="save"]').click();
+    const d0 = await until(dlg, 3000);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));   // wherever the focus is
+    await until(() => !dlg(), 2000);
+    o.esc = { dialogGone: !dlg(), popOpen: !pop().hidden, n: E.mine().length };
+    // deleted: asked in the page (red), Cancel keeps it; Delete takes it from the lab, the curve playing stays as it is
+    const before = E.state();
+    act("del", "Desk bright").click();
+    o.del0 = await answer(false);
+    o.kept = E.mine().length;
+    act("del", "Desk bright").click();
+    o.del1 = await answer(true);
+    await until(() => E.mine().length === 1, 3000);
+    const after = E.state();
+    o.deleted = { names: E.mine().map((m) => m.name).join("|"), preset: after.preset, same: JSON.stringify(after.gains) === JSON.stringify(before.gains) && after.pre === before.pre && after.on === before.on,
+      popOpen: !pop().hidden, lab: await labNames(), said: said.slice(-1)[0] };
+    // another device's: read again as the popup opens
+    await fetch(PP, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "eq", op: "put", name: "Phone curve", data: { pre: 0, gains: E.bands.map(() => 1) } }) });
+    E.close(); await wait(50); E.open(btn); await until(() => E.mine().length === 2, 3000); await wait(80);
+    o.other = { names: E.mine().map((m) => m.name).join("|"), listed: [...pop().querySelectorAll(".eq-mine")].map((b) => b.textContent).join("|") };
+    // the library unread: said in the list, and what was read before stays (never an empty list that lies)
+    window.fetch = function (u, opt) { return /^\\/lab\\/presets\\?kind=eq/.test(String(u)) ? Promise.resolve(new Response('{"error": "the lab is away"}', { status: 503, headers: { "Content-Type": "application/json" } })) : keptFetch.apply(this, arguments); };
+    await E.mineLoad(); await wait(50);
+    o.unread = { line: (pop().querySelector(".eq-mine-err") || {}).textContent || "", kept: E.mine().length, listed: pop().querySelectorAll(".eq-mine").length };
+    window.fetch = keptFetch;
+    await E.mineLoad(); await wait(50);
+    o.readAgain = { line: !!pop().querySelector(".eq-mine-err"), n: E.mine().length };
+  } finally {
+    window.fetch = keptFetch; window.HeresyToast = keptToast;
+    while (dlg()) { dlg().querySelector(".hd-no").click(); await wait(100); }
+  }
+  return JSON.stringify(o); })()`));
+check("the equalizer's popup a little larger at 1920 × 1080: 1180 px wide, its curve 148 px and its faders 156 px tall (were 104 and 118), the presets' list as tall as its side, the popup whole in the window",
+  eqm.big.w === 1180 && eqm.big.curve === 148 && eqm.big.fader === 156 && eqm.big.list >= 220 && Math.abs(eqm.big.listBottom - eqm.big.sideBottom) <= 1 && eqm.big.inView, JSON.stringify(eqm.big));
+check("  nothing of his yet: no «My presets» group; the save button (an icon, as tall as the search) beside the search, its tip saying every device of his",
+  eqm.none.mine === 0 && !eqm.none.mineGrp && eqm.none.grp !== "My presets" && eqm.none.save, JSON.stringify(eqm.none));
+check("  the curve's seven zones (Sub, Low, Low-mid, Mid, High-mid, High, Air) at 20, 60, 250, 500 Hz, 2, 6 and 12 kHz on the curve's own scale, every name shown, each in its strip and within its zone",
+  eqm.zones.keys === "Sub,Low,Low-mid,Mid,High-mid,High,Air" && eqm.zones.shown === 7 && eqm.zones.strip === 14 && eqm.zones.edges === eqm.zones.want && eqm.zones.boxes, JSON.stringify(eqm.zones));
+check("  the strip never under the curve: a curve at +12 dB, its line and its dots all below the strip, by night and by day; the names and dividers drawn there, readable (muted on the panel ≥ 4.5:1)",
+  [eqm.night, eqm.day].every((x) => x.inStrip === 0 && x.below > 500 && x.ink > 100 && x.contrast >= 4.5) && eqm.night.theme === "igr-night" && eqm.day.theme === "igr-day", JSON.stringify({ night: eqm.night, day: eqm.day }));
+check("  the zones' names in every language, all seven shown in each: Russian, Hebrew and Japanese as their catalogs say",
+  Object.values(eqm.langs).every((x) => x.shown === 7) && eqm.langs.en.labels === "Sub|Low|Low-mid|Mid|High-mid|High|Air" && eqm.langs.ru.labels === "Саб|Низ|Н. середина|Середина|В. середина|Верх|Воздух" &&
+  eqm.langs.he.labels === "סאב|נמוכים|נמוכים-אמצע|אמצע|גבוהים-אמצע|גבוהים|אוויר" && eqm.langs.ja.labels === "超低域|低域|中低域|中域|中高域|高域|空気感", JSON.stringify(eqm.langs));
+check("  saved: the name asked in the page's own dialog («My curve 1» offered), the lab keeps its 30 bands and its preamp; «My presets» heads the list (amber), the one saved chosen, its rename and delete beside it, its name never translated, no source shown; the popup stays open",
+  eqm.ask1 && eqm.ask1.title === "Save the curve as a preset" && eqm.ask1.value === "My curve 1" && eqm.saved.mine === "Warm room:-3" && eqm.saved.gains && eqm.saved.preset === "u:Warm room" && eqm.saved.lab === "Warm room:-3:30" &&
+  eqm.saved.firstGrp === "My presets" && eqm.saved.mineCls && eqm.saved.firstItem === "u:Warm room" && eqm.saved.selected === "u:Warm room" && eqm.saved.acts === 2 && eqm.saved.noTr === "no" && eqm.saved.name === "Warm room" &&
+  eqm.saved.srcHidden && eqm.saved.popOpen && eqm.saved.said === ":Saved: «Warm room»", JSON.stringify({ ask: eqm.ask1, saved: eqm.saved }));
+check("  a built-in preset moves the bands only (the preamp where the hand left it); his own puts back its bands and its preamp, on",
+  eqm.builtIn.preset === "warm" && eqm.builtIn.pre === 0 && eqm.back.preset === "u:Warm room" && eqm.back.pre === -3 && eqm.back.gains && eqm.back.on && eqm.back.name === "Warm room", JSON.stringify({ builtIn: eqm.builtIn, back: eqm.back }));
+check("  saved again: its own name offered, and the page asks before it replaces the curve; replaced, still one",
+  eqm.ask2 && eqm.ask2.value === "Warm room" && eqm.replace && /«Warm room» is one of your presets already/.test(eqm.replace.title) && eqm.replace.body === "Replace its curve with this one?" && eqm.replace.ok === "Replace" &&
+  eqm.replaced.n === 1 && eqm.replaced.pre === -1 && eqm.replaced.gains, JSON.stringify({ ask: eqm.ask2, replace: eqm.replace, replaced: eqm.replaced }));
+check("  renamed: onto a name of his already there refused and said; renamed, the list (by name) and the one chosen follow, the lab too",
+  eqm.order === "Bright desk|Warm room" && eqm.ren1 && eqm.ren1.value === "Bright desk" && eqm.taken.names === "Bright desk|Warm room" && eqm.taken.said === "bad:Another of your presets is named «Warm room»" &&
+  eqm.renamed.names === "Desk bright|Warm room" && eqm.renamed.preset === "u:Desk bright" && eqm.renamed.lab === "Desk bright:-1:30|Warm room:-1:30", JSON.stringify({ order: eqm.order, ren1: eqm.ren1, taken: eqm.taken, renamed: eqm.renamed }));
+check("  Esc in its dialog closes the dialog only, the popup stays", eqm.esc.dialogGone && eqm.esc.popOpen && eqm.esc.n === 2, JSON.stringify(eqm.esc));
+check("  deleted: asked in the page (red Delete), Cancel keeps it; Delete takes it from the lab, the curve playing stays as it is (his own, unnamed), the popup open",
+  eqm.del0 && eqm.del0.danger && eqm.del0.title === "Delete your preset «Desk bright»?" && eqm.kept === 2 && eqm.del1 && eqm.deleted.names === "Warm room" && eqm.deleted.preset === "custom" && eqm.deleted.same &&
+  eqm.deleted.popOpen && eqm.deleted.lab === "Warm room:-1:30" && eqm.deleted.said === ":Deleted: «Desk bright»", JSON.stringify({ del0: eqm.del0, kept: eqm.kept, deleted: eqm.deleted }));
+check("  another device's preset read again as the popup opens; a library that could not be read is said in the list, and what was read stays",
+  eqm.other.names === "Phone curve|Warm room" && eqm.other.listed === "Phone curve|Warm room" && /^Your presets could not be read: the lab is away$/.test(eqm.unread.line) && eqm.unread.kept === 2 && eqm.unread.listed === 2 &&
+  !eqm.readAgain.line && eqm.readAgain.n === 2, JSON.stringify({ other: eqm.other, unread: eqm.unread, again: eqm.readAgain }));
+// at 1280 × 720 (a laptop): the popup still whole over the player, and in the compare window, his own listed there too (one library)
+await ev(`(window.HeresyEq.close(), true)`);
+await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+await sleep(400);
+const eqmS = JSON.parse(await ev(`(async () => {
+  ${eqmHelp}
+  const o = {};
+  try {
+    E.open(btn); await until(() => pop() && !pop().hidden, 2000); await wait(200);
+    o.player = Object.assign(size(), { shown: E.zones().items.filter((i) => i.shown).length });
+    E.close(); await wait(50);
+    const ts = window.ruachTakes().map((x) => window.ruachFindTakeFull(x.name)).filter((x, i, a) => x && !x.session && a.indexOf(x) === i);
+    const vs = [0, 1].map((i) => { const x = ts[i % ts.length]; return { label: "v" + (i + 1), path: "take:" + x.name + "#" + i, seconds: x.seconds || 4, url: "/library/listen?name=" + encodeURIComponent(x.name) + "&v=" + i, take: x.name, group: "" }; });
+    window.HeresyDerived.compareList("eq 3307", vs, 0);
+    const back = await until(() => document.querySelector(".cmp-back"), 3000), box = back && back.querySelector(".cmp-box");
+    box.querySelector('[data-cmp="eq"]').click(); await until(() => !pop().hidden, 2000); await wait(200);
+    o.cmp = Object.assign(size(), { inCmp: pop().classList.contains("in-cmp"), first: (pop().querySelector(".eq-list .eq-grp") || {}).textContent, mine: [...pop().querySelectorAll(".eq-mine")].map((b) => b.textContent).join("|"),
+      shown: E.zones().items.filter((i) => i.shown).length });
+    E.close(); await wait(50);
+    if (back.cmpChecks) back.cmpChecks.audio().pause();
+    box.querySelector('[data-cmp="close"]').click(); await until(() => !document.querySelector(".cmp-back"), 2000);
+    o.gone = !document.querySelector(".cmp-back");
+  } finally {
+    if (pop() && !pop().hidden) E.close();
+    for (const m of ((await (await fetch(PG)).json()).eqs || [])) await fetch(PP, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "eq", op: "delete", name: m.name }) });
+    o.left = await labNames();
+    const kept = ${eqmKept};
+    E.reset();
+    for (const [k, v] of kept.keys) { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); }
+    if (kept.theme) document.documentElement.dataset.theme = kept.theme; else delete document.documentElement.dataset.theme;
+    window.RuachI18n.set(kept.lang);
+  }
+  return JSON.stringify(o); })()`));
+check("  at 1280 × 720: the popup whole over the player (1180 px), its curve and faders grown with the window's height only as far as it lets them, every zone named",
+  eqmS.player.inView && eqmS.player.w === 1180 && eqmS.player.curve >= 104 && eqmS.player.curve <= 148 && eqmS.player.fader >= 118 && eqmS.player.fader <= 156 && eqmS.player.shown === 7, JSON.stringify(eqmS.player));
+check("  and in the compare window: whole, «My presets» first with his own (the same library), every zone named; the window closed after",
+  eqmS.cmp.inView && eqmS.cmp.inCmp && eqmS.cmp.first === "My presets" && eqmS.cmp.mine === "Phone curve|Warm room" && eqmS.cmp.shown === 7 && eqmS.gone && eqmS.left === "", JSON.stringify(eqmS));
+await send("Emulation.setDeviceMetricsOverride", { width: eqmView[0], height: eqmView[1], deviceScaleFactor: eqmView[2], mobile: false });
+await sleep(200);
 // HERESY 3290 (Viktor 06.12.2026: «мы договорились месяц назад не использовать Web Audio в плеерах, кроме как в DAW миксере… Я абсолютно против Web
 // Audio»): what sounds to him goes through the browser's media pipeline; Web Audio only in the DAW mixer and the piano roll's voice (instruments, not
 // players of takes), and OfflineAudioContext only where a sound is decoded or rendered offline, never heard from it. The console's sources read as
@@ -23301,15 +23718,15 @@ check("  its tip shows 600 px wide, left of the list, over the dialog, a paragra
   MD09.current && MD09.same && MD09.closed, md09);
 
 // HERESY 1710 (Viktor 22.10.2026: «Да, ставь AB2 32 решателем, и во всех профилях замени также… давай лучше 48 шагов по умолчанию»)
-section("AB2 at 48 steps is the default: the select's own, the reset's, the steps' tip; a request at it carries both to the engine, whose own default is Midpoint at 32");
+section("Heun at 64 steps is the default (3430; AB2 at 48 since 1710): the select's own, the reset's, the steps' tip; a request at it carries both to the engine");
 const ab10a = await ev(`({ defSel: ([...document.getElementById("odeSolver").options].find((o) => o.defaultSelected) || {}).value,
-  tip: /48 the default with AB2/.test(document.getElementById("odeStepsRange").getAttribute("data-tip") || "") })`);
-await ev(`(() => { const s = document.getElementById("odeSolver"); s.value = "heun"; s.dispatchEvent(new Event("change", { bubbles: true }));
-  document.getElementById("odeSteps").value = "64"; document.getElementById("resetOutput").click(); return true; })()`);
+  tip: /64 with Heun the default since 13\.12\.2026/.test(document.getElementById("odeStepsRange").getAttribute("data-tip") || "") })`);
+await ev(`(() => { const s = document.getElementById("odeSolver"); s.value = "multistep"; s.dispatchEvent(new Event("change", { bubbles: true }));
+  document.getElementById("odeSteps").value = "48"; document.getElementById("resetOutput").click(); return true; })()`);
 await answerDialog(true);
 const ab10b = await ev(`({ solver: document.getElementById("odeSolver").value, steps: document.getElementById("odeSteps").value })`);
-check("AB2 is the select's own default and the steps' tip says 48; Reset output gives AB2 at 48",
-  ab10a.defSel === "multistep" && ab10a.tip && ab10b.solver === "multistep" && ab10b.steps === "48", JSON.stringify({ ab10a, ab10b }));
+check("Heun is the select's own default and the steps' tip says 64; Reset output gives Heun at 64",
+  ab10a.defSel === "heun" && ab10a.tip && ab10b.solver === "heun" && ab10b.steps === "64", JSON.stringify({ ab10a, ab10b }));
 // the form as it was, put back after (the sections after this one generate in their own mode: 1519's way)
 await ev(`(() => { const g = (id) => document.getElementById(id).value, c = document.querySelector('input[name="cot"]:checked');
   window.__ab10 = { title: g("title"), style: g("style"), lyrics: g("lyrics"), abc: g("abc"), versions: g("versions"), variations: g("variations"), cot: c ? c.value : "full" }; return true; })()`);
@@ -23320,8 +23737,8 @@ await mockClear();
 await click("#generateBtn");
 const ab10body = await waitFor(`fetch("/mock/requests").then(r => r.json()).then(a => a.filter(x => x.path === "/synth").map(x => x.body)[0] || null)`, 8000);
 const AB10 = ab10body ? JSON.parse(ab10body.replace(/("(?:lm_seed|seed)"\s*:\s*)(\d+)/g, '$1"$2"')) : {};
-check("  a request at the default carries solver multistep and 48 steps (the engine would take a bare one as Midpoint at 32)",
-  AB10.solver === "multistep" && AB10.steps === 48, JSON.stringify({ solver: AB10.solver, steps: AB10.steps }));
+check("  a request at the default carries solver heun and 64 steps (the engine's own default too since 3430)",
+  AB10.solver === "heun" && AB10.steps === 64, JSON.stringify({ solver: AB10.solver, steps: AB10.steps }));
 await waitFor(`!document.querySelector("#libList .is-running-row")`, 20000);
 await ev(`(() => { const k = window.__ab10, s = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
   s("title", k.title); s("style", k.style); s("lyrics", k.lyrics); s("abc", k.abc); s("versions", k.versions); s("variations", k.variations);
@@ -23556,7 +23973,7 @@ const cw1724 = await ev(`(async () => {
   o.notes = box.querySelectorAll(".cmp-li [data-cmp-note]").length;
   o.time = (box.querySelector(".cmp-time") || {}).textContent || "";
   o.total = !!box.querySelector(".cmp-total");
-  const tr = [...box.querySelector(".cmp-transport").children].map((x) => x.classList.contains("cmp-time") ? "time" : x.classList.contains("cmp-fill") ? "fill" : x.dataset.cmp && x.dataset.cmp !== "play" ? x.dataset.cmp : "");
+  const tr = [...box.querySelector(".cmp-transport").children].map((x) => x.classList.contains("cmp-time") ? "time" : x.classList.contains("cmp-fill") ? "fill" : x.classList.contains("ears-grp") ? "ears" : x.dataset.cmp && x.dataset.cmp !== "play" ? x.dataset.cmp : "");   // HERESY 3318: the two ears' group, always in the strip between two fills
   o.order = tr.filter(Boolean).join(",");
   o.heads = ["keep", "align"].map((k) => (box.querySelector('[data-cmp="' + k + '"]') || { dataset: {} }).dataset.tipHead || "").join("|");   // HERESY 2001
   box.querySelector('[data-cmp="close"]').click(); await wait(150);
@@ -23564,7 +23981,7 @@ const cw1724 = await ev(`(async () => {
   return JSON.stringify(o); })()`);
 const CW1724 = JSON.parse(cw1724);
 check("Compare: 👎 lit when nothing was asked (1995: the disliked shown); a note button on each take; the time «now / length» and no second one; the strip ⏪ ⏩, the time, the volume and the equalizer (3289: its button after the volume), the keep switch, then 👎 at its end",
-  !CW1724.few && !CW1724.nobox && CW1724.shown && CW1724.notes === 2 && /^\d+:\d\d \/ \d+:\d\d$/.test(CW1724.time) && !CW1724.total && CW1724.order === "rew,fwd,playon,ring,shuffle,time,vol,eq,keep,align,sheet,mark,blind,spec,ab,fill,dis", cw1724);   // 2281: Before and after (2286: First and second) after the bands   // 2045: ×2 in the head   // 2044b: +dB in the head; 2044d: the player's own first   // 2000: align and mark, blind; 2037: +dB; 2043: the sheet's one button, blind by the flag; 2044: Play on, Ring, Shuffle, the volume, the colours, ×2, Wide
+  !CW1724.few && !CW1724.nobox && CW1724.shown && CW1724.notes === 2 && /^\d+:\d\d \/ \d+:\d\d$/.test(CW1724.time) && !CW1724.total && CW1724.order === "rew,fwd,playon,ring,shuffle,time,vol,eq,keep,align,sheet,mark,blind,spec,ab,wsadd,wsmove,trash,fill,ears,fill,dis"   /* 3435: to a workspace, moved, to the trash */, cw1724);   // 3313, 3318: the two ears' group between two fills   // 2281: Before and after (2286: First and second) after the bands   // 2045: ×2 in the head   // 2044b: +dB in the head; 2044d: the player's own first   // 2000: align and mark, blind; 2037: +dB; 2043: the sheet's one button, blind by the flag; 2044: Play on, Ring, Shuffle, the volume, the colours, ×2, Wide
 check("  its two switches say what they are (2001): Keep the second, Sync by sound", CW1724.heads === "Keep the second|Sync by sound", cw1724);
 
 // HERESY 2001 (Viktor: «на кнопочку синхронизации треков добавь тултип»): the compare window (80) stood over the tips (50): a tip stands over
@@ -25401,6 +25818,58 @@ check("  its trainer weights not here: the option says so and stays the Base (32
   !!ftw95 && JSON.stringify(ftw95.gone) === JSON.stringify(["YuE2-RS-FTW-4.6B: its trainer weights are not here", false]) && ftw95.goneValue === "YuE2-RS-FTW-4.6B" && !!ftw95.goneWarn
   && ftw95.goneWarn.pack && /the Trainer's default base: its trainer weights are not here/.test(ftw95.goneWarn.say), JSON.stringify(ftw95 && [ftw95.gone, ftw95.goneValue, ftw95.goneWarn]));
 
+// HERESY 3354 (the verifier of 3353: the F1 guide says int8 needs the same memory as bf16, while the page still advised int8 for a smaller card)
+section("The Trainer's int8 (3354): the Base weights tip says int8 is half the download and takes the same memory on the card; a run measured above the largest card is said without «choose int8 weights», in English and in Russian");
+const q54 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch;
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } }));
+  const was = Object.keys(localStorage).filter((k) => /^yue2\\.tr/.test(k)).map((k) => [k, localStorage.getItem(k)]);
+  const langWas = localStorage.getItem("yue2.lang");
+  window.fetch = (u, o) => { u = String(u);
+    if (u.startsWith("/lab/train/datasets")) return json({ raw: [], prepared: [{ name: "zz-set-3354", tracks: 2, seconds: 570, from: "zz-raw-3354", made: "2026-12-09" }],
+      runs: [{ name: "zz-run-3354", status: "done", steps: 10, tracks: 2, vram_peak_mb: 30000, options: { quant: "bf16", engine: "ruach", base: "YuE2-RS-FTW-4.6B", rank: 32 } }],
+      gpus: [{ index: 1, name: "RTX 3090", total_mb: 24576, free_mb: 24000 }], own: {}, aitk_ready: false, engines: [],
+      bases: [{ id: "YuE2-RS-FTW-4.6B", label: "YuE2-RS-FTW-4.6B", here: true, file: "yue2_rs_ftw_4.6b_bf16.safetensors" }] });
+    if (u.startsWith("/lab/train/trash")) return json({ trash: [] });
+    if (u.startsWith("/lab/gpus")) return json({ roles: { studio: 0, train: [1], jobs: [1] } });
+    return real(u, o); };
+  const o = {};
+  try {
+    const $ = (id) => document.getElementById(id);
+    document.querySelector('.topbar [data-tab="train"]').click(); window.HeresyTrain.reload();
+    const radio = await until(() => document.querySelector('#trSets input[name="trSet"][value="zz-set-3354"]'), 5000);
+    if (radio) { radio.checked = true; radio.dispatchEvent(new Event("change", { bubbles: true })); }
+    const bs = await until(() => $("tr_base") && [...$("tr_base").options].some((x) => x.value === "YuE2-RS-FTW-4.6B") && $("tr_base"), 3000);
+    if (bs) { bs.value = "YuE2-RS-FTW-4.6B"; bs.dispatchEvent(new Event("change", { bubbles: true })); }
+    await until(() => /needed/.test($("trRunSay").textContent), 3000);
+    o.en = { tip: $("tr_quant").closest("label").dataset.tip, say: $("trRunSay").textContent, off: $("trRun").disabled };
+    window.RuachI18n.set("ru"); await wait(300);
+    window.HeresyTrain.reload();
+    await until(() => /нужно/.test($("trRunSay").textContent), 3000); await wait(150);
+    o.ru = { tip: $("tr_quant").closest("label").dataset.tip, say: $("trRunSay").textContent };
+  } catch (e) { o.error = String(e && e.stack || e).slice(0, 300); }
+  try { window.RuachI18n.set(langWas || "en"); if (langWas === null) localStorage.removeItem("yue2.lang"); } catch (e) {}
+  await wait(300);
+  window.fetch = (u, o) => String(u).startsWith("/lab/train/datasets") ? json({ raw: [], prepared: [], runs: [], bases: [], own: {} }) : real(u, o);   // the run mocked here not left behind
+  window.HeresyTrain.reload(); await wait(400);
+  window.fetch = real;
+  Object.keys(localStorage).filter((k) => /^yue2\\.tr/.test(k)).forEach((k) => localStorage.removeItem(k));
+  was.forEach(([k, v]) => localStorage.setItem(k, v));
+  window.HeresyTrain.reload();
+  document.querySelector('.topbar [data-tab="create"]').click();
+  await wait(300);
+  return o; })()`);
+check("3354: the Base weights tip says int8 is half the download and takes the same memory on the card (unpacked to bf16 first), no «int8 for smaller cards»",
+  !!q54 && !q54.error && !!q54.en && /int8, half the download and a little less exact\. Both take the same memory on the card: the trainer unpacks int8 to bf16 before the model goes there\./.test(q54.en.tip)
+  && !/smaller cards/.test(q54.en.tip), JSON.stringify(q54 && (q54.en || q54.error)));
+check("  a run measured above the largest card: the Run button off, its words the peak and the card, no «choose int8 weights»",
+  !!q54 && !!q54.en && q54.en.off === true && q54.en.say === "bf16 needed 29.3 GB on one card (measured); the largest here has 24.0 GB." && !/int8/.test(q54.en.say),
+  JSON.stringify(q54 && q54.en));
+check("  in Russian: the tip Russian and saying the same memory, the gate's words Russian with no int8",
+  !!q54 && !!q54.ru && /^Веса базовой модели во время тренировки: bf16 — полные, или int8 — вдвое меньше скачивать/.test(q54.ru.tip) && /Памяти на карте обоим нужно поровну/.test(q54.ru.tip)
+  && /нужно/.test(q54.ru.say) && /у самой большой здесь/.test(q54.ru.say) && !/int8/.test(q54.ru.say), JSON.stringify(q54 && q54.ru));
+
 // HERESY 3281 (Viktor 04.12.2026: «База у Тренера по умолчанию - 4.6B. Но лучше прикрутить диалоговое окно.»)
 section("The Trainer's base (3281): YuE2-RS-FTW-4.6B the default; «On which base to train?» when a training starts, each base its why and its measured peak here; «Remember my choice» kept and asked again from Engine → Defaults; the 4.6B not here said with its fetch, never the 3B in its place");
 const tb81 = await ev(`(async () => {
@@ -26902,14 +27371,21 @@ await ev(`(() => {
   set("lyrics", "[Verse]\\nTruck won't start till midnight\\nBelt clicks on the empty seat\\n\\n[Chorus]\\nRidin' where the ridge road goes");
   set("lmSeed", "9223372036854775000"); set("soundSeed", "12345"); set("versions", "1"); set("abc", "");
   return true; })()`);
+// HERESY 3311: every stage the page shows running, recorded in the page from before the click (a MutationObserver on #stages): the 100 ms samples
+// below begin only once the request is read back (489 ms after the click at load 56), and the score's stage of this MOCK-SLOW run shows for about
+// 0.9 s (306 to 1208 ms); under a long run's load they began after it ended (the full runs of 07.12 at 15:37 and 17:19: «tokens -> sound -> decode»)
+await ev(`(() => { const box = document.getElementById("stages"), seen = window.__stagesSeen = new Set();
+  const look = () => box.querySelectorAll(".stage[data-s=running]").forEach((e) => seen.add(e.dataset.key));
+  if (window.__stagesObs) window.__stagesObs.disconnect();
+  window.__stagesObs = new MutationObserver(look); window.__stagesObs.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-s"] }); look(); return true; })()`);
 await click("#generateBtn");
 const firstBody = await waitFor(`fetch("/mock/requests").then(r => r.json()).then(a => a.filter(x => x.path === "/synth").map(x => x.body)[0] || null)`, 5000);
 const req = firstBody ? JSON.parse(firstBody.replace(/("(?:lm_seed|seed)"\s*:\s*)(\d+)/g, '$1"$2"')) : {};
 check("request carries the VAE and no sliders (HERESY 1449: gone)", req.vae === "legacy" && req.sliders === undefined, JSON.stringify({ vae: req.vae, sliders: req.sliders }));
 check("music seed goes out as the exact 19-digit integer", /"lm_seed":9223372036854775000[,}]/.test(firstBody || ""), (firstBody || "").match(/"lm_seed":[^,]*/)?.[0]);
 check("sound seed goes out as an integer", /"seed":12345[,}]/.test(firstBody || ""));
-check("output defaults to WAV 24-bit; the engine's defaults stay out of the request, the page's AB2 at 48 and the Studio's two guidances go in (1710, 3112)",
-  req.output_format === "wav24" && req.solver === "multistep" && req.steps === 48 && req.cfg_scale === SG.guidance && req.cfg_lyrics === SG.lyrics && !("lm_batch_size" in req) && !("duration" in req) && !("plan_only" in req),
+check("output defaults to WAV 24-bit; the engine's defaults stay out of the request, the page's Heun at 64 and the Studio's two guidances go in (1710, 3112, 3430)",
+  req.output_format === "wav24" && req.solver === "heun" && req.steps === 64 && req.cfg_scale === SG.guidance && req.cfg_lyrics === SG.lyrics && !("lm_batch_size" in req) && !("duration" in req) && !("plan_only" in req),
   Object.keys(req).join(",") + " · " + req.cfg_scale + " / " + req.cfg_lyrics);
 check("title, style, lyrics and mode are sent", req.title === "CDP Song" && req.cot === "full" && /MOCK-SLOW/.test(req.style) && /Truck/.test(req.lyrics));
 const seenStages = new Set();
@@ -26928,7 +27404,9 @@ for (let i = 0; i < 80; i++) {
   if (s.open) break;
   await sleep(100);   // the run is sampled every 100 ms until its take opens
 }
-check("the run shows its stages as they run (score, tokens, sound, decode)", ["score", "tokens", "sound"].every((k) => seenStages.has(k)), [...seenStages].join(" -> "));
+const shownStages = JSON.parse(await ev(`(() => { window.__stagesObs.disconnect(); return JSON.stringify([...window.__stagesSeen]); })()`));   // HERESY 3311
+shownStages.forEach((k) => seenStages.add(k));
+check("the run shows its stages as they run (score, tokens, sound, decode)", ["score", "tokens", "sound"].every((k) => seenStages.has(k)), [...seenStages].join(" -> ") + " · shown: " + shownStages.join(" -> "));
 check("progress bars and elapsed time move", sawMeter && sawClock);
 // HERESY 1111: the player's status is a dot without words (28 px), its words kept for screen readers and the tip
 check("  the player bar's status says Rendering while it runs (the dot, the same size)", sawRendering === 28, String(sawRendering));
@@ -27022,6 +27500,12 @@ await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = 
   window.ruachProbeLimit(1);   /* HERESY 3124: Probes 2 at most; this card kept to one at a time (as after running out of memory with two), so the two go as two passes */
   const f = document.getElementById("outFormat"); f.value = "wav16"; f.dispatchEvent(new Event("change")); return true; })()`);
 // HERESY 1449: no slider to take off
+// HERESY 3311 (the full runs of 07.12: «4 takes land» red from the first after 2.1.2's cut, the first pass's takes left «Batch Song»): the page's
+// /library replies held 3 s for this run, as a long run's big library answers, so the first pass's read lands after the second pass's read is asked;
+// the page used to resolve that older read at once, before the run's takes were in its list, and the titler named none of them, for good
+await ev(`(() => { const f = window.__libKept = window.fetch;
+  window.fetch = function (u, o) { const s = String(u && u.url || u); return /^\\/library$/.test(s) ? new Promise((r) => setTimeout(r, 3000)).then(() => f.call(window, u, o)) : f.apply(this, arguments); };
+  return true; })()`);
 await click("#generateBtn");
 const bodies = await waitFor(`fetch("/mock/requests").then(r => r.json()).then(a => { const b = a.filter(x => x.path === "/synth").map(x => x.body); return b.length >= 2 ? b : null; })`, 6000);
 await click("#libList .take:not(.is-running-row)");
@@ -27040,7 +27524,20 @@ check("sound variations, steps, format and guidance are sent", parsed.every((p) 
 const batchDone = await waitFor(`document.querySelectorAll("#libList .take:not(.is-running-row)").length >= ${before + 4} &&
   [...document.querySelectorAll("#libList .take-title")].filter(e => /^Batch Song · v\\d · sound \\d$/.test(e.textContent)).length === 4`, 30000, 250);
 const titles = await ev(`[...document.querySelectorAll("#libList .take-title")].map(e => e.textContent).filter(t => t.startsWith("Batch Song")).sort()`);
-check("4 takes land, named v1..v2 × sound 1..2", !!batchDone, titles.slice(0, 3).join(" | ") + " … " + titles.slice(-1));
+await ev(`(window.fetch = window.__libKept, delete window.__libKept, true)`);   // HERESY 3311: the library as fast as it is again
+check("4 takes land, named v1..v2 × sound 1..2 (the library slow: each read 3 s, 3311)", !!batchDone, titles.slice(0, 3).join(" | ") + " … " + titles.slice(-1));
+// HERESY 3311: two reads of the library, the first answered after 0.3 s, the second after 1.2 s: the first, overtaken, is not painted and resolves only
+// with the second, so whatever waits on it (the versions' titles, a take opened after its read) finds the library as it is now
+const libOver = JSON.parse(await ev(`(async () => {
+  const f = window.fetch, held = [300, 1200], o = {};
+  window.fetch = function (u, opt) { const s = String(u && u.url || u); if (/^\\/library$/.test(s) && held.length) { const d = held.shift(); return new Promise((r) => setTimeout(r, d)).then(() => f.call(window, u, opt)); } return f.apply(this, arguments); };
+  try {
+    const t0 = Date.now();
+    const p1 = window.ruachRefreshLibrary().then(() => { o.first = Date.now() - t0; }), p2 = window.ruachRefreshLibrary().then(() => { o.second = Date.now() - t0; });
+    await Promise.all([p1, p2]);
+  } finally { window.fetch = f; }
+  return JSON.stringify(o); })()`));
+check("  a library read overtaken by a newer one (its reply after 0.3 s, the newer's after 1.2 s) resolves only with the newer (3311)", libOver.first >= libOver.second && libOver.second >= 1100, JSON.stringify(libOver));
 await shot("library-batch");
 await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = v; }; set("versions", "1"); set("variations", "1"); set("odeSteps", "32"); set("cfg", ""); window.ruachProbeLimit(0);
   document.getElementById("cfg").dataset.touched = ""; const f = document.getElementById("outFormat"); f.value = "wav24"; f.dispatchEvent(new Event("change")); return true; })()`);
@@ -27104,6 +27601,79 @@ check("Re-render sound posts a replay: parent set, new sound seed, same codes", 
   snd.semantic_tokens === par.semantic_tokens && snd.vae === "legacy", `seed ${snd.seed}`);
 const soundRow = await waitFor(`document.querySelectorAll("#soundSwitch .chip:not([disabled])").length === 2`, 10000);
 check("the new sound lands and a Sound row offers both", !!soundRow);
+// HERESY 3355, 3356 (Viktor's plan, an open item: «Перекодированный дубль называет не ту модель»; 3356 the verifier of 3355): a take made again leaves the
+// backbone to its request. A decode of kept latents runs none, and the engine names its take after the take it decodes (3356: decode_job, proved on a
+// scratch engine by MISC/claude-arc/day-2026-12-09/redecode-name/engine_decode_3356.sh); a sound sung again is sung on the request's backbone, else the
+// Engine's choice, and named after it. 3355 sent the take's own with every replay: it changed what a new sound was sung on and wrote a backbone into each
+// child's request; held out here. The CDP take sung on BF16, the Engine switched to Q8_0, each replay's /synth held here (503: nothing sung, nothing saved)
+section("a take made again leaves the backbone to its request (3356): Re-decode, the decoder row and Re-render sound add none, a model gone says nothing");
+const rb55 = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (f, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await f(); if (v) return v; await wait(50); } return null; };
+  const real = window.fetch, sent = [], o = {}, name = ${JSON.stringify(cdpTake)}, pick = document.getElementById("modelPick");
+  const engine = async () => (await (await real("/settings")).json()).model;
+  const grab = async (act) => { const n = sent.length; await act(); return until(() => sent.length > n ? sent[n] : null, 5000); };
+  const say = (b) => b ? { backbone: b.backbone === undefined ? null : b.backbone, decode_from: b.decode_from || "", vae: b.vae || "", seed: String(b.seed || ""), parent: b.parent || "" } : null;
+  window.fetch = function (u, opt) {
+    const s = String(u && u.url || u);
+    if (/^\\/synth\\b/.test(s) && opt && opt.method === "POST") {
+      try { sent.push(JSON.parse(String(opt.body).replace(/("(?:lm_seed|seed|abc_seed)"\\s*:\\s*)(\\d+)/g, '$1"$2"'))); } catch (e) { sent.push({ bad: String(e) }); }
+      return Promise.resolve(new Response(JSON.stringify({ error: "held by the check (3356)" }), { status: 503, headers: { "Content-Type": "application/json" } }));
+    }
+    return real.apply(this, arguments);
+  };
+  try {
+    o.engine0 = await engine();
+    pick.value = "Q8_0"; pick.dispatchEvent(new Event("change"));
+    o.engine = await until(async () => (await engine()) === "Q8_0" ? "Q8_0" : null, 4000); await wait(300);
+    window.ruachOpenTake(name);
+    await until(() => document.querySelector('#decodeSwitch [data-add-vae="blend"]:not([disabled])'), 4000);
+    const take = window.ruachFindTakeFull(name);
+    o.take = { model: take && take.model, vae: take && take.vae, latents: !!(take && take.latents) };
+    // Re-decode… (the Edit menu's): the dialog's Blend
+    o.redecode = say(await grab(async () => {
+      window.ruachRedecode(name);
+      const d = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-choose"), 3000);
+      const it = d && [...d.querySelectorAll(".hd-item")].find((x) => /^Blend/.test(x.querySelector(".hd-item-label").textContent));
+      if (it) it.click();
+    }));
+    await wait(300);
+    // the decoder row's + Blend
+    o.row = say(await grab(async () => { const b = await until(() => document.querySelector('#decodeSwitch [data-add-vae="blend"]:not([disabled])'), 3000); if (b) b.click(); }));
+    await wait(300);
+    // Re-render sound: the sound sung again from its codes
+    o.sound = say(await grab(async () => { const b = await until(() => { const x = document.getElementById("rerenderSound"); return x && !x.disabled ? x : null; }, 3000); if (b) b.click(); }));
+    await wait(300);
+    // its backbone gone from this engine: the take's model told so for a moment (the same object the page holds)
+    const toasts0 = document.querySelectorAll("#toasts .toast").length;
+    const t2 = window.ruachFindTakeFull(name), was = t2.model;
+    t2.model = "IRA-Q6_K";
+    try {
+      o.goneSound = say(await grab(async () => { const b = await until(() => { const x = document.getElementById("rerenderSound"); return x && !x.disabled ? x : null; }, 3000); if (b) b.click(); }));
+      o.goneNote = ([...document.querySelectorAll("#toasts .toast")].slice(toasts0).map((x) => x.textContent).find((x) => /IRA-Q6_K/.test(x)) || "");
+      await wait(300);
+      o.goneDecode = say(await grab(async () => { const b = await until(() => document.querySelector('#decodeSwitch [data-add-vae="blend"]:not([disabled])'), 3000); if (b) b.click(); }));
+    } finally { t2.model = was; }
+    o.sent = sent.length;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real;
+    pick.value = "BF16"; pick.dispatchEvent(new Event("change"));
+    o.engineAfter = await until(async () => (await engine()) === "BF16" ? "BF16" : null, 4000);
+    await wait(300);
+  }
+  return JSON.stringify(o); })()`));
+check("Re-decode… from kept latents adds no backbone: the CDP take sung on BF16, its request naming none, the Engine on Q8_0 since; decode_from and Blend, the name left to the engine",
+  !rb55.err && rb55.engine === "Q8_0" && rb55.take.model === "BF16" && rb55.take.latents && rb55.redecode && rb55.redecode.backbone === null &&
+  rb55.redecode.decode_from === cdpTake && rb55.redecode.vae === "blend", JSON.stringify({ err: rb55.err, engine: rb55.engine, take: rb55.take, redecode: rb55.redecode }));
+check("  the decoder row's + Blend the same: decode_from, no backbone", !!rb55.row && rb55.row.backbone === null && rb55.row.decode_from === cdpTake && rb55.row.vae === "blend",
+  JSON.stringify(rb55.row));
+check("  Re-render sound adds none either: its sound sung on the Engine's choice as before 3355, parent set", !!rb55.sound && rb55.sound.backbone === null &&
+  !rb55.sound.decode_from && rb55.sound.parent === cdpTake, JSON.stringify(rb55.sound));
+check("  a take whose model is gone from this engine (IRA-Q6_K): its sound and its decode send no backbone and no note is shown",
+  !!rb55.goneSound && rb55.goneSound.backbone === null && rb55.goneNote === "" &&
+  !!rb55.goneDecode && rb55.goneDecode.backbone === null && rb55.goneDecode.decode_from === cdpTake, JSON.stringify({ goneSound: rb55.goneSound, goneNote: rb55.goneNote, goneDecode: rb55.goneDecode }));
+check("  the Engine's choice back on BF16 after", rb55.engineAfter === "BF16" && rb55.engine0 === "BF16", JSON.stringify({ engine0: rb55.engine0, after: rb55.engineAfter }));
 // HERESY 1169 · 1233 (Viktor 08.10.2026: «после последнего правильного затухания какая-то… хуета выскакивает на 10-15 секунд»)
 section("End at…: the same take ending at a chosen moment, faded");
 await ev(`document.querySelector('#tabs [data-tab="create"]').click(); true`);
@@ -32589,7 +33159,7 @@ const sh72 = await ev(`(async () => {
     o.z = getComputedStyle(sh).getPropertyValue("--sheet-t").trim(); o.zKept = localStorage.getItem("yue2.cmpSheetZoom");
     sh.style.width = "600px"; sh.style.height = "500px"; await wait(250);
     o.sizeKept = localStorage.getItem("yue2.cmpSheetSize");
-    o.wGrow = Math.round(box.getBoundingClientRect().width); o.wWant = Math.max(520, Math.min(1200, innerWidth - 32 - 16 - 600));   // 1875: the window takes the width back
+    o.wGrow = Math.round(box.getBoundingClientRect().width); o.wWant = Math.max(520, Math.min(1800, innerWidth - 32 - 16 - 600));   // 1875: the window takes the width back (3331: up to 1800)
     o.centred2 = Math.abs((box.getBoundingClientRect().left - 16) - (innerWidth - sh.getBoundingClientRect().right - 16)) < 4;
     const name0 = sh.querySelector(".cmp-sheet-name").textContent;
     box.querySelectorAll(".cmp-row")[1].click(); await wait(300);
@@ -32608,11 +33178,11 @@ const sh72 = await ev(`(async () => {
   return o; })()`);
 check("📄 in the strip (2043: one, none on the rows) opens the playing version's sheet to the right; the window a fifth narrower, the pair centred, the sheet min(95 %, 1000 px) high",
   sh72.btns === 1 && sh72.inRows === 0 && sh72.open && sh72.right && sh72.centred && sh72.wAfter <= 960 && sh72.wAfter < sh72.wBefore && Math.abs(sh72.h - sh72.hMax) <= 2 && sh72.lyrics && sh72.pressed === "true", JSON.stringify(sh72));
-check("  its text one step larger and kept; its size dragged and kept (1875: the window takes back what the sheet gives, up to 1200 px), back when it opens again; it follows the version played; Esc closes the sheet first, then the window",
+check("  its text one step larger and kept; its size dragged and kept (1875: the window takes back what the sheet gives, up to 1800 px since 3331), back when it opens again; it follows the version played; Esc closes the sheet first, then the window",
   sh72.z === "1.1" && sh72.zKept === "1" && Math.abs(sh72.wGrow - sh72.wWant) <= 3 && sh72.centred2 && /"w":600,"h":500/.test(sh72.sizeKept || "") && sh72.restored === "600x500" && sh72.follows && sh72.escSheet && sh72.closed, JSON.stringify(sh72));
 
 // HERESY 2044 (Viktor 03.11.2026, «Для попапа сравнения»): the compare window's second round
-section("The compare window's second round (2044): Play on, Ring and Shuffle off until lit; a version's end plays the next; the volume to 150 %, red past 100 %; ×2; Wide; the bands' colours; the memory a graph; the player's take goes on in it and back to the player on Esc, not when blind");
+section("The compare window's second round (2044): Play on, Ring and Shuffle off until lit; a version's end plays the next; the volume to 150 %, red past 100 %; no ×2 and no Wide (3331); the bands' colours; the memory a graph; the player's take goes on in it and back to the player on Esc, not when blind");
 const cw44 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
@@ -32629,6 +33199,7 @@ const cw44 = await ev(`(async () => {
   const had = keys.map((k) => localStorage.getItem(k));
   keys.forEach((k) => localStorage.removeItem(k));
   localStorage.setItem("yue2.cmpAlign", "0");            // by the clock: the mock's takes are not one music
+  localStorage.setItem("yue2.cmpTall", "1"); localStorage.setItem("yue2.cmpWide", "1");   // HERESY 3331: what an old ×2 and Wide kept: the window opens at its one size all the same, and lets them go
   const realFetch = window.fetch;
   window.fetch = (u, opt) => { const s = String(u && u.url || u);
     if (s.startsWith("/lab/take/bands")) { const B = []; for (let i = 0; i < 600; i++) B.push(i < 300 ? [0.9, 0.08, 0.02] : [0.1, 0.3, 0.6]);
@@ -32644,13 +33215,16 @@ const cw44 = await ev(`(async () => {
     box = await open();
     if (!box) return { nobox: true };
     let pr = (k) => box.querySelector('[data-cmp="' + k + '"]').getAttribute("aria-pressed");
-    o.off = ["playon", "ring", "shuffle", "spec", "tall", "wide"].map(pr).join(",");   // 2047: tall on by default; 2996: ×2 off until lit, its old height the default
+    o.off = ["playon", "ring", "shuffle", "spec"].map(pr).join(",");
+    // HERESY 3331 (Viktor 08.12.2026 ~13:54: «убрать x2 увеличитель волны… удали кнопку полного экрана в этом оверлее, и пусть этот режим будет единственным, с
+    // макс шириной в 1800 пикселов»): neither in the window, the old keys let go, the wave its 164 px and the window the screen's width less 32 px up to 1800
+    o.gone = { tall: !box.querySelector('[data-cmp="tall"], .cmp-tall'), wide: !box.querySelector('[data-cmp="wide"], .cmp-wide-btn'), x2: !/\u00d72/.test(box.querySelector(".cmp-head").textContent),
+      kept: [localStorage.getItem("yue2.cmpTall"), localStorage.getItem("yue2.cmpWide")].join(","), wave: box.querySelector(".cmp-wave").clientHeight,
+      w: Math.round(box.getBoundingClientRect().width), want: Math.min(1800, innerWidth - 32), first: (box.querySelector(".cmp-head > :not(.cmp-live)") || {}).className || "" };
     const lb = box.querySelector('.cmp-head [data-cmp="loud"]'), cl = box.querySelector('.cmp-head [data-cmp="close"]');   // 2044b: +dB in the head
     o.loud = lb && cl ? { gap: Math.round(cl.getBoundingClientRect().left - lb.getBoundingClientRect().right), border: getComputedStyle(lb).borderTopStyle,
       wave: !!lb.querySelector("svg.loud-wave .loud-tips"), word: lb.textContent.trim(), inStrip: !!box.querySelector('.cmp-transport [data-cmp="loud"]') } : null;
-    const tb = box.querySelector('.cmp-head [data-cmp="tall"]');   // 2045: ×2 beside +dB, its own wave
-    o.tallHead = tb && lb ? { gap: Math.round(lb.getBoundingClientRect().left - tb.getBoundingClientRect().right), wave: !!tb.querySelector("svg.loud-wave"), word: tb.textContent.trim(),
-      inStrip: !!box.querySelector('.cmp-transport [data-cmp="tall"]') } : null;
+    o.headB = lb ? [...lb.parentNode.children].map((e) => e.dataset.cmp || e.className.split(" ")[0]).join(",") : "";   // 2045's ×2 beside +dB gone (3331): +dB alone there
     const rb = box.querySelector('[data-cmp="ring"]');
     rb.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); rb.focus();
     o.focus = { pointer: document.documentElement.classList.contains("by-pointer"), outline: getComputedStyle(rb).outlineStyle };
@@ -32660,10 +33234,7 @@ const cw44 = await ev(`(async () => {
     const mg = box.querySelector(".cmp-mem-g").getBoundingClientRect();
     o.mem = { cols: box.querySelectorAll(".cmp-mem-g rect.cmp-mem-in").length, full: !!box.querySelector(".cmp-mem.is-full"), words: box.querySelector(".cmp-cache").textContent,
       tip: /in memory/.test(box.querySelector(".cmp-mem").dataset.tip || ""), ratio: Math.round(mg.width / mg.height * 10) / 10, w: Math.round(mg.width), h: Math.round(mg.height), op: +getComputedStyle(box.querySelector(".cmp-mem")).opacity };
-    const wave = box.querySelector(".cmp-wave"), h0 = wave.clientHeight, w0 = Math.round(box.getBoundingClientRect().width);
-    box.querySelector('[data-cmp="tall"]').click(); await wait(100); o.tall = h0 + ">" + wave.clientHeight + "/" + localStorage.getItem("yue2.cmpTall");
-    box.querySelector('[data-cmp="wide"]').click(); await wait(150);
-    o.wide = { before: w0, after: Math.round(box.getBoundingClientRect().width), want: Math.min(2000, innerWidth - 40), kept: localStorage.getItem("yue2.cmpWide") };
+    const wave = box.querySelector(".cmp-wave");
     const vol = box.querySelector(".cmp-vol");
     vol.value = "1.3"; vol.dispatchEvent(new Event("input", { bubbles: true }));
     o.vol = { over: vol.classList.contains("is-over"), n: box.querySelector(".cmp-vol-n").textContent, shown: !box.querySelector(".cmp-vol-n").hidden, kept: localStorage.getItem("yue2.cmpVol"), max: vol.max };
@@ -32674,8 +33245,7 @@ const cw44 = await ev(`(async () => {
     // HERESY 3292: since 3289 the equalizer's button stands between them, a group of its own 20 px after the volume, and the second group 20 px after it
     o.groups = eb ? { eqNext: vb.nextElementSibling === eb, eq: Math.round(eb.getBoundingClientRect().left - vb.getBoundingClientRect().right), keep: Math.round(kp.getBoundingClientRect().left - eb.getBoundingClientRect().right) }
       : { eqNext: false, keep: Math.round(kp.getBoundingClientRect().left - vb.getBoundingClientRect().right) };
-    const wb = box.querySelector(".cmp-head > .cmp-wide-btn"), tt = box.querySelector(".cmp-head .cmp-title");
-    o.speed = { gone: !box.querySelector(".cmp-speed"), wideHead: !!wb && !box.querySelector('.cmp-transport [data-cmp="wide"]') && wb.getBoundingClientRect().right + 8 <= tt.getBoundingClientRect().left };
+    o.speed = { gone: !box.querySelector(".cmp-speed") };
     if (box.querySelector(".cmp-play").getAttribute("aria-label") === "Pause") box.querySelector('[data-cmp="play"]').click();   // paused: the playhead stays put
     await wait(100);
     box.querySelector('[data-cmp="spec"]').click();
@@ -32727,19 +33297,18 @@ const cw44 = await ev(`(async () => {
     keys.forEach((k, i) => { if (had[i] === null) localStorage.removeItem(k); else localStorage.setItem(k, had[i]); });
   }
   return o; })()`);
-check("Compare (2044): Play on, Ring, Shuffle, the colours, ×2 and Wide off until lit (2996: ×2 was on by 2047); Ring lights Play on, Play on out takes Ring out",
-  !cw44.few && !cw44.nobox && cw44.off === "false,false,false,false,false,false" && cw44.ringLights === "true/true/1" && cw44.onOut === "false/false/null", JSON.stringify(cw44));
+check("Compare (2044): Play on, Ring, Shuffle and the colours off until lit; Ring lights Play on, Play on out takes Ring out",
+  !cw44.few && !cw44.nobox && cw44.off === "false,false,false,false" && cw44.ringLights === "true/true/1" && cw44.onOut === "false/false/null", JSON.stringify(cw44));
+check("  no ×2 and no Wide (3331): neither button, nor «×2» in the head; the title heads the window; an old ×2 or Wide kept opens at the one size (the wave 164 px, the window the screen less 32 px up to 1800) and is let go",
+  !!cw44.gone && cw44.gone.tall && cw44.gone.wide && cw44.gone.x2 && cw44.gone.kept === "," && cw44.gone.wave === 164 && Math.abs(cw44.gone.w - cw44.gone.want) <= 1 && cw44.gone.first === "cmp-head-t", JSON.stringify(cw44.gone));
 check("  the memory a graph: a column a version (three), full when all three are fetched, its words in its tip, each column 4 px wide and 2 apart, 18 high (3289: never squeezed, so three are 16 × 18, no longer three wide to one high), half seen",
   !!cw44.mem && cw44.mem.cols === 3 && cw44.mem.full && /in memory/.test(cw44.mem.words) && cw44.mem.tip && cw44.mem.w === 16 && cw44.mem.h === 18 && cw44.mem.op < 0.8, JSON.stringify(cw44.mem));
 check("  +dB in the window's head (2044b): 20 px left of Close, no border, a wave under its word with red tips, not in the strip; a pointer's focus draws no ring",
   !!cw44.loud && Math.abs(cw44.loud.gap - 20) <= 1 && cw44.loud.border === "none" && cw44.loud.wave && /dB/.test(cw44.loud.word) && !cw44.loud.inStrip &&
   !!cw44.focus && cw44.focus.pointer && cw44.focus.outline === "none", JSON.stringify([cw44.loud, cw44.focus]));
-check("  ×2 in the head (2045): 8 px left of +dB, on a wave of its own, not in the strip",
-  !!cw44.tallHead && cw44.tallHead.gap === 8 && cw44.tallHead.wave && cw44.tallHead.word === "×2" && !cw44.tallHead.inStrip, JSON.stringify(cw44.tallHead));
-check("  ×2 (off by default since 2996) doubles the wave, on remembered; Wide takes the window to the screen less 40 px (2000 at most); both remembered",
-  cw44.tall === "164>328/1" && !!cw44.wide && Math.abs(cw44.wide.after - cw44.wide.want) <= 2 && cw44.wide.after > cw44.wide.before && cw44.wide.kept === "1", JSON.stringify([cw44.tall, cw44.wide]));   // 2094: the wave 82 px, 164 twice as tall (72 and 144 before); 2996: 164 px, 328 at ×2
-check("  no speed in the window (2057): each version at its own pace; Wide heads the window before its title; the equalizer 20 px after the volume (3289), the second group (keep, sync…) 20 px after it",
-  !!cw44.speed && cw44.speed.gone && cw44.speed.wideHead && cw44.groups.eqNext && cw44.groups.eq === 20 && cw44.groups.keep === 20, JSON.stringify([cw44.speed, cw44.groups]));
+check("  +dB alone in its place of the head (2045's ×2 beside it gone, 3331)", cw44.headB === "loud", JSON.stringify(cw44.headB));
+check("  no speed in the window (2057): each version at its own pace; the equalizer 20 px after the volume (3289), the second group (keep, sync…) 20 px after it",
+  !!cw44.speed && cw44.speed.gone && cw44.groups.eqNext && cw44.groups.eq === 20 && cw44.groups.keep === 20, JSON.stringify([cw44.speed, cw44.groups]));
 check("  the volume to 150 %: 130 % red with its word and kept; a drag from 80 % stops at 100 % (the player's detent)",
   !!cw44.vol && cw44.vol.over && cw44.vol.n === "130 %" && cw44.vol.shown && cw44.vol.kept === "1.3" && cw44.vol.max === "1.5" && cw44.detent === "1/false/null", JSON.stringify([cw44.vol, cw44.detent]));
 check("  the bands' colours: lit and kept; where the bass leads warm (red over blue), where the highs lead cold (blue over red)",
@@ -32765,7 +33334,7 @@ const cs57 = await ev(`(async () => {
     if (!box) return { nobox: true };
     await until(() => box.classList.contains("sheet-same"), 3000);
     const sb = box.querySelector('[data-cmp="sheet"]');
-    o.title = box.querySelector(".cmp-title").firstChild.textContent;
+    o.title = (() => { const h = box.querySelector(".cmp-title"), n = h.querySelector(".cmp-title-name"); return h.firstChild.textContent + (n ? n.textContent : ""); })();   // HERESY 3318: the title in its own span (translate="no")
     o.shown = window.HeresyCompare.shown("Tsunami Wave 2 эп · Милости Твоей · рок · A"); o.base = window.HeresyCompare.base("Tsunami Wave 2 эп · Милости Твоей · рок · A");
     o.blind = box.classList.contains("is-blind"); o.same = box.classList.contains("sheet-same"); o.visible = !!sb && getComputedStyle(sb).visibility === "visible";
     if (sb) { sb.click(); await wait(300); }
@@ -33896,7 +34465,7 @@ const wt74 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, asked = [], o = {}, L = window.RuachI18n;
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
   const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } }));
-  const extras = [{"name": "ftw", "label": "YuE2-RS-FTW-4.6B", "restart": true, "what": "m-a-p's YuE2-3B grown by Ruach Studio from 28 to 38 layers and trained further (4.6 B parameters): the Studio's default model from 2.1.0. Q8_0 is the default, Q6_K for a smaller card, BF16 the whole; from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0). Compute chooses it beside the other backbones", "variants": [{"id": "Q8_0", "size": "4.9 GB", "note": "the Studio's default", "here": false}, {"id": "Q6_K", "size": "3.8 GB", "here": false}, {"id": "BF16", "size": "9.2 GB", "here": false}]}, {"name": "fw", "label": "RS-FW merge", "restart": true, "what": "YuE2-3B with Ruach Studio's own fine-tune folded in (YuE2-RS-FW, the First Wave, at seven points of its training: epoch x strength): 2.4x0.75 is the safest of the First Wave; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "variants": [{"id": "0.7x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "0.7x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "0.7x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "1.5x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "1.5x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "1.5x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "2.4x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "2.4x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "2.4x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "3.4x0.7-BF16", "size": "7.2 GB", "here": false}, {"id": "3.4x0.7-Q8_0", "size": "3.8 GB", "here": false}, {"id": "3.4x0.7-Q6_K", "size": "2.9 GB", "here": false}, {"id": "3.4x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "3.4x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "3.4x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "4.0x0.65-BF16", "size": "7.2 GB", "here": false}, {"id": "4.0x0.65-Q8_0", "size": "3.8 GB", "here": false}, {"id": "4.0x0.65-Q6_K", "size": "2.9 GB", "here": false}, {"id": "4.0x0.7-BF16", "size": "7.2 GB", "here": false}, {"id": "4.0x0.7-Q8_0", "size": "3.8 GB", "here": false}, {"id": "4.0x0.7-Q6_K", "size": "2.9 GB", "here": false}]}, {"name": "tw", "label": "RS-TW merge", "restart": true, "what": "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the safe balance, the Studio's default from 2.0.6 until 2.1.0; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "variants": [{"id": "2.0x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "2.0x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "2.0x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "2.0x0.9-BF16", "size": "7.2 GB", "here": false}, {"id": "2.0x0.9-Q8_0", "size": "3.8 GB", "here": false}, {"id": "2.0x0.9-Q6_K", "size": "2.9 GB", "here": false}]}], tiers = [{"id": "merges", "label": "Sound engines", "what": "every merge beside the default (YuE2-RS-FTW-4.6B from 2.1.0): IRA, the five IRAE, the seven RS-FW and both RS-TW, at the quant of the backbone here", "items": [{"extra": "ira", "variant": "Q8_0", "label": "IRA merge", "vlabel": "Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAEv2-Q8_0", "label": "IRAE merge", "vlabel": "IRAEv2-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAEv3-Q8_0", "label": "IRAE merge", "vlabel": "IRAEv3-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-IR-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-IR-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-IRv2-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-IRv2-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "0.7x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "0.7x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "1.5x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "1.5x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "2.4x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "2.4x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "3.4x0.7-Q8_0", "label": "RS-FW merge", "vlabel": "3.4x0.7-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "3.4x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "3.4x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "4.0x0.65-Q8_0", "label": "RS-FW merge", "vlabel": "4.0x0.65-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "4.0x0.7-Q8_0", "label": "RS-FW merge", "vlabel": "4.0x0.7-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "tw", "variant": "2.0x0.75-Q8_0", "label": "RS-TW merge", "vlabel": "2.0x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "tw", "variant": "2.0x0.9-Q8_0", "label": "RS-TW merge", "vlabel": "2.0x0.9-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}], "why": "", "need": 57000000000, "total": 57000000000}];
+  const extras = [{"name": "ftw", "label": "YuE2-RS-FTW-4.6B", "restart": true, "what": "m-a-p's YuE2-3B grown by Ruach Studio from 28 to 38 layers and trained further (4.6 B parameters): the Studio's default model from 2.1.0. Q8_0 is the default, Q6_K for a smaller card, BF16 the whole; from goldhub/YuE2-RS-FTW-4.6B_v2 (CC BY-NC-SA 4.0). Compute chooses it beside the other backbones", "variants": [{"id": "Q8_0", "size": "4.9 GB", "note": "the Studio's default", "here": false}, {"id": "Q6_K", "size": "3.8 GB", "here": false}, {"id": "BF16", "size": "9.2 GB", "here": false}]}, {"name": "fw", "label": "RS-FW merge", "restart": true, "what": "YuE2-3B with Ruach Studio's own fine-tune folded in (YuE2-RS-FW, the First Wave, at seven points of its training: epoch x strength): 2.4x0.75 is the safest of the First Wave; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "variants": [{"id": "0.7x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "0.7x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "0.7x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "1.5x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "1.5x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "1.5x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "2.4x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "2.4x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "2.4x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "3.4x0.7-BF16", "size": "7.2 GB", "here": false}, {"id": "3.4x0.7-Q8_0", "size": "3.8 GB", "here": false}, {"id": "3.4x0.7-Q6_K", "size": "2.9 GB", "here": false}, {"id": "3.4x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "3.4x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "3.4x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "4.0x0.65-BF16", "size": "7.2 GB", "here": false}, {"id": "4.0x0.65-Q8_0", "size": "3.8 GB", "here": false}, {"id": "4.0x0.65-Q6_K", "size": "2.9 GB", "here": false}, {"id": "4.0x0.7-BF16", "size": "7.2 GB", "here": false}, {"id": "4.0x0.7-Q8_0", "size": "3.8 GB", "here": false}, {"id": "4.0x0.7-Q6_K", "size": "2.9 GB", "here": false}]}, {"name": "tw", "label": "RS-TW merge", "restart": true, "what": "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the safe balance, the Studio's default from 2.0.6 until 2.1.0; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "variants": [{"id": "2.0x0.75-BF16", "size": "7.2 GB", "here": false}, {"id": "2.0x0.75-Q8_0", "size": "3.8 GB", "here": false}, {"id": "2.0x0.75-Q6_K", "size": "2.9 GB", "here": false}, {"id": "2.0x0.9-BF16", "size": "7.2 GB", "here": false}, {"id": "2.0x0.9-Q8_0", "size": "3.8 GB", "here": false}, {"id": "2.0x0.9-Q6_K", "size": "2.9 GB", "here": false}]}], tiers = [{"id": "merges", "label": "Sound engines", "what": "every merge beside the default (YuE2-RS-FTW-4.6B from 2.1.0): IRA, the five IRAE, the seven RS-FW and both RS-TW, at the quant of the backbone here", "items": [{"extra": "ira", "variant": "Q8_0", "label": "IRA merge", "vlabel": "Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAEv2-Q8_0", "label": "IRAE merge", "vlabel": "IRAEv2-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAEv3-Q8_0", "label": "IRAE merge", "vlabel": "IRAEv3-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-IR-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-IR-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "irae", "variant": "IRAE-IRv2-Q8_0", "label": "IRAE merge", "vlabel": "IRAE-IRv2-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "0.7x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "0.7x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "1.5x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "1.5x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "2.4x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "2.4x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "3.4x0.7-Q8_0", "label": "RS-FW merge", "vlabel": "3.4x0.7-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "3.4x0.75-Q8_0", "label": "RS-FW merge", "vlabel": "3.4x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "4.0x0.65-Q8_0", "label": "RS-FW merge", "vlabel": "4.0x0.65-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "fw", "variant": "4.0x0.7-Q8_0", "label": "RS-FW merge", "vlabel": "4.0x0.7-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "tw", "variant": "2.0x0.75-Q8_0", "label": "RS-TW merge", "vlabel": "2.0x0.75-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}, {"extra": "tw", "variant": "2.0x0.9-Q8_0", "label": "RS-TW merge", "vlabel": "2.0x0.9-Q8_0", "size": "3.8 GB", "bytes": 3800000000, "here": false}], "why": "", "need": 57000000000, "total": 57000000000}];
   const listing = () => ({ script: true, last: null, extras: extras, parts: {}, tiers: tiers, free: 99e9, spare: 2e9, job: null, now: Math.round(Date.now() / 1000) });
   window.fetch = (u, opt) => { u = String(u && u.url || u);
     if (u.startsWith("/lab/weights/fetch")) { asked.push(String(opt && opt.body)); return json(listing()); }
@@ -33948,7 +34517,7 @@ const wt74 = await ev(`(async () => {
     if (shut && !eng.classList.contains("is-hidden")) document.getElementById("engineToggle").click();
   }
   return o; })()`, 60000);
-const W74 = {"tw": "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the safe balance, the Studio's default from 2.0.6 until 2.1.0; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "fw": "YuE2-3B with Ruach Studio's own fine-tune folded in (YuE2-RS-FW, the First Wave, at seven points of its training: epoch x strength): 2.4x0.75 is the safest of the First Wave; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "tier": "every merge beside the default (YuE2-RS-FTW-4.6B from 2.1.0): IRA, the five IRAE, the seven RS-FW and both RS-TW, at the quant of the backbone here", "ftw": "m-a-p's YuE2-3B grown by Ruach Studio from 28 to 38 layers and trained further (4.6 B parameters): the Studio's default model from 2.1.0. Q8_0 is the default, Q6_K for a smaller card, BF16 the whole; from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0). Compute chooses it beside the other backbones", "ruTw": "RS-FW 2.4x0.75 с вплавленной второй волной Ruach Studio (YuE2-RS-TW, Tsunami Wave, обучена поверх неё: эпоха 2.0, две силы): 2.0x0.75 — надёжный баланс, модель Студии по умолчанию с 2.0.6 до 2.1.0; 2.0x0.9 — самая смелая, без обещания устойчивости; из goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). «Вычисления» выбирают его рядом с основными моделями m-a-p; сами адаптеры не публикуются", "ruFw": "YuE2-3B с вплавленным собственным файнтюном Ruach Studio (YuE2-RS-FW, Первая волна, в семи точках его обучения: эпоха x сила): 2.4x0.75 — самая надёжная из Первой волны; из goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). «Вычисления» выбирают его рядом с основными моделями m-a-p; сами адаптеры не публикуются", "ruTier": "все слияния, кроме основного (YuE2-RS-FTW-4.6B с 2.1.0): IRA, пять IRAE, семь RS-FW и оба RS-TW, в кванте здешней основной модели", "ruFtw": "YuE2-3B от m-a-p, выращенная Ruach Studio с 28 до 38 слоёв и дообученная (4.6 B параметров): модель Студии по умолчанию с 2.1.0. Q8_0 — по умолчанию, Q6_K — для карты поменьше, BF16 — целиком; из goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0). «Вычисления» выбирают её рядом с другими основными моделями"};
+const W74 = {"tw": "RS-FW 2.4x0.75 with Ruach Studio's second wave folded in (YuE2-RS-TW, the Tsunami Wave, trained over it: epoch 2.0, two strengths): 2.0x0.75 is the safe balance, the Studio's default from 2.0.6 until 2.1.0; 2.0x0.9 is the boldest, with no promise of stability; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "fw": "YuE2-3B with Ruach Studio's own fine-tune folded in (YuE2-RS-FW, the First Wave, at seven points of its training: epoch x strength): 2.4x0.75 is the safest of the First Wave; from goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). Compute chooses it beside m-a-p's backbones; the adapters themselves are not published", "tier": "every merge beside the default (YuE2-RS-FTW-4.6B from 2.1.0): IRA, the five IRAE, the seven RS-FW and both RS-TW, at the quant of the backbone here", "ftw": "m-a-p's YuE2-3B grown by Ruach Studio from 28 to 38 layers and trained further (4.6 B parameters): the Studio's default model from 2.1.0. Q8_0 is the default, Q6_K for a smaller card, BF16 the whole; from goldhub/YuE2-RS-FTW-4.6B_v2 (CC BY-NC-SA 4.0). Compute chooses it beside the other backbones", "ruTw": "RS-FW 2.4x0.75 с вплавленной второй волной Ruach Studio (YuE2-RS-TW, Tsunami Wave, обучена поверх неё: эпоха 2.0, две силы): 2.0x0.75 — надёжный баланс, модель Студии по умолчанию с 2.0.6 до 2.1.0; 2.0x0.9 — самая смелая, без обещания устойчивости; из goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). «Вычисления» выбирают его рядом с основными моделями m-a-p; сами адаптеры не публикуются", "ruFw": "YuE2-3B с вплавленным собственным файнтюном Ruach Studio (YuE2-RS-FW, Первая волна, в семи точках его обучения: эпоха x сила): 2.4x0.75 — самая надёжная из Первой волны; из goldhub/YuE2-RS-Finetunes (CC BY-NC-SA 4.0). «Вычисления» выбирают его рядом с основными моделями m-a-p; сами адаптеры не публикуются", "ruTier": "все слияния, кроме основного (YuE2-RS-FTW-4.6B с 2.1.0): IRA, пять IRAE, семь RS-FW и оба RS-TW, в кванте здешней основной модели", "ruFtw": "YuE2-3B от m-a-p, выращенная Ruach Studio с 28 до 38 слоёв и дообученная (4.6 B параметров): модель Студии по умолчанию с 2.1.0. Q8_0 — по умолчанию, Q6_K — для карты поменьше, BF16 — целиком; из goldhub/YuE2-RS-FTW-4.6B_v2 (CC BY-NC-SA 4.0). «Вычисления» выбирают её рядом с другими основными моделями"};
 check("RS-TW in the Models card (2074): «RS-TW merge» with the lab's words (the second wave over RS-FW 2.4x0.75, named the Tsunami Wave (2113); 2.0x0.75 the safe balance, the Studio's default from 2.0.6 until 2.1.0 (3144); 2.0x0.9 the boldest), 2.0x0.75 and 2.0x0.9 at BF16, Q8_0 and Q6_K",
   !!wt74 && !wt74.error && wt74.tw === "RS-TW merge | " + W74.tw && wt74.twOpts === "2.0x0.75-BF16,2.0x0.75-Q8_0,2.0x0.75-Q6_K,2.0x0.9-BF16,2.0x0.9-Q8_0,2.0x0.9-Q6_K",
   JSON.stringify(wt74 && [wt74.error, wt74.tw, wt74.twOpts]));
@@ -33967,7 +34536,7 @@ check("  in Russian: «Слияние RS-TW» with its words, RS-FW's, the 4.6B'
   !!wt74 && wt74.ruTw === "Слияние RS-TW | " + W74.ruTw && wt74.ruFw === "Слияние RS-FW | " + W74.ruFw && wt74.ruWhat === W74.ruTier &&
   /^Слияние RS-TW · 2\.0x0\.75-Q8_0 · 3\.8 ГБ.*;Слияние RS-TW · 2\.0x0\.9-Q8_0 · 3\.8 ГБ/.test(wt74.ruItem || "") && wt74.run === "the RS-TW merge 2.0x0.75-Q8_0" && wt74.ruRun === "слияние RS-TW 2.0x0.75-Q8_0" &&
   wt74.ruFtw === "YuE2-RS-FTW-4.6B | " + W74.ruFtw && wt74.ruFtwRun === "YuE2-RS-FTW-4.6B Q8_0",
-  JSON.stringify(wt74 && [wt74.ruTw, wt74.ruFw, wt74.ruWhat, wt74.ruItem, wt74.run, wt74.ruRun, wt74.ruFtw, wt74.ruFtwRun]));
+  JSON.stringify(wt74 && [wt74.ruItem, wt74.run, wt74.ruRun, wt74.ruFtwRun, "tw " + (wt74.ruTw === "Слияние RS-TW | " + W74.ruTw), "fw " + (wt74.ruFw === "Слияние RS-FW | " + W74.ruFw), "tier " + (wt74.ruWhat === W74.ruTier), "ftw " + (wt74.ruFtw === "YuE2-RS-FTW-4.6B | " + W74.ruFtw)]));   // the short ones first: a detail keeps 220 characters
 
 // HERESY 2074 (Viktor 05.11.2026: «Давай, быстрецом гоним всё до и для среза 2.0.6»; 03.11.2026: «…дробное отображение типа `189/208`»): Hidden's own number, its
 // list and its ⋯ › Show the hidden again count and send the same takes (2058b), against a small lab in the page that changes nothing
@@ -34249,7 +34818,7 @@ const ab54 = await ev(`(() => { const L = window.RuachI18n, ul = document.queryS
 { const i54 = ab54 && ab54.rows ? ab54.rows.findIndex((r) => /^Model weights \| /.test(r)) : -1;
   check("its page and its weights stand right after the Studio's model weights, linked to a new tab, each saying where it goes",
     !!ab54 && !ab54.none && i54 >= 0 && ab54.rows[i54 + 1] === "YuE2-RS-FTW-4.6B, the default model | https://ftw.ruachstudio.art | _blank | true | ftw.ruachstudio.art" &&
-    ab54.rows[i54 + 2] === "YuE2-RS-FTW-4.6B weights | https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B | _blank | true | hugging face · goldhub/YuE2-RS-FTW-4.6B", JSON.stringify(ab54));
+    ab54.rows[i54 + 2] === "YuE2-RS-FTW-4.6B weights | https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2 | _blank | true | hugging face · goldhub/YuE2-RS-FTW-4.6B_v2"   /* 3440 */, JSON.stringify(ab54));
   check("  in Russian: «YuE2-RS-FTW-4.6B, модель по умолчанию» and «Веса YuE2-RS-FTW-4.6B»", !!ab54 && JSON.stringify(ab54.ru) === JSON.stringify(["YuE2-RS-FTW-4.6B, модель по умолчанию", "Веса YuE2-RS-FTW-4.6B"]), JSON.stringify(ab54 && ab54.ru)); }
 
 // HERESY 2078b (Viktor 05.11.2026, to the proposal «277 · ещё 1 в замороженном»: «Да, делай как предложил»): ⓘ counts the takes of the
@@ -34321,6 +34890,258 @@ check("  Pinned: the tree 1 (the archived pinned n3 no longer counted: its list 
 check("  a workspace's ⓘ as before: W78 «3 · 2 shown, 1 hidden», the tree «/3» with its tip «Shown: 2» and «Hidden by hand: 1» (2089), the list n0 and n1; in Russian Favourites' ⓘ reads «2 · ещё 1 в замороженном · ещё 1 в архиве»",
   !!lb78 && !!lb78.ws && lb78.ws.info === "3 · 2 shown, 1 hidden" && lb78.ws.tree === "/3" && lb78.ws.tip === "Shown: 2\nHidden by hand: 1" && lb78.ws.list === "n0,n1" && !!lb78.ruFav && lb78.ruFav.info === "2 · ещё 1 в замороженном · ещё 1 в архиве",
   JSON.stringify(lb78 && [lb78.ws, lb78.ruFav]));
+
+// HERESY 3357 (the verifier of 3341): Archived's row tip and its ⓘ said two sizes (the tip the realm shown, ⓘ both realms); «0 B» and «12 KB» stayed English in
+// every catalog; a part that rounds to the whole was named beside it («10.3 GB», «Only here: 10.3 GB; the other 3 MB…»); ⓘ's shared words wrapped to a line of
+// their own that began with «·»; a trash whose list could not be read, one the lab's count still differs from after it counted again, and a take a finished
+// count lacks said «counting…» for good. A small lab in the page (its catalog in two realms, its sizes, its trash). It stands before 3341's section, whose last step
+// (a lab without the count, 404) leaves the page without sizes for its life
+section("The room on disk, the verifier's (3357): Archived's tip and its ⓘ one figure in the Creator's realm and in both, ⓘ's count of takes with it; a part that rounds to the whole not named beside it (a workspace and the Trash, either way); a size under 1 MB in the page's language (12 KB, 0 B; ru, fr); ⓘ's rows one piece of text; the Trash with its list unread, or still another after the lab counted again, and a take a finished count lacks: said, never «counting…» for good");
+const dv = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const HC = window.HeresyCollection, L = window.RuachI18n, M = 1e6;
+  /* the Creator's: X (archived) holds v1; Big v3 and v4, v4 in Other too; Small v5 and v6, v6 in Other too; Tiny v7 (12 KB); Lost v8. The Reader's R (archived) holds v2 */
+  const ws = { "X": ["zzv1"], "R": ["zzv2"], "Big": ["zzv3", "zzv4"], "Other": ["zzv4", "zzv6"], "Small": ["zzv5", "zzv6"], "Tiny": ["zzv7"], "Lost": ["zzv8"] };
+  const names = ["zzv1", "zzv2", "zzv3", "zzv4", "zzv5", "zzv6", "zzv7", "zzv8"];
+  const inWs = (n) => Object.keys(ws).filter((w) => ws[w].indexOf(n) >= 0);
+  const row = (n, i) => ({ name: n, title: "take v " + i, created: Math.floor(Date.now() / 1000) - 600 * (i + 1), seconds: 60, favorite: false, kind: "generated", cot: "full",
+    instrumental: false, derived: [], hidden: false, workspaces: inWs(n), rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false,
+    fire: false, gem: false, react: "", archived: n === "zzv1" || n === "zzv2", realm: n === "zzv2" ? "reader" : "creator" });
+  const cat = () => ({ takes: names.map(row), workspaces: Object.keys(ws).sort(), ws_realm: { "R": "reader" }, trash_days: 0, locks: {}, pins: {}, frozen: [], blind: [],
+    archived: ["R", "X"], playlist: [], albums: [], ws_notes: {} });
+  const sizes = { zzv1: 400 * M, zzv2: 300 * M, zzv3: 10290 * M, zzv4: 3 * M, zzv5: 2 * M, zzv6: 3300 * M, zzv7: 12000, zzv8: 5 * M };
+  const base = (more) => Object.assign({ takes: Object.assign({}, sizes), links: {}, trash: { bytes: 10300 * M, frees: 10297 * M, takes: 2 }, at: Date.now() / 1000, took: 0.1,
+    error: "", counting: false }, more || {});
+  let answer = () => base(), trashFail = false;
+  const trashItems = [{ name: "zzvC", day: "2026-12-01", title: "C", seconds: 60, trashed: Date.now() / 1000, bytes: 5000 * M, favorite: false, workspaces: [] },
+                      { name: "zzvD", day: "2026-12-02", title: "D", seconds: 60, trashed: Date.now() / 1000, bytes: 5300 * M, favorite: false, workspaces: [] }];
+  const real = window.fetch, json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  window.fetch = (u, opt) => { u = String(u && u.url || u);
+    if (u.startsWith("/lab/catalog/sizes")) return json(answer());
+    if (u.startsWith("/lab/catalog")) return json(cat());
+    if (u.startsWith("/lab/trash") && !(opt && opt.body)) return trashFail ? json({ error: "the trash is asleep" }, 500) : json({ items: trashItems });
+    if (u.startsWith("/lab/artist/bin")) return json({ runs: [], pictures: [], covers: [], loras: [], bytes: 0 });
+    if (u.startsWith("/lab/collection") && opt && opt.body) return json(cat());
+    return real(u, opt); };
+  const kept = HC.keepState(), placeWas = HC.place ? HC.place() : "", langWas = L ? L.lang() : "en", realmWas = localStorage.getItem("yue2.libRealm");
+  const side = (p) => document.querySelector('#collSide [data-place="' + CSS.escape(p) + '"]');
+  const away = async () => { document.body.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); await wait(120); };
+  const tipLines = () => { const t = [...document.querySelectorAll("body > .tip.is-on")].find((x) => !x.classList.contains("ws-note-tip")), mb = t && t.querySelector(".tip-more");
+    return mb ? (mb.querySelector("p") ? [...mb.querySelectorAll("p")].map((x) => x.textContent) : [mb.textContent]) : []; };
+  const hover = async (p, later) => {             /* the row's own tip, the lines under its name; later: the pointer kept on the row that long, the tip read again */
+    await away();
+    const b = side(p);
+    if (!b) return { none: true };
+    b.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); await wait(750);
+    const r = { lines: tipLines() };
+    if (later) { await wait(later); r.later = tipLines(); }
+    b.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })); await away();
+    return r; };
+  const st = document.getElementById("collStats"), sp = document.getElementById("collStatsPop");
+  const info = () => { const out = {}; [...sp.querySelectorAll(".cs-k")].forEach((k) => { const v = k.nextElementSibling; out[k.textContent] = v ? v.textContent : null;
+    if (v && k.textContent === "On disk") out.kids = [...v.childNodes].map((x) => x.nodeType === 1 ? x.tagName : "#text");
+    if (v && k.textContent === "Takes") out.takesKids = [...v.childNodes].map((x) => x.nodeType === 1 ? x.tagName : "#text"); }); return out; };
+  const stats = async (p) => { const b = side(p); if (b) { b.click(); await wait(350); } st.click(); await wait(250); const r = info(); st.click(); await wait(120); return r; };
+  const realm = async (m) => { localStorage.setItem("yue2.libRealm", m); await HC.reload(); await wait(300); };
+  try {
+    if (L && langWas !== "en") { await Promise.resolve(L.set("en")); await wait(400); }
+    document.querySelector('.topbar [data-tab="collection"]').click();
+    await realm("creator");
+    for (let i = 0; i < 4 && !(await until(() => side("Big"), 1500)); i++) { await HC.reload(); await wait(300); }
+    o.archC = await hover("__archived"); o.iArchC = await stats("__archived");
+    await realm("both");
+    o.archB = await hover("__archived"); o.iArchB = await stats("__archived");
+    await realm("creator");
+    o.big = await hover("Big"); o.small = await hover("Small"); o.tiny = await hover("Tiny");
+    o.iBig = await stats("Big");
+    if (side("__trash")) { side("__trash").click(); await wait(500); }
+    o.trash1 = await hover("__trash");
+    answer = () => base({ trash: { bytes: 10300 * M, frees: 2 * M, takes: 2 } });
+    await HC.reload(); await wait(300);
+    o.trash2 = await hover("__trash");
+    if (side("__trash_art")) { side("__trash_art").click(); await wait(500); }
+    o.art = await hover("__trash_art");
+    /* a size under 1 MB in the page's language */
+    if (L) {
+      await Promise.resolve(L.set("ru")); await wait(500); o.ruTiny = await hover("Tiny"); o.ruArt = await hover("__trash_art"); o.ruBig = await hover("Big");
+      await Promise.resolve(L.set("fr")); await wait(500); o.frTiny = await hover("Tiny"); o.frArt = await hover("__trash_art");
+      await Promise.resolve(L.set("en")); await wait(400);
+    }
+    /* the trash's list could not be read: nothing to hold the lab's count against, said as the lab counted it */
+    answer = () => base({ trash: { bytes: 10300 * M, frees: 10297 * M, takes: 3 } }); trashFail = true;
+    await HC.reload(); await wait(300);
+    if (side("__trash")) { side("__trash").click(); await wait(500); }
+    o.trashErr = await hover("__trash");
+    /* the list read and the lab's count still another once it has counted again: said, the pointer resting on the row */
+    trashFail = false;
+    if (side("__trash")) { side("__trash").click(); await wait(500); }
+    o.trashDiff = await hover("__trash", 6000);
+    /* a take a finished count lacks: said once the lab has counted again, the pointer resting on the row */
+    answer = () => { const a = base(); delete a.takes.zzv8; return a; };
+    await HC.reload(); await wait(300);
+    o.lost = await hover("Lost", 6000);
+  } catch (e) { o.error = String(e && e.stack || e).slice(0, 400); }
+  finally {
+    window.fetch = real;
+    if (realmWas === null) localStorage.removeItem("yue2.libRealm"); else localStorage.setItem("yue2.libRealm", realmWas);
+    if (L && L.lang() !== langWas) { await Promise.resolve(L.set(langWas)); await wait(300); }
+    HC.putState(kept); await HC.reload().catch(() => null); await wait(100);
+    const pb = side(placeWas || ""); if (pb) pb.click();
+  }
+  return o; })()`, 120000);
+const dvl = (x) => (x && x.lines || []).join(" | ");
+check("The room on disk, the verifier's (3357): Archived in the Creator's realm, the Reader's archived take out of it: its tip «On disk: 400 MB» and its ⓘ «400 MB» and «1» take; in both realms both say 700 MB",
+  !!dv && !dv.error && dvl(dv.archC) === "On disk: 400 MB" && !!dv.iArchC && dv.iArchC["On disk"] === "400 MB" && dv.iArchC["Takes"] === "1" &&
+  dvl(dv.archB) === "On disk: 700 MB" && !!dv.iArchB && dv.iArchB["On disk"] === "700 MB", JSON.stringify(dv && (dv.error || [dv.archC, dv.iArchC, dv.archB, dv.iArchB])));
+check("  a part that rounds to the whole is not named beside it: Big «On disk: 10.3 GB | Of it, 3 MB is shared…», Small «On disk: 3.3 GB | Of it, only 2 MB is here alone; the rest is shared…»; ⓘ's rows one piece of text each (a single span: «On disk» «10.3 GB · Of it, 3 MB is shared…», and «Takes»)",
+  !!dv && dvl(dv.big) === "On disk: 10.3 GB | Of it, 3 MB is shared with other workspaces, counted in each" &&
+  dvl(dv.small) === "On disk: 3.3 GB | Of it, only 2 MB is here alone; the rest is shared with other workspaces, counted in each" &&
+  !!dv.iBig && dv.iBig["On disk"] === "10.3 GB · Of it, 3 MB is shared with other workspaces, counted in each" && JSON.stringify(dv.iBig.kids) === '["SPAN"]' && JSON.stringify(dv.iBig.takesKids) === '["SPAN"]',
+  JSON.stringify(dv && [dv.big, dv.small, dv.iBig]));
+check("  the Trash the same way: «On disk: 10.3 GB | Of it, 3 MB stays when it is emptied: files it shares with takes in the library», and with 2 MB freed «Emptying it frees only 2 MB; the rest stays: …»",
+  !!dv && dvl(dv.trash1) === "On disk: 10.3 GB | Of it, 3 MB stays when it is emptied: files it shares with takes in the library" &&
+  dvl(dv.trash2) === "On disk: 10.3 GB | Emptying it frees only 2 MB; the rest stays: files it shares with takes in the library", JSON.stringify(dv && [dv.trash1, dv.trash2]));
+check("  a size under 1 MB in the page's language: «On disk: 12 KB», «On disk: 0 B»; «На диске: 12 КБ», «На диске: 0 Б», «Из них 3 МБ общие…»; «Sur le disque : 12 ko», «Sur le disque : 0 o»",
+  !!dv && dvl(dv.tiny) === "On disk: 12 KB" && dvl(dv.art) === "On disk: 0 B" && dvl(dv.ruTiny) === "На диске: 12 КБ" && dvl(dv.ruArt) === "На диске: 0 Б" &&
+  dvl(dv.ruBig) === "На диске: 10.3 ГБ | Из них 3 МБ общие с другими пространствами и считаются в каждом" && dvl(dv.frTiny) === "Sur le disque : 12 ko" && dvl(dv.frArt) === "Sur le disque : 0 o",
+  JSON.stringify(dv && [dv.tiny, dv.art, dv.ruTiny, dv.ruArt, dv.ruBig, dv.frTiny, dv.frArt]));
+check("  never «counting…» for good: the Trash whose list could not be read says the lab's count at once; the Trash whose list the lab's count still differs from once it counted again, and Lost whose take a finished count lacks, say theirs with the pointer resting («not counted (takes missing from the lab's count: 1)»)",
+  !!dv && dvl(dv.trashErr) === "On disk: 10.3 GB | Of it, 3 MB stays when it is emptied: files it shares with takes in the library" &&
+  !!dv.trashDiff && (dv.trashDiff.later || []).join(" | ") === "On disk: 10.3 GB | Of it, 3 MB stays when it is emptied: files it shares with takes in the library" &&
+  !!dv.lost && (dv.lost.later || []).join(" | ") === "On disk: not counted (takes missing from the lab's count: 1)", JSON.stringify(dv && [dv.trashErr, dv.trashDiff, dv.lost]));
+
+// HERESY 3341 (Viktor 08.12.2026 ~13:54: «было бы хорошо, если бы при наведении на пространство, архив или мусорку., тултипом, помимо заметки пространства, показывалось занимаемое на
+// диске место. И это же добавить в (i) статистики пространства, что висит в баре с кнопками и поиском.»): the room a place takes on disk in its row's tip and in ⓘ. The mock answers
+// /lab/catalog/sizes with the lab's own take_sizes.py on its outputs; the page's own checks against a small lab in the page (its catalog, its sizes, its trash), a file two takes share
+section("The room on disk (3341): a workspace's row tip says under its name what its takes take on disk, a file of two names once, and what is only its own apart; a section, Archived and an archived workspace, the Trash with what emptying it frees, the Art's trash; ⓘ in a row of its own and the library's whole; counting while the lab counts, filled in when it is done (ⓘ, and a row's tip the pointer rests on); the lab's refusal said; in Russian; no line from a lab without it; the mock's own count by the lab's take_sizes.py");
+const dz = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const HC = window.HeresyCollection, L = window.RuachI18n;
+  /* the mock's own answer: the lab's take_sizes.py on the mock's outputs, every take of its library counted */
+  let live = null;
+  for (let i = 0; i < 80; i++) { const r = await fetch("/lab/catalog/sizes"); live = r.ok ? await r.json() : { status: r.status }; if (!live.counting) break; await wait(150); }
+  const lib = ((await (await fetch("/library")).json()).takes || []).map((t) => t.name);
+  o.live = { status: live.status || 200, takes: lib.length, counted: lib.filter((n) => live.takes && live.takes[n] > 0).length, trash: live.trash, error: live.error, at: !!live.at };
+  /* W holds d1, d2 and its section W / S holds d3; V holds d2 and d4; Z holds d2 alone; X, archived, holds d5; d6 stands in none. d3 and d4 share a file of 50 MB */
+  const M = 1e6, ws = { "W": ["zzdisk1", "zzdisk2"], "W / S": ["zzdisk3"], "V": ["zzdisk2", "zzdisk4"], "Z": ["zzdisk2"], "X": ["zzdisk5"] };
+  const names = ["zzdisk1", "zzdisk2", "zzdisk3", "zzdisk4", "zzdisk5", "zzdisk6"];
+  const inWs = (n) => Object.keys(ws).filter((w) => ws[w].indexOf(n) >= 0);
+  const row = (n, i) => ({ name: n, title: "take disk " + i, created: Math.floor(Date.now() / 1000) - 600 * (i + 1), seconds: 60, favorite: false, kind: "generated", cot: "full",
+    instrumental: false, derived: [], hidden: false, workspaces: inWs(n), rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false,
+    fire: false, gem: false, react: "", archived: n === "zzdisk5" });
+  const cat = () => ({ takes: names.map(row), workspaces: Object.keys(ws).sort(), trash_days: 0, locks: {}, pins: {}, frozen: [], blind: [], archived: ["X"], playlist: [], albums: [],
+    ws_notes: { "W": "a note on W" } });
+  const full = { takes: { zzdisk1: 1000 * M, zzdisk2: 500 * M, zzdisk3: 260 * M, zzdisk4: 300 * M, zzdisk5: 400 * M, zzdisk6: 100 * M },
+    links: { zzdisk3: [["9:77", 50 * M, 2]], zzdisk4: [["9:77", 50 * M, 2]] }, trash: { bytes: 150 * M, frees: 120 * M, takes: 2 }, at: Date.now() / 1000, took: 0.1, error: "", counting: false };
+  const partial = Object.assign({}, full, { takes: Object.assign({}, full.takes, { zzdisk1: undefined }), counting: true });
+  delete partial.takes.zzdisk1;
+  let answer = () => full, asked = 0;
+  const trashItems = [{ name: "zzdiskC", day: "2026-12-01", title: "C", seconds: 60, trashed: Date.now() / 1000, bytes: 70 * M, favorite: false, workspaces: [] },
+                      { name: "zzdiskD", day: "2026-12-02", title: "D", seconds: 60, trashed: Date.now() / 1000, bytes: 80 * M, favorite: false, workspaces: [] }];
+  const real = window.fetch, json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  window.fetch = (u, opt) => { u = String(u && u.url || u);
+    if (u.startsWith("/lab/catalog/sizes")) { asked++; const a = answer(); return a.status ? json({ error: a.error }, a.status) : json(a); }
+    if (u.startsWith("/lab/catalog")) return json(cat());
+    if (u.startsWith("/lab/trash") && !(opt && opt.body)) return json({ items: trashItems });
+    if (u.startsWith("/lab/artist/bin")) return json({ runs: [], pictures: [], covers: [], loras: [], bytes: 2.5 * M });
+    if (u.startsWith("/lab/collection") && opt && opt.body) return json(cat());
+    return real(u, opt); };
+  const kept = HC.keepState(), placeWas = HC.place ? HC.place() : "", langWas = L ? L.lang() : "en";
+  const side = (p) => document.querySelector('#collSide [data-place="' + CSS.escape(p) + '"]');
+  const away = async () => { document.body.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); await wait(120); };
+  const hover = async (p) => {                    /* the row's own tip, the lines under its name; the note's tip beside it */
+    await away();
+    const b = side(p);
+    if (!b) return { none: true };
+    b.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); await wait(750);
+    const t = [...document.querySelectorAll("body > .tip.is-on")].find((x) => !x.classList.contains("ws-note-tip"));
+    const mb = t && t.querySelector(".tip-more"), nt = document.querySelector(".tip.ws-note-tip.is-on");
+    const r = { lines: mb ? (mb.querySelector("p") ? [...mb.querySelectorAll("p")].map((x) => x.textContent) : [mb.textContent]) : [], note: nt ? nt.textContent : null };
+    b.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })); await away();
+    return r; };
+  const st = document.getElementById("collStats"), sp = document.getElementById("collStatsPop");
+  const info = () => { const ks = [...sp.querySelectorAll(".cs-k")]; const out = {}; ks.forEach((k) => { out[k.textContent] = (k.nextElementSibling || {}).textContent; }); return out; };
+  const stats = async (p, later) => {
+    const b = side(p); if (b) { b.click(); await wait(350); }
+    st.click(); await wait(250); const r = info();
+    if (later) { await wait(later); r.later = info(); }
+    st.click(); await wait(120);
+    return r; };
+  try {
+    if (L && langWas !== "en") { await Promise.resolve(L.set("en")); await wait(400); }
+    document.querySelector('.topbar [data-tab="collection"]').click(); await HC.reload(); await wait(400);
+    for (let i = 0; i < 4 && !(await until(() => side("W"), 1500)); i++) { await HC.reload(); await wait(300); }
+    o.w = await hover("W"); o.s = await hover("W / S"); o.v = await hover("V"); o.z = await hover("Z");
+    o.arch = await hover("__archived"); o.x = await hover("X");
+    const tb = side("__trash"); if (tb) { tb.click(); await wait(500); }
+    o.trash = await hover("__trash");
+    const ab = side("__trash_art"); if (ab) { ab.click(); await wait(500); }
+    o.art = await hover("__trash_art");
+    o.iW = await stats("W"); o.iAll = await stats("");
+    /* while the lab counts: the first answer without d1 says counting, the page asks again and ⓘ fills itself in */
+    let n = 0; answer = () => (n++ === 0 ? partial : full); asked = 0;
+    await HC.reload(); await wait(300);
+    o.iCount = await stats("W", 2600); o.askedCounting = asked;
+    /* the row's tip too: shown while the lab counts it says «counting…», and with the pointer still on the row it is said again once the count lands */
+    n = 0; answer = () => (n++ === 0 ? partial : full);
+    await HC.reload(); await wait(300);
+    o.tipCount = await (async () => {
+      await away();
+      const b = side("W");
+      if (!b) return { none: true };
+      const read = () => { const t = [...document.querySelectorAll("body > .tip.is-on")].find((x) => !x.classList.contains("ws-note-tip")), mb = t && t.querySelector(".tip-more");
+        return mb ? (mb.querySelector("p") ? [...mb.querySelectorAll("p")].map((x) => x.textContent) : [mb.textContent]) : []; };
+      b.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); await wait(750);
+      const first = read(); await wait(2600); const later = read();
+      b.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })); await away();
+      return { first: first, later: later }; })();
+    /* the lab refuses: said, never a size */
+    answer = () => ({ status: 500, error: "the disk is asleep" });
+    await HC.reload(); await wait(300);
+    o.refused = await hover("W");
+    /* in Russian */
+    answer = () => full;
+    await HC.reload(); await wait(300);
+    if (L) { await Promise.resolve(L.set("ru")); await wait(500); o.ru = await hover("W"); o.iRu = await stats("W"); await Promise.resolve(L.set("en")); await wait(400); }
+    /* a lab without the count: no line at all (last: the page keeps it so for its life) */
+    answer = () => ({ status: 404, error: "not found" });
+    await HC.reload(); await wait(300);
+    o.gone = await hover("W"); o.iGone = await stats("W");
+  } catch (e) { o.error = String(e && e.stack || e).slice(0, 400); }
+  finally {
+    window.fetch = real;
+    if (L && L.lang() !== langWas) { await Promise.resolve(L.set(langWas)); await wait(300); }
+    HC.putState(kept); await HC.reload().catch(() => null); await wait(100);
+    const pb = side(placeWas || ""); if (pb) pb.click();
+  }
+  return o; })()`, 90000);
+const dzl = (x) => (x && x.lines || []).join(" | ");
+check("The room on disk (3341): the mock answers with the lab's own take_sizes.py: every take of its library counted above 0, a trash of none, no error",
+  !!dz && !!dz.live && dz.live.status === 200 && dz.live.takes > 0 && dz.live.counted === dz.live.takes && !!dz.live.trash && dz.live.trash.takes === 0 && dz.live.error === "" && dz.live.at, JSON.stringify(dz && dz.live));
+check("  a workspace's row tip under its name: «On disk: 1.8 GB» (its takes and its section's, the file two takes share once) and «Only here: 1.2 GB; the other 550 MB is shared with other workspaces, counted in each» (a take also in V, a file also V's); its note in its own tip beside it, as before",
+  !!dz && !dz.error && dzl(dz.w) === "On disk: 1.8 GB | Only here: 1.2 GB; the other 550 MB is shared with other workspaces, counted in each" && dz.w.note === "a note on W", JSON.stringify(dz && (dz.error || dz.w)));
+check("  a section «W / S»: 260 MB, 210 MB only here (its file shared with V's take); V: 800 MB, 250 MB only here; Z, whose one take stands in W and V too: «All of it is shared with other workspaces, counted in each»",
+  !!dz && dzl(dz.s) === "On disk: 260 MB | Only here: 210 MB; the other 50 MB is shared with other workspaces, counted in each" &&
+  dzl(dz.v) === "On disk: 800 MB | Only here: 250 MB; the other 550 MB is shared with other workspaces, counted in each" &&
+  dzl(dz.z) === "On disk: 500 MB | All of it is shared with other workspaces, counted in each", JSON.stringify(dz && [dz.s, dz.v, dz.z]));
+check("  Archived and the archived X: «On disk: 400 MB»; the Trash: «On disk: 150 MB» and «Emptying it frees 120 MB; the other 30 MB stays: files it shares with takes in the library»; the Art's trash «On disk: 2.5 MB»",
+  !!dz && dzl(dz.arch) === "On disk: 400 MB" && dzl(dz.x) === "On disk: 400 MB" &&
+  dzl(dz.trash) === "On disk: 150 MB | Emptying it frees 120 MB; the other 30 MB stays: files it shares with takes in the library" && dzl(dz.art) === "On disk: 2.5 MB",
+  JSON.stringify(dz && [dz.arch, dz.x, dz.trash, dz.art]));
+check("  ⓘ: W's own row «On disk» reads «1.8 GB · Only here: 1.2 GB; the other 550 MB is shared…», its Library row «6 in the library, 2.5 GB on disk»; All Workspaces «2.1 GB» alone (no workspace's own to say)",
+  !!dz && !!dz.iW && dz.iW["On disk"] === "1.8 GB · Only here: 1.2 GB; the other 550 MB is shared with other workspaces, counted in each" && dz.iW["Library"] === "6 in the library, 2.5 GB on disk" &&
+  !!dz.iAll && dz.iAll["On disk"] === "2.1 GB", JSON.stringify(dz && [dz.iW, dz.iAll]));
+check("  the row's tip shown while the lab counts says «On disk: counting…» and, the pointer still on the row, is said again with the count once it lands (nothing hovered anew)",
+  !!dz && !!dz.tipCount && (dz.tipCount.first || []).join(" | ") === "On disk: counting…" &&
+  (dz.tipCount.later || []).join(" | ") === "On disk: 1.8 GB | Only here: 1.2 GB; the other 550 MB is shared with other workspaces, counted in each", JSON.stringify(dz && dz.tipCount));
+check("  while the lab counts ⓘ says «counting…» and fills itself in once the count is done (the page asks again, nothing reopened); the lab's refusal said in the tip («not counted (…)»), never a size",
+  !!dz && !!dz.iCount && dz.iCount["On disk"] === "counting…" && !!dz.iCount.later && dz.iCount.later["On disk"] === "1.8 GB · Only here: 1.2 GB; the other 550 MB is shared with other workspaces, counted in each" &&
+  dz.askedCounting >= 2 && dzl(dz.refused) === "On disk: not counted (the disk is asleep)", JSON.stringify(dz && [dz.iCount, dz.askedCounting, dz.refused]));
+check("  in Russian: «На диске: 1.8 ГБ», «Только здесь: 1.2 ГБ; остальные 550 МБ общие с другими пространствами и считаются в каждом», ⓘ's row «На диске»; a lab without the count (404): no line in the tip, no row in ⓘ",
+  !!dz && dzl(dz.ru) === "На диске: 1.8 ГБ | Только здесь: 1.2 ГБ; остальные 550 МБ общие с другими пространствами и считаются в каждом" && !!dz.iRu && dz.iRu["На диске"] === "1.8 ГБ · Только здесь: 1.2 ГБ; остальные 550 МБ общие с другими пространствами и считаются в каждом" &&
+  !!dz.gone && dz.gone.lines.length === 0 && !!dz.iGone && !("On disk" in dz.iGone) && "Takes" in dz.iGone, JSON.stringify(dz && [dz.ru, dz.iRu, dz.gone, dz.iGone]));
 
 // HERESY 2081 (Viktor 05.11.2026: «впиши в код Сторожа… глобально, как для браузера, так и для PWA… Нам хаос не нужен, и потенциальная порча json файлов пользователя.»): one Studio at a time, against the mock, which
 // answers /lab/lease with the lab's own lab/lease.py and refuses a write as the lab does; this page and others in frames, each a page instance of its
@@ -35101,8 +35922,7 @@ const sc94 = await ev(`(async () => {
     back.querySelector('.cmp-row[data-cmp-i="1"]').click(); await wait(600);
     back.cmpChecks.audio().pause(); await wait(300);
     o.b = bars(wave);
-    back.querySelector('[data-cmp="tall"]').click(); await wait(400);
-    o.tallH = wave.clientHeight;
+    o.tallH = back.querySelector('[data-cmp="tall"]') ? "×2 still there" : wave.clientHeight;   // HERESY 3331: ×2 gone, 164 px the one height
     const x = back.querySelector('[data-cmp="close"]') || back.querySelector(".cmp-close");
     if (x) x.click(); else document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     o.closed = !!(await until(() => !document.querySelector(".cmp-back"), 3000));
@@ -35112,7 +35932,7 @@ const sc94 = await ev(`(async () => {
   }
   return o;
 })()`);
-check("  one top for both versions: −4 dB for the louder's −6 dB peak (2 to 3 dB over it: 2096); the wave 164 px, 328 px at ×2 (2996)", !!sc94 && !!sc94.scale && sc94.scale.db === -4 && sc94.h === 164 && sc94.tallH === 328,
+check("  one top for both versions: −4 dB for the louder's −6 dB peak (2 to 3 dB over it: 2096); the wave 164 px (2996), its one height (3331: no ×2)", !!sc94 && !!sc94.scale && sc94.scale.db === -4 && sc94.h === 164 && sc94.tallH === 164,
   JSON.stringify(sc94 && [sc94.scale, sc94.h, sc94.tallH]));
 check("  the louder's tallest bar 0.5 of the top's 0.631 of 158 px (about 125), the quieter's half that (about 63): their 6 dB seen", !!sc94 && Math.abs(sc94.a - 125.2) <= 3 && Math.abs(sc94.b - 62.6) <= 3,
   JSON.stringify(sc94 && [sc94.a, sc94.b]));
@@ -40720,54 +41540,38 @@ check("  💎 on another lights its 👍 the same way; 👎 on the first takes i
 check("  👍 taken off keeps 💎, as on the cards (a rate write alone)", !cr01.err && cr01.unlike.posts === "rate:x-3009-b v0" && cr01.unlike.st === "false false false true", JSON.stringify(cr01.unlike));
 if (cr01W.w < 1400) { await send("Emulation.setDeviceMetricsOverride", { width: cr01W.w, height: cr01W.h, deviceScaleFactor: 1, mobile: false }); await sleep(200); }
 
-// HERESY 3010 (Viktor 25.11.2026: «В сравнителе пустует бОльшая часть верхней части окна… Прикрути дублем живую волну, которая у нас в мини-плеере играет…
-// шириной в пикселов 800»): the player's live spectrum on a second canvas in the compare window's head, fed by the same frame (heresy-livespec.js)
-section("The compare window's head (3010): the player's live spectrum drawn again between the title and ×2 / +dB, up to 800 px, the version heard; narrower with less room, out of sight under 160 px; given back as the window closes");
+// HERESY 3412 (Viktor 10.12.2026: «В сравнителе, из-за того, что у нас появился более внятный живой спектр, предлагаю убрать из шапки оверлея нашу копию
+// спектра, что берём из мегаплеера.»): 3010's and 3082's copy of the player's live spectrum in the head is gone; the head holds the title and its buttons
+section("The compare window's head (3412): the title, +dB and Close only, no copy of the player's live spectrum behind them (3010, 3082 removed); playing lends the window no frames");
 const lv02W = await ev(`({ w: innerWidth, h: innerHeight })`);
 if (lv02W.w < 1400) { await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await sleep(300); }
 const lv02 = await ev(`(async () => {
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, LS = window.HeresyLiveSpec, H = window.HeresySpectrum;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, LS = window.HeresyLiveSpec;
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
   const ts = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, a) => t && !t.session && a.indexOf(t) === i);
-  const vs = ts.slice(0, 2).map((t, i) => ({ label: (t.title || t.name) + " " + (i + 1), path: "take:" + t.name, seconds: t.seconds || 5, url: "/library/listen?name=" + encodeURIComponent(t.name) + "&t=3010", take: t.name, group: "" }));   // an address of its own: an earlier section's spectrum still on its way is not this one's
-  const had = H && H.labData, F = 600, NB = 1025;   // the take's spectrum as the lab gives it: a falling slope that moves
-  if (H) H.labData = () => { const db = new Float32Array(F * NB); for (let f = 0; f < F; f++) for (let k = 0; k < NB; k++) db[f * NB + k] = -20 - 8 * Math.log2(1 + k) + 6 * Math.sin(f * 0.3 + k * 0.05); return Promise.resolve({ sr: 48000, spec: { hop: 480, frames: F, bins: NB, db } }); };
-  const ink = (c) => { if (!c || !c.width) return 0; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i]; return s; };
+  const vs = ts.slice(0, 2).map((t, i) => ({ label: (t.title || t.name) + " " + (i + 1), path: "take:" + t.name, seconds: t.seconds || 5, url: "/library/listen?name=" + encodeURIComponent(t.name) + "&t=3412", take: t.name, group: "" }));
   try {
-    o.api = !!(LS && LS.mirror);
     window.HeresyDerived.compareList("compare", vs, 0);
     const box = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000);
     if (!box) return { nobox: vs.length };
-    const live = box.querySelector(".cmp-live"), bk = box.closest(".cmp-back");
-    o.order = [...box.querySelector(".cmp-head").children].map((e) => e.classList.contains("cmp-wide-btn") ? "wide" : e.className.split(" ")[0]).join(",");
-    bk.classList.add("is-wide"); await wait(300);
-    if (box.querySelector(".cmp-play").getAttribute("aria-label") !== "Pause") box.querySelector('[data-cmp="play"]').click();
-    await until(() => { const s = LS.state(); return s.el === "compare" && s.mirrorFrames > 20 && ink(live) > 0; }, 8000);
-    const s = LS.state(), lr = live.getBoundingClientRect(), hd = box.querySelector(".cmp-head"), xr = hd.getBoundingClientRect(), ttl = box.querySelector(".cmp-title").getBoundingClientRect();
-    const btn = box.querySelector('[data-cmp="close"]').getBoundingClientRect();
-    o.live = { el: s.el, mirror: s.mirror, frames: s.mirrorFrames, ink: ink(live) > 0, w: Math.round(lr.width), h: Math.round(lr.height), inHead: live.parentElement === hd,
-      centred: Math.abs((lr.left + lr.right) / 2 - (xr.left + xr.right) / 2) <= 1, foot: Math.abs(lr.bottom - xr.bottom) <= 1, gap: Math.round(lr.top - xr.top),
-      under: getComputedStyle(live).zIndex === "-1" && getComputedStyle(live).pointerEvents === "none" && getComputedStyle(hd).isolation === "isolate",
-      titleOn: document.elementFromPoint(ttl.left + 4, ttl.top + ttl.height / 2) !== live, closeOn: document.elementFromPoint(btn.left + btn.width / 2, btn.top + btn.height / 2) !== live,
-      vis: getComputedStyle(live).visibility, room: Math.round(xr.width) };
-    bk.classList.remove("is-wide");
-    box.style.width = "560px"; await wait(1400);
-    o.narrow = { w: Math.round(live.getBoundingClientRect().width), vis: getComputedStyle(live).visibility, mirror: LS.state().mirror };
-    box.style.width = ""; bk.classList.add("is-wide"); await wait(1400);
-    o.back = { vis: getComputedStyle(live).visibility, mirror: !!LS.state().mirror };
-    bk.classList.remove("is-wide");
+    const hd = box.querySelector(".cmp-head");
+    o.order = [...hd.children].map((e) => e.className.split(" ")[0]).join(",");
+    o.canvas = hd.querySelectorAll("canvas").length;
+    o.live = document.querySelectorAll(".cmp-live").length;
+    const K10 = box.closest(".cmp-back").cmpChecks, a10 = K10.audio(), u10 = async (fn, ms) => { for (let i = 0; i < ms / 50; i++) { if (fn()) return true; await wait(50); } return false; };
+    await u10(() => !K10.wants() || (!a10.paused && a10.currentTime > 0.05), 15000);
+    if (!K10.wants() && a10.paused) box.querySelector('[data-cmp="play"]').click();
+    o.playing = await u10(() => !a10.paused && a10.currentTime > 0.05, 15000);
+    await wait(1500);
+    const s = LS && LS.state ? LS.state() : {};
+    o.mirror = { mirror: s.mirror || null, frames: s.mirrorFrames || 0, canvas: s.mirrorCanvas || null };
     box.querySelector('[data-cmp="close"]').click(); await wait(300);
-    o.closed = { canvas: LS.state().mirrorCanvas, gone: !document.querySelector(".cmp-live") };
+    o.closed = !document.querySelector(".cmp-back .cmp-box");
   } catch (e) { o.err = String(e && e.stack || e); }
-  finally { if (H) H.labData = had; }
   return o; })()`);
-check("the compare window's head: the live spectrum its background, then Wide, the title, ×2 / +dB and Close over it (3082)", !lv02.err && lv02.api && lv02.order === "cmp-live,wide,cmp-head-t,cmp-head-r", JSON.stringify(lv02));
-check("  the live spectrum the head's background (3082): in the head, centred, 600 px wide, from the head's foot to 5 px under its top, behind the title and the buttons (z −1, isolated, no pointer); the player's own frame of the version heard",
-  !lv02.err && lv02.live && lv02.live.inHead && lv02.live.centred && lv02.live.foot && lv02.live.gap === 5 && lv02.live.under && lv02.live.titleOn && lv02.live.closeOn && lv02.live.el === "compare" && lv02.live.frames > 20 && lv02.live.ink &&
-  (lv02.live.room < 600 || lv02.live.w === 600) && lv02.live.vis === "visible", JSON.stringify(lv02.live));
-check("  a narrower window narrows it with the head, still drawn; closed, the copy given back",
-  !lv02.err && lv02.narrow && lv02.narrow.w < 600 && lv02.narrow.w >= 160 && lv02.narrow.vis === "visible" && lv02.back.vis === "visible" && lv02.back.mirror &&
-  lv02.closed.canvas === null && lv02.closed.gone, JSON.stringify({ narrow: lv02.narrow, back: lv02.back, closed: lv02.closed }));
+check("the compare window's head: the title, then +dB and Close, and no canvas behind them (3412: the copy of the player's live spectrum removed)", !lv02.err && !lv02.nobox && lv02.order === "cmp-head-t,cmp-head-r" && lv02.canvas === 0 && lv02.live === 0, JSON.stringify(lv02));
+check("  playing, the player's live spectrum lends the window nothing: no mirror, no frames drawn for it, no canvas held; the window closes as before",
+  !lv02.err && lv02.playing && !lv02.mirror.mirror && !(lv02.mirror.frames > 0) && lv02.mirror.canvas === null && lv02.closed, JSON.stringify(lv02));
 if (lv02W.w < 1400) { await send("Emulation.setDeviceMetricsOverride", { width: lv02W.w, height: lv02W.h, deviceScaleFactor: 1, mobile: false }); await sleep(200); }
 
 // HERESY 3011 (Viktor 25.11.2026: «прикольно было бы панораму подрисовывать градиентными перекатами»): each stretch of the stereo wave tinted by its pan
@@ -41468,7 +42272,7 @@ check("the order: the grown models (RS-FTW-4.6B in its formats, a YuE2-4.6B of o
   !ms31.err && ms31.order === "RS-FTW-4.6B-BF16,RS-FTW-4.6B-Q8_0,RS-FTW-4.6B-Q6_K,4.6B-BF16,RS-TW-2.0x0.75-BF16,RS-TW-2.0x0.75-Q6_K,RS-TW-2.0x0.9-BF16,RS-FW-0.7x0.75-BF16,RS-FW-2.4x0.75-BF16,RS-FW-2.4x0.75-Q8_0,IRA-Q8_0,IRAEv3-Q6_K,IRAE-IR-BF16,Mine-Q8_0,BF16,Q8_0,Q6_K,Q5_K_M", JSON.stringify(ms31));
 check("  ☰ → Model opens the Studio's own list (no native popup): a row naming each section before its models, a hairline over each but the first; the grown ones semi-bold (600 against 400); the model in use ticked",
   !!ms31.bar && !ms31.bar.native && ms31.bar.models && (ms31.bar.rows || []).join("|") === MS31 && ms31.bar.weight === "600/400" && ms31.bar.lines === "none,solid,solid,solid,solid" &&
-  ms31.bar.current === "YuE2 RS-TW-2.0x0.75 BF16 · 7.2 GB", JSON.stringify(ms31.bar));
+  ms31.bar.current === "YuE2 RS-TW-2.0x0.75 BF16"   /* 3428: a merge's size only from the lab, this mock sends none */, JSON.stringify(ms31.bar));
 check("  the filter finds names alone, the sections' rows step aside (ftw: the three RS-FTW-4.6B)", !!ms31.bar && ms31.bar.found === 3 && ms31.bar.headsShown === 0, JSON.stringify(ms31.bar));
 check("  Engine → Compute's Model: the same sections and the same list", !!ms31.compute && !ms31.compute.native && (ms31.compute.rows || []).join("|") === MS31 && ms31.compute.weight === "600/400", JSON.stringify(ms31.compute));
 check("  the sections' names in Russian and Japanese", ms31.ru === "YuE2-RS-FTW · выращенные модели | Tsunami Wave | Первая волна | Прочее · другие слияния и файнтюны | Исходная YuE2-3B" && ms31.ja === "オリジナルの YuE2-3B", JSON.stringify({ ru: ms31.ru, ja: ms31.ja }));
@@ -41677,6 +42481,444 @@ check("a take's box lets go of the search field; so do Shift and Ctrl on a card 
   !ls34.err && ls34.focused && ls34.box.free && ls34.box.n === 1 && ls34.shift.free && ls34.shift.n === 3 && ls34.ctrl.free && ls34.ctrl.n === 2 && ls34.all.free && ls34.all.n >= 3, JSON.stringify(ls34));
 check("  then the bar's L likes the checked at once; a click back into the field and L is a letter of the search again, not the bar's", ls34.key === 1 && ls34.typing.focused && ls34.typing.liked === 1, JSON.stringify(ls34));
 
+// HERESY 3327 (Viktor 08.12.2026 ~13:54, with a screenshot: «Нужно допечь поиск в библиотеке. По запросу "настоящих кодах v9" мне выдало и "настоящих кодах v4"»)
+section("The Librarian's search matches what was typed (3327): «настоящих кодах v9» finds the v9 takes, none of the v4 ones whose workspace «v4 против v9 · NAR на настоящих кодах» holds the three words; a code is whole; a phrase in quotes; a workspace's name still finds its takes when no title answers; an ID as before");
+const ls1 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, HC = window.HeresyCollection;
+  const T = (q, f) => HC.matcher(q)(f) ? 1 : 0;
+  // the matcher alone: a code whole, a phrase in quotes in one field and in its order, !"…", an open quote, a piece of a plain word and of an ID as before
+  o.unit = [T("v9", "x3 · 5d NAR на настоящих кодах v9 (P2 v2 шаг 36)"), T("v9", "probe v90"), T("v9", "decoder v9s"), T("s144", "Миша s1440"), T("s144", "Миша s144 · B"),
+    T("v3", "→ x3 v3*"), T("v3", "→ x3 v3s"), T('"кодах v9"', "на настоящих кодах v9 (P2"), T('"кодах v9"', "на настоящих кодах v90"), T('"кодах v9"', ["на настоящих кодах", "v9"]),
+    T('"v9 кодах"', "кодах v9"), T("«кодах v9»", "кодах v9 (P2"), T('кодах !"кодах v4"', "кодах v9"), T('кодах !"кодах v4"', "кодах v4"), T('"настоящих код', "на настоящих кодах v9"),
+    T("милост", "Милости Твоей"), T("1e53bb", "20261104-180155-blind-1e53bb"), T("seed 1", "seed 12"), T("кодах v9 настоящих", "на настоящих кодах v9")].join("");
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const kept = localStorage.getItem("yue2.workspace"), tabWas = document.body.dataset.tab, viewWas = localStorage.getItem("yue2.collView");
+  const W = "v4 против v9 · NAR на настоящих кодах";
+  const row = (n, title, ws) => ({ name: "20261208-0016" + String(n).padStart(2, "0") + "-nnn1", title: title, created: 1796700000 + n, seconds: 19, favorite: false, kind: "generated", cot: "off", derived: [],
+    hidden: false, workspaces: ws, rating: 0, note: "", seeds: [], fresh: false, regen_of: "", frozen: false, protected: false });
+  const cat = { takes: [row(1, "Siesta · 5d NAR на настоящих кодах v9 (P2 v2 шаг 36) → x3 v3*", [W]), row(2, "Cranium · 5d NAR на настоящих кодах v9 (P2 v2 шаг 36) → x3 v3*", [W]),
+    row(3, "Siesta · 5c NAR на настоящих кодах v4 (P2 v2 шаг 36) → x3 v3*", [W]), row(4, "Cranium · 5c NAR на настоящих кодах v4 (P2 v2 шаг 36) → x3 v3*", [W]),
+    row(5, "Probe v90 · decoder", ["Other"]), row(6, "Plain take", ["🧪 Пробы"])], workspaces: [W, "Other", "🧪 Пробы"], frozen: [], archived: [], blind: [], trash_days: 30, locks: {}, pins: {} };
+  window.fetch = (u, opt) => { u = String(u); if (u.startsWith("/lab/catalog")) return json(cat); return real(u, opt); };
+  const s = document.getElementById("collSearch");
+  const find = async (q) => { s.value = q; s.dispatchEvent(new Event("input", { bubbles: true })); await wait(350);
+    return [...document.querySelectorAll("#collGrid .coll-card .coll-title-text, #collGrid .coll-row .coll-title-text")].map((e) => e.textContent.trim().split(" · ")[0] + " " + (e.textContent.match(/v\\d+|decoder|Plain/) || [""])[0]).sort().join(", "); };
+  try {
+    localStorage.removeItem("yue2.workspace"); localStorage.setItem("yue2.collView", "tiles");
+    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(200);
+    await HC.reload(); await wait(250);
+    const all = document.querySelector('#collSide [data-place=""]'); if (all) all.click(); await wait(200);
+    o.v9all = await find("настоящих кодах v9");
+    o.v9 = await find("v9");
+    o.phrase = await find('"кодах v4"');
+    o.ws = await find("против");
+    o.emoji = await find("🧪");
+    o.id = await find("20261208-001601");
+    await find("");
+    const place = [...document.querySelectorAll("#collSide [data-place]")].find((b) => b.dataset.place === W);
+    if (place) { place.click(); await wait(250); o.v9in = await find("настоящих кодах v9"); o.notV4 = await find("кодах !v4"); } else o.v9in = "no place";
+    await find("");
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real;
+    if (kept === null) localStorage.removeItem("yue2.workspace"); else localStorage.setItem("yue2.workspace", kept);
+    if (viewWas === null) localStorage.removeItem("yue2.collView"); else localStorage.setItem("yue2.collView", viewWas);
+    s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true }));
+    await HC.reload(); await wait(150);
+    const t = document.querySelector('.topbar [data-tab="' + (tabWas || "create") + '"]'); if (t) t.click(); await wait(150);
+  }
+  return o; })()`);
+check("the matcher: a code whole (v9 not v90 or v9s, s144 not s1440, v3 in «v3*»), a phrase in quotes together, in its order, in one field («…» too), !\"…\" leaves out, an open quote counts; «милост», an ID's tail and «seed 1» as before; words in any order",
+  !!ls1 && ls1.unit === "1000110100011011101", JSON.stringify(ls1 && ls1.unit));
+check("  «настоящих кодах v9» in All Workspaces finds the two v9 takes, none of the v4 ones beside them in «v4 против v9 · NAR на настоящих кодах»; inside that workspace too, and «кодах !v4» there keeps the v9 ones",
+  !ls1.err && ls1.v9all === "Cranium v9, Siesta v9" && ls1.v9in === "Cranium v9, Siesta v9" && ls1.notV4 === "Cranium v9, Siesta v9", JSON.stringify(ls1));
+check("  «v9» alone finds the v9 takes (no v90, no v4); «\"кодах v4\"» the v4 ones; a word only a workspace's name holds («против», «🧪») still finds its takes; an ID's piece finds its take",
+  !ls1.err && ls1.v9 === "Cranium v9, Siesta v9" && ls1.phrase === "Cranium v4, Siesta v4" && ls1.ws === "Cranium v4, Cranium v9, Siesta v4, Siesta v9" && ls1.emoji === "Plain take Plain" && ls1.id === "Siesta v9",
+  JSON.stringify(ls1));
+
+// HERESY 3327 (Viktor 08.12.2026 ~12:20: «Когда я 144 ввёл в поиске, затем выбрал треки, затем в поиске 138, и снова выбрал и эти теки, первое выделение снялось, а должно оставаться активным»)
+section("The Librarian keeps the checked through a new search (3327): checked under «144», then under «138» by box, Shift and the band: all stay; the count says how many the search hides; Compare and the trash's question reach them; one hidden take hidden or taken out is asked; Esc twice clears them all (3410)");
+const ls2 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, HC = window.HeresyCollection, $ = (id) => document.getElementById(id);
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const kept = localStorage.getItem("yue2.workspace"), tabWas = document.body.dataset.tab, viewWas = localStorage.getItem("yue2.collView"), sortWas = localStorage.getItem("yue2.collSort");
+  const nm = (k, i) => "20261208-1200" + k + i + "-nnn2";
+  const row = (k, i) => ({ name: nm(k, i), title: "Миша s" + k + " · " + "abc".charAt(i), created: 1796710000 + Number(k) * 10 - i, seconds: 30, favorite: false, kind: "generated", cot: "off", derived: [],
+    hidden: false, workspaces: ["Пробы Миши"], rating: 0, note: "", seeds: [], fresh: false, regen_of: "", frozen: false, protected: false });
+  const cat = { takes: [0, 1, 2].map((i) => row("144", i)).concat([0, 1, 2].map((i) => row("138", i))), workspaces: ["Пробы Миши"], frozen: [], archived: [], blind: [], trash_days: 30, locks: {}, pins: {} };
+  const posts = [], asked = [], compared = [];
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/catalog")) return json(cat);
+    if (opt && opt.method === "POST" && (u.startsWith("/lab/collection") || u.startsWith("/lab/trash"))) { posts.push(u + " " + opt.body); return json({ takes: cat.takes, moved: [] }); }
+    return real(u, opt); };
+  const D = window.HeresyDialog, confirm0 = D.confirm, C = window.HeresyCompare, takes0 = C && C.takes;
+  D.confirm = (text) => { asked.push(String(text)); return Promise.resolve(false); };
+  if (C) C.takes = (n) => { compared.push(n.slice()); };
+  const s = $("collSearch"), card = (n) => document.querySelector('#collGrid .coll-card[data-name="' + CSS.escape(n) + '"]');
+  const find = async (q) => { s.value = q; s.dispatchEvent(new Event("input", { bubbles: true })); await wait(350); };
+  const box = async (n, shift) => { const b = card(n) && card(n).querySelector("input[data-sel]"); if (!b) return false;
+    b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: !!shift })); await wait(150); return true; };
+  const sel = () => HC.selected().slice().sort();
+  const count = () => ($("collSelCount").textContent + ($("collSelHid") && !$("collSelHid").hidden ? " | " + $("collSelHid").textContent : "")).trim();
+  try {
+    localStorage.removeItem("yue2.workspace"); localStorage.setItem("yue2.collView", "tiles"); localStorage.setItem("yue2.collSort", "new");
+    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(200);
+    await HC.reload(); await wait(250);
+    const all = document.querySelector('#collSide [data-place=""]'); if (all) all.click(); await wait(200);
+    $("collSelNone").click(); await wait(100);
+    // the boxes: two under «144», two under «138»
+    await find("144"); o.n144 = document.querySelectorAll("#collGrid .coll-card[data-name]").length;
+    await box(nm("144", 0)); await box(nm("144", 1));
+    await find("138"); await box(nm("138", 0)); await box(nm("138", 1));
+    o.boxes = sel().length; o.count = count();
+    // Compare and the trash's question reach the hidden ones too
+    $("collCompare").click(); await wait(100); o.compared = compared.length ? compared[0].length : 0;
+    $("collTrash").click(); await wait(200); o.trashAsk = asked.slice(-1)[0] || "";
+    // Shift from a take another search showed: no range out of sight, only the take clicked
+    $("collSelNone").click(); await wait(100);
+    await find("144"); await box(nm("144", 2));
+    await find("138"); await box(nm("138", 0), true);
+    o.shift = sel().join(",") === [nm("138", 0), nm("144", 2)].sort().join(",") ? "one" : sel().length + " checked";
+    // the band without Ctrl over the «138» takes: what another search checked stays
+    $("collSelNone").click(); await wait(100);
+    await find("144"); await box(nm("144", 0)); await box(nm("144", 1));
+    await find("138");
+    // an empty spot of the grid, as a hand starts a band: right of the last card in its row, else in the gap between the first two, else under the cards;
+    // dragged from there over the cards. What it touched is checked beside what «144» checked
+    const cards = [...document.querySelectorAll("#collGrid .coll-card[data-name]")].map((c) => c.getBoundingClientRect()), g = $("collGrid").getBoundingClientRect();
+    const L = Math.min(...cards.map((r) => r.left)), R = Math.max(...cards.map((r) => r.right)), Tp = Math.min(...cards.map((r) => r.top)), B = Math.max(...cards.map((r) => r.bottom));
+    const spots = [[[Math.min(g.right - 4, R + 20), Tp + 12], [L + 10, B - 10]]];
+    if (cards.length > 1 && cards[1].left > cards[0].right) spots.push([[(cards[0].right + cards[1].left) / 2, Tp + 12], [R - 10, B - 10]]);
+    spots.push([[L + 10, Math.min(g.bottom - 3, B + 5)], [R - 10, Tp + 10]]);
+    const ok = (p) => { const el = document.elementFromPoint(p[0], p[1]); return el && (el === $("collGrid") || $("collGrid").contains(el)) && !el.closest(".coll-card") ? el : null; };
+    const pick = spots.find((sp) => ok(sp[0])), at = pick && ok(pick[0]);
+    if (!at) o.band = "no empty spot: " + JSON.stringify({ g: [g.left, g.top, g.right, g.bottom], cards: [L, Tp, R, B], at: spots.map((sp) => { const el = document.elementFromPoint(sp[0][0], sp[0][1]); return el ? el.className : "none"; }) });
+    else {
+      const [x0, y0] = pick[0], [x1, y1] = pick[1];
+      at.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, clientX: x0, clientY: y0 }));
+      for (let k = 1; k <= 6; k++) { document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: x0 + (x1 - x0) * k / 6, clientY: y0 + (y1 - y0) * k / 6 })); await wait(60); }
+      await wait(150);
+      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0, clientX: x1, clientY: y1 })); await wait(200);
+      const now = sel();
+      o.band = { spot: spots.indexOf(pick), kept: now.includes(nm("144", 0)) && now.includes(nm("144", 1)), touched: now.filter((n) => n.indexOf("1200138") >= 0).length, n: now.length };
+      o.bandCount = count();
+    }
+    // one take, hidden by the search: Hide asks first (it went without a word when one was checked)
+    $("collSelNone").click(); await wait(100);
+    await find("144"); await box(nm("144", 0));
+    await find("138");
+    const n0 = asked.length, p0 = posts.length;
+    $("collHide").click(); await wait(250);
+    o.hideAsk = asked.length > n0 ? asked[asked.length - 1] : ""; o.hidePosted = posts.length - p0;
+    // Esc twice (3410: the first only says so) clears every checked one, those the search hides with the rest
+    await find("144"); await box(nm("144", 1)); await find("138"); await box(nm("138", 2));
+    s.blur(); document.body.focus();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await wait(150);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await wait(150);
+    o.esc = sel().length; o.escCount = $("collBulk").hidden;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real; D.confirm = confirm0; if (C) C.takes = takes0;
+    $("collSelNone").click();
+    if (kept === null) localStorage.removeItem("yue2.workspace"); else localStorage.setItem("yue2.workspace", kept);
+    if (viewWas === null) localStorage.removeItem("yue2.collView"); else localStorage.setItem("yue2.collView", viewWas);
+    if (sortWas === null) localStorage.removeItem("yue2.collSort"); else localStorage.setItem("yue2.collSort", sortWas);
+    s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true }));
+    await HC.reload(); await wait(150);
+    const t = document.querySelector('.topbar [data-tab="' + (tabWas || "create") + '"]'); if (t) t.click(); await wait(150);
+  }
+  return o; })()`);
+check("two checked under «144», two more under «138»: all four stay checked; the count says «4 selected» and «2 hidden by the search»",
+  !ls2.err && ls2.n144 === 3 && ls2.boxes === 4 && /^4 selected/.test(ls2.count) && / \| 2 hidden by the search$/.test(ls2.count), JSON.stringify(ls2));
+check("  Compare takes the four; the trash asks for 4 takes and says 2 of them are hidden by the search",
+  !ls2.err && ls2.compared === 4 && /Move 4 takes to the trash\?/.test(ls2.trashAsk) && /2 of them are hidden by the search/.test(ls2.trashAsk), JSON.stringify({ compared: ls2.compared, trashAsk: ls2.trashAsk }));
+check("  Shift+click under «138» after a click under «144»: the one take clicked, no range from a take out of sight",
+  !ls2.err && ls2.shift === "one", JSON.stringify({ shift: ls2.shift }));
+check("  the band without Ctrl over the «138» takes: what it touches is checked and the two «144» ones stay checked beside them; the count says 2 hidden",
+  !ls2.err && !!ls2.band && ls2.band.kept === true && ls2.band.touched >= 2 && ls2.band.n === 2 + ls2.band.touched && / \| 2 hidden by the search$/.test(ls2.bandCount || ""), JSON.stringify({ band: ls2.band, bandCount: ls2.bandCount }));
+check("  one checked take the search hides: Hide asks first («Hide 1 take…», «1 of them is hidden by the search», one said as one: 3330) and nothing is sent when it is declined; Esc twice clears every checked take, hidden ones too (3410)",
+  !ls2.err && /Hide 1 take from the lists\?/.test(ls2.hideAsk) && /1 of them is hidden by the search: checked under another one, this reaches it too\./.test(ls2.hideAsk) && ls2.hidePosted === 0 && ls2.esc === 0 && ls2.escCount === true,
+  JSON.stringify({ hideAsk: ls2.hideAsk, hidePosted: ls2.hidePosted, esc: ls2.esc, escCount: ls2.escCount }));
+
+// HERESY 3330 (the verifier of 3327: the take's own words first took the 🧪 workspaces' takes away as soon as one title held 🧪, against 1167 and 2919b, and still
+// let «v9 против» bring the v4 takes; an ID's tail typed short no longer found its take; the Writer's search took the new rules unsaid)
+section("The Librarian's search weighs a place's name for a code (3330): each word on its own again, a workspace's name and emoji as its takes' own (1167, 2919b) whatever other titles hold; a name with two codes of a kind («v4 против v9») answers for neither; an ID's tail found as it is typed; the Writer's search says its rules");
+const lsb = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, HC = window.HeresyCollection;
+  const W = "v4 против v9 · NAR на настоящих кодах", ID = "20261104-180155-blind-1e53bb";
+  const T = (q, f) => HC.matcher(q)(f) ? 1 : 0, P = (q, f, at) => HC.matcher(q)(f, at) ? 1 : 0;
+  // the matcher alone: an ID's tail by its pieces; a code whole elsewhere; a place's name weighed for a code, its levels apart; a quote left on a word's edge
+  o.unit = [T("1e53", [ID]), T("e53bb", [ID]), T("53bb", [ID]), T("1e", [ID]), T("5c", ["x-a5c3e1"]), T("5c", ["5cd"]), T("v9", ["probe v90"]),
+    P("v9", ["Siesta · 5 NAR v4 → x3 v3*"], [W]), P("v9", ["Siesta · 1 оригинал"], [W]), P("v9 против", ["Siesta · 5b NAR v9"], [W]), P("v4 v9", ["Siesta · 5 NAR v4"], [W]),
+    P('"v4 против v9"', ["Siesta · 5 NAR v4"], [W]), P("s144", ["Миша · СТОЙ"], ["Миша · P2 v2 s144"]), P("v3", ["x"], ["Decoders v1 v3 / v1"]), P("v1", ["x"], ["Decoders v1 v3 / v1"]),
+    P("🧪", ["Валькирия · A"], ["🧪 Валькирия · стили"]), P("кодах !v4", ["Siesta · 5b NAR на настоящих кодах v9"], [W]), T("вздохнул»", ["и вздохнул» он"])].join("");
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const kept = localStorage.getItem("yue2.workspace"), tabWas = document.body.dataset.tab, viewWas = localStorage.getItem("yue2.collView");
+  const row = (n, title, ws) => ({ name: "20261209-0200" + String(n).padStart(2, "0") + "-nnnb", title: title, created: 1796800000 + n, seconds: 19, favorite: false, kind: "generated", cot: "off", derived: [],
+    hidden: false, workspaces: ws, rating: 0, note: "", seeds: [], fresh: false, regen_of: "", frozen: false, protected: false });
+  const cat = { takes: [row(1, "Siesta · 5b NAR на настоящих кодах v9 (метка 6) → x3 v3*", [W]), row(2, "Cranium · 5b NAR на настоящих кодах v9 (метка 6) → x3 v3*", [W]),
+    row(3, "Siesta · 5 NAR на настоящих кодах v4 (метка 6) → x3 v3*", [W]), row(4, "Cranium · 5 NAR на настоящих кодах v4 (метка 6) → x3 v3*", [W]), row(5, "Siesta · 1 оригинал (lossless)", [W]),
+    row(6, "Валькирия · A", ["Probe P9"]), row(7, "Валькирия · B", ["Probe P9 / Круг"]), row(8, "🧪 Тизер · склейка", ["Other"]), row(9, "Против течения · баллада", ["Other"])],
+    workspaces: [W, "Probe P9", "Probe P9 / Круг", "Other"], ws_emoji: { "Probe P9": "🧪" }, frozen: [], archived: [], blind: [], trash_days: 30, locks: {}, pins: {} };
+  window.fetch = (u, opt) => { u = String(u); if (u.startsWith("/lab/catalog")) return json(cat); return real(u, opt); };
+  const s = document.getElementById("collSearch");
+  const label = (t) => { const m = t.match(/\\bv\\d\\b/); return m ? t.split(" · ")[0] + " " + m[0] : t; };
+  const find = async (q) => { s.value = q; s.dispatchEvent(new Event("input", { bubbles: true })); await wait(350);
+    return [...document.querySelectorAll("#collGrid .coll-card .coll-title-text, #collGrid .coll-row .coll-title-text")].map((e) => label(e.textContent.trim())).sort().join(", "); };
+  try {
+    localStorage.removeItem("yue2.workspace"); localStorage.setItem("yue2.collView", "tiles");
+    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(200);
+    await HC.reload(); await wait(250);
+    const all = document.querySelector('#collSide [data-place=""]'); if (all) all.click(); await wait(200);
+    o.tip = s.dataset.tip || "";
+    o.emoji = await find("🧪");
+    o.against = await find("против");
+    o.v9against = await find("v9 против");
+    o.nar = await find("NAR v9 против");
+    o.v9all = await find("настоящих кодах v9");
+    o.both = await find("v4 v9");
+    await find("");
+    const place = [...document.querySelectorAll("#collSide [data-place]")].find((b) => b.dataset.place === W);
+    if (place) { place.click(); await wait(250); o.v9in = await find("v9"); } else o.v9in = "no place";
+    await find("");
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real;
+    if (kept === null) localStorage.removeItem("yue2.workspace"); else localStorage.setItem("yue2.workspace", kept);
+    if (viewWas === null) localStorage.removeItem("yue2.collView"); else localStorage.setItem("yue2.collView", viewWas);
+    s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true }));
+    await HC.reload(); await wait(150);
+  }
+  // the Writer: the same matcher over a document's four parts, and its field's tip says so
+  const WR = window.HeresyWriter, ws = document.getElementById("wrSearch");
+  const doc = (id, title, body) => ({ id: id, title: title, hay: [title, "folk", body, ""].join("\\n"), excerpt: body, style: "folk", created: 1796800000, updated: 1796800000 + id.length, takes: 0, versions: 0, realm: "creator" });
+  const docs = [doc("nnnb-a", "Alpha", "решение на кодах v9"), doc("nnnb-bb", "Beta", "решение на кодах v90"), doc("nnnb-ccc", "Gamma", "решение на кодах v4, а не v9 кодах")];
+  try {
+    window.fetch = (u, opt) => { u = String(u); if (u.startsWith("/lab/writer") && !(opt && opt.method && opt.method !== "GET") && !/[?&]id=/.test(u)) return json({ docs: docs }); return real(u, opt); };
+    document.querySelector('.topbar [data-tab="write"]').click(); await wait(250);
+    await WR.reload(); await wait(250);
+    const wfind = async (q) => { ws.value = q; ws.dispatchEvent(new Event("input", { bubbles: true })); await wait(250);
+      return [...document.querySelectorAll("#wrList .wr-item-title")].map((e) => e.textContent.trim()).filter((t) => /^(Alpha|Beta|Gamma)$/.test(t)).sort().join(", "); };
+    o.wrTip = ws.dataset.tip || "";
+    o.wrV9 = await wfind("v9");
+    o.wrPhrase = await wfind('"кодах v9"');
+    o.wrNot = await wfind("решение !v4");
+    await wfind("");
+  } catch (e) { o.wrErr = String(e && e.stack || e); }
+  finally {
+    window.fetch = real;
+    if (ws) { ws.value = ""; ws.dispatchEvent(new Event("input", { bubbles: true })); }
+    await WR.reload(); await wait(150);
+    const t = document.querySelector('.topbar [data-tab="' + (tabWas || "create") + '"]'); if (t) t.click(); await wait(150);
+  }
+  return o; })()`);
+check("the matcher: an ID's tail found by its pieces (1e53, e53bb, 53bb, 1e) as 2058 had it; a code whole elsewhere (5c not 5cd, v9 not v90); a place's name with another code of the kind answers for neither (v9 not on a v4 take or an original in «v4 против v9»), its own codes typed together or in quotes do; a level of a path on its own; 🧪 by a place; «кодах !v4» keeps a v9 take there; a quote left on a word's edge",
+  !!lsb && lsb.unit === "111110000111101111", JSON.stringify(lsb && lsb.unit));
+check("  «🧪» finds the takes of the 🧪 workspace and its section beside a title that begins with 🧪 (2919b); «против» finds the five takes of «v4 против v9 · …» beside a title that holds it (1167)",
+  !lsb.err && lsb.emoji === "Валькирия · A, Валькирия · B, 🧪 Тизер · склейка" && lsb.against === "Cranium v4, Cranium v9, Siesta v4, Siesta v9, Siesta · 1 оригинал (lossless), Против течения · баллада",
+  JSON.stringify({ emoji: lsb.emoji, against: lsb.against, err: lsb.err }));
+check("  «v9 против», «NAR v9 против» and «настоящих кодах v9» find the two v9 takes, never the v4 ones or the original; «v4 v9» all of that workspace's; inside it «v9» the two v9 takes; the field's tip says a name with another code of the kind answers for neither",
+  !lsb.err && lsb.v9against === "Cranium v9, Siesta v9" && lsb.nar === "Cranium v9, Siesta v9" && lsb.v9all === "Cranium v9, Siesta v9" &&
+  lsb.both === "Cranium v4, Cranium v9, Siesta v4, Siesta v9, Siesta · 1 оригинал (lossless)" && lsb.v9in === "Cranium v9, Siesta v9" &&
+  /answers for neither/.test(lsb.tip) && !/only when no take's own words answer/.test(lsb.tip), JSON.stringify({ v9against: lsb.v9against, nar: lsb.nar, v9all: lsb.v9all, both: lsb.both, v9in: lsb.v9in, tip: /answers for neither/.test(lsb.tip), err: lsb.err }));
+check("  the Writer's search, the Librarian's matcher over a document's four parts: «v9» finds the v9 document (not v90), «\"кодах v9\"» the one with the phrase, «решение !v4» leaves out the v4 one; its field's tip says so",
+  !lsb.wrErr && lsb.wrV9 === "Alpha, Gamma" && lsb.wrPhrase === "Alpha" && lsb.wrNot === "Alpha, Beta" && /«v9» never finds v90 or v4/.test(lsb.wrTip) && /Words in quotes/.test(lsb.wrTip),
+  JSON.stringify({ wrV9: lsb.wrV9, wrPhrase: lsb.wrPhrase, wrNot: lsb.wrNot, wrTip: lsb.wrTip.slice(0, 120), wrErr: lsb.wrErr }));
+
+// HERESY 3392 (the re-verifier of 3330: inside «v4 против v9 · NAR на настоящих кодах» «v9 !v4» found nothing, the v9 typed made the name answer for the v4
+// left out; «v9*» brought the v4 takes and the original, a pattern was never weighed; «"против v9"», a piece of the name in quotes, found none of its takes;
+// the tip said «answers for neither» while «v4 v9» made it answer for both)
+section("The Librarian's search leaves out a code alone and weighs a pattern of codes (3392): inside «v4 против v9 · …» «v9 !v4» and «настоящих кодах v9 !v4» find the v9 takes, «v4 !v9» the v4 ones; «v9*» the v9 takes alone; «\"против v9\"» all of that workspace's takes; the tip says when such a name answers");
+const lsc = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, HC = window.HeresyCollection;
+  const W = "v4 против v9 · NAR на настоящих кодах", D = "Декодер · F32, BF16, F16, Q8";
+  const P = (q, f, at) => HC.matcher(q)(f, at) ? 1 : 0;
+  // the matcher alone: a code left out weighed by itself, whatever codes are looked for; a pattern of codes weighed as they are, one with another word as
+  // typed; a phrase with another word found in the name as typed, codes alone in quotes weighed; «v4 v9» and «кодах !v4» as 3330 had them
+  o.unit = [P("v9 !v4", ["Siesta · 5b NAR v9"], [W]), P("v4 !v9", ["Siesta · 5 NAR v4"], [W]), P("v9 !v4", ["Siesta · 5 NAR v4"], [W]), P("настоящих кодах v9 !v4", ["Siesta · 5b NAR на настоящих кодах v9"], [W]),
+    P("f32 !f16", ["Siesta · F32"], [D]), P("v9*", ["Siesta · 5 NAR v4"], [W]), P("v9*", ["Siesta · 5b NAR v9"], [W]), P("*v9", ["Siesta · 1 оригинал"], [W]), P("!v9*", ["Siesta · 1 оригинал"], [W]),
+    P("v4*v9", ["Siesta · 1 оригинал"], [W]), P("против*v9", ["Siesta · 1 оригинал"], [W]), P('"против v9"', ["Siesta · 1 оригинал"], [W]), P('"v9"', ["Siesta · 5 NAR v4"], [W]),
+    P('!"против v9"', ["Siesta · 5b NAR v9"], [W]), P("v4 v9", ["Siesta · 1 оригинал"], [W]), P("кодах !v4", ["Siesta · 5b NAR на настоящих кодах v9"], [W])].join("");
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const kept = localStorage.getItem("yue2.workspace"), tabWas = document.body.dataset.tab, viewWas = localStorage.getItem("yue2.collView");
+  const row = (n, title, ws) => ({ name: "20261210-0300" + String(n).padStart(2, "0") + "-nnnc", title: title, created: 1796900000 + n, seconds: 19, favorite: false, kind: "generated", cot: "off", derived: [],
+    hidden: false, workspaces: ws, rating: 0, note: "", seeds: [], fresh: false, regen_of: "", frozen: false, protected: false });
+  const cat = { takes: [row(1, "Siesta · 5b NAR на настоящих кодах v9 (метка 6) → x3 v3*", [W]), row(2, "Cranium · 5b NAR на настоящих кодах v9 (метка 6) → x3 v3*", [W]),
+    row(3, "Siesta · 5 NAR на настоящих кодах v4 (метка 6) → x3 v3*", [W]), row(4, "Cranium · 5 NAR на настоящих кодах v4 (метка 6) → x3 v3*", [W]), row(5, "Siesta · 1 оригинал (lossless)", [W])],
+    workspaces: [W], frozen: [], archived: [], blind: [], trash_days: 30, locks: {}, pins: {} };
+  window.fetch = (u, opt) => { u = String(u); if (u.startsWith("/lab/catalog")) return json(cat); return real(u, opt); };
+  const s = document.getElementById("collSearch");
+  const label = (t) => { const m = t.match(/\\bv\\d\\b/); return m ? t.split(" · ")[0] + " " + m[0] : t.split(" · ")[0] + " original"; };
+  const find = async (q) => { s.value = q; s.dispatchEvent(new Event("input", { bubbles: true })); await wait(350);
+    return [...document.querySelectorAll("#collGrid .coll-card .coll-title-text, #collGrid .coll-row .coll-title-text")].map((e) => label(e.textContent.trim())).sort().join(", "); };
+  try {
+    localStorage.removeItem("yue2.workspace"); localStorage.setItem("yue2.collView", "tiles");
+    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(200);
+    await HC.reload(); await wait(250);
+    o.tip = s.dataset.tip || "";
+    const place = [...document.querySelectorAll("#collSide [data-place]")].find((b) => b.dataset.place === W);
+    if (place) {
+      place.click(); await wait(250);
+      for (const q of ["v9 !v4", "настоящих кодах v9 !v4", "v4 !v9", "кодах !v4", "v9*", "v4*", "\\"против v9\\"", "\\"v9\\"", "v4 v9"]) o[q] = await find(q);
+    } else o.err = "no place";
+    await find("");
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real;
+    if (kept === null) localStorage.removeItem("yue2.workspace"); else localStorage.setItem("yue2.workspace", kept);
+    if (viewWas === null) localStorage.removeItem("yue2.collView"); else localStorage.setItem("yue2.collView", viewWas);
+    s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true }));
+    await HC.reload(); await wait(150);
+    const t = document.querySelector('.topbar [data-tab="' + (tabWas || "create") + '"]'); if (t) t.click(); await wait(150);
+  }
+  return o; })()`);
+check("the matcher: a code left out is weighed by itself whatever codes are looked for («v9 !v4» keeps a v9 take, «f32 !f16» an F32 one in «Декодер · F32, BF16, F16, Q8»); a pattern of codes is weighed («v9*» not on a v4 take, «*v9» not on the original, «!v9*» keeps it; «v4*v9» finds it); a pattern or a phrase with another word is found in the name as typed («против*v9», «\"против v9\"»); «\"v9\"» weighed; «v4 v9» and «кодах !v4» as 3330 had them",
+  !!lsc && lsc.unit === "1101101011110011", JSON.stringify(lsc && lsc.unit));
+const two = (v) => "Cranium " + v + ", Siesta " + v, five = "Cranium v4, Cranium v9, Siesta original, Siesta v4, Siesta v9";
+check("  inside «v4 против v9 · …»: «v9 !v4» and «настоящих кодах v9 !v4» find the two v9 takes, «v4 !v9» the two v4 ones (nothing on 3330); «кодах !v4» the v9 ones and the original as before",
+  !lsc.err && lsc["v9 !v4"] === two("v9") && lsc["настоящих кодах v9 !v4"] === two("v9") && lsc["v4 !v9"] === two("v4") && lsc["кодах !v4"] === "Cranium v9, Siesta original, Siesta v9", JSON.stringify(Object.fromEntries(Object.entries(lsc).filter((e) => e[0] !== "tip" && e[0] !== "unit"))));
+check("  there «v9*» finds the two v9 takes and «v4*» the two v4 ones, never the other code's or the original; «\"против v9\"», a piece of its name in quotes, all five; «\"v9\"» the two v9 ones; «v4 v9» all five",
+  !lsc.err && lsc["v9*"] === two("v9") && lsc["v4*"] === two("v4") && lsc['"против v9"'] === five && lsc['"v9"'] === two("v9") && lsc["v4 v9"] === five, JSON.stringify(Object.fromEntries(Object.entries(lsc).filter((e) => e[0] !== "tip" && e[0] !== "unit"))));
+check("  the field's tip says such a name answers for neither unless both are looked for («v9», «v9*» and «v9 !v4» the v9 takes, «v4 v9» all) and that words in quotes are found in it as typed («\"против v9\"»), codes alone in quotes weighed",
+  /answers for neither unless you look for both/.test(lsc.tip) && /«v9», «v9\*» and «v9 !v4»/.test(lsc.tip) && /«v4 v9» all of them/.test(lsc.tip) && /in such a name too: «"кодах v9"», «"против v9"»; codes alone in quotes/.test(lsc.tip),
+  JSON.stringify(lsc.tip.slice(300, 900)));
+
+// HERESY 3393 (the re-verifier of 3392: a pattern of codes alone was refused by a place's name holding another code of its kind the pattern does not name,
+// even a pattern that spells that name, «v3*v3s» inside «Декодеры v1, v3, v3s (07.12)» and «f32*bf16» inside «Декодер · F32, BF16, F16, Q8» found nothing,
+// 24 and 16 on 3327 and 3330; and a code the pattern meets itself counted as foreign to it: «bf1*» found 12 of D's 16, BF16 the only code of its kind)
+section("The Librarian's search: two codes in a pattern found as typed and one code weighed as the codes it meets (3393): «v3*v3s» inside «Декодеры v1, v3, v3s (07.12)» and «f32*bf16» inside «Декодер · F32, BF16, F16, Q8» find all their takes; «bf1*» there all of them, BF16 the only bf code; «v3*», «f1*» and «v9*» still weighed; the tip says so");
+const lsd = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, HC = window.HeresyCollection;
+  const V = "Декодеры v1, v3, v3s (07.12)", D = "Декодер · F32, BF16, F16, Q8";
+  const P = (q, at) => HC.matcher(q)(["song A", "20261210-000000-aaaa", ""], [at]) ? 1 : 0;
+  // the matcher alone, one take titled «song A» in a place: a pattern of two codes spells the name (1), one code meets its own (1: v3s, v90, s144, BF16),
+  // and is still weighed against another code of its kind (0: v4 beside v9, v4 beside v90, F32 beside F16); codes alone in quotes still weighed (0)
+  o.unit = [P("v3*v3s", V), P("v1*v3s", V), P("f32*bf16", D), P("p2*v2", "P2 v2 против P1 v1"), P("bf1*", D), P("v3*", "Декодер v3s"), P("v9?", "Тест v90"), P("s14*", "Миша · s144"),
+    P("v9*", "v4 против v9"), P("v9?", "v4 против v90"), P("*f16", D), P("f1*", D), P("!bf1*", D), P("!v3*v3s", V), P('"p2 v2"', "P2 v2 против P1 v1"), P("v3*", V)].join("");
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const kept = localStorage.getItem("yue2.workspace"), tabWas = document.body.dataset.tab, viewWas = localStorage.getItem("yue2.collView");
+  const row = (n, title, ws) => ({ name: "20261210-0400" + String(n).padStart(2, "0") + "-dddc", title: title, created: 1796910000 + n, seconds: 19, favorite: false, kind: "generated", cot: "off", derived: [],
+    hidden: false, workspaces: ws, rating: 0, note: "", seeds: [], fresh: false, regen_of: "", frozen: false, protected: false });
+  const cat = { takes: [row(1, "хардкор-техно 1 · 2 v1 релиз", [V]), row(2, "хардкор-техно 1 · 2 v1 релиз · RS x3 v3", [V]), row(3, "хардкор-техно 1 · 2 v1 релиз · RS x3 v3*", [V]),
+    row(4, "Siesta · F32", [D]), row(5, "Siesta · BF16", [D]), row(6, "Siesta · F16", [D]), row(7, "Siesta · Q8", [D])],
+    workspaces: [V, D], frozen: [], archived: [], blind: [], trash_days: 30, locks: {}, pins: {} };
+  window.fetch = (u, opt) => { u = String(u); if (u.startsWith("/lab/catalog")) return json(cat); return real(u, opt); };
+  const s = document.getElementById("collSearch");
+  const label = (t) => t.indexOf("Siesta") === 0 ? t.split(" · ")[1] : t.indexOf("x3 v3*") > 0 ? "v3*" : t.indexOf("x3 v3") > 0 ? "v3" : "v1";
+  const find = async (q) => { s.value = q; s.dispatchEvent(new Event("input", { bubbles: true })); await wait(350);
+    return [...document.querySelectorAll("#collGrid .coll-card .coll-title-text, #collGrid .coll-row .coll-title-text")].map((e) => label(e.textContent.trim())).sort().join(", "); };
+  const open = async (P) => { await find(""); const place = [...document.querySelectorAll("#collSide [data-place]")].find((b) => b.dataset.place === P); if (!place) return false; place.click(); await wait(250); return true; };
+  try {
+    localStorage.removeItem("yue2.workspace"); localStorage.setItem("yue2.collView", "tiles");
+    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(200);
+    await HC.reload(); await wait(250);
+    o.tip = s.dataset.tip || "";
+    if (await open(V)) { for (const q of ["v3*v3s", "v1*v3s", "v3*", "!v3*v3s"]) o["V " + q] = await find(q); } else o.err = "no place V";
+    if (await open(D)) { for (const q of ["f32*bf16", "f32*q8", "bf1*", "f1*", "!bf1*", "f32 !f16"]) o["D " + q] = await find(q); } else o.err = "no place D";
+    await find("");
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real;
+    if (kept === null) localStorage.removeItem("yue2.workspace"); else localStorage.setItem("yue2.workspace", kept);
+    if (viewWas === null) localStorage.removeItem("yue2.collView"); else localStorage.setItem("yue2.collView", viewWas);
+    s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true }));
+    await HC.reload(); await wait(150);
+    const t = document.querySelector('.topbar [data-tab="' + (tabWas || "create") + '"]'); if (t) t.click(); await wait(150);
+  }
+  return o; })()`);
+const lsdShow = JSON.stringify(Object.fromEntries(Object.entries(lsd || {}).filter((e) => e[0] !== "tip" && e[0] !== "unit")));
+check("the matcher: a pattern of two codes is found as typed in a name that spells it («v3*v3s», «v1*v3s», «f32*bf16», «p2*v2»); a pattern of one code takes the codes it meets as its own («bf1*» BF16, «v3*» v3s, «v9?» v90, «s14*» s144) and is still weighed against another of their kind («v9*» beside v4, «v9?» v90 beside v4, «*f16» and «f1*» beside F32); «!bf1*» and «!v3*v3s» leave the take out; «\"p2 v2\"» in quotes still weighed",
+  !!lsd && lsd.unit === "1111111100000000", JSON.stringify(lsd && lsd.unit));
+check("  inside «Декодеры v1, v3, v3s (07.12)»: «v3*v3s» and «v1*v3s» find its three takes (nothing on 3392), «!v3*v3s» none; «v3*» only the two whose own words say v3, as on 3392",
+  !lsd.err && lsd["V v3*v3s"] === "v1, v3, v3*" && lsd["V v1*v3s"] === "v1, v3, v3*" && lsd["V !v3*v3s"] === "" && lsd["V v3*"] === "v3, v3*", lsdShow);
+check("  inside «Декодер · F32, BF16, F16, Q8»: «f32*bf16» and «f32*q8» find its four takes (nothing on 3392), «bf1*» all four (BF16 alone on 3392), «!bf1*» none; «f1*» the BF16 and F16 ones, «f32 !f16» the F32 one, as on 3392",
+  !lsd.err && lsd["D f32*bf16"] === "BF16, F16, F32, Q8" && lsd["D f32*q8"] === "BF16, F16, F32, Q8" && lsd["D bf1*"] === "BF16, F16, F32, Q8" && lsd["D !bf1*"] === "" && lsd["D f1*"] === "BF16, F16" && lsd["D f32 !f16"] === "F32", lsdShow);
+check("  the field's tip says two codes joined by * are found in such a name as typed («f32*bf16»), and keeps 3392's words",
+  /two codes joined by \* are found as typed in such a name too: «f32\*bf16»/.test(lsd.tip) && /answers for neither unless you look for both/.test(lsd.tip), JSON.stringify(lsd.tip.slice(700, 1100)));
+
+// HERESY 3410 (Viktor 10.12.2026: «По ESC выделение пусть снимается. Для страховки можно изменить на двойную последовательность Esc+Esc.»): the Librarian's
+// Esc clears the checked only twice. The keys pressed as a hand presses them (CDP Input), on 3327's kind of takes (the lab's catalog given by the page's
+// fetch): four checked under «144» and «138», the search left on «138», so two of them hidden by it
+section("The Librarian's Esc clears the checked only twice (3410): one Esc keeps them and says «Esc again clears 4 checked» in the bar; a second within 1.5 s clears all, those the search hides too; one after the hint has gone clears nothing and says it again; ✕ clears at once; Esc with ☰ or the sort menu open closes only that; Esc in the search field empties the field");
+const esc3410 = async () => {
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+};
+const read3410 = (ms) => ev(`(async () => { await new Promise((r) => setTimeout(r, ${ms || 60})); const W = window.__e3410; return W ? W.read() : { gone: true }; })()`);
+const e34 = { start: await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, HC = window.HeresyCollection, $ = (id) => document.getElementById(id);
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const nm = (k, i) => "20261210-1200" + k + i + "-esc2";
+  const row = (k, i) => ({ name: nm(k, i), title: "Esc s" + k + " · " + "abc".charAt(i), created: 1796800000 + Number(k) * 10 - i, seconds: 30, favorite: false, kind: "generated", cot: "off",
+    derived: [], hidden: false, workspaces: ["Esc twice"], rating: 0, note: "", seeds: [], fresh: false, regen_of: "", frozen: false, protected: false });
+  const cat = { takes: [0, 1, 2].map((i) => row("144", i)).concat([0, 1, 2].map((i) => row("138", i))), workspaces: ["Esc twice"], frozen: [], archived: [], blind: [], trash_days: 30, locks: {}, pins: {} };
+  const W = window.__e3410 = { real: real, kept: localStorage.getItem("yue2.workspace"), tab: document.body.dataset.tab, view: localStorage.getItem("yue2.collView"), sort: localStorage.getItem("yue2.collSort") };
+  window.fetch = (u, opt) => { u = String(u);
+    if (u.startsWith("/lab/catalog")) return json(cat);
+    if (opt && opt.method === "POST" && (u.startsWith("/lab/collection") || u.startsWith("/lab/trash"))) return json({ takes: cat.takes, moved: [] });
+    return real(u, opt); };
+  W.find = async (q) => { const s = $("collSearch"); s.value = q; s.dispatchEvent(new Event("input", { bubbles: true })); await wait(350); };
+  W.box = async (n) => { const c = document.querySelector('#collGrid .coll-card[data-name="' + CSS.escape(n) + '"]'), b = c && c.querySelector("input[data-sel]"); if (!b) return false;
+    b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); await wait(150); return true; };
+  W.read = () => { const h = $("collEscHint"), hd = $("collSelHid"); return { sel: HC.selected().length, bar: !$("collBulk").hidden, hint: h && !h.hidden ? h.textContent : "",
+    hid: hd && !hd.hidden ? hd.textContent : "", q: $("collSearch").value, cards: document.querySelectorAll("#collGrid .coll-card[data-name]").length,
+    field: document.activeElement === $("collSearch"), more: !$("headMorePop").classList.contains("is-hidden"), menu: !!document.querySelector(".hm-menu") }; };
+  W.four = async () => { $("collSelNone").click(); await wait(100); await W.find("144"); await W.box(nm("144", 0)); await W.box(nm("144", 1));
+    await W.find("138"); await W.box(nm("138", 0)); await W.box(nm("138", 1)); $("collSearch").blur(); await wait(50); return W.read(); };
+  try {
+    localStorage.removeItem("yue2.workspace"); localStorage.setItem("yue2.collView", "tiles"); localStorage.setItem("yue2.collSort", "new");
+    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(200);
+    await HC.reload(); await wait(250);
+    const all = document.querySelector('#collSide [data-place=""]'); if (all) all.click(); await wait(200);
+    return await W.four();
+  } catch (e) { return { err: String(e && e.stack || e) }; } })()`) };
+// one Esc, then a second at once
+await esc3410(); e34.one = await read3410();
+await esc3410(); e34.two = await read3410();
+// again; the hint in Russian while it shows; then let it go (1.8 s) and press Esc once more
+e34.again = await ev(`window.__e3410.four()`);
+await esc3410(); e34.armed = await read3410();
+e34.ru = await ev(`(async () => { window.RuachI18n.set("ru"); await new Promise((r) => setTimeout(r, 300)); const h = document.getElementById("collEscHint"), t = h && !h.hidden ? h.textContent : "";
+  window.RuachI18n.set("en"); await new Promise((r) => setTimeout(r, 150)); return t; })()`);
+e34.gone = await read3410(1800);
+await esc3410(); e34.late = await read3410();
+// each step below from four checked of its own (the hint gone first), so a check fails on HEAD only where Esc does something new
+e34.x = await ev(`(async () => { await new Promise((r) => setTimeout(r, 1700)); const W = window.__e3410, before = (await W.four()).sel; document.getElementById("collSelNone").click();
+  const r = W.read(); r.before = before; return r; })()`);
+// a menu open: ☰ in the bar, then the Librarian's sort menu
+e34.four2 = await ev(`window.__e3410.four()`);
+e34.moreOpen = await ev(`(() => { document.getElementById("headMore").click(); return !document.getElementById("headMorePop").classList.contains("is-hidden"); })()`);
+await esc3410(); e34.more = await read3410();
+e34.menuOpen = await ev(`(async () => { const before = (await window.__e3410.four()).sel; document.getElementById("collSortBtn").click();
+  for (let i = 0; i < 40 && !document.querySelector(".hm-menu"); i++) await new Promise((r) => setTimeout(r, 50));
+  return before === 4 && !!document.querySelector(".hm-menu"); })()`);
+await esc3410(); e34.menu = await read3410(150);
+// the search field holding «138» with the cursor in it
+e34.inField = await ev(`(async () => { const before = (await window.__e3410.four()).sel, s = document.getElementById("collSearch"); s.focus();
+  return before !== 4 ? "checked " + before : document.activeElement === s ? s.value : "not focused"; })()`);
+await esc3410(); e34.field = await read3410(400);
+e34.end = await ev(`(async () => { const W = window.__e3410, $ = (id) => document.getElementById(id), HC = window.HeresyCollection; if (!W) return false;
+  window.fetch = W.real; $("collSelNone").click(); const s = $("collSearch"); s.blur(); s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true }));
+  if (W.kept === null) localStorage.removeItem("yue2.workspace"); else localStorage.setItem("yue2.workspace", W.kept);
+  if (W.view === null) localStorage.removeItem("yue2.collView"); else localStorage.setItem("yue2.collView", W.view);
+  if (W.sort === null) localStorage.removeItem("yue2.collSort"); else localStorage.setItem("yue2.collSort", W.sort);
+  await HC.reload(); await new Promise((r) => setTimeout(r, 150));
+  const t = document.querySelector('.topbar [data-tab="' + (W.tab || "create") + '"]'); if (t) t.click(); delete window.__e3410; return true; })()`);
+check("four checked under «144» and «138», the search left on «138»: one Esc keeps all four (2 hidden by the search) and says «Esc again clears 4 checked» in the bar; the search still reads «138»",
+  !e34.start.err && e34.start.sel === 4 && e34.one.sel === 4 && e34.one.hint === "Esc again clears 4 checked" && /^2 hidden by the search$/.test(e34.one.hid) && e34.one.q === "138", JSON.stringify({ start: e34.start, one: e34.one }));
+check("  a second Esc at once clears all four, the two the search hides too; the bar and its hint go", e34.one.sel === 4 && e34.two.sel === 0 && !e34.two.bar && e34.two.hint === "", JSON.stringify(e34.two));
+check("  in Russian the hint reads «Ещё раз Esc снимет выбор: 4»", e34.ru === "Ещё раз Esc снимет выбор: 4", JSON.stringify({ ru: e34.ru }));
+check("  after the hint has gone (1.8 s) an Esc clears nothing and says it again",
+  e34.again.sel === 4 && e34.armed.sel === 4 && e34.armed.hint === "Esc again clears 4 checked" && e34.gone.sel === 4 && e34.gone.hint === "" && e34.late.sel === 4 && e34.late.hint === "Esc again clears 4 checked",
+  JSON.stringify({ armed: e34.armed, gone: e34.gone, late: e34.late }));
+check("  ✕ on the bar clears them at once", e34.x.before === 4 && e34.x.sel === 0 && !e34.x.bar, JSON.stringify(e34.x));
+check("  Esc with ☰ open closes ☰ only: the four stay checked, no hint",
+  e34.four2.sel === 4 && e34.moreOpen === true && !e34.more.more && e34.more.sel === 4 && e34.more.hint === "", JSON.stringify({ moreOpen: e34.moreOpen, more: e34.more }));
+check("  Esc with the Librarian's sort menu open closes that menu only: the four stay checked, no hint",
+  e34.menuOpen === true && !e34.menu.menu && e34.menu.sel === 4 && e34.menu.hint === "", JSON.stringify({ menuOpen: e34.menuOpen, menu: e34.menu }));
+check("  Esc in the search field («138») empties it and the view shows all six takes again; the four stay checked, no hint",
+  e34.inField === "138" && e34.field.q === "" && e34.field.cards === 6 && e34.field.sel === 4 && e34.field.hint === "" && e34.end === true, JSON.stringify({ inField: e34.inField, field: e34.field, end: e34.end }));
+
 // HERESY 3135 (Viktor 01.12.2026: the Librarian's ZIP fetched whole into memory before the browser asked where; two ZIPs «Сохранено · 74.5 МБ» never saved)
 section("Downloads as Chrome's own (3135): the place and the name asked first, the file written there as it comes, «Saved» only once written, under the name given; the save window closed: «Not saved», nothing fetched or kept; a stop writes nothing; a saved file gone said; the ZIP asked at its click; the old way «Handed to the browser»");
 const dl35 = await ev(`(async () => {
@@ -41796,17 +43038,17 @@ const dl35 = await ev(`(async () => {
 check("the save window closed: the row says «Asking where to save it…», then «Not saved: the save window was closed»; nothing fetched, nothing kept in the history",
   !dl35.err && !!dl35.pick && dl35.pick.text === "Asking where to save it…" && !!dl35.cancel && dl35.cancel.text === "Not saved: the save window was closed" && !dl35.cancel.stop &&
   dl35.cancelFetched === 0 && dl35.cancelKept === 0, JSON.stringify(dl35));
-check("  a place given a new name: asked with the link's name and its kind (audio/flac); the row under the name given from then on, the file written there as it comes (percent and bytes), kept in the history only once written, «Saved · 0.5 MB», the history under the name given; ✕ shown only while it comes",
-  !!dl35.run && /^\d+ % · [\d.]+ MB of 0\.5 MB$/.test(dl35.run.text) && dl35.keptEarly === 0 && !!dl35.done && dl35.done.text === "Saved · 0.5 MB" && !dl35.done.stop && !dl35.done.seen && dl35.run.seen &&
+check("  a place given a new name: asked with the link's name and its kind (audio/flac); the row under the name given from then on, the file written there as it comes (percent and bytes), kept in the history only once written, «Saved · 512 KB» (3381: KB under 1 MB), the history under the name given; ✕ shown only while it comes",
+  !!dl35.run && /^\d+ % · [\d.]+ K?B of 512 KB$/.test(dl35.run.text) && dl35.keptEarly === 0 && !!dl35.done && dl35.done.text === "Saved · 512 KB" && !dl35.done.stop && !dl35.done.seen && dl35.run.seen &&
   dl35.file.got === 8 * 65536 && dl35.file.closed && !dl35.file.aborted && dl35.kept.join() === "My mix 3135.flac|My mix 3135.flac|flac" && dl35.picks[1] === "pick:kept-3135.flac:audio/flac", JSON.stringify(dl35));
 check("  ✕ while it is written: «Stopped», nothing saved (the file aborted, the empty file the save window left taken away), not kept; a saved file since gone: «No longer where it was saved…» on its row",
   !!dl35.stopped && dl35.stopped.text === "Stopped" && dl35.stopFile.aborted && !dl35.stopFile.closed && dl35.removed.join() === "stop-3135.bin" && dl35.stopKept === 0 &&
   /^No longer where it was saved/.test(dl35.gone || ""), JSON.stringify({ stopped: dl35.stopped, stopFile: dl35.stopFile, removed: dl35.removed, gone: dl35.gone }));
-check("  no click of the user's at hand and no place: the old way, «Handed to the browser · 0.5 MB» (its tip says only the browser knows whether it saved it), kept as before",
-  !!dl35.handed && dl35.handed.text === "Handed to the browser · 0.5 MB" && /only the browser's own downloads say/.test(dl35.handed.tip) && dl35.handedKept === 1, JSON.stringify(dl35.handed));
+check("  no click of the user's at hand and no place: the old way, «Handed to the browser · 512 KB» (its tip says only the browser knows whether it saved it), kept as before",
+  !!dl35.handed && dl35.handed.text === "Handed to the browser · 512 KB" && /only the browser's own downloads say/.test(dl35.handed.tip) && dl35.handedKept === 1, JSON.stringify(dl35.handed));
 check("  the Librarian's ZIP: its place asked at the Export click with the lab's own name (ruach-studio-librarian-YYYYMMDD-HHMM.zip); closed, nothing packed and said so; chosen, packed and written into it, not asked again",
   dl35.zipChecked === 1 && !!dl35.zipClosed && dl35.zipClosed.packed === 0 && dl35.zipClosed.said && /^pick:ruach-studio-librarian-\d{8}-\d{4}\.zip:application\/zip$/.test(dl35.zipAsk || "") &&
-  !!dl35.zip && dl35.zip.text === "Saved · 0.5 MB" && dl35.zipBytes === 8 * 65536 && dl35.zipSaid, JSON.stringify({ zipChecked: dl35.zipChecked, zipClosed: dl35.zipClosed, zipAsk: dl35.zipAsk, zip: dl35.zip, zipBytes: dl35.zipBytes, zipSaid: dl35.zipSaid }));
+  !!dl35.zip && dl35.zip.text === "Saved · 512 KB" && dl35.zipBytes === 8 * 65536 && dl35.zipSaid, JSON.stringify({ zipChecked: dl35.zipChecked, zipClosed: dl35.zipClosed, zipAsk: dl35.zipAsk, zip: dl35.zip, zipBytes: dl35.zipBytes, zipSaid: dl35.zipSaid }));
 
 // HERESY 3138 (the Compose room seen on 01.12.2026: at 1920 × 1080 with Takes unfolded under the canvas, Setup → Sampling had some 400 px)
 section("Setup's height (3138): from 1400 to 2400 px, Setup has 70 % of the canvas column over unfolded Takes (Takes 220 px at the least), the Passport 56 %; from 2400 px Takes a column of their own");
@@ -41867,6 +43109,57 @@ const dv39 = await ev(`(async () => {
 check("a take made with Standard, Engine → Defaults' pick «Standard, Legacy, Blend» from before: RS x3 v1 offered first, then the picked ones, the take's own lit",
   !dv39.err && dv39.picked === "+ RS x3 v1|Standard*|+ Legacy|+ Blend", JSON.stringify(dv39));
 check("  with no pick: the take's own and RS x3 v1 (the Studio's choices are its own decoders); the mock's decoders again after", /^Standard\*\|\+ RS x3 v1/.test(dv39.ours) && dv39.after === "Standard*|+ Legacy|+ Blend", JSON.stringify(dv39));
+
+// HERESY 3421 (Viktor 11.12.2026: «64-латенты > 256-апскейлер > 256-декодер… внедрения цепочки в Студию для среза 2.2.0»): the 256 chain on the decoder row
+section("The 256 chain on the take's decoder row (3421): «+ RS 256 · U1» where the lab has its weights and the take kept its latents; a click asks the lab's /decode256, the chip waits, the library is read again when it is done; none on a take without latents or with an older lab");
+const d3421 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {};
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const props0 = await (await real("/props")).json();
+  const row = () => [...document.querySelectorAll("#decodeSwitch .chip")].map((b) => b.textContent.trim() + (b.classList.contains("is-on") ? "*" : "")).join("|");
+  const name = [...document.querySelectorAll("#libList .take[data-name]:not(.is-running-row)")].map((x) => x.dataset.name)[0];
+  const take = window.ruachFindTakeFull(name), had = take ? take.latents : undefined;
+  let asks = 0, lib = 0, lab = true, k = 0;
+  const props = () => Object.assign({}, props0, { vaes: props0.vaes.concat([{ name: "mock-3421-" + (++k), label: "M" + k, repo: "m" }]) });
+  try {
+    window.fetch = (u, opt) => {
+      const s = String(u);
+      if (s.startsWith("/props")) return json(props());
+      if (s.startsWith("/lab/vae256")) return lab ? json({ name: "rs-256", label: "RS 256 · U1", ok: true }) : json({ error: "unknown path" }, 404);
+      if (s.startsWith("/lab/decode256")) { asks++; o.asked = s; return asks < 2 ? json({ status: "running", name: name }, 202) : json({ status: "done", take: name + "-rs256", name: name }); }
+      if (s.indexOf("/library") >= 0 && s.indexOf("listen") < 0) lib++;
+      return real(u, opt);
+    };
+    take.latents = true;
+    window.dispatchEvent(new Event("ruach-wake")); await wait(1200);
+    window.ruachOpenTake(name); await wait(700);
+    o.on = row();
+    const b = document.querySelector("#decodeSwitch [data-add-vae256]");
+    o.tip = b ? b.dataset.tip : null;
+    if (b) b.click();
+    await wait(400); o.waiting = row();
+    const lib0 = lib;
+    await wait(4500); o.asks = asks; o.read = lib > lib0; o.after = row();
+    // the library was read again after the decode: the take is a new object now, so the one the page paints is fetched again (3423b)
+    let t2 = window.ruachFindTakeFull(name) || take; const had2 = t2.latents;
+    t2.latents = false; window.ruachOpenTake(name); await wait(600); o.noLatents = row();
+    t2.latents = had2; take.latents = true; t2.latents = true; lab = false;
+    window.dispatchEvent(new Event("ruach-wake")); await wait(1200);
+    window.ruachOpenTake(name); await wait(600); o.oldLab = row();
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real; if (take) take.latents = had; const t3 = window.ruachFindTakeFull(name); if (t3 && t3 !== take) t3.latents = had;
+    window.dispatchEvent(new Event("ruach-wake")); await wait(1200);
+  }
+  o.name = name;
+  return o; })()`);
+check("a take that kept its latents, the lab with the 256 weights: «+ RS 256 · U1» last on its decoder row, its tip the 256 chain's",
+  !d3421.err && /\|\+ RS 256 · U1$/.test(d3421.on || "") && /U1 → D256-W/.test(d3421.tip || ""), JSON.stringify(d3421));
+check("  clicked: the lab asked for that take, the chip waits («Rendering RS 256 · U1…»), asked again until done, then the library read again and the chip as before",
+  (d3421.asked || "").indexOf("/lab/decode256?name=" + encodeURIComponent(d3421.name)) === 0 && /Rendering RS 256 · U1…$/.test(d3421.waiting || "") &&
+  d3421.asks >= 2 && d3421.read && d3421.after === d3421.on, JSON.stringify(d3421));
+check("  a take without latents: no 256 chip; an older lab (no /lab/vae256): none either",
+  !/RS 256/.test(d3421.noLatents || "x RS 256") && !/RS 256/.test(d3421.oldLab || "x RS 256"), JSON.stringify(d3421));
 
 // HERESY 3141 (Viktor 01.12.2026, night: «будет свёртываться одно большое пространство, не занимая вертикального пространства в списке»)
 // HERESY 3148 (Viktor 02.12.2026: «"YuE2 vs Others" смести ниже остальных 💎 пространств»): the Ring a root of its own, folded the same, at the tree's very foot
@@ -43908,6 +45201,1582 @@ check("  refused in words, nothing sent: over the stretch moved away (31–32 s)
   JSON.stringify({ away: G14.movedAway, crossing: G14.crossing, comped: G14.comped, sent: G14.edSent }));
 check("  the DAW's undo plays the version before; Esc drops a box being drawn; off, no «Spectral box…»",
   G14.undone === "derived/stems-two/vocals.flac" && G14.esc === null && G14.off === 0, JSON.stringify({ undone: G14.undone, esc: G14.esc, off: G14.off }));
+
+// HERESY 3298 (Viktor 07.12.2026: «Окошко подготовки данных можно сделать уже, убрать жёсткие переносы… когда все данные готовы, текст там можно увеличить
+// на 2pt и саму таблицу отформатировать приятнее, выровняв её по середине оверлея»): the lab's /abcompare answered in the page (202, then a made-up report)
+section("First and second's wait and sheet (3298): the wait in a box of 640 px, its words to the box's edge; the sheet 1200 px, its text 2 pt larger, its tables centred and framed, the names whole, Δ a column, the tone by zone under its caption; a failure stays narrow");
+const abView = JSON.parse(await ev(`JSON.stringify([innerWidth, innerHeight, devicePixelRatio])`));
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+await sleep(300);
+const abN = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v; try { v = fn(); } catch (e) { v = false; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return false; } };
+  const real = window.fetch, o = {}, say = { hold: true, fail: false, asked: 0 };
+  const side = (lufs) => ({ lufs: lufs, true_peak_dbtp: 0.13, peak_dbfs: 0, plr_db: 12.62, lra_lu: 3.47, crest_db: 15.95, width_db: -5.91, correlation: 0.59, balance_db: -0.08, quiet_dbfs: -25.66, clipped_runs: 0,
+    band_sub_db: -6.85, centroid_hz: 784.1, top_db: -30.11, buzz_db: 6.93 });   // 3414: a few of the new measures
+  const rep = { n: 2, names: [], key: "0123456789abcdef0123", grid: false, pairs: [{ nums: [1, 2], before: side(-12.49), after: side(-12.67), lag_ms: 0, likeness: 0.999, level_db: -0.18, polarity: "normal",
+    zones_db: { sub: -0.15, low: -0.13, mid: -0.04, "hi-mid": -0.01, high: -0.05, air: -0.2 }, mrstft: 0.6457, canvas_db: 3.72, tone_worst_hz: 9050.97, zone_sub_db: -0.15, verdict12: [["The tone stayed: no sixth-octave band moved by half a dB.", []]] }] };
+  window.fetch = function (u, opt) {
+    if (typeof u === "string" && u.indexOf("/lab/abcompare?") === 0) {
+      say.asked++;
+      const js = (s, j) => Promise.resolve(new Response(JSON.stringify(j), { status: s, headers: { "Content-Type": "application/json" } }));
+      return say.fail ? js(500, { status: "failed", error: "probe" }) : say.hold ? js(202, { status: "running" }) : js(200, rep);
+    }
+    return real.apply(this, arguments);
+  };
+  const r = (e) => e.getBoundingClientRect(), px = (e) => parseFloat(getComputedStyle(e).fontSize);
+  const sides = [{ name: "a", path: "", label: "a fairly long version name of the first take · 2 v1 release" }, { name: "b", path: "", label: "a fairly long version name of the first take · 2 v1 release · RS x3 v3" }];
+  try {
+    window.HeresyAB.open(sides);
+    const box = await until(() => document.querySelector(".ab-back .hd-ab .ab-wait") && document.querySelector(".ab-back .hd-ab"), 3000);
+    await wait(400);                                       // the box's own entrance done
+    const body = box.querySelector(".ab-body"), wt = box.querySelector(".ab-wait"), ps = [...wt.querySelectorAll("p")], br = r(body);
+    o.wait = { w: Math.round(r(box).width), sheet: box.classList.contains("is-sheet"), max: getComputedStyle(wt).maxWidth, pMax: ps.map((p) => getComputedStyle(p).maxWidth).join(),
+      edge: ps.map((p) => Math.round(br.right - r(p).right)).join(), wrapped: ps.every((p) => p.getClientRects().length >= 1 && r(p).height > px(p) * 1.5), lis: wt.querySelectorAll("li").length };
+    o.f0 = px(body);
+    say.hold = false;
+    const tbl = await until(() => box.querySelector(".ab-tbl"), 8000);
+    await wait(400);                                       // the width's change done
+    const t = box.querySelector(".ab-tbl"), z = box.querySelector(".ab-zones"), heads = [...t.querySelector("tr").children];
+    const inner = r(body), left = r(t).left - inner.left - body.clientLeft, right = inner.left + body.clientLeft + body.clientWidth - r(t).right;
+    o.sheet = { w: Math.round(r(box).width), sheet: box.classList.contains("is-sheet"), f1: px(body), ft: px(t), gaps: [Math.round(left), Math.round(right)],
+      names: heads.slice(1, 3).map((h) => h.textContent).join(" | "), cut: heads.some((h) => h.scrollWidth > h.clientWidth + 1 || getComputedStyle(h).textOverflow === "ellipsis"),
+      d: t.querySelectorAll(".ab-d").length, rows: t.querySelectorAll("tr:not(.ab-sec)").length,   // 3414: a section row has no Δ
+      secs: [...t.querySelectorAll("tr.ab-sec")].map((e) => e.textContent).join("|"),
+      cells: Object.fromEntries([...t.querySelectorAll("tr:not(.ab-sec)")].map((tr) => [tr.children[0].textContent, [...tr.children].slice(1).map((x) => x.textContent).join("|")])), framed: getComputedStyle(t).borderTopStyle === "solid" && parseFloat(getComputedStyle(t).borderTopLeftRadius) > 0,
+      cap: z && z.querySelector("caption") ? z.querySelector("caption").textContent : "", cap0: z ? z.querySelector("tr th").textContent : "?",
+      zg: z ? Math.round((r(z).left - inner.left - body.clientLeft) - (inner.left + body.clientLeft + body.clientWidth - r(z).right)) : 99 };
+    box.querySelector(".hd-yes").click(); await wait(300);
+    // a failure: the narrow box keeps it
+    say.fail = true;
+    window.HeresyAB.open(sides);
+    const box2 = await until(() => document.querySelector(".ab-back .hd-ab .ab-err") && document.querySelector(".ab-back .hd-ab"), 4000);
+    await wait(400);
+    o.fail = box2 ? { w: Math.round(r(box2).width), sheet: box2.classList.contains("is-sheet"), said: box2.querySelector(".ab-err").textContent } : null;
+    if (box2) { box2.querySelector(".hd-yes").click(); await wait(300); }
+    o.asked = say.asked; o.left = document.querySelectorAll(".ab-back").length;
+  } catch (e) { o.err = String(e && e.stack || e); } finally { window.fetch = real; }
+  return JSON.stringify(o); })()`));
+await send("Emulation.setDeviceMetricsOverride", { width: abView[0], height: abView[1], deviceScaleFactor: abView[2], mobile: false });
+await sleep(200);
+check("the wait in a box of 640 px, not the sheet's; its two paragraphs flow to the box's edge with no measure of their own, wrapped by the box; the versions listed",
+  !abN.err && abN.wait && abN.wait.w === 640 && !abN.wait.sheet && abN.wait.max === "none" && abN.wait.pMax === "none,none" && abN.wait.edge.split(",").every((x) => Math.abs(+x) <= 6) && abN.wait.wrapped && abN.wait.lis === 2,
+  JSON.stringify(abN.err ? abN.err : abN.wait));
+check("  the sheet come: the box 1200 px (.is-sheet), its text 2 pt larger than the wait's (on the page's own scale), the table at 12.5 px + 2 pt",
+  !abN.err && abN.sheet && abN.sheet.w === 1200 && abN.sheet.sheet && Math.abs(abN.sheet.f1 - abN.f0 - 8 / 3) < 0.05 && Math.abs(abN.sheet.ft - (abN.f0 - 0.5 + 8 / 3)) < 0.05,
+  JSON.stringify({ f0: abN.f0, sheet: abN.sheet }));
+check("  the measures centred in the window (left and right within 2 px), framed and rounded; both names whole over their columns; Δ a column of its own (its head and each row)",
+  !abN.err && Math.abs(abN.sheet.gaps[0] - abN.sheet.gaps[1]) <= 2 && abN.sheet.gaps[0] > 40 && abN.sheet.framed && !abN.sheet.cut && /RS x3 v3$/.test(abN.sheet.names) && abN.sheet.d === abN.sheet.rows,
+  JSON.stringify({ gaps: abN.sheet.gaps, framed: abN.sheet.framed, cut: abN.sheet.cut, d: abN.sheet.d, rows: abN.sheet.rows, names: abN.sheet.names }));
+// HERESY 3414 (Viktor 10.12.2026: «Немного допилишь в компараторе замеры с большим объёмом измерений и показателей?… в таблицу добавить как
+// дополнительные факторы в сравнении»): the analyzer's new measures, the rows in five sections
+check("  3414: the measures in five sections; the new rows say the lab's numbers: a band's share to three places (3418), the centroid in whole Hz, MR-STFT to three places, the difference picture signed, the worst sixth octave in whole Hz, a measure the lab did not send a dash",
+  !abN.err && abN.sheet.secs === "Loudness and peaks|Stereo|The spectrum by band, dB of the whole|Highs and artifacts|Against 1" &&
+  abN.sheet.cells["SUB 20–80 Hz"] === "−6.850|−6.850|+0.000" && abN.sheet.cells["Spectral centroid, Hz"] === "784|784|+0" &&
+  abN.sheet.cells["Spectral distance to 1 (MR-STFT)"] === "—|0.646|" && abN.sheet.cells["Difference picture, mean |Δ|, dB"] === "—|+3.720|" &&
+  abN.sheet.cells["The worst band at, Hz"] === "—|9051|" && abN.sheet.cells["SUB against 1, dB"] === "—|−0.150|" && abN.sheet.cells["Width under 200 Hz, dB"] === "—|—|—",
+  JSON.stringify({ secs: abN.sheet.secs, cells: abN.sheet.cells }));
+check("  the tone by zone centred too, its long title a caption over it (no longer cut in its first cell)",
+  !abN.err && abN.sheet.cap === "The tone by zone at equal loudness, dB against 1" && abN.sheet.cap0 === "" && Math.abs(abN.sheet.zg) <= 2, JSON.stringify({ cap: abN.sheet.cap, cap0: abN.sheet.cap0, zg: abN.sheet.zg }));
+check("  a failure says so in the narrow box; both windows closed, nothing left", !abN.err && abN.fail && abN.fail.w === 640 && !abN.fail.sheet && /did not run: probe/.test(abN.fail.said) && abN.left === 0 && abN.asked >= 3,
+  JSON.stringify({ fail: abN.fail, asked: abN.asked, left: abN.left }));
+
+// HERESY 3340 (Viktor 09.12.2026 ~13:30: «При вызове компаратора/измерителя иметь возможность выставлять тот или другой трек как Первый. Иначе как ни крути, у нас
+// оригинал где-то, да не на первом месте.»): his case of the day (four takes of one song, all imported, the original checked third) from a take's menu and from the
+// compare window's picks; the lab's /abcompare answered in the page, a made-up report and key for each order asked, the Library's catalog made up as 2059's
+section("First and second's 1 (3340): the original 1 by default wherever it is opened (the others made from it, the only one imported, its own name), the order as it came for none or several; a chip a version makes any 1, the lab asked again in that order, the numbers, the pair buttons, the verdict, the pictures, the MD and the files following; an order measured comes back at once; the take menu's hint and the picks' tip say 1 can be changed");
+const fs40 = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), HC = window.HeresyCollection, AB = window.HeresyAB, o = {};
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const S = "ДДТ — 07 - Что такое осень · ", BASE = "2 Стандарт-64 → x3 v3s (база)", STEP0 = "3 Энкодер-256 шаг 0 → декодер", ORIG = "1 оригинал (lossless)", STEP7 = "4 Энкодер-256 шаг 7365 → декодер";
+  // ① the rules alone
+  o.api = !!(AB && AB.origin && AB.ownNames);
+  if (o.api) {
+    let k = 0;
+    const T = (l) => ({ name: "zz-3340-none-" + (k++), path: "", label: l });
+    const viktor = [BASE, STEP0, ORIG, STEP7].map((x) => T(S + x));
+    o.named = AB.origin(viktor); o.own = AB.ownNames(viktor.map((s) => s.label));
+    o.title = AB.origin(["Оригинал · v1", "Оригинал · v2"].map(T));
+    o.breathe = AB.origin(["Breathe Original · take 1", "Breathe Original · take 2"].map(T));
+    o.en = AB.origin(["Song · remaster", "Song · The Original"].map(T));
+    o.two = AB.origin(["x · 1 оригинал", "x · 2 the original", "x · 3 база"].map(T));
+    o.none = AB.origin(["a song", "another"].map(T));
+    o.tree = AB.origin([{ name: "zz-3340-t", path: "derived/remaster/a.flac", label: "a" }, { name: "zz-3340-t", path: "", label: "b" }, { name: "zz-3340-t", path: "derived/upscale/c.flac", label: "c" }]);
+    const realRow = HC.row, rows = { zzB: { name: "zzB", parent: "zzA", kind: "rerendered" }, zzC: { name: "zzC", regen_of: "zzB", kind: "regenerated" }, zzA: { name: "zzA", kind: "generated" },
+      zzP: { name: "zzP", kind: "imported" }, zzQ: { name: "zzQ", kind: "generated" }, zzS: { name: "zzS", kind: "generated" }, zzI1: { name: "zzI1", kind: "imported" }, zzI2: { name: "zzI2", kind: "imported" } };
+    HC.row = (n) => rows[n] || realRow(n);
+    try {
+      o.family = AB.origin([{ name: "zzC", path: "", label: "c" }, { name: "zzB", path: "", label: "b" }, { name: "zzA", path: "", label: "a" }]);
+      o.imp = AB.origin([{ name: "zzQ", path: "", label: "q" }, { name: "zzS", path: "", label: "s" }, { name: "zzP", path: "", label: "p" }]);
+      o.imp2 = AB.origin([{ name: "zzI1", path: "", label: "Song · base" }, { name: "zzI2", path: "", label: "Song · оригинал" }]);
+    } finally { HC.row = realRow; }
+  }
+  // ② the take menu on four checked, as Viktor checked them: the base, step 0, the original, step 7365
+  const pool = () => window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, a) => t && !t.session && a.indexOf(t) === i).map((t) => t.name);
+  for (let k = pool().length; k < 4; k++) {
+    const j = await fetch("/synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "zz first 3340 " + k, style: "test", lyrics: "[Verse]\\nla", duration: 6, output_format: "wav16" }) }).then((r) => r.json()).catch(() => null);
+    if (!j || !j.id) break;
+    for (let i = 0; i < 400; i++) { const s = await (await fetch("/job?id=" + j.id)).json(); if (s.status === "done") break; await wait(50); }
+    await window.ruachRefreshLibrary(); await wait(200);
+  }
+  const names = pool().slice(0, 4);
+  if (names.length < 4) return JSON.stringify(Object.assign(o, { few: names.length }));
+  const titled = [BASE, STEP0, ORIG, STEP7].map((x) => S + x), was = names.map((n) => window.ruachFindTakeFull(n).title);
+  const entitle = () => names.forEach((n, i) => { const x = window.ruachFindTakeFull(n); if (x) x.title = titled[i]; });   /* after the Library is read again: its takes are new objects */
+  const W = "W3340", asked = [], keyOf = {}, held = { hold: true };
+  const row = (n, i) => ({ name: n, title: titled[i], created: Math.floor(Date.now() / 1000) - 600 * (i + 1), seconds: 20, favorite: false, kind: "imported",
+    cot: "off", derived: [], hidden: false, workspaces: [W], rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false, fire: false, gem: false, react: "" });
+  const side = (l) => ({ lufs: l, true_peak_dbtp: 0.1, peak_dbfs: 0, plr_db: 12, lra_lu: 3, crest_db: 15, width_db: -6, correlation: 0.6, balance_db: 0, quiet_dbfs: -25, clipped_runs: 0 });
+  const rep = (s, nm) => { const id = JSON.stringify(s), key = keyOf[id] || (keyOf[id] = ("3340" + "abcdef"[Object.keys(keyOf).length]).padEnd(20, "0"));
+    return { n: s.length, names: nm, key: key, grid: s.length > 2, pairs: s.slice(1).map((x, k) => ({ nums: [1, k + 2], before: side(-12), after: side(-13 - k), lag_ms: 0, likeness: 0.99, level_db: -1 - k, polarity: "normal",
+      zones_db: { sub: 0.1, low: 0, mid: 0, "hi-mid": 0, high: 0, air: 0 }, verdict12: [["probe {0} against {1}", [nm[k + 1], nm[0]]]] })) }; };
+  const real = window.fetch, json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  window.fetch = function (u, opt) { const s = String((u && u.url) || u);
+    if (s.startsWith("/lab/catalog")) return json({ takes: names.map(row), workspaces: [W], trash_days: 0, locks: {}, pins: {}, frozen: [] });
+    if (s.indexOf("/lab/abcompare?") === 0) {
+      const p = new URLSearchParams(s.slice(s.indexOf("?") + 1)), sd = JSON.parse(p.get("s")).map((x) => x[0]), nm = JSON.parse(p.get("names"));
+      asked.push({ s: sd, names: nm });
+      return held.fail ? json({ error: "the lab failed (3380)" }, 500) : held.hold ? json({ status: "running" }, 202) : json(rep(sd, nm));
+    }
+    return real.apply(this, arguments); };
+  const wsWas = localStorage.getItem("yue2.workspace") || "";
+  const top = () => [...document.querySelectorAll(".hm-menu")].slice(-1)[0];
+  const item = (re) => [...((top() || document.createElement("div")).querySelectorAll(".hm-item"))].find((b) => re.test(b.querySelector(".hm-label").textContent));
+  const card = (n) => document.querySelector('#collGrid .coll-card[data-name="' + CSS.escape(n) + '"]');
+  const right = async (n) => { const c = card(n); if (!c) return false; const r = c.getBoundingClientRect();
+    c.dispatchEvent(new MouseEvent("contextmenu", { clientX: r.left + 60, clientY: r.top + 20, bubbles: true, cancelable: true })); await wait(300); return !!top(); };
+  const shut = async () => { document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); await wait(150); };
+  const win = () => document.querySelector(".ab-back:not(.is-leaving) .hd-ab");
+  const chipsOf = (w) => [...w.querySelectorAll("[data-ab-first]")];
+  const chipsSaid = (w) => chipsOf(w).map((b) => b.querySelector(".ab-first-n").textContent + "|" + b.querySelector(".ab-first-name").textContent + (b.getAttribute("aria-pressed") === "true" ? "|on" : ""));
+  // HERESY 3380: the box (narrow for the wait and a failure), each chip's number as drawn beside its name, the heads' and the wait's names isolated
+  const box = (w) => ({ sheet: w.classList.contains("is-sheet"), wd: Math.round(w.getBoundingClientRect().width) });
+  const badges = (w) => chipsOf(w).map((b) => { const n = b.querySelector(".ab-first-n"), m = b.querySelector(".ab-first-name"), r = n.getBoundingClientRect(), q = m.getBoundingClientRect(), cs = getComputedStyle(n);
+    return { gap: Math.round(getComputedStyle(b).direction === "rtl" ? r.left - q.right : q.left - r.right), w: Math.round(r.width), h: Math.round(r.height), border: parseFloat(cs.borderTopWidth) || 0,
+      fill: cs.backgroundColor, ink: cs.color, on: b.getAttribute("aria-pressed") === "true" }; });
+  const isolated = (w) => { const tb = w.querySelector(".ab-tbl"); return tb ? [...tb.querySelector("tr").children].slice(1).map((h) => { const b = h.querySelector("bdi");
+    return b && h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.textContent + "|" + b.textContent.replace(S, "") : "not isolated: " + h.textContent.replace(S, ""); }) : null; };
+  const whyOf = (w) => { const e = w.querySelector(".ab-first-why"); return e && e.getClientRects().length ? e.textContent : ""; };
+  const label = (n) => titled[names.indexOf(n)].replace(S, "");
+  const sheetOf = async (w) => {
+    const t = w.querySelector(".ab-tbl"), md = w.querySelector('.ab-files a[download$=".md"]');
+    return { heads: t ? [...t.querySelector("tr").children].slice(1).map((h) => h.textContent.replace(S, "")) : null,
+      pairs: [...w.querySelectorAll(".ab-pairs button")].map((b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? " on" : "")),
+      verdict: [...w.querySelectorAll(".ab-verdict li")].map((l) => l.textContent.split(S).join("")),
+      pics: [...w.querySelectorAll(".ab-pic img")].map((i) => (i.getAttribute("src").match(/key=([0-9a-f]+)/) || [])[1]).join(),
+      md: md ? (await (await real(md.href)).text()).split("\\n")[2].split(S).join("") : null,
+      stem: md ? md.getAttribute("download").split(S).join("") : null, files: w.querySelectorAll(".ab-files a").length };
+  };
+  try {
+    document.querySelector('.topbar [data-tab="collection"]').click(); HC.reload(); await wait(500);
+    const place = await until(() => document.querySelector('#collSide [data-place="' + W + '"]'), 4000);
+    if (!place) return JSON.stringify(Object.assign(o, { noside: true }));
+    place.click(); await wait(400);
+    for (const n of names) { const c = card(n) && card(n).querySelector("input[data-sel]"); if (c) c.click(); await wait(80); }
+    o.checked = HC.selected().slice();
+    entitle();
+    await right(names[0]);
+    const it = item(/^Compare: first and second$/);
+    if (it) { it.focus(); await wait(60); const tp = document.querySelector(".hm-tip:not([hidden])"); o.hint = tp ? tp.textContent : null; it.click(); }
+    const w = await until(() => win() && win().querySelector(".ab-wait") && win(), 4000);
+    if (!w) return JSON.stringify(Object.assign(o, { nowin: true }));
+    await until(() => asked.length, 3000);
+    o.w1 = { order: o.checked.map(label).join(" / "), lead: (w.querySelector(".ab-first-k") || {}).textContent, chips: chipsSaid(w), why: whyOf(w), wait: [...w.querySelectorAll(".ab-wait-list li")].map((l) => l.textContent.replace(S, "")),
+      asked: asked.map((a) => a.s.map(label).join(" / ")), names0: (asked[0] || { names: [] }).names.map((x) => x.split(S).join("")),
+      buttons: chipsOf(w).every((b) => b.tagName === "BUTTON" && b.tabIndex === 0 && !b.disabled), tips: chipsOf(w).map((b) => b.dataset.tip) };
+    o.w1.box = box(w); o.w1.badges = badges(w); o.w1.waitIso = [...w.querySelectorAll(".ab-wait-list li")].map((l) => l.children.length === 1 && l.firstElementChild.tagName === "BDI" && l.textContent === l.firstElementChild.textContent);
+    w.setAttribute("dir", "rtl"); o.w1.badgesRtl = badges(w); w.removeAttribute("dir");   // HERESY 3380: right to left, the badge at the start of its chip
+    held.hold = false;
+    await until(() => w.querySelector(".ab-tbl"), 6000); await wait(320);
+    o.s1 = await sheetOf(w); o.s1.box = box(w); o.s1.iso = isolated(w);
+    // ③ step 0 made 1 on its chip
+    held.hold = true;
+    const n1 = asked.length, c2 = chipsOf(w)[2];
+    c2.focus(); c2.click(); await wait(80);
+    o.w2 = { chips: chipsSaid(w), why: whyOf(w), wait: !!w.querySelector(".ab-wait"), list: [...w.querySelectorAll(".ab-wait-list li")].map((l) => l.textContent.replace(S, "")), files: w.querySelectorAll(".ab-files a").length };
+    await until(() => asked.length > n1, 3000);
+    await wait(320); o.w2.box = box(w);   // HERESY 3380: the wait after a switch in the narrow box, as on opening (its width eased in .22 s)
+    o.w2.asked = asked.slice(n1).map((a) => a.s.map(label).join(" / ")); o.w2.names = (asked[n1] || { names: [] }).names.map((x) => x.split(S).join(""));
+    held.hold = false;
+    await until(() => w.querySelector(".ab-tbl"), 6000); await wait(100);
+    o.s2 = await sheetOf(w); o.s2.focus = document.activeElement === c2;
+    // ④ the original again: its sheet at once, the lab not asked
+    const n2 = asked.length;
+    chipsOf(w)[0].click(); await wait(30);
+    o.s3 = Object.assign(await sheetOf(w), { wait: !!w.querySelector(".ab-wait"), asked: asked.length - n2, chips: chipsSaid(w), why: whyOf(w) });
+    await wait(320); o.s3.box = box(w);
+    // HERESY 3380: step 7365 made 1 and the lab failing: the failure in the narrow box
+    held.fail = true; const n5 = asked.length;
+    chipsOf(w)[3].click();
+    await until(() => w.querySelector(".ab-err"), 4000); await wait(320);
+    o.fail = { box: box(w), err: (w.querySelector(".ab-err") || {}).textContent || "", asked: asked.length - n5 };
+    held.fail = false;
+    w.closest(".hd-box").querySelector(".hd-yes").click(); await wait(300);
+    // ⑤ the compare window's picks: the base, step 0, the original picked in that order
+    await shut();
+    const vs = [BASE, ORIG, STEP0].map((x, i) => ({ label: S + x, path: "take:" + names[i], seconds: 20, url: "/library/listen?name=" + encodeURIComponent(names[i]) + "&t=3340", take: names[i], group: "" }));
+    window.HeresyDerived.compareList("Осень", vs, 0);
+    const bx = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000);
+    if (bx) {
+      const pk = bx.querySelectorAll("[data-cmp-pick]");
+      pk[0].click(); await wait(60); pk[2].click(); await wait(60); pk[1].click(); await wait(60);
+      const n3 = asked.length;
+      held.hold = true;
+      bx.querySelector('[data-cmp="ab"]').click();
+      const w3 = await until(() => win(), 3000);
+      await until(() => asked.length > n3, 3000);
+      o.strip = { picks: [...pk].map((p) => p.querySelector(".cmp-pick-n").textContent).join(","), tip: pk[0].dataset.tip, chips: w3 ? chipsSaid(w3) : null, why: w3 ? whyOf(w3) : null,
+        asked: asked.slice(n3).map((a) => a.s.map((n) => ["base", "orig", "step0"][names.indexOf(n)]).join(" / ")) };
+      if (w3) { w3.querySelector(".hd-yes").click(); await wait(300); }
+      const cl = document.querySelector('.cmp-back [data-cmp="close"]'); if (cl) cl.click(); await wait(300);
+    }
+    // ⑥ none an original: the order as it came
+    held.hold = true;
+    const n4 = asked.length;
+    AB.open([{ name: names[0], path: "", label: "one take" }, { name: names[1], path: "", label: "another" }]);
+    const w4 = await until(() => win(), 3000);
+    await until(() => asked.length > n4, 3000);
+    o.plain = { chips: w4 ? chipsSaid(w4) : null, why: w4 ? whyOf(w4) : null, asked: asked.slice(n4).map((a) => a.s.map((n) => names.indexOf(n)).join(",")) };
+    if (w4) { w4.querySelector(".hd-yes").click(); await wait(300); }
+    o.left = (await until(() => document.querySelectorAll(".ab-back, .cmp-back").length === 0, 3000)) ? 0 : document.querySelectorAll(".ab-back, .cmp-back").length;
+  } catch (e) { o.err = String(e && e.stack || e); } finally {
+    window.fetch = real;
+    names.forEach((n, i) => { const t = window.ruachFindTakeFull(n); if (t) t.title = was[i]; });
+    document.querySelectorAll(".ab-back .hd-yes").forEach((b) => b.click());
+    await shut();
+    const none = document.getElementById("collSelNone"); if (none) none.click();
+    await HC.reload();
+    if (HC.setCurrent) HC.setCurrent(wsWas, true);
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+  }
+  return JSON.stringify(o); })()`, 60000));
+const fsO = (x) => JSON.stringify(x);
+check("the rules: Viktor's four of 09.12 (all imported, none made from another): the third checked, «1 оригинал (lossless)», is the original by its own name (the title they share left out); a word in the shared title, «Breathe Original», two that say so, nothing said: none",
+  fs40.api && fsO(fs40.named) === '{"i":2,"by":"named"}' && (fs40.own || []).join("|") === "2 Стандарт-64 → x3 v3s (база)|3 Энкодер-256 шаг 0 → декодер|1 оригинал (lossless)|4 Энкодер-256 шаг 7365 → декодер" &&
+  fs40.title === null && fs40.breathe === null && fsO(fs40.en) === '{"i":1,"by":"named"}' && fs40.two === null && fs40.none === null,
+  fsO({ api: fs40.api, named: fs40.named, own: fs40.own, title: fs40.title, breathe: fs40.breathe, en: fs40.en, two: fs40.two, none: fs40.none }));
+check("  made: the take's own sound before two files of its tree; a take before its re-render and the take made again from that; imported: the only one brought in; two brought in: the name decides",
+  fsO(fs40.tree) === '{"i":1,"by":"made"}' && fsO(fs40.family) === '{"i":2,"by":"made"}' && fsO(fs40.imp) === '{"i":2,"by":"imported"}' && fsO(fs40.imp2) === '{"i":1,"by":"named"}',
+  fsO({ tree: fs40.tree, family: fs40.family, imp: fs40.imp, imp2: fs40.imp2 }));
+check("the take menu on four checked (the base, step 0, the original, step 7365): its hint says 1 can be changed in the window; the window opens with the original 1: the lab asked in that order, the chips 1 to 4 in it, the 1 lit, «its name says so» beside them, the wait listing that order; the chips buttons in the tab order",
+  !fs40.err && !fs40.few && !fs40.noside && !fs40.nowin && (fs40.checked || []).length === 4 &&
+  fs40.hint === "two to four, each against 1: the original if one of them is, else the first checked; in the window any can be made 1" && !!fs40.w1 &&
+  [...new Set(fs40.w1.asked)].join("|") === "1 оригинал (lossless) / 2 Стандарт-64 → x3 v3s (база) / 3 Энкодер-256 шаг 0 → декодер / 4 Энкодер-256 шаг 7365 → декодер" &&
+  fs40.w1.names0.join("|") === "1 · 1 оригинал (lossless)|2 · 2 Стандарт-64 → x3 v3s (база)|3 · 3 Энкодер-256 шаг 0 → декодер|4 · 4 Энкодер-256 шаг 7365 → декодер" &&
+  fs40.w1.chips.join("|") === "1|1 оригинал (lossless)|on|2|2 Стандарт-64 → x3 v3s (база)|3|3 Энкодер-256 шаг 0 → декодер|4|4 Энкодер-256 шаг 7365 → декодер" &&
+  fs40.w1.lead === "1 is" && fs40.w1.why === "1 by default: the original, its name says so" && fs40.w1.wait.join("|") === "1 оригинал (lossless)|2 Стандарт-64 → x3 v3s (база)|3 Энкодер-256 шаг 0 → декодер|4 Энкодер-256 шаг 7365 → декодер" &&
+  fs40.w1.buttons && fs40.w1.tips[0] === "1: the others are measured against it" && fs40.w1.tips[1] === "Make it 1: the others are measured against it, the sheet made again",
+  fsO({ err: fs40.err, few: fs40.few, noside: fs40.noside, nowin: fs40.nowin, checked: (fs40.checked || []).length, hint: fs40.hint, w1: fs40.w1 }));
+check("  its sheet in that order: the measures' heads 1 · the original … 4, the pair buttons 1 ↔ 2, 1 ↔ 3, 1 ↔ 4, the verdict and every picture of that order's report, the MD's head in that order and its name",
+  !!fs40.s1 && (fs40.s1.heads || []).join("|") === "1 · 1 оригинал (lossless)|2 · 2 Стандарт-64 → x3 v3s (база)|3 · 3 Энкодер-256 шаг 0 → декодер|4 · 4 Энкодер-256 шаг 7365 → декодер" &&
+  fs40.s1.pairs.join("|") === "1 ↔ 2 on|1 ↔ 3|1 ↔ 4" && fs40.s1.verdict.join("|") === "probe 2 · 2 Стандарт-64 → x3 v3s (база) against 1 · 1 оригинал (lossless)" &&
+  /^3340a0+(,3340a0+){2}$/.test(fs40.s1.pics) && fs40.s1.md === "|  | 1 · 1 оригинал (lossless) | 2 · 2 Стандарт-64 → x3 v3s (база) | 3 · 3 Энкодер-256 шаг 0 → декодер | 4 · 4 Энкодер-256 шаг 7365 → декодер |" &&
+  /^First and second · 1 оригинал \(lossless\) — 2 Стандарт/.test(fs40.s1.stem || "") && fs40.s1.files === 5, fsO(fs40.s1));
+check("  step 0's chip: it is 1 at once (2, 3, 1, 4 on the chips, the reason gone, the files cleared), the wait lists the new order, the lab asked once in it; its sheet follows (heads, pairs, verdict, the pictures of its own key, the MD and the files' name); the chip keeps the focus",
+  !!fs40.w2 && fs40.w2.chips.join("|") === "2|1 оригинал (lossless)|3|2 Стандарт-64 → x3 v3s (база)|1|3 Энкодер-256 шаг 0 → декодер|on|4|4 Энкодер-256 шаг 7365 → декодер" && fs40.w2.why === "" && fs40.w2.wait && fs40.w2.files === 0 &&
+  fs40.w2.list.join("|") === "3 Энкодер-256 шаг 0 → декодер|1 оригинал (lossless)|2 Стандарт-64 → x3 v3s (база)|4 Энкодер-256 шаг 7365 → декодер" &&
+  [...new Set(fs40.w2.asked)].join("|") === "3 Энкодер-256 шаг 0 → декодер / 1 оригинал (lossless) / 2 Стандарт-64 → x3 v3s (база) / 4 Энкодер-256 шаг 7365 → декодер" &&
+  fs40.w2.names.join("|") === "1 · 3 Энкодер-256 шаг 0 → декодер|2 · 1 оригинал (lossless)|3 · 2 Стандарт-64 → x3 v3s (база)|4 · 4 Энкодер-256 шаг 7365 → декодер" &&
+  !!fs40.s2 && (fs40.s2.heads || []).join("|") === "1 · 3 Энкодер-256 шаг 0 → декодер|2 · 1 оригинал (lossless)|3 · 2 Стандарт-64 → x3 v3s (база)|4 · 4 Энкодер-256 шаг 7365 → декодер" &&
+  fs40.s2.pairs.join("|") === "1 ↔ 2 on|1 ↔ 3|1 ↔ 4" && fs40.s2.verdict.join("|") === "probe 2 · 1 оригинал (lossless) against 1 · 3 Энкодер-256 шаг 0 → декодер" && /^3340b0+(,3340b0+){2}$/.test(fs40.s2.pics) &&
+  fs40.s2.md === "|  | 1 · 3 Энкодер-256 шаг 0 → декодер | 2 · 1 оригинал (lossless) | 3 · 2 Стандарт-64 → x3 v3s (база) | 4 · 4 Энкодер-256 шаг 7365 → декодер |" &&
+  /^First and second · 3 Энкодер-256 шаг 0 → декодер — 1 оригинал/.test(fs40.s2.stem || "") && fs40.s2.focus === true, fsO({ w2: fs40.w2, s2: fs40.s2 }));
+check("  the original's chip again: that order's sheet back at once (no wait, its key's pictures), the lab not asked, the reason beside the chips again",
+  !!fs40.s3 && !fs40.s3.wait && fs40.s3.asked === 0 && /^3340a0+(,3340a0+){2}$/.test(fs40.s3.pics) && (fs40.s3.heads || [])[0] === "1 · 1 оригинал (lossless)" &&
+  fs40.s3.chips.join("|") === "1|1 оригинал (lossless)|on|2|2 Стандарт-64 → x3 v3s (база)|3|3 Энкодер-256 шаг 0 → декодер|4|4 Энкодер-256 шаг 7365 → декодер" && fs40.s3.why === "1 by default: the original, its name says so",
+  fsO(fs40.s3));
+check("the compare window's picks (the base, step 0, the original, picked in that order): First and second opens with the original 1 and the lab asked so; the picks keep their numbers as picked; their tip says the original goes first and 1 can be changed in its window",
+  !!fs40.strip && fs40.strip.picks === "1,3,2" && [...new Set(fs40.strip.asked)].join("|") === "orig / base / step0" &&
+  (fs40.strip.chips || []).join("|") === "1|1 оригинал (lossless)|on|2|2 Стандарт-64 → x3 v3s (база)|3|3 Энкодер-256 шаг 0 → декодер" && fs40.strip.why === "1 by default: the original, its name says so" &&
+  fs40.strip.tip === "Pick it for First and second, up to four: numbered 1 to 4 as picked, 1 the one the others are measured against (the original first, if one is picked); in its window any can be made 1; a fifth takes the place of the oldest",
+  fsO(fs40.strip));
+check("  none an original (two names that say nothing of it): the order as it came, no reason shown; every window closed",
+  !!fs40.plain && (fs40.plain.chips || []).join("|") === "1|one take|on|2|another" && fs40.plain.why === "" && [...new Set(fs40.plain.asked)].join("|") === "0,1" && fs40.left === 0, fsO({ plain: fs40.plain, left: fs40.left }));
+// HERESY 3380 (the verifiers of 3340, Viktor 09.12.2026 ~20:35: «всё, что проверяющие нашли для исправления, исправляем»): «2 1 оригинал» on a chip, the wait and a
+// failure after a switch in the 1200 px box, a Hebrew page's heads with a Cyrillic name's numbers moved
+const fsBadge = (bs) => (bs || []).length === 4 && bs.every((b) => b.border >= 1 && b.w >= 17 && b.h >= 17 && b.gap >= 5) &&
+  bs.filter((b) => b.on).length === 1 && bs.every((b) => b.on ? b.fill !== "rgba(0, 0, 0, 0)" && b.fill !== b.ink : b.fill === "rgba(0, 0, 0, 0)");
+check("  3380: each chip's number stands in a badge of its own (framed, the 1 filled), at least 5 px from a name that starts with a number itself («1 оригинал», «2 Стандарт…»), left to right and right to left",
+  !!fs40.w1 && fsBadge(fs40.w1.badges) && fsBadge(fs40.w1.badgesRtl), fsO({ badges: fs40.w1 && fs40.w1.badges, rtl: fs40.w1 && fs40.w1.badgesRtl }));
+check("  3380: the wait and a failure keep the narrow box after a chip's switch as on opening (at most 640 px), the sheet the wide one; the failure said",
+  !!fs40.w1 && !!fs40.s1 && !!fs40.w2 && !!fs40.s3 && !!fs40.fail && !fs40.w1.box.sheet && fs40.w1.box.wd <= 640 && fs40.s1.box.sheet && fs40.s1.box.wd > 640 &&
+  !fs40.w2.box.sheet && fs40.w2.box.wd <= 640 && fs40.s3.box.sheet && fs40.s3.box.wd > 640 && !fs40.fail.box.sheet && fs40.fail.box.wd <= 640 &&
+  fs40.fail.err === "First and second did not run: the lab failed (3380)" && fs40.fail.asked >= 1,
+  fsO({ w1: fs40.w1 && fs40.w1.box, s1: fs40.s1 && fs40.s1.box, w2: fs40.w2 && fs40.w2.box, s3: fs40.s3 && fs40.s3.box, fail: fs40.fail }));
+check("  3380: the measures' heads say the number, then the name isolated in its own direction (<bdi>), and the wait's list each name so",
+  !!fs40.s1 && (fs40.s1.iso || []).join("|") === "1 · |1 оригинал (lossless)|2 · |2 Стандарт-64 → x3 v3s (база)|3 · |3 Энкодер-256 шаг 0 → декодер|4 · |4 Энкодер-256 шаг 7365 → декодер" &&
+  (fs40.w1.waitIso || []).length === 4 && fs40.w1.waitIso.every(Boolean), fsO({ iso: fs40.s1 && fs40.s1.iso, wait: fs40.w1 && fs40.w1.waitIso }));
+
+// HERESY 3342 (Viktor 09.12.2026 ~13:30: «Баг в Студии с сохранением изображений из компаратора… когда переключаю отображение графиков между 1>2, 1>3,
+// сохранение предлагается только для 1>2 варианта»): measured in Chrome 148 on a virtual screen (heresy/MISC/claude-arc/day-2026-12-09/compare-saves/repro):
+// a name of 249 bytes or more fails at createWritable, its temporary copy NAME.crswap over the disk's 255 (ENAMETOOLONG, said as InvalidStateError), and the
+// save window cuts a longer name to 255 first. Here the save window and the disk are made up as measured (the name cut to 255, the copy refused past 248),
+// First and second answered in the page (a made-up report of four, as 3340's), his labels and a fourth longer one
+section("Saves (3342): every name the Studio offers a disk takes with the browser's temporary copy beside it (cut on a whole letter, at a word, its extension kept); First and second's pictures named for their pair and switched with it, the MD, the JSON and the grid for the set; a save that fails says why, the browser's own words in its tip");
+const sv42 = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, HH = window.HeresyHistory, AB = window.HeresyAB, $ = (id) => document.getElementById(id);
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const U8 = new TextEncoder(), raw = (s) => U8.encode(s).length, nfd = (s) => U8.encode(s.normalize("NFD")).length;
+  const S = "ДДТ — 07 - Что такое осень · ", L = [S + "1 оригинал (lossless)", S + "4 Энкодер-256 шаг 7365 → декодер", S + "5 Стандарт-64 шаг 6937 → тот же декодер, обученный так же (контроль)",
+    S + "6 Энкодер-256 шаг 9999 → декодер x3 v3.2, второй прогон с другим сидом и длинным описанием того, что в нём слушать"];
+  const headName = ("Первый и второй - " + L.slice(0, 3).join(" - ")).replace(/[\\\\/:*?"<>|]+/g, " ").slice(0, 180) + ".jpg";   // his JPG's name at build HEAD
+  // ① the cap alone
+  o.api = !!(HH && HH.fitName && HH.nameBytes);
+  if (o.api) {
+    const F = HH.fitName, d = (x) => { const y = F(x); return { y: y, b: nfd(y), n: y.length, ok: y.isWellFormed() }; };
+    const fam = "👨‍👩‍👧";
+    o.cap = { ascii: d("a".repeat(300) + ".jpg"), cyr: d("ж".repeat(200) + ".md"), emoji: d("🎸".repeat(100) + ".png"), fam: d(fam.repeat(40) + ".png"),
+      accent: d("Ми́ша ".repeat(60) + ".flac"), only: F(".jpg"), none: F(""), short: F("short-3342.jpg"), two: d("Long title ".repeat(30) + ".reaper.zip"),
+      at240: F("ж".repeat(118) + ".jpg"), over240: d("ж".repeat(119) + ".jpg"), head: d(headName), headWas: raw(headName), most: [HH.NAME_BYTES, HH.NAME_CHARS],
+      ver: d("Long title ".repeat(30) + "v3.2"), verJson: d("Long title ".repeat(30) + "v3.2.json"), verShort: F("Song v3.2"), odd: d("x".repeat(300) + ".qq7"),
+      words: d("Long title ".repeat(30) + ".words.lrc"), upper: d("Long title ".repeat(30) + ".FLAC") };   // HERESY 3381: only a known extension kept as such
+    o.cap.famWhole = o.cap.fam.y.replace(/….png$/, "").split(fam).every((x) => x === "");
+  }
+  // ② First and second's files, pair by pair; ③ the JPG of 1 ↔ 3 saved through the save window and the disk as measured; ④ why a save failed, in words
+  const side = (l) => ({ lufs: l, true_peak_dbtp: 0.1, peak_dbfs: 0, plr_db: 12, lra_lu: 3, crest_db: 15, width_db: -6, correlation: 0.6, balance_db: 0, quiet_dbfs: -25, clipped_runs: 0 });
+  const rep = (n, nm) => ({ n: n, names: nm, key: "3342a".padEnd(20, "0"), grid: true, pairs: nm.slice(1).map((x, k) => ({ nums: [1, k + 2], before: side(-12), after: side(-13 - k), lag_ms: 0,
+    likeness: 0.99, level_db: -1 - k, polarity: "normal", zones_db: { sub: 0.1, low: 0, mid: 0, "hi-mid": 0, high: 0, air: 0 }, verdict12: [] })) });
+  const real = window.fetch, got = [], asked = [], files = {};
+  const stream = (n, size, gap, bad) => new ReadableStream({ async pull(c) { if (!n--) return c.close(); await wait(gap); if (bad && n < 3) return c.error(new TypeError("network error")); c.enqueue(new Uint8Array(size)); } });
+  window.fetch = function (u, opt) { const url = new URL(String((u && u.url) || u), location.href), s = url.pathname + url.search;
+    if (s.indexOf("/lab/history") === 0 && opt && opt.method === "POST") return Promise.resolve(new Response("{}", { status: 200 }));   // the history kept as it was
+    if (s.indexOf("/lab/abcompare?") === 0) { const p = new URLSearchParams(s.slice(s.indexOf("?") + 1)), nm = JSON.parse(p.get("names"));
+      return Promise.resolve(new Response(JSON.stringify(rep(nm.length, nm)), { status: 200, headers: { "Content-Type": "application/json" } })); }
+    if (s.indexOf("/lab/abcompare/file?") === 0 || s.indexOf("/dl-3342/") === 0) { got.push(s);
+      return wait(60).then(() => new Response(stream(6, 4096, 30, s.indexOf("/dl-3342/net") === 0), { status: 200, headers: { "Content-Type": "image/jpeg", "Content-Length": String(6 * 4096) } })); }
+    return real.apply(this, arguments); };
+  // the save window and the disk as measured: a name over 255 bytes cut to 255 (its extension kept), the file made; its temporary copy (NAME.crswap) refused past 255
+  const STATE = "An operation that depends on state cached in an interface object was made but the state had changed since it was read from disk.";
+  let fail = "", typed = "";
+  const cut255 = (n) => { if (raw(n) <= 255) return n; const m = /\\.[A-Za-z0-9]{1,8}$/.exec(n), e = m ? m[0] : "", a = Array.from(e ? n.slice(0, -e.length) : n); while (a.length && raw(a.join("") + e) > 255) a.pop(); return a.join("") + e; };
+  const handle = (name) => ({ name: name, kind: "file",
+    createWritable: async () => {
+      if (raw(name) + ".crswap".length > 255) throw new DOMException(STATE, "InvalidStateError");
+      if (fail === "unnamedOpen") throw new DOMException(STATE, "InvalidStateError");   // HERESY 3381: what Chrome says for an error it leaves unclassified (EDQUOT, EINVAL…) on a name the disk takes
+      if (fail === "refused") throw new DOMException("The request is not allowed by the user agent or the platform in the current context.", "NotAllowedError");
+      if (fail === "full") throw new DOMException("The operation failed because it would cause the application to exceed its storage quota.", "QuotaExceededError");
+      const f = files[name] = { got: 0, closed: false, aborted: false, t: Date.now() };
+      return new WritableStream({ write(c) {   // HERESY 3381: in Chrome's file error mapping (as the verifier of 3342 read it) a file gone is NotFoundError, InvalidStateError any error it leaves unclassified (EFBIG on FAT32, EDQUOT…)
+        if (fail === "changed") throw new DOMException("A requested file or directory could not be found at the time an operation was processed.", "NotFoundError");
+        if (fail === "unnamed") throw new DOMException(STATE, "InvalidStateError");
+        f.got += c.byteLength; }, close() { f.closed = true; }, abort() { f.aborted = true; } }); },
+    getFile: async () => new File([new Uint8Array((files[name] || {}).closed ? files[name].got : 0)], name, { lastModified: Date.now() }), queryPermission: async () => "granted", remove: async () => {} });
+  const fsaWas = Object.getOwnPropertyDescriptor(window, "showSaveFilePicker");
+  window.showSaveFilePicker = async (opts) => { asked.push(opts.suggestedName); await wait(40); return handle(cut255(typed || opts.suggestedName)); };
+  Object.defineProperty(navigator, "userActivation", { configurable: true, value: { isActive: true, hasBeenActive: true } });
+  const win = () => document.querySelector(".ab-back:not(.is-leaving) .hd-ab");
+  const filesNow = (w) => [...w.querySelectorAll(".ab-files a")].map((a) => ({ label: a.textContent, name: a.getAttribute("download"), f: (a.getAttribute("href").match(/[?&]f=([^&]+)/) || [])[1] || "blob",
+    tip: a.dataset.tip || "", b: nfd(a.getAttribute("download")), n: a.getAttribute("download").length }));
+  const rowOf = (file) => [...document.querySelectorAll("#histBack .hist-row")].find((x) => (x.querySelector(".hist-sub") || {}).textContent === file);
+  const live = (file) => { const r = rowOf(file), l = r && r.querySelector(".hist-live"); return l ? { state: l.dataset.live, text: l.querySelector(".hist-live-t").textContent, tip: l.querySelector(".hist-live-t").dataset.tip || "" } : null; };
+  const link = (href, file) => { const a = document.createElement("a"); a.href = href; a.download = file; document.body.appendChild(a); a.click(); a.remove(); };
+  try {
+    AB.open(L.map((l, i) => ({ name: "zz-3342-" + i, path: "", label: l })));
+    const w = await until(() => win() && win().querySelector(".ab-files a") && win(), 6000);
+    if (!w) return JSON.stringify(Object.assign(o, { nowin: true }));
+    o.f12 = filesNow(w);
+    w.querySelector('[data-ab-pair="1"]').click(); await wait(60); o.f13 = filesNow(w);
+    w.querySelector('[data-ab-pair="2"]').click(); await wait(60); o.f14 = filesNow(w);
+    w.querySelector('[data-ab-pair="1"]').click(); await wait(60);
+    // ③ the JPG of 1 ↔ 3 saved: the window asked with its name, the picture of that pair written, «Saved»
+    const jpg = [...w.querySelectorAll(".ab-files a")].find((a) => /^JPG(?! ▦)/.test(a.textContent));
+    const n0 = got.length; jpg.click();
+    HH.open("downloads"); await wait(100);
+    const fileAs = cut255(asked[asked.length - 1] || "");
+    o.save = await until(() => { const v = live(fileAs); return v && (v.state === "done" || v.state === "fail") ? v : null; }, 6000);
+    o.saveAsked = asked[asked.length - 1] || ""; o.saveAskedB = raw(o.saveAsked); o.saveGot = got.slice(n0).map((s) => (s.match(/[?&]f=([^&]+)/) || [])[1]);
+    o.saveFile = files[fileAs] ? Object.assign({}, files[fileAs]) : null;
+    w.closest(".hd-box").querySelector(".hd-yes").click(); await wait(250);
+    // ④ failures in words: a name typed too long, a place refused, the file changed while written, a full disk, the connection broken; the browser's words in the tip
+    const why = async (mode, name, href) => { fail = mode === "long" ? "" : mode; typed = mode === "long" ? "ж".repeat(125) + ".jpg" : "";
+      link(href || "/dl-3342/" + mode, name); const as = typed || name;
+      const v = await until(() => { const x = live(as); return x && (x.state === "fail" || x.state === "done") ? x : null; }, 5000);
+      fail = ""; typed = ""; return v; };
+    o.long = await why("long", "typed-3342.jpg"); o.refused = await why("refused", "refused-3342.jpg"); o.changed = await why("changed", "changed-3342.jpg");
+    o.full = await why("full", "full-3342.jpg"); o.net = await why("net", "net-3342.jpg", "/dl-3342/net");
+    o.unnamed = await why("unnamed", "unnamed-3381.jpg"); o.unnamedOpen = await why("unnamedOpen", "unnamed-open-3381.jpg");   // HERESY 3381
+    // ⑤ a link of the browser's own (a blob: the MD and the JSON go so) leaves with its name cut too
+    const bl = document.createElement("a"); bl.href = URL.createObjectURL(new Blob(["x"])); bl.download = headName.replace(/\\.jpg$/, ".md"); document.body.appendChild(bl);
+    bl.addEventListener("click", (e) => { o.blob = bl.getAttribute("download"); e.preventDefault(); });
+    bl.click(); bl.remove();
+    o.blobB = o.blob ? nfd(o.blob) : 0;
+    HH.close();
+    // HERESY 3381: a size as the rows say it, in English and in three catalogs' units
+    const SZ = [0, 512, 1023, 1024, 5632, 24576, 524288, 1048575, 5 * 1048576, 3 * 1073741824];
+    if (HH.size) { o.size = { en: SZ.map(HH.size) }; const I = window.RuachI18n, was = I.lang ? I.lang() : "en";
+      try { for (const L of ["ru", "fr", "uk"]) { await I.set(L); await wait(150); o.size[L] = [512, 24576, 5 * 1048576].map(HH.size); } } finally { await I.set(was || "en"); await wait(150); } }
+  } catch (e) { o.err = String(e && e.stack || e); } finally {
+    window.fetch = real; delete navigator.userActivation;
+    if (fsaWas) Object.defineProperty(window, "showSaveFilePicker", fsaWas); else delete window.showSaveFilePicker;
+    document.querySelectorAll(".ab-back .hd-yes").forEach((b) => b.click()); if (HH && HH.close) HH.close(); await wait(250);
+  }
+  return JSON.stringify(o); })()`, 60000));
+const svO = (x) => JSON.stringify(x);
+const svC = sv42.cap || {};
+check("the cap alone: 300 ASCII letters, 200 Cyrillic, 100 guitars, 40 families of three, «Ми́ша» 60 times, a .reaper.zip and his JPG's name at HEAD (291 bytes) each cut to at most 240 bytes (counted decomposed) and 180 characters, «…» where cut, the extension kept, never half a letter (a family, an accent whole); a name only an extension, none and a short one as they were; 240 bytes kept, 242 cut",
+  sv42.api && svC.most.join() === "240,180" && ["ascii", "cyr", "emoji", "fam", "accent", "two", "over240", "head"].every((k) => svC[k].b <= 240 && svC[k].n <= 180 && svC[k].ok && /….[a-z.]+$/.test(svC[k].y)) &&
+  /^a{170,}….jpg$/.test(svC.ascii.y) && /^ж{100,}….md$/.test(svC.cyr.y) && /^(🎸){50,}….png$/.test(svC.emoji.y) && svC.famWhole && /^(Ми́ша ){20,}Ми́ша….flac$/.test(svC.accent.y) &&
+  /^Long title( Long title)+….reaper.zip$/.test(svC.two.y) && svC.only === ".jpg" && svC.none === "" && svC.short === "short-3342.jpg" && svC.at240 === "ж".repeat(118) + ".jpg" &&
+  svC.headWas === 291 && /^Первый и второй - ДДТ — 07 - Что такое осень · 1 оригинал \(lossless\) - ДДТ/.test(svC.head.y), svO({ api: sv42.api, cap: svC, err: sv42.err }));
+const svPair = (fs, k) => {                         // the files offered while pair 1 ↔ k is shown
+  const [md, js, jpg, png, grid] = fs || [];
+  const own = ["", "", "4 Энкодер-256 шаг 7365 → декодер", "5 Стандарт-64 шаг 6937", "6 Энкодер-256 шаг 9999"][k];
+  return !!grid && md.f === "blob" && js.f === "blob" && jpg.f === "pair" + (k - 1) + "/spectrograms.jpg" && png.f === "pair" + (k - 1) + "/measures.png" && grid.f === "grid.jpg" &&
+    jpg.label === "JPG 1 ↔ " + k && png.label === "PNG 1 ↔ " + k && grid.label === "JPG ▦" &&
+    jpg.name.indexOf("First and second · 1 ↔ " + k + " · ДДТ — 07 - Что такое осень · 1 оригинал (lossless) — " + own) === 0 && /\.jpg$/.test(jpg.name) &&
+    png.name.replace(/\.png$/, "") === jpg.name.replace(/\.jpg$/, "") && md.name.indexOf("First and second · ДДТ — 07 - Что такое осень · 1 оригинал (lossless) — 4 Энкодер-256 шаг 7365 → декодер — 5 Стандарт") === 0 &&
+    /….md$/.test(md.name) && js.name === md.name.replace(/\.md$/, ".json") && grid.name === md.name.replace(/\.md$/, ".jpg") && fs.every((f) => f.b <= 240 && f.n <= 180 && f.tip === "Downloads as “" + f.name + "”");
+};
+check("First and second's files, his labels and a longer fourth: on 1 ↔ 2 the JPG and the PNG are that pair's pictures under «First and second · 1 ↔ 2 · the song · 1 оригинал (lossless) — 4 Энкодер-256…», «JPG 1 ↔ 2» on their buttons; the MD, the JSON and the grid the set's name; every name at most 240 bytes and 180 characters, said in its tip",
+  !sv42.err && !sv42.nowin && svPair(sv42.f12, 2), svO({ err: sv42.err, nowin: sv42.nowin, f12: sv42.f12 }));
+check("  switched to 1 ↔ 3 and to 1 ↔ 4: the pictures and their names follow the pair (pair2, pair3; «· 1 ↔ 3 ·», «· 1 ↔ 4 ·», the long fourth cut with «…»), the set's names stay; no two pairs under one name",
+  svPair(sv42.f13, 3) && svPair(sv42.f14, 4) && /….jpg$/.test(sv42.f14[2].name) && new Set([sv42.f12, sv42.f13, sv42.f14].map((f) => f[2].name)).size === 3 &&
+  [sv42.f12, sv42.f13, sv42.f14].every((f) => f[0].name === sv42.f12[0].name), svO({ f13: sv42.f13, f14: sv42.f14 }));
+check("  the JPG of 1 ↔ 3 saved through the save window and a disk as measured (a name cut to 255, its temporary copy refused past 248): asked under its own name, under 240 bytes; that pair's picture fetched and written; «Saved»",
+  !!sv42.save && sv42.save.state === "done" && /^Saved · /.test(sv42.save.text) && sv42.saveAsked.indexOf("First and second · 1 ↔ 3 · ") === 0 && sv42.saveAskedB <= 240 &&
+  (sv42.saveGot || []).join() === "pair2/spectrograms.jpg" && !!sv42.saveFile && sv42.saveFile.closed && sv42.saveFile.got === 6 * 4096, svO({ save: sv42.save, asked: sv42.saveAsked, b: sv42.saveAskedB, got: sv42.saveGot, file: sv42.saveFile }));
+const svWhy = (v, text, raw) => !!v && v.state === "fail" && v.text === text && v.tip === "The browser said: " + raw;
+const svSt = "InvalidStateError: An operation that depends on state cached in an interface object was made but the state had changed since it was read from disk.";
+const svUnnamed = "Failed: the browser did not say why. Most often it is no room left on that disk or a disk quota reached, a file too big for that disk (over 4 GB on a FAT32 stick), a name too long for that disk or folder, or the file moved or changed after its place was chosen. Save it again, or somewhere else";
+check("a save that fails says why on its row, the browser's own words in its tip: a name typed too long («…too long for the disk (254 bytes…248)»), a place refused, the file gone while written (NotFoundError: «changed»), a full disk, the connection broken; 3381: InvalidStateError on a name the disk takes, at its opening or while written, said as a reason the browser did not name, the likely ones listed",
+  svWhy(sv42.long, "Failed: the name is too long for the disk (254 bytes; beside the browser's temporary copy a name may have 248). Save it again under a shorter name", svSt) &&
+  svWhy(sv42.refused, "Failed: the place refused it (no leave to write there: a folder the browser keeps from pages, or a read-only one). Save it somewhere else", "NotAllowedError: The request is not allowed by the user agent or the platform in the current context.") &&
+  svWhy(sv42.changed, "Failed: the file changed on disk after its place was chosen (moved, deleted or written by another program). Save it again", "NotFoundError: A requested file or directory could not be found at the time an operation was processed.") &&
+  svWhy(sv42.unnamed, svUnnamed, svSt) && svWhy(sv42.unnamedOpen, svUnnamed, svSt) &&
+  svWhy(sv42.full, "Failed: no room left on that disk", "QuotaExceededError: The operation failed because it would cause the application to exceed its storage quota.") &&
+  svWhy(sv42.net, "Failed: the connection broke while the file was coming. Save it again", "TypeError: network error"),
+  svO({ long: sv42.long, refused: sv42.refused, changed: sv42.changed, full: sv42.full, net: sv42.net, unnamed: sv42.unnamed, unnamedOpen: sv42.unnamedOpen }));
+check("  a link the browser saves itself (a blob, as the MD and the JSON): its name cut the same way when clicked",
+  !!sv42.blob && sv42.blobB <= 240 && /^Первый и второй - ДДТ — 07.*….md$/.test(sv42.blob), svO({ blob: sv42.blob, b: sv42.blobB }));
+// HERESY 3381 (the verifier of 3342, Viktor 09.12.2026 ~20:35): «Long title … v3.2» came out «…Long title….2»; «Сохранено · 0.0 МБ» for a picture of 5–6 KB
+check("  3381: a name with no extension of its own («… v3.2») cut with «…» at its end, no «.2» kept as one; .json after a version, .words.lrc and .FLAC kept; an unknown ending not taken for one; «Song v3.2» as it was",
+  !!svC.ver && /^Long title( Long title)+…$/.test(svC.ver.y) && svC.ver.b <= 240 && /^Long title( Long title)*( Long)?….json$/.test(svC.verJson.y) && svC.verShort === "Song v3.2" &&
+  /^x{170,}…$/.test(svC.odd.y) && svC.odd.b <= 240 && /^Long title( Long title)+….words.lrc$/.test(svC.words.y) && /^Long title( Long title)*( Long)?….FLAC$/.test(svC.upper.y),
+  svO({ ver: svC.ver, verJson: svC.verJson, verShort: svC.verShort, odd: svC.odd, words: svC.words, upper: svC.upper }));
+check("  3381: sizes under a megabyte in KB (one decimal under 100, as Chrome's own downloads), under a kilobyte in bytes (the 24 KB picture saved reads «Saved · 24.0 KB», never «0.0 MB»); MB and GB as before; each catalog's units (Б, КБ; o, ko)",
+  !!sv42.save && sv42.save.text === "Saved · 24.0 KB" && !!sv42.size && sv42.size.en.join("|") === "0 B|512 B|1023 B|1.0 KB|5.5 KB|24.0 KB|512 KB|1024 KB|5.0 MB|3.00 GB" &&
+  sv42.size.ru.join("|") === "512 Б|24.0 КБ|5.0 МБ" && sv42.size.fr.join("|") === "512 o|24.0 ko|5.0 Mo" && sv42.size.uk.join("|") === "512 Б|24.0 КБ|5.0 МБ",
+  svO({ save: sv42.save && sv42.save.text, size: sv42.size }));
+
+// HERESY 3313 (Viktor 07.12.2026: «разрешить запускать сравнитель даже при выделении одного единственного трека и в таком режиме отключить функционал, который для
+// сравнения… по умолчанию отключен. Включается в Движке в умолчаниях как экспериментальная фича… прикрутить полный спектр анализатор и сводку по гармоникам трека»):
+// the spectrum and the Artifacts node's measure answered in the page (a made-up spectrogram whose loudest bin walks with the frame, made-up held tones)
+section("One take in the compare window (3313): Engine → Defaults' «Compare window with one take (2.2.0, experimental)» off by default and one take refused; on, one take opens the window with what compares put away, its spectrum drawn from the lab's frames at the second playing and its harmonics grouped by fundamental; among several the version heard shows it whatever is picked (3331); no AudioContext");
+const ot = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const o = {}, AC = window.AudioContext, H = window.HeresySpectrum, had = H.labData, real = window.fetch, F = 400, NB = 1025; let made = 0;
+  window.AudioContext = function (x) { made++; return new AC(x); }; window.AudioContext.prototype = AC.prototype;
+  H.labData = function (take) {
+    (o.asked = o.asked || []).push(take.name + "|" + (take.source || ""));
+    const db = new Float32Array(F * NB).fill(-100);
+    for (let f = 0; f < F; f++) db[f * NB + 20 + f] = -20;   // frame f stands highest at bin 20 + f
+    const avg = new Float32Array(2049), freqs = new Float64Array(2049);
+    for (let k = 0; k < 2049; k++) { avg[k] = -40 - 10 * Math.log10(1 + k); freqs[k] = k * 48000 / 4096; }
+    return Promise.resolve({ sr: 48000, seconds: F * 2048 / 48000, peak: 0.5, spec: { hop: 2048, frames: F, bins: NB, db: db }, avg: avg, freqs: freqs, bands: [-30, -28, -33, -40, -48, -60] });
+  };
+  const insp = { seconds: 17, rate: 48000, took: 1.2, framebuzz: { hz: [25, 50, 75, 100, 125, 150], mean_db: 9.1, windows: [{ at: 0, mean_db: 9.1, by_hz: [9, 10, 8, 9, 14, 16] }] },
+    tones: [{ hz: 50.0, share: 0.9, above_db: 12, mains: "50 Hz × 1", note: "G1 +0c", musical: false }, { hz: 110.0, share: 0.8, above_db: 14, mains: null, note: "A2 +0c", musical: true },
+            { hz: 220.2, share: 0.7, above_db: 11, mains: null, note: "A3 +2c", musical: true }, { hz: 330.5, share: 0.5, above_db: 9, mains: null, note: "E4 +3c", musical: true },
+            { hz: 15000, share: 0.4, above_db: 8.5, mains: null, note: "B9 +0c", musical: false }] };
+  window.fetch = function (u, opt) {
+    if (typeof u === "string" && u.indexOf("/lab/inspect?") === 0) { (o.insp = o.insp || []).push(u); return Promise.resolve(new Response(JSON.stringify(insp), { status: 200, headers: { "Content-Type": "application/json" } })); }
+    return real.apply(this, arguments);
+  };
+  const close = async () => { const c = document.querySelector('.cmp-back [data-cmp="close"]'); if (c) c.click(); await wait(300); };
+  try {
+    const sw = document.querySelector('#defaultsCard [data-def-check="yue2.cmpOne"]');
+    o.sw = sw ? { checked: sw.checked, x: !!sw.closest(".def-x"), label: sw.parentElement.textContent.trim(), kept: localStorage.getItem("yue2.cmpOne") } : null;
+    o.fnOff = window.ruachCmpOne();
+    const ts = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, a) => t && !t.session && a.indexOf(t) === i);
+    window.HeresyCompare.takes([ts[0].name]); await wait(400);
+    o.offOpened = !!document.querySelector(".cmp-back");
+    await close();
+    localStorage.setItem("yue2.cmpOne", "1");
+    o.fnOn = window.ruachCmpOne();
+    const v = (t, i, tag) => ({ label: "v" + (i + 1) + " " + (t.title || t.name), path: "take:" + t.name, seconds: t.seconds || 4, url: "/library/listen?name=" + encodeURIComponent(t.name) + "&t=" + tag, take: t.name, group: "" });
+    window.HeresyCompare.takes([ts[0].name]);
+    const bx = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000);
+    o.onOpened = !!bx;
+    if (!bx) return JSON.stringify(o);
+    const K = bx.closest(".cmp-back").cmpChecks;
+    o.single = bx.classList.contains("is-single");
+    const vis = (sel) => { const e = bx.querySelector(sel); return !!e && e.getClientRects().length > 0; };
+    o.shown = ['.cmp-pick', '[data-cmp="ab"]', '[data-cmp="keep"]', '[data-cmp="align"]', '[data-cmp="blind"]', '[data-cmp="playon"]', '[data-cmp="ring"]', '[data-cmp="shuffle"]', '.ears-grp'].filter(vis);
+    o.gone = ['[data-cmp="play"]', '[data-cmp="rew"]', '[data-cmp="fwd"]', '.cmp-vol', '[data-cmp="mark"]', '.cmp-row', '.cmp-wave'].filter((s) => !vis(s));
+    o.hint = bx.querySelector(".row-hint").textContent;
+    for (const k of ["2", "ArrowDown", "ArrowUp", "1"]) { document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); await wait(60); }
+    o.afterKeys = { open: !!document.querySelector(".cmp-back"), rows: bx.querySelectorAll(".cmp-row").length };
+    const slot = await until(() => { const s = bx.querySelector(".cmp-ana"); return s && !s.hidden && s.querySelector(".ana-fam") && s; }, 6000);
+    o.ana = slot ? { fams: [...slot.querySelectorAll(".ana-fam")].map((f) => f.querySelector(".ana-f0").textContent + ":" + [...f.querySelectorAll(".ana-kid")].map((k) => k.textContent).join("")).join(" | "),
+      tags: [...slot.querySelectorAll(".ana-fam > .in-tag")].map((t) => t.className.replace("in-tag ", "")).join(","), buzz: [...slot.querySelectorAll(".ana-bz")].map((b) => b.className.replace("ana-bz ", "")).join(","),
+      bands: slot.querySelectorAll(".ana-band").length, of: slot.querySelector(".ana-of").textContent, avg: (() => { const c = slot.querySelector(".ana-avgcv"); return c && c.width > 0; })() } : null;
+    const a = K.audio();
+    await until(() => !K.wants() || (!a.paused && a.currentTime > 0.05), 10000);   // HERESY 3318: on a busy machine the window's own opening play lands late
+    if (K.wants() && !a.paused) bx.querySelector('[data-cmp="play"]').click();   // paused as its own button pauses: the window no longer means to play
+    a.pause(); await wait(150);
+    a.currentTime = 2.0; await until(() => Math.abs(a.currentTime - 2) < 0.01, 2000); await wait(500);
+    o.paused = K.ana();
+    o.want = { frame: Math.round(2 * 48000 / 2048), hz: Math.round(67 * 24000 / 1024) };
+    a.currentTime = 0.4; await until(() => Math.abs(a.currentTime - 0.4) < 0.01, 2000);
+    const rf = window.fetch, asked = []; window.fetch = (u, x) => { asked.push(String((u && u.url) || u)); return rf(u, x); };   // the lab asked while it plays
+    await a.play().catch(() => {});
+    await until(() => !a.paused && a.currentTime > 0.6, 4000);
+    const s1 = K.ana(); await wait(1500); const s2 = K.ana(); window.fetch = rf;
+    o.run = { a: s1.frame, b: s2.frame, drawn: s2.drawn - s1.drawn, running: s2.running, t: a.currentTime, lab: asked.filter((u) => /\\/lab\\/(spectrum|inspect)/.test(u)), ms: s2.ms, bytes: s2.bytes, seconds: s2.seconds };
+    a.pause();
+    o.ink = (() => { const c = slot.querySelector(".ana-cv"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i] > 0 ? 1 : 0; return s; })();
+    await close();
+    window.HeresyDerived.compareList("three", ts.slice(0, 3).map((t, i) => v(t, i, "3313m")), 0);
+    const b3 = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000), K3 = b3.closest(".cmp-back").cmpChecks, ana3 = b3.querySelector(".cmp-ana"), pk = b3.querySelectorAll("[data-cmp-pick]");
+    // HERESY 3331 (Viktor 08.12.2026 ~13:54: «Чтобы на каждом треке, который выбран и проигрывается, этот блок был видим»): the analyzer always there, for the
+    // version heard; a pick is no switch, a switch is followed, and Engine → Defaults' switch no longer hides it
+    const anaOf = () => (ana3.querySelector(".ana-of") || {}).textContent || "";
+    o.m0 = { single: b3.classList.contains("is-single"), hidden: ana3.hidden, picks: [...pk].filter((p) => p.getClientRects().length > 0).length, at: (K3.ana() || {}).at, of: anaOf() };
+    pk[1].click(); await wait(400);
+    o.m1 = { hidden: ana3.hidden, at: (K3.ana() || {}).at, picks: K3.ears().picks.join() };
+    b3.querySelectorAll(".cmp-row")[2].click(); await until(() => (K3.ana() || {}).at === 2 && ana3.querySelector(".ana-fam"), 5000);
+    o.m2 = { hidden: ana3.hidden, at: (K3.ana() || {}).at, of: anaOf() };
+    localStorage.removeItem("yue2.cmpOne");
+    b3.querySelectorAll(".cmp-row")[1].click(); await until(() => (K3.ana() || {}).at === 1, 3000);
+    o.m3 = { hidden: ana3.hidden, at: (K3.ana() || {}).at, of: anaOf() };
+    await close();
+    o.made = made;
+    o.mes = typeof window.MediaElementAudioSourceNode;
+  } catch (e) { o.err = String(e && e.stack || e); } finally { window.fetch = real; H.labData = had; window.AudioContext = AC; localStorage.removeItem("yue2.cmpOne"); await close(); }
+  return JSON.stringify(o); })()`));
+check("Engine → Defaults: «Compare window with one take (2.2.0, experimental)», an Expert's row beside the other experiments, off by default (nothing kept, the helper says off)",
+  !ot.err && ot.sw && !ot.sw.checked && ot.sw.x && /Compare window with one take \(2\.2\.0, experimental\)/.test(ot.sw.label) && ot.sw.kept === null && ot.fnOff === false, JSON.stringify(ot.err || ot.sw));
+check("  off: one take does not open the compare window (two wanted, as before)", !ot.err && ot.offOpened === false, JSON.stringify({ off: ot.offOpened }));
+check("  on: one take opens it as one take (.is-single, «One take · Space plays and pauses · ← → five seconds»)", !ot.err && ot.fnOn && ot.onOpened && ot.single && /^One take · Space plays and pauses/.test(ot.hint), JSON.stringify({ on: ot.fnOn, opened: ot.onOpened, single: ot.single, hint: ot.hint }));
+check("  what compares put away: no pick squares, no First and second, Keep the second, Sync by sound, Blind, Play on, Ring, Shuffle, two ears; play, ⏪ ⏩, the volume, the flag, its row and its wave stay",
+  !ot.err && ot.shown && ot.shown.length === 0 && ot.gone.length === 0, JSON.stringify({ shown: ot.shown, gone: ot.gone }));
+check("  the keys that switch versions (digits, ↑ ↓) do nothing and break nothing", !ot.err && ot.afterKeys && ot.afterKeys.open && ot.afterKeys.rows === 1, JSON.stringify(ot.afterKeys));
+check("  its spectrum from the lab alone (labData asked for the take, never decoded here), the average spectrum drawn and the six bands",
+  !ot.err && ot.asked && ot.asked.length >= 1 && ot.ana && ot.ana.avg && ot.ana.bands === 6, JSON.stringify({ asked: ot.asked, ana: ot.ana }));
+check("  paused at 2.0 s: the frame drawn is the lab's frame of that second (47), the curve highest where that frame is (bin 67, ≈ 1570 Hz)",
+  !ot.err && ot.paused && ot.paused.frame === ot.want.frame && Math.abs(ot.paused.peak - ot.want.hz) / ot.want.hz < 0.07 && ot.ink > 1000, JSON.stringify({ got: ot.paused, want: ot.want, ink: ot.ink }));
+check("  playing: drawn frame by frame from memory as the plain <audio> moves (in 1.5 s the frame goes on by about 35, drawn a dozen times or more), not one ask of the lab's spectrum or harmonics meanwhile, a frame drawn in under 8 ms on average", !ot.err && ot.run && ot.run.b - ot.run.a >= 25 && ot.run.drawn >= 12 && ot.run.running && ot.run.lab.length === 0 && ot.run.ms && ot.run.ms.avg < 8, JSON.stringify(ot.run));
+check("  the harmonics: the Artifacts node's held tones grouped by fundamental (A2 ×1 ×2 ×3; the hum alone; the whine alone), tagged music, mains, high whine; the frame buzz at 25…150 Hz by its thresholds",
+  !ot.err && ot.ana && ot.ana.fams === "G1:×1 | A2:×1×2×3 | B9:×1" && ot.ana.tags === "is-bad,is-ok,is-warn" && ot.ana.buzz === "is-ok,is-ok,is-ok,is-ok,is-warn,is-bad" && ot.insp && /\/lab\/inspect\?name=/.test(ot.insp[0]) && /cached=1/.test(ot.insp[0]),
+  JSON.stringify({ ana: ot.ana, insp: ot.insp }));
+check("  several versions (3331): the analyzer stands for the version heard from the start (v1), a square picked changes nothing, a switch to v3 shows v3 (its own name); with Engine → Defaults' switch off a switch to v2 still shows v2",
+  !ot.err && ot.m0 && !ot.m0.single && !ot.m0.hidden && ot.m0.picks === 3 && ot.m0.at === 0 && /^v1 /.test(ot.m0.of) && ot.m1 && !ot.m1.hidden && ot.m1.at === 0 && ot.m1.picks === "1" &&
+  ot.m2 && !ot.m2.hidden && ot.m2.at === 2 && /^v3 /.test(ot.m2.of) && ot.m3 && !ot.m3.hidden && ot.m3.at === 1 && /^v2 /.test(ot.m3.of),
+  JSON.stringify({ m0: ot.m0, m1: ot.m1, m2: ot.m2, m3: ot.m3 }));
+check("  no AudioContext made, nor a source taken from an element", !ot.err && ot.made === 0, JSON.stringify({ made: ot.made }));
+
+// HERESY 3313 (Viktor on the mockup: «Внедряй»): two demo takes given the same latents (the mock's own hook), the second the first one later by 37 samples and
+// 6 dB quieter; a third of other latents. The layouts made by the lab's own ears_stream.py (the mock runs it), read back sample by sample
+section("Two ears (3313): the group always in the strip (31 px tall, centred in the free room), grey with its reason until two versions of one music are picked (the same latents or the same music tokens); its mode over the compare window: the four layouts from the lab played at once, switched by volume with no pause, the silent ones within 20 ms; each ear exactly its version's channel, the second at its lag to the sample, the louder lowered; L R M per ear; Blind and its score; the auto-switcher; the headphones' check; Esc leaves the mode alone; no AudioContext");
+const et = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+  const key = (k) => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  const o = {}, AC = window.AudioContext; let made = 0;
+  window.AudioContext = function (x) { made++; return new AC(x); }; window.AudioContext.prototype = AC.prototype;
+  const pcm = (buf, from, n) => { const b = new Uint8Array(buf), out = new Int32Array(n * 2); for (let i = 0; i < n * 2; i++) { const j = from + 3 * i; let k = b[j] | (b[j + 1] << 8) | (b[j + 2] << 16); if (k >= 8388608) k -= 16777216; out[i] = k; } return out; };
+  try {
+    localStorage.removeItem("yue2.earsSrc"); localStorage.removeItem("yue2.earsLink"); localStorage.removeItem("yue2.earsMatch"); localStorage.setItem("yue2.earsPeriod", "2"); localStorage.removeItem("yue2.earsAuto");
+    const all = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, a) => t && !t.session && a.indexOf(t) === i);
+    const demo = all.filter((t) => t.format === "wav24" && Math.abs((t.seconds || 0) - 4) < 0.05);   // HERESY 3318: the demo library's own (24-bit, 4 s), as the mock's copy hook writes them; a full run leaves newer takes of other formats on top
+    const ts = demo.length >= 3 ? demo : all;
+    const A = ts[0], B = ts[1], C = ts[2];
+    o.abc = [A, B, C].map((t) => t.name + " " + t.format + " " + t.seconds);   // which takes, for a red's detail
+    o.lat = await post("/mock/latents", { names: [A.name, B.name], seed: 7, copy: { from: A.name, to: B.name, delay: 37, db: -6, repeat: 3, noise: 0.03 } });
+    await post("/mock/latents", { names: [C.name], seed: 8 });
+    window.HeresyDerived.compareList("ears", [A, B, C].map((t, i) => ({ label: "v" + (i + 1) + " " + (t.title || t.name), path: "take:" + t.name, seconds: 12, url: "/library/listen?name=" + encodeURIComponent(t.name) + "&t=3313e", take: t.name, group: "" })), 0);
+    const bx = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000), K = bx.closest(".cmp-back").cmpChecks, g = bx.querySelector(".ears-grp"), pk = bx.querySelectorAll("[data-cmp-pick]");
+    K.audio().pause();
+    const gst = () => { const e = K.ears(); return { on: e.on, shown: e.shown, grey: e.grey, disabled: e.disabled, tip: e.tip, basis: e.basis }; };
+    o.g0 = gst();
+    pk[0].click(); await wait(400); o.g1 = gst();
+    pk[1].click(); await until(() => g.classList.contains("on"), 10000); await wait(400);   // its entrance (0.2 s) done
+    await Promise.race([Promise.all(g.getAnimations({ subtree: true }).filter((x) => x.effect && x.effect.getComputedTiming().iterations !== Infinity).map((x) => x.finished.catch(() => {}))), wait(3000)]);   // HERESY 3320: on a loaded machine (load 57) 400 ms did not see it through
+    o.g2 = Object.assign(gst(), { same: K.ears().same, seen: g.getClientRects().length > 0 });
+    const r = (e) => e.getBoundingClientRect(), fills = [...bx.querySelectorAll(".cmp-transport > .cmp-fill")].map(r);
+    const cs = (e) => getComputedStyle(e), skip = bx.querySelector(".cmp-transport .cmp-skip");
+    o.size = { goH: cs(g.querySelector(".ears-go")).height, goW: cs(g.querySelector(".ears-go")).width, segH: cs(g.querySelector(".ears-seg")).height, skipH: cs(skip).height,
+      drawn: Math.round(r(g.querySelector(".ears-go")).height / r(skip).height * 32 * 10) / 10,
+      seg: [...g.querySelectorAll("[data-ears-src]")].map((b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")).join(""), fills: fills.length, centre: fills.length === 2 ? Math.round(fills[0].width - fills[1].width) : null,
+      inStrip: r(g).top >= r(bx.querySelector(".cmp-transport")).top && r(g).bottom <= r(bx.querySelector(".cmp-transport")).bottom };
+    pk[2].click(); await wait(400); o.g3 = gst();
+    pk[1].click(); await until(() => K.ears().why === "other", 10000); await wait(100);
+    o.gOther = Object.assign(gst(), { why: K.ears().why, picks: K.ears().picks.join() });
+    g.querySelector(".ears-go").click(); g.querySelector('[data-ears-src="L"]').click(); await wait(300);
+    o.greyClick = { opened: !!document.querySelector(".ear-back"), src: localStorage.getItem("yue2.earsSrc") };
+    // the same music tokens on other latents (one AR's codes through two NAR saves, Viktor's P2 v2 probes): lit, and the mode's head says so
+    o.tok = await post("/mock/latents", { names: [A.name, C.name], tokens: 5 });
+    pk[2].click(); pk[1].click(); await until(() => g.classList.contains("on") && K.ears().picks.join() === "0,1", 10000);   // A and B between: A and C asked again
+    pk[1].click(); pk[2].click(); await until(() => K.ears().picks.join() === "0,2" && g.dataset.why !== "ask", 10000); await wait(100);
+    o.gTok = Object.assign(gst(), { picks: K.ears().picks.join() });
+    if (g.classList.contains("on")) {
+      g.querySelector(".ears-go").click(); await until(() => document.querySelector('.ear-box [data-ear="basis"]'), 5000); await wait(300);
+      const bs = document.querySelector('.ear-box [data-ear="basis"]'); o.gTok.head = bs ? bs.dataset.basis : null; o.gTok.headText = bs ? bs.textContent : null;
+      window.HeresyEars.close(); await wait(300);
+    }
+    // a lab started before two ears came answers «unknown path»: said as such, and asked again next time
+    const realFetch = window.fetch;
+    window.fetch = (u, x) => String(u).indexOf("/lab/ears?") === 0 ? Promise.resolve(new Response(JSON.stringify({ error: "unknown path" }), { status: 404, headers: { "Content-Type": "application/json" } })) : realFetch(u, x);
+    try { pk[2].click(); pk[1].click(); await until(() => g.dataset.why === "route", 5000); o.gRoute = gst(); } finally { window.fetch = realFetch; }
+    pk[1].click(); pk[1].click(); await until(() => g.classList.contains("on"), 10000);
+    o.picks = K.ears().picks.join();
+    const E = window.HeresyEars;
+    g.querySelector(".ears-go").click();
+    await until(() => { const s = E.state(); return s && s.playing && s.pair && s.els.length === 4 && s.els.every((x) => x.ready >= 2); }, 25000);
+    const s0 = E.state() || {};
+    o.open = { head: (() => { const b = document.querySelector('.ear-box [data-ear="basis"]'); return b ? b.dataset.basis : null; })(), back: !!document.querySelector(".ear-back"), cmp: !!document.querySelector(".cmp-back"), cmpPaused: K.audio().paused, playing: s0.playing, els: (s0.els || []).length,
+      heardV: s0.volume, silent: (s0.els || []).filter((x) => x.u !== s0.heard).every((x) => x.v > 0 && x.v <= 0.0001), floor: s0.floor, pair: s0.pair ? { same: s0.pair.same, lag: s0.pair.lag, gain: s0.pair.gain_db } : null,
+      layouts: (s0.els || []).map((x) => (x.u.match(/left=(..)&right=(..)/) || []).slice(1).join("|")).sort().join(" "), sync: document.querySelector('.ear-box [data-ear="sync"]').textContent };
+    let paused = 0; E.elements().forEach((a) => a.addEventListener("pause", () => paused++));
+    for (const k of ["s", "1", "2", "d", "s", "d"]) { key(k); await wait(260); }
+    const s1 = E.state();
+    o.sw = { paused: paused, switches: s1.switches, mode: s1.mode, heardV: s1.volume, silent: s1.els.filter((x) => x.u !== s1.heard).every((x) => x.v > 0 && x.v <= 0.0001), playing: s1.playing, resyncs: s1.resyncs };
+    const dr = []; for (let i = 0; i < 6; i++) { await wait(200); dr.push(E.state().drift); }
+    o.drift = { max: Math.max.apply(null, dr), most: E.state().most, resyncs: E.state().resyncs, t: E.state().t };
+    // the heard layout read back: 1M in the left ear lowered by its gain, 2M in the right at its lag
+    const P = E.state().pair, g1 = Math.pow(10, Math.min(0, P.gain_db[0]) / 20), g2 = Math.pow(10, Math.min(0, P.gain_db[1]) / 20), lag = P.lag;
+    const at = 96000, n = 6000, url = E.state().heard;
+    const st = await (await fetch(url, { headers: { Range: "bytes=" + (44 + at * 6) + "-" + (44 + (at + n) * 6 - 1) } })).arrayBuffer();
+    const wa = await (await fetch("/library/audio?name=" + encodeURIComponent(A.name))).arrayBuffer(), wb = await (await fetch("/library/audio?name=" + encodeURIComponent(B.name))).arrayBuffer();
+    const S = pcm(st, 0, n), X = pcm(wa, 44 + at * 6, n), Y = pcm(wb, 44 + (at + lag) * 6, n);
+    let exL = 0, exR = 0, most = 0;
+    for (let i = 0; i < n; i++) {
+      const wl = Math.floor(((X[2 * i] / 8388608 + X[2 * i + 1] / 8388608) * 0.5 * g1) * 8388608 + 0.5), wr = Math.floor(((Y[2 * i] / 8388608 + Y[2 * i + 1] / 8388608) * 0.5 * g2) * 8388608 + 0.5);
+      if (S[2 * i] === wl) exL++; if (S[2 * i + 1] === wr) exR++; most = Math.max(most, Math.abs(S[2 * i] - wl), Math.abs(S[2 * i + 1] - wr));
+    }
+    o.stream = { url: url.replace(/v[12]=[^&]*&/g, ""), exL: exL / n, exR: exR / n, most: most, lag: lag, g: P.gain_db, bytes: st.byteLength, ink: X.some((x) => x !== 0) };
+    // per ear: unlinked, the left ear R and the right ear L
+    const link = document.querySelector('.ear-box [data-ear="link"]'); link.click(); await wait(100);
+    document.querySelector('.ear-box [data-ear-ear="L"][data-ear-src="R"]').click(); await wait(150);
+    document.querySelector('.ear-box [data-ear-ear="R"][data-ear-src="L"]').click();
+    await until(() => /left=1R&right=2L/.test(E.state().heard) && E.state().volume > 0.99, 8000);
+    o.perEar = { heard: (E.state().heard.match(/left=..&right=../) || [""])[0], link: E.state().link, ind: [...document.querySelectorAll(".ear-box .ear-side")].map((s) => s.querySelector(".ear-num").textContent + s.querySelector(".ear-ch").textContent).join(" "),
+      lvl: [...document.querySelectorAll(".ear-box .ear-lvl")].map((x) => x.textContent).join(" | ") };
+    key("m"); await until(() => /left=1M&right=2M/.test(E.state().heard), 8000); o.keyM = (E.state().heard.match(/left=..&right=../) || [""])[0] + " " + E.state().link;
+    // Blind: A and B, names hidden; a guess counted, A drawn again
+    key("b"); await wait(400);
+    const sb = E.state();
+    o.blind = { on: sb.blind, names: [...document.querySelectorAll(".ear-box .ear-name")].map((x) => x.textContent).join(), nums: [...document.querySelectorAll(".ear-box .ear-num")].map((x) => x.textContent).join(),
+      lvl: [...document.querySelectorAll(".ear-box .ear-lvl")].map((x) => x.textContent).join("") };
+    for (let i = 0; i < 3; i++) { const a0 = E.state().a; document.querySelector('.ear-box [data-ear-guess="' + a0 + '"]').click(); await wait(250); }
+    o.score = { s: E.state().score, said: document.querySelector('.ear-box [data-ear="score"]').textContent, chance: document.querySelector('.ear-box [data-ear="chance"]').textContent, chance3: E.chance(3, 3) };
+    key("b"); await wait(300);
+    // a click near the seek bar's start: all of them started again together there (12 s of music: room for what follows)
+    const bar = document.querySelector('.ear-box [data-ear="seek"]'), br = bar.getBoundingClientRect();
+    bar.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: br.left + br.width * 0.08, clientY: br.top + br.height / 2 }));
+    await wait(200); if (!E.state().want) { o.seekPlayed = true; document.querySelector('.ear-box [data-ear="play"]').click(); }   // HERESY 3320: the 12 s ran out on a loaded machine (each source now fetched first): played from there
+    await until(() => { const q = E.state(); return q.playing && !q.syncing && q.t > 0.9 && q.t < 2.5; }, 6000); await wait(300);
+    o.seek = { t: Math.round(E.state().t * 10) / 10, drift: E.state().drift, playing: E.state().playing, played: !!o.seekPlayed };
+    // the auto-switcher: every 2 s among 1·2 and 2·1, never a pause
+    E.elements().forEach((a) => a.addEventListener("pause", () => paused++));
+    const p0 = paused, w0 = E.state().switches; key("a");
+    await wait(4400);
+    const sa = E.state();
+    o.auto = { on: sa.auto.on, modes: sa.auto.modes.join(), per: sa.auto.per, switches: sa.switches - w0, paused: paused - p0, playing: sa.playing };
+    key("a"); await wait(100); o.autoOff = E.state().auto.on;
+    // the headphones' check: noise in the left ear, then in the right
+    const cb = await (await fetch("/lab/listen?ears=check")).arrayBuffer(), cn = (cb.byteLength - 44) / 6, CK = pcm(cb, 44, cn);
+    const rms = (from, to, c) => { let s = 0; for (let i = from; i < to; i++) s += Math.pow(CK[2 * i + c] / 8388608, 2); return Math.sqrt(s / (to - from)); };
+    o.check = { n: cn, l1: rms(16800, 40800, 0), r1: rms(16800, 40800, 1), l2: rms(64800, 88800, 0), r2: rms(64800, 88800, 1) };
+    // Esc: the mode alone, the compare window stays; a second Esc closes it
+    key("Escape"); await wait(300);
+    o.esc = { mode: !!document.querySelector(".ear-back"), cmp: !!document.querySelector(".cmp-back"), left: E.state(), t: Math.round(K.audio().currentTime * 10) / 10 };
+    key("Escape"); await wait(300);
+    o.esc2 = !!document.querySelector(".cmp-back");
+    o.made = made;
+  } catch (e) { o.err = String(e && e.stack || e); } finally {
+    window.AudioContext = AC; if (window.HeresyEars) window.HeresyEars.close();
+    const c = document.querySelector('.cmp-back [data-cmp="close"]'); if (c) c.click();
+    ["yue2.earsSrc", "yue2.earsLink", "yue2.earsMatch", "yue2.earsPeriod", "yue2.earsAuto"].forEach((k) => localStorage.removeItem(k));
+  }
+  return JSON.stringify(o); })()`));
+check("the group always in the strip, grey with its reason in its tips: none picked, one, three, two of other latents and other music tokens (a click on it opens nothing and changes nothing); lit for two of the same latents",
+  !et.err && [et.g0, et.g1, et.g3, et.gOther].every((x) => x && x.shown && !x.on && x.disabled === "true" && x.tip) && et.g0.grey === "pick" && et.g1.grey === "pick" && et.g3.grey === "many" && et.gOther.grey === "other" && et.gOther.picks === "0,2"
+    && /same latents or the same music tokens/.test(et.g0.tip) && /neither latents nor music tokens/.test(et.gOther.tip) && et.greyClick && !et.greyClick.opened && et.greyClick.src === null
+    && et.g2 && et.g2.on && et.g2.same && et.g2.seen && et.g2.disabled === "false" && et.g2.basis === "latents",
+  JSON.stringify(et.err || { g0: et.g0, g1: et.g1, g2: et.g2, g3: et.g3, other: et.gOther, greyClick: et.greyClick }));
+check("  two of other latents but the same music tokens (one AR's codes through two NAR saves): lit, the mode's head says «same music tokens» (and «same latents» for two decoders); a lab started before two ears came: grey, «restart the lab», asked again",
+  !et.err && et.gTok && et.gTok.on && et.gTok.basis === "tokens" && et.gTok.picks === "0,2" && et.gTok.head === "tokens" && et.gTok.headText === "same music tokens" && et.open && et.open.head === "latents"
+    && et.gRoute && !et.gRoute.on && et.gRoute.grey === "route" && /restart the lab/.test(et.gRoute.tip) && et.picks === "0,1",
+  JSON.stringify({ tok: et.gTok, route: et.gRoute, head: et.open && et.open.head, picks: et.picks }));
+check("  in the strip, centred in its free room (the two fills within 2 px), its buttons 31 px tall (the mockup's 36 less five), the headphones 64 px wide, L R M with M lit",
+  !et.err && et.size && et.size.goH === "31px" && et.size.segH === "31px" && et.size.goW === "64px" && et.size.skipH === "32px" && Math.abs(et.size.drawn - 31) <= 0.6 && et.size.fills === 2 && Math.abs(et.size.centre) <= 2 && et.size.inStrip && et.size.seg === "LRM*", JSON.stringify(et.size));
+check("  the mode over the window: the compare window paused under it, the four layouts (1·2, 2·1, only 1, only 2) played at once, one heard and three at the −94 dB floor (never 0: Chrome renders those apart); the lab's pair: the same, 37 samples, the louder lowered about 6 dB",
+  !et.err && et.open && et.open.back && et.open.cmp && et.open.cmpPaused && et.open.playing && et.open.els === 4 && et.open.heardV > 0.99 && et.open.silent && et.open.layouts === "1L|1R 1M|2M 2L|2R 2M|1M"
+    && et.open.pair && et.open.pair.same && et.open.pair.lag === 37 && et.open.pair.gain[0] < -5.5 && et.open.pair.gain[0] > -6.5 && et.open.pair.gain[1] === 0 && /37 samples/.test(et.open.sync), JSON.stringify(Object.assign({}, et.open, { abc: et.abc })));
+check("  six switches (S 1 2 D S D) by volume alone: not one pause event, still playing, the heard one at full volume, the rest at the floor, never started again", !et.err && et.sw && et.sw.paused === 0 && et.sw.switches >= 6 && et.sw.mode === "dich" && et.sw.playing && et.sw.heardV > 0.99 && et.sw.silent && et.sw.resyncs === 0, JSON.stringify(et.sw));
+check("  the layouts within 20 ms of the heard one, the whole time since they started together", !et.err && et.drift && et.drift.max < 0.02 && et.drift.most < 0.02 && et.drift.resyncs === 0, JSON.stringify(et.drift));
+check("  the heard layout read back: its left exactly version 1's mono sum lowered by its gain, its right version 2's read 37 samples on, on the nearest 24-bit step (a step at most where the powers of ten round apart)",
+  !et.err && et.stream && et.stream.ink && et.stream.exL > 0.999 && et.stream.exR > 0.999 && et.stream.most <= 1 && /left=1M&right=2M&match=1&align=1/.test(et.stream.url), JSON.stringify(et.stream));
+check("  each ear its own channel: unlinked, the left ear R and the right ear L (1R | 2L heard, the indicator says 1R 2L); M with both ears linked again",
+  !et.err && et.perEar && et.perEar.heard === "left=1R&right=2L" && !et.perEar.link && et.perEar.ind === "1R 2L" && /lowered/.test(et.perEar.lvl) && et.keyM === "left=1M&right=2M true", JSON.stringify({ perEar: et.perEar, keyM: et.keyM }));
+check("  Blind: A and B, the names and levels hidden; three right guesses counted «3 of 3» with the chance of as many by luck (12.5 %)",
+  !et.err && et.blind && et.blind.on && et.blind.names === "?,?" && /^(A,B|B,A)$/.test(et.blind.nums) && et.blind.lvl === "" && et.score && et.score.s.ok === 3 && et.score.s.n === 3 && et.score.said === "3 of 3" && /12\.5 %/.test(et.score.chance) && et.score.chance3 === 0.125,
+  JSON.stringify({ blind: et.blind, score: et.score }));
+check("  a click near the seek bar's start: all of them there, together again (within 20 ms), still playing", !et.err && et.seek && et.seek.t >= 0.9 && et.seek.t < 2.6 && et.seek.drift < 0.02 && et.seek.playing, JSON.stringify(et.seek));
+check("  by itself every 2 s between 1·2 and 2·1: two switches in 4.4 s, no pause; A again stops it", !et.err && et.auto && et.auto.on && et.auto.modes === "dich,swap" && et.auto.per === 2 && et.auto.switches >= 2 && et.auto.switches <= 3 && et.auto.paused === 0 && et.auto.playing && et.autoOff === false,
+  JSON.stringify({ auto: et.auto, off: et.autoOff }));
+check("  the headphones' check from the lab: noise in the left ear first (the right silent), then in the right (the left silent)",
+  !et.err && et.check && et.check.n === 105600 && et.check.l1 > 0.07 && et.check.r1 === 0 && et.check.r2 > 0.07 && et.check.l2 === 0, JSON.stringify(et.check));
+check("  Esc leaves the mode alone: the compare window stays, a second Esc closes it; no AudioContext made",
+  !et.err && et.esc && !et.esc.mode && et.esc.cmp && et.esc.left === null && et.esc2 === false && et.made === 0, JSON.stringify({ esc: et.esc, esc2: et.esc2, made: et.made }));
+
+// HERESY 3320 (Viktor 08.12.2026 ~11:00 from the road, Opus 192 over the VPN: «"Проверка наушников" лагает… автопереключение… либо не успевает
+// синхронизировать музыку при переключении в цикле, либо вообще играет только одну версию… "Только 1" и "Только 2"… не успевает подгружать… пошли рывки…
+// Верхняя кнопка PLAY/PAUSE не синхронизируется с нижней ПУСК/СТОП»): «two ears» on a slow line. 3313's checks passed on localhost, where four streams
+// at once never wait; here DevTools throttles the page (4 Mbit/s, 150 ms) and stalls it for 1.5 s (8 kB/s) during the turns, so a layout played from the
+// network shows at once (waiting, stalled, a switch off its second). The same two demo takes as 3313's (the same latents, the second 37 samples later)
+section("Two ears on a slow line (3320): every layout from memory, nothing started before all four are in (the bar says the megabytes), «only 1» and «only 2» the versions' own copies; the turns through a stall on the same second; a source turned while the ones in memory play on; Start and Stop the transport's own play and pause; the check from memory, its light on its own clock");
+await send("Network.enable").catch(() => {});
+const sl3320a = ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+  const key = (k) => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  const o = {}, F = window.__s3320 = { phase: "setup", o: o, t0: performance.now() };
+  try {
+    ["yue2.earsSrc", "yue2.earsLink", "yue2.earsMatch", "yue2.earsAuto"].forEach((k) => localStorage.removeItem(k)); localStorage.setItem("yue2.earsPeriod", "2");
+    const all = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, a) => t && !t.session && a.indexOf(t) === i);
+    const demo = all.filter((t) => t.format === "wav24" && Math.abs((t.seconds || 0) - 4) < 0.05), ts = demo.length >= 2 ? demo : all, A = ts[0], B = ts[1];
+    // 12 s of music whatever ran before (3313's section makes the first demo take 12 s with the same hook; alone it is 4 s)
+    const wh = new DataView(await (await fetch("/library/audio?name=" + encodeURIComponent(A.name), { headers: { Range: "bytes=0-43" } })).arrayBuffer());
+    const aSec = wh.byteLength >= 44 ? wh.getUint32(40, true) / Math.max(1, wh.getUint32(28, true)) : 4;   // the data's bytes over the bytes a second
+    await post("/mock/latents", { names: [A.name, B.name], seed: 7, copy: { from: A.name, to: B.name, delay: 37, db: -6, repeat: aSec < 8 ? 3 : 1, noise: 0.03 } });
+    o.aSec = Math.round(aSec * 10) / 10;
+    window.HeresyDerived.compareList("ears-slow", [A, B].map((t, i) => ({ label: "v" + (i + 1), path: "take:" + t.name, seconds: 12, url: "/library/listen?name=" + encodeURIComponent(t.name) + "&t=3320s", take: t.name, group: "" })), 0);
+    const bx = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000), K = bx.closest(".cmp-back").cmpChecks, g = bx.querySelector(".ears-grp"), pk = bx.querySelectorAll("[data-cmp-pick]");
+    K.audio().pause();
+    await until(() => K.lift().cached.every(Boolean), 15000);   // the window's own copies in, as after a while of listening there
+    o.cmpIn = K.lift().cached.every(Boolean); o.t1 = { cmpIn: Math.round(performance.now() - F.t0) };
+    pk[0].click(); await wait(200); pk[1].click(); await until(() => g.classList.contains("on"), 10000);
+    o.t1.lit = Math.round(performance.now() - F.t0);
+    F.phase = "throttle"; await until(() => F.go, 5000);              // the line slowed from outside (DevTools) before the mode opens
+    const asked = [], realFetch = window.fetch; F.fetch = realFetch;
+    window.fetch = function (u) { if (/ears=1/.test(String(u))) asked.push((String(u).match(/left=(..)&right=(..)/) || []).slice(1).join("|")); return realFetch.apply(this, arguments); };
+    const E = window.HeresyEars, t0 = performance.now();
+    g.querySelector(".ears-go").click();
+    await wait(900);
+    const b0 = document.querySelector(".ear-box"), s0 = E.state(), pb = b0.querySelector('[data-ear="play"]'), lr = b0.querySelector('[data-ear="load"]');
+    o.waiting = { playing: s0.playing, want: s0.want, started: s0.started, left: s0.load.left, els: s0.els.length, pulse: pb.classList.contains("is-wait"), bar: !lr.hidden, words: b0.querySelector('[data-ear="loadt"]').textContent };
+    await until(() => { const s = E.state(); return s && s.playing && !s.syncing; }, 40000);
+    o.openMs = Math.round(performance.now() - t0); o.t1.played = Math.round(performance.now() - F.t0); o.t1.load = E.state() && E.state().load;
+    const s1 = E.state(), lay = (u) => (u.match(/left=(..)&right=(..)/) || []).slice(1).join("|");
+    o.mem = { srcs: E.elements().map((a) => a.src.slice(0, 5)).join(","), own: s1.els.filter((x) => x.own).map((x) => lay(x.u)).sort().join(" "), layouts: s1.els.map((x) => lay(x.u)).sort().join(" "),
+      asked: asked.slice().sort().join(" "), bar: !lr.hidden };
+    F.phase = "opened";
+  } catch (e) { o.err = String(e && e.stack || e); F.phase = "done"; }
+  return JSON.stringify(o); })()`);
+const sl3320b = () => ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const key = (k) => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  const F = window.__s3320, o = F.o, E = window.HeresyEars, lay = (u) => (u.match(/left=(..)&right=(..)/) || []).slice(1).join("|");
+  try {
+    // the turns every 2 s through a stall: every switch on the same second, nothing waiting, no pause
+    const evs = {}; E.elements().forEach((a) => ["waiting", "stalled", "pause"].forEach((n) => a.addEventListener(n, () => { evs[n] = (evs[n] || 0) + 1; })));
+    const sw0 = E.state().switches, jumps = []; let drift = 0, last = null;
+    key("a"); F.phase = "turns";
+    const tEnd = performance.now() + 7000;
+    while (performance.now() < tEnd) {
+      await wait(40);
+      const s = E.state(), h = E.elements().find((a, i) => s.els[i] && s.els[i].u === s.heard), w = performance.now();
+      if (last && s.heard !== last.heard && h) jumps.push(Math.round(((s.t - last.t) - (w - last.w) / 1000) * 1000));
+      drift = Math.max(drift, s.drift); last = { heard: s.heard, t: s.t, w: w };
+    }
+    F.phase = "after-turns";
+    o.turns = { switches: E.state().switches - sw0, swOff: (E.state().swOff || []).slice(-(E.state().switches - sw0)), jumps: jumps, drift: Math.round(drift * 10000) / 10, evs: Object.assign({}, evs), playing: E.state().playing, resyncs: E.state().resyncs };
+    // a source turned on the slow line: the ones in memory play on, the button pulsing, then all of them together on it
+    document.querySelector('.ear-box [data-ear-mode="dich"]').click(); await wait(300);   // the turns stopped by a layout picked, the sound on
+    const bar = document.querySelector('.ear-box [data-ear="seek"]'), br = bar.getBoundingClientRect();   // back near the start: room for the source's two layouts to come
+    bar.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: br.left + 2, clientY: br.top + br.height / 2 }));
+    await until(() => { const s = E.state(); return s.playing && !s.syncing && s.t < 1; }, 5000);
+    F.phase = "src"; await until(() => F.go2, 5000);
+    const srcT0 = E.state().t, srcW0 = performance.now(); const during = [];
+    document.querySelector('.ear-box [data-ear-ear="L"][data-ear-src="L"]').click();
+    for (let i = 0; i < 6; i++) { await wait(200); const s = E.state(); during.push({ playing: s.playing, pend: !!s.pend, t: s.t, pulse: !!document.querySelector('.ear-box [data-ear-ear="L"][data-ear-src="L"].is-pending') }); }
+    const trace = []; o.srcTrace = trace;
+    for (let i = 0; i < 120; i++) { const s = E.state(); if (s && !s.pend && s.src.L === "L" && s.playing && !s.syncing && !s.preparing) break; if (i % 10 === 0) trace.push([Math.round((performance.now() - srcW0) / 100) / 10, Math.round(s.load.got / 1e4) / 100, Math.round(s.load.size / 1e4) / 100, s.load.loading.map((u) => (u.match(/left=(..)&right=(..)/) || ["", "chk"]).slice(1).join("")).join(","), [s.preparing, s.syncing, s.playing, s.want, !!s.pend, s.els.length, s.resyncs].map(Number).join("")]); await wait(250); }
+    await wait(500);
+    const s2 = E.state();
+    o.src = { during: during.every((d) => d.playing && d.pend && d.pulse), moved: during.length ? Math.round((during[during.length - 1].t - srcT0) * 10) / 10 : 0, heard: lay(s2.heard), drift: Math.round(s2.drift * 10000) / 10,
+      ms: Math.round(performance.now() - srcW0), srcs: E.elements().every((a) => /^blob:/.test(a.src)) };
+  } catch (e) { o.err = String(e && e.stack || e); F.phase = "done"; }
+  return JSON.stringify(o); })()`);
+const sl3320c = () => ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const key = (k) => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  const F = window.__s3320, o = F.o, E = window.HeresyEars, lay = (u) => (u.match(/left=(..)&right=(..)/) || []).slice(1).join("|");
+  try {
+    // one play state: Start plays and turns; the top's Pause stops both; the top's Play turns on; the bottom's Stop pauses
+    const btn = (w) => document.querySelector('.ear-box [data-ear="' + w + '"]'), look = () => ({ playing: E.state().playing, want: E.state().want, auto: E.state().auto.on, top: btn("play").getAttribute("aria-label"), bottom: btn("auto").textContent.trim() });
+    if (E.state().want) btn("play").click();
+    { const bar = document.querySelector('.ear-box [data-ear="seek"]'), br = bar.getBoundingClientRect(); bar.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: br.left + 2, clientY: br.top + br.height / 2 })); }   // room for what follows
+    await until(() => !E.state().syncing && E.state().t < 1, 5000); await wait(300); o.b0 = look();                                             // paused, the turns off
+    btn("auto").click(); await until(() => E.state().playing, 5000); await wait(300); o.b1 = look();
+    btn("play").click(); await wait(300); const swP = E.state().switches; await wait(2600); o.b2 = Object.assign(look(), { turnsWhilePaused: E.state().switches - swP });
+    btn("play").click(); await until(() => E.state().playing, 5000); const swQ = E.state().switches; await wait(2600); o.b3 = Object.assign(look(), { turnsOn: E.state().switches - swQ });
+    btn("auto").click(); await wait(300); o.b4 = look();
+    // the check from memory: its light sampled every frame against its own clock
+    await until(() => E.state().checkIn, 20000);
+    btn("check").click();
+    const ce = await until(() => E.checkElement(), 3000), frames = [], cevs = {}, ceSrc = ce ? ce.src : "";
+    let cePlaying = false;
+    if (ce) { ce.addEventListener("playing", () => { cePlaying = true; }); ["waiting", "stalled"].forEach((n) => ce.addEventListener(n, () => { if (cePlaying) cevs[n] = (cevs[n] || 0) + 1; })); }
+    await new Promise((done) => { const f = () => { const c = E.checkElement(); if (!c) return done(); const b = document.querySelector(".ear-box"); frames.push([c.currentTime, b.classList.contains("is-check-L") ? "L" : b.classList.contains("is-check-R") ? "R" : "-", !c.paused]); requestAnimationFrame(f); }; requestAnimationFrame(f); setTimeout(done, 6000); });
+    const want = (t) => t >= 0.3 && t < 0.9 ? "L" : t >= 1.3 && t < 1.9 ? "R" : "-";
+    const playingFrames = frames.filter((f) => f[2] && f[0] > 0.02);
+    // within 40 ms of an edge, or the light of the frame before when an edge fell since it (a frame is sampled before the mode's own frame paints it)
+    const near = (t, i) => { const t0 = i > 0 ? playingFrames[i - 1][0] : 0; return [0.3, 0.9, 1.3, 1.9].some((x) => Math.abs(t - x) < 0.04 || (x > t0 - 0.04 && x <= t)); };
+    o.check = { blob: /^blob:/.test(ceSrc), frames: playingFrames.length, off: playingFrames.filter((f, i) => f[1] !== want(f[0]) && !near(f[0], i)).map((f) => [Math.round(f[0] * 1000), f[1]]).slice(0, 6), gapMs: Math.round(Math.max(0, ...playingFrames.map((f, i) => i ? f[0] - playingFrames[i - 1][0] : 0)) * 1000),
+      sawL: playingFrames.some((f) => f[1] === "L"), sawR: playingFrames.some((f) => f[1] === "R"), evs: cevs };
+  } catch (e) { o.err = String(e && e.stack || e); } finally {
+    F.phase = "done";
+    if (F.fetch) window.fetch = F.fetch;
+    if (window.HeresyEars) window.HeresyEars.close();
+    const c = document.querySelector('.cmp-back [data-cmp="close"]'); if (c) c.click();
+    ["yue2.earsSrc", "yue2.earsLink", "yue2.earsMatch", "yue2.earsPeriod", "yue2.earsAuto"].forEach((k) => localStorage.removeItem(k));
+  }
+  return JSON.stringify(o); })()`);
+// the line from outside, as the page goes: 4 Mbit/s and 150 ms once the two are picked; a stall of 1.5 s at 8 kB/s two seconds into the turns
+const slPhase = async (want, ms) => { for (let i = 0; i < ms / 100; i++) { const p = await ev(`window.__s3320 ? window.__s3320.phase : ""`).catch(() => ""); if (p === want || p === "done") return p; await sleep(100); } return null; };
+const slow3320 = { offline: false, latency: 150, downloadThroughput: 4e6 / 8, uploadThroughput: 1e6 / 8 };
+if (await slPhase("throttle", 40000) === "throttle") { await send("Network.emulateNetworkConditions", slow3320).catch(() => {}); await ev(`window.__s3320.go = true`); }
+let s3320 = JSON.parse(await sl3320a);
+if (process.env.DEBUG3320) console.log("3320 phase 1", JSON.stringify(s3320).slice(0, 1500));
+if (!s3320.err) {
+  const turns = sl3320b();
+  if (await slPhase("turns", 20000) === "turns") {
+    await sleep(2000);
+    await send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 8000, uploadThroughput: 8000 }).catch(() => {});
+    await sleep(1500);
+    await send("Network.emulateNetworkConditions", slow3320).catch(() => {});
+  }
+  if (await slPhase("src", 30000) === "src") { await send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 8e6 / 8, uploadThroughput: 1e6 / 8 }).catch(() => {}); await ev(`window.__s3320.go2 = true`); }
+  s3320 = JSON.parse(await turns);
+  if (process.env.DEBUG3320) console.log("3320 phase 2", JSON.stringify(s3320).slice(0, 1500));
+}
+if (!s3320.err) s3320 = JSON.parse(await sl3320c());
+else await ev(`(() => { const F = window.__s3320 || {}; if (F.fetch) window.fetch = F.fetch; if (window.HeresyEars) window.HeresyEars.close(); const c = document.querySelector('.cmp-back [data-cmp="close"]'); if (c) c.click();
+  ["yue2.earsSrc", "yue2.earsLink", "yue2.earsMatch", "yue2.earsPeriod", "yue2.earsAuto"].forEach((k) => localStorage.removeItem(k)); return true; })()`).catch(() => {});
+await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }).catch(() => {});
+check("on a slow line nothing plays before the layouts are in memory: the play button pulsing, the bar under the head saying the megabytes; then every element plays a copy in memory (blob:), «only 1» and «only 2» the versions' own copies the compare window holds, so the lab is asked for 1·2 and 2·1 alone",
+  !s3320.err && s3320.cmpIn && s3320.waiting && !s3320.waiting.playing && s3320.waiting.want && !s3320.waiting.started && s3320.waiting.left >= 1 && s3320.waiting.pulse && s3320.waiting.bar && /MB/.test(s3320.waiting.words)
+    && s3320.mem && s3320.mem.srcs === "blob:,blob:,blob:,blob:" && s3320.mem.own === "1L|1R 2L|2R" && s3320.mem.layouts === "1L|1R 1M|2M 2L|2R 2M|1M" && s3320.mem.asked === "1M|2M 2M|1M" && !s3320.mem.bar,
+  JSON.stringify(s3320.err || { cmpIn: s3320.cmpIn, waiting: s3320.waiting, mem: s3320.mem, openMs: s3320.openMs }));
+check("  the turns every 2 s through a stall of the line (1.5 s at 8 kB/s): every switch on the same second (the two read at the switch within 5 ms, 3324), the layouts within 20 ms, not one waiting, stalled or pause event, never started again",
+  !s3320.err && s3320.turns && s3320.turns.switches >= 3 && s3320.turns.swOff && s3320.turns.swOff.length >= 3 && s3320.turns.swOff.every((j) => Math.abs(j) <= 5) && s3320.turns.drift <= 20 && !s3320.turns.evs.waiting && !s3320.turns.evs.stalled && !s3320.turns.evs.pause && s3320.turns.playing && s3320.turns.resyncs === 0,
+  JSON.stringify(s3320.turns));
+check("  a source turned on the slow line: the ones in memory play on (the time moves, the L pulsing) while its two layouts come; then all of them together on it (1L|2L heard, within 5 ms, every element from memory)",
+  !s3320.err && s3320.src && s3320.src.during && s3320.src.moved >= 0.8 && s3320.src.heard === "1L|2L" && s3320.src.drift <= 5 && s3320.src.srcs, JSON.stringify(s3320.src));
+check("  one play state: the bottom's Start plays and turns (the top shows Pause, the bottom Stop); the top's Pause stops both (the bottom Start, no turn while paused); the top's Play turns on; the bottom's Stop pauses",
+  !s3320.err && s3320.b0 && !s3320.b0.playing && !s3320.b0.auto && s3320.b0.top === "Play" && s3320.b0.bottom === "Start"
+    && s3320.b1.playing && s3320.b1.auto && s3320.b1.top === "Pause" && s3320.b1.bottom === "Stop"
+    && !s3320.b2.playing && s3320.b2.auto && s3320.b2.top === "Play" && s3320.b2.bottom === "Start" && s3320.b2.turnsWhilePaused === 0
+    && s3320.b3.playing && s3320.b3.top === "Pause" && s3320.b3.bottom === "Stop" && s3320.b3.turnsOn >= 1
+    && !s3320.b4.playing && !s3320.b4.auto && s3320.b4.top === "Play" && s3320.b4.bottom === "Start",
+  JSON.stringify({ b0: s3320.b0, b1: s3320.b1, b2: s3320.b2, b3: s3320.b3, b4: s3320.b4 }));
+check("  the headphones' check from memory (blob:, nothing waiting): its light on the left while its own clock is in 0.3–0.9 s and on the right in 1.3–1.9 s, every frame (none off but within 40 ms of an edge, or a frame late)",
+  !s3320.err && s3320.check && s3320.check.blob && s3320.check.frames >= 8 && s3320.check.off.length === 0 && s3320.check.sawL && s3320.check.sawR && !s3320.check.evs.waiting && !s3320.check.evs.stalled, JSON.stringify(s3320.check));
+
+// HERESY 3324 (the verifier of 3320, 08.12.2026): 3320's slow line was DevTools' throttling, and changing its conditions releases at once every byte it
+// held, so its «stall» ran on a line effectively unthrottled; and its window copies were in memory before the mode opened. Here the mock itself is the
+// line (POST /mock/line: one bucket for every connection, true stalls, no bytes owed after one), the window's copies are not in yet when the mode opens,
+// and two versions picked on rows 2 and 3 while the window was fetching row 1's.
+section("Two ears on a line that stalls (3324): the mock's own line with true stalls, the mode opened before the window's copies are in: the lab asked for 1·2 and 2·1 alone, the window fetching the two picked first (the other let go, asked on by Range once the mode closes) and its own element not buffering; the check made in the page, sounding at once while all of that comes, its lights on the noise's own clock; the turns from memory through the stalls on the same second; the sources answering in «only 1» and «only 2» while the turns go on");
+const sl3324 = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+  const lay = (u) => (String(u).match(/left=(..)&right=(..)/) || []).slice(1).join("|");
+  const o = {}, t0 = performance.now(), ms = () => Math.round(performance.now() - t0);
+  let realFetch = window.fetch;
+  try {
+    ["yue2.earsSrc", "yue2.earsLink", "yue2.earsMatch"].forEach((k) => localStorage.removeItem(k));
+    localStorage.setItem("yue2.earsPeriod", "2"); localStorage.setItem("yue2.earsAuto", "dich,solo1,solo2");
+    const all = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, a) => t && !t.session && a.indexOf(t) === i);
+    const demo = all.filter((t) => t.format === "wav24" && (t.seconds || 0) > 3), ts = demo.length >= 3 ? demo : all, A = ts[0], B = ts[1], C = ts[2];
+    const wh = new DataView(await (await fetch("/library/audio?name=" + encodeURIComponent(B.name), { headers: { Range: "bytes=0-43" } })).arrayBuffer());
+    const bSec = wh.byteLength >= 44 ? wh.getUint32(40, true) / Math.max(1, wh.getUint32(28, true)) : 4;
+    await post("/mock/latents", { names: [B.name, C.name], seed: 23, copy: { from: B.name, to: C.name, delay: 37, db: -6, repeat: bSec < 8 ? 3 : 1, noise: 0.03 } });
+    // the line: 8 Mbit/s (the demo takes are 24-bit WAVs, four times an Opus 192: as 2 Mbit/s for his), a stall of 1.2 s every 3 s
+    const stalls = []; for (let s = 2; s < 240; s += 3) stalls.push([s, 1.2]);
+    await post("/mock/line", { down: 8e6, stalls: stalls, paths: "^/(lab|library)/listen\\\\?" });
+    const tag = "&t=3324" + Date.now(), asked = [], aRanges = [];
+    window.fetch = function (u, opt) {
+      const su = String(u);
+      if (/ears=/.test(su)) asked.push(/ears=check/.test(su) ? "check" : lay(su));
+      if (su.indexOf(encodeURIComponent(A.name)) >= 0 && su.indexOf(tag) >= 0) aRanges.push((opt && opt.headers && (opt.headers.Range || opt.headers.range)) || "whole");
+      return realFetch.apply(this, arguments);
+    };
+    window.HeresyDerived.compareList("ears-line", [A, B, C].map((t, i) => ({ label: "v" + (i + 1), path: "take:" + t.name, seconds: 12, url: "/library/listen?name=" + encodeURIComponent(t.name) + tag, take: t.name, group: "" })), 0);
+    const bx = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000), K = bx.closest(".cmp-back").cmpChecks, g = bx.querySelector(".ears-grp"), pk = bx.querySelectorAll("[data-cmp-pick]");
+    K.audio().pause();
+    await wait(600);
+    pk[1].click(); await wait(200); pk[2].click(); await until(() => g.classList.contains("on"), 10000);
+    o.before = { cached: K.lift().cached.map(Number).join("") };
+    const E = window.HeresyEars, tOpen = performance.now();
+    g.querySelector(".ears-go").click();
+    await wait(300);
+    // the check at once, while everything comes on the stalling line
+    const ckClick = performance.now(); document.querySelector('.ear-box [data-ear="check"]').click();
+    const ce = E.checkElement(), smp = [], cev = {};
+    let playingAt = 0;
+    if (ce) { ce.addEventListener("playing", () => { playingAt = playingAt || performance.now(); }); ["waiting", "stalled"].forEach((n) => ce.addEventListener(n, () => { if (playingAt) cev[n] = (cev[n] || 0) + 1; })); }
+    // the lights' schedule against the noise's clock, sampled by a timer of its own (each sample a task of its own: the clock read fresh, then now); a sample
+    // where the noise's own clock stood or leapt against the wall clock (an output starved on this loaded machine) and the 300 ms after it are the noise's
+    // fault, not the light's, and are counted apart
+    await new Promise((done) => { const tm = setInterval(() => { const c = E.checkElement(); if (!c) { clearInterval(tm); return done(); } const ct = c.currentTime, nw = performance.now();
+      const li = document.querySelector('.ear-box [data-ear-lit="L"]'), an = li && li.getAnimations ? li.getAnimations()[0] : null;
+      smp.push([nw, ct, c.paused, an && an.startTime != null ? an.startTime - (nw - ct * 1000) : null]); }, 20); setTimeout(() => { clearInterval(tm); done(); }, 8000); });
+    const run = smp.filter((x) => !x[2] && x[1] > 0.25 && x[1] < 2.15), leaps = [];
+    run.forEach((x, i) => { if (i && Math.abs((x[1] - run[i - 1][1]) * 1000 - (x[0] - run[i - 1][0])) > 20) leaps.push(x[0]); });
+    const smooth = run.filter((x) => x[3] != null && !leaps.some((w) => x[0] >= w && x[0] < w + 300)), offs = smooth.map((x) => x[3]), all3 = run.filter((x) => x[3] != null).map((x) => x[3]);
+    const s0 = E.state();
+    o.check = { src: ce ? ce.src.slice(0, 5) : "", toPlayingMs: playingAt ? Math.round(playingAt - ckClick) : null, samples: run.length, smooth: smooth.length, leaps: leaps.length,
+      offMs: offs.length ? [Math.round(Math.min(...offs)), Math.round(Math.max(...offs))] : null, allMs: all3.length ? [Math.round(Math.min(...all3)), Math.round(Math.max(...all3))] : null, evs: cev,
+      stillLoading: s0.load.left > 0 || !s0.started };
+    // the wait: the window's element not buffering, the other version let go, the picked two fetched, the lab asked for 1·2 and 2·1 alone
+    o.parked = { src: K.audio().getAttribute("src") || "", net: K.audio().networkState };
+    await until(() => { const s = E.state(); return s && s.playing && !s.syncing; }, 90000);
+    o.openMs = Math.round(performance.now() - tOpen);
+    const s1 = E.state();
+    o.mem = { srcs: E.elements().map((a) => a.src.slice(0, 5)).join(","), own: s1.els.filter((x) => x.own).map((x) => lay(x.u)).sort().join(" "), asked: asked.slice().sort().join(" "), cached: K.lift().cached.map(Number).join("") };
+    // the turns through the stalls, from memory; a source clicked while «only 1» or «only 2» is on
+    const evs = {}; E.elements().forEach((a) => ["waiting", "stalled", "pause"].forEach((n) => a.addEventListener(n, () => { evs[n] = (evs[n] || 0) + 1; })));
+    document.querySelector('.ear-box [data-ear="auto"]').click();
+    const sw0 = E.state().switches, r0 = E.state().resyncs, jumps = [], srcClick = []; let last = null, drift = 0;
+    const tEnd = performance.now() + 7000;
+    while (performance.now() < tEnd) {
+      await wait(40);
+      const s = E.state(), w = performance.now();
+      if (last && s.heard !== last.heard && last.playing && s.playing && !s.syncing && !last.syncing) jumps.push(Math.round(((s.t - last.t) - (w - last.w) / 1000) * 1000));
+      if (!srcClick.length && /^solo/.test(s.mode) && s.playing && !s.syncing) {
+        const b = document.querySelector('.ear-box [data-ear-ear="L"][data-ear-src="L"]');
+        srcClick.push({ mode: s.mode, disabled: b.disabled }); b.click(); await wait(60); const s2 = E.state(); srcClick.push({ pend: s2.pend ? s2.pend.src.L + s2.pend.src.R : "", src: s2.src.L + s2.src.R, auto: s2.auto.on, mode: s2.mode });
+      }
+      if (!s.syncing) drift = Math.max(drift, s.drift);
+      last = { heard: s.heard, t: s.t, w: w, playing: s.playing, syncing: s.syncing };
+    }
+    const s3 = E.state();
+    o.turns = { switches: s3.switches - sw0, swOff: (s3.swOff || []).slice(-(s3.switches - sw0)), jumps: jumps, drift: Math.round(drift * 10000) / 10, evs: evs, resyncs: s3.resyncs - r0, auto: s3.auto.on, src: s3.src.L + s3.src.R + (s3.pend ? "*" : ""), click: srcClick };
+    // the mode closed: the other version asked on where it stopped (a Range), and in
+    E.close();
+    await until(() => K.lift().cached.every(Boolean), 60000);
+    o.after = { cached: K.lift().cached.map(Number).join(""), aRanges: aRanges };
+    window.fetch = realFetch;
+  } catch (e) { o.err = String(e && e.stack || e); } finally {
+    window.fetch = realFetch;
+    await post("/mock/line", { down: 0 }).catch(() => {});
+    if (window.HeresyEars) window.HeresyEars.close();
+    const c = document.querySelector('.cmp-back [data-cmp="close"]'); if (c) c.click();
+    ["yue2.earsSrc", "yue2.earsLink", "yue2.earsMatch", "yue2.earsPeriod", "yue2.earsAuto"].forEach((k) => localStorage.removeItem(k));
+  }
+  return JSON.stringify(o); })()`));
+check("a line that stalls (the mock's own, 8 Mbit/s with 1.2 s of nothing every 3 s), the mode opened before the window's copies are in: the lab asked for 1·2 and 2·1 alone (never «only 1» or «only 2», never the check); the window's own element not buffering under the mode; then every element from memory, «only 1» and «only 2» the window's copies",
+  !sl3324.err && sl3324.before && sl3324.before.cached === "000" && sl3324.mem && sl3324.mem.asked === "1M|2M 2M|1M" && sl3324.mem.own === "1L|1R 2L|2R" && sl3324.mem.srcs.split(",").every((x) => x === "blob:")
+    && sl3324.parked && sl3324.parked.src === "" && sl3324.parked.net === 0 && /^0/.test(sl3324.mem.cached) && /11$/.test(sl3324.mem.cached),
+  JSON.stringify(sl3324.err || { before: sl3324.before, parked: sl3324.parked, mem: sl3324.mem, openMs: sl3324.openMs }));
+check("  the headphones' check clicked 0.3 s after the mode opened, everything still coming: made in the page (blob:, nothing asked of the line), sounding within 1.5 s of the click with no wait inside it; its lights' schedule within 30 ms of the noise's own clock wherever that clock runs smoothly (a timer's samples; those after a stall of the output itself, which this loaded machine's silent output has, counted apart)",
+  !sl3324.err && sl3324.check && sl3324.check.src === "blob:" && sl3324.check.stillLoading && sl3324.check.toPlayingMs != null && sl3324.check.toPlayingMs <= 1500 && sl3324.check.smooth >= 6
+    && sl3324.check.offMs && Math.abs(sl3324.check.offMs[0]) <= 30 && Math.abs(sl3324.check.offMs[1]) <= 30 && !sl3324.check.evs.waiting && !sl3324.check.evs.stalled, JSON.stringify(sl3324.check));
+check("  the turns every 2 s among 1·2, only 1 and only 2 through the stalls: every switch on the same second (the two read at the switch within 5 ms), the layouts within 20 ms, not one waiting, stalled or pause event, never started again; L clicked while «only» was on: not disabled, the turns go on, the source taken",
+  !sl3324.err && sl3324.turns && sl3324.turns.switches >= 2 && sl3324.turns.swOff.length >= 2 && sl3324.turns.swOff.every((j) => Math.abs(j) <= 5) && sl3324.turns.drift <= 20 && !sl3324.turns.evs.waiting && !sl3324.turns.evs.stalled
+    && sl3324.turns.click.length === 2 && /^solo/.test(sl3324.turns.click[0].mode) && sl3324.turns.click[0].disabled === false && sl3324.turns.click[1].auto && (sl3324.turns.click[1].pend === "LL" || sl3324.turns.click[1].src === "LL") && sl3324.turns.auto,
+  JSON.stringify(sl3324.turns));
+check("  the version let go for the mode asked on by Range once it closed, and in: all three in the window's memory",
+  !sl3324.err && sl3324.after && sl3324.after.cached === "111" && sl3324.after.aRanges[0] === "whole" && sl3324.after.aRanges.slice(1).some((r) => /^bytes=[1-9][0-9]*-$/.test(r)), JSON.stringify(sl3324.after));
+
+// HERESY 3313 (the coordinator 08.12.2026, after 3314): take titles in the compare window are the user's words (the ru catalog's «{0} VAE» and
+// «{0} of {1}» had rewritten them), and a version's stream cut by the Studio away for a moment (the browser offline 3 s through DevTools) plays on
+section("The compare window (3313): take titles as written in any language; a version's stream cut by the Studio away for a moment keeps its address and plays on once it answers");
+const ct1 = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } return null; };
+  const o = {};
+  try {
+    const ts = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, a) => t && !t.session && a.indexOf(t) === i);
+    const A = ts[0], B = ts[1], L = ["Трайбл 3 · RS x3 VAE", "Шофар 2 of 5"];
+    window.RuachI18n.set("ru"); await wait(300);
+    o.would = L.map((x) => window.RuachI18n.t(x) !== x);                       // the catalog's patterns would rewrite them: the check means something
+    window.HeresyDerived.compareList(L[0], [A, B].map((t, i) => ({ label: L[i], path: "take:" + t.name, seconds: 12, url: "/library/listen?name=" + encodeURIComponent(t.name) + "&t=3313t" + i, take: t.name, group: "" })), 0);
+    let bx = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000); await wait(600);
+    o.names = [...bx.querySelectorAll(".cmp-name")].map((e) => e.firstChild ? e.firstChild.textContent : "");
+    o.titleName = (bx.querySelector(".cmp-title-name") || {}).textContent || null; o.title = bx.querySelector(".cmp-title").textContent;
+    const c = document.querySelector('.cmp-back [data-cmp="close"]'); if (c) c.click(); await wait(400);
+    window.RuachI18n.set("en"); await wait(300);
+    // the cut: the window playing its first version, muted
+    window.HeresyDerived.compareList("cut", [A, B].map((t, i) => ({ label: "v" + (i + 1), path: "take:" + t.name, seconds: 12, url: "/library/listen?name=" + encodeURIComponent(t.name) + "&t=3313k" + i, take: t.name, group: "" })), 0);
+    bx = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000);
+    const K = bx.closest(".cmp-back").cmpChecks; await wait(500);
+    // HERESY 3331: the window's own opening play awaited first (it waits for the version whole in memory, 2627; late under load), a click only if it
+    // did not mean to play: a click while it waited paused it (as 3010's check, the kitchen's runs at load 45 to 150)
+    K.audio().muted = true; await until(() => !K.wants() || (!K.audio().paused && K.audio().currentTime > 0.05), 15000);
+    if (!K.wants() && K.audio().paused) bx.querySelector('[data-cmp="play"]').click();
+    o.playing = !!(await until(() => !K.audio().paused && K.audio().currentTime > 0.2, 8000));
+    window.__ct = { a: K.audio(), take: A.name, log: [], t0: performance.now() };
+    ["error", "loadedmetadata", "play", "playing", "pause", "emptied", "abort"].forEach((e) => K.audio().addEventListener(e, () => window.__ct && window.__ct.log.push(e + "@" + Math.round(performance.now() - window.__ct.t0))));
+  } catch (e) { o.err = String(e && e.stack || e); window.RuachI18n.set("en"); }
+  return JSON.stringify(o); })()`));
+await send("Network.enable");
+await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+const ct2 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), a = window.__ct && window.__ct.a;
+  if (!a) return { none: true };
+  const url = "/library/listen?name=" + encodeURIComponent(window.__ct.take) + "&t=3313k0&cut=" + Date.now(); window.__ct.url = url;   // its network address (a version in memory plays a blob), one no cache holds
+  a.src = url; a.play().catch(() => {});
+  await wait(3000);
+  return { src: a.getAttribute("src") === url, err: a.error ? a.error.code : 0 }; })()`);
+await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+const ct3 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), a = window.__ct && window.__ct.a, url = window.__ct && window.__ct.url;
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  if (!a) return { none: true };
+  const o = { played: !!(await until(() => a.getAttribute("src") === url && !a.paused && a.currentTime > 0.05, 12000)), src: a.getAttribute("src") === url, paused: a.paused, rs: a.readyState, ct: a.currentTime, err: a.error ? a.error.code : 0, log: window.__ct.log.slice(-14), cached: a.dataset.cached || "" };
+  const c = document.querySelector('.cmp-back [data-cmp="close"]'); if (c) c.click(); await wait(300); delete window.__ct;
+  return o; })()`);
+check("take titles in the compare window as written, the page in Russian (its catalog's «{0} VAE» and «{0} of {1}» would rewrite them): the rows and the title's name untouched, «Compare · » translated around it",
+  !ct1.err && ct1.would && ct1.would[0] && ct1.would[1] && ct1.names && ct1.names[0] === "Трайбл 3 · RS x3 VAE" && ct1.names[1] === "Шофар 2 of 5" && ct1.titleName === "Трайбл 3 · RS x3 VAE" && /^Сравнение · /.test(ct1.title),
+  JSON.stringify(ct1));
+check("  a version's stream cut while the Studio does not answer: its address kept (no fallback); the Studio back: the same address plays on by itself",
+  !ct1.err && ct1.playing && ct2.src && ct2.err > 0 && ct3.played && ct3.src, JSON.stringify({ playing: ct1.playing, err: ct1.err, ct2: ct2, ct3: ct3 }).slice(0, 1500));
+
+// HERESY 3331 (Viktor 08.12.2026 ~13:54, with screenshots: «Мне так понравился этот новый блок "Спектр и гармоники" в сравнителе, что я бы попросил тебя сделать
+// его закреплённым в сравнителе как прописанный в этом домике. Чтобы на каждом треке, который выбран и проигрывается, этот блок был видим… Предлагаю убрать x2
+// увеличитель волны waveform, с его кнопкой в шапке оверлея… удали кнопку полного экрана в этом оверлее, и пусть этот режим будет единственным, с макс шириной
+// в 1800 пикселов»): ten versions of the demo takes, Engine → Defaults' one-take switch off, the spectrum and the Artifacts node's measure answered in the page
+// as in 3313's section (each ask of the frames counted by its version); the window measured at 1920 × 1080 and at 2560 × 1440; then «two ears» opened over a
+// window on the mock's own latents, the lab's frames asked through the page's own labData and held on the line until let go.
+// HERESY 3332: the verifier of 3331 (09.12.2026, kitchen compare-window-verify, mini-devA at load 39–41): under «two ears» a second ask of the version's frames came
+// between the mode's opening and its play, and after the mode the block joined it instead of asking (the one fetch the block shared with the live spectrum
+// let go, and the live spectrum's loop, still breathing out after the pause, looking once a second and asking again); its asks are now counted from the
+// mode's opening, and the live spectrum's own ask checked on the order a loaded page gives. And three things that were there before 3331: in a Hebrew
+// page the block's numbers («60.0-»), the version's name run into the title, and a window 960 px wide beside the sheet that drew its time over the volume
+section("The compare window's one size and its «Spectrum and harmonics» (3331): no ×2 and no Wide; as wide as the screen up to 1800 px, ten versions and the block wholly in sight at 1920 × 1080 and 2560 × 1440; the block always there for the version heard, following a switch at once and asking the lab once the choice has rested and that version is in memory; Blind names it by its letter; under «two ears» its frames on the way let go, nothing drawn, nothing asked from the mode's opening to its closing; 3332: the live spectrum asks for a version only while it sounds; in Hebrew its numbers left to right and the name after the title; a narrow window's strip in two rows");
+const cwSize = await ev(`({ w: innerWidth, h: innerHeight })`);
+const cwOpen = async (W, H, hold) => {
+  await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false }); await sleep(400);
+  return JSON.parse(await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+    const o = {}, H = window.HeresySpectrum, F = 400, NB = 1025;
+    try {
+      localStorage.removeItem("yue2.cmpOne"); localStorage.removeItem("yue2.cmpBlind");
+      window.__cwN = window.__cwN || { asks: [], had: H.labData, fetch: window.fetch, insp: [], hold: null };
+      const N = window.__cwN;
+      if (${JSON.stringify(hold)} >= 0) { N.hold = { url: "&t=3331${W}v" + ${JSON.stringify(hold)}, go: null }; N.hold.p = new Promise((r) => { N.hold.go = r; }); }   // that version's whole held on its way
+      H.labData = function (take) {                       // the lab's frames: counted by the version (the block's own asks name a source; the live spectrum's do not)
+        N.asks.push({ url: take.url, t: performance.now(), ana: "source" in take });
+        const db = new Float32Array(F * NB).fill(-100); for (let f = 0; f < F; f++) db[f * NB + 20 + f] = -20;
+        const avg = new Float32Array(2049), freqs = new Float64Array(2049); for (let k = 0; k < 2049; k++) { avg[k] = -40 - 10 * Math.log10(1 + k); freqs[k] = k * 48000 / 4096; }
+        return Promise.resolve({ sr: 48000, seconds: F * 2048 / 48000, peak: 0.5, spec: { hop: 2048, frames: F, bins: NB, db: db }, avg: avg, freqs: freqs, bands: [-30, -28, -33, -40, -48, -60] }); };
+      const insp = { seconds: 17, rate: 48000, took: 1.2, framebuzz: { hz: [25, 50], mean_db: 9, windows: [{ at: 0, mean_db: 9, by_hz: [9, 9] }] }, tones: [{ hz: 110.0, share: 0.8, above_db: 14, mains: null, note: "A2 +0c", musical: true }] };
+      window.fetch = function (u, opt) { const s = String(u && u.url || u);
+        if (s.indexOf("/lab/inspect?") === 0) { N.insp.push(s); return Promise.resolve(new Response(JSON.stringify(insp), { status: 200, headers: { "Content-Type": "application/json" } })); }
+        if (N.hold && s.indexOf("/library/listen?") === 0 && s.endsWith(N.hold.url)) return N.hold.p.then(() => N.fetch.call(window, u, opt));   // a version's whole held on its way
+        return N.fetch.call(window, u, opt); };
+      const all = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, a) => t && !t.session && a.indexOf(t) === i && (t.seconds || 0) >= 4);
+      const demo = all.filter((t) => t.format === "wav24" && Math.abs((t.seconds || 0) - 4) < 0.05), ts = demo.length >= 3 ? demo : all;   // the demo library's own 4 s takes: small wholes (a full run leaves long ones on top)
+      const vs = Array.from({ length: 10 }, (_, i) => { const t = ts[i % ts.length]; return { label: "v" + (i + 1) + " " + (t.title || t.name), path: "take:" + t.name, seconds: t.seconds || 4,
+        url: "/library/listen?name=" + encodeURIComponent(t.name) + "&t=3331${W}v" + i, take: t.name, group: i % 2 ? "RS x3 v3" : "" }; });
+      N.vs = vs;
+      document.getElementById("audio").pause();          // the player's take, playing, would be the one the window opens on (2044)
+      window.HeresyDerived.compareList("ten", vs, 2);
+      const bx = await until(() => document.querySelector(".cmp-back .cmp-box"), 4000);
+      if (!bx) return JSON.stringify({ nobox: true });
+      const K = bx.closest(".cmp-back").cmpChecks, ana = bx.querySelector(".cmp-ana");
+      const a = K.audio();
+      await until(() => !K.wants() || (!a.paused && a.currentTime > 0.05), 10000);   // the window's own opening play (3318: late on a busy machine)
+      if (K.wants() && !a.paused) bx.querySelector('[data-cmp="play"]').click();   // paused as its own button pauses
+      a.pause();
+      await until(() => ana.querySelector(".ana-fam") && (K.ana() || {}).data, 8000);
+      await wait(300);
+      const rr = (e) => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), b: Math.round(b.bottom), r: Math.round(b.right) }; };
+      const list = bx.querySelector(".cmp-list"), lb = list.getBoundingClientRect();
+      o.box = Object.assign(rr(bx), { vw: innerWidth, vh: innerHeight, centred: Math.abs(rr(bx).l + rr(bx).w / 2 - innerWidth / 2) <= 1 });
+      o.rows = [...list.querySelectorAll(".cmp-li")].filter((li) => { const b = li.getBoundingClientRect(); return b.top >= lb.top - 0.5 && b.bottom <= lb.bottom + 0.5; }).length;
+      o.listScroll = list.scrollHeight > list.clientHeight + 1;
+      o.ana = Object.assign(rr(ana), { hidden: ana.hidden, inBox: rr(ana).t >= rr(bx).t && rr(ana).b <= rr(bx).b, beforeList: rr(ana).b <= Math.round(lb.top), at: (K.ana() || {}).at, of: (ana.querySelector(".ana-of") || {}).textContent });
+      o.head = { tall: !!bx.querySelector('[data-cmp="tall"], .cmp-tall'), wide: !!bx.querySelector('[data-cmp="wide"], .cmp-wide-btn'), x2: /\\u00d72/.test(bx.querySelector(".cmp-head").textContent),
+        fullscreen: [...bx.querySelectorAll(".cmp-head button")].filter((b) => /maximize|minimize|full/i.test(b.innerHTML + (b.getAttribute("aria-label") || ""))).length };
+      o.asks0 = N.asks.filter((a) => a.ana).map((a) => a.url.replace(/^.*&t=/, ""));
+    } catch (e) { o.err = String(e && e.stack || e); }
+    return JSON.stringify(o); })()`));
+};
+const cwA = await cwOpen(1920, 1080, 3);
+// the block follows the version heard: a click shows the new one's name at once and asks after the rest; digits run through three asking for the last alone;
+// a version not yet in memory waits for its whole; playing it draws frame by frame; Blind names it by its letter; paused, nothing drawn again
+const cwB = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const o = {}, N = window.__cwN, key = (k) => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  const of = (i) => N.asks.filter((a) => a.ana && a.url.endsWith("&t=33311920v" + i)).length;
+  // the page's own animation frames counted beside the block's: on a machine under load (40 and more) the page gets a few a second, and the block can
+  // draw no more than those; what is checked is that it draws its share (one in two at least: it skips none 25 ms or more apart)
+  const R = { n: 0, on: true }, rf = () => { R.n++; if (R.on) requestAnimationFrame(rf); }; requestAnimationFrame(rf);
+  try {
+    const bx = document.querySelector(".cmp-back .cmp-box"), K = bx.closest(".cmp-back").cmpChecks, ana = bx.querySelector(".cmp-ana"), A = () => K.ana() || {};
+    await until(() => bx.querySelectorAll(".cmp-row.is-in").length >= 9, 20000);   // every version whole but the fourth (held): a switch then waits for the rest alone
+    o.inMem = bx.querySelectorAll(".cmp-row.is-in").length;   // nine in memory, the fourth held
+    K.audio().currentTime = 0.2; await wait(150);
+    // a click on row 6 (paused: it plays, as a click means «hear it»)
+    const t0 = performance.now(); bx.querySelectorAll(".cmp-row")[5].click(); await wait(120);
+    o.click = { at: A().at, of: ana.querySelector(".ana-of").textContent, asked: A().asked, asks: of(5), ms: Math.round(performance.now() - t0) };
+    await until(() => of(5) > 0, 3000);
+    o.click.after = Math.round(N.asks.filter((a) => a.ana && a.url.endsWith("v5"))[0].t - t0); o.click.n = of(5);
+    await until(() => A().data && A().drawn > 0, 3000);
+    // playing: drawn frame by frame from memory as the version moves
+    const a = K.audio(); try { a.currentTime = 0.2; } catch (e) { /* not yet */ } if (a.paused) bx.querySelector('[data-cmp="play"]').click();
+    await until(() => !a.paused && a.currentTime > 0.3, 4000);
+    const s1 = A(), r1 = R.n; await wait(1200); const s2 = A();
+    o.play = { name: s2.name === N.vs[5].take, drawn: s2.drawn - s1.drawn, raf: R.n - r1, frames: s2.frame - s1.frame, running: s2.running };
+    // digits 7, 8, 9 a tenth of a second apart while it plays: each named at once, only 9 asked; the gaps as they came (a loaded machine stretches them:
+    // one that reached the rest may have asked, one under it never)
+    try { K.audio().currentTime = 0.2; } catch (e) { /* not yet */ } await wait(100);
+    const k7 = performance.now(); key("7"); await wait(100); const n7 = A().label, k8 = performance.now(); key("8"); await wait(100); const n8 = A().label, k9 = performance.now(); key("9");
+    await wait(1200);
+    o.digits = { n7: n7, n8: n8, at: A().at, of: ana.querySelector(".ana-of").textContent, a6: of(6), a7: of(7), a8: of(8), gap78: Math.round(k8 - k7), gap89: Math.round(k9 - k8) };
+    await until(() => A().data && A().drawn > 2, 3000); const s3 = A(), r3 = R.n; await wait(800); const s4 = A();
+    o.digits.drawn = s4.drawn - s3.drawn; o.digits.raf = R.n - r3; o.digits.playing = !K.audio().paused;
+    bx.querySelector('[data-cmp="play"]').click(); await wait(300); if (!K.audio().paused) K.audio().pause();
+    // paused: nothing drawn again while the second stands
+    await wait(400); const p1 = A().drawn; await wait(1000); o.still = A().drawn - p1;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  R.on = false;
+  return JSON.stringify(o); })()`));
+const cwB2 = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const o = {}, N = window.__cwN, key = (k) => document.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  const of = (i) => N.asks.filter((a) => a.ana && a.url.endsWith("&t=33311920v" + i)).length;
+  try {
+    const bx = document.querySelector(".cmp-back .cmp-box"), K = bx.closest(".cmp-back").cmpChecks, ana = bx.querySelector(".cmp-ana"), A = () => K.ana() || {};
+    // a version whose whole is not in memory yet: its frames wait for it (the line its sound's first)
+    const inMem = (i) => bx.querySelector('.cmp-row[data-cmp-i="' + i + '"]').classList.contains("is-in");
+    o.hold = { held: !!N.hold && !inMem(3) };
+    key("4"); await wait(1200);
+    o.hold.before = { at: A().at, asked: A().asked, asks: of(3), said: A().said, inMem: inMem(3) };
+    if (N.hold) N.hold.go();
+    await until(() => of(3) > 0, 10000); await until(() => inMem(3), 3000);
+    o.hold.after = { asks: of(3), inMem: inMem(3) };
+    N.hold = null;
+    // Blind: the block names the version by its row's letter, its real name back after
+    key("1"); await until(() => A().at === 0 && A().data, 4000);
+    bx.querySelector('[data-cmp="blind"]').click(); await wait(300);
+    const rowName = (i) => { const c = bx.querySelector('[data-cmp-li="' + i + '"] .cmp-name').cloneNode(true); c.querySelectorAll(".cmp-off").forEach((x) => x.remove()); return c.textContent.trim(); };
+    o.blind = { of: ana.querySelector(".ana-of").textContent, row: rowName(0), label: A().label };
+    bx.querySelector('[data-cmp="blind"]').click(); await wait(300);
+    o.blind.back = ana.querySelector(".ana-of").textContent;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  return JSON.stringify(o); })()`));
+Object.assign(cwB, { hold: cwB2.hold, blind: cwB2.blind, err: cwB.err || cwB2.err });
+const cwClose = `(async () => { const N = window.__cwN; const c = document.querySelector('.cmp-back [data-cmp="close"]'); if (c) c.click(); await new Promise((r) => setTimeout(r, 400));
+  if (N) { window.HeresySpectrum.labData = N.had; window.fetch = N.fetch; } localStorage.removeItem("yue2.cmpBlind"); delete window.__cwN; return !document.querySelector(".cmp-back"); })()`;
+await ev(cwClose);
+const cwC = await cwOpen(2560, 1440, -1);
+// HERESY 3332, the verifier of 3331, there before it: in a Hebrew page the bands read «60.0-», «Hz 110.0», and the version's name ran into the title (its dot on the
+// far side); a window 960 px wide beside the sheet drew its time over the volume and cut L R M at its edge. Measured on this window: Hebrew, then a
+// screen 1000 px wide (the window 968 px, as wide as beside a sheet of 912)
+const cwR = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const o = {};
+  try {
+    const bx = document.querySelector(".cmp-back .cmp-box"), ana = bx.querySelector(".cmp-ana");
+    // where the first and the last letter of an element's text stand on the screen: a number read left to right has its first on the left
+    const ends = (el) => { const t = el && el.firstChild; if (!t || t.nodeType !== 3 || t.length < 2) return null; const r = document.createRange(); r.setStart(t, 0); r.setEnd(t, 1);
+      const a = r.getBoundingClientRect(); r.setStart(t, t.length - 1); r.setEnd(t, t.length); const b = r.getBoundingClientRect(); return { text: t.data, first: Math.round(a.left), last: Math.round(b.left) }; };
+    window.RuachI18n.set("he"); await wait(500);
+    o.dir = document.documentElement.dir;
+    const bands = [...ana.querySelectorAll(".ana-band")];
+    o.band = ends(ana.querySelector(".ana-band .mono")); o.hz = ends(ana.querySelector(".ana-hz")); o.loud = ends(bx.querySelector(".cmp-loud .loud-t"));   // «+dB», not «dB+»
+    o.order = bands.length === 6 ? bands[0].getBoundingClientRect().left < bands[5].getBoundingClientRect().left : null;   // SUB on the left, as the curves' 20 Hz
+    o.avgDir = getComputedStyle(ana.querySelector(".ana-avgcv")).direction;   // the average's axis drawn by the canvas in its element's direction
+    const tn = bx.querySelector(".cmp-title-name").getBoundingClientRect(), dot = bx.querySelector(".cmp-now-dot"), now = bx.querySelector(".cmp-now"), nr = now.getBoundingClientRect(), dr = dot ? dot.getBoundingClientRect() : null;
+    o.head = { dot: dot ? dot.textContent : null, now: now.textContent, between: !!dr && nr.right <= dr.left + 1 && dr.right <= tn.left + 1, gap: Math.round(tn.left - nr.right) };   // right to left: title, dot, name
+  } catch (e) { o.err = String(e && e.stack || e); }
+  window.RuachI18n.set("en"); await wait(400);
+  return JSON.stringify(o); })()`));
+await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 1080, deviceScaleFactor: 1, mobile: false }); await sleep(700);
+const cwS = JSON.parse(await ev(`(() => {
+  const bx = document.querySelector(".cmp-back .cmp-box"), st = bx.querySelector(".cmp-transport"), sr = st.getBoundingClientRect();
+  const items = [...st.children].filter((e) => e.getClientRects().length && e.getBoundingClientRect().width > 1 && !e.classList.contains("cmp-fill"))
+    .map((e) => { const b = e.getBoundingClientRect(); return { k: e.dataset.cmp || e.className.split(" ")[0], l: b.left, r: b.right, t: b.top, b: b.bottom, spill: e.scrollWidth > e.clientWidth + 1 }; });
+  const hit = []; for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) { const a = items[i], c = items[j]; if (Math.min(a.r, c.r) - Math.max(a.l, c.l) > 1 && Math.min(a.b, c.b) - Math.max(a.t, c.t) > 1) hit.push(a.k + "/" + c.k); }
+  return JSON.stringify({ w: Math.round(bx.getBoundingClientRect().width), strip: [Math.round(sr.width), Math.round(sr.height)], n: items.length, rows: new Set(items.map((x) => Math.round(x.t))).size,
+    out: items.filter((x) => x.l < sr.left - 0.5 || x.r > sr.right + 0.5).map((x) => x.k), hit: hit, spill: items.filter((x) => x.spill).map((x) => x.k) });   // its own text past its box: drawn over its neighbour
+})()`));
+await ev(cwClose);
+await send("Emulation.setDeviceMetricsOverride", { width: cwSize.w, height: cwSize.h, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+check("no ×2 and no Wide in the compare window (3331): neither button nor «×2» in its head, no full-screen button there", !cwA.err && !cwA.head.tall && !cwA.head.wide && !cwA.head.x2 && cwA.head.fullscreen === 0, JSON.stringify(cwA.err || cwA.head));
+check("  one size: 1800 px at 1920 and at 2560 wide, centred, inside the screen", !cwA.err && !cwC.err && cwA.box.w === 1800 && cwC.box.w === 1800 && cwA.box.centred && cwC.box.centred && cwA.box.b <= 1080 && cwC.box.b <= 1440 && cwA.box.t >= 0,
+  JSON.stringify({ a: cwA.box, c: cwC.box }));
+check("  ten versions wholly in sight with «Spectrum and harmonics» above them, the list not scrolling, at 1920 × 1080 and at 2560 × 1440",
+  !cwA.err && !cwC.err && cwA.rows === 10 && cwC.rows === 10 && !cwA.listScroll && !cwC.listScroll && !cwA.ana.hidden && cwA.ana.inBox && cwA.ana.beforeList && !cwC.ana.hidden && cwC.ana.inBox && cwC.ana.beforeList,
+  JSON.stringify({ a: { rows: cwA.rows, scroll: cwA.listScroll, ana: cwA.ana }, c: { rows: cwC.rows, scroll: cwC.listScroll, ana: cwC.ana } }));
+check("  the block there with Engine → Defaults' one-take switch off, for the version heard (the third, opened on it), its frames asked once",
+  !cwA.err && cwA.ana.at === 2 && /^v3 /.test(cwA.ana.of) && cwA.asks0.filter((u) => /v2$/.test(u)).length === 1, JSON.stringify({ at: cwA.ana.at, of: cwA.ana.of, asks: cwA.asks0 }));
+check("  a click on another version names it in the block at once and asks the lab for it only after the choice has rested (350 ms), once",
+  !cwB.err && cwB.inMem === 9 && cwB.click && cwB.click.at === 5 && /^v6 /.test(cwB.click.of) && (cwB.click.asks === 0 || cwB.click.ms >= 330) && cwB.click.after >= 330 && cwB.click.n === 1, JSON.stringify(cwB.err || Object.assign({ inMem: cwB.inMem }, cwB.click)));
+check("  playing, the block draws the version heard frame by frame from memory (its frame on by some 25 in 1.2 s; drawn five times or more, or one in two of the page's frames on a starved machine)",
+  !cwB.err && cwB.play && cwB.play.name && cwB.play.drawn >= Math.max(2, Math.min(5, Math.floor(cwB.play.raf / 2))) && cwB.play.frames >= 18 && cwB.play.running, JSON.stringify(cwB.play));
+check("  digits run through 7, 8 and 9 a tenth of a second apart while it plays: each named at once, the lab asked for 9 alone (a gap a loaded machine stretched past the rest may ask), which then plays on in the block",
+  !cwB.err && cwB.digits && /^v7 /.test(cwB.digits.n7) && /^v8 /.test(cwB.digits.n8) && cwB.digits.at === 8 && /^v9 /.test(cwB.digits.of) && cwB.digits.a8 === 1
+    && (cwB.digits.a6 === 0 || cwB.digits.gap78 >= 350) && (cwB.digits.a7 === 0 || cwB.digits.gap89 >= 350) && cwB.digits.a6 <= 1 && cwB.digits.a7 <= 1
+    && cwB.digits.drawn >= Math.max(1, Math.min(3, Math.floor(cwB.digits.raf / 2))) && cwB.digits.playing,
+  JSON.stringify(cwB.digits));
+check("  paused, nothing drawn again while the second stands", !cwB.err && cwB.still === 0, JSON.stringify({ still: cwB.still }));
+check("  a version not yet whole in memory (its whole held on the line): the block names it and asks nothing until the whole is in (its sound first), then asks once",
+  !cwB.err && cwB.hold && cwB.hold.held && cwB.hold.before && cwB.hold.before.at === 3 && cwB.hold.before.asks === 0 && !cwB.hold.before.asked && !cwB.hold.before.inMem && /in memory/.test(cwB.hold.before.said) && cwB.hold.after.asks === 1 && cwB.hold.after.inMem,
+  JSON.stringify(cwB.hold));
+check("  Blind: the block names the version by its row's letter, never its name; off, its name back", !cwB.err && cwB.blind && cwB.blind.of === cwB.blind.row && !/^v1 /.test(cwB.blind.of) && /^v1 /.test(cwB.blind.back),
+  JSON.stringify(cwB.blind));
+// «two ears» over the window: the lab's frames asked through the page's own labData and held on the line (a fetch that ends only when let go), the version
+// heard whole first; the mode opened on two versions of the mock's latents (as 3313's section): the frames on the way let go, nothing asked or drawn while
+// the mode plays, asked again once it closes
+// in three evaluations, each under the 60 s a DevTools call may take (a machine under load readies the mode's four elements slowly)
+const cwE1 = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+  const o = {}, real = window.fetch, spec = [], insp = [];
+  window.__cwE = { o: o, real: real, spec: spec, insp: insp };
+  try {
+    localStorage.removeItem("yue2.cmpOne"); localStorage.removeItem("yue2.earsAuto"); localStorage.setItem("yue2.earsPeriod", "2");
+    const all = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, a) => t && !t.session && a.indexOf(t) === i);
+    const demo = all.filter((t) => t.format === "wav24" && Math.abs((t.seconds || 0) - 4) < 0.05), ts = demo.length >= 2 ? demo : all, A = ts[0], B = ts[1];
+    await post("/mock/latents", { names: [A.name, B.name], seed: 7, copy: { from: A.name, to: B.name, delay: 37, db: -6, repeat: 3, noise: 0.03 } });
+    window.fetch = function (u, opt) { const s = String(u && u.url || u);
+      if (s.indexOf("/lab/spectrum?") === 0) { const e = { s: s, aborted: false, t: performance.now() }; spec.push(e);
+        return new Promise((res, rej) => { const sg = opt && opt.signal; if (sg) sg.addEventListener("abort", () => { e.aborted = true; const x = new Error("aborted"); x.name = "AbortError"; rej(x); }); }); }   // held on the line
+      if (s.indexOf("/lab/inspect?") === 0) { insp.push(s); return new Promise(() => {}); }
+      return real(u, opt); };
+    window.HeresyDerived.compareList("ears", [A, B].map((t, i) => ({ label: "v" + (i + 1) + " " + (t.title || t.name), path: "take:" + t.name, seconds: 12, url: "/library/listen?name=" + encodeURIComponent(t.name) + "&t=3331e" + i, take: t.name, group: "" })), 0);
+    const bx = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000), K = bx.closest(".cmp-back").cmpChecks, g = bx.querySelector(".ears-grp"), pk = bx.querySelectorAll("[data-cmp-pick]");
+    K.audio().muted = true;
+    o.asked = !!(await until(() => spec.length >= 1 && (K.ana() || {}).asked, 10000));
+    o.before = { spec: spec.length, aborted: spec.filter((e) => e.aborted).length };
+    pk[0].click(); pk[1].click(); await until(() => g.classList.contains("on"), 15000);
+    window.__cwE.nOpen = spec.length;                 // HERESY 3332, the verifier of 3331: one ask came between the mode's opening and its play; counted from here on
+    g.querySelector(".ears-go").click();
+  } catch (e) { o.err = String(e && e.stack || e); }
+  return JSON.stringify({ err: o.err || null }); })()`));
+const cwE2 = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const W = window.__cwE || { o: { err: "no first half" }, real: window.fetch, spec: [], insp: [] }, o = W.o, spec = W.spec, insp = W.insp;
+  try {
+    if (o.err) throw new Error(o.err);
+    const bx = document.querySelector(".cmp-back .cmp-box"), K = bx.closest(".cmp-back").cmpChecks, E = window.HeresyEars;
+    await until(() => { const s = E.state(); return s && s.playing && s.els && s.els.length === 4 && s.els.every((x) => x.ready >= 2); }, 40000);
+    o.mode = { back: !!document.querySelector(".ear-back"), playing: !!(E.state() || {}).playing };
+    await wait(500);
+    o.under = { aborted: spec.filter((e) => e.aborted).length };
+    const n0 = spec.length, i0 = insp.length, d0 = (K.ana() || {}).drawn; await wait(2000);
+    o.under.newSpec = spec.length - n0; o.under.newInsp = insp.length - i0; o.under.drawn = (K.ana() || {}).drawn - d0; o.under.running = (K.ana() || {}).running; o.under.playing = !!(E.state() || {}).playing;
+    o.under.sinceOpen = spec.length - W.nOpen;
+    W.n0 = n0;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  return JSON.stringify({ err: o.err || null }); })()`));
+// its third call: the mode closed, the block asks again once its version is whole in memory (a loaded machine takes its time)
+const cwE = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const W = window.__cwE || { o: { err: "no first half" }, real: window.fetch, spec: [], insp: [] }, o = W.o, real = W.real, spec = W.spec;
+  try {
+    if (o.err) throw new Error(o.err);
+    const E = window.HeresyEars, t0 = performance.now();
+    o.under.atClose = spec.length - W.nOpen; const nClose = spec.length;   // nothing asked from the mode's opening to its closing
+    E.close(); await until(() => !document.querySelector(".ear-back"), 5000);
+    o.after = { asked: !!(await until(() => spec.length > nClose, 30000)), spec: spec.length, ms: Math.round(performance.now() - t0) };
+    o.after.asks = spec.slice(nClose).map((e) => e.s.slice(14).replace(/name=[^&]*/, "name=…"));   // the block's (the window stands paused: the live spectrum asks only for a version that sounds)
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real; localStorage.removeItem("yue2.earsPeriod"); delete window.__cwE;
+    if (window.HeresyEars && document.querySelector(".ear-back")) window.HeresyEars.close();
+    const c = document.querySelector('.cmp-back [data-cmp="close"]'); if (c) c.click(); await wait(400);
+  }
+  return JSON.stringify(o); })()`));
+if (!cwE.err) cwE.err = cwE1.err || cwE2.err || undefined;
+check("  under «two ears»: the frames on the line for the version heard let go as the mode opens (the block's and the live spectrum's one fetch), and from its opening to its closing not one ask of the lab's frames or harmonics, nothing drawn; the block asks again once it closes",
+  !cwE.err && cwE.asked && cwE.before.aborted === 0 && cwE.mode.back && cwE.mode.playing && cwE.under.aborted >= 1 && cwE.under.newSpec === 0 && cwE.under.sinceOpen === 0 && cwE.under.atClose === 0 && cwE.under.newInsp === 0 && cwE.under.drawn === 0 && !cwE.under.running && cwE.under.playing && cwE.after.asked,
+  JSON.stringify({ err: cwE.err, after: cwE.after, under: cwE.under, before: cwE.before, mode: cwE.mode, asked: cwE.asked }));
+// the live spectrum's own ask, on the order a loaded page gives (the verifier's traces: the frames «two ears» let go were the live spectrum's, the block had
+// joined them): no block (its module hidden), the version paused, its frames let go and the page resized in one task, so the loop's next look comes
+// before it halts; before, that look asked again for the version standing still
+const cwF = JSON.parse(await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } try { return fn(); } catch (e) { return null; } };
+  const o = {}, real = window.fetch, spec = [], CS = window.HeresyCmpSpec, LS = window.HeresyLiveSpec;
+  const live = () => spec;                           // the live spectrum's asks: no block in this window
+  try {
+    localStorage.removeItem("yue2.cmpOne");
+    window.fetch = function (u, opt) { const s = String(u && u.url || u);
+      if (s.indexOf("/lab/spectrum?") === 0) { const e = { s: s, aborted: false }; spec.push(e);
+        return new Promise((res, rej) => { const sg = opt && opt.signal; if (sg) sg.addEventListener("abort", () => { e.aborted = true; const x = new Error("aborted"); x.name = "AbortError"; rej(x); }); }); }   // held on the line
+      if (s.indexOf("/lab/inspect?") === 0) return new Promise(() => {});
+      return real(u, opt); };
+    window.HeresyCmpSpec = undefined;                // no block: the live spectrum alone asks
+    const all = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t, i, a) => t && !t.session && a.indexOf(t) === i);
+    const demo = all.filter((t) => t.format === "wav24" && Math.abs((t.seconds || 0) - 4) < 0.05), ts = demo.length >= 2 ? demo : all, A = ts[0], B = ts[1];
+    const vs = [A, B].map((t, i) => ({ label: "v" + (i + 1) + " " + (t.title || t.name), path: "take:" + t.name, seconds: t.seconds || 4, url: "/library/listen?name=" + encodeURIComponent(t.name) + "&t=3331f" + i, take: t.name, group: "" }));
+    window.HeresyDerived.compareList("live", vs, 0);
+    const bx = await until(() => document.querySelector(".cmp-back .cmp-box"), 3000), K = bx.closest(".cmp-back").cmpChecks, a = K.audio(), U = vs[0].url;
+    a.muted = true;
+    o.sounding = !!(await until(() => !a.paused && a.currentTime > 0.05, 30000));   // the window's own opening play, from memory
+    o.asked = !!(await until(() => live().length >= 1 && LS.state().why === "coming" && LS.state().key === U, 10000));
+    o.before = { asks: live().length, why: LS.state().why, run: LS.state().run, block: !!bx.querySelector(".cmp-ana:not([hidden])") };
+    const n0 = live().length;
+    bx.querySelector('[data-cmp="play"]').click(); window.HeresySpectrum.abandon(U); window.dispatchEvent(new Event("resize"));   // paused, let go, the page moved: one task
+    o.paused = a.paused;
+    await wait(1500);
+    o.still = { asks: live().length - n0, aborted: spec.filter((e) => e.aborted).length, why: LS.state().why, run: LS.state().run };
+    const n1 = live().length;
+    bx.querySelector('[data-cmp="play"]').click();
+    o.again = { asked: !!(await until(() => live().length > n1, 8000)) };
+    await wait(300); o.again.asks = live().length - n1; o.again.playing = !a.paused; o.again.why = LS.state().why;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real; window.HeresyCmpSpec = CS;
+    const c = document.querySelector('.cmp-back [data-cmp="close"]'); if (c) c.click(); await wait(400);
+  }
+  return JSON.stringify(o); })()`));
+check("  the live spectrum asks for a compare version only while it sounds (3332, the verifier of 3331): paused, its frames let go and the page resized in one task, not one ask in 1.5 s; played again, asked once",
+  !cwF.err && cwF.sounding && cwF.asked && !cwF.before.block && cwF.paused && cwF.still.aborted >= 1 && cwF.still.asks === 0 && cwF.again.asked && cwF.again.asks === 1 && cwF.again.playing, JSON.stringify(cwF));
+check("  in a Hebrew page (3332, the verifier of 3331): the block's numbers read left to right (−30.0, 110.0 Hz) and +dB as written, its six bands SUB to AIR from the left under its spectra, and the version's name after the title with its dot between them",
+  !cwR.err && cwR.dir === "rtl" && !!cwR.band && cwR.band.first < cwR.band.last && !!cwR.hz && cwR.hz.first < cwR.hz.last && !!cwR.loud && cwR.loud.first < cwR.loud.last && cwR.order === true && cwR.avgDir === "ltr" && cwR.head.between && /\u00b7/.test(cwR.head.dot || "") && /^v3 /.test(cwR.head.now),
+  JSON.stringify(cwR));
+check("  a window under 1000 px wide (a screen of 1000, as beside a sheet): its strip goes on in a second row, nothing of it over another, past the strip's edge or past its own box",
+  !cwS.err && cwS.w > 900 && cwS.w <= 968 && cwS.strip[1] >= 70 && cwS.n >= 15 && cwS.out.length === 0 && cwS.hit.length === 0 && cwS.spill.length === 0, JSON.stringify(cwS));
+
+// HERESY 3313 (Viktor 08.12.2026, a screenshot of Engine → Defaults: «В умолчаниях всё слито строка за строкой. Сделай мини-разделами. Отдели декодеры от других опций.»)
+section("Engine → Defaults in mini sections (3313): Playback, Decoders, System, Expert settings, Experimental; the decoders apart; every row still there, once; a decoder labelled by its folder shown by its family's name");
+const dfs = await ev(`(() => {
+  const card = document.getElementById("defaultsCard"); if (!card) return { none: true };
+  // HERESY 3333: the mini sections read across the three parts (System moved into the Library's, right before Hints), each part's headings apart
+  const parts = [...card.querySelectorAll(".look-parts > .look-part")], under = {}, keyOf = (x) => x.dataset.defCheck || x.dataset.def || x.id;
+  const lib = parts.find((pt) => { const h = pt.querySelector("h4.mini"); return h && h.textContent.trim() === "Library"; });
+  for (const pt of parts) { let cur = "";
+    for (const el of pt.children) {
+      if (el.matches("h4.mini")) { cur = el.textContent.trim(); continue; }
+      const found = [...(el.matches("[data-def-check], [data-def], #vaeActive") ? [el] : []), ...el.querySelectorAll("[data-def-check], [data-def], #vaeActive")];
+      if (found.length) (under[cur] = under[cur] || []).push(...found.map(keyOf));
+    } }
+  const all = [...card.querySelectorAll("[data-def-check]")].map((x) => x.dataset.defCheck), defs = card.querySelectorAll("[data-def]").length;
+  const expH = card.querySelector("h4.mini.def-x"), was = card.classList.contains("is-expert");
+  card.classList.remove("is-expert"); const hidOff = !!expH && getComputedStyle(expH).display === "none";
+  card.classList.add("is-expert"); const shownOn = !!expH && getComputedStyle(expH).display !== "none";
+  card.classList.toggle("is-expert", was);
+  const F = window.ruachVaeFamily;
+  return { heads: parts.map((pt) => [...pt.querySelectorAll("h4.mini")].map((h) => h.textContent.trim())), under: under, n: all.length, defs: defs, dup: all.filter((k, i) => all.indexOf(k) !== i),
+    react: !!(lib && lib.querySelector('[data-def-check="yue2.reactMark"]')), hidOff: hidOff, shownOn: shownOn,
+    fam: F ? [F({ name: "rs-x3-v3", label: "rs-x3-v3" }), F({ name: "rs-x3-v3s", label: "rs-x3-v3s" }), F({ name: "rs-x3-v1", label: "RS x3 v1" }), F({ name: "standard", label: "Standard" })] : null };
+})()`);
+const dfu = (k) => (dfs.under && dfs.under[k]) || [];
+check("Defaults in mini sections: Player, Playback · Decoders, Expert settings, Experimental (2.2.0) (that one only beside Expert sampling) · Library, System, Hints (3333: System in the Library's part)",
+  !dfs.none && JSON.stringify(dfs.heads) === JSON.stringify([["Player", "Playback"], ["Decoders", "Expert settings", "Experimental (2.2.0)"], ["Library", "System", "Hints"]]) && dfs.hidOff && dfs.shownOn, JSON.stringify(dfs.heads) + " " + dfs.hidOff + " " + dfs.shownOn);
+check("  the decoders apart, alone under their heading; each row under its own: playback's five, the system's three, Expert sampling, the three experiments; a take's reaction in the Library's part",
+  JSON.stringify(dfu("Decoders")) === JSON.stringify(["vaeActive"]) && ["yue2.clickPlay", "yue2.playNew", "yue2.dblPlay", "yue2.tailGuard", "yue2.liveSpectrum"].every((k) => dfu("Playback").indexOf(k) >= 0) && dfu("Playback").length === 5
+    && ["yue2.sysbar", "yue2.waitAsk", "yue2.pwaPulse"].every((k) => dfu("System").indexOf(k) >= 0) && dfu("System").length === 3 && JSON.stringify(dfu("Expert settings")) === JSON.stringify(["yue2.samplingExpert"])
+    && JSON.stringify(dfu("Experimental (2.2.0)")) === JSON.stringify(["yue2.daw.next", "yue2.takeCards", "yue2.cmpOne"]) && dfs.react, JSON.stringify(dfs.under));
+check("  nothing lost: the 18 switches and 9 choices of Defaults still there, each once; a decoder the engine labels by its folder shown by its family's name (RS x3 v3, RS x3 v3s), a label of its own kept",
+  dfs.n === 18 && dfs.defs === 9 && dfs.dup.length === 0 && JSON.stringify(dfs.fam) === JSON.stringify(["RS x3 v3", "RS x3 v3s", "RS x3 v1", "Standard"]), JSON.stringify({ n: dfs.n, defs: dfs.defs, dup: dfs.dup, fam: dfs.fam }));
+
+// HERESY 3333 (Viktor 08.12.2026 ~12:20: «В движке в умолчаниях перенеси в правую колонку перед подсказками блок СИСТЕМА. По вертикали нужно сбалансировать
+// правую и левую колонки. Или вообще даже три колонки сделать, потому как есть много места для этого, и тогда всё будет без прокрутки здесь.»): Engine → Defaults
+// opened at 2560 × 1440 and 1920 × 1080 (three columns), 1400 × 900 (two) and 800 × 900 (one), Expert's rows shown (the tallest state) and hidden, each
+// reading taken once the layout stands still; the width before (the suite's own 1920 × 960), Expert's class and the Engine as they were given back after it
+section("Engine → Defaults in three columns (3333): System in the right column right before Hints; at 2560 × 1440 and 1920 × 1080 the three parts side by side and nothing to scroll; two columns under 1200 px (the player's and the engine's parts on the left, the Library's on the right), one in a narrow card; nothing past the card's edge; every switch, choice and id kept once");
+const dflOpen = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), v = document.getElementById("view-engine"), card = document.getElementById("defaultsCard");
+  if (!card) return { none: true };
+  window.__dflWas = { hidden: v.classList.contains("is-hidden"), tab: v.dataset.etab || "", expert: card.classList.contains("is-expert") };
+  if (v.classList.contains("is-hidden")) document.getElementById("engineToggle").click(); await wait(300);
+  document.querySelector('#engineTabs [data-etab="defaults"]').click(); await wait(300);
+  return { shown: !v.classList.contains("is-hidden") && !card.classList.contains("is-tab-off") && card.checkVisibility() }; })()`);
+const DFL_READ = (expert) => `(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), card = document.getElementById("defaultsCard"), g = document.querySelector("#view-engine .engine-grid");
+  card.classList.toggle("is-expert", ${expert});
+  const read = () => { const cr = card.getBoundingClientRect(), parts = [...card.querySelectorAll(".look-parts > .look-part")];
+    return { parts: parts.map((p) => { const r = p.getBoundingClientRect(), last = [...p.children].filter((c) => c.checkVisibility()).pop();
+        return { x: Math.round(r.left - cr.left), y: Math.round(r.top - cr.top), w: Math.round(r.width), h: last ? Math.round(last.getBoundingClientRect().bottom - r.top) : 0,
+          heads: [...p.querySelectorAll("h4.mini")].filter((h) => h.checkVisibility()).map((h) => h.textContent.trim()) }; }),
+      scrollY: g.scrollHeight - g.clientHeight, scrollX: g.scrollWidth - g.clientWidth, card: Math.round(cr.width),
+      spill: [...card.querySelectorAll("*")].filter((e) => { if (!e.checkVisibility()) return false; const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > cr.right + 1 || r.left < cr.left - 1); }).map((e) => e.tagName + "." + e.className).slice(0, 4) }; };
+  let a = read(), b = a, i = 0;
+  for (; i < 40; i++) { await wait(100); b = read(); if (JSON.stringify(a) === JSON.stringify(b)) break; a = b; }
+  return b; })()`;
+const dfl = {};
+for (const [w, h] of [[2560, 1440], [1920, 1080], [1400, 900], [800, 900]]) {
+  await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+  dfl[w + "x" + h] = await ev(DFL_READ(true));
+  if (w >= 1920) dfl[w + "x" + h + "-off"] = await ev(DFL_READ(false));
+}
+const dflOrder = await ev(`(() => { const card = document.getElementById("defaultsCard"), parts = [...card.querySelectorAll(".look-parts > .look-part")];
+  const right = parts[parts.length - 1], h = (t) => [...right.querySelectorAll("h4.mini")].find((x) => x.textContent.trim() === t), q = (s) => card.querySelector(s);
+  const seq = [h("System"), q('[data-def="yue2.sysbar"]'), q('[data-def="yue2.waitAsk"]'), q('[data-def-check="yue2.pwaPulse"]'), h("Hints")];
+  const inOrder = seq.every((e) => !!e && right.contains(e)) && seq.every((e, i) => i === 0 || !!(seq[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
+  const heads = [...right.querySelectorAll("h4.mini")].map((x) => x.textContent.trim());
+  const defs = [...card.querySelectorAll("[data-def], [data-def-check]")].map((x) => x.dataset.def || x.dataset.defCheck);
+  return { heads, inOrder, next: heads[heads.indexOf("System") + 1] || "", defs: defs.length, dup: defs.filter((k, i) => defs.indexOf(k) !== i),
+    ids: ["defTrashDays", "vaeActive", "pbRestSay", "defaultsReset"].map((id) => document.querySelectorAll("#" + id).length === 1 && card.contains(document.getElementById(id))) }; })()`);
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+await ev(`(async () => { const w = window.__dflWas || {}, v = document.getElementById("view-engine"), card = document.getElementById("defaultsCard");
+  if (card) card.classList.toggle("is-expert", !!w.expert);
+  if (w.tab && window.ruachEngineTab) window.ruachEngineTab(w.tab);
+  if (w.hidden && !v.classList.contains("is-hidden")) document.getElementById("engineToggle").click(); await new Promise((r) => setTimeout(r, 300)); return true; })()`);
+const dflCols = (m) => (m && m.parts ? m.parts.map((p) => p.x + "," + p.y + " " + p.w + "×" + p.h).join(" | ") + " scroll " + m.scrollY + "/" + m.scrollX + " card " + m.card : JSON.stringify(m));
+const dflThree = (m) => !!m && m.parts.length === 3 && m.parts.every((p) => Math.abs(p.y - m.parts[0].y) <= 1 && Math.abs(p.w - m.parts[0].w) <= 2) && m.parts[0].x < m.parts[1].x && m.parts[1].x < m.parts[2].x;
+const dflTall = (m) => Math.max(...m.parts.map((p) => p.h)), dflShort = (m) => Math.min(...m.parts.map((p) => p.h));
+check("System in the right column right before Hints: the right part reads Library, System, Hints; the system bar, the wait before asking and the installed app's pulse under System, then Hints",
+  !dflOpen.none && dflOpen.shown && JSON.stringify(dflOrder.heads) === JSON.stringify(["Library", "System", "Hints"]) && dflOrder.next === "Hints" && dflOrder.inOrder, JSON.stringify(dflOrder));
+check("  2560 × 1440, Expert's rows shown and hidden: three columns side by side (Player and Playback · the decoders, expert, experimental, history · the Library, System, Hints), the view not scrolled either way, the tallest under 1.7× the shortest with Expert's rows",
+  dflThree(dfl["2560x1440"]) && dflThree(dfl["2560x1440-off"]) && dfl["2560x1440"].scrollY <= 0 && dfl["2560x1440-off"].scrollY <= 0 && dfl["2560x1440"].scrollX <= 0
+    && dflTall(dfl["2560x1440"]) < 1.7 * dflShort(dfl["2560x1440"]) && JSON.stringify(dfl["2560x1440"].parts[2].heads) === JSON.stringify(["Library", "System", "Hints"]),
+  "on " + dflCols(dfl["2560x1440"]) + " · off " + dflCols(dfl["2560x1440-off"]));
+check("  1920 × 1080 too: three columns, nothing to scroll with Expert's rows or without",
+  dflThree(dfl["1920x1080"]) && dflThree(dfl["1920x1080-off"]) && dfl["1920x1080"].scrollY <= 0 && dfl["1920x1080-off"].scrollY <= 0 && dfl["1920x1080"].scrollX <= 0,
+  "on " + dflCols(dfl["1920x1080"]) + " · off " + dflCols(dfl["1920x1080-off"]));
+{ const m2 = dfl["1400x900"], m1 = dfl["800x900"], [a, b, c] = (m2 && m2.parts) || [];
+  check("  under 1200 px (1400 × 900) two columns: the player's part over the engine's on the left, the Library's with System and Hints on the right from the top; in a narrow card (800 × 900) one column, the three one under another",
+    !!c && m2.card < 1200 && a.x === b.x && b.y >= a.y + a.h && c.x >= a.x + a.w && Math.abs(c.y - a.y) <= 1 && m1.parts.length === 3 && m1.parts.every((p) => p.x === m1.parts[0].x)
+      && m1.parts[1].y >= m1.parts[0].y + m1.parts[0].h && m1.parts[2].y >= m1.parts[1].y + m1.parts[1].h, "1400: " + dflCols(m2) + " · 800: " + dflCols(m1)); }
+check("  nothing past the card's edge nor scrolled sideways at any of the four sizes; the 18 switches and 9 choices each once, #defTrashDays, #vaeActive, #pbRestSay and #defaultsReset once in the card",
+  Object.values(dfl).every((m) => m && m.spill.length === 0 && m.scrollX <= 0) && dflOrder.defs === 27 && dflOrder.dup.length === 0 && dflOrder.ids.every(Boolean),
+  JSON.stringify({ spill: Object.fromEntries(Object.entries(dfl).map(([k, m]) => [k, m && m.spill])), defs: dflOrder.defs, dup: dflOrder.dup, ids: dflOrder.ids }));
+
+// HERESY 3334 (the verifier of 3333, 09.12.2026: a card of 1200 to about 1520 px in three columns cut the longest choices mid-word, «sofort, gestreamt mit
+// dem eigenen Puffer des Bro…» at 1600 × 900; Viktor's words of 08.12.2026 ~12:20 as 3333's): each choice's every option laid out as text in its select's
+// own font (a hidden span, not the page's canvas) against the room for its words; a cut its field's 34em makes in any layout counted apart (Greek's
+// system bar option was one, from before 3333, until its words were shortened here). Sizes set from here; a language and the text size (--fs-g, no resize sent) changed in the page, so the card's own
+// watch is what moves it. The language, the text size, Expert's class, the tab and the Engine given back, and the suite's 1920 × 960
+section("Engine → Defaults: three columns only where every choice reads whole (3334): two at 1600 × 900 and 1760 × 1000 in English, nothing of a choice cut in English, Spanish, Italian, Greek, German or Russian; three kept at 1920 × 1080 and 2560 × 1440; Japanese keeps three at 1760; text at +4 pt takes two at 1920 and gives the three back at 0 pt; in Greek Player and Playback two words, the system bar's choice whole");
+const dfcOpen = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), v = document.getElementById("view-engine"), card = document.getElementById("defaultsCard");
+  if (!card) return { none: true };
+  window.__dfcWas = { hidden: v.classList.contains("is-hidden"), tab: v.dataset.etab || "", expert: card.classList.contains("is-expert"), lang: window.RuachI18n ? window.RuachI18n.lang() : "en" };
+  if (v.classList.contains("is-hidden")) document.getElementById("engineToggle").click(); await wait(300);
+  document.querySelector('#engineTabs [data-etab="defaults"]').click(); await wait(300);
+  card.classList.add("is-expert");
+  return { shown: card.checkVisibility() }; })()`);
+const DFC_READ = (langs, fs) => `(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), card = document.getElementById("defaultsCard"), out = {};
+  if (${fs} !== null) { if (${fs}) document.documentElement.style.setProperty("--fs-g", "${fs}pt"); else document.documentElement.style.removeProperty("--fs-g"); }
+  const read = () => { const parts = [...card.querySelectorAll(".look-parts > .look-part")], cut = [], cap = [];
+    [...card.querySelectorAll(".look-parts select")].filter((s) => s.checkVisibility()).forEach((s) => { const cs = getComputedStyle(s), f = s.closest(".field");
+      const chrome = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth), room = s.getBoundingClientRect().width - chrome;
+      const capW = f ? parseFloat(getComputedStyle(f).maxWidth) : NaN, sp = document.createElement("span");
+      sp.style.cssText = "position:absolute;visibility:hidden;white-space:pre;left:0;top:0";
+      ["fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing"].forEach((k) => { sp.style[k] = cs[k]; }); card.appendChild(sp);
+      [...s.options].forEach((o, i) => { sp.textContent = o.text; const need = sp.getBoundingClientRect().width;
+        if (need > room + 1) (need + chrome > capW ? cap : cut).push((s.dataset.def || s.id) + "#" + i + " " + Math.round(need) + ">" + Math.round(room) + " «" + o.text.slice(0, 32) + "»"); });
+      sp.remove(); });
+    return { cols: new Set(parts.map((p) => Math.round(p.getBoundingClientRect().left))).size, cut, cap, font: getComputedStyle(card.querySelector("select")).fontSize,
+      heads: [...parts[0].querySelectorAll("h4.mini")].map((h) => h.textContent.trim()), lang: window.RuachI18n ? window.RuachI18n.lang() : "en" }; };
+  for (const L of ${JSON.stringify(langs)}) {
+    if (window.RuachI18n && window.RuachI18n.lang() !== L) window.RuachI18n.set(L);
+    let a = read(), b = a; for (let i = 0; i < 40; i++) { await wait(100); b = read(); if (JSON.stringify(a) === JSON.stringify(b)) break; a = b; }
+    out[L] = b;
+  }
+  return out; })()`;
+const dfc = {};
+for (const [k, w, h, langs, fs] of [["1600", 1600, 900, ["en", "es", "it", "el", "de", "ru"], 0], ["1760", 1760, 1000, ["en", "ja"], null], ["1920", 1920, 1080, ["en", "es", "it", "el", "ru"], null],
+  ["2560", 2560, 1440, ["en"], null], ["2560+4", 2560, 1440, ["en"], 4], ["1920+4", 1920, 1080, ["en"], null], ["1920+0", 1920, 1080, ["en"], 0]]) {
+  await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+  dfc[k] = await ev(DFC_READ(langs, fs));
+}
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+await ev(`(async () => { const w = window.__dfcWas || {}, v = document.getElementById("view-engine"), card = document.getElementById("defaultsCard");
+  document.documentElement.style.removeProperty("--fs-g");
+  if (window.RuachI18n && w.lang && window.RuachI18n.lang() !== w.lang) window.RuachI18n.set(w.lang);
+  if (card) card.classList.toggle("is-expert", !!w.expert);
+  if (w.tab && window.ruachEngineTab) window.ruachEngineTab(w.tab);
+  if (w.hidden && !v.classList.contains("is-hidden")) document.getElementById("engineToggle").click(); await new Promise((r) => setTimeout(r, 300)); return true; })()`);
+const dfcSay = (m) => m ? Object.entries(m).map(([L, r]) => L + ":" + r.cols + "col " + r.font + (r.cut.length ? " CUT " + r.cut.join(", ") : "") + (r.cap.length ? " cap " + r.cap.length : "")).join(" · ") : "none";
+const dfcWhole = (m, langs) => !!m && langs.every((L) => m[L] && m[L].lang === L && m[L].cut.length === 0);
+console.log("  3334 sizes: " + Object.entries(dfc).map(([k, m]) => k + " " + dfcSay(m)).join(" | "));
+check("1600 × 900 and 1760 × 1000 in English: two columns (a third would cut the system bar's «in the Artist, the Refiner, the Videographer and the Trainer»), no option of any choice cut",
+  !dfcOpen.none && dfcOpen.shown && dfcWhole(dfc["1600"], ["en"]) && dfc["1600"].en.cols === 2 && dfcWhole(dfc["1760"], ["en"]) && dfc["1760"].en.cols === 2,
+  "1600: " + dfcSay(dfc["1600"] && { en: dfc["1600"].en }) + " · 1760: " + dfcSay(dfc["1760"] && { en: dfc["1760"].en }));
+check("  a language changed with no resize: nothing cut that its field holds in Spanish, Italian, Greek, German and Russian at 1600 × 900 (Spanish's «al instante, en streaming con el búfer…» whole), nor in Spanish, Italian, Greek and Russian at 1920 × 1080",
+  dfcWhole(dfc["1600"], ["es", "it", "el", "de", "ru"]) && dfcWhole(dfc["1920"], ["es", "it", "el", "ru"]), "1600: " + dfcSay(dfc["1600"]) + " · 1920: " + dfcSay(dfc["1920"]));
+check("  three columns kept at 1920 × 1080 in English, Russian and Greek and at 2560 × 1440; Japanese, whose words fit, keeps three at 1760 × 1000",
+  dfcWhole(dfc["1920"], ["en", "ru", "el"]) && ["en", "ru", "el"].every((L) => dfc["1920"][L].cols === 3)
+    && dfcWhole(dfc["2560"], ["en"]) && dfc["2560"].en.cols === 3 && dfcWhole(dfc["1760"], ["ja"]) && dfc["1760"].ja.cols === 3,
+  "1920: " + dfcSay(dfc["1920"]) + " · 2560: " + dfcSay(dfc["2560"]) + " · 1760: " + dfcSay(dfc["1760"]));
+check("  the text at +4 pt (the ☰'s largest), set with no resize: 2560 × 1440 keeps three with nothing cut; at 1920 × 1080 two columns, nothing cut; back at 0 pt the three again at 1920",
+  dfcWhole(dfc["2560+4"], ["en"]) && dfc["2560+4"].en.cols === 3 && dfc["2560+4"].en.font !== dfc["2560"].en.font
+    && dfcWhole(dfc["1920+4"], ["en"]) && dfc["1920+4"].en.cols === 2 && dfc["1920+4"].en.font === dfc["2560+4"].en.font
+    && dfcWhole(dfc["1920+0"], ["en"]) && dfc["1920+0"].en.cols === 3 && dfc["1920+0"].en.font === dfc["1920"].en.font,
+  "2560 +4: " + dfcSay(dfc["2560+4"]) + " · 1920 +4: " + dfcSay(dfc["1920+4"]) + " · 1920 0: " + dfcSay(dfc["1920+0"]));
+check("  Greek: the player's part reads two headings, not one word twice (Player, Αναπαραγωγή; both «ΑΝΑΠΑΡΑΓΩΓΗ» before); the system bar's «in the Artist, the Refiner, the Videographer and the Trainer» whole at 1600 and 1920 (its field's 34em cut it at any width before)",
+  !!dfc["1600"] && !!dfc["1600"].el && dfc["1600"].el.heads.length === 2 && dfc["1600"].el.heads[0] !== dfc["1600"].el.heads[1]
+    && dfc["1600"].en.heads.join("|") === "Player|Playback" && dfc["1600"].el.cap.length === 0 && !!dfc["1920"] && !!dfc["1920"].el && dfc["1920"].el.cap.length === 0,
+  JSON.stringify(dfc["1600"] && [dfc["1600"].el && dfc["1600"].el.heads, dfc["1600"].en && dfc["1600"].en.heads, dfc["1600"].el && dfc["1600"].el.cap, dfc["1920"] && dfc["1920"].el && dfc["1920"].el.cap]));
+
+// HERESY 3394 (the re-verifier of 3334, 09.12.2026: under a card of 1200 px 3333's own two columns gave the Library's part with System some 29 px less room for a
+// choice's words than the left, its line and padding, and cut the system bar's «in the Artist, the Refiner, the Videographer and the Trainer» at 1280 × 800 in
+// English, Italian, Portuguese and Spanish; Viktor's words of 08.12.2026 ~12:20 as 3333's): each option of every choice laid out as text in its select's own font
+// (a hidden span, as 3334's section does) against the room for its words; a cut its field's 34em makes in any layout counted apart. The sizes set from here, a
+// language changed in the page with no resize, so the card's own watch is what moves the line. The language, Expert's class, the tab and the Engine given back,
+// and the suite's 1920 × 960
+section("Engine → Defaults in two columns: the line between them moves where a choice would be cut (3394): at 1280 × 800 nothing of a choice cut in English, Italian, Portuguese, Russian or Hebrew, the Library's column the wider where its choice needs it, nothing past a part's edge; the line in the middle where nothing is cut (1440 × 900, Japanese at 1280 after Italian with no resize); one column where two cut a choice whatever the line and one shows it whole (Spanish in the suite's stand-in font, the text at +4 pt at 1280); three columns at 1920 × 1080 as before");
+const dfgOpen = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), v = document.getElementById("view-engine"), card = document.getElementById("defaultsCard");
+  if (!card) return { none: true };
+  window.__dfgWas = { hidden: v.classList.contains("is-hidden"), tab: v.dataset.etab || "", expert: card.classList.contains("is-expert"), lang: window.RuachI18n ? window.RuachI18n.lang() : "en" };
+  if (v.classList.contains("is-hidden")) document.getElementById("engineToggle").click(); await wait(300);
+  document.querySelector('#engineTabs [data-etab="defaults"]').click(); await wait(300);
+  card.classList.add("is-expert");
+  return { shown: card.checkVisibility() }; })()`);
+const DFG_READ = (langs, fs) => `(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), card = document.getElementById("defaultsCard"), out = {};
+  if (${fs} !== null) { if (${fs}) document.documentElement.style.setProperty("--fs-g", "${fs}pt"); else document.documentElement.style.removeProperty("--fs-g"); }
+  const read = () => { const parts = [...card.querySelectorAll(".look-parts > .look-part")], cut = [], cap = [];
+    [...card.querySelectorAll(".look-parts select")].filter((s) => s.checkVisibility()).forEach((s) => { const cs = getComputedStyle(s), f = s.closest(".field");
+      const chrome = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth), room = s.getBoundingClientRect().width - chrome;
+      const capW = f ? parseFloat(getComputedStyle(f).maxWidth) : NaN, sp = document.createElement("span");
+      sp.style.cssText = "position:absolute;visibility:hidden;white-space:pre;left:0;top:0";
+      ["fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing"].forEach((k) => { sp.style[k] = cs[k]; }); card.appendChild(sp);
+      [...s.options].forEach((o, i) => { sp.textContent = o.text; const need = sp.getBoundingClientRect().width;
+        if (need > room + 1) (need + chrome > capW ? cap : cut).push((s.dataset.def || s.id) + "#" + i + " " + Math.round(need) + ">" + Math.round(room) + " «" + o.text.slice(0, 32) + "»"); });
+      sp.remove(); });
+    const box = parts.map((p) => { const r = p.getBoundingClientRect(), cs = getComputedStyle(p);
+      return { x: Math.round(r.left), w: Math.round(r.width * 10) / 10, room: Math.round((p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 10) / 10, spill: p.scrollWidth > p.clientWidth + 1 }; });
+    return { cols: new Set(box.map((b) => b.x)).size, cut, cap, box, give: card.style.getPropertyValue("--def-give").trim(), one: card.classList.contains("def-one"),
+      font: getComputedStyle(card.querySelector("select")).fontSize, lang: window.RuachI18n ? window.RuachI18n.lang() : "en" }; };
+  for (const L of ${JSON.stringify(langs)}) {
+    if (window.RuachI18n && window.RuachI18n.lang() !== L) window.RuachI18n.set(L);
+    let a = read(), b = a; for (let i = 0; i < 40; i++) { await wait(100); b = read(); if (JSON.stringify(a) === JSON.stringify(b)) break; a = b; }
+    out[L] = b;
+  }
+  return out; })()`;
+const dfg = {};
+for (const [k, w, h, langs, fs] of [["1280", 1280, 800, ["en", "pt", "es", "ru", "he", "it", "ja"], null], ["1440", 1440, 900, ["en"], null], ["1920", 1920, 1080, ["en"], null],
+  ["1280+4", 1280, 800, ["en"], 4], ["1280+0", 1280, 800, ["en"], 0]]) {
+  await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+  dfg[k] = await ev(DFG_READ(langs, fs));
+}
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+await ev(`(async () => { const w = window.__dfgWas || {}, v = document.getElementById("view-engine"), card = document.getElementById("defaultsCard");
+  document.documentElement.style.removeProperty("--fs-g");
+  if (window.RuachI18n && w.lang && window.RuachI18n.lang() !== w.lang) window.RuachI18n.set(w.lang);
+  if (card) card.classList.toggle("is-expert", !!w.expert);
+  if (w.tab && window.ruachEngineTab) window.ruachEngineTab(w.tab);
+  if (w.hidden && !v.classList.contains("is-hidden")) document.getElementById("engineToggle").click(); await new Promise((r) => setTimeout(r, 300)); return true; })()`);
+const dfgSay = (m) => m ? Object.entries(m).map(([L, r]) => L + ":" + r.cols + "col" + (r.one ? " one" : "") + (r.give ? " give " + r.give : "") + " " + r.font + " " + r.box.map((b) => b.w + "/" + b.room + (b.spill ? " SPILL" : "")).join(" ")
+  + (r.cut.length ? " CUT " + r.cut.join(", ") : "") + (r.cap.length ? " cap " + r.cap.length : "")).join(" · ") : "none";
+const dfgWhole = (m, langs) => !!m && langs.every((L) => m[L] && m[L].lang === L && m[L].cut.length === 0 && m[L].box.every((b) => !b.spill));
+const dfgMiddle = (r) => !!r && r.cols === 2 && !r.give && Math.abs(r.box[0].w - r.box[2].w) <= 1;   // the two tracks of one width, the line in the middle
+console.log("  3394 sizes: " + Object.entries(dfg).map(([k, m]) => k + " " + dfgSay(m)).join(" | "));
+check("1280 × 800: two columns, no option of any choice cut in English, Italian, Portuguese, Russian and Hebrew, nothing past a part's edge; in English, Italian and Portuguese the line moved toward the player's side, the Library's column, with the system bar's «in the Artist, the Refiner, the Videographer and the Trainer», the wider of the two; in Hebrew the Library's column on the left, mirrored",
+  !dfgOpen.none && dfgOpen.shown && dfgWhole(dfg["1280"], ["en", "it", "pt", "ru", "he"]) && ["en", "it", "pt", "ru", "he"].every((L) => dfg["1280"][L].cols === 2)
+    && ["en", "it", "pt"].every((L) => !!dfg["1280"][L].give && dfg["1280"][L].box[2].w > dfg["1280"][L].box[0].w + 1) && dfg["1280"].he.box[2].x < dfg["1280"].he.box[0].x,
+  dfgSay(dfg["1280"] && Object.fromEntries(["en", "it", "pt", "ru", "he"].map((L) => [L, dfg["1280"][L]]))) + " · he x " + (dfg["1280"] && dfg["1280"].he ? dfg["1280"].he.box.map((b) => b.x).join(",") : "-"));
+check("  the line in the middle where nothing is cut: Russian and Hebrew at 1280 × 800, Japanese there right after Italian with no resize (the line given back), English at 1440 × 900; where both columns cut a choice, so no line can help, one column with nothing cut: Spanish at 1280 in the suite's stand-in font («al instante, en streaming…» on the left, the system bar's on the right); at 1920 × 1080 three columns, nothing cut",
+  dfgWhole(dfg["1280"], ["ja"]) && ["ru", "he", "ja"].every((L) => dfgMiddle(dfg["1280"][L])) && dfgWhole(dfg["1440"], ["en"]) && dfgMiddle(dfg["1440"].en)
+    && dfgWhole(dfg["1280"], ["es"]) && dfg["1280"].es.cols === 1 && dfg["1280"].es.one && dfgWhole(dfg["1920"], ["en"]) && dfg["1920"].en.cols === 3 && !dfg["1920"].en.give,
+  "1280: " + dfgSay(dfg["1280"] && { ru: dfg["1280"].ru, he: dfg["1280"].he, ja: dfg["1280"].ja, es: dfg["1280"].es }) + " · 1440: " + dfgSay(dfg["1440"]) + " · 1920: " + dfgSay(dfg["1920"]));
+check("  the text at +4 pt (the ☰'s largest), set at 1280 × 800 with no resize: two columns would cut a choice whatever the line, so one column, the three parts one under another, nothing cut; back at 0 pt two columns again, the line moved as before",
+  dfgWhole(dfg["1280+4"], ["en"]) && dfg["1280+4"].en.cols === 1 && dfg["1280+4"].en.one && dfg["1280+4"].en.font !== dfg["1280"].en.font
+    && dfg["1280+4"].en.box[1].x === dfg["1280+4"].en.box[0].x && dfg["1280+4"].en.box[2].x === dfg["1280+4"].en.box[0].x
+    && dfgWhole(dfg["1280+0"], ["en"]) && dfg["1280+0"].en.cols === 2 && !dfg["1280+0"].en.one && !!dfg["1280+0"].en.give && dfg["1280+0"].en.font === dfg["1280"].en.font,
+  "+4: " + dfgSay(dfg["1280+4"]) + " · 0: " + dfgSay(dfg["1280+0"]));
 
 section("page health");
 check("no script errors during the whole run", errors.length === 0, errors.slice(0, 3).join(" | ") || "none");

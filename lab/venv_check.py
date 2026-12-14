@@ -135,7 +135,68 @@ def cpu_build(root=ROOT, nt=NT, mac=MAC):
         return True
     if not nt:
         return False
-    return any("+cpu" in d.name for d in Path(root, ".venv", "Lib", "site-packages").glob("torch-*.dist-info"))
+    torches = [d.name for d in Path(root, ".venv", "Lib", "site-packages").glob("torch-*.dist-info")]
+    if torches:
+        return any("+cpu" in n for n in torches)
+    return install_label(root, nt=nt) == "cpu"            # HERESY 3303: no torch yet: what the install itself chose
+
+
+def smi_path():
+    """an NVIDIA driver's nvidia-smi on this machine (on Windows where the driver puts it, System32, else the PATH's), or None"""
+    if NT:
+        p = Path(os.environ.get("SystemRoot") or r"C:\Windows", "System32", "nvidia-smi.exe")
+        if p.is_file():
+            return str(p)
+    return shutil.which("nvidia-smi")
+
+
+def cuda_card(timeout=30):
+    """HERESY 3351: whether nvidia-smi names an NVIDIA card of compute 7.5 or newer, the oldest PyTorch's CUDA 12.8 wheels run on (install.ps1's rule,
+    and launcher/venvs_win.py's device()). Only its lines that are a compute capability count: an nvidia-smi that fails (a driver left after its card
+    went, a card switched off), one whose driver cannot say a compute capability, or a warning line names no card. (Before 3351 an nvidia-smi merely
+    being here meant CUDA.)"""
+    s = smi_path()
+    if not s:
+        return False
+    try:
+        r = subprocess.run([s, "--query-gpu=compute_cap", "--format=csv,noheader"], capture_output=True, text=True, timeout=timeout,
+                           encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return any(float(c) >= 7.5 for c in re.findall(r"(?m)^[ \t]*(\d+\.\d+)[ \t]*$", r.stdout or ""))
+
+
+def install_label(root=ROOT, nt=None, smi=None):
+    """HERESY 3303 (the 2.1.2 Windows VM round 3, 07.12.2026: an install stopped by a slow line before its packages left a .venv with pip alone; the
+    tray's Open started the lab, and this check put back torch 2.11.0+cu128, torchaudio and torchvision from PyTorch's CUDA index on a VM with no
+    NVIDIA card, because a torch that is missing has no label of its own and the lock's +cu128 was taken): the label the Windows install itself chose
+    for the torch family, by its own record: launcher/setup_win.py writes tmp/requirements-win-cpu.txt for --cpu and --torch-cpu and
+    tmp/requirements-win.txt for CUDA 12.8 (the newer of the two when both are there, a machine whose card came or went); with neither, CUDA only where
+    nvidia-smi names a card of compute 7.5 or newer (cuda_card, HERESY 3351; SMI says it instead when given), as install.ps1 decides. "cpu", or "" for
+    the lock's own label (+cu128). Never asked off Windows."""
+    nt = NT if nt is None else nt
+    if not nt:
+        return ""
+    rec = []
+    for cpu, name in ((True, "requirements-win-cpu.txt"), (False, "requirements-win.txt")):
+        p = Path(root, "tmp", name)
+        try:
+            rec.append((p.stat().st_mtime, cpu))
+        except OSError:
+            pass
+    if rec:
+        return "cpu" if max(rec)[1] else ""
+    return "" if (cuda_card() if smi is None else smi) else "cpu"
+
+
+def torch_label(have, root=ROOT, nt=None, mac=None):
+    """HERESY 3303: the local label a torch-family pin is installed with: the torch here's own (+cu128, +cpu); with no torch here, on Windows, what
+    the install itself chose (install_label), never the lock's label for a torch that is merely missing. "" means the lock's own."""
+    label = split_local(have.get("torch", ""))[1]
+    nt, mac = NT if nt is None else nt, MAC if mac is None else mac
+    if label or have.get("torch") or mac or not nt:
+        return label
+    return install_label(root, nt=nt)
 
 
 def roots_of(root=ROOT, nt=NT, mac=MAC):
@@ -229,10 +290,11 @@ def closure(py, roots, timeout=60):
     return (r["have"], set(r["need"]), r.get("broken") or {}) if r else (None, None, {})
 
 
-def wrong(pins, have):
+def wrong(pins, have, label=None):
     """[(name, pinned, here or None)] of the pins not in place: missing, or another base version (a local label alone is no difference). Beside a torch
-    built for the processor (+cpu), NVIDIA's CUDA wheels and triton a CUDA lock names are not wanted, and not asked for."""
-    torch_local = split_local(have.get("torch", ""))[1]
+    built for the processor (+cpu), NVIDIA's CUDA wheels and triton a CUDA lock names are not wanted, and not asked for. HERESY 3303: label, when
+    given, is the torch family's (torch_label: a missing torch on a processor's install is «cpu» too)."""
+    torch_local = split_local(have.get("torch", ""))[1] if label is None else label
     out = []
     for name, ver in pins:
         if torch_local == "cpu" and (name.startswith("nvidia-") or name == "triton"):
@@ -243,11 +305,12 @@ def wrong(pins, have):
     return out
 
 
-def install_cmd(py, items, have, root=ROOT, force=False):
+def install_cmd(py, items, have, root=ROOT, force=False, label=None):
     """The command that installs exactly these pins into that environment: its pip (uv where it has none), --no-deps; a torch-family pin with the
     label of the torch already there (its index), else its own. HERESY 3203: force, --force-reinstall (uv's --reinstall), for a package whose
-    metadata says it is in place and whose files are gone: a plain install would answer «already satisfied» and put nothing back."""
-    label = split_local(have.get("torch", ""))[1]
+    metadata says it is in place and whose files are gone: a plain install would answer «already satisfied» and put nothing back. HERESY 3303:
+    label, when given, is torch_label's (with no torch here, what the Windows install chose), else the torch here's own."""
+    label = split_local(have.get("torch", ""))[1] if label is None else label
     specs, index = [], None
     for name, ver, _here in items:
         base, local = split_local(ver)
@@ -269,10 +332,11 @@ def install_cmd(py, items, have, root=ROOT, force=False):
     return cmd + specs
 
 
-def missing_cmd(py, specs, pins, have, root=ROOT):
+def missing_cmd(py, specs, pins, have, root=ROOT, label=None):
     """HERESY 3021 (the review): the command that installs names the requirements give with no pin (and what they need), every pin here held as a
-    constraint (pip -c), so nothing the lock or the requirements pin moves off it; None with no pip and no uv. (cmd, constraints file)."""
-    label = split_local(have.get("torch", ""))[1]
+    constraint (pip -c), so nothing the lock or the requirements pin moves off it; None with no pip and no uv. (cmd, constraints file). HERESY 3303:
+    label as install_cmd's."""
+    label = split_local(have.get("torch", ""))[1] if label is None else label
     lines, index = [], None
     for name, ver in pins:
         if label == "cpu" and (name.startswith("nvidia-") or name == "triton"):
@@ -378,9 +442,22 @@ def check(env, pins, root=ROOT, dry=False, run=subprocess.run, roots=None, say=N
         return r
 
 
+# HERESY 3300 (the 2.1.2 Windows VM round 3: on a line of 50-80 KB/s uv gave up on PyTorch's index after its 30 s): a slow line's patience for
+# the pip or uv that puts packages back, as the installers have it (launcher/setup_win.py NET): 300 s for a read (pip's own 15, uv's 30) and
+# five retries; what the user set stays. HERESY 3350 (issue #31): uv four downloads at a time, as setup_win.NET
+NET = {"PIP_DEFAULT_TIMEOUT": "300", "PIP_RETRIES": "5", "UV_HTTP_TIMEOUT": "300", "UV_HTTP_RETRIES": "5", "UV_CONCURRENT_DOWNLOADS": "4"}
+
+
+def net_env(base=None):
+    env = dict(os.environ if base is None else base)
+    for k, v in NET.items():
+        env.setdefault(k, v)
+    return env
+
+
 def _run(run, cmd):
     try:
-        p = run(cmd, capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+        p = run(cmd, capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env=net_env())
         return p.returncode, (p.stderr or "").strip().splitlines()
     except (OSError, subprocess.SubprocessError) as e:
         return -1, [str(e)]
@@ -397,7 +474,8 @@ def _check(env, py, pins, root, dry, run, roots, say=None):
         out.update(ok=False, said=f"{env}: its Python did not answer with its packages; to make it again: {by_hand(env)}")
         return out
     looked = [(n, v) for n, v in pins if need is None or n in need]
-    bad = wrong(looked, have)
+    label = torch_label(have, root)                     # HERESY 3303: a missing torch takes the install's own choice, never the lock's +cu128
+    bad = wrong(looked, have, label)
     pinned = {n for n, _v in pins}
     # HERESY 3203 (the 2.1.0 Windows soak, round 7: «pip uninstall -y onnxruntime-gpu» took the onnxruntime/ folder both wheels share and left
     # onnxruntime's metadata; the metadata alone was read, so nothing was said and «import onnxruntime» failed): a package at its pin (or, unpinned,
@@ -415,9 +493,9 @@ def _check(env, py, pins, root, dry, run, roots, say=None):
     what = ", ".join([f"{n} {v}" + (f" (was {h})" if h else " (missing)") for n, v, h in bad] + [f"{n} (missing)" for n in by_name] +
                      [f"{n} {v} (its files gone, its metadata left)" for n, v, _h in shed])
     hand = [n for n in gone if n in EDITABLE]
-    cmd = install_cmd(py, bad, have, root) if bad else []
-    mcmd = missing_cmd(py, [spec.get(n) or n for n in by_name], pins, have, root)[0] if by_name else []
-    fcmd = install_cmd(py, shed, have, root, force=True) if shed else []
+    cmd = install_cmd(py, bad, have, root, label=label) if bad else []
+    mcmd = missing_cmd(py, [spec.get(n) or n for n in by_name], pins, have, root, label=label)[0] if by_name else []
+    fcmd = install_cmd(py, shed, have, root, force=True, label=label) if shed else []
     if dry:
         out.update(ok=False, said=f"{env}: not as its lock pins: {what}" + (f"; {', '.join(hand)} missing: {by_hand(env)}" if hand else ""),
                    command=cmd, missing_command=mcmd, reinstall_command=fcmd)

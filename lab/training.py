@@ -13,8 +13,8 @@ starts, watches and collects:
   loras/RUN/                the finished LoRA, where the engine finds it
 
 The weights it trains on are Comfy-Org's repack of YuE2 (the tokenizer embedded), in models/comfy/
-(heresy/fetch-heresy.sh --trainer); the semantic head is the realaudio tokenizer in
-models/engine/tokenizers/yue2-mothersuperior-realaudio-tokenizer-v4/. A run takes a GPU of its own for hours, so
+(heresy/fetch-heresy.sh --trainer); the semantic head is the realaudio tokenizer's joint v9 head (HERESY 3328), in
+models/engine/tokenizers/yue2-mothersuperior-realaudio-tokenizer-v4/ (its repository's name). A run takes a GPU of its own for hours, so
 it does not hold the lab's heavy lock (Whisper and the stems go on beside it).
 """
 import array, json, math, os, re, shutil, signal, sqlite3, subprocess, sys, threading, time
@@ -23,6 +23,7 @@ from pathlib import Path
 import winx                        # HERESY 2934: the environment's Python, nvidia-smi's absence in words
 import paths as studio_paths       # HERESY 2330: where the weights live (not «paths»: paths(kit) below is this file's own)
 from trainer import lr_curve       # G9-2: the LR curve by points, a tower each (the trainer's own module)
+from trainer import head_v9        # HERESY 3328: the Trainer's one dialect of codes (the v9 head), read without torch
 import save_preview                # G9-4: a short song sung with each save, through the Studio's queue (off by default)
 
 AUDIO = {".wav", ".flac", ".mp3", ".ogg", ".m4a"}
@@ -75,6 +76,53 @@ def _safe_dir(base, name):
             return link
         raise FileNotFoundError(f"no such dataset: {name}")
     return d
+
+
+DAMAGED_ENV = "RUACH_DAMAGED_AUDIO_LIST"
+
+
+def damaged_guard(kit, set_dir):
+    """HERESY 3323 (Viktor 08.12.2026: «всё такое говно нужно в _REJECTED, однозначно»): a set is not trained while rows of it stand on the
+    damaged-audio list (one JSON row a condemned source, with its "stems"; the corpus census writes it). The list is named by RUACH_DAMAGED_AUDIO_LIST,
+    by the set's own manifest ("damaged_audio_list", or the "list" of a "damaged_purge" entry) or by the folder datasets/blocklist/ of the kit. A named
+    list that is missing or unreadable refuses the run: read as empty, it would let every damaged track back in silence. No list named: no check
+    (None). Otherwise the number of rows checked."""
+    man = Path(set_dir) / "dataset.json"
+    try:
+        D = json.load(open(man, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None                                     # no manifest yet: train() says so in its own words
+    tr = D.get("tracks", []) if isinstance(D, dict) else D
+    tr = tr if isinstance(tr, list) else []
+    named = []
+    if os.environ.get(DAMAGED_ENV):
+        named.append(Path(os.environ[DAMAGED_ENV]))
+    if isinstance(D, dict):
+        named += [Path(x) for x in [D.get("damaged_audio_list")] + [e.get("list") for e in D.get("damaged_purge") or [] if isinstance(e, dict)] if x]
+    folder = Path(kit) / "datasets" / "blocklist"
+    if folder.is_dir():
+        named.append(folder / "damaged-audio.jsonl")
+    if not named:
+        return None
+    stems = set()
+    for lp in dict.fromkeys(named):
+        if not lp.is_file():
+            raise FileNotFoundError(f"the damaged-audio list {lp} is missing: no run on {Path(set_dir).name} until it is back (an absent list is not an empty one)")
+        with open(lp, encoding="utf-8") as f:
+            for n, line in enumerate(f, 1):
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                try:
+                    stems.update(json.loads(line).get("stems") or [])
+                except (ValueError, AttributeError):
+                    raise ValueError(f"the damaged-audio list {lp}:{n} is not a JSON row: no run until it reads") from None
+    own = not any(isinstance(t, dict) and t.get("source") for t in tr)   # a set without sources: its stems are unique only inside it
+    name = Path(set_dir).name
+    hit = [t["stem"] for t in tr if isinstance(t, dict) and t.get("stem") and (t["stem"] in stems or (own and f"{name}/{t['stem']}" in stems))]
+    if hit:
+        raise ValueError(f"{len(hit)} of {len(tr)} rows of {name} are on the damaged-audio list (first: {', '.join(hit[:3])}): purge the set before training it")
+    return len(tr)
 
 
 def _voice(d):
@@ -142,7 +190,7 @@ def datasets(kit, with_runs=True):
     # HERESY 1086: what the Studio's own trainer needs, each said by name (heresy/fetch-heresy.sh --trainer fetches it)
     own = {q: (P["models"] / "checkpoints" / f).is_file() for q, f in OWN_CKPT.items()}
     own.update(mert=(studio_paths.at(studio_paths.MISC, kit) / "MERT-v2-FullSong" / "model.safetensors").is_file(),
-               head=(P["head"] / "tokenizer_head_joint_v4.pt").is_file())
+               head=(P["head"] / head_v9.HEAD).is_file())   # HERESY 3328: the head the cache reads with (tokenizer_head_joint_v9.safetensors)
     out = {"raw": raw, "prepared": prepared, "own": own, "head": P["head"].is_dir(), "gpus": gpus(), "engines": plugin_engines(kit),   # HERESY 2321
            "no_runs": no_runs(),                    # HERESY 2932: no systemd here, the room says so
            # G9-5: the Studio's own bases besides YuE2 3B, each with whether its trainer file is here (bf16)
@@ -495,7 +543,7 @@ DEFAULTS = {"steps": 1500, "rank": 32, "rank_ar": 0, "rank_nar": 0, "lr": 1e-4, 
 # HERESY 1422: the only one: AI-Toolkit, kept as the reference till then, left the Studio.
 OWN_CKPT = {"bf16": "yue2_3b_bf16.safetensors", "int8": "yue2_3b_int8_convrot.safetensors"}
 # G9-5 (the PLAN's order of 16.11.2026: «обучение своих LoRA на 4.6B переходит из приватного плагина в публичный Тренер»): the Studio's default
-# model a run's base by its name; its trainer files are the published comfy ones (goldhub/YuE2-RS-FTW-4.6B, comfyui/…), 38 layers, which
+# model a run's base by its name; its trainer files are the published comfy ones (goldhub/YuE2-RS-FTW-4.6B_v2, comfyui/…), 38 layers, which
 # trainer/load.py takes at their own depth (HERESY 2321); its adapters say base_model «YuE2-RS-FTW-4.6B» (lora_bases: the 4.6B's line, 3243)
 FTW_BASE = "YuE2-RS-FTW-4.6B"
 FTW_CKPT = {"bf16": "yue2_rs_ftw_4.6b_bf16.safetensors", "int8": "yue2_rs_ftw_4.6b_int8_convrot.safetensors"}
@@ -511,6 +559,125 @@ BASE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,160}\.safetensors$")
 # as the fold writes it beside the merge's GGUFs in models/<merge>/ (comfy-made.json there says its size and sha256)
 MERGE_RE = re.compile(r"^RS-(?:FW|TW)-\d+(?:\.\d+)?x\d+(?:\.\d+)?$")
 FOLDED_RE = re.compile(r"^yue2_3b_(RS-(?:FW|TW)-\d+(?:\.\d+)?x\d+(?:\.\d+)?)_bf16\.safetensors$")
+
+
+# HERESY 3353 (fixou5576, igrbible/Ruach_Studio discussion #30, 09.12.2026: one 20 000 MiB for every run kept the Trainer off a 16 GB card, where his
+# two-line patch to 14 000 trained YuE2 3B bf16 at rank 8 · 16 and both runs finished; Viktor 09.12.2026 ~16:40: «Внедряй патч француза в Тренер.»):
+# the room a run of the Studio's own trainer asks of each card it takes, by its base and its ranks, 5 % over what was measured. bf16 and int8 ask the
+# same: trainer/load.py unpacks an int8 file to bf16 on the processor (read_checkpoint(path, "cpu", dtype)) before the model goes to the card, and the
+# weights trained are bf16 either way. One track a step (the lab passes no accum); the sound half a window of 1500 frames, the music half the whole song.
+VRAM_MARGIN = 0.05
+# HERESY 3354 (the verifier of 3353): the run's OWN room, since the guard compares a need with what a card has FREE, the desktop's share already off it.
+# fixou5576's 13 915 MiB was his card's memory.used as the Trainer's telemetry reads it (wadoud2-voice: a voice set of two tracks, YuE2 3B bf16, rank
+# 8 · 16, his RTX 5070 Ti of 16 303 MiB under WSL2), his desktop's share in it: 14 800 to 15 000 MiB free before launch, so 1 303 to 1 503 held. The
+# least of them taken off, 12 612 MiB is the run's own: the 3B's floor at rank 8 · 16. (The same trainer on a 3090, G9-3, 03.12.2026, at 16 · 32 on
+# three 20 s pieces: 9.8 GB in torch, 10 868 MiB on the card; a set of longer tracks takes more, of shorter less.)
+VRAM_3B = (12612, 8, 16)
+# a rank of one tower (music or sound): 917 504 adapter weights a rank on the 3B (read from its files' headers, checked on a real rank-16 save) at the
+# guide's 16 bytes each (the weight, its gradient, its optimizer): 14 MiB; 16 MiB measured (HERESY 1669 on one 3090: r128/r256 18.1 GB and r192/r384
+# 21.1 GB in torch, 3.0 GB for 192 ranks). The 4.6B's 38 layers hold 1 245 184 a rank a tower: 38/28 of it.
+VRAM_RANK_MB = 3072 / 192
+# the 4.6B: the safe value the Trainer always asked, kept at ranks up to 16 · 32 (G9-3 measured 13 240 MiB on the card there on three 20 s pieces,
+# 1.218 times the 3B's 10 868 on the same; no 4.6B run on whole songs measured yet), the ranks above it at 16 × 38/28 MiB a rank
+VRAM_46 = (20000, 16, 32)
+VRAM_SAFE = 20000          # a base not measured (a plugin's, a file of another layout) and a run on several cards (DDP's buffers on each, measured on 24 GB alone)
+# HERESY 3354: songs of minutes. The music half reads the whole song (ar_max_tokens 0), so a set's longest song sets a step's peak, by several GB: on a
+# 3090 the 3B at rank 16 · 16 (03.10.2026, the trainer of then) peaked at 15.2 GB in torch on songs up to 7.0 min (duduk-yt-r16, 19 185 MiB on a
+# card) and at 17.2 GB on songs up to 8.8 min (shofar-yt-r16, 22 071). What a minute costs on today's trainer is not measured: October's pair gives
+# 0.74 MiB a frame, HERESY 1669's first wave (its songs cut at 3 000 tokens, a sheet on every step) set beside G9-3 about 0.34, and G9-3's trainer sits
+# some 1.7 GB above October's line on 20 s pieces. A length in the ask would be a guess, and a guess too high refuses the run fixou5576's card ran. So no
+# length enters the ask: a card that holds VRAM_SONGS in all (under its VRAM limit) is asked at least that, as every card was before 3353, so a set of
+# whole songs does not start on a 24 GB card beside another job's models where its long steps would not fit; a smaller card is asked the run's floor,
+# its log saying at the start what the card holds and how long the set's longest track is, and a step that does not fit leaves its track out (HERESY
+# 1812), said there too.
+VRAM_SONGS = 20000
+
+
+def base_size(base):
+    """HERESY 3353: «3B», «4.6B», or "" for a base whose run was never measured"""
+    b = str(base or "").strip()
+    if b == FTW_BASE or b in FTW_CKPT.values():
+        return "4.6B"
+    if b in ("", OWN_BASE) or MERGE_RE.match(b) or (b.startswith("yue2_3b_") and BASE_RE.match(b)):
+        return "3B"
+    return ""
+
+
+def train_floor(base, rank_ar, rank_nar, cards=1):
+    """HERESY 3353, 3354: (MiB, the words of why) a LoRA of these ranks (music · sound) on this base takes of each card at the least, so many cards:
+    the run's own room, 5 % over what was measured; below it no card can start the run"""
+    size, ar, nar = base_size(base), max(1, int(rank_ar)), max(1, int(rank_nar))
+    on = f"a LoRA of rank {ar} · {nar} (music · sound) on {base or OWN_BASE}"
+    if size == "3B":
+        mb, at_ar, at_nar = VRAM_3B
+        more = max(0, ar + nar - at_ar - at_nar)
+        need = math.ceil((mb + VRAM_RANK_MB * more) * (1 + VRAM_MARGIN))
+        why = (f"{on} takes {need} MiB of one card at the least: the run's own {mb} MiB measured at the peak at rank {at_ar} · {at_nar} (fixou5576's voice set"
+               f" on a 16 GB card, 09.12.2026, his desktop's share not counted)" + (f", {VRAM_RANK_MB:g} MiB a rank above it ({more})" if more else "")
+               + f", and {round(VRAM_MARGIN * 100)} % over it")
+    elif size == "4.6B":
+        mb, at_ar, at_nar = VRAM_46
+        more = max(0, ar + nar - at_ar - at_nar)
+        need = mb + math.ceil(VRAM_RANK_MB * 38 / 28 * more * (1 + VRAM_MARGIN))
+        why = (f"{on} takes {need} MiB of one card at the least: the 4.6B's {mb} MiB up to rank {at_ar} · {at_nar} (no run of it on whole songs measured yet)"
+               + (f", {VRAM_RANK_MB * 38 / 28:.1f} MiB a rank above it ({more}) and {round(VRAM_MARGIN * 100)} % over them" if more else ""))
+    else:
+        need = VRAM_SAFE
+        why = f"{on} takes {need} MiB of one card, as every run asked before 3353: no run of this base measured"
+    if cards > 1 and need < VRAM_SAFE:
+        need = VRAM_SAFE
+        why += f"; on {cards} cards {VRAM_SAFE} MiB each, as before (each card holds the whole model and DDP's buffers, measured on 24 GB cards alone)"
+    return need, why
+
+
+def train_need(base, rank_ar, rank_nar, cards=1, room=None):
+    """HERESY 3353, 3354: (MiB each card must have free, the words of why) for a LoRA of these ranks on this base on so many cards. room: the MiB the
+    largest card the run may take holds in all (under its VRAM limit), None when not known: a card that holds VRAM_SONGS is asked at least that, the
+    room songs of minutes need; a smaller one the run's floor"""
+    need, why = train_floor(base, rank_ar, rank_nar, cards)
+    if need < VRAM_SONGS and (room is None or room >= VRAM_SONGS):
+        need = VRAM_SONGS
+        why += (f"; a card that holds {VRAM_SONGS} MiB in all is asked that much, the room songs of minutes need (the music half reads the whole song:"
+                " the 3B at rank 16 · 16 peaked at 17.2 GB on songs of 8.8 min)")
+    return need, why
+
+
+def card_room(kit, only=None):
+    """HERESY 3354: {index: (MiB in all, under its VRAM limit where it has one; whether limited)} of the cards given to training (or of the card
+    named); {} when the cards cannot be read or none is given (the guard's or the picker's own refusal says it then)"""
+    try:
+        import gpu_guard, gpu_roles
+        cards = gpu_guard.snapshot(kit)
+        allowed = list(only) if only is not None else (gpu_roles.load(kit, gpus()).get("train") or [])
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+        return {}
+    return {c["index"]: (int(c.get("limit_mb") or c["total_mb"]), bool(c.get("limit_mb"))) for c in cards if c["index"] in allowed}
+
+
+def too_small(floor, why, rooms, base, rank_ar, rank_nar, cards=1, named=False):
+    """HERESY 3353, 3354 (fixou5576: «a “busy GPUs” message suggests that freeing memory might resolve the problem»): the refusal's words when the
+    largest card given to training (or the card named) holds less than the run's floor in all: waiting frees nothing there. Asked before the picker,
+    which would first unload the engine's idle models (HERESY 1297) for a run that cannot start anyway. "" when one holds it, or none is known."""
+    if not rooms:
+        return ""
+    i = max(rooms, key=lambda k: rooms[k][0])
+    big, lim = rooms[i]
+    if big >= floor:
+        return ""
+    words = (why[0].upper() + why[1:] + f"; {'the card named' if named else 'the largest card given to training'}, GPU{i}, holds {big} MiB in all"
+             + (" under its VRAM limit (Engine → GPUs)" if lim else "") + ": no waiting and no unloading makes that room.")
+    one, _w = train_floor(base, rank_ar, rank_nar)
+    if cards > 1 and one <= big:
+        words += f" On one card the same run takes {one} MiB."
+    elif base_size(base) == "4.6B":
+        n3, _w = train_floor(OWN_BASE, rank_ar, rank_nar)
+        if n3 <= big:
+            words += f" On the base {OWN_BASE} the same ranks take {n3} MiB."
+    elif base_size(base) == "3B":
+        fit = [r for r in range(int(rank_nar) - 1, 3, -1) if train_floor(base, max(4, r // 2), r)[0] <= big]
+        if fit:
+            words += f" At rank {fit[0]} ({max(4, fit[0] // 2)} · {fit[0]}) it takes {train_floor(base, max(4, fit[0] // 2), fit[0])[0]} MiB."
+    return words
 
 
 def run_base(P, spec, run):
@@ -540,7 +707,7 @@ def base_checkpoint(P, spec):
         ckpt = P["models"] / "checkpoints" / FTW_CKPT[quant]
         if not ckpt.is_file():
             raise FileNotFoundError(f"the 4.6B's trainer weights, {ckpt.name}, are not in {studio_paths.COMFY}/checkpoints/ "
-                                    f"(they are comfyui/{ckpt.name} of goldhub/YuE2-RS-FTW-4.6B): " + FTW_FETCH)   # HERESY 3281: and where to fetch it
+                                    f"(they are comfyui/{ckpt.name} of goldhub/YuE2-RS-FTW-4.6B_v2): " + FTW_FETCH)   # HERESY 3281: and where to fetch it
         return ckpt, quant, FTW_BASE
     if base == OWN_BASE:                               # HERESY 3281: the 3B by its name, its own files by the quant asked, as when none was named before
         base = ""
@@ -1379,6 +1546,17 @@ def _last_save(d, run):
     return max(steps or [0])
 
 
+def _last_save_file(d, run):
+    """HERESY 3328: the file of that last numbered save (_last_save's step), None when the run has none."""
+    best = None
+    if (d / "output").is_dir():
+        for f in (d / "output").rglob(run + "_*.safetensors"):
+            m = CKPT_RE.search(f.name)
+            if m and (best is None or int(m.group(1)) > best[0]):
+                best = (int(m.group(1)), f)
+    return best[1] if best else None
+
+
 def _watch(kit, run):
     """While the unit runs: step, loss and the log tail from train.log, the GPU's peak; when it ends:
     its outcome, and the last checkpoint into loras/RUN/ where the engine looks."""
@@ -1535,7 +1713,7 @@ def train(kit, spec, gpu_picker, more_cards=None):
         raise ValueError(NO_RUNS)
     P = paths(kit)
     dataset = str(spec.get("dataset", ""))
-    _safe_dir(P["prepared"], dataset)
+    damaged_guard(kit, _safe_dir(P["prepared"], dataset))   # HERESY 3323: refused while rows stand on the damaged-audio list, or the list named is gone
     t = plugin_trainers(kit).get(str(spec.get("engine") or "ruach"))
     if t:                                               # HERESY 2321: a plugin's trainer
         return _train_plugin(kit, spec, t, gpu_picker, more_cards)
@@ -1559,7 +1737,8 @@ def train(kit, spec, gpu_picker, more_cards=None):
         if _unit_state(run) == "active":
             raise ValueError(f"{run} is already running")
     # HERESY 1662: an epoch counts each track as many times as its weight (dataset.json's "weight", 1 when absent)
-    tracks = sum(max(1, int(t.get("weight") or 1)) for t in json.load(open(P["prepared"] / dataset / "dataset.json", encoding="utf-8")).get("tracks", []))
+    listed = json.load(open(P["prepared"] / dataset / "dataset.json", encoding="utf-8")).get("tracks", [])
+    tracks = sum(max(1, int(t.get("weight") or 1)) for t in listed)
     if tracks < 1:
         raise ValueError(f"{dataset} has no tracks")
     o["steps_per_epoch"] = tracks                     # batch 1: one step a track
@@ -1573,21 +1752,48 @@ def train(kit, spec, gpu_picker, more_cards=None):
     o["stop_kl_max"] = max(0.0, min(float(o["stop_kl_max"]), 10.0))
     o["steps"] = math.ceil(o["steps"] / tracks) * tracks  # whole epochs: the last save closes one too
     o["save_every"] = max(1, round(tracks * min(100.0, max(0.1, o["save_epochs"]))))   # HERESY 1658: every tenth of an epoch at the least
-    if str(spec.get("gpu", "")).strip().isdigit():     # a card named: the Studio's own is never taken by chance
-        gpu = int(spec["gpu"])
-        import gpu_guard                               # HERESY 1112: a named card passes the guard too
-        gpu_guard.check(gpu, 20000, kit)
-    else:
-        gpu, free = gpu_picker(20000, "train")          # HERESY 1091: only a card given to training
     # HERESY 1631: more cards asked: the others given to training with room now, the freest first; each holds the whole model
     want = max(1, min(8, int(spec.get("cards") or 1)))
+    # HERESY 3353: the room asked of each card by the base the run trains on and its ranks (the trainer's own: a half's rank, else the rank); 3354: and by
+    # what the cards it may take hold in all, a card too small for the run's floor said before the picker unloads anything for it
+    r_ar, r_nar = int(o["rank_ar"] or o["rank"]), int(o["rank_nar"] or o["rank"])
+    on_base = run_base(P, spec, run)
+    named = str(spec.get("gpu", "")).strip().isdigit()
+    rooms = card_room(kit, [int(spec["gpu"])] if named else None)
+    floor, fwhy = train_floor(on_base, r_ar, r_nar, want)
+    small = too_small(floor, fwhy, rooms, on_base, r_ar, r_nar, want, named)
+    if small:
+        raise ValueError(small)
+    need, ask = train_need(on_base, r_ar, r_nar, want, max(s for s, _l in rooms.values()) if rooms else None)
+    if named:                                          # a card named: the Studio's own is never taken by chance
+        gpu = int(spec["gpu"])
+        import gpu_guard                               # HERESY 1112: a named card passes the guard too
+        try:
+            gpu_guard.check(gpu, need, kit)
+        except ValueError as e:                        # HERESY 3353: what it needs and why
+            raise ValueError(f"{e} \u00b7 {ask}") from None
+    else:
+        try:
+            gpu, free = gpu_picker(need, "train")      # HERESY 1091: only a card given to training
+        except RuntimeError as e:
+            if hasattr(e, "need"):                     # HERESY 3353: the guard's busy cards (cards_busy.CardsBusy, still a RuntimeError)
+                e.args = (f"{e} \u00b7 {ask}",)
+            raise
     cards = [gpu]
     if want > 1:
-        extra = more_cards(20000, exclude=cards, most=want - 1, role="train") if more_cards else []
+        extra = more_cards(need, exclude=cards, most=want - 1, role="train") if more_cards else []
         if len(extra) < want - 1:
-            raise RuntimeError(f"{want} cards asked: {1 + len(extra)} of the cards given to training have room now (Engine \u2192 GPUs says which card does what)")
+            raise RuntimeError(f"{want} cards asked: {1 + len(extra)} of the cards given to training have room now (Engine \u2192 GPUs says which card does what; {ask})")
         cards += [int(c) for c in extra]
     o["cards"] = len(cards)
+    # HERESY 3354: a run asked its floor on a card smaller than the room songs of minutes need says so in its own log, before the trainer's first line
+    note = ""
+    if need < VRAM_SONGS and len(cards) == 1:
+        longest = max((float(t.get("seconds") or 0) for t in listed), default=0.0)
+        note = (f"[lab] GPU{gpu} holds {rooms.get(gpu, (0, False))[0]} MiB in all, under the {VRAM_SONGS} MiB a larger card is asked for songs of minutes:"
+                f" this run asked its floor, {need} MiB ({ask}). " + (f"The set's longest track: {longest / 60:.1f} min. " if longest else "")
+                + "A step that does not fit the card leaves its track out, said below (HERESY 1812); «AR cap, tokens» shortens what the music half reads of a"
+                " long song.")
     # runs side by side on different cards (02.10: two cards idle at night is waste); never two on one card
     for r, j in RUNS.items():
         if j["status"] == "running" and r != run:
@@ -1610,6 +1816,22 @@ def train(kit, spec, gpu_picker, more_cards=None):
             raise FileNotFoundError(f"SheetSage2-Refined is not installed: {studio_paths.MISC}/SheetSage2-Refined-F16.gguf")
         if o["do_separation"] and not (studio_paths.at(studio_paths.REFINER_SEPARATION, kit) / "roformer" / "model_bs_roformer_ep_317_sdr_12.9755.ckpt").is_file():
             raise FileNotFoundError(f"the separation needs the Studio's separator ({studio_paths.REFINER_SEPARATION}/roformer/model_bs_roformer_ep_317_sdr_12.9755.ckpt)")   # HERESY 1422
+        # HERESY 3328 (the verifier of 09.12.2026): a run of this name goes on from its last save only when that save learned the v9 head's codes; a save
+        # from before 2.2.0 names none (the Trainer cached with the v4 head then): refused in words before anything of the run is written
+        last = _last_save_file(d, run)
+        why = head_v9.going_on(str(last), run) if last else ""
+        if why:
+            raise ValueError(why)
+        # HERESY 3328: a set whose codes are still to be made (none yet, or the v4 head's from before 2.2.0) needs the v9 head and MERT-v2-FullSong;
+        # an install from before 2.2.0 holds the v4 head alone: said now, not as a traceback after the VAE has loaded
+        lack = [w for w, f in ((f"the tokenizer's v9 head ({studio_paths.ENGINE_TOKENIZERS}/{head_v9.TOKENIZER_DIR}/{head_v9.HEAD})", P["head"] / head_v9.HEAD),
+                               (f"MERT-v2-FullSong ({studio_paths.MISC}/MERT-v2-FullSong)", studio_paths.at(studio_paths.MISC, kit) / "MERT-v2-FullSong" / "model.safetensors"))
+                if not f.is_file()]
+        if lack:
+            set_dir = str(_safe_dir(P["prepared"], dataset))
+            todo = head_v9.uncoded(set_dir, _trk().stems(set_dir), bool(o["do_separation"]))
+            if todo:
+                raise FileNotFoundError(head_v9.lack_words(lack, todo))
         named = str(spec.get("base") or "").strip()
         spec = dict(spec, base=run_base(P, spec, run))   # HERESY 3281: none named, the 4.6B for a new run, its own for a run that goes on
         if not named and spec["base"] == FTW_BASE and not (P["models"] / "checkpoints" / FTW_CKPT.get(str(spec.get("quant") or "bf16"), "-")).is_file():
@@ -1647,13 +1869,17 @@ def train(kit, spec, gpu_picker, more_cards=None):
     now = time.time()
     meta = {"name": run, "dataset": dataset, "options": o, "gpu": gpu, "gpus": cards, "started": now, "status": "running",
             "steps": o["steps"], "tracks": tracks, "epochs": round(o["steps"] / tracks, 1), "kind": str(spec.get("kind") or ""),
-            "note": str(spec.get("note") or "")[:500], "unit": _unit(run), "step": went_on}
+            "note": str(spec.get("note") or "")[:500], "unit": _unit(run), "step": went_on,
+            "vram_ask_mb": need, "vram_ask": ask}   # HERESY 3354: what the start asked of each card and why, in the run's telemetry (fixou5576's point 2)
     if old.get("started"):
         sat = max(0.0, float(old.get("ended") or old["started"]) - float(old["started"]))   # a sitting the lab never saw end adds nothing
         meta.update(first_started=old.get("first_started") or old["started"], took_before=round(float(old.get("took_before") or 0) + sat, 1))
     if went_on:
         meta["went_on_from"] = went_on
     _save_meta(d, meta)
+    if note:                                           # HERESY 3354: the run's own log, which its card's tail shows
+        with open(d / "train.log", "a", encoding="utf-8") as f:
+            f.write(note + "\n")
     _systemctl("reset-failed", _unit(run) + ".service")     # a failed unit of the same name would block the name
     env = {"CUDA_VISIBLE_DEVICES": ",".join(str(c) for c in cards), "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "MODELS_PATH": str(P["models"]),
            "HF_HOME": str(kit / "hf_cache"), "PYTHONUNBUFFERED": "1", "HF_HUB_DISABLE_PROGRESS_BARS": "1",

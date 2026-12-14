@@ -176,7 +176,15 @@ row() { printf '  %s%-12s%s %s\n' "$C" "$1" "$X" "$2"; }
 # HERESY 2306 (Viktor 10.11.2026: «прикручивай основным VAE версию 1»): our RS x3 v1 is the first decoder, so the default, when it is
 # there; v2 after it; Standard still loads, the encoder's file and the decoder of the takes made with it
 rsfirst=()
-for rs in v1 v2; do [ -f "$RS_ENGINE_VAE/YuE2-VAE-RS-x3_$rs-F32.gguf" ] && rsfirst+=(--vae "rs-x3-$rs=$RS_ENGINE_VAE/YuE2-VAE-RS-x3_$rs-F32.gguf"); done
+# 07.12.2026 (Viktor 06.12: «переобучить наш x3 v1/v2 декодер именно под FTW 4.6B v1»): RS x3 v3, x3 v1 fine-tuned for the 4.6B's latents
+# (kitchen MISC/claude-arc/day-2026-12-07/x3v3), named after v1 and v2 when its file is there; v1 stays the first, the default
+# 07.12.2026 (Viktor 07.12: «x3 v3 — есть прогресс, но дообучаем… с дополнительными штрафами»): RS x3 v3* as rs-x3-v3s, x3 v3 trained on
+# against the k·3000/k·750 Hz lattice and the HF redrawn at each 40 ms latent frame (kitchen MISC/claude-arc/day-2026-12-07/x3v3s)
+# HERESY 3326 (Viktor 08.12.2026: «x3 v3s как x3 v3.1 и x3 v3p как x3 v3.2»): the published x3_v3.1 and x3_v3.2 (Engine -> Models, part «extras»)
+# as rs-x3-v3.1 and rs-x3-v3.2, after v2; rs-x3-v3 and rs-x3-v3s stay as they were, v1 the first, the default
+# HERESY 3431 (Viktor 13.12.2026, his verdict: «1. U1+D256… дефолтом в Студии… 2. x3-v2 (нейтральный стабильный) 3. x3-v3.1»; on the processor «либо v2, либо v3.2»):
+# the engine decodes with x3 v2 first (the chain runs in the lab on PyTorch over the engine take); then v3.1, v3.2, v1
+for rs in v2 v3.1 v3.2 v1 v3 v3s; do [ -f "$RS_ENGINE_VAE/YuE2-VAE-RS-x3_$rs-F32.gguf" ] && rsfirst+=(--vae "rs-x3-$rs=$RS_ENGINE_VAE/YuE2-VAE-RS-x3_$rs-F32.gguf"); done
 args=(--host 0.0.0.0 --port "$PORT" --model "$QUANT=$MODEL" "${rsfirst[@]}" --vae "standard=$VAE" --outputs "$OUTPUTS"
       --max-batch "$BATCH" --settings "$ROOT/settings.json")
 # every other backbone that is present can be picked in the page (Engine -> Model); HERESY 1490: a merge's too, each by its file's
@@ -194,7 +202,7 @@ done
 # HERESY 2307 (Viktor 10.11.2026: «Из Студии… выбрасываем Legacy и 0.666 микс. В HF репо пусть остаются»): Standard and ours only
 vaes="${B}standard${X}"
 # HERESY 2304: our fat decoders, YuE2-VAE-RS x3 v1 and v2 (float32, 60 frames of tile context, read from the file); 2306: passed first, above
-for rs in v2 v1; do
+for rs in v3s v3 v1 v3.2 v3.1 v2; do   # 3431: v2 named first
     [ -f "$RS_ENGINE_VAE/YuE2-VAE-RS-x3_$rs-F32.gguf" ] && vaes="${B}rs-x3-$rs${X}, $vaes"
 done
 

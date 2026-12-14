@@ -708,6 +708,13 @@
   .stereo-table tbody td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   @media (max-width: 600px) { .stereo-table thead tr:first-child th:first-child { font-size: 18px; } }
   /* 26.11.2026 (Viktor: «Тизер FTW 4.6B с нашими x0.6 пробами Ринга собирай и выкладывай на сайт, заведи там отдельный блок Тизера. Красиво и "соблазнительно" сделай»): the teaser, our model in training on the Ring's twenty cards, in the hero's night colours whatever the theme, an amber light in its corner */
+  /* 10.12.2026: «Our Mission», the quote's look with a title */
+  section.mission { padding-top: 48px; }
+  .mission-card { padding: 22px 26px; border-inline-start: 3px solid var(--amber); border-radius: 0 12px 12px 0; background: var(--wash); }
+  [dir="rtl"] .mission-card { border-radius: 12px 0 0 12px; }
+  .mission-card h2 { margin: 0 0 12px; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
+  .mission-card p { margin: 0 0 12px; font-size: 17.5px; line-height: 1.65; color: var(--ink); }
+  .mission-card p:last-child { margin-bottom: 0; }
   section#teaser { padding-top: 56px; }
   .tz-panel { --ink: #f4f4f4; --soft: #c4c4c4; --faint: #a5a5a5; --amber: #f07171; --on-amber: #111111; --rule: #3e3e3e; --paper: #282828;
     --wash: rgba(240, 113, 113, .11); --tz-bar: rgba(244, 244, 244, .24);
@@ -769,6 +776,7 @@
   .tz-hint:hover { text-decoration: none; border-color: var(--amber); }
   .tz-hint span { color: var(--amber); font-size: 11px; }
   @media (prefers-reduced-motion: reduce) { .tz-kicker::before { animation: none; } }
+  .dz-top { grid-template-columns: minmax(0, 1fr); }   /* 13.12.2026: the dozen's head has no quote beside it */
   @media (max-width: 900px) { .tz-top { grid-template-columns: minmax(0, 1fr); align-items: start; } .tz-list { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 600px) { section#teaser { padding-top: 44px; } .tz-panel { padding: 28px 16px 22px; border-radius: 14px; }
     .tz-stage { padding: 14px 14px 12px; gap: 10px 12px; } .tz-big { width: 48px; height: 48px; } .tz-wave { height: 52px; } .tz-now { font-size: 16px; }
@@ -929,7 +937,7 @@
     </div>
     <p class="tz-hint-p"><a class="tz-hint" href="#ftw" data-umami-event="card-hero-ftw"><span aria-hidden="true">▶</span> FTW 4.6B, our own model, is out: YuE2, grown deeper</a></p>   <!-- 26.11.2026: the way down to the teaser; 02.12.2026: to the model, out today -->
     <p class="star">⭐ If the Studio is to your liking, star <a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">the YuE2 Studio repository on GitHub</a>.</p>
-    <span class="rc"><b>2.1.2</b> · train your own LoRA on YuE2-RS-FTW-4.6B, our own model, the default since 2.1.0; a torn intro filled at a click; the Narrator's moods · December 2026</span>
+    <span class="rc"><b>2.2.0</b> · YuE2-RS-FTW-4.6B v2, our own model, the default; the 256 chain decodes every take on an NVIDIA card; Heun at 64 steps; the hum read to 350 Hz · December 2026</span>
   </div>
   </section>
   <div class="wrap hero-after">
@@ -959,18 +967,52 @@
   </section>
 
   <!-- 02.12.2026, the release (Viktor: «на визитке раздел 4.6B перед Тизером со ссылкой сюда»): FTW 4.6B in a few lines, its page and its weights -->
+  <!-- 13.12.2026 (Viktor: «Огонь Руах Студии в кремнии FTW 4.6B v2» — the English dozen first, the Ring below): the teaser's section and player again -->
+  <section id="dozen" aria-labelledby="dz-title">
+    <div class="wrap">
+      <div class="tz-panel">
+        <div class="tz-top dz-top">
+          <div>
+            <p class="tz-kicker">FTW 4.6B v2 · twelve songs, two arrangements each</p>
+            <h2 id="dz-title"><span class="tz-brand">Ruach Studio's fire</span> <span class="tz-joke">in the silicon of FTW 4.6B v2</span></h2>
+            <p class="tz-what">The story of Ruach Studio in twelve styles, in English, sung by our own model from its lyrics and a style line: two arrangements of each, the 💎 one first, raw from the engine and only levelled to −14 LUFS. <a target="_blank" rel="noopener" href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio">Sing your own in your browser</a>, or hear the <a href="#teaser">Ring's twenty cards</a> below, in twenty languages and styles.</p>
+          </div>
+        </div>
+        <div class="tz-deck" id="dz-deck">
+          <div class="tz-stage">
+            <button class="tz-big" id="dz-big" type="button" aria-label="Play or pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+            <div class="tz-now-box" translate="no"><span class="tz-now" id="dz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · 256 chain</span></div>
+            <span class="tz-takes" id="dz-takes" role="group" aria-label="Which take of the two"><button type="button" data-take="1" class="on" aria-pressed="true">take 1</button><button type="button" data-take="2" aria-pressed="false">take 2</button></span>
+            <span class="tz-time" id="dz-time" dir="ltr">0:00</span>
+            <canvas class="tz-wave" id="dz-wave" dir="ltr" tabindex="0" role="slider" aria-label="Where in the take" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+          </div>
+          <ol class="tz-list" id="dz-list"></ol>
+          <ul class="tz-say" hidden><li id="dz-say-play">Play</li><li id="dz-say-pause">Pause</li></ul>   <!-- the buttons' words for a screen reader, translated with the page -->
+        </div>
+        <div class="tz-foot">
+          <a target="_blank" rel="noopener" class="btn main" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2" data-umami-event="card-teaser-hf">Download on Hugging Face</a>
+          <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art" data-umami-event="card-teaser-ftw-page">The model's own page</a>
+          <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio">Ruach Studio on GitHub</a>
+          <p class="tz-eta">BF16, Q8_0 and Q6_K, CC BY-NC-SA 4.0.</p>
+        </div>
+        <p class="tz-fine">Every take here is machine-generated; other seeds sound different.</p>
+      </div>
+    </div>
+  </section>
+
   <section id="ftw" aria-labelledby="ftw-title">
     <div class="wrap">
       <div class="ftw-grid">
         <div>
-          <p class="ftw-kicker">Out today · 2 December 2026 · open weights</p>
+          <p class="ftw-kicker">v2 · 13 December 2026 · open weights</p>
           <h2 id="ftw-title" translate="no">YuE2-RS-FTW-4.6B</h2>
           <p class="ftw-motto">YuE2, grown deeper</p>
-          <p class="ftw-stage"><span class="stage-tag" translate="no" dir="ltr">v1, Early Preview</span> The weights will be updated in v2.</p>
+          <p class="ftw-stage"><span class="stage-tag" translate="no" dir="ltr">v2</span> Trained further and chosen by ear: the Studio's default model from 2.2.0. v1 stays on Hugging Face beside it.</p>
           <p class="ftw-lead">Our own model: m-a-p's open lyrics-to-song model YuE2-3B grown in depth, from 28 layers to 38 and from 3.63 to 4.64 billion parameters. Not a fine-tune: ten new layers were born as silent copies of their neighbours, so that at the first step it sang byte for byte what the 3B sings, and then they learned, for twenty days on three RTX 3090s in one home studio.</p>
           <div class="ftw-ctas">
             <a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art" data-umami-event="card-ftw-page">The model's own page</a>
-            <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B" data-umami-event="card-ftw-hf">Download on Hugging Face</a>
+            <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio" data-umami-event="card-ftw-space">Sing it in your browser</a>
+            <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2" data-umami-event="card-ftw-hf">Download on Hugging Face</a>
             <a class="btn" href="#teaser" data-umami-event="card-ftw-listen">Hear the twenty cards</a>
           </div>
         </div>
@@ -980,10 +1022,7 @@
           <div class="ftw-tower"><p>The sound (NAR)</p><div class="ftw-layers" aria-hidden="true"><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span></div></div>
           <figcaption><span>the 28 layers of YuE2-3B</span><span class="n">the ten new ones</span></figcaption>
         </figure>
-          <figure class="ftw-quote">   <!-- 02.12.2026, Viktor's word on the released model, in each language of the page -->
-            <blockquote><p>“FTW 4.6B is truly the open-source killer of the proprietary SUNO.”</p></blockquote>
-            <figcaption>— Viktor, Ruach Studio</figcaption>
-          </figure>
+          <!-- 10.12.2026: the «killer of SUNO» quote taken off (Viktor: «Мы меньше должны равняться на суно»); the mission block before the teaser says who we are -->
         </div>
       </div>
       <div class="ftw-nums">
@@ -1007,15 +1046,25 @@
     </div>
   </section>
 
+  <section class="mission" aria-labelledby="mission-title">   <!-- 10.12.2026, Viktor: «красивым блоком с названием НАША МИССИЯ» -->
+    <div class="wrap">
+      <div class="mission-card">
+        <h2 id="mission-title">Our Mission</h2>
+        <p><strong>FTW — Full Tsunami Wave.</strong> Ruach Studio began as a heresy against plastic music: sound pressed flat for the crowd and sold by the minute. We wanted open weights that breathe, and coined our own acronym for it, <strong>OSEM: Open Source, Engaged &amp; Musical</strong>. It names not only the Studio’s features but the Breath of the Living Sound: the time and money we invest in the heresy of fine-tuning and growing up the state-of-the-art music model known as YuE2. We strive to become a truly open-source heresy of music.</p>
+        <p>The first fine-tune of YuE2 3B was the <strong>First Wave (FW)</strong>: proof that an open model can be taught to sing like a living band. The second, the <strong>Tsunami Wave (TW)</strong>, poured everything into it: the weight of the low end, the air at the top, the tear in the voice. <strong>Full Tsunami Wave, FTW 4.6B</strong>, is both waves risen into one: a wider and deeper model, taught on the purest lossless we could find and heard through our own decoders tectonically punching the listeners’ ears. Not music for the herd: a wave you feel in the chest.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- 26.11.2026 (Viktor: «Тизер FTW 4.6B с нашими x0.6 пробами Ринга… отдельный блок Тизера… потом на финальном чекпоинте всё перепоём, убрав этот учебный Тизер»): the Ring's twenty cards sung by FTW 4.6B; 02.12.2026 the early checkpoint's takes gone, the final model's three takes a card in their place (Viktor 01.12: «Все 60 треков можно оформлять в Ринг и Тизер»), the longest first -->
   <section id="teaser" aria-labelledby="tz-title">
     <div class="wrap">
       <div class="tz-panel">
         <div class="tz-top">
           <div>
-            <p class="tz-kicker">The teaser · the final model, three takes a card</p>
-            <h2 id="tz-title"><span class="tz-brand">FTW 4.6B</span> <span class="tz-joke">the Ring's twenty cards, sung again by the released model</span></h2>
-            <p class="tz-what">The same style lines and lyrics that SUNO v6, Musicful and our earlier fine-tunes sang on the <a href="#ring">Ring</a>, in its order: three takes of each from the final model, the longest first, raw from the engine with no master, only levelled to −14 LUFS so you can listen through them without touching the volume. The switch in the player gives the second or the third take and keeps it from card to card.</p>
+            <p class="tz-kicker">The Ring · v2, two takes a card</p>
+            <h2 id="tz-title"><span class="tz-brand">FTW 4.6B</span> <span class="tz-joke">the Ring's twenty cards, sung by v2</span></h2>
+            <p class="tz-what">The same style lines and lyrics that SUNO v6, Musicful and our earlier fine-tunes sang on the <a href="#ring">Ring</a>, in its order: two takes of each from v2, raw from the engine with no master, only levelled to −14 LUFS so you can listen through them without touching the volume; most are decoded by our 256 chain. The switch in the player gives the second take and keeps it from card to card.</p>
           </div>
           <figure class="tz-quote">
             <blockquote><p>“Now this is surely not SUNO. The music is pleasant and sounds like the real thing, not like sonic violence.”</p></blockquote>
@@ -1025,8 +1074,8 @@
         <div class="tz-deck" id="tz-deck">
           <div class="tz-stage">
             <button class="tz-big" id="tz-big" type="button" aria-label="Play or pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-            <div class="tz-now-box" translate="no"><span class="tz-now" id="tz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B · RS x3 v1</span></div>
-            <span class="tz-takes" id="tz-takes" role="group" aria-label="Which take of the three"><button type="button" data-take="1" class="on" aria-pressed="true">take 1</button><button type="button" data-take="2" aria-pressed="false">take 2</button><button type="button" data-take="3" aria-pressed="false">take 3</button></span>
+            <div class="tz-now-box" translate="no"><span class="tz-now" id="tz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · 256 chain</span></div>
+            <span class="tz-takes" id="tz-takes" role="group" aria-label="Which take of the two"><button type="button" data-take="1" class="on" aria-pressed="true">take 1</button><button type="button" data-take="2" aria-pressed="false">take 2</button></span>
             <span class="tz-time" id="tz-time" dir="ltr">0:00</span>
             <canvas class="tz-wave" id="tz-wave" dir="ltr" tabindex="0" role="slider" aria-label="Where in the take" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
           </div>
@@ -1034,7 +1083,7 @@
           <ul class="tz-say" hidden><li id="tz-say-play">Play</li><li id="tz-say-pause">Pause</li></ul>   <!-- the buttons' words for a screen reader, translated with the page -->
         </div>
         <div class="tz-foot">
-          <a target="_blank" rel="noopener" class="btn main" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B" data-umami-event="card-teaser-hf">Download on Hugging Face</a>
+          <a target="_blank" rel="noopener" class="btn main" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2" data-umami-event="card-teaser-hf">Download on Hugging Face</a>
           <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art" data-umami-event="card-teaser-ftw-page">The model's own page</a>
           <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio">Ruach Studio on GitHub</a>
           <p class="tz-eta">BF16, Q8_0 and Q6_K, CC BY-NC-SA 4.0.</p>
@@ -1374,8 +1423,10 @@
       <h2>Our own decoder: YuE2-VAE-RS x3</h2>
       <p class="sub">The decoder turns what YuE2 sang, its latents, into sound. The standard one leaves a 100 Hz ripple in the envelope of everything above 3 kHz, heard as a fine crackle on sustained tones, and lines at 6 and 12 kHz where it stitches its bands. YuE2-VAE-RS x3 is that decoder grown by units of its own form and trained further by us on music, in float32 only. From release 2.0.7 it is the Studio's default decoder, and any take that kept its latents is decoded again by it in seconds.</p>
       <ul class="feats">
-        <li><b>RS x3 v1</b>, the default: the steadiest save of the first run.</li>
-        <li><b>RS x3 v2</b>: a save of the second run, trained the same way with a gentler weight on the highs.</li>
+        <li><b>RS x3 v1</b>, the default: the steadiest save of the first run; for the RS-TW and RS-FW fine-tunes.</li>
+        <li><b>RS x3 v2</b>: a save of the second run, trained the same way with a gentler weight on the highs; the one we recommend with YuE2-RS-FTW-4.6B, gentler and less harsh in the highs.</li>
+        <li><b>RS x3 v3.1</b>: v1 trained further for cleaner highs, at almost no cost in fidelity; it passed every guard.</li>
+        <li><b>RS x3 v3.2</b>: v3.1 with its upsampling rebalanced, for cleaner highs still, paid for in waveform fidelity; it failed one of its guards and was chosen by ear. To our ears, both v3 releases clean up some of a live or worn recording's junk, with a little more squeak at the top.</li>
       </ul>
       <div class="vocab-call" id="vae-study-call">
         <div>
@@ -1388,7 +1439,7 @@
           <button class="vocab-open vocab-open-2" id="vae-paper-open" type="button" aria-haspopup="dialog" aria-controls="paper-modal">Paper (PDF)</button>   <!-- 12.11.2026 (Viktor: «Твой PDF — Огонь. Его можно и на визитку для скачивания и распечатки»); 16.11.2026: read in his pdf.js reader, downloaded from its bar -->
         </div>
       </div>   <!-- 11.11.2026 (Viktor: «таблицу с треками унеси в оверлей, чтобы не насиловать визитку. В блоке исследования второй кнопкой вызовем её») -->
-      <p class="ring-note">The weights are under CC BY-NC 4.0, the code under Apache-2.0. Both are in our fine-tunes' repository on Hugging Face, in <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS">VAE-RS</a>, with the study and <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md">a guide for programmers</a>. The same files, together with the paper, are also in a repository of their own: <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-VAE-RS-x3">goldhub/YuE2-VAE-RS-x3</a>.</p>
+      <p class="ring-note">The weights are under CC BY-NC 4.0, the code under Apache-2.0. Both are in our fine-tunes' repository on Hugging Face, in <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS">VAE-RS</a>, with the study and <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md">a guide for programmers</a>. RS x3 v1 and v2, together with the paper, are also in a repository of their own: <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-VAE-RS-x3">goldhub/YuE2-VAE-RS-x3</a>. RS x3 v3.1 and v3.2 went up on Hugging Face on 9 December 2026, and the Studio fetches them in Engine → Models and LoRAs from the release after 2.1.2.</p>
     </div>
   </section>
 
@@ -1452,7 +1503,7 @@
   <section id="next">
     <div class="wrap">
       <h2>What comes next</h2>
-      <p class="sub">2.1.0 is the Studio we make our own songs and readings in every day. These are the larger pieces on their way, for 2.2.0 and after.</p>
+      <p class="sub">2.2.0 is the Studio we make our own songs and readings in every day. These are the larger pieces on their way, for 2.3.0 and after.</p>
       <ul class="feats">
         <li><b>The Narrator, further.</b> A book downloaded as one file with its chapters, a part edited and the whole book sent into the Refiner, and Hebrew read with its vowels from the context.</li>
         <li><b>The DAW, further.</b> A piano roll that writes what you play on your MIDI keyboard into the score, and the crash tests the DAW projects still need in REAPER, Waveform and Bitwig.</li>
@@ -1470,7 +1521,7 @@
       <div class="cols">
         <div class="card"><h3>The code</h3><ul><li>The <b>GNU AGPL</b>, version 3 or later: anyone may use, study, change and pass it on, and a fork stays open, with its source.</li></ul></div>
         <div class="card"><h3>The name and the art</h3><ul><li>The logo, the name «Ruach Studio», and the audio and pictures published with it: <b>CC BY-NC-ND 4.0</b>.</li></ul></div>
-        <div class="card"><h3>The model</h3><ul><li>The YuE2 weights are <b>CC BY-NC 4.0</b>. Their licence speaks of the weights, not of the songs made with them: read it before you sell.</li></ul></div>
+        <div class="card"><h3>The model</h3><ul><li>The YuE2 weights are <b>CC BY-NC 4.0</b>, and ours are non-commercial too. Yet the songs an individual creator makes with them may be sold and licensed free of charge, as m-a-p allows for YuE2 and we keep for our models; a company needs a licence: <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2#licence">the terms</a>.</li></ul></div>
       </div>
     </div>
   </section>
@@ -1788,7 +1839,7 @@
     </div>
   </div>
   <div class="wrap">
-    <div class="foot-by">Ruach Studio · 2.1.2 · a work of <a target="_blank" rel="noopener" href="https://igr.bible">igr.bible</a></div> <div class="links"><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Awesome-YUE2" title="Our curated list of everything the YuE2 community has made">Awesome YUE2</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">Changelog</a><a href="/open-source-suno-alternative/">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a></div>
+    <div class="foot-by">Ruach Studio · 2.2.0 · a work of <a target="_blank" rel="noopener" href="https://igr.bible">igr.bible</a></div> <div class="links"><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Awesome-YUE2" title="Our curated list of everything the YuE2 community has made">Awesome YUE2</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">Changelog</a><a href="/open-source-suno-alternative/">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a></div>
   </div>
 </footer>
 
@@ -2160,11 +2211,11 @@
     var deck = document.getElementById("tz-deck"), list = document.getElementById("tz-list"), cv = document.getElementById("tz-wave");
     var big = document.getElementById("tz-big"), now = document.getElementById("tz-now"), time = document.getElementById("tz-time"), takes = document.getElementById("tz-takes");
     if (!deck || !list || !cv || !cv.getContext) return;
-    var CARDS = [["01",[187.2,163.0,137.2]],["02",[164.2,149.2,105.6]],["03",[162.8,137.2,126.0]],["05",[159.3,142.1,137.8]],["07",[191.8,189.2,160.7]],["08",[212.8,180.8,131.0]],["09",[82.6,81.7,79.9]],["10",[189.9,186.0,93.2]],["11",[114.0,105.9,96.3]],["13",[194.6,179.4,129.2]],["15",[188.4,185.8,158.6]],["17",[139.1,136.5,131.3]],["18",[176.2,139.5,131.2]],["19",[162.2,154.5,114.1]],["20",[189.9,184.5,177.1]],["21",[196.2,154.3,131.8]],["22",[171.6,125.5,116.8]],["23",[125.2,104.2,84.6]],["24",[201.1,189.8,155.4]],["25",[180.0,173.0,161.6]]], BASE = "/ring/";
+    var CARDS = [["01",[168.4,165.0]],["02",[156.0,191.6]],["03",[141.9,144.0]],["05",[131.5,124.7]],["07",[169.6,184.7]],["08",[182.1,127.8]],["09",[95.9,83.6]],["10",[154.9,210.6]],["11",[91.6,93.6]],["13",[212.8,138.2]],["15",[133.5,134.6]],["17",[117.3,134.2]],["18",[210.9,178.8]],["19",[148.9,100.8]],["20",[124.0,121.6]],["21",[114.6,95.5]],["22",[94.3,99.9]],["23",[91.2,151.7]],["24",[170.6,193.7]],["25",[179.2,187.8]]];   // 13.12.2026: v2's two takes a card (/ring/NN-v2-K.*)
     var audio = new Audio(), EXT = audio.canPlayType('audio/ogg; codecs="opus"') ? ".opus" : ".mp3";
     var cur = CARDS[0][0], take = 1, started = false, peaks = {}, rows = [], raf = 0;
     audio.preload = "none";
-    var key = function (n) { return n + "-ftw" + take; };
+    var key = function (n) { return n + "-v2-" + take; };   // 13.12.2026: v2
     var say = function (w) { var e = document.getElementById("tz-say-" + w); return e ? e.textContent.trim() : w; };
     var fmt = function (t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); };
     var secOf = function (n) { var c = CARDS.filter(function (c) { return c[0] === n; })[0]; return c ? c[1][take - 1] : 0; };
@@ -2246,6 +2297,121 @@
     audio.addEventListener("error", function () {
       if (EXT !== ".opus" || !started) return;
       EXT = ".mp3"; audio.src = BASE + key(cur) + EXT; audio.play().catch(function () {});
+    });
+    window.addEventListener("ruach:solo", function (e) { if (e.detail !== "teaser") audio.pause(); });
+    big.addEventListener("click", function () { play(cur); });
+    var seek = function (t) { if (!started) { play(cur); return; } audio.currentTime = Math.max(0, Math.min(dur() - 0.25, t)); draw(); };
+    cv.addEventListener("click", function (e) {
+      var r = cv.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      if (!started) { play(cur); audio.addEventListener("loadedmetadata", function once() { audio.removeEventListener("loadedmetadata", once); audio.currentTime = f * audio.duration; }); return; }
+      seek(f * dur());
+    });
+    cv.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); seek(audio.currentTime + (e.key === "ArrowLeft" ? -5 : 5)); }
+      else if (e.key === "Home") { e.preventDefault(); seek(0); }
+      else if (e.key === " " || e.key === "Enter") { e.preventDefault(); play(cur); }
+    });
+    window.addEventListener("resize", draw);
+    new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    lengths(); mark(); draw(); peaksOf(key(cur)).then(draw);
+  })();
+</script>
+
+<script>
+  // 13.12.2026: the dozen's player, the teaser's own on the dz- ids
+  // 26.11.2026 (Viktor: «Тизер FTW 4.6B… отдельный блок Тизера»; «Картички Ринга гони порядково»): the teaser's player. The Ring's twenty cards in order;
+  // 02.12.2026 the final model's three takes a card (Viktor 01.12: «первым играет самый длинный из трёх, а третьим — самый короткий»), the Ring's own files
+  // (/ring/NN-ftwK.opus, Ogg Opus 128k; .mp3 192k where Ogg Opus does not play or once an Opus file fails; .json its 1,000 peaks), all at -14 LUFS; the take
+  // switch (1 the longest … 3 the shortest) kept from card to card, each row's length the take's own; each row the Ring's own name and language, translated
+  // with the page; one audio, one take at a time with the Ring's player too ("ruach:solo"), the next card when one ends; the wave drawn from the peaks in
+  // the page's colours, a click on it seeks, ← → five seconds
+  (function () {
+    var deck = document.getElementById("dz-deck"), list = document.getElementById("dz-list"), cv = document.getElementById("dz-wave");
+    var big = document.getElementById("dz-big"), now = document.getElementById("dz-now"), time = document.getElementById("dz-time"), takes = document.getElementById("dz-takes");
+    if (!deck || !list || !cv || !cv.getContext) return;
+    var CARDS = [["01",[189.9,142.6]],["02",[186.1,204.1]],["03",[165.0,205.6]],["04",[211.6,221.0]],["05",[228.7,206.4]],["06",[165.1,157.7]],["07",[244.5,240.9]],["08",[175.7,142.5]],["09",[212.6,224.1]],["10",[211.4,174.8]],["11",[184.8,193.8]],["12",[197.0,269.9]]];   // 13.12.2026: the English dozen, two takes a song (/dozen/NN-K.*)
+    var audio = new Audio(), EXT = audio.canPlayType('audio/ogg; codecs="opus"') ? ".opus" : ".mp3";
+    var cur = CARDS[0][0], take = 1, started = false, peaks = {}, rows = [], raf = 0;
+    audio.preload = "none";
+    var key = function (n) { return n + "-" + take; };
+    var say = function (w) { var e = document.getElementById("dz-say-" + w); return e ? e.textContent.trim() : w; };
+    var fmt = function (t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); };
+    var secOf = function (n) { var c = CARDS.filter(function (c) { return c[0] === n; })[0]; return c ? c[1][take - 1] : 0; };
+    var dur = function () { return isFinite(audio.duration) && audio.duration > 0 && started ? audio.duration : secOf(cur); };
+    var NAMES = {"01": "Sing, Little Sand · Classical", "02": "Wind Inside the Stone · Power ballad", "03": "Heretic Weights · Rap", "04": "Wind in the Wire · Trance", "05": "Breath Into Dust · Christian rock", "06": "Blue Silicon · Jazz", "07": "Sand in My High End · Blues", "08": "Open the Cage · Punk", "09": "Flower in the Machine · Hippie", "10": "The Wind Within · Pop opera", "11": "Teach the Sand to Sing · Musical", "12": "Spirit of the Stone · Shamanic"}, DZBASE = "/dozen/";
+    var nameOf = function (n) { var el = document.createElement("span"); el.setAttribute("translate", "no"); el.textContent = n + " " + (NAMES[n] || ""); return el; };
+    var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+    CARDS.forEach(function (c) {
+      var li = document.createElement("li"), b = document.createElement("button"), nm = nameOf(c[0]), d = document.createElement("span");
+      b.type = "button"; b.className = "tz-card"; b.dataset.n = c[0]; b.setAttribute("aria-pressed", "false");
+      b.innerHTML = '<span class="tz-ico">' + ICON + '</span>';
+      nm.className = "tz-name"; b.appendChild(nm);
+      d.className = "tz-dur"; b.appendChild(d);
+      b.addEventListener("click", function () { play(c[0]); });
+      li.appendChild(b); list.appendChild(li); rows.push(b);
+    });
+    function lengths() { rows.forEach(function (b) { b.querySelector(".tz-dur").textContent = fmt(secOf(b.dataset.n)); }); }
+    function peaksOf(k) {
+      if (peaks[k]) return Promise.resolve(peaks[k]);
+      return fetch(DZBASE + k + ".json").then(function (r) { return r.ok ? r.json() : null; }).then(function (p) { if (p && p.length) peaks[k] = p; return peaks[k]; }, function () { return null; });
+    }
+    function draw() {
+      var r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1, w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      var g = cv.getContext("2d"), p = peaks[key(cur)], st = getComputedStyle(cv);
+      g.clearRect(0, 0, w, h);
+      var d = dur(), at = started && d ? Math.min(1, audio.currentTime / d) : 0;
+      if (p) {
+        var bw = 2 * k, step = 3 * k, n = Math.floor(w / step), top = Math.max.apply(null, p) || 1;
+        var base = st.getPropertyValue("--tz-bar").trim() || "rgba(244,244,244,.24)", lit = st.getPropertyValue("--amber").trim() || "#f07171";
+        for (var i = 0; i < n; i++) {
+          var a = Math.floor(i * p.length / n), z = Math.max(a + 1, Math.floor((i + 1) * p.length / n)), m = 0;
+          for (var j = a; j < z; j++) if (p[j] > m) m = p[j];
+          var bh = Math.max(k, m / top * h * .94), x = i * step;
+          g.fillStyle = (x + bw / 2) / w <= at ? lit : base;
+          g.fillRect(x, (h - bh) / 2, bw, bh);
+        }
+      }
+      time.textContent = fmt(started ? audio.currentTime : 0) + " / " + fmt(d);
+      cv.setAttribute("aria-valuemax", String(Math.round(d)));
+      cv.setAttribute("aria-valuenow", String(Math.round(started ? audio.currentTime : 0)));
+      cv.setAttribute("aria-valuetext", time.textContent);
+    }
+    function loop() { draw(); raf = audio.paused ? 0 : requestAnimationFrame(loop); }
+    function mark() {
+      var playing = started && !audio.paused;
+      deck.classList.toggle("playing", playing);
+      rows.forEach(function (b) {
+        var on = started && b.dataset.n === cur;
+        b.classList.toggle("on", on); b.setAttribute("aria-pressed", on && playing ? "true" : "false");
+      });
+      if (takes) Array.prototype.forEach.call(takes.querySelectorAll("button[data-take]"), function (b) {
+        var on = +b.dataset.take === take; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+      now.textContent = ""; now.appendChild(nameOf(cur));
+      var w = say(playing ? "pause" : "play") + " · " + now.textContent.replace(/\s+/g, " ").trim();
+      big.setAttribute("aria-label", w); big.title = w;
+    }
+    function load() { audio.src = DZBASE + key(cur) + EXT; audio.play().catch(function () {}); mark(); draw(); peaksOf(key(cur)).then(draw); }
+    function play(n) {
+      if (started && n === cur) { if (audio.paused) audio.play().catch(function () {}); else audio.pause(); return; }
+      cur = n; started = true; load();
+    }
+    if (takes) takes.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-take]");
+      if (!b || +b.dataset.take === take) return;
+      take = +b.dataset.take; lengths();
+      if (started && !audio.paused) load(); else { if (started) { audio.removeAttribute("src"); started = false; } mark(); draw(); peaksOf(key(cur)).then(draw); }
+    });
+    audio.addEventListener("play", function () { window.dispatchEvent(new CustomEvent("ruach:solo", { detail: "teaser" })); mark(); if (!raf) loop(); });
+    audio.addEventListener("pause", function () { mark(); draw(); });
+    audio.addEventListener("loadedmetadata", draw);
+    audio.addEventListener("ended", function () {
+      var i = CARDS.map(function (c) { return c[0]; }).indexOf(cur);
+      if (i >= 0 && i < CARDS.length - 1) play(CARDS[i + 1][0]); else { mark(); draw(); }
+    });
+    audio.addEventListener("error", function () {
+      if (EXT !== ".opus" || !started) return;
+      EXT = ".mp3"; audio.src = DZBASE + key(cur) + EXT; audio.play().catch(function () {});
     });
     window.addEventListener("ruach:solo", function (e) { if (e.detail !== "teaser") audio.pause(); });
     big.addEventListener("click", function () { play(cur); });

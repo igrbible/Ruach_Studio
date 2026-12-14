@@ -885,6 +885,8 @@
     "reader.ps.lufs": ["loudness", "громкость", "гучність", "гучнасць", "ακουστότητα", "sonoridad", "loudness", "sonie", "loudness", "Lautheit", "ラウドネス", "响度", "עוצמה"],
     "reader.ps.part": ["part of the book", "часть книги", "частина книги", "частка кнігі", "μέρος του βιβλίου", "parte del libro", "parte del libro", "partie du livre", "parte do livro", "Teil des Buchs", "本の部分", "书的部分", "חלק בספר"],
     "reader.ps.parts": ["Its parts", "Его части", "Його частини", "Яго часткі", "Τα μέρη του", "Sus partes", "Le sue parti", "Ses parties", "As suas partes", "Seine Teile", "部分", "各部分", "החלקים שלו"],
+    // HERESY 3361: the reading's real time in its passport
+    "reader.ps.rtf": ["speed", "скорость", "швидкість", "хуткасць", "ταχύτητα", "velocidad", "velocità", "vitesse", "velocidade", "Tempo", "速度", "速度", "מהירות"],
     "reader.ps.where": ["read on", "где читал", "де читав", "дзе чытаў", "διαβάστηκε σε", "leída en", "letta su", "lue sur", "lido em", "gelesen auf", "読んだ場所", "朗读位置", "נקרא על"],
     "reader.ps.credit": ["credit", "кредит", "кредит", "крэдыт", "αναφορά", "crédito", "credito", "crédit", "crédito", "Nennung", "クレジット", "署名", "קרדיט"],
     "reader.ps.seed": ["Seed and sampling", "Зерно и выборка", "Зерно й вибірка", "Зерне і выбарка", "Σπόρος και δειγματοληψία", "Semilla y muestreo", "Seme e campionamento", "Graine et échantillonnage", "Semente e amostragem", "Seed und Sampling", "シードとサンプリング", "种子与采样", "זרע ודגימה"],

@@ -151,7 +151,7 @@ def openapi():
     s, i, b, a = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}, {"type": "array"}
     song = {"style": s, "lyrics": s, "title": s, "mode": {"type": "string", "enum": ["direct", "full", "melody"]},
             "instrumental": b, "duration": {"type": "number"}, "min_seconds": {"type": "number"}, "music_seed": i, "sound_seed": i, "score_seed": i, "abc": s, "loras": a,
-            "vae": s, "workspace": s, "cfg_scale": {"type": "number"}, "cfg_lyrics": {"type": "number"}, "midi_b64": s, "midi_key": s, "midi_ins": {"type": "string", "enum": ["auto", "keep", "none"]}, "intro_fill": b}
+            "vae": s, "workspace": s, "cfg_scale": {"type": "number"}, "cfg_lyrics": {"type": "number"}, "midi_b64": s, "midi_key": s, "midi_ins": {"type": "string", "enum": ["auto", "keep", "none"]}, "intro_fill": b, "nar_pieces": b, "free_tempo": b}
     return {"openapi": "3.1.0",
             "info": {"title": "Ruach Studio API", "version": VERSION,
                      "description": "Songs from words on this machine. Private networks only; a token when RUACH_API_TOKEN is set."},
@@ -319,9 +319,21 @@ def _handle(method, path, query, body, headers, ctx):
         # it the music half ends where its structure does (a «two-minute» probe of five sections came out 34–62 s)
         if data.get("min_seconds") is not None:
             req["semantic_sampling"] = {"min_tokens": int(max(0.0, min(float(data["min_seconds"]), float(duration))) * 25)}
+        # HERESY 3426 (11.12.2026: a cover in free tempo, asked at 10 minutes, cut at exactly 8:00): the music stage keeps its own
+        # ceiling of 12,000 frames (8:00, the engine's YUE2_SEMANTIC_SAMPLING), and the requested length only ever lowers it; a duration past
+        # it now raises the ceiling to match, up to 24,000 frames (16:00, the page's own limit for Max tokens)
+        frames = int(math.ceil(float(duration) * 25))
+        if frames > 12000:
+            req.setdefault("semantic_sampling", {})["max_tokens"] = min(24000, frames)
         req["output_format"] = str(data.get("output_format") or "wav24")   # lossless, as the page asks: the Refiner and the exports want it
         for k in ("abc", "loras", "vae", "steps", "solver", "cfg_scale", "cfg_lyrics"):   # HERESY 2761: the lyrics' own guidance too
             if data.get(k) is not None:
+                req[k] = data[k]
+        # HERESY 3425 (11.12.2026: two covers in free tempo came out cut at 6:55 and 6:58, «truncated»: a score's song is held to one window
+        # of the sound half, 10384 frames beside its 3804-token prompt, and free tempo sang it slower than that): the engine's own long-song
+        # switch (nar_pieces, 2509: past one window in pieces) and free tempo (1416: the score read without its tempo) go through as asked
+        for k in ("nar_pieces", "free_tempo"):
+            if isinstance(data.get(k), bool):
                 req[k] = data[k]
         if data.get("workspace"):                        # HERESY 2284: a workspace the takes could not go into is refused before the job, not after it
             try:

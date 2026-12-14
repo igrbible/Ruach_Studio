@@ -1,7 +1,7 @@
 """Ruach Studio's own trainer (HERESY 1086): audio -> YuE2 codec tokens, for the latent cache.
 
 The official YuE2 audio encoder is unreleased; training conditions on the community head
-(Mothersuperior's realaudio tokenizer v4): MERT-v2-FullSong layer-20 features at 25 Hz, normalised per
+(Mothersuperior's realaudio tokenizer, its joint v9 head since HERESY 3328): MERT-v2-FullSong layer-20 features at 25 Hz, normalised per
 track, through an 8-layer transformer classifier over 512-frame windows. Ported from Ostris' AI-Toolkit
 (MIT; LICENSE-AITK beside this file): extensions_built_in/audio_models/yue2/src/tokenizer.py,
 SemanticTokenizer, TokenizerHead, _rebuild_rotary, load_head_state_dict — unchanged in what they compute;

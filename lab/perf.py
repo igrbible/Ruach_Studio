@@ -217,10 +217,73 @@ def takes():
             hit = (mt, {"created": m.get("created") or mt, "seconds": float(m.get("seconds") or 0), "render": float(m.get("render_seconds") or 0),
                         "model": m.get("model") or "", "score": float((st.get("score") or {}).get("seconds") or 0),
                         "music": float((st.get("music") or {}).get("seconds") or 0), "sound": float((st.get("sound") or {}).get("seconds") or 0),
-                        "tokens": int((st.get("music") or {}).get("tokens") or 0)})
+                        "tokens": int((st.get("music") or {}).get("tokens") or 0), "rtf": _rtf_of(m)})
             cache[n] = hit
         out.append(hit[1])
     return out
+
+
+def _rtf_of(m):
+    """HERESY 3361: a take's run as its meta.json keeps it (the engine's run_speed_json, the Narrator's run_rtf): {audio, seconds, takes, backend,
+    device, run, imported}, its numbers checked; None for a take made before, or a run that says no time"""
+    r = m.get("rtf")
+    if not isinstance(r, dict):
+        return None
+    try:
+        audio, secs, n = float(r.get("audio") or 0), float(r.get("seconds") or 0), int(r.get("takes") or 1)
+    except (TypeError, ValueError):
+        return None
+    if audio <= 0 or secs <= 0 or n < 1:
+        return None
+    return {"audio": audio, "seconds": secs, "takes": n, "backend": str(r.get("backend") or ""), "device": str(r.get("device") or ""),
+            "run": str(r.get("run") or ""), "imported": bool(r.get("imported")), "room": "narrator" if m.get("model") == "reader" else "musician"}
+
+
+FAMILIES = (("CUDA", ("CUDA",)), ("Arc", ("SYCL", "XPU")), ("Vulkan", ("Vulkan",)), ("Metal", ("MTL", "Metal")), ("CPU", ("CPU",)))
+
+
+def family(backend):
+    """HERESY 3361: a device's kind by its backend's name: CUDA (CUDA0…), Arc (the engine's SYCL0, the Narrator's XPU0), Vulkan, Metal, CPU"""
+    b = str(backend or "")
+    for name, starts in FAMILIES:
+        if b.startswith(starts):
+            return name
+    return b or "?"
+
+
+def speed(tk):
+    """HERESY 3361 (Viktor 05.12.2026: «в общую статистику в Движке можно добавить аккумулятивные просчёты. Многих интересует, какая скорость
+    генераций аудио»): every take that keeps its run, summed: the seconds of audio made, the seconds it took and their ratio (×1.3: 1.3 s of audio
+    a second), per kind of device (each card under its kind) and per room. A run of several takes counts once: each take brings its share, the
+    run's audio and seconds over its takes. Left out and said: decodes of kept latents (the decoder alone, tens of times faster than a song, would
+    say nothing of a song's speed), takes brought in with their card from another Studio, and every take made before (no run kept: no guess)"""
+    fam, rooms, cards, decodes, elsewhere, counted, since = {}, {}, {}, 0, 0, 0, None
+    def add(box, key, r):
+        b = box.setdefault(key, [0, 0.0, 0.0])
+        b[0] += 1
+        b[1] += r["audio"] / r["takes"]
+        b[2] += r["seconds"] / r["takes"]
+    for t in tk:
+        r = t.get("rtf")
+        if not r:
+            continue
+        if r["imported"]:
+            elsewhere += 1
+            continue
+        if r["run"] == "decode":
+            decodes += 1
+            continue
+        counted += 1
+        since = t["created"] if since is None else min(since, t["created"])
+        add(fam, family(r["backend"]), r)
+        add(rooms, r["room"], r)
+        add(cards, (family(r["backend"]), r["backend"], r["device"]), r)
+    row = lambda b: {"takes": b[0], "audio": round(b[1], 1), "compute": round(b[2], 1), "rtf": round(b[1] / b[2], 3) if b[2] > 0 else None}
+    order = [n for n, _ in FAMILIES]
+    return {"backends": [dict(row(fam[f]), family=f, cards=[dict(row(cards[c]), backend=c[1], device=c[2]) for c in sorted(cards) if c[0] == f])
+                         for f in sorted(fam, key=lambda f: (order.index(f) if f in order else len(order), f))],
+            "rooms": [dict(row(rooms[k]), room=k) for k in ("musician", "narrator") if k in rooms],
+            "counted": counted, "decodes": decodes, "elsewhere": elsewhere, "since": since}
 
 
 def _day(t):
@@ -273,6 +336,7 @@ def report(days=30):
                      "gpu": (round(gp / gn, 1) if gn else None) if gn is not None else (round(gp / n, 1) if g else None),
                      "vram": (round(vr, 1) if vn else None) if vn is not None else (round(vr, 1) if g else None)}
                     for h, n, cp, ra, gp, vr, g, gn, vn in hours],
+        "speed": speed(tk),                            # HERESY 3361: every take that keeps its run, per device and per room, from the first
         "disks": STATE["sizes"],                       # measured in the background; None until the first measure
         "measuring": STATE.get("measuring", False),
     }

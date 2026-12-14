@@ -1,6 +1,6 @@
 # All-in-One Ruach Studio · The Ultimate YuE2 Studio · Full-fledged Music Production Suite · Your own on-premises multi-GPU workhorse
 
-**Ruach Studio — a free, open-source, local AI music generator (an open alternative to SUNO), powered by [YuE2-RS-FTW-4.6B](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B).**
+**Ruach Studio — a free, open-source, local AI music generator (an open alternative to SUNO), powered by [YuE2-RS-FTW-4.6B](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2).**
 
 <p align="center"><img src="src/brand/ruach-banner.png" alt="Ruach Studio · OSEM: Open Source, Engaged &amp; Musical" width="860"></p>
 
@@ -23,7 +23,7 @@ If you came looking for a **YuE2 WebUI** or a **YuE studio**: this is one, grown
 > - **Whole songs**, up to eight minutes: a 6:12 song in 135 s, a 7:25 song with its score first in 212 s, on one RTX 3090; a four-minute song in about six minutes on an Intel Arc Pro B50 (beta).
 > - **The score first, and yours to edit**: YuE2 writes the melody and chords as ABC before a note sounds; change them in the piano roll, transpose them, bring your own score or MIDI, let the model write on from a few bars of yours, or lay a chord bed and let it sing over it. *Chords* (Off · Gentle · Varied · Bold) keeps the harmony from looping one progression through the whole song.
 > - **Songs edited as the model writes them**: replace a section with the seam unheard, extend a take, two guidances (the style's pull and the lyrics' hold), two seeds you keep (the music's and the sound's).
-> - **Our own models**: **YuE2-RS-FTW-4.6B** (v1, Early Preview; the weights will be updated in v2) as the default from 2.1.0, m-a-p's YuE2-3B grown by us from 28 to 38 layers and trained further on music ([its page](https://ftw.ruachstudio.art)); our fine-tunes beside it, the Tsunami Wave (RS-TW 2.0 ×0.75, taught on 109,250 tracks, about 6,650 hours, the default before it) and the First Wave, every word they were told published, both measured in [the ring](#the-ring-yue2-against-suno-v6-and-musicful) against SUNO v6 and Musicful V3. Our own decoder, **YuE2-VAE-RS x3**, the Studio's sound from 2.0.7: m-a-p's Standard grown three times and trained by us on music, in true float32; v1 decodes every new take, v2 stands beside it, and any take is decoded again with either ([the weights](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS), [the study](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-study.html) and [the programmers' guide](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md)).
+> - **Our own models**: **YuE2-RS-FTW-4.6B** v2 as the default from 2.2.0 (v1 from 2.1.0, m-a-p's YuE2-3B grown by us from 28 to 38 layers and trained further on music ([its page](https://ftw.ruachstudio.art)); our fine-tunes beside it, the Tsunami Wave (RS-TW 2.0 ×0.75, taught on 109,250 tracks, about 6,650 hours, the default before it) and the First Wave, every word they were told published, both measured in [the ring](#the-ring-yue2-against-suno-v6-and-musicful) against SUNO v6 and Musicful V3. Our own decoder, **YuE2-VAE-RS x3**, the Studio's sound from 2.0.7: m-a-p's Standard grown three times and trained by us on music, in true float32; v1 decodes every new take, v2 stands beside it, and any take is decoded again with either ([the weights](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS), [the study](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-study.html) and [the programmers' guide](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md)).
 > - **Every peak whole**: no clipper at the output, the long tails and the quiet kept.
 > - **The Refiner**: thirty-some nodes on a canvas like ComfyUI's: stems (BS-Roformer, htdemucs), debuzz, a remaster to a loudness target, upscales (UniverSR, Apollo-vocal), sound to MIDI (MuScriptor, Basic Pitch), a MIDI orchestra on the take's own score (SFZ, and Pianoteq if you own it), nature laid under the song, a lyrics check by Whisper; and a DAW with lanes, EQ, gate, compressor, sends, automation and an audio editor's cuts and fades.
 > - **Your own instruments**: the Bank Builder turns recordings of one instrument (a duduk, a shofar) into a tuned, looped SFZ bank for the DAW.
@@ -53,7 +53,7 @@ If you came looking for a **YuE2 WebUI** or a **YuE studio**: this is one, grown
 > | the code | open, every change documented | closed |
 > | **polish out of the box** | **less**: a mix can buzz (Debuzz helps), lyrics can drift (the lyrics check finds where), some instruments YuE2 plays thinly or not at all (a LoRA teaches them) | **more** |
 > | **what you need** | **an NVIDIA GPU (24 GB for everything at full precision), Linux (Windows 11 and a Mac with Apple Silicon as a beta), 29.3 to 36.0 GB of disk for the install, 128 to 249 GB with every room ([what it downloads](#what-it-downloads))** | a browser |
-> | **the licence of the songs** | the YuE2 weights are CC BY-NC 4.0 with an individual creator permission (M-A-P, 16.09.2026): a musician, a creator or a personal user acting on their own may publish, sell and license the songs, free of charge; a company needs the authors' licence ([MODEL_LICENSE](https://github.com/multimodal-art-projection/YuE/blob/main/MODEL_LICENSE)) | SUNO's terms per plan |
+> | **the licence of the songs** | the YuE2 weights are CC BY-NC 4.0 with an individual creator permission (M-A-P, 16.09.2026): a musician, a creator or a personal user acting on their own may publish, sell and license the songs, free of charge; a company needs the authors' licence ([MODEL_LICENSE](https://github.com/multimodal-art-projection/YuE/blob/main/MODEL_LICENSE)); we keep the same permission for our own models ([commercial use](#commercial-use)) | SUNO's terms per plan |
 >
 > Every week a video says some model *KILLS* SUNO. This is not a model: it is a workstation around one, open to the bone.
 
@@ -73,7 +73,7 @@ Measured file by file against the pinned lists of the Studio's Hugging Face repo
 |---|---|---:|---:|---:|
 | the program | the Studio's code (0.2 GB downloaded) and its engine, built here | 0.9 GB | 0.9 GB | 0.9 GB |
 | its two Pythons | `.venv` and `.venv-art`, PyTorch for CUDA 12.8 in each (8.7 GB downloaded) | 16.5 GB | 16.5 GB | 16.5 GB |
-| our model | YuE2-RS-FTW-4.6B (v1, Early Preview), the Studio's default backbone from 2.1.0: m-a-p's YuE2-3B grown from 28 to 38 layers and trained further, from its own repo | 4.9 GB (Q8_0) | 4.9 GB (Q8_0) | 4.9 GB (Q8_0) |
+| our model | YuE2-RS-FTW-4.6B v2, the Studio's default backbone from 2.2.0 (v1 from 2.1.0): m-a-p's YuE2-3B grown from 28 to 38 layers and trained further, from its own repo | 4.9 GB (Q8_0) | 4.9 GB (Q8_0) | 4.9 GB (Q8_0) |
 | m-a-p's backbone | YuE2-3B as m-a-p made it, beside ours, at the card's quant | 7.2 GB (BF16) | 3.8 GB (Q8_0) | 3.8 GB (Q8_0) |
 | the decoders | m-a-p's Standard, which also encodes a recording, and ours, YuE2-VAE-RS x3 v1, the Studio's default decoder (float32) | 1.3 GB | 1.3 GB | 1.3 GB |
 | the transcriber | SheetSage2 with MERT-v2-FullSong (float32), for covers, a backing's score, the Library's sheet and the Trainer's set, and its Refined mode, anime-song's SheetSage2-Refined (F16) | 2.9 GB | 2.9 GB | 2.9 GB |
@@ -259,7 +259,7 @@ chmod +x RuachStudio-2.1.2-core-x86_64.AppImage
 
 Since 2.0.9 the Studio comes as one zip for **Windows 11** (x64) and one for a **Mac with Apple Silicon** (macOS 13.3 and later), from the [v2.1.2 release](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.1.2): no WSL2, no Docker, nothing to build. They are a beta: made and tried for the Musician and the Librarian, the other rooms following one by one, and not signed. A newer zip unpacked over the old folder updates it in place: the songs, the settings and the models stay, the new version's packages come at its first start, and a model its install set gained since (2.1.0-rc2: the transcriber) from Engine → Models.
 
-- **Windows 11**: unpack into a short folder (for example `C:\RuachStudio`: Windows' 260-character paths reach into the Studio's Python) and double-click `RuachStudio.exe` (since 2.1.0-rc1: the lab and the engine in the background, their logs in `logs\` for a tester's report; `RuachStudio.cmd` still starts them the old way, each in a console window, and keeps no logs). The first start brings Python 3.12, the lab's packages and the models a song needs into that folder only, then opens the Studio in your browser. The zip carries two engines, CUDA 12.8 for NVIDIA cards from Pascal (compute 6.1) to Blackwell and one for the processor (AVX2), and the start picks by what `nvidia-smi` sees; after 2.1.0-rc3 a third, `engine\vulkan`, is a beta for AMD and other Vulkan GPUs ([INSTALL_WINDOWS.md › AMD (beta, Vulkan)](INSTALL_WINDOWS.md#amd-beta-vulkan)). On a Pascal or Volta card the songs sing on the card while the lab's own work runs on the processor, as PyTorch's CUDA wheels start at compute 7.5. SmartScreen asks once: *More info → Run anyway*.
+- **Windows 11**: unpack into a short folder (for example `C:\RuachStudio`: Windows' 260-character paths reach into the Studio's Python) and double-click `RuachStudio.exe` (since 2.1.0-rc1: the lab and the engine in the background, their logs in `logs\` for a tester's report; `RuachStudio.cmd` still starts them the old way, each in a console window, and keeps no logs). The first start brings Python 3.12, the lab's packages and the models a song needs into that folder only, then opens the Studio in your browser. The zip carries two engines, CUDA 12.8 for NVIDIA cards from Pascal (compute 6.1) to Blackwell and one for the processor (AVX2), and the start picks by what `nvidia-smi` sees; after 2.1.0-rc3 a third, `engine\vulkan`, is a beta for AMD and other Vulkan GPUs ([INSTALL_WINDOWS.md › AMD (beta, Vulkan)](INSTALL_WINDOWS.md#amd-beta-vulkan)). On a Pascal or Volta card the songs sing on the card while the lab's own work runs on the processor, as PyTorch's CUDA wheels start at compute 7.5. Unblock the zip before you unpack it (right-click it, *Properties*, *Unblock*): *Extract All…* passes Windows' download mark to every file, and then Windows asks «Open File – Security Warning» at every start; should SmartScreen ask, *More info → Run anyway*.
 - **A Mac with Apple Silicon**: unpack it and open `RuachStudio.command`; the engine runs on Metal, its quant chosen by the Mac's memory. Gatekeeper stops the first start: right-click → *Open*, or System Settings → Privacy & Security → *Open Anyway*.
 
 ## Dependencies
@@ -300,7 +300,7 @@ Everything the Studio uses, and what for. The engine comes with the repository; 
 | | what for | licence |
 |---|---|---|
 | YuE2-3B (GGUF: BF16, Q8_0, Q6_K, Q5_K_M) | the songs | CC BY-NC 4.0 |
-| YuE2-RS-FTW-4.6B (v1, Early Preview), Ruach Studio's own model and the Studio's default from 2.1.0 (m-a-p's YuE2-3B grown from 28 to 38 layers), at Q8_0 (Q6_K on a smaller card); its BF16 · extra ([goldhub/YuE2-RS-FTW-4.6B](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)) | the songs | CC BY-NC-SA 4.0 |
+| YuE2-RS-FTW-4.6B v2, Ruach Studio's own model and the Studio's default from 2.1.0 (m-a-p's YuE2-3B grown from 28 to 38 layers), at Q8_0 (Q6_K on a smaller card); its BF16 · extra ([goldhub/YuE2-RS-FTW-4.6B](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)) | the songs | CC BY-NC-SA 4.0 |
 | YuE2-RS-TW 2.0 ×0.75, Ruach Studio's own fine-tune and the Studio's default from 2.0.6 until 2.1.0; RS-TW 2.0 ×0.9 and the seven RS-FW merges · extra ([goldhub/YuE2-RS-Finetunes](https://huggingface.co/goldhub/YuE2-RS-Finetunes)) | the songs | CC BY-NC-SA 4.0 |
 | the IRA merge and the five IRAE (YuE2-3B with Mothersuperior's Instrumental and Real Audio folded in, the IRAE with monsterovich's Epic Trailer on top) · extra ([goldhub/YuE2-3B-Ruach_Studio-IRA-Merge](https://huggingface.co/goldhub/YuE2-3B-Ruach_Studio-IRA-Merge)) | other sound engines | CC BY-NC 4.0 |
 | YuE2-VAE-RS x3 v1, Ruach Studio's own decoder and the Studio's default (m-a-p's Standard grown three times and trained on music, float32); x3 v2 · extra ([goldhub/YuE2-RS-Finetunes, VAE-RS/](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS)) | the sound decoder | CC BY-NC 4.0 |
@@ -344,7 +344,7 @@ Everything the Studio uses, and what for. The engine comes with the repository; 
 
 Where the Studio goes next, in the order we make it. Dates follow the work, not the calendar.
 
-- **2.2.0: learning the Studio by using it.** An interactive guide through the rooms; the Videographer's several takes a shot.
+- **2.3.0: learning the Studio by using it.** An interactive guide through the rooms; the Videographer's several takes a shot.
 
 Issues and pull requests are read and answered; the roadmap moves with them.
 
@@ -642,6 +642,15 @@ A fix for 2.1.0, from [#26](https://github.com/igrbible/Ruach_Studio/issues/26) 
 
 Everything that changed: [CHANGELOG.md](CHANGELOG.md).
 
+### Done › 2.2.0 (December 2026)
+
+What was made since 2.1.2:
+
+- **YuE2-RS-FTW-4.6B v2**, the default model, from its own repository [goldhub/YuE2-RS-FTW-4.6B_v2](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2); an update from 2.1.x replaces v1 by SHA-256. Try it first in the browser: [the Studio on Hugging Face Spaces](https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio).
+- **The 256 chain** (U1 + D256) decodes every new take on an NVIDIA card, offered once with its 2.5 GB; x3 v2 on the processor.
+- **Heun at 64 steps** is the default sampler of the sound half.
+- The compare window: the frame hum read to 350 Hz on one zero axis, versions whose take left the library dropped, the picked rows to a workspace or the trash.
+
 ### Done › 2.1.2 (December 2026)
 
 What was made since 2.1.0, with [#29](https://github.com/igrbible/Ruach_Studio/issues/29) first:
@@ -651,7 +660,7 @@ What was made since 2.1.0, with [#29](https://github.com/igrbible/Ruach_Studio/i
 - **A torn intro filled at a click**: the score check says when an opening's riff keeps stopping dead, and fills those stops with the key chord.
 - **The Narrator**: a voice's moods (calm, moved, firm), and a whole chapter in one window on a free 3090.
 - **An equalizer in the player and the compare window**: 30 bands from 25 Hz to 20 kHz, presets with why and where from, linked faders, 0 dB that stays 0 dB, bypassed by default; played by the browser's own player, never through Web Audio. **Opus 192** beside Opus 128 for a slow line, and the compare window fetches two versions at a time.
-- **Behind their switches** (Engine → Defaults, off until you turn them on): the DAW's re-sing, plugins and DDSP instruments on a lane's chain, note lanes, a spectral box; take cards in WAV and FLAC.
+- **Behind their switches** (Engine → Defaults, off until you turn them on): the DAW's re-sing, plugins on a lane's chain, note lanes, a spectral box; take cards in WAV and FLAC.
 
 Everything that changed: [CHANGELOG.md](CHANGELOG.md).
 
@@ -697,7 +706,36 @@ Every project is linked from the Studio's own Engine → About.
 - **yue2.cpp, ggml and the other MIT projects** inside keep their MIT notices; MIT code may stand inside an AGPL work. So does the **Basic Pitch plugin** by Steven Altsman, given to the Studio under the MIT licence, its `LICENSE` in `extras/plugins/basic-pitch/`.
 - **YuE2 Kit** by SeattleSysop (IronWolve), the base of the page and the scripts: its original contributions (the scripts, the documentation, the Studio page's customisations, the engine's modifications) are under the **Apache License 2.0** since 22.10.2026 (its commit 5df6eaa). Its licence text is in `LICENSES/yue2-kit-Apache-2.0.txt` and its notice is kept word for word in `NOTICE`, as its section 4 asks; Apache 2.0 code may stand inside an AGPL-3.0 work.
 - **The Hebrew and Greek fonts** that come with the Studio keep their own licences, in `LICENSE-ASSETS.md`: David CLM of the Culmus project under the GNU General Public License version 2 with the font exception, GFS Didot of the Greek Font Society under the SIL Open Font License 1.1.
-- **The models and the datasets** keep their own licences, and several are non-commercial: the realaudio head (CC BY-NC 4.0), GTSinger (CC BY-NC-SA 4.0), and YuE2, whose licence file reads: *"The YuE2-3B, YuE2-Vae and YuE2-Vae-legacy checkpoint weights are licensed under Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)"*, and *"This weight license does not replace separately applicable licenses for code, text tokenization files, evaluation assets or other bundled material."* It speaks of the weights; it says nothing of the songs you make with them. What you may do with your songs is a question for your own judgement and, if it matters to you, a lawyer: this README gives no legal advice.
+- **The models and the datasets** keep their own licences, and several are non-commercial: the realaudio head (CC BY-NC 4.0), GTSinger (CC BY-NC-SA 4.0), and YuE2, whose licence file reads: *"The YuE2-3B, YuE2-Vae and YuE2-Vae-legacy checkpoint weights are licensed under Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)"*, and *"This weight license does not replace separately applicable licenses for code, text tokenization files, evaluation assets or other bundled material."* That file speaks of the weights; what you may do with the songs you make is in [Commercial use](#commercial-use) below.
+
+## Commercial use
+
+**Your songs, if you make them as an individual: yes.** A musician, a content creator or a personal user acting in an individual capacity may use our weights free of charge to make songs, and may publish, distribute, sell and license those songs: on streaming services and other commercial platforms, or to clients, and earn from them. You need no licence from us and owe us no fee or royalty. This is the permission m-a-p gives individual creators for YuE2 in their [MODEL_LICENSE](https://github.com/multimodal-art-projection/YuE/blob/main/MODEL_LICENSE) (section «Individual creator permission and academic use», 2026-09-16; the LICENSE in their Hugging Face repositories does not carry it, the one on GitHub does), and we keep it for the models we publish: YuE2-RS-FTW-4.6B, the RS fine-tunes and the VAE-RS decoders, each under its licence as it stands. Every LoRA adapter is left out of this permission, and so are the merges built from adapters: the examples for the 3B in [Ruach_Studio_LoRAs](https://huggingface.co/goldhub/Ruach_Studio_LoRAs) (the duduk, the shofar, a style, a vocal and six voices, each voice trained on one audiobook reader), the same adapters in `loras/` of Ruach_Studio_Models_v2, and the IRA and IRAE merges of [YuE2-3B-Ruach_Studio-IRA-Merge](https://huggingface.co/goldhub/YuE2-3B-Ruach_Studio-IRA-Merge). We give no permission for selling songs made with them.
+
+**A company or an organisation** needs a licence for commercial use: from m-a-p for YuE2 ([their contact](https://github.com/multimodal-art-projection/YuE#contact)), and from us for our weights: write to us in [GitHub Discussions](https://github.com/igrbible/Ruach_Studio/discussions) or in the Community tab of the model's repository on Hugging Face.
+
+**The weights stay under their licence.** The permission is about the songs, not the files: CC BY-NC-SA 4.0 still binds YuE2-RS-FTW-4.6B and the RS fine-tunes, CC BY-NC 4.0 the VAE-RS decoders and our LoRAs. No selling or commercial redistribution of the weights; credit when you share them, and share-alike where the licence has it.
+
+**Other authors' models in the Studio keep their own terms**, and neither our permission nor m-a-p's reaches them. Several are non-commercial on their own: the Kit's library of LoRAs (Instrumental and Real audio by Mothersuperior, sv-billie, DreamPop v2, J-pop: CC BY-NC 4.0), SheetSage2, which writes a score from a recording (CC BY-NC 4.0), Apollo-vocal in the Voice upscale's bundle (CC BY-NC-SA 4.0), Qwen-Image 2.1 in the Artist (not for commercial use), and the Narrator's voice, Fish Audio Drama 3, under its own licence. Before you sell a song made with one of them in its chain, read that model's terms: the [Dependencies](https://github.com/igrbible/Ruach_Studio#dependencies) table names each licence.
+
+**Responsible use.** As in m-a-p's terms, the permission holds only for responsible use: nothing illegal, harmful or deceptive, no fraud, harassment or deceptive impersonation. You answer for your inputs and your songs, and for any rights and consent they need. We grant only what is ours to grant: nothing in anyone else's material, and nothing for other authors' models you use beside ours, whose LoRAs, upscalers and the like keep their own terms.
+
+**Credit** for the songs is welcome and never required: the model's name, «Ruach Studio», or the #YuE2 tag.
+
+This is not legal advice. For a release that matters a lot, ask a lawyer where you live.
+
+## Talk to us
+
+Questions, ideas and the songs you made are welcome in Ruach Studio's [GitHub Discussions](https://github.com/igrbible/Ruach_Studio/discussions).
+
+| where | what for |
+|---|---|
+| [Q&A](https://github.com/igrbible/Ruach_Studio/discussions/categories/q-a) | questions about the models and the Studio, commercial use among them |
+| [Ideas](https://github.com/igrbible/Ruach_Studio/discussions/categories/ideas) | what the models and the Studio should do next |
+| [Show and tell](https://github.com/igrbible/Ruach_Studio/discussions/categories/show-and-tell) | the songs you made |
+| [Announcements](https://github.com/igrbible/Ruach_Studio/discussions/categories/announcements) | releases and news |
+| [The Studio in your language (#38)](https://github.com/igrbible/Ruach_Studio/discussions/38) | help us check the translations |
+| [Ruach Studio on Hugging Face](https://huggingface.co/goldhub) | each model's Community tab: its card and its files |
 
 ## A Little Story
 

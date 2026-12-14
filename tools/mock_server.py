@@ -22,6 +22,10 @@ Test helpers that the real server does not have:
                          {"plan_broken": {seed: why}, "plan_scores": {seed: abc}} ("*": every seed): the music seeds whose planned score the guard refuses, and those
                          whose plan is the score given (a broken plan planned again as the engine does, plan_retries)
   POST /mock/stall       {"ms": N} every request but the checks' own waits until N ms from now (HERESY 2101: the line stalled); 0 ends it
+  POST /mock/line       {"down": bits/s, "stalls": [[at_s, for_s], …], "paths": regex} (HERESY 3324): the bodies of the paths matched written at that rate, one
+                         bucket shared by every connection as one radio link carries them all, and nothing at all through each stall (at_s from this
+                         POST), no bytes owed after it; {"down": 0} ends it. DevTools' own throttling releases every byte it held the moment its
+                         conditions change, so a stall made by changing them is no stall
   POST /mock/plan-hold   {"on": bool} a plan (plan_only) waits at its end until it is let go (two minutes at most): a run to reload under (HERESY 3022)
   POST /lab/mock-k98     {"path", "times", "ms" | "status", "error"} the next writes to path held back ms (or answered status, its {"error"} the words
                          given, HERESY 2123), each sending kept (HERESY 2099)
@@ -97,6 +101,56 @@ b = json.dumps(head).encode()
 sys.stdout.buffer.write(len(b).to_bytes(4, "little") + b + h.wfile.getvalue())
 """
 
+# HERESY 3313: the lab's ears_stream.py run in the lab's environment for the mock's /lab/ears and /lab/listen?ears=…: argv the lab's folder, the
+# two takes' folders, then «pair» (full) or «send» (left, right, codec, Range, method) or «check» (Range, method); a pair said as JSON, a stream as
+# LIFT_CHILD says it (4 bytes of the head's length, the head, the body). The loudness measured as lab.py's loudness_of measures it
+EARS_CHILD = """
+import io, json, sys
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+import byte_ranges, ears_stream
+class H:
+    def __init__(s, rng, method):
+        s.headers, s.command, s.wfile, s.code, s.h = ({"Range": rng} if rng else {}), method, io.BytesIO(), 0, {}
+    def send_response(s, c):
+        s.code = c
+    def send_header(s, k, v):
+        s.h[k] = v
+    def end_headers(s):
+        pass
+def audio(d):
+    return next((Path(d) / f for f in ("audio.wav", "audio.flac", "audio.mp3") if (Path(d) / f).is_file()), None)
+def loud(i):
+    import soundfile as sf
+    from plenio_core.audio.loudness import measure
+    x, sr = sf.read(str(audio(sys.argv[3 + i])), dtype="float64", always_2d=True)
+    m = measure(x.T, sr, with_true_peak=False)
+    return None if m.integrated_lufs is None else round(m.integrated_lufs, 2)
+d1, d2, op = sys.argv[3], sys.argv[4], sys.argv[2]
+if op == "check":
+    h = H(sys.argv[5], sys.argv[6])
+    ears_stream.send_check(h, byte_ranges.span)
+    head = {"code": h.code, "headers": h.h}
+else:
+    r = ears_stream.pair(audio(d1), audio(d2), d1, d2, loud=loud, full=op == "send" or sys.argv[5] == "1")
+    if op == "pair":
+        sys.stdout.write(json.dumps(r))
+        sys.exit(0)
+    h = H(sys.argv[8], sys.argv[9])
+    try:
+        if not r["same"]:
+            head = {"code": 409, "error": r["said"] or "not the same latents"}
+        else:
+            a = sys.argv[10:]
+            ears_stream.send(h, audio(d1), audio(d2), sys.argv[5], sys.argv[6], r["lag"] if "align=0" not in a else 0,
+                             r["gain_db"] if "match=0" not in a else [0.0, 0.0], byte_ranges.span, sys.argv[7])
+            head = {"code": h.code, "headers": h.h}
+    except ValueError as e:
+        head = {"code": 415, "error": str(e)}
+b = json.dumps(head).encode()
+sys.stdout.buffer.write(len(b).to_bytes(4, "little") + b + h.wfile.getvalue())
+"""
+
 LAB_PYS = {}
 
 
@@ -137,6 +191,31 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 LABMODS = {}   # HERESY 2081, 2083: the lab's own lease.py and backups.py, loaded once (Handler.labmod)
+LINE_LOCK = threading.Lock()   # HERESY 3324: the checks' line (POST /mock/line), its bucket shared by every request's thread
+
+
+def line_take(ln, want):
+    """HERESY 3324: up to want bytes from the line's bucket, waiting for them: none during a stall (and none owed after it), else at its rate, the
+    bucket holding 16 kB at most so a stall's end is no burst"""
+    while True:
+        with LINE_LOCK:
+            now = time.time()
+            t = now - ln["t0"]
+            if any(a <= t < a + d for a, d in ln["stalls"]):
+                ln["tok"], ln["last"], wait = 0.0, now, 0.01
+            else:
+                ln["tok"] = min(16384.0, ln["tok"] + (now - ln["last"]) * ln["down"] / 8.0)
+                ln["last"] = now
+                need = min(want, 4096)
+                if ln["tok"] >= need:
+                    k = int(min(want, ln["tok"]))
+                    ln["tok"] -= k
+                    return k
+                wait = (need - ln["tok"]) / (ln["down"] / 8.0)
+        time.sleep(max(0.002, min(wait, 0.05)))
+
+
+EQ_MINE = {}   # HERESY 3307: the equalizer's own curves by scope, as the lab's library of presets keeps them (kind eq)
 TMP = ROOT / "tmp"
 PAGE = TMP.parent / "build" / "tools" / "public" / "index.html"   # HERESY 1130: the page as build.sh makes it
 
@@ -1019,6 +1098,14 @@ def make_handler(mock):
                 self.send_header(key, value)
             self.end_headers()
             if self.command != "HEAD":
+                ln = LABMODS.get("line")
+                if ln and len(body) > 4096 and re.search(ln["paths"], self.path):   # HERESY 3324: the checks' line
+                    i = 0
+                    while i < len(body):
+                        k = line_take(ln, min(16384, len(body) - i))
+                        self.wfile.write(body[i:i + k])
+                        i += k
+                    return
                 self.wfile.write(body)
 
         def error(self, code, message):
@@ -1109,6 +1196,8 @@ def make_handler(mock):
                 if not f or not f.is_file():
                     return self.error(404, "no " + path)
                 return self.send(200, f.read_bytes(), "application/json" if f.suffix == ".json" else "audio/mpeg")
+            if path == "/lab/presets" and q.get("kind") == "eq":   # HERESY 3307: the equalizer's own curves, the lab's answer's «eqs»
+                return self.send(200, {"eqs": EQ_MINE.get(q.get("scope", ""), [])})
             if path == "/lab/chain/batch" and LABMODS.get("batch"):   # HERESY 2118: the checks' batch (POST /mock/batch), as the lab answers it
                 return self.send(200, LABMODS["batch"])
             if path == "/lab/art/remove":   # HERESY 2175: as the lab answers a GET there now: it changes nothing
@@ -1131,6 +1220,38 @@ def make_handler(mock):
                 t = LABMODS["topo"]
                 mock.requests.append({"path": path, "fresh": q.get("fresh", "")})
                 return self.send(200, dict(m.gather(run=fx.smi(nvidia=t["nvidia"]), sysfs=t["root"], arc=fx.ARC), probed=0, age_s=0))
+            if path in ("/lab/ears", "/lab/listen") and (path == "/lab/ears" or q.get("ears")):   # HERESY 3313: the lab's own ears_stream.py
+                m = self.labmod("byte_ranges")
+                if not m:
+                    return self.error(404, "no lab/byte_ranges.py beside the mock")
+                labdir, py = Path(m.__file__).resolve().parent, None
+                py = lab_python(labdir)
+                if isinstance(py, str):
+                    return self.error(501, py)
+                v1, v2 = q.get("v1", ""), q.get("v2", "")
+                if q.get("ears") != "check" and not all(n and "/" not in n and not n.startswith(".") and (mock.outputs / n / "request.json").is_file() for n in (v1, v2)):
+                    return self.error(404, "no such takes")
+                d1, d2 = str(mock.outputs / (v1 or "_")), str(mock.outputs / (v2 or "_"))
+                import subprocess
+                if path == "/lab/ears":
+                    mock.requests.append({"path": path, "v1": v1, "v2": v2, "full": q.get("full", "")})
+                    pr = subprocess.run([str(py), "-c", EARS_CHILD, str(labdir), "pair", d1, d2, q.get("full", "")], capture_output=True, timeout=180)
+                    if pr.returncode != 0:
+                        return self.error(500, "ears_stream: " + pr.stderr.decode(errors="replace")[-300:])
+                    return self.send(200, json.loads(pr.stdout))
+                mock.requests.append({"path": path, "ears": q.get("ears"), "v1": v1, "v2": v2, "left": q.get("left", ""), "right": q.get("right", ""), "match": q.get("match", ""), "range": self.headers.get("Range", "")})
+                args = ([str(py), "-c", EARS_CHILD, str(labdir), "check", d1, d2, self.headers.get("Range", ""), self.command] if q.get("ears") == "check" else
+                        [str(py), "-c", EARS_CHILD, str(labdir), "send", d1, d2, q.get("left", "1M"), q.get("right", "2M"), q.get("codec", ""), self.headers.get("Range", ""), self.command,
+                         "match=" + q.get("match", "1"), "align=" + q.get("align", "1")])
+                pr = subprocess.run(args, capture_output=True, timeout=180)
+                if pr.returncode != 0 or len(pr.stdout) < 4:
+                    return self.error(500, "ears_stream: " + pr.stderr.decode(errors="replace")[-300:])
+                hl = int.from_bytes(pr.stdout[:4], "little")
+                head, body = json.loads(pr.stdout[4:4 + hl]), pr.stdout[4 + hl:]
+                if head.get("error"):
+                    return self.error(head.get("code", 415), head["error"])
+                hh = head["headers"]
+                return self.send(head["code"], body, hh.get("Content-Type", "application/octet-stream"), {k: v for k, v in hh.items() if k not in ("Content-Type", "Content-Length")})
             if path == "/lab/listen":   # HERESY 2088: the player's Opus stream, the take's audio through the lab's own byte_ranges.py
                 m, name = self.labmod("byte_ranges"), q.get("name", "")
                 if m and q.get("lift") and name and "/" not in name and not name.startswith("."):
@@ -1161,6 +1282,11 @@ def make_handler(mock):
                     return self.error(404, "no take " + name)
                 mock.requests.append({"path": path, "name": name, "range": self.headers.get("Range", ""), "codec": q.get("codec")})
                 return m.send(self, audio, "audio/ogg", cache="no-cache")
+            if path == "/lab/catalog/sizes":   # HERESY 3341: each take's room on disk, the lab's own take_sizes.py on the mock's outputs; the mock's trash holds none
+                m = self.labmod("take_sizes")
+                if m is None:
+                    return self.error(404, "no lab/take_sizes.py beside the mock")
+                return self.send(200, m.answer(mock.outputs, mock.outputs / ".no-trash"))
             if path == "/lab/trash":   # HERESY 1168
                 return self.send(200, {"items": []})
             if path in ("/lab/llm/hosts", "/lab/llm/openrouter/models"):   # HERESY 2097: the lab's own llm_hosts.py on a folder of the mock's; no writer of its own
@@ -1326,10 +1452,90 @@ def make_handler(mock):
         # ---------------------------------------------------------- POST
         def route_post(self):
             path, q = urlparse(self.path).path, self.query()
+            if path == "/lab/presets":   # HERESY 3307: the equalizer's own curves (kind eq) as the lab keeps them; any other kind is not the mock's
+                raw = self.body()
+                mock.requests.append({"path": "/lab/presets", "query": q, "body": raw.decode("utf-8", "replace")})
+                try:
+                    req = json.loads(raw or b"{}")
+                except ValueError:
+                    return self.error(400, "bad JSON")
+                if req.get("kind") != "eq":
+                    return self.error(404, "unknown path")
+                items, name, op = EQ_MINE.setdefault(q.get("scope", ""), []), str(req.get("name") or "").strip(), req.get("op", "put")
+                to = str(req.get("to") or "").strip()
+                bad_name = lambda s: not s or len(s) > 120 or any(c in s for c in '/\\*~?:"<>|')
+                if bad_name(name) or (op == "rename" and bad_name(to)):
+                    return self.error(400, "Names never hold / \\ * ~ ? : \" < > | nor invisible characters.")
+                rest = [x for x in items if x["name"] != name]
+                if op == "put":
+                    d = req.get("data") or {}
+                    if not isinstance(d.get("gains"), list) or len(d["gains"]) != 30:
+                        return self.error(400, "an equalizer curve is {pre, gains} with 30 gains")
+                    rest.append({"name": name, "saved": time.strftime("%Y-%m-%d %H:%M"), "curve": {"pre": round(float(d.get("pre") or 0), 1), "gains": [round(float(x), 1) for x in d["gains"]]}})
+                elif op == "rename":
+                    was = [x for x in items if x["name"] == name]
+                    if not was:
+                        return self.error(404, "no eq preset named " + name)
+                    if to != name and any(x["name"] == to for x in rest):
+                        return self.error(400, "another eq preset is named " + to)
+                    rest.append(dict(was[0], name=to))
+                elif op != "delete":
+                    return self.error(400, "op is put, delete or rename")
+                rest.sort(key=lambda x: x["name"].lower())
+                EQ_MINE[q.get("scope", "")] = rest
+                return self.send(200, {"eqs": rest})
             if path == "/mock/plan-hold":   # HERESY 3022: the checks' own hook: a plan held at its end until let go
                 import json as _json
                 LABMODS["plan_hold"] = bool(_json.loads(self.body() or b"{}").get("on"))
                 return self.send(200, {"on": LABMODS["plan_hold"]})
+            if path == "/mock/latents":   # HERESY 3313: the checks' own hook: these takes keep latents of their own seed (one seed, the same latents), and music tokens of theirs
+                import json as _json, random as _random
+                o = _json.loads(self.body() or b"{}")
+                done = []
+                for n in o.get("names", []):
+                    f = mock.outputs / str(n)
+                    if "/" in str(n) or not (f / "request.json").is_file():
+                        continue
+                    if "seed" in o:
+                        rnd = _random.Random(int(o["seed"]))
+                        (f / "latents.f32").write_bytes(struct.pack("<iii", 2, 100, 64) + struct.pack("<6400f", *[rnd.uniform(-1, 1) for _ in range(6400)]))
+                    if "tokens" in o:                   # the music tokens of a seed (one AR's codes): the request's semantic_tokens, 600 of them
+                        rq = _json.loads((f / "request.json").read_text(encoding="utf-8") or "{}")
+                        rt = _random.Random(int(o["tokens"]))
+                        rq["semantic_tokens"] = ",".join(str(rt.randrange(32768)) for _ in range(600))
+                        (f / "request.json").write_text(_json.dumps(rq), encoding="utf-8")
+                    done.append(n)
+                cp = o.get("copy") or {}
+                if cp.get("from") and cp.get("to"):   # the second one another decoder of the first: its sound later by delay frames and db quieter (24-bit WAVs)
+                    src, dst = mock.outputs / str(cp["from"]) / "audio.wav", mock.outputs / str(cp["to"]) / "audio.wav"
+                    raw = src.read_bytes()
+                    head, pcm = raw[:44], raw[44:] * max(1, int(cp.get("repeat", 1)))   # repeat: both made that many times longer (the demo takes are 4 s)
+                    if cp.get("noise"):                 # and a broadband hiss under the tone (a steady tone aligns on any of its periods), the same each time
+                        rnd, amp = _random.Random(3313), float(cp["noise"]) * 8388607
+                        n0 = len(pcm) // 3
+                        pcm = b"".join(max(-8388607, min(8388607, int.from_bytes(pcm[3 * i:3 * i + 3], "little", signed=True) + int(rnd.uniform(-amp, amp)))).to_bytes(3, "little", signed=True) for i in range(n0))
+                        cp["repeat"] = max(2, int(cp.get("repeat", 1)))   # written back below
+                    if int(cp.get("repeat", 1)) > 1:
+                        head = head[:40] + struct.pack("<I", len(pcm))
+                        head = head[:4] + struct.pack("<I", 36 + len(pcm)) + head[8:]
+                        src.write_bytes(head + pcm)
+                    k = 10 ** (float(cp.get("db", 0)) / 20)
+                    n24 = len(pcm) // 3
+                    vals = [int.from_bytes(pcm[3 * i:3 * i + 3], "little", signed=True) for i in range(n24)]
+                    sh = int(cp.get("delay", 0)) * 2
+                    vals = ([0] * sh + vals)[:n24]
+                    out = bytearray(3 * n24)
+                    for i, v in enumerate(vals):
+                        out[3 * i:3 * i + 3] = max(-8388607, min(8388607, int(round(v * k)))).to_bytes(3, "little", signed=True)
+                    dst.write_bytes(head + bytes(out))
+                return self.send(200, {"names": done})
+            if path == "/mock/line":    # HERESY 3324: the checks' own line: a rate, its stalls, the paths it carries
+                import json as _json
+                q3 = _json.loads(self.body() or b"{}")
+                down = float(q3.get("down") or 0)
+                LABMODS["line"] = {"down": down, "stalls": [(float(a), float(d)) for a, d in q3.get("stalls") or []], "paths": q3.get("paths") or r"^/(lab|library)/listen\?",
+                                   "t0": time.time(), "tok": 0.0, "last": time.time()} if down > 0 else None
+                return self.send(200, {"line": bool(LABMODS["line"])})
             if path == "/mock/stall":   # HERESY 2101: the checks' own hook: the line stalled for ms (0: at once again)
                 import json as _json, time as _time
                 ms = int(_json.loads(self.body() or b"{}").get("ms", 0) or 0)

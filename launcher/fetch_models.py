@@ -33,7 +33,7 @@ winx.utf8_console()   # HERESY 2935: run by hand with its output in a file (cp12
 V2, FT = "goldhub/Ruach_Studio_Models_v2", "goldhub/YuE2-RS-Finetunes"
 # HERESY 3140 (Viktor 01.12.2026: «включать нашу 4.6B модель + x3 v1 декодер основными по дефолту»; «модель 4.6B тянем из её собственного репо»):
 # YuE2-RS-FTW-4.6B, the Studio's default from 2.1.0, from its own repo (the GGUFs at its root); fetch-models.sh's FTW
-FTW = "goldhub/YuE2-RS-FTW-4.6B"
+FTW = "goldhub/YuE2-RS-FTW-4.6B_v2"   # HERESY 3436: v2
 
 
 def ftw_quant(quant):
@@ -84,8 +84,8 @@ def env():
         except ImportError:
             pass
     scripts = Path(sys.executable).parent
-    hf = scripts / ("hf.exe" if NT else "hf")
-    if hf.is_file():
+    hf = scripts / "hf"
+    if not NT and hf.is_file():                          # HERESY 3429: on Windows tools/hf_guard.py runs the module by Python, not uv's hf.exe
         e["YUE2_HF"] = str(hf)
     return e
 
@@ -172,6 +172,7 @@ def main(argv):
     ap.add_argument("--transcriber-only", action="store_true")
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--yes", "-y", action="store_true")
+    ap.add_argument("--in-install", action="store_true")         # HERESY 3302: asked by the install (setup_win.py), for the words of a «no»
     a = ap.parse_args(argv)
     quant = a.quant or (mac_quant() if sys.platform == "darwin" else card_quant())
     v2r, ftr, ftwr = rev(V2), rev(FT), rev(FTW)
@@ -218,7 +219,10 @@ def main(argv):
     if not a.yes:
         try:
             if input("Download them now? [Y/n] ").strip().lower() not in ("", "y", "yes", "д", "да"):
-                print("not downloaded: run this again, or Engine -> Models in the Studio, when you want them")
+                # HERESY 3302 (the 2.1.2 Windows VM round 3: «or Engine -> Models in the Studio» said where the user could not go, as the Studio
+                # does not start without the models a song needs): in the install, how its next start goes on with them
+                print("not downloaded: the Studio cannot sing without them. Start Ruach Studio again when you want them: the install goes on "
+                      "from here and asks again" if a.in_install else "not downloaded: run this again, or Engine -> Models in the Studio, when you want them")
                 return 5
         except EOFError:
             return 5

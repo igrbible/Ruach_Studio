@@ -11,7 +11,13 @@ set PYTHONIOENCODING=utf-8
 set PYTHONUNBUFFERED=1
 rem HERESY 2649: uv's Python on a fresh Windows trusts no root yet: certifi's bundle for every Python of the Studio
 if exist "%~dp0.venv\Lib\site-packages\certifi\cacert.pem" set "SSL_CERT_FILE=%~dp0.venv\Lib\site-packages\certifi\cacert.pem"
-if not exist ".venv\Scripts\python.exe" (
+rem HERESY 3302 (the 2.1.2 Windows VM round 3: a start after an install that stopped went on with a half .venv): the install runs again until
+rem it ends whole, by the mark RuachStudio.exe keeps (.venv\ruach-install-done: the version it was for, then the time); a new version too
+set "RUACH_INSTALL=0"
+if not exist ".venv\Scripts\python.exe" set "RUACH_INSTALL=1"
+powershell -NoProfile -Command "if ((Get-Content VERSION -TotalCount 1 -ErrorAction SilentlyContinue) -eq (Get-Content .venv\ruach-install-done -TotalCount 1 -ErrorAction SilentlyContinue)) { exit 0 } else { exit 1 }"
+if errorlevel 1 set "RUACH_INSTALL=1"
+if "%RUACH_INSTALL%"=="1" (
   powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0launcher\install.ps1" %*
   if errorlevel 1 (
     echo.
@@ -19,6 +25,7 @@ if not exist ".venv\Scripts\python.exe" (
     pause
     exit /b 1
   )
+  powershell -NoProfile -Command "Set-Content -Encoding ascii .venv\ruach-install-done @((Get-Content VERSION -TotalCount 1), (Get-Date -Format o))"
 )
 powershell -NoProfile -Command "try { Invoke-WebRequest http://127.0.0.1:41870/health -UseBasicParsing -TimeoutSec 2 | Out-Null; exit 0 } catch { exit 1 }"
 if errorlevel 1 start "Ruach Studio - lab" /min "%~dp0.venv\Scripts\python.exe" "%~dp0lab\lab.py"

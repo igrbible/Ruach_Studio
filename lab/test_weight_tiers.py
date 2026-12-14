@@ -123,6 +123,6 @@ weights._run(Path("."), [["a"], ["b"]], False)
 check("a tier's runs: their counts summed, failed if one failed, «1 of 2» and «2 of 2» said",
       weights.JOB["counts"] == {"here": 1, "unknown": 0, "differs": 0, "fetched": 3, "missing": 0, "failed": 1} and weights.JOB["status"] == "failed" and
       [x.strip() for x in weights.JOB["lines"]] == ["— 1 of 2 —", "— 2 of 2 —"], weights.JOB)
-check("the parts' sizes measured anew: our two decoders 1.6 GB (2329), UniverSR with Apollo 0.4 GB", weights.PARTS["extras"] == "1.6 GB" and weights.PARTS["upscale"] == "0.4 GB", weights.PARTS)
+check("the parts' sizes measured anew: our two decoders and the 256 chain 2.5 GB (2329, 3437), UniverSR with Apollo 0.4 GB", weights.PARTS["extras"] == "2.5 GB" and weights.PARTS["upscale"] == "0.4 GB", weights.PARTS)
 print(("FAILED " if fails else "all passed ") + str(fails))
 sys.exit(1 if fails else 0)

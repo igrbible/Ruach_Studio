@@ -19,21 +19,21 @@
   // HERESY 3124: a built-in preset: the mode, the length (8:00), both stages' sampling (its temperature and top-p over the Studio's own), the two guidances, the
   // steps and the solver. tag: what its numbers are known for (ok: sung and kept; ear: still to be heard; blind: in the blind test of 29.11; beyond: past the tested)
   function preset(name, note, tag, sc, mu, cfg, lyr) {
-    return { name: name, note: note, tag: tag, builtin: true, request: { cot: "full", duration: 480, cfg_scale: cfg, cfg_lyrics: lyr, steps: 48, solver: "multistep",
+    return { name: name, note: note, tag: tag, builtin: true, request: { cot: "full", duration: 480, cfg_scale: cfg, cfg_lyrics: lyr, steps: 64, solver: "heun",
       abc_sampling: Object.assign({}, ABC, { temperature: sc[0], top_p: sc[1] }),
       semantic_sampling: Object.assign({ max_tokens: 12000 }, SEM, { temperature: mu[0], top_p: mu[1] }) } };
   }
   var BUILT_IN = [
     // HERESY 1401: every built-in profile with the two guidances apart, 1.6 / 2.2 (1397, 1400); 3112: Music at the Studio's own two (app.js GUIDANCE_CFG and
     // LYRICS_CFG, read below when the profile is read), his own as he set it. HERESY 3124: Music's sound too (AB2 at 48, 1710)
-    { name: "Music · up to 8:00", note: "the Studio's own default", tag: "ok", builtin: true, request: { cot: "full", duration: 480, steps: 48, solver: "multistep", abc_sampling: ABC,
+    { name: "Music · up to 8:00", note: "the Studio's own default", tag: "ok", builtin: true, request: { cot: "full", duration: 480, steps: 64, solver: "heun", abc_sampling: ABC,
       semantic_sampling: Object.assign({ max_tokens: 12000 }, SEM) } },
     // HERESY 1169 (Viktor 08.10.2026: «Запиши эти параметры как максимально консервативные, но в русском языке весьма идеальные.
     // Нет ускорений, умеренная речь в рЕпе, просто чудеса»): Composition low, Performance low, Style influence high; 32 Midpoint
     // HERESY 1401: renamed and his to set: «Я подберу для него идеальные параметры» (was «Russian · conservative (Viktor's)», CFG 1.8)
     // (Viktor: «выставь в нём макс музыку с 8 до 10 минут. Мне уже и 8 минут иногда в Крике не хватает»): 600 s, 15000 music tokens
     { name: EAR, note: "Viktor's own ear: edit it and save over it by its name", tag: "ok", builtin: true, editable: true,
-      request: { cot: "full", duration: 600, cfg_scale: 1.6, cfg_lyrics: 2.2, steps: 48, solver: "multistep",   // HERESY 1710: AB2 48 (Midpoint 32 before)
+      request: { cot: "full", duration: 600, cfg_scale: 1.6, cfg_lyrics: 2.2, steps: 64, solver: "heun",   // HERESY 1710: AB2 48 (Midpoint 32 before)
       abc_sampling: Object.assign({}, ABC, { temperature: 0.85, top_p: 0.92, top_k: 40 }),
       semantic_sampling: Object.assign({ max_tokens: 15000 }, SEM, { temperature: 0.85, top_p: 0.93, top_k: 80 }) } },
     // HERESY 3124: the mockup's eight more, their numbers proposed and labelled until his ear has heard them (the labelled samples, «Пресеты · на слух · 29.11»);

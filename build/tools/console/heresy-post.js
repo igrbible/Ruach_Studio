@@ -2522,7 +2522,7 @@
   // and the canvas without a word until F5. Now a 404 (an older lab) is none; any other refusal is said under the steps and asked again every 10 s
   // for two minutes, then said once more with F5 as the way
   // HERESY 3242 (DAW Ф4 · 06 and Ф3 · 04 on the Refiner's canvas, 2.2.0 dark): asked with next=1 while Engine → Defaults → «DAW: next features» is
-  // on, as the DAW's Chain card asks (3176), so «Plugin (VST3, LV2)» and «Instrument (DDSP)» are nodes too; the switch moved with the page open, asked
+  // on, as the DAW's Chain card asks (3176), so «Plugin (VST3, LV2)» is a node too; the switch moved with the page open, asked
   // again, and a step the new answer no longer lists (the next release's, the switch off) leaves the list and the canvas, no reload
   function plugNext() { return !!(window.ruachDawNext && window.ruachDawNext()); }
   function plugNextMoved() { if (plug.asked !== undefined && plug.asked !== plugNext()) loadPlugins(); }
@@ -2629,15 +2629,15 @@
     d.querySelector(".pl-source").addEventListener("change", function () { this.dataset.touched = "1"; });   // HERESY 1465: his pick stays
     if (s.builtin && /^(pianoteq|organteq|airteq)$/.test(s.pstep) && window.HeresyPianoteq) window.HeresyPianoteq.mount(d, s.pstep);   // HERESY 1977, 2036: Modartt's own panel
     if (s.builtin && s.pstep === "nam" && window.HeresyNam) window.HeresyNam.mount(d, s);   // HERESY 2987: the Amp (NAM) step's captures, read anew at each opening
-    if (s.builtin && (s.pstep === "vst" || s.pstep === "ddsp")) plugPick(d, s);   // HERESY 3242: its plugin or instrument chosen from what the lab has here
+    if (s.builtin && s.pstep === "vst") plugPick(d, s);   // HERESY 3242: its plugin chosen from what the lab has here
     return d;
   }
-  // HERESY 3242: «Plugin (VST3, LV2)» and «Instrument (DDSP)» on the Refiner's canvas: the text field a step's panel keeps hidden (its plugin, its
-  // instrument) a choice of what the lab has here (GET /lab/vst/plugins with each one's audit, GET /lab/ddsp/instruments), asked once the panel is
+  // HERESY 3242: «Plugin (VST3, LV2)» on the Refiner's canvas: the text field a step's panel keeps hidden (its plugin) a choice of what the lab
+  // has here (GET /lab/vst/plugins with each one's audit), asked once the panel is
   // made (only with «DAW: next features» on, the only time the steps are listed); a plugin refused, not hosted here, or the lab failing said in
   // words, never as «none here»; a plugin's knobs stay its own defaults here (a lane's chain in the DAW sets them). No plugin chosen, no run
   function plugPick(d, s) {
-    var vst = s.pstep === "vst", key = vst ? "plugin" : "instrument", hid = d.querySelector('input[type="hidden"][data-pl-key="' + key + '"]');
+    var key = "plugin", hid = d.querySelector('input[type="hidden"][data-pl-key="' + key + '"]');
     var spec = (s.spec.params || []).filter(function (p) { return p.key === key; })[0];
     if (!hid || !spec || !window.fetch) return;
     var lab = document.createElement("label");
@@ -2652,25 +2652,24 @@
     var words = function (good, bad) {
       say.innerHTML = good.map(function (t) { return "<span>" + esc(t) + "</span>"; }).concat(bad.map(function (t) { return '<span class="is-bad" style="color:var(--bad,#c33)">' + esc(t) + "</span>"; })).join(" ");
     };
-    var gate = function () { if (vst) run.disabled = !sel.value; };
+    var gate = function () { run.disabled = !sel.value; };
     sel.addEventListener("change", gate);
     gate();
-    fetch(vst ? "/lab/vst/plugins" : "/lab/ddsp/instruments", { priority: "low" }).then(function (r) {
+    fetch("/lab/vst/plugins", { priority: "low" }).then(function (r) {
       return r.json().then(function (b) { if (!r.ok) throw new Error((b && b.error) || "HTTP " + r.status); return b; }, function () { throw new Error("HTTP " + r.status); });
     }).then(function (b) {
       var want = sel.dataset.want || "";
       delete sel.dataset.plWait; delete sel.dataset.want;
-      var all = (vst ? b.plugins : b.instruments) || [], ok = all.filter(function (x) { return x.ok && (!vst || x.hosted); });
-      var no = all.filter(function (x) { return !x.ok; }), off = vst ? all.filter(function (x) { return x.ok && !x.hosted; }) : [];
-      sel.innerHTML = (vst ? '<option value="">' + esc(tr("choose a plugin")) + "</option>" : "") + ok.map(function (x) {
-        return '<option value="' + esc(x.id) + '" translate="no">' + esc(x.name + (vst ? " · " + String(x.format || "").toUpperCase() : "")) + "</option>"; }).join("");
-      if (!vst && !ok.length) sel.innerHTML = '<option value="">' + esc(tr("No DDSP instrument here yet: one is trained from a recording of an instrument (lab/ddsp_train.py) and put in user/ddsp/")) + "</option>";
+      var all = b.plugins || [], ok = all.filter(function (x) { return x.ok && x.hosted; });
+      var no = all.filter(function (x) { return !x.ok; }), off = all.filter(function (x) { return x.ok && !x.hosted; });
+      sel.innerHTML = '<option value="">' + esc(tr("choose a plugin")) + "</option>" + ok.map(function (x) {
+        return '<option value="' + esc(x.id) + '" translate="no">' + esc(x.name + " · " + String(x.format || "").toUpperCase()) + "</option>"; }).join("");
       if (want && ok.some(function (x) { return x.id === want; })) sel.value = want;   // the setup's choice, set now its list came
       var good = [], bad = [];
       if (want && sel.value !== want) bad.push(tr("The setup's choice is not here: {0}").replace("{0}", want.replace(/^.*\//, "")));
-      if (vst && ok.length) good.push(tr("Its knobs stay the plugin's own here; a lane's chain in the DAW sets them"));
-      if (vst && !all.length) good.push(tr("No plugin here yet: put a VST3 or LV2 bundle into user/audio-plugins/ or the system's plugin folders"));
-      if (no.length) bad.push((vst ? tr("Never loaded, its audit refused it: {0}") : tr("No DDSP instrument here reads: {0}")).replace("{0}", no.map(function (x) { return x.name + " (" + (x.why || "") + ")"; }).join("; ")));
+      if (ok.length) good.push(tr("Its knobs stay the plugin's own here; a lane's chain in the DAW sets them"));
+      if (!all.length) good.push(tr("No plugin here yet: put a VST3 or LV2 bundle into user/audio-plugins/ or the system's plugin folders"));
+      if (no.length) bad.push(tr("Never loaded, its audit refused it: {0}").replace("{0}", no.map(function (x) { return x.name + " (" + (x.why || "") + ")"; }).join("; ")));
       if (off.length) good.push(tr("Not played here: {0}").replace("{0}", off.map(function (x) { return x.name + " (" + x.not_hosted + ")"; }).join("; ")));
       words(good, bad);
       gate();
@@ -2678,7 +2677,7 @@
     }, function (e) {
       delete sel.dataset.plWait;                    // the setup's choice stays kept (fieldsOf), its list never came
       sel.innerHTML = '<option value="">\u2014</option>';
-      words([], [(vst ? tr("The plugins did not load: {0}") : tr("The DDSP instruments did not load: {0}")).replace("{0}", (e && e.message) || String(e))]);
+      words([], [tr("The plugins did not load: {0}").replace("{0}", (e && e.message) || String(e))]);
       gate();
     });
   }

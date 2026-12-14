@@ -26,6 +26,10 @@ step "② the CUDA toolkit 12.8"
 echo "  nvcc $(ruach_nvcc_release "$RUACH_CUDA_HOME/bin/nvcc") in $RUACH_CUDA_HOME · C++: ${CXX:-$(command -v c++ || command -v g++ || echo none)} $("${CXX:-g++}" -dumpversion 2>/dev/null)"
 
 step "③ Python 3.12: .venv (the Studio) and .venv-art (the Artist), about 16 GB"
+# HERESY 3300 (the 2.1.2 Windows VM round 3: on a line of 50-80 KB/s uv gave up on PyTorch's index after its own 30 s for a read): a slow line's
+# patience for uv's Python and pip's packages here (lab/install-venv.sh sets pip's too): 300 s for a read, five retries; what you set stays.
+# HERESY 3350 (GitHub issue #31, a 5 Mb/s line): uv four downloads at a time, not its own 50, as every installer of the Studio
+export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-300}" UV_HTTP_RETRIES="${UV_HTTP_RETRIES:-5}" PIP_DEFAULT_TIMEOUT="${PIP_DEFAULT_TIMEOUT:-300}" UV_CONCURRENT_DOWNLOADS="${UV_CONCURRENT_DOWNLOADS:-4}"
 for v in .venv .venv-art; do
     [ -x "$v/bin/python" ] && continue
     [ -e "$v" ] && stop "$v is here but has no Python in it: move it away (or Reset) and install again"

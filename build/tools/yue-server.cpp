@@ -1071,6 +1071,37 @@ static std::string library_entry_json(const std::string & name) {
     return out;
 }
 
+// HERESY 3361 (Viktor 05.12.2026: «на паспорт карточек Музыканта и Чтеца… добавить бы просчёт RTF… Многих интересует, какая скорость генераций
+// аудио»): the run that made a take, in its meta.json's "rtf": the seconds of audio the run made (all its takes), the seconds it took (the engine's own
+// «… s of audio in … s (…x realtime)»), how many takes it made, the device it ran on (ggml's name of the engine's one backend, CUDA0, SYCL0, Vulkan0,
+// CPU, as «[Load] LM backend: …» says it, and the device's own description) and what ran: "song" (the pipeline: a song, a new sound, an extension)
+// or "decode" (kept latents through a decoder alone). A take's RTF is its run's, audio over seconds, the same for every take of a run; a take made
+// before has none, and the page shows none rather than a guess. Nothing is written for a run with no time or no audio
+struct RunSpeed {
+    double       audio   = 0.0;
+    double       seconds = 0.0;
+    int          takes   = 0;
+    const char * run     = "song";
+};
+
+static void run_speed_json(yyjson_mut_doc * doc, yyjson_mut_val * root, const RunSpeed * sp) {
+    if (!sp || !(sp->audio > 0.0) || !(sp->seconds > 0.0) || sp->takes < 1) {
+        return;
+    }
+    ggml_backend_t     b   = g_pipeline.kv_backend.backend;   // the backend every module shares (backend_init: «(shared)»)
+    ggml_backend_dev_t dev = b ? ggml_backend_get_device(b) : nullptr;
+    const char *       nm  = b ? ggml_backend_name(b) : nullptr;
+    const char *       ds  = dev ? ggml_backend_dev_description(dev) : nullptr;
+    yyjson_mut_val *   o   = yyjson_mut_obj(doc);
+    yyjson_mut_obj_add_real(doc, o, "audio", std::round(sp->audio * 100.0) / 100.0);
+    yyjson_mut_obj_add_real(doc, o, "seconds", std::round(sp->seconds * 100.0) / 100.0);
+    yyjson_mut_obj_add_int(doc, o, "takes", sp->takes);
+    yyjson_mut_obj_add_strcpy(doc, o, "backend", nm ? nm : "");
+    yyjson_mut_obj_add_strcpy(doc, o, "device", ds ? ds : "");
+    yyjson_mut_obj_add_strcpy(doc, o, "run", sp->run);
+    yyjson_mut_obj_add_val(doc, root, "rtf", o);
+}
+
 // Save one rendered track into the library: audio, replay request, meta
 // HERESY 2011 (the audit of 02.11.2026, P2): with a library, the two newest finished results stay for a client that asks ?result right after its
 // job; an older one whose every track is in the library is let go (its ?result: 410 with the takes' names). Without a library nothing is let go.
@@ -1107,7 +1138,9 @@ static std::string library_save(const Yue2Request & replay,
                                 int                 variation,
                                 bool                provided_score,
                                 double              render_seconds,
-                                std::string *       why = nullptr) {   // HERESY 2132: a refusal said to the job, not only to the log
+                                std::string *       why     = nullptr,          // HERESY 2132: a refusal said to the job, not only to the log
+                                const std::string & made_by = std::string(),    // HERESY 3356: a decode's model, the take it decoded
+                                const RunSpeed *    speed   = nullptr) {        // HERESY 3361: the run that made it
     std::lock_guard<std::mutex> lock(mtx_library);
     char                        stamp[32];
     time_t                      now = time(nullptr);
@@ -1167,6 +1200,7 @@ static std::string library_save(const Yue2Request & replay,
         yyjson_mut_obj_add_val(doc, root, "kv_fit", kf);
     }
     yyjson_mut_obj_add_real(doc, root, "render_seconds", render_seconds);
+    run_speed_json(doc, root, speed);   // HERESY 3361
     yyjson_mut_obj_add_int(doc, root, "song", song_index);
     yyjson_mut_obj_add_int(doc, root, "variation", variation);
     yyjson_mut_obj_add_bool(doc, root, "provided_score", provided_score);
@@ -1188,8 +1222,11 @@ static std::string library_save(const Yue2Request & replay,
         yyjson_mut_obj_add_val(doc, root, "stages", st);
     }
     {
-        std::lock_guard<std::mutex> settings_lock(mtx_settings);   // HERESY 1661: the backbone the job named, else the Engine's
-        yyjson_mut_obj_add_strcpy(doc, root, "model", replay.backbone.empty() ? g_settings.model.c_str() : replay.backbone.c_str());
+        std::lock_guard<std::mutex> settings_lock(mtx_settings);   // HERESY 1661: the backbone the job named, else the Engine's; 3356: a decode, its source's
+        const char * model = !made_by.empty()         ? made_by.c_str() :
+                             !replay.backbone.empty() ? replay.backbone.c_str() :
+                                                        g_settings.model.c_str();
+        yyjson_mut_obj_add_strcpy(doc, root, "model", model);
     }
     char * json = yyjson_mut_write(doc, YYJSON_WRITE_PRETTY, NULL);
     ok          = ok && json && write_file_synced(dir + "/meta.json", json);   // HERESY 2083b
@@ -1540,6 +1577,21 @@ static std::string take_title(const std::string & dir, const std::string & name)
         yyjson_doc_free(meta);
     }
     return title;
+}
+
+// HERESY 3356: a take's model (its meta.json's), "" where it names none: the name a decode of its kept latents keeps, since no backbone runs in one
+static std::string take_model(const std::string & dir) {
+    std::string  model;
+    std::string  meta_txt = read_file(dir + "/meta.json");
+    yyjson_doc * meta     = yyjson_read(meta_txt.c_str(), meta_txt.size(), 0);
+    yyjson_val * v        = meta ? yyjson_obj_get(yyjson_doc_get_root(meta), "model") : nullptr;
+    if (v && yyjson_is_str(v)) {
+        model = yyjson_get_str(v);
+    }
+    if (meta) {
+        yyjson_doc_free(meta);
+    }
+    return model;
 }
 
 // A take's title and lyrics (request.json), for file tags
@@ -2691,11 +2743,22 @@ static void decode_job(std::shared_ptr<Job> job, const Yue2Request & request) {
     if (replay.parent.empty()) {
         replay.parent = from;
     }
+    // HERESY 3356 (the verifier of 3355; Viktor's plan: «Перекодированный дубль называет не ту модель»): no backbone runs in a decode, so the take it
+    // writes is named after the take it decodes (its meta's model), never the Engine's choice of the moment. Asked with no backbone (the engine's own
+    // API, a kitchen's script), a YuE2 3B take decoded by RS x3 v2 came back called RS-FTW-4.6B-BF16, its licence row with it. The name only: the
+    // request is kept as sent, so the decoded take sings a new sound, an extension or a retake on what its source would. A source naming no model
+    // leaves it as before: the request's backbone, else the Engine's
+    std::string made_by = take_model(g_outputs_dir + "/" + from);
     std::vector<std::string> request_parts = { request_to_json(&replay) };
     std::vector<std::string> audio_parts   = { audio };
     if (!g_outputs_dir.empty()) {
+        RunSpeed run_speed;   // HERESY 3361: the decoder alone
+        run_speed.audio   = (double) song.T_audio / YUE2_SAMPLE_RATE;
+        run_speed.seconds = render_seconds;
+        run_speed.takes   = 1;
+        run_speed.run     = "decode";
         std::string name = library_save(replay, audio, is_mp3, song, 0, 1, 0, 0, !request.abc.empty() && !request.score_planned, render_seconds,
-                                        &job->library_error);
+                                        &job->library_error, made_by, &run_speed);
         if (!name.empty()) {
             job->takes.push_back(name);
             latents_save(g_outputs_dir + "/" + name, song);
@@ -2917,6 +2980,12 @@ static void run_job(std::shared_ptr<Job> job, Yue2Request request) {
     // carries its semantic stream, its score and the seeds it consumed, so a
     // resubmit reproduces it without the autoregression.
     const int                       M = request.synth_batch_size;
+    RunSpeed                        run_speed;   // HERESY 3361: the run's own count, as «[Pipeline] Done: … s of audio in … s» says it
+    for (const Yue2Song & made : songs) {
+        run_speed.audio += (double) made.T_audio / YUE2_SAMPLE_RATE;
+    }
+    run_speed.seconds = render_seconds;
+    run_speed.takes   = (int) songs.size();
     std::vector<std::string>        audio_parts;
     std::vector<std::string>        request_parts;
     std::vector<std::vector<float>> latents;
@@ -2961,7 +3030,7 @@ static void run_job(std::shared_ptr<Job> job, Yue2Request request) {
         if (!g_outputs_dir.empty()) {
             std::string name = library_save(replay, audio_parts.back(), is_mp3, song, (int) t, (int) songs.size(),
                                             (int) t / M, (int) t % M, !request.abc.empty() && !request.score_planned, render_seconds,
-                                            &job->library_error);
+                                            &job->library_error, std::string(), &run_speed);
             if (!name.empty()) {
                 job->takes.push_back(name);
                 latents_save(g_outputs_dir + "/" + name, song);   // HERESY 1168: for another decoder, in seconds

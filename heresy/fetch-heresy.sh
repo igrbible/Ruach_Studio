@@ -363,10 +363,30 @@ if want extras; then
   # HERESY 3207 (the 2.1.0 Windows soak, round 7: «Our decoders: 0 here, 1 not» beside the default v1, here and in use): every install brings v1
   # alone (launcher/fetch_models.py; fetch-models.sh v2 only where it is here already), and the check held v1 and v2 as one row. v1 a row of its own,
   # what the install promises; v2 a row of its own, fetched with the part as before, and in a check said as optional: listed, not counted missing
-  part extras "Our decoders: YuE2-VAE-RS x3 v1, the Studio's default, and v2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"
+  part extras "Our decoders: YuE2-VAE-RS x3 v1, the Studio's default, and v2, v3.1, v3.2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"
   hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v1-F32.gguf (our default decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf"
   OPTIONAL="the Studio sings with v1, its default; this part's Fetch brings v2" \
     hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v2-F32.gguf (our second decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"
+  # HERESY 3326 (Viktor 08.12.2026 ~20:30: «Выложить в паблик эти две версии адаптеров, с их замерами, и включить в Студию в загрузки. А именно x3 v3s
+  # как x3 v3.1 и x3 v3p как x3 v3.2»): x3_v3.1 and x3_v3.2, a row each, optional as v2, from their own pin (goldhub/YuE2-RS-Finetunes#vae-v3; the
+  # repo's other files keep theirs); no pin line, no rows
+  XREV=$(awk -v k="goldhub/YuE2-RS-Finetunes#vae-v3" '$1 == k {print $2; exit}' "$PINS" 2>/dev/null)
+  if [ -n "$XREV" ]; then
+    for v in 3.1 3.2; do
+      PIN_AS="$XREV" OPTIONAL="the Studio sings with v1, its default; this part's Fetch brings v2, v3.1, v3.2" \
+        hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v$v-F32.gguf (our decoder x3_v$v)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v$v-F32.gguf"
+    done
+  fi
+  # HERESY 3437 (Viktor 13.12.2026: «цепочка на торче пусть поётся по умолчанию, если у чела есть NVIDIA GPU, а если на CPU - то… v2»): the 256 chain,
+  # U1 v1 165K and D256 v1 60K (PyTorch: the lab decodes with them, lab/vae256/), a row each, optional as v2, from their own pin
+  # (goldhub/YuE2-RS-Finetunes#vae-256) into the chain's place (RS_ENGINE_VAE256); no pin line, no rows
+  CREV=$(awk -v k="goldhub/YuE2-RS-Finetunes#vae-256" '$1 == k {print $2; exit}' "$PINS" 2>/dev/null)
+  if [ -n "$CREV" ]; then
+    for f in YuE2-VAE-RS-U1_v1_165K YuE2-VAE-RS-D256_v1_60K; do
+      PIN_AS="$CREV" OPTIONAL="the 256 chain decodes on an NVIDIA card; x3 v2 on the processor" \
+        hf_into "${RS_ENGINE_VAE256#"$ROOT"/}/$f.safetensors (the 256 chain)" goldhub/YuE2-RS-Finetunes "VAE-RS/$f.safetensors"
+    done
+  fi
 fi
 
 # 08.11.2026: the transcriber (covers from a recording) is a part of its own, no longer fetched with every install: SheetSage2's head
@@ -805,7 +825,7 @@ if [ -n "$TRAINER" ]; then
     bf16) T_FILE=checkpoints/yue2_3b_bf16.safetensors; SIZE="7.8 GB" ;;   # paths: repo
     int8) T_FILE=checkpoints/yue2_3b_int8_convrot.safetensors; SIZE="4.0 GB" ;;   # paths: repo
     ftw-bf16) T_FILE=checkpoints/yue2_rs_ftw_4.6b_bf16.safetensors; T_INC=comfyui/yue2_rs_ftw_4.6b_bf16.safetensors; SIZE="9.8 GB"   # paths: repo
-              T_REPO=goldhub/YuE2-RS-FTW-4.6B; T_FROM=YuE2-RS-FTW-4.6B ;;
+              T_REPO=goldhub/YuE2-RS-FTW-4.6B_v2; T_FROM=YuE2-RS-FTW-4.6B ;;
     *) echo "${R}--trainer takes bf16, int8 or ftw-bf16${X}"; exit 2 ;;
   esac
   [ -n "$T_INC" ] || T_INC="checkpoints/comfy/$T_FILE"   # paths: repo
@@ -819,7 +839,14 @@ if [ -n "$TRAINER" ]; then
     read -r answer; case "$answer" in y|Y|yes|да|Да) ;; *) go=0; echo "${D}          not downloaded${X}" ;; esac
   fi
   [ $go = 1 ] && hf_into "${RS_COMFY#"$ROOT"/}/$T_FILE ($T_FROM)" $T_REPO "$T_INC"
-  hf_into "${RS_ENGINE_TOKENIZERS#"$ROOT"/}/yue2-mothersuperior-realaudio-tokenizer-v4 (its head)" goldhub/Ruach_Studio_Models_v2 "checkpoints/yue2-mothersuperior-realaudio-tokenizer-v4/*"   # paths: repo
+  # HERESY 3328 (Viktor 08.12.2026: «v4 токенизатор к хуям»): the cache reads with the joint v9 head alone, the one weight of the tokenizer folder it
+  # needs, from its own pin (the main pin holds the v4 head only), with its authors' card beside it (README.md: what it is, CC BY-NC 4.0); the folder
+  # keeps the name of Mothersuperior's repository
+  TREV=$(awk -v k="goldhub/Ruach_Studio_Models_v2#tokenizer-v9" '$1 == k {print $2; exit}' "$PINS" 2>/dev/null)
+  if [ -z "$TREV" ]; then say_fail "the tokenizer head (v9)" "(heresy/hf-revisions.txt pins no goldhub/Ruach_Studio_Models_v2#tokenizer-v9)"
+  else PIN_AS="$TREV" hf_into "${RS_ENGINE_TOKENIZERS#"$ROOT"/}/yue2-mothersuperior-realaudio-tokenizer-v4 (its v9 head and its card)" goldhub/Ruach_Studio_Models_v2 \
+         "checkpoints/yue2-mothersuperior-realaudio-tokenizer-v4/tokenizer_head_joint_v9.safetensors" "checkpoints/yue2-mothersuperior-realaudio-tokenizer-v4/README.md"   # paths: repo
+  fi
   if [ $go = 1 ] || [ $MODE = check ]; then hf_into "${RS_MISC#"$ROOT"/}/MERT-v2-FullSong (m-a-p)" goldhub/Ruach_Studio_Models_v2 "checkpoints/MERT-v2-FullSong/*"      # HERESY 1303: here, fetched, or said · paths: repo
   elif [ -s "$MERT_DIR/model.safetensors" ]; then say_here "$MERT_DIR" "(m-a-p/MERT-v2-FullSong)"
   else say_miss "$MERT_DIR" "(2.5 GB: --trainer fetches it with the base)"; fi
@@ -887,7 +914,7 @@ fi
 # safest of the First Wave, only where the pinned repo has no RS-TW yet; there is no Q5_K_M of either, so a Q5_K_M install keeps m-a-p's alone.
 # --fw fetches any of the seven, asked.
 FW_REPO=goldhub/YuE2-RS-Finetunes
-FTW_REPO=goldhub/YuE2-RS-FTW-4.6B   # HERESY 3140: the Studio's default from 2.1.0, from its own repo (its GGUFs at the root), into models/engine/yue2/
+FTW_REPO=goldhub/YuE2-RS-FTW-4.6B_v2   # HERESY 3436: v2; HERESY 3140: the Studio's default from 2.1.0, from its own repo (its GGUFs at the root), into models/engine/yue2/
 # HERESY 2065 (Viktor 04.11.2026: «выставляй дефолтную модель в Студии — RS-TW-2.0 для среза 2.0.6. Она у нас лучшая и безопасная по силе слияния»): the part brings RS-TW 2.0x0.75
 # at that quant when it is here already or the repo has it at its pin; RS-FW 2.4x0.75, as before, where the pinned repo has no RS-TW yet (said aloud).
 # Offline (the pinned file list unread) it is RS-TW, as on any other day: the row then says «unknown», as RS-FW's would

@@ -1484,6 +1484,8 @@ def _arranged(led, spans):
         meta.update({"title": led["title"], "created": int(time.time()), "seconds": said["seconds"], "favorite": False, "truncated": False})
         for k in ("rating", "edited"):
             meta.pop(k, None)
+        # HERESY 3362: its «rtf» kept, unlike takeedit.make's: the render goes to the trash right after (_phase_e), so this take is the one its run
+        # leaves in the Library, the run counted once in Engine → Studio performance, the passport saying the render's run as its «made in» does
         (tmp / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=4), encoding="utf-8")
         (tmp / "request.json").write_text(json.dumps(rq, ensure_ascii=False), encoding="utf-8")
         tmp.rename(P["outputs"] / new)

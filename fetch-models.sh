@@ -63,7 +63,7 @@ V2=goldhub/Ruach_Studio_Models_v2      # HERESY 1445: m-a-p's GGUFs (Serveurpers
 FT=goldhub/YuE2-RS-Finetunes           # HERESY 1794: Ruach Studio's own fine-tunes; 2065: RS-TW 2.0x0.75, the Studio's default until 2.1.0
 # HERESY 3140 (Viktor 01.12.2026: «включать нашу 4.6B модель + x3 v1 декодер основными по дефолту»; «модель 4.6B тянем из её собственного репо»):
 # YuE2-RS-FTW-4.6B, the Studio's default from 2.1.0, from its own repo (its GGUFs at the root), so its counter says who takes it
-FTW=goldhub/YuE2-RS-FTW-4.6B
+FTW=goldhub/YuE2-RS-FTW-4.6B_v2   # HERESY 3436: v2, its own repo (v1's same names at goldhub/YuE2-RS-FTW-4.6B)
 RS=$FT                                 # HERESY 2329: our decoders, YuE2-VAE-RS x3 v1 (the Studio's default, 2306) and v2, float32; HERESY 2330 (11.11.2026): public now, in goldhub/YuE2-RS-Finetunes under VAE-RS/ (the private goldhub/YuE2-VAE-RS no more)
 V2R=$(hf_rev $V2); FTR=$(hf_rev $FT); RSR=$(hf_rev $RS); FTWR=$(hf_rev $FTW)
 V2REF=$(awk -v k="$V2#refined" '$1 == k {print $2; exit}' "$ROOT/heresy/hf-revisions.txt" 2>/dev/null)   # HERESY 2388: the Refined mode's own pin

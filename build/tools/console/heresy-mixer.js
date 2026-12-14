@@ -686,9 +686,10 @@
     var sp = splitChoice(), dup = !!sp && S.sets.some(function (x) { return x.dir === "derived/" + sp.name; });
     h += '</div><p class="row-hint mono mx-split-name" translate="no">' + esc((dup ? tr("This split is here already: {0}") : tr("The set will be named {0}")).replace("{0}", sp ? sp.name : "…")) + "</p>";
     if (!first && S.info && S.info.mode && c.mode !== S.info.mode) h += '<p class="row-hint">' + esc(tr("In another mode only the stems of the same names become versions of these lanes")) + "</p>";
-    if (gone.length) h += '<p class="row-hint">' + esc(tr("Not here yet: {0}. Engine → Models and LoRAs fetches them").replace("{0}", gone.join(", "))) + "</p>";
+    if (gone.length) h += '<p class="row-hint mx-split-gone"><span class="pack-say">' + esc(tr("Not here yet: {0}. Engine → Models and LoRAs fetches them").replace("{0}", gone.join(", "))) +
+      "</span>" + packBtn("stemmers") + "</p>";   // HERESY 3329: with the button to the Stemmer engines' row in Engine → Models and LoRAs
     var msg = S.splitMsg || { t: "", bad: false };   // the split's own line: where the take has no stems yet, the head (and its line) is not there
-    h += '<p class="row-hint mono mx-split-state' + (msg.bad ? " is-bad" : "") + '" id="mxSplitState"' + (msg.t ? "" : " hidden") + ">" + esc(msg.t) + "</p>";
+    h += '<p class="row-hint mono mx-split-state' + (msg.bad ? " is-bad" : "") + '" id="mxSplitState"' + (msg.t ? "" : " hidden") + ">" + esc(msg.t) + packBtn(msg.pack) + "</p>";
     return h + '<div class="mx-split-acts"><button type="button" class="btn primary small" id="mxSplitGo"' + (dup || S.splitBusy || !S.take ? " disabled" : "") + ">" + esc(tr("Split into lanes")) + "</button>" +
       (first ? "" : '<button type="button" class="btn ghost small" id="mxSplitX">' + esc(tr("Cancel")) + "</button>") + "</div>";
   }
@@ -700,10 +701,12 @@
     host.innerHTML = host.hidden ? "" : splitHtml(first);
     if (!splitEngInfo() && !S.splitAsked && D && D.loadEngines) { S.splitAsked = true; D.loadEngines().then(function () { S.splitPick = null; splitPaint(); }); }
   }
-  function splitSay(t, bad) {                         // the split's line and the head's, whichever is there
-    S.splitMsg = { t: t || "", bad: !!bad };
+  // HERESY 3329: Engine → Models' button at a part's row (heresy-weights.js packButton), " " before it; "" for no part or no card
+  function packBtn(pack) { var W = window.HeresyWeights; return pack && W && W.packButton ? " " + W.packButton(pack) : ""; }
+  function splitSay(t, bad, pack) {                   // the split's line and the head's, whichever is there
+    S.splitMsg = { t: t || "", bad: !!bad, pack: pack || "" };   // HERESY 3329: pack, the part a refusal needs
     var el = $("mxSplitState");
-    if (el) { el.textContent = t || ""; el.hidden = !t; el.classList.toggle("is-bad", !!bad); }
+    if (el) { el.textContent = t || ""; el.hidden = !t; el.classList.toggle("is-bad", !!bad); if (pack && packBtn(pack)) el.insertAdjacentHTML("beforeend", packBtn(pack)); }
     say(t, bad);
   }
   function splitGo(hw) {
@@ -736,7 +739,8 @@
       if (D && D.refresh) D.refresh();                 // the tree read again: the first split opens here, a second one is versions of these lanes
     }).catch(function (e) {
       if (!mine()) return;
-      splitSay(tr("Could not split: {0}").replace("{0}", (e && e.message) || String(e)), true);
+      var Dv = window.HeresyDerived;                   // HERESY 3329: refused for a part not here: its button too
+      splitSay(tr("Could not split: {0}").replace("{0}", (e && e.message) || String(e)), true, Dv && Dv.stemPack ? Dv.stemPack(e && e.message) : "");
       if (e && e.busy && window.HeresyDialog && window.HeresyDialog.cardsBusy) {   // HERESY 3020: the cards busy: the processor, a wait, or Cancel
         window.HeresyDialog.cardsBusy(e.busy).then(function (choice) { if (choice && mine()) splitGo(choice); });
       }
@@ -1222,6 +1226,12 @@
     setTimeout(function () { if (S.info) { names().forEach(draw); paintPlayhead(); } }, 80);
   }
   document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && isFull()) setFull(false); });
+  // HERESY 3329: Engine → Models' button in the DAW (the split's engines not here, a split refused for them) opens the Engine, which stands under the
+  // DAW over the whole window (z-index 36 against 60): the DAW comes back into the Refiner first, before the card's own handler opens it
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest("#dawPanel button[data-pack]") : null;
+    if (b && !b.disabled && isFull()) setFull(false);
+  }, true);
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && isFull() && !document.fullscreenElement && !document.querySelector(".hd-back")) { setFull(false); return; }
     if (e.key !== "F11" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
@@ -1936,10 +1946,10 @@
              ref: { on: on, spec: on ? S.ref.spec || "" : "", gain: on ? db(S.ref.match || 0) : 1 } };
   }
   // DAW Ф4 · 06, stage B, the page's half of HERESY 3246 (2.2.0, dark: «DAW: next features»): a lane's chain whose links are all plugins of the user's in
-  // VST3 (four at most) plays inside the Forge way's pieces, sent with the mix as the strip's «plugins» ({plugin, values, raw}, the lab's contract), so
+  // VST3, LV2 or CLAP (four at most; LV2 and CLAP since HERESY 3308) plays inside the Forge way's pieces, sent with the mix as the strip's «plugins» ({plugin, values, raw}, the lab's contract), so
   // Play hears a knob from the next piece and not only after a render. It plays on the version the lane plays or, when that is the chain's own render,
   // on the version it was rendered from (never twice); a lane put back on a version a render was made from («The version before», or chosen) plays it
-  // as it is. A bus bounced into a lane: the bus's chain on that lane. A chain with any other link, an LV2 or CLAP plugin, a plugin not chosen yet or
+  // as it is. A bus bounced into a lane: the bus's chain on that lane. A chain with any other link, a plugin not chosen yet or
   // more than four plays its render as before; the master's chain is its Print. Mix in the Forge way mixes it as heard; the Live way, as before
   function plugChain(n) {                            // the links as the lab's «plugins», or null when this lane's chain cannot play in the pieces
     if (!dawNext() || n === REST) return null;
@@ -1950,7 +1960,7 @@
     if (!on.length || on.length > 4) return null;
     for (var i = 0; i < on.length; i++) {
       var p = on[i].params || {}, id = String(p.plugin || ""), st;
-      if (on[i].gate || on[i].plugin !== "ruach" || on[i].sid !== "vst" || !/\.vst3$/i.test(id.split("#")[0])) return null;
+      if (on[i].gate || on[i].plugin !== "ruach" || on[i].sid !== "vst" || !/\.(vst3|lv2|clap)$/i.test(id.split("#")[0])) return null;   // HERESY 3308: LV2 and CLAP too
       try { st = p.state ? JSON.parse(p.state) : {}; } catch (e) { return null; }
       var o = { plugin: id, values: (st && st.values) || {} };
       if (st && st.raw) o.raw = String(st.raw);

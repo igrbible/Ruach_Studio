@@ -170,6 +170,8 @@
     return (m ? m[1] : q ? q[1] : "").toLowerCase();
   }
   function saved(a, how) {
+    var own = a.getAttribute("download"), fit = own ? fitFileName(own) : own;
+    if (fit !== own) a.setAttribute("download", fit);        // HERESY 3342: the link's own name cut to what a disk takes, before the browser reads it
     var href = a.href || "", file = a.getAttribute("download") || "", name = "";
     try { var u = new URL(href, location.href); if (u.protocol !== "blob:" && u.protocol !== "data:") { name = u.searchParams.get("name") || ""; if (!file) file = decodeURIComponent(u.pathname.split("/").pop() || ""); } } catch (e) { /* no address of ours */ }
     var t = findTake(name);
@@ -210,7 +212,45 @@
     if (!this.isConnected && this.hasAttribute("download") && this.href) { var own = ours(this), how = own ? howFor(this) : null, b = saved(this, how); if (own) arm(this, b, null, how); }
     return realClick.apply(this, arguments);
   };
-  function handOver(href, file) { var a = document.createElement("a"); a.href = href; a.download = file || ""; realClick.call(a); }   // never put in the page: no row again
+  function handOver(href, file) { var a = document.createElement("a"); a.href = href; a.download = fitFileName(file || ""); realClick.call(a); }   // never put in the page: no row again; 3342: a name the disk takes
+  // HERESY 3342 (Viktor 09.12.2026 ~13:30: «Баг в Студии с сохранением изображений из компаратора… сохранение предлагается только для 1>2 варианта»):
+  // four JPG saves of First and second failed with «An operation that depends on state cached in an interface object was made but the state had changed
+  // since it was read from disk». Measured in Chrome 148 on a virtual screen, its save window answered with a real click, the browser traced: the name
+  // offered (291 bytes) was cut by the browser to 255, the most a name may have on the disk, the file made under it, then its writer made its working
+  // copy beside it, NAME.crswap, 262 bytes: ENAMETOOLONG, which Chrome reports as that InvalidStateError. A name of 248 bytes saved, of 249 failed,
+  // whatever its letters. So every name the Studio offers (the save window's, a link's own a[download], the old way's) is cut to FILE_BYTES of UTF-8,
+  // counted decomposed (é as e and its accent, as a Mac's disk may keep it), and FILE_CHARS characters (a Windows path is 260 in all), on a whole
+  // letter (an accent, an emoji of several kept whole), at a word where one is near, «…» where it was cut, its extension kept
+  var FILE_BYTES = 240, FILE_CHARS = 180, SWAP_MOST = 248;   // SWAP_MOST: 255 less Chrome's «.crswap», measured: 248 saves, 249 fails
+  var U8 = typeof TextEncoder === "function" ? new TextEncoder() : null;
+  function utf8Len(s) { s = String(s == null ? "" : s); return U8 ? U8.encode(s).length : unescape(encodeURIComponent(s)).length; }
+  function fileNameBytes(s) { s = String(s == null ? "" : s); try { s = s.normalize("NFD"); } catch (e) { /* as it is */ } return utf8Len(s); }
+  function letters(s) {                                       // whole letters: graphemes where the browser can say, else code points with their marks
+    if (window.Intl && Intl.Segmenter) { try { return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s), function (x) { return x.segment; }); } catch (e) { /* below */ } }
+    var out = [];
+    Array.from(s).forEach(function (c) { var k = out.length - 1; if (k >= 0 && (/[\p{M}‍︎️]/u.test(c) || /‍$/.test(out[k]))) out[k] += c; else out.push(c); });
+    return out;
+  }
+  // HERESY 3381 (the verifier of 3342): a name with no extension of its own, «Long title … v3.2», kept «.2» as one and came out «…Long title….2»; now
+  // only a known extension is kept as such (a file the Studio or a browser would save: sound, MIDI and scores, lyrics, pictures, video, documents and data,
+  // archives, projects, models), a word before it kept with it as before (.reaper.zip, .words.lrc)
+  var KNOWN_EXT = /^(?:flac|wav|wave|mp3|ogg|oga|opus|m4a|aac|aif|aiff|aifc|wv|ape|alac|caf|wma|mka|mid|midi|kar|abc|musicxml|mxl|xml|lrc|lrcw|srt|vtt|ass|txt|md|json|jsonl|csv|tsv|yaml|yml|log|html|htm|pdf|svg|png|jpg|jpeg|webp|gif|bmp|tif|tiff|avif|heic|mp4|m4v|webm|mov|mkv|avi|zip|tar|gz|tgz|xz|bz2|zst|7z|rar|rpp|dawproject|als|flp|ptx|cpr|safetensors|gguf|pt|pth|ckpt|bin|onnx|sf2|sfz|fxp|ptq|crt|pem|cer)$/i;
+  function fileExtOf(name) {
+    var m = /(\.[A-Za-z][A-Za-z0-9]{0,7})?\.([A-Za-z0-9]{1,11})$/.exec(name);
+    return m && m.index > 0 && KNOWN_EXT.test(m[2]) ? m[0] : "";
+  }
+  function fitFileName(name) {
+    name = String(name == null ? "" : name);
+    if (fileNameBytes(name) <= FILE_BYTES && name.length <= FILE_CHARS) return name;
+    var ext = fileExtOf(name);                                // .jpg, .reaper.zip (never v3.2.json: a version); 3381: never the «.2» of «v3.2» either
+    if (fileNameBytes(ext) > 24) ext = "";
+    var g = letters(ext ? name.slice(0, -ext.length) : name), end = "…" + ext, room = FILE_BYTES - fileNameBytes(end), chars = FILE_CHARS - end.length, used = 0, len = 0, k = 0;
+    for (; k < g.length; k++) { var b = fileNameBytes(g[k]); if (used + b > room || len + g[k].length > chars) break; used += b; len += g[k].length; }
+    var cut = g.slice(0, k);
+    for (var i = cut.length - 1; i > 0 && i >= cut.length - 24; i--) if (/^\s+$/.test(cut[i])) { cut = cut.slice(0, i); break; }   // its last word whole where its start is near
+    var stem = cut.join("").replace(/[\s·\-—–_,;:|([{→↔]+$/u, "");
+    return (stem || cut.join("")) + end;
+  }
   function dispName(cd) {                                     // Content-Disposition's name, for a link that gives none of its own
     var m = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(cd || ""), n = /filename\s*=\s*"?([^";]+)"?/i.exec(cd || "");
     try { if (m) return decodeURIComponent(m[1].trim()); } catch (e) { /* the plain name below */ }
@@ -228,6 +268,7 @@
   // a handle; null when the save window was closed; undefined when the browser would not ask (no API, no click of the user's): the old way then
   function pickPlace(name) {
     if (!canPick()) return Promise.resolve(undefined);
+    name = fitFileName(name);                                 // HERESY 3342: the name offered one the disk takes with the browser's working copy beside it
     var m = /\.([A-Za-z0-9]{1,8})$/.exec(name || ""), ext = m ? m[1].toLowerCase() : "", o = { suggestedName: name || "download", id: "ruach-studio", startIn: "downloads" }, go;
     if (SAVE_TYPES[ext]) { var acc = {}; acc[SAVE_TYPES[ext]] = ["." + ext]; o.types = [{ description: ext.toUpperCase(), accept: acc }]; }
     try { go = window.showSaveFilePicker(o); } catch (e) { return Promise.resolve(undefined); }
@@ -265,9 +306,20 @@
       });
     });
   }
-  function dropHandles() {                                    // the downloads' history cleared: their handles with it
-    FSA.handles = {}; FSA.gone = {};
-    hdb().then(function (db) { if (db) { try { db.transaction("handles", "readwrite").objectStore("handles").clear(); } catch (e) { /* none kept */ } } });
+  function dropHandles(keep) {                                // the downloads' history cleared: their handles with it (HERESY 3325: a download under way keeps its own)
+    keep = keep || [];
+    var kept = {};
+    keep.forEach(function (id) { if (FSA.handles[id]) kept[id] = FSA.handles[id]; });
+    FSA.handles = kept; FSA.gone = {};
+    hdb().then(function (db) {
+      if (!db) return;
+      try {
+        var st = db.transaction("handles", "readwrite").objectStore("handles");
+        if (!keep.length) { st.clear(); return; }
+        var c = st.openCursor();
+        c.onsuccess = function () { var k = c.result; if (!k) return; if (keep.indexOf(k.key) < 0) k.delete(); k.continue(); };
+      } catch (e) { /* none kept */ }
+    });
   }
   // gone, said only when the browser lets the page look and the file is not there; a look not allowed says nothing
   function checkGone(id) {
@@ -317,14 +369,14 @@
   // HERESY 3135: written into the place chosen as it comes; Saved once closed, under the name the user gave it
   function writeInto(h, href, b, L) {
     var w = null;
-    L.state = "wait"; live(b.id);
+    L.state = "wait"; L.step = "fetch"; live(b.id);
     soonSay(b, L);
     fetch(href, { credentials: "same-origin", signal: L.ctl ? L.ctl.signal : undefined }).then(function (r) {
       if (r.status !== 200) return httpError(r, L);
       L.total = +(r.headers.get("Content-Length") || 0);
-      L.state = "run"; live(b.id);
+      L.state = "run"; L.step = "open"; live(b.id);
       return h.createWritable().then(function (ws) {
-        w = ws;
+        w = ws; L.step = "write";
         if (!r.body || !window.TransformStream) return r.blob().then(function (blob) { L.got = blob.size; return ws.write(blob).then(function () { return ws.close(); }); });
         return r.body.pipeThrough(new TransformStream({ transform: function (c, out) { L.got += c.byteLength; live(b.id, true); out.enqueue(c); } })).pipeTo(ws);
       });
@@ -334,10 +386,32 @@
       redraw(b.id);
     }).catch(function (e) {
       if (w) { try { Promise.resolve(w.abort()).catch(function () { /* closed already */ }); } catch (x) { /* closed already */ } }
-      L.state = L.state === "stop" ? "stop" : "fail"; L.said = e && e.message || String(e);
+      L.state = L.state === "stop" ? "stop" : "fail"; L.said = e && e.message || String(e); L.why = whyFailed(e, L, h.name || b.file);
       live(b.id);
       dropEmpty(h, L.picked);
     });
+  }
+  // HERESY 3342: why a save failed, in words (the browser's own, a DOMException's, kept in the row's tip): the name too long for the disk (the writer's
+  // working copy refused, as measured), the place refused, the file changed since its place was chosen, no room, the connection broken; the server's
+  // own words as they were said. HERESY 3381 (the verifier of 3342, reading Chrome's file error mapping): InvalidStateError is what Chrome says for
+  // every error of the disk it leaves unclassified (FILE_ERROR_FAILED: ENAMETOOLONG, as 3342 measured, and EDQUOT, EFBIG, EINVAL…), with its stock words
+  // about a state that changed; so on a name the disk takes it is said as a reason the browser did not name, the likely ones listed, never as a file
+  // that changed (a file gone is NotFoundError in that mapping, and keeps its words)
+  function whyFailed(e, L, name) {
+    var n = (e && e.name) || "", o = { raw: (n && n !== "Error" ? n + ": " : "") + ((e && e.message) || String(e || "")) };
+    if (L.http || n === "AbortError") return o;
+    if (/^(NotAllowedError|SecurityError|NoModificationAllowedError)$/.test(n)) o.say = tr("Failed: the place refused it (no leave to write there: a folder the browser keeps from pages, or a read-only one). Save it somewhere else");
+    else if (L.step === "open" && utf8Len(name) > SWAP_MOST) o.say = tr("Failed: the name is too long for the disk ({0} bytes; beside the browser's temporary copy a name may have {1}). Save it again under a shorter name").replace("{0}", utf8Len(name)).replace("{1}", SWAP_MOST);
+    else if (n === "InvalidStateError") o.say = tr("Failed: the browser did not say why. Most often it is no room left on that disk or a disk quota reached, a file too big for that disk (over 4 GB on a FAT32 stick), a name too long for that disk or folder, or the file moved or changed after its place was chosen. Save it again, or somewhere else");   // HERESY 3381
+    else if (/^(NotFoundError|InvalidModificationError)$/.test(n)) o.say = tr("Failed: the file changed on disk after its place was chosen (moved, deleted or written by another program). Save it again");
+    else if (n === "QuotaExceededError") o.say = tr("Failed: no room left on that disk");
+    else if (n === "TypeError" && L.step !== "open") o.say = tr("Failed: the connection broke while the file was coming. Save it again");
+    return o;
+  }
+  function liveTip(L) {                                       // the row's words explained: handed (3135), or the browser's own words of a failure (3342)
+    if (L.state === "handed") return tr("The page read it and gave it to the browser, which saves it as it does: whether it was saved, and where, only the browser's own downloads say");
+    if (L.state === "fail" && L.why && L.why.say) return tr("The browser said: {0}").replace("{0}", L.why.raw);
+    return "";
   }
   function named(b, name, href) {                             // the row (and what the history will keep) under the name the user gave in the save window
     var row = data.downloads.filter(function (x) { return x.id === b.id; })[0];
@@ -377,12 +451,19 @@
     }).catch(function (e) {
       if (L.state === "browser") return;
       if (L.state === "wait" && !L.http && !(e && e.name === "AbortError")) { L.state = "browser"; live(b.id); handOver(href, file); return; }   // no answer read (a redirect elsewhere): the browser's own
-      L.state = L.state === "stop" ? "stop" : "fail"; L.said = e && e.message || String(e);
+      L.state = L.state === "stop" ? "stop" : "fail"; L.said = e && e.message || String(e); L.why = whyFailed(e, L, file);   // HERESY 3342
       live(b.id);
     });
   }
   function stopLive(id) { var L = LIVE[id]; if (L && (L.state === "wait" || L.state === "run")) { L.state = "stop"; if (L.ctl) L.ctl.abort(); live(id); } }
-  function bytes(n) { return n >= 1073741824 ? tr("{0} GB").replace("{0}", (n / 1073741824).toFixed(2)) : tr("{0} MB").replace("{0}", (n / 1048576).toFixed(1)); }
+  // HERESY 3381 (the verifier of 3342): KB under a megabyte, bytes under a kilobyte (a picture of First and second, 5 KB, read «Saved · 0.0 MB»), KB as
+  // Chrome's own downloads write them (one decimal under 100, whole from 100: 5.5 KB, 24.0 KB, 512 KB); those two looked up whole, number and unit, by
+  // the catalogs' «{#0} KB» and «{#0} B», which take a number only (a «{0} B» would turn any text ending in « B» to Б)
+  function bytes(n) {
+    n = +n || 0;
+    return n >= 1073741824 ? tr("{0} GB").replace("{0}", (n / 1073741824).toFixed(2)) : n >= 1048576 ? tr("{0} MB").replace("{0}", (n / 1048576).toFixed(1)) :
+      n >= 1024 ? tr((n < 102400 ? (n / 1024).toFixed(1) : String(Math.round(n / 1024))) + " KB") : tr(Math.round(n) + " B");
+  }
   function liveText(L) {
     if (L.state === "pick") return tr("Asking where to save it…");                       // HERESY 3135
     if (L.state === "cancel") return tr("Not saved: the save window was closed");
@@ -392,6 +473,7 @@
     if (L.state === "done") return tr("Saved") + " · " + bytes(L.got);
     if (L.state === "stop") return tr("Stopped");
     if (L.state === "browser") return tr("In the browser's own downloads");
+    if (L.why && L.why.say) return L.why.say;              // HERESY 3342: why, in words; the browser's own in the tip
     return tr("Failed: {0}").replace("{0}", L.said);
   }
   function liveHtml(id) {
@@ -399,7 +481,7 @@
     if (!L) return "";
     var on = L.state === "wait" || L.state === "run", w = L.state === "run" && L.total ? Math.min(100, L.got * 100 / L.total).toFixed(1) + "%" : "";
     return '<span class="hist-live" data-live="' + L.state + '"><span class="hist-bar" aria-hidden="true"><i' + (w ? ' style="width:' + w + '"' : "") + '></i></span>' +
-      '<span class="hist-live-t mono" role="status"' + (L.state === "handed" ? ' data-tip="' + esc(tr("The page read it and gave it to the browser, which saves it as it does: whether it was saved, and where, only the browser's own downloads say")) + '"' : "") + ">" + esc(liveText(L)) + '</span><button type="button" class="hist-act hist-stop" data-hist-stop="' + esc(id) + '"' +
+      '<span class="hist-live-t mono" role="status"' + (liveTip(L) ? ' data-tip="' + esc(liveTip(L)) + '"' : "") + ">" + esc(liveText(L)) + '</span><button type="button" class="hist-act hist-stop" data-hist-stop="' + esc(id) + '"' +
       (on ? "" : " hidden") + ' aria-label="' + esc(tr("Stop the download")) + '" data-tip="' + esc(tr("Stop the download")) + '">' + X_SVG + "</button></span>";
   }
   function live(id, often) {                                  // its row, where it is drawn: the state, the bar, the words (4 times a second at most)
@@ -411,7 +493,8 @@
     if (row && !el) { row.querySelector(".hist-main").insertAdjacentHTML("beforeend", liveHtml(id)); return; }   // drawn before it was read
     if (!el) return;
     el.dataset.live = L.state;
-    if (L.state === "handed") el.querySelector(".hist-live-t").dataset.tip = tr("The page read it and gave it to the browser, which saves it as it does: whether it was saved, and where, only the browser's own downloads say");   // HERESY 3135
+    var tip = liveTip(L), lt = el.querySelector(".hist-live-t");   // HERESY 3135: handed; 3342: a failure's own words
+    if (tip) lt.dataset.tip = tip; else delete lt.dataset.tip;
     el.querySelector(".hist-bar > i").style.width = L.state === "run" && L.total ? Math.min(100, L.got * 100 / L.total).toFixed(1) + "%" : "";
     el.querySelector(".hist-live-t").textContent = liveText(L);
     el.querySelector(".hist-stop").hidden = !(L.state === "wait" || L.state === "run");
@@ -513,7 +596,7 @@
     var all = data[tab] || [];
     rowsNow = rowsOf(tab);
     $("histClear").textContent = tr(tab === "plays" ? "Clear history" : "Clear downloads");
-    $("histClear").disabled = !all.length;
+    $("histClear").disabled = !clearable(tab).length;          // HERESY 3325: only downloads under way: nothing to clear
     $("histCount").textContent = find.trim() ? tr("{0} of {1}").replace("{0}", rowsNow.length).replace("{1}", all.length) : "";
     $("histFoot").textContent = tr(tab === "plays" ? "The last {0} days, at most {1} plays: kept by the Studio, the same in every browser that opens it" : "The last {0} days, at most {1} downloads: kept by the Studio, the same in every browser that opens it")
       .replace("{0}", KEEP[tab].days).replace("{1}", KEEP[tab].most) + (lab === false ? " " + tr("(for now in this browser: the Studio's lab learns the history at its next restart)") : "");
@@ -567,10 +650,18 @@
     paintActs();
     if (p && p.then) p.then(paintActs).catch(function (e) { paintActs(); toast(e && e.message || String(e), true); });
   }
+  // HERESY 3325 (Viktor 08.12.2026: «клик по "очистить" удаляет и активное скачивание. А потом по переклику по табу это скачивание на месте»):
+  // a download still under way is not history yet: Clear leaves its row and its handle, and takes everything else
+  function busy(id) { var L = LIVE[id]; return !!L && (L.state === "pick" || L.state === "wait" || L.state === "run"); }
+  function clearable(k) { return (data[k] || []).filter(function (x) { return k === "plays" || !busy(x.id); }); }
   function clearAsk(k) {
-    var D = window.HeresyDialog, n = (data[k] || []).length;
+    var D = window.HeresyDialog, gone = clearable(k), n = gone.length, keep = (data[k] || []).filter(function (x) { return gone.indexOf(x) < 0; }).map(function (x) { return x.id; });
+    if (!n) return Promise.resolve();
     // HERESY 3135: the downloads' handles go with them
-    var go = function () { if (k !== "plays") dropHandles(); return send({ op: "clear", kind: k }).then(function () { if (ui && !ui.back.hidden) paint(); toast(tr(k === "plays" ? "The history of plays is cleared" : "The history of downloads is cleared")); }); };
+    var b = keep.length ? { op: "drop", kind: k, ids: gone.map(function (x) { return x.id; }) } : { op: "clear", kind: k };
+    var go = function () {
+      if (k !== "plays") { dropHandles(keep); gone.forEach(function (x) { delete LIVE[x.id]; }); }   // HERESY 3325: else load() puts this page's finished ones back
+      return send(b).then(function () { if (ui && !ui.back.hidden) paint(); toast(tr(k === "plays" ? "The history of plays is cleared" : "The history of downloads is cleared")); }); };
     var ask = k === "plays" ? tr("Clear the history of plays?\n\nEvery play it keeps goes ({0}); the takes themselves stay.") : tr("Clear the history of downloads?\n\nEvery download it keeps goes ({0}); the files you saved stay where you saved them.");
     ask = ask.replace("{0}", n);
     var p = D && D.confirm ? D.confirm(ask, { ok: tr("Clear it") }) : Promise.resolve(window.confirm(ask));
@@ -611,5 +702,6 @@
   function init(hooks) { H = hooks || {}; sync(); }
   wire();
   window.HeresyHistory = { init: init, sync: sync, open: show, close: close, isOpen: isOpen, clear: clearAsk, load: load, ask: askPlace,   // HERESY 3135: ask
+    fitName: fitFileName, nameBytes: fileNameBytes, NAME_BYTES: FILE_BYTES, NAME_CHARS: FILE_CHARS, size: bytes,   // HERESY 3342: a name a disk takes, for First and second and the checks; 3381: a size as the rows say it
     state: function () { return { lab: lab, cur: cur ? entry(cur) : null, plays: data.plays.length, downloads: data.downloads.length, keep: KEEP }; } };   // for the checks
 })();

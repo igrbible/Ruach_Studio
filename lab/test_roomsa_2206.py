@@ -1,6 +1,6 @@
 """HERESY 2206-2209: the Writer's early lines reach the Studio's log; a Videographer part merges; a resumed run keeps its step, first start and time;
 train.log's tail. A temporary kit only, never user/. python3 lab/test_roomsa_2206.py"""
-import json, sys, tempfile, threading, time, types
+import json, struct, sys, tempfile, threading, time, types
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -77,8 +77,9 @@ check("2208: a log over 512 KiB: the line cut where the read began is left out",
 (d / "train.log").write_bytes(b"")
 check("2208: an empty log is an empty text (it is empty)", training.log_tail(kit, run) == "")
 check("2209: no save: 0", training._last_save(d, run) == 0)
+SAVE = (lambda h: struct.pack("<Q", len(h)) + h)(json.dumps({"__metadata__": {"codes": "yue2_tokenizer-head-joint-v9"}}).encode())   # HERESY 3328: a run goes on only from a save that learned v9 codes
 for st in (5365, 10730, 53650):
-    (d / "output" / run / f"{run}_{st:09d}.safetensors").write_bytes(b"x")
+    (d / "output" / run / f"{run}_{st:09d}.safetensors").write_bytes(SAVE)
 (d / "output" / run / f"{run}.safetensors").write_bytes(b"x")
 (d / "output" / run / f"OTHER_{99999999:09d}.safetensors").write_bytes(b"x")
 check("2209: the last numbered save of this run", training._last_save(d, run) == 53650, training._last_save(d, run))

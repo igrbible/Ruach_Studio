@@ -17,6 +17,13 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "heresy" / "weights-registry.tsv"
 WEIGHT = (".gguf", ".safetensors", ".pt", ".pth", ".ckpt", ".th", ".bin", ".onnx", ".nam")
 rows = {}                                              # (name, sha) → [bytes, origin, source]
+# HERESY 3370: the pins the Studio fetches (heresy/hf-revisions.txt), as «repo@rev[:12]». A file of ours seen at several pins takes the pin named
+# here, not the first the manifest lists: 3326's rebuild put the 4.6B's six lines back on 418b271, though 3195 had moved its pin to 63f5fcc.
+PINNED = set()
+for _l in (ROOT / "heresy" / "hf-revisions.txt").read_text(encoding="utf-8").splitlines():
+    _f = _l.split()
+    if len(_f) >= 2 and not _f[0].startswith("#") and len(_f[1]) >= 12:
+        PINNED.add(f"{_f[0].split('#')[0]}@{_f[1][:12]}")
 STUDIO = __import__("re").compile(r"Ruach_Studio|YuE2")
 
 
@@ -25,7 +32,8 @@ def put(path, size, sha, origin, source):
     if not name.lower().endswith(WEIGHT) or len(sha) != 64:
         return
     k = (name, sha.lower())
-    if k not in rows or (rows[k][1] != "ours" and origin == "ours"):
+    if (k not in rows or (rows[k][1] != "ours" and origin == "ours")
+            or (origin == "ours" and source in PINNED and rows[k][2] not in PINNED)):   # HERESY 3370
         rows[k] = [int(size), origin, source, path]
 
 

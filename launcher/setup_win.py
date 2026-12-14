@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(os.path.abspath(__file__)).parent.parent
@@ -28,6 +29,50 @@ def uv():
 
 
 MAC = sys.platform == "darwin"
+# HERESY 3300 (the 2.1.2 Windows VM round 3, 07.12.2026: a new user on a line of 50-80 KB/s; uv gave up on PyTorch's index, «Failed to fetch
+# https://download.pytorch.org/whl/cpu/torch/ … operation timed out», after its own 30 s, and the first install stopped): a slow line's patience
+# for every uv the install runs: 300 s for a read and five retries, as MISC's battle install_engines.sh had them. The pinned uv 0.6.14 reads
+# UV_HTTP_TIMEOUT; UV_HTTP_RETRIES only from uv 0.7.21 on, so the packages' step is also tried again whole (packages() below). What the user
+# set stays. HERESY 3350 (GitHub issue #31, 09.12.2026: a user near Moscow on a 5 Mb/s line, «Failed to fetch https://pypi.org/simple/pretty-midi/
+# … operation timed out», at the next start the same on torchvision; through with UV_HTTP_TIMEOUT=300 and UV_CONCURRENT_DOWNLOADS=4 set by
+# hand): uv keeps up to 50 downloads in flight by default (its UV_CONCURRENT_DOWNLOADS), each with a share of a narrow line; four at a time, as
+# the user's own fix
+NET = {"UV_HTTP_TIMEOUT": "300", "UV_HTTP_RETRIES": "5", "UV_CONCURRENT_DOWNLOADS": "4"}
+TRIES = 3
+
+
+def uv_env(root=None, **more):
+    """uv's environment for the Studio's own installs: its cache in tmp/uv-cache, copies (no links), UTF-8, and NET where the user set nothing"""
+    root = Path(root or ROOT)
+    env = dict(os.environ, UV_CACHE_DIR=str(root / "tmp" / "uv-cache"), UV_LINK_MODE="copy", PYTHONUTF8="1", **more)
+    for k, v in NET.items():
+        env.setdefault(k, v)
+    return env
+
+
+def packages(cmd, env, tries=TRIES, run=None, wait=15):
+    """HERESY 3300: uv's install of the packages, tried again when it stops (a slow or broken line most often): what came stays in tmp/uv-cache,
+    so a second try goes on from there. Its exit code, 0 once one try ended well."""
+    rc = 1
+    for i in range(1, tries + 1):
+        rc = (run or subprocess.run)(cmd, env=env).returncode
+        if not rc or i == tries:
+            return rc
+        print(f"── uv stopped (exit {rc}); what came is kept in tmp/uv-cache, so one more try goes on from there ({i + 1} of {tries}, in {wait} s)",
+              flush=True)
+        time.sleep(wait)
+    return rc
+
+
+def waiting(env):
+    """HERESY 3350 (issue #31: uv's «Resolving dependencies» stood with no word, then «operation timed out»): what uv waits for, said before it
+    starts: the servers it asks, how long it waits for an answer and how many it fetches at once, the numbers it was given (the user's own when set)"""
+    where = "pypi.org" if MAC else "pypi.org and download.pytorch.org"
+    return (f"   uv asks {where}: it waits up to {env.get('UV_HTTP_TIMEOUT', '30')} s for each answer and fetches "
+            f"{env.get('UV_CONCURRENT_DOWNLOADS', '50')} at a time, so on a slow line «Resolving dependencies» can stand still for minutes "
+            "before the first package comes; that is not a stop (a stop says «error»)")
+
+
 # HERESY 2933 (the 2.1.0-rc1 Windows soak: no gguf, no mido in the VM's venv): what lab/install-venv.sh puts in beside lab/requirements.txt
 # on Linux, the same pins (lab/test_win_extras_2933.py holds the two lists equal): gguf for the LoRA's measure (lora_alchemy) and the painter's
 # GGUF, pretty_midi (mido with it) for the score's MIDI (2927), mir_eval for the transcriber's measures
@@ -111,18 +156,22 @@ def main(argv):
         return 1
     req = requirements(a.cpu or a.torch_cpu)
     print(f"── the Studio's Python packages ({'CPU' if a.cpu or a.torch_cpu else 'CUDA 12.8'}): a few GB the first time", flush=True)
-    env = dict(os.environ, UV_CACHE_DIR=str(ROOT / "tmp" / "uv-cache"), UV_LINK_MODE="copy", PYTHONUTF8="1")
+    env = uv_env(ROOT)
+    print(waiting(env), flush=True)
     cmd = [u, "pip", "install", "--python", sys.executable, "--index-strategy", "unsafe-best-match", "-r", str(req),
            "-r", str(ROOT / "tools" / "downloader-requirements.txt")]
-    r = subprocess.run(cmd, env=env)
-    if r.returncode:
-        print("ruach install stopped: the Python packages did not install (the lines above say which)")
-        return 1
+    if packages(cmd, env):
+        # HERESY 3302: exit 3, the packages' own, so the next start asks to go on with the packages, not with the models (native.go)
+        print("ruach install stopped: the Python packages did not install (the lines above say which). Start Ruach Studio again to go on: "
+              "what came already stays", flush=True)
+        return 3
     msvc_runtime()
     if a.no_models:
         return 0
     print("── the models a song needs", flush=True)
-    rc = subprocess.call([sys.executable, str(ROOT / "launcher" / "fetch_models.py")] + (["--yes"] if a.yes else []) + (["--quant", "Q5_K_M"] if a.cpu else []))
+    # HERESY 3302: --in-install, so a «no» to the models says how to get them from here (the Studio does not start without them)
+    rc = subprocess.call([sys.executable, str(ROOT / "launcher" / "fetch_models.py"), "--in-install"] + (["--yes"] if a.yes else []) +
+                         (["--quant", "Q5_K_M"] if a.cpu else []))
     # HERESY 2879, 3000: the model cards (licences and credits, a few KB) into models/misc/cards/, said card by card; one that does not come stops
     # nothing (Install again fetches it). Only Pinokio's install.js fetched them until rc3
     print("── the model cards: the models' licences and credits", flush=True)

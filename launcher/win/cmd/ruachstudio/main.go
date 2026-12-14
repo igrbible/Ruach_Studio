@@ -38,6 +38,9 @@ var version = "dev" // build.sh VERSION sets it: -ldflags "-X main.version=2.0.7
 
 const repo = "igrbible/Ruach_Studio"
 
+// instance names the single launcher of a session (its mutex) and the event a second start wakes it with (HERESY 3302)
+const instance = "RuachStudioLauncher"
+
 func httpGet(ctx context.Context, url string) (int, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -91,7 +94,8 @@ func main() {
 		root = abs
 	}
 	if !o.forceNative && !native.Found(root) {
-		msg := "Ruach Studio does not find its folder beside RuachStudio.exe (lab\\lab.py and launcher\\start.py).\n\nUnpack the whole zip first (right-click it, Extract All…), then start RuachStudio.exe inside the unpacked RuachStudio folder."
+		// HERESY 3306: the zip unblocked first (its Properties), or Windows asks «Open File – Security Warning» at every start of every file
+		msg := "Ruach Studio does not find its folder beside RuachStudio.exe (lab\\lab.py and launcher\\start.py).\n\nUnpack the whole zip first: right-click it, Properties, tick Unblock and OK (or Windows asks at every start), then right-click it, Extract All…, and start RuachStudio.exe inside the unpacked RuachStudio folder."
 		if o.console {
 			fmt.Fprintln(os.Stderr, msg)
 		} else {
@@ -162,26 +166,52 @@ func runNative(root string, o opts) {
 		}
 		_ = st.Open()
 	}
-	release, already := winos.SingleInstance("RuachStudioLauncher")
-	if already { // one launcher holds the Studio; a second start only shows the page
-		open()
+	// HERESY 3302 (the 2.1.2 Windows VM round 3, 07.12.2026: «Start Ruach Studio again and it goes on where it stopped» opened only a page saying
+	// the Studio was not running, as this launcher's first copy held the single instance in the tray): a second start shows the page itself when
+	// the Studio answers, as before; when it does not, it wakes the launcher that holds the instance, which brings the Studio up as its own start
+	// does (an install that stopped is asked to go on), and ends. A launcher from before this, which does not listen, gets the page as before.
+	release, already := winos.SingleInstance(instance)
+	if already {
+		if st.Answers(ctx, cfg.URL()+"health") || !winos.Wake(instance) {
+			open()
+		} else {
+			log.Print("a second start: the launcher that holds the Studio brings it up")
+		}
 		return
 	}
 	defer release()
 
-	start := func() {
-		err := st.Ensure(ctx)
+	// up brings the Studio up for each way in (HERESY 3302): the launcher's own start, a second start, the icon's Open and Restart, each through
+	// Ensure, one at a time; every box it shows goes to launcher.log too (lui, HERESY 3302: the VM round 3's box after the install was not there)
+	lui := st.UI
+	up := func(why string, page, restart bool) error {
+		show, err := st.Up(ctx, page, restart)
 		switch {
+		case errors.Is(err, native.ErrUnderWay):
+			log.Printf("%s: the Studio is being brought up already (the install's console, or the first model load); the page shows when that ends", why)
+			return nil
 		case err == nil:
-			open()
+			if show {
+				open()
+			}
 		case errors.Is(err, app.ErrDeclined):
 		default:
-			ui.Error("Ruach Studio", err.Error())
+			lui.Error("Ruach Studio", err.Error())
 		}
-		if err != nil && o.console {
+		return err
+	}
+	start := func() {
+		if err := up("the start", true, false); err != nil && o.console {
 			st.Stop()
 			exit(err)
 		}
+	}
+	if wakes := winos.Wakes(instance); wakes != nil {
+		go func() {
+			for range wakes {
+				_ = up("a second start of RuachStudio.exe", true, false)
+			}
+		}()
 	}
 	if o.console {
 		start()
@@ -196,34 +226,25 @@ func runNative(root string, o opts) {
 	tray.Run(tray.Menu{
 		Icon:  icon,
 		Ready: start,
-		Open: func() {
-			if err := st.Start(ctx); err != nil {
-				ui.Error("Ruach Studio", err.Error())
-				return
-			}
-			open()
-		},
-		Logs:    func() { _ = plat.OpenFolder(lay.Logs(), "") },
-		LogsTip: "the logs folder: launcher.log, lab.log and engine.log",
+		Open:  func() { _ = up("the icon's Open", true, false) },
+		Logs:  func() { _ = plat.OpenFolder(lay.Logs(), "") },
+		// HERESY 3301: install.log beside them
+		LogsTip: "the logs folder: launcher.log, install.log, lab.log and engine.log",
 		Report: func() {
-			if !ui.Ask("Tester's report", native.ReportNotice+"\n\nMake it now?") {
+			if !lui.Ask("Tester's report", native.ReportNotice+"\n\nMake it now?") {
 				return
 			}
 			p, err := st.Report(ctx, plat.ReportDir(lay))
 			if err != nil {
-				ui.Error("Tester's report", "The report was not made: "+err.Error())
+				lui.Error("Tester's report", "The report was not made: "+err.Error())
 				return
 			}
 			_ = plat.OpenFolder(filepath.Dir(p), p)
-			ui.Info("Tester's report", "Saved:\n"+p+"\n\nSend this file to whoever asked you to test the Studio, or attach it to an issue at github.com/"+repo+"/issues.")
+			lui.Info("Tester's report", "Saved:\n"+p+"\n\nSend this file to whoever asked you to test the Studio, or attach it to an issue at github.com/"+repo+"/issues.")
 		},
-		Update: func() { checkUpdates(ctx, ui, lay.Version(), plat.OpenURL) },
-		Restart: func() {
-			if err := st.Restart(ctx); err != nil {
-				ui.Error("Ruach Studio", err.Error())
-			}
-		},
-		Stop: func() { st.Stop() },
+		Update:  func() { checkUpdates(ctx, lui, lay.Version(), plat.OpenURL) },
+		Restart: func() { _ = up("the icon's Restart", false, true) },
+		Stop:    func() { st.Stop() },
 		Quit: func() {
 			st.Stop()
 			st.Close()

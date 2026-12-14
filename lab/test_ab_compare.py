@@ -55,9 +55,22 @@ with tempfile.TemporaryDirectory() as d:
     check("  what no filter makes from the before stands above an EQ's (a pressing gain is not a filter)", R["nonlinear"]["whole_db"] > -40, R["nonlinear"]["whole_db"])
     check("  the page, the spectrograms and the measures land", all((d / "out" / f).is_file() for f in ("compare.md", "compare.json", "spectrograms.jpg", "measures.png")) and
           "## Verdict" in (d / "out/compare.md").read_text(encoding="utf-8"))
+    # HERESY 3414: the measures First and second and the Refiner's node show besides
+    B6 = [R["before"][f"band_{k}_db"] for k in ("sub", "low", "mid", "himid", "high", "air")]
+    check("3414: the six bands of the Spectrum node add up to the whole (within 0.5 dB), the after's highs and air up, its 16–20 kHz up against the mids",
+          abs(10 * np.log10(sum(10 ** (v / 10) for v in B6))) < 0.5 and R["after"]["band_high_db"] > R["before"]["band_high_db"] + 1 and
+          R["after"]["band_air_db"] > R["before"]["band_air_db"] + 1 and R["after"]["top_db"] > R["before"]["top_db"] + 1, (B6, R["after"]["band_high_db"], R["after"]["top_db"]))
+    check("3414: every new side measure there on both sides", all(R[side].get(k) is not None for side in ("before", "after") for k in
+          ("centroid_hz", "top_db", "hf_texture_db", "attack_db", "loud3s_lufs", "width_low_db", "width_high_db", "buzz_db")), R["before"])
+    check("3414: the pair's distance: MR-STFT, the difference picture, the tone's mean and worst (in the highs, where the shelf is), the side, flat in R; and on the node's page",
+          R["mrstft"] > 0.05 and R["canvas_db"] > 0.5 and R["tone_mean_db"] > 0.5 and R["tone_worst_hz"] >= 2000 and R["tone_worst_db"] > 0 and
+          R["side_tone_db"] is not None and R["zone_high_db"] == R["zones_db"]["high"] and R["glue_db"] == R["dynamics"]["glue_db"] and
+          "The difference picture" in (d / "out/compare.md").read_text(encoding="utf-8"), {k: R.get(k) for k in ("mrstft", "canvas_db", "tone_mean_db", "tone_worst_hz", "tone_worst_db")})
     S = ab.compare(d / "before.flac", d / "before.flac")
     check("the same file against itself: nothing moved, nothing said but that", S["lag_samples"] == 0 and abs(S["level_db"]) < 0.01 and S["likeness"] > 0.999 and
           "The tone stayed" in " ".join(ab.said(s) for s in S["verdict"]) and abs(S["dynamics"]["glue_db"]) < 0.05, (S["level_db"], S["likeness"], S["dynamics"]))
+    check("3414: against itself the distance is nothing: MR-STFT and the difference picture at zero, the null test deep",
+          S["mrstft"] < 0.01 and S["canvas_db"] < 0.05 and S["null_db"] < -60 and S["tone_mean_db"] < 0.05, {k: S.get(k) for k in ("mrstft", "canvas_db", "null_db", "tone_mean_db")})
     V = ab.compare(d / "before.flac", d / "inverted.flac")
     check("an inverted one: said inverted, compared as the same music", V["polarity"] == "inverted" and V["likeness"] > 0.999 and
           "inverted" in " ".join(ab.said(s) for s in V["verdict"]), (V["polarity"], V["likeness"]))

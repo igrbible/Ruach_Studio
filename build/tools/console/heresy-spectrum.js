@@ -234,7 +234,10 @@
 
   // HERESY 2849: the lab's spectrum alone, for the live spectrum behind the player: the same cache as the scope's (one fetch for both), and never
   // the take fetched whole beside the element when there is no lab (heresy-livespec.js measures the page's own copy itself, or waits)
-  // HERESY 3193: «live», the live spectrum's own ask: let go (letGo) when the player leaves the take, unless the scope or the DAW asked it too
+  // HERESY 3193: «live», the live spectrum's own ask: let go (letGo) when the player leaves the take, unless the scope or the DAW asked it too.
+  // HERESY 3331, 3332: the compare window's analyzer asks live too, and a live ask finds one made live before it shared, not joined: the analyzer's and the
+  // live spectrum's for one version are one fetch, and either may let it go (abandon, letGo); both follow the version heard, so neither lets go one the
+  // other still needs, and the live spectrum asks again for a version that sounds (heresy-livespec.js due())
   function labData(take, say, live) {
     for (var j = 0; j < cache.length; j++) if (cache[j].url === take.url) return live ? cache[j].promise : joined(cache[j]);
     if (!take.name) return Promise.reject(new Error("no take name"));
@@ -246,7 +249,17 @@
     p.then(function () { c.ctl = null; }, function () { cache = cache.filter(function (x) { return x.promise !== p; }); });
     return p;
   }
-  function joined(c) { c.ctl = null; return c.promise; }   // HERESY 3193: asked by another too, never let go
+  function joined(c) { c.ctl = null; return c.promise; }   // HERESY 3193: asked by the scope or the DAW too (not live), never let go
+  // HERESY 3331, 3332: the frames of this address asked live let go: the compare window's analyzer's own ask or the live spectrum's it shares, when «two ears»
+  // covers the window, or the analyzer moves on or closes before the frames came (heresy-cmpspec.js giveUp). One the scope or the DAW joined (no ctl
+  // left) is never let go, nor one already in
+  function abandon(url) {
+    cache = cache.filter(function (c) {
+      if (c.url !== url || !c.ctl) return true;
+      try { c.ctl.abort(); } catch (e) { /* ended already */ }
+      return false;
+    });
+  }
   // HERESY 3193: the live spectrum's asks still on their way for any take but the one kept, let go (the player has left their takes)
   function letGo(keepName) {
     cache = cache.filter(function (c) {
@@ -399,7 +412,7 @@
     return { x: PAD.l, w: pw, seconds: data.seconds };
   }
 
-  function drawAverage(el, sets, w, h) {
+  function drawAverage(el, sets, w, h, title) {   // HERESY 3313: title, the compare window's own words
     var c = canvasFor(el, h || 230, w), g = c.g, pw = c.w - PAD.l - PAD.r, ph = c.h - PAD.t - PAD.b;
     var lf = Math.log(20), span = Math.log(20000) - lf;
     function X(f) { return PAD.l + pw * (Math.log(f) - lf) / span; }
@@ -437,7 +450,7 @@
       g.strokeStyle = s.color; g.lineWidth = 1.5; g.stroke(path); g.globalAlpha = 1; g.lineWidth = 1;
     });
     g.textAlign = "left"; g.textBaseline = "top"; g.font = "600 12px 'IBM Plex Sans', sans-serif"; g.fillStyle = TEXT;
-    g.fillText("Average power spectrum (Welch, dB)", PAD.l, 4);
+    g.fillText(title || "Average power spectrum (Welch, dB)", PAD.l, 4);
     if (sets.length > 1) legend(g, sets, c.w - PAD.r - 6, PAD.t + 16);   // inside the plot, clear of the title
   }
 
@@ -678,5 +691,6 @@
   // HERESY 1169 · 1374: the measuring and the palette for the wave's scope (heresy-wavescope.js), one cache with the card's; drop: a take
   // measured anew when next asked
   function drop(url) { cache = cache.filter(function (c) { return c.url !== url && c.url.indexOf(url + "|") !== 0; }); }   // HERESY 1740: its views too
-  window.HeresySpectrum = { init: init, setTake: setTake, compareWith: compareWith, data: analyse, labData: labData, letGo: letGo, lut: LUT, drop: drop, mode: specMode, setMode: setSpecMode, panPixel: panPixel };
+  window.HeresySpectrum = { init: init, setTake: setTake, compareWith: compareWith, data: analyse, labData: labData, letGo: letGo, abandon: abandon, lut: LUT, drop: drop, mode: specMode, setMode: setSpecMode, panPixel: panPixel,
+                            draw: { spectrogram: drawSpectrogram, average: drawAverage, bands: drawBands } };   // HERESY 3313: the compare window's analyzer draws as the Spectrum node
 })();

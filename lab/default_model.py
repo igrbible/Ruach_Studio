@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
 
 FTW = "RS-FTW-4.6B"
-FTW_REPO = "goldhub/YuE2-RS-FTW-4.6B"                  # its own repo (Viktor: «модель 4.6B тянем из её собственного репо»), the GGUFs at its root
+FTW_REPO = "goldhub/YuE2-RS-FTW-4.6B_v2"   # HERESY 3436: v2                  # its own repo (Viktor: «модель 4.6B тянем из её собственного репо»), the GGUFs at its root
 FTW_QUANTS = ("Q8_0", "Q6_K", "BF16")
 OLD = ("RS-TW-2.0x0.75", "RS-FW-2.4x0.75")             # the defaults before 2.1.0 (HERESY 2065, 1794)
 DEFAULTS = tuple(f"{FTW}-{q}" for q in FTW_QUANTS) + tuple(f"{m}-{q}" for m in OLD for q in ("BF16", "Q8_0", "Q6_K"))

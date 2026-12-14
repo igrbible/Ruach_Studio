@@ -1248,9 +1248,11 @@ def trash_move(kit, outputs, names, config_dir=None):
             missing.append({"name": n, "why": "not in the library"})   # HERESY 2129: said, never left out silently
             continue
         dst = day / n
-        if dst.exists():
-            missing.append({"name": n, "why": "one of that name is in today's trash already"})
-            continue
+        if dst.exists():   # HERESY 3433 (Viktor 13.12.2026: «Две пробы с дизлайками так и не смог удалить»): the same name deleted twice the same day
+            k = 2          # (a chain made again after he deleted it) is refused no more: it lies beside the first as n~2, n~3…, given back as n
+            while (day / f"{n}~{k}").exists():
+                k += 1
+            dst = day / f"{n}~{k}"
         shutil.move(str(src), str(dst))
         os.utime(dst, None)                       # the time it went to the trash
         places = sorted(w for w, ns in (marks["workspaces"].items() if marks else []) if n in ns)   # HERESY 1996: where it stood, to stand there again
@@ -1272,6 +1274,7 @@ def trash_restore(kit, outputs, items, config_dir=None):
         if "/" in day or "/" in n or day.startswith(".") or n.startswith("."):
             continue
         src = trash_dir(kit) / day / n
+        n = re.sub(r"~\d+$", "", n)                   # HERESY 3433: a second of the same name (n~2) comes back as n
         if src.is_dir() and (outputs / n).exists():    # HERESY 2129 (the audit of 06.11.2026: «0 back in the library» said nothing more)
             skipped.append({"name": n, "day": day, "why": "a take of that name is in the library already"})
         if src.is_dir() and not (outputs / n).exists():

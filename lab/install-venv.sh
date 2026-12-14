@@ -11,6 +11,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # HERESY 1984: pip keeps no copy of the wheels it fetched: 8.7 GB for the two environments (measured 01.11.2026), which it kept in ~/.cache/pip,
 # outside the Studio, unsaid; an update fetches only what changed either way
 export PIP_NO_CACHE_DIR=1
+# HERESY 3300 (the 2.1.2 Windows VM round 3: on a line of 50-80 KB/s uv gave up on PyTorch's index after its own 30 s and the install stopped): pip's
+# own 15 s for a read stops a CUDA wheel of 900 MB on such a line the same way; 300 s and five retries, as the Windows install gives uv (what you set stays)
+export PIP_DEFAULT_TIMEOUT="${PIP_DEFAULT_TIMEOUT:-300}" PIP_RETRIES="${PIP_RETRIES:-5}"
 art_venv() {
     local A="$ROOT/.venv-art"
     [ -x "$A/bin/python" ] || python3.12 -m venv "$A"

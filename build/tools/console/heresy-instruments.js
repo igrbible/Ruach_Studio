@@ -36,13 +36,17 @@
   function probeKey(r) {
     var re = /^(probe|style)(60|120)-(.+)-([ab])$/, m = re.exec(r.title || "");
     if (m) return { slug: m[3], v: m[4], rank: (m[1] === "style" ? 1000 : 0) + +m[2] };
-    var f = re.exec(String(r.name || "").replace(/^\d{8}-\d{6}-/, "")), t = /^(.+) · ([AB])$/.exec(r.title || "");
+    // HERESY 3432 (Viktor 13.12.2026: «перепроверь связки между 💎 пространствами семплов… чтобы связи не были потеряны из-за наших реорганизаций»):
+    // the 4.6B sets title their probes «Claves · A · 4.6B» and «… · 4.6B v2», which the public title below never matched, so ▶ A/B played the 3B
+    // probes and the 4.6B ones were never heard here; the model tag comes off before the match, and of two the same length v2 comes first, then v1, then the 3B
+    var tag = / · 4\.6B v\d+$/.test(r.title || "") ? 0.2 : / · 4\.6B$/.test(r.title || "") ? 0.1 : 0;
+    var f = re.exec(String(r.name || "").replace(/^\d{8}-\d{6}-/, "")), t = /^(.+) · ([AB])$/.exec(String(r.title || "").replace(/ · 4\.6B(?: v\d+)?$/, ""));
     if (!TITLED) {
       TITLED = {};
       DATA.instruments.forEach(function (i) { if (i.title) TITLED[i.title] = { slug: i.slug, style: false }; });
       (DATA.styles || []).forEach(function (s) { if (s.title) TITLED[s.title] = { slug: s.slug, style: true }; });
     }
-    if (t && TITLED[t[1]]) return { slug: TITLED[t[1]].slug, v: t[2].toLowerCase(), rank: (TITLED[t[1]].style ? 1000 : 0) + (f ? +f[2] : 120) };
+    if (t && TITLED[t[1]]) return { slug: TITLED[t[1]].slug, v: t[2].toLowerCase(), rank: (TITLED[t[1]].style ? 1000 : 0) + (f ? +f[2] : 120) + tag };
     return f ? { slug: f[3], v: f[4], rank: (f[1] === "style" ? 1000 : 0) + +f[2] } : null;
   }
   function probes(slug) {
@@ -73,7 +77,7 @@
   // HERESY 3141: a 💎 set under its model's root («💎 YuE2-3B / Instrumental Probe / …», «💎 FTW-4.6B / Musical Styles») counts by the set's own name
   function setHead(w) {
     var s = String(w || ""), gem = /^\s*\uD83D\uDC8E/.test(s), p = s.replace(/^\s*\uD83D\uDC8E\s*/, "").split(" / ");
-    return gem && p.length > 1 && /^(YuE2|FTW)-[\d.]+B$/.test(p[0]) ? p[1] : p[0];
+    return gem && p.length > 1 && /^(YuE2|FTW)-[\d.]+B(?: v\d+)?$/.test(p[0]) ? p[1] : p[0];   // 3432: «💎 FTW-4.6B v2 / …» too
   }
   function isKept(w) { return KEPT_NAMES.indexOf(setHead(w)) >= 0; }   // a section of it too (1161)
   function kept(p) { return ["a", "b"].some(function (k) { return p[k] && p[k].workspaces.some(isKept); }); }

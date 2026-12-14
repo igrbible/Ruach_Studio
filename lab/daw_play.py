@@ -36,6 +36,8 @@ console's meters and loudness move in this way too. The page's Mono is rendered 
 
 HERESY 3246 (DAW Ф4 · 06, stage B; dark until a page sends «plugins»): a strip's links of the user's VST3 plugins play inside the pieces, each
 renderer with one sandboxed host of its own; a plugin's tail raises PRE for the session's pieces (measured once a setting), and the log says it.
+HERESY 3308 (the DAW vision's sweep of 07.12.2026, stage B whole): LV2 and CLAP links play there too, each window through the plugin in a process
+of its own in the sandbox, as a render runs it (vst_host.process: ffmpeg's lv2 filter, the Studio's CLAP host); their tail measured the same way.
 """
 from __future__ import annotations
 
@@ -235,6 +237,42 @@ HOST_WAIT = 120                               # seconds a plugin host may take o
 _TAILS = {}                                   # (bundle, inner, values, raw, rate) -> {tail, pre, drift_db}
 
 
+def measure_tail(run, r, ch):
+    """the warm-up a plugin's setting needs, measured on the plugin itself through run (x [channels, frames] float32 -> y of its shape, each
+    call from a fresh state): {tail, pre, drift_db}. Its answer to a burst of noise listened to TAIL_LISTEN s, PRE raised to hold the tail, then
+    a piece of it alone held against its whole and PRE raised further while it stays above TAIL_FLOOR_DB (a plugin that modulates never gets
+    there: its tail's PRE, said). HERESY 3246's measure, the VST3 host's and (HERESY 3308) the LV2 and CLAP links' alike."""
+    rng = np.random.default_rng(3236)
+    burst = int(0.25 * r)
+    x = np.zeros((ch, burst + int(TAIL_LISTEN * r)), np.float32)
+    x[:, :burst] = rng.uniform(-0.5, 0.5, (ch, burst))
+    above = np.flatnonzero(np.abs(run(x)).max(axis=0) > 10 ** (TAIL_FLOOR_DB / 20))
+    tail = max(0.0, (int(above[-1]) - burst) / r) if above.size else 0.0
+    pre0 = pre = min(PRE_CAP, max(PRE, round(tail + 0.25, 2)))
+
+    def drift(pre):                                   # a piece of the plugin alone against its whole, on bursts of noise and tones
+        n = int((pre + 6.0) * r)
+        t = np.arange(n) / r
+        sig = (np.sin(2 * np.pi * 220 * t) * 0.05 * ((t % 1.0) < 0.6)
+               + rng.standard_normal((ch, n)) * 0.05 * ((t % 0.5) < 0.05)).astype(np.float32)
+        sig = np.ascontiguousarray(np.broadcast_to(sig, (ch, n)))
+        whole = run(sig)
+        a = int((pre + 3.0) * r)                      # the piece starts pre + 3 s into the whole, its window pre before that
+        w0 = a - int(pre * r)
+        piece = run(sig[:, w0:])
+        d = float(np.abs(piece[:, a - w0:] - whole[:, a:]).max())
+        return 20 * math.log10(max(d, 1e-12))
+
+    got = drift(pre)
+    while got > TAIL_FLOOR_DB and pre < PRE_CAP:
+        pre = min(PRE_CAP, round(pre * 1.5, 2))
+        got = drift(pre)
+    if got > TAIL_FLOOR_DB:                           # no PRE reaches it: it modulates; the tail's PRE, not the cap's cost
+        pre = pre0
+        got = drift(pre)
+    return {"tail": round(tail, 3), "pre": pre, "drift_db": round(got, 1)}
+
+
 def plugin_main():
     """python3 daw_play.py --plugins: the sandboxed host. A JSON line in (and its float32 samples), a JSON line out (and the samples made)."""
     proto = os.fdopen(os.dup(1), "wb")                # the answers' own pipe; a plugin that prints writes to stderr, never into them
@@ -304,37 +342,8 @@ def plugin_main():
                 y = np.ascontiguousarray(run(x))
                 say({"ok": True, "bytes": y.nbytes, "ch": y.shape[0], "name": p.name}, y.tobytes())
             elif req["op"] == "tail":                 # the warm-up a setting needs, measured on this very plugin
-                r, ch = int(rate), int(req.get("ch") or 2)
-                rng = np.random.default_rng(3236)
-                burst = int(0.25 * r)
-                x = np.zeros((ch, burst + int(TAIL_LISTEN * r)), np.float32)
-                x[:, :burst] = rng.uniform(-0.5, 0.5, (ch, burst))
-                above = np.flatnonzero(np.abs(run(x)).max(axis=0) > 10 ** (TAIL_FLOOR_DB / 20))
-                tail = max(0.0, (int(above[-1]) - burst) / r) if above.size else 0.0
-                pre0 = pre = min(PRE_CAP, max(PRE, round(tail + 0.25, 2)))
-
-                def drift(pre):                       # a piece of the plugin alone against its whole, on bursts of noise and tones
-                    n = int((pre + 6.0) * r)
-                    t = np.arange(n) / r
-                    sig = (np.sin(2 * np.pi * 220 * t) * 0.05 * ((t % 1.0) < 0.6)
-                           + rng.standard_normal((ch, n)) * 0.05 * ((t % 0.5) < 0.05)).astype(np.float32)
-                    sig = np.ascontiguousarray(np.broadcast_to(sig, (ch, n)))
-                    whole = run(sig)
-                    a = int((pre + 3.0) * r)          # the piece starts pre + 3 s into the whole, its window pre before that
-                    w0 = a - int(pre * r)
-                    piece = run(sig[:, w0:])
-                    d = float(np.abs(piece[:, a - w0:] - whole[:, a:]).max())
-                    return 20 * math.log10(max(d, 1e-12))
-
-                got = drift(pre)
-                while got > TAIL_FLOOR_DB and pre < PRE_CAP:
-                    pre = min(PRE_CAP, round(pre * 1.5, 2))
-                    got = drift(pre)
-                if got > TAIL_FLOOR_DB:               # no PRE reaches it: it modulates; the tail's PRE, not the cap's cost
-                    pre = pre0
-                    got = drift(pre)
-                say({"ok": True, "tail": round(tail, 3), "pre": pre, "drift_db": round(got, 1), "name": p.name,
-                     "latency": int(getattr(p, "reported_latency_samples", 0) or 0)})
+                m = measure_tail(run, int(rate), int(req.get("ch") or 2))
+                say(dict(m, ok=True, name=p.name, latency=int(getattr(p, "reported_latency_samples", 0) or 0)))
             else:
                 raise ValueError(f"no such request: {req.get('op')}")
         except Exception as e:                        # said to the renderer, never a dead host
@@ -402,21 +411,35 @@ def _host():
 
 
 def _link(ln):
-    """a strip's link as the host takes it: resolved, audited, never a plugin that crashed, VST3 (refused in words otherwise)"""
+    """a strip's link as its host takes it: resolved, audited, never a plugin that crashed; its format (a VST3 in this renderer's host that
+    stays, HERESY 3308: an LV2 or a CLAP one process a window, as a render runs it)"""
     import vst_host
     path, inner, fmt = vst_host._ready(ln["plugin"])
-    if fmt != "vst3":
-        raise ValueError(f"«{path.stem}» is {fmt.upper()}: in the Forge's render only VST3 plays for now; as an insert (Input → Insert) it plays, "
-                         "or its VST3, if it has one, plays here")
+    if fmt not in ("vst3", "lv2", "clap"):
+        raise ValueError(f"«{path.stem}» is not a VST3, LV2 or CLAP plugin")
     return {"bundle": str(path), "inner": inner or "", "values": ln.get("values") or {}, "raw": ln.get("raw") or "", "slot": ln["slot"],
-            "label": path.stem}
+            "label": path.stem, "fmt": fmt, "plugin": ln["plugin"]}
+
+
+def _offline(lk, x, rate):
+    """HERESY 3308: x [channels, frames] through an LV2 or CLAP link (vst_host.process, in the sandbox), y of x's shape, float32"""
+    import vst_host
+    y = vst_host.process(lk["plugin"], np.ascontiguousarray(np.asarray(x, dtype=np.float32).T), int(rate), lk["values"]).T
+    if not np.all(np.isfinite(y)):
+        raise ValueError(f"«{lk['label']}» gave back a sound with NaN or infinite samples")
+    return np.ascontiguousarray(y, dtype=np.float32)
 
 
 def plugin_chain(x, rate, links):
-    """daw_mix.PLUGIN_HOST: x [channels, frames] through the links in order, each in this process's sandboxed host"""
+    """daw_mix.PLUGIN_HOST: x [channels, frames] through the links in order, a VST3 in this process's sandboxed host, an LV2 or CLAP one
+    in a process of its own (HERESY 3308)"""
     y = np.ascontiguousarray(x, dtype=np.float32)
     for ln in links:
-        said, out = _host().ask(_link(ln), {"op": "process", "rate": rate, "ch": y.shape[0]}, y.tobytes())
+        lk = _link(ln)
+        if lk["fmt"] != "vst3":
+            y = _offline(lk, y, rate)
+            continue
+        said, out = _host().ask(lk, {"op": "process", "rate": rate, "ch": y.shape[0]}, y.tobytes())
         y = np.frombuffer(out, dtype=np.float32).reshape(said["ch"], -1)
     return y.astype(np.float64)
 
@@ -442,6 +465,9 @@ def piece_pre(spec):
         lk = _link(ln)
         key = (lk["bundle"], lk["inner"], json.dumps(lk["values"], sort_keys=True), lk["raw"], int(spec["rate"]))
         m = _TAILS.get(key)
+        if m is None and lk["fmt"] != "vst3":           # HERESY 3308: an LV2 or CLAP link measured here, each run a process of its own
+            m = _TAILS[key] = dict(measure_tail(lambda x, lk=lk: _offline(lk, x, int(spec["rate"])), int(spec["rate"]), int(spec["ch"])),
+                                   name=lk["label"])
         if m is None:
             m = _TAILS[key] = _host().ask(lk, {"op": "tail", "rate": int(spec["rate"]), "ch": int(spec["ch"])})[0]
         pre = max(pre, float(m["pre"]))

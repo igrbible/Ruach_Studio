@@ -299,13 +299,8 @@ def _clap_info(path, inner, kit=KIT):
             "sandbox": {"seccomp": 2}}
 
 
-def _render_clap(path, inner, src, dst, values, timeout, kit=KIT):
-    """HERESY 3266: the CLAP plugin over the file src into dst (FLAC, 24 bits, its length and rate): the host in the sandbox reads and writes
-    float32, the knobs set at the first sample (a number, or «t:» and its words for a knob the plugin keeps normalised)."""
-    import numpy as np
-    import soundfile as sf
-    t0 = time.time()
-    pick, _plugs = _clap_pick(path, inner, kit)
+def _clap_kv(path, values):
+    """HERESY 3266: the knobs as the CLAP host takes them, «key=value»: a number, or «t:» and its words for a knob the plugin keeps normalised."""
     kv = []
     for k, v in (values or {}).items():
         if not re.fullmatch(r"\d{1,10}", str(k)):
@@ -318,14 +313,33 @@ def _render_clap(path, inner, src, dst, values, timeout, kit=KIT):
             except ValueError:
                 raise ValueError(f"{k}: not a number ({v!r})") from None
         kv.append(f"{k}={t}")
-    x, sr = sf.read(str(src), dtype="float32", always_2d=True)
+    return kv
+
+
+def _clap_array(path, inner, x, sr, values, timeout, kit=KIT):
+    """HERESY 3266, HERESY 3308: the CLAP plugin over x (float32 [frames, channels]) at sr in the sandbox: (y of x's shape, the host's answer,
+    the plugin picked). Its latency taken out by the host, so y keeps x's length; another length is refused in words."""
+    import numpy as np
+    pick, _plugs = _clap_pick(path, inner, kit)
+    kv = _clap_kv(path, values)
     with tempfile.TemporaryDirectory(prefix="ruach-clap-") as td:
         fi, fo = Path(td) / "in.f32", Path(td) / "out.f32"
-        np.ascontiguousarray(x).tofile(fi)
-        ans = _clap(["render", path, pick["id"], sr, x.shape[1], fi, fo] + kv, kit, timeout=timeout)
+        np.ascontiguousarray(x, dtype=np.float32).tofile(fi)
+        ans = _clap(["render", path, pick["id"], int(sr), x.shape[1], fi, fo] + kv, kit, timeout=timeout)
         y = np.fromfile(fo, dtype=np.float32).reshape(-1, x.shape[1])
     if len(y) != len(x):
         raise RuntimeError(f"«{pick['name']}» gave back {len(y)} frames for {len(x)}; nothing was made")
+    return y, ans, pick
+
+
+def _render_clap(path, inner, src, dst, values, timeout, kit=KIT):
+    """HERESY 3266: the CLAP plugin over the file src into dst (FLAC, 24 bits, its length and rate): the host in the sandbox reads and writes
+    float32, the knobs set at the first sample (a number, or «t:» and its words for a knob the plugin keeps normalised)."""
+    import numpy as np
+    import soundfile as sf
+    t0 = time.time()
+    x, sr = sf.read(str(src), dtype="float32", always_2d=True)
+    y, ans, pick = _clap_array(path, inner, x, sr, values, timeout, kit)
     pin, pout = float(np.max(np.abs(x))) if len(x) else 0.0, float(np.max(np.abs(y))) if len(y) else 0.0
     held = 0.0
     if pout > 0.999:
@@ -566,8 +580,8 @@ def _ffesc(s):
     return s
 
 
-def _render_lv2(path, inner, src, dst, values, timeout, kit=KIT):
-    t0 = time.time()
+def _lv2_setup(path, inner, values):
+    """(uri, the ports set as ffmpeg's «c=» takes them, what was set in words) of an LV2 plugin, or ValueError in words."""
     plugs = lv2_plugins(path)
     if not plugs:
         raise ValueError(f"«{path.stem}» names no LV2 plugin in its manifest")
@@ -591,13 +605,17 @@ def _render_lv2(path, inner, src, dst, values, timeout, kit=KIT):
             said[k] = f"{x:g}"
         x = min(q["max"], max(q["min"], x))
         ctl.append(f"{k}={x:.9g}")
-    import soundfile as sf
-    sr = sf.info(str(src)).samplerate
+    return uri, ctl, said
+
+
+def _lv2_ffmpeg(path, uri, ctl, src, out_args, dst, timeout, kit=KIT, by="render"):
+    """ffmpeg's lv2 filter over the file src into dst (out_args: its codec and format) in the sandbox, LV2_PATH holding this bundle alone;
+    RuntimeError in words (a crash written down by the bundle, as a VST3's)."""
     with tempfile.TemporaryDirectory(prefix="ruach-lv2-") as td:
         os.symlink(path.resolve(), Path(td) / path.name)    # LV2_PATH holds this bundle alone
         flt = f"lv2=p={_ffesc(uri)}" + (":c=" + "|".join(ctl) if ctl else "")
         cmd = [sys.executable, "-s", "-E", str(HERE / "vst_sandbox.py"), "exec", "--", "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
-               "-y", "-i", str(src), "-af", flt, "-ar", str(sr), "-c:a", "flac", "-sample_fmt", "s32", str(dst)]
+               "-y", "-i", str(src), "-af", flt] + out_args + [str(dst)]
         env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
         env["LV2_PATH"] = td
         try:
@@ -606,13 +624,54 @@ def _render_lv2(path, inner, src, dst, values, timeout, kit=KIT):
             raise RuntimeError(f"the plugin did not finish in {timeout} s and was stopped; nothing was made") from None
     if p.returncode < 0:
         Path(dst).unlink(missing_ok=True)
-        mark_crashed(path, _signal_name(p.returncode), kit, "render")
+        mark_crashed(path, _signal_name(p.returncode), kit, by)
         raise RuntimeError(f"the plugin «{path.stem}» crashed ({_signal_name(p.returncode)}) in its own process; nothing was made, and the Studio goes on")
     if p.returncode != 0 or not Path(dst).is_file():
         Path(dst).unlink(missing_ok=True)
         tail = " ".join((p.stderr or "").strip().splitlines()[-3:])[:300]
         raise RuntimeError(f"ffmpeg's lv2 filter refused «{path.stem}» (exit {p.returncode})" + (f": {tail}" if tail else ""))
+
+
+def _render_lv2(path, inner, src, dst, values, timeout, kit=KIT):
+    t0 = time.time()
+    uri, ctl, said = _lv2_setup(path, inner, values)
+    import soundfile as sf
+    sr = sf.info(str(src)).samplerate
+    _lv2_ffmpeg(path, uri, ctl, src, ["-ar", str(sr), "-c:a", "flac", "-sample_fmt", "s32"], dst, timeout, kit)
     return {"name": uri.rsplit("/", 1)[-1], "set": said, "raw": "", "took": round(time.time() - t0, 2), "format": "lv2"}
+
+
+def _lv2_array(path, inner, x, sr, values, timeout, kit=KIT, by="forge"):
+    """HERESY 3308: the LV2 plugin over x (float32 [frames, channels]) at sr, through the same filter as a render: y of x's shape (ffmpeg's
+    answer held to x's length and channels)."""
+    import numpy as np
+    import soundfile as sf
+    uri, ctl, _said = _lv2_setup(path, inner, values)
+    ch = x.shape[1]
+    with tempfile.TemporaryDirectory(prefix="ruach-lv2a-") as td:
+        fi, fo = Path(td) / "in.wav", Path(td) / "out.f32"
+        sf.write(str(fi), np.ascontiguousarray(x, dtype=np.float32), int(sr), subtype="FLOAT")
+        _lv2_ffmpeg(path, uri, ctl, fi, ["-ar", str(int(sr)), "-ac", str(ch), "-f", "f32le", "-c:a", "pcm_f32le"], fo, timeout, kit, by)
+        y = np.fromfile(fo, dtype=np.float32)
+    y = y[:len(y) - len(y) % ch].reshape(-1, ch)
+    if abs(len(y) - len(x)) > max(64, len(x) // 1000):
+        raise RuntimeError(f"«{path.stem}» gave back {len(y)} frames for {len(x)}; nothing was made")
+    if len(y) < len(x):
+        y = np.concatenate([y, np.zeros((len(x) - len(y), ch), np.float32)])
+    return y[:len(x)]
+
+
+def process(name, x, sr, values=None, kit=KIT, timeout=None):
+    """HERESY 3308 (DAW Ф4 · 06, stage B for LV2 and CLAP): a plugin of the user's in LV2 or CLAP over x (float32 [frames, channels]) at sr, in a
+    process of its own in the sandbox, as a render runs it: y of x's shape. Resolved, audited and hosted first (_ready), a crash written down and
+    refused until audited anew. A VST3 plays in a host that stays (daw_play's), never here: ValueError."""
+    path, inner, fmt = _ready(name, kit)
+    tmo = timeout or int(60 + 3 * len(x) / float(sr))
+    if fmt == "clap":
+        return _clap_array(path, inner, x, sr, values or {}, tmo, kit)[0]
+    if fmt == "lv2":
+        return _lv2_array(path, inner, x, sr, values or {}, tmo, kit)
+    raise ValueError(f"«{path.stem}» is {fmt.upper()}: it plays in a host of its own that stays, not one process a call")
 
 
 # ── the worker: in the sandbox, one plugin, one request ──────────────────────────────────────────────────────────────────────────────────

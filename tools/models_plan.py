@@ -45,6 +45,23 @@ def place(root, base, path):
     return os.path.join(root, new or rel)
 
 
+def pinned_other(root, base, path, sha):
+    """HERESY 3436: True when the pinned downloader's record of this file (its etag, a SHA-256) names another copy than the pin's sha; no hashing here"""
+    if not sha:
+        return False
+    place(root, base, path)
+    stage = os.path.join(root, PATHS.INCOMING) if PATHS else ""
+    for meta in (os.path.join(root, base, ".cache", "huggingface", "download", path + ".metadata"),
+                 os.path.join(stage, base, ".cache", "huggingface", "download", path + ".metadata")):
+        try:
+            with open(meta, encoding="utf-8") as f:
+                etag = (f.read().splitlines() + ["", ""])[1].strip().strip('"')
+        except OSError:
+            continue
+        return len(etag) == 64 and etag != sha
+    return False
+
+
 def ours_unchanged(root, base, path, local):
     """True when the pinned downloader fetched this file (its metadata beside it, .cache/huggingface/download/<path>.metadata:
     the commit, the etag, the time) and it is still byte for byte what it fetched: then a newer pin may replace it. A file with
@@ -111,6 +128,8 @@ def main():
                 state = "get"
             elif os.path.getsize(local) != size:
                 state = "changed" if ours_unchanged(root, base, path, local) else "kept"
+            elif pinned_other(root, base, path, remote[path].get("sha256")) and ours_unchanged(root, base, path, local):
+                state = "changed"   # HERESY 3436: the same size, another copy at the new pin (YuE2-RS-FTW-4.6B v1 → v2 at BF16): its record's SHA-256 says so
             else:
                 state = "here"
             if state in ("get", "changed"):

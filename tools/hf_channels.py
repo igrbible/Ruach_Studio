@@ -170,7 +170,7 @@ def fetch_url(ch, repo, rev, path, size, sha, dest):
 def fetch_endpoint(ch, hf, repo, rev, path, into):
     """The file from an «endpoint» channel (a Hugging Face-compatible host) into INTO/PATH: (its path, None) or (None, why not)."""
     env = dict(os.environ, HF_ENDPOINT=ch["where"].rstrip("/"), HF_HUB_DISABLE_XET="1")
-    cmd = [hf, "download", repo, path, "--revision", rev, "--local-dir", into, "--quiet"]
+    cmd = [*(hf if isinstance(hf, (list, tuple)) else [hf]), "download", repo, path, "--revision", rev, "--local-dir", into, "--quiet"]   # HERESY 3429: a command line (Python and the module on Windows)
     try:
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace", env=env, encoding="utf-8")
         said, rc = p.stdout or "", p.returncode

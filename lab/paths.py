@@ -27,6 +27,7 @@ ENGINE_FINETUNES = "models/engine/finetunes"             # a folder a merge: RS-
 ENGINE_LEGACY = "models/engine/finetunes/legacy"         # IRA, IRAE and their kin
 ENGINE_OWN = "models/engine/finetunes/own"               # a YuE2-3B merge of the user's own (models/YuE2-3B-<name>.gguf in 2.0.6)
 ENGINE_VAE = "models/engine/vae"                         # the decoders (GGUF) and their sources
+ENGINE_VAE256 = "models/engine/vae256"                   # the 256 chain, U1 and D256 (PyTorch, the lab decodes with them: lab/vae256/), HERESY 3421, 3441
 ENGINE_TOKENIZERS = "models/engine/tokenizers"           # the realaudio tokenizer
 ENGINE_HELPERS = "models/engine/helpers"                 # hum-to-song, eagle3, the sliders
 LISTENER = "models/listener"                             # Qwen2.5-Omni (GGUF, AWQ, whole), audiobox-aesthetics
@@ -71,7 +72,8 @@ MAP = (
     (r"^models/((MERT|SheetSage)[^/]*/.+)$", r"models/misc/\1"),   # SheetSage2-Refined/LICENSE and NOTICE.md beside its GGUF (11.11)
     (r"^models/RS-(FW|TW)-([^/]+)/(.+)$", r"models/engine/finetunes/RS-\1-\2/\3"),
     (r"^models/(YuE2-VAE-RS/.+)$", r"models/engine/vae/\1"),
-    (r"^VAE-RS/(YuE2-VAE-RS[^/]*\.gguf)$", r"models/engine/vae/\1"),   # a repo path, not 2.0.6's: our decoders in goldhub/YuE2-RS-Finetunes (11.11)
+    (r"^VAE-RS/(YuE2-VAE-RS[^/]*\.gguf)$", r"models/engine/vae/\1"),
+    (r"^VAE-RS/(YuE2-VAE-RS-(?:U1|D256)_[^/]*\.safetensors)$", r"models/engine/vae256/\1"),   # HERESY 3437, 3441: the 256 chain (U1, D256), the lab's (lab/vae256/)   # a repo path, not 2.0.6's: our decoders in goldhub/YuE2-RS-Finetunes (11.11)
     (r"^nam/(.+)$", r"models/refiner/nam/\1"),   # a repo path, not 2.0.6's: the Amp (NAM) captures in goldhub/Ruach_Studio_Models_v2 under nam/ (HERESY 2994)
     (r"^models/(eagle3/.+)$", r"models/engine/helpers/\1"),
     (r"^models/(muscriptor/.+)$", r"models/refiner/midi/\1"),
@@ -90,7 +92,7 @@ MAP = (
     (r"^checkpoints/(Qwopus[^/]*/.+)$", r"models/writer/\1"),
     (r"^checkpoints/((MERT|SheetSage)[^/]*/.+)$", r"models/misc/\1"),
     (r"^checkpoints/comfy/(.+)$", r"models/comfy/\1"),
-    (r"^comfyui/(yue2_rs_ftw_[^/]*\.safetensors)$", r"models/comfy/checkpoints/\1"),   # a repo path, not 2.0.6s: the 4.6Bs trainer files in goldhub/YuE2-RS-FTW-4.6B under comfyui/ (HERESY 3277)
+    (r"^comfyui/(yue2_rs_ftw_[^/]*\.safetensors)$", r"models/comfy/checkpoints/\1"),   # a repo path, not 2.0.6s: the 4.6Bs trainer files in goldhub/YuE2-RS-FTW-4.6B_v2 under comfyui/ (HERESY 3277)
     (r"^separation/(.+)$", r"models/refiner/separation/\1"),
     (r"^universr/(.+)$", r"models/refiner/upscale/universr/\1"),
     (r"^whisper/(.+)$", r"models/misc/whisper/\1"),

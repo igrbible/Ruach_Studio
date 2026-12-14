@@ -27,7 +27,9 @@ const (
 	mbIconError      = 0x10
 	mbIconQuestion   = 0x20
 	mbIconInfo       = 0x40
+	mbSetForeground  = 0x10000 // HERESY 3302: a box asked for by a second start comes to the front
 	idYes            = 6
+	asfwAny          = 0xFFFFFFFF
 )
 
 var (
@@ -44,6 +46,8 @@ var (
 	procMonitorFromWindow   = user32.NewProc("MonitorFromWindow")
 	procGetMonitorInfoW     = user32.NewProc("GetMonitorInfoW")
 	procGetDpiForWindow     = user32.NewProc("GetDpiForWindow")
+	// HERESY 3302: a second start lets the launcher it wakes bring its box or the Studio's window forward
+	procAllowSetForegroundWindow = user32.NewProc("AllowSetForegroundWindow")
 )
 
 // hideWindow: the launcher is a GUI program; a console program it starts would flash a console window without this.
@@ -199,10 +203,53 @@ func SingleInstance(name string) (release func(), already bool) {
 	return func() { windows.CloseHandle(h) }, false
 }
 
+// Wakes: HERESY 3302 (the 2.1.2 Windows VM round 3, 07.12.2026: after an install that stopped, a second start of RuachStudio.exe only opened a
+// page saying the Studio was not running, while the first launcher held the single instance in the tray): the launcher that holds it listens
+// on a named event of its own, and each time a second start sets it, one value comes on the channel (nil when the event cannot be made).
+func Wakes(name string) <-chan struct{} {
+	n, err := windows.UTF16PtrFromString(`Local\` + name + "-wake")
+	if err != nil {
+		return nil
+	}
+	h, _ := windows.CreateEvent(nil, 0, 0, n) // auto-reset; ERROR_ALREADY_EXISTS still gives the handle
+	if h == 0 {
+		return nil
+	}
+	ch := make(chan struct{}, 1)
+	go func() {
+		for {
+			if ev, err := windows.WaitForSingleObject(h, windows.INFINITE); err != nil || ev != windows.WAIT_OBJECT_0 {
+				return
+			}
+			select {
+			case ch <- struct{}{}:
+			default: // one already waits to be taken: the same ask
+			}
+		}
+	}()
+	return ch
+}
+
+// Wake: a second start asks the launcher that holds the single instance to bring the Studio up, first letting it come to the front (its
+// question box, the Studio's window); false when none listens (a launcher from before HERESY 3302 holds it).
+func Wake(name string) bool {
+	n, err := windows.UTF16PtrFromString(`Local\` + name + "-wake")
+	if err != nil {
+		return false
+	}
+	h, err := windows.OpenEvent(windows.EVENT_MODIFY_STATE, false, n)
+	if err != nil || h == 0 {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	procAllowSetForegroundWindow.Call(uintptr(asfwAny))
+	return windows.SetEvent(h) == nil
+}
+
 func messageBox(title, text string, flags uintptr) int {
 	t, _ := windows.UTF16PtrFromString(title)
 	m, _ := windows.UTF16PtrFromString(text)
-	r, _, _ := procMessageBox.Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), flags)
+	r, _, _ := procMessageBox.Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), flags|mbSetForeground)
 	return int(r)
 }
 

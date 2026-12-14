@@ -1,6 +1,6 @@
 """HERESY 3277 (the night's leftover of 04.12.2026: «Строка скачки файла тренера 4.6B. В скачке Студии её нет. У тебя файл лежит жёсткой ссылкой,
 публичный пользователь кладёт его руками»): the 4.6B's own trainer file is a variant of the Trainer's base in Engine → Models, «ftw-bf16», fetched by
-fetch-heresy.sh and its Windows twin from goldhub/YuE2-RS-FTW-4.6B at its pin into models/comfy/checkpoints/, where lab/training.py reads it for a
+fetch-heresy.sh and its Windows twin from goldhub/YuE2-RS-FTW-4.6B_v2 at its pin into models/comfy/checkpoints/, where lab/training.py reads it for a
 run on YuE2-RS-FTW-4.6B, held to our manifest's size and SHA-256 at that pin. The 3B's two variants as they were. Offline, nothing downloaded.
     .venv/bin/python lab/test_trainer_ftw_fetch_3277.py"""
 import importlib.util
@@ -36,7 +36,7 @@ def load(name, path):
 
 FILE = training.FTW_CKPT["bf16"]
 INC = "comfyui/" + FILE                                   # paths: repo
-REPO = "goldhub/YuE2-RS-FTW-4.6B"
+REPO = "goldhub/YuE2-RS-FTW-4.6B_v2"
 V2 = "goldhub/Ruach_Studio_Models_v2"
 
 # ── the Models card: a third variant of the Trainer's base, the 3B's two untouched ─────────────────────────────────────
@@ -44,9 +44,9 @@ e = next(x for x in weights.EXTRAS if x and x["name"] == "trainer")
 ids = [v["id"] for v in e["variants"]]
 check(ids == ["bf16", "int8", "ftw-bf16"], "the Trainer's base offers bf16, int8 and ftw-bf16, in that order", ids)
 v = e["variants"][2]
-check(v["files"] == [paths.COMFY + "/checkpoints/" + FILE, paths.MISC + "/MERT-v2-FullSong/model.safetensors"],
-      "ftw-bf16 is here when the trainer file lab/training.py reads for the 4.6B (FTW_CKPT bf16) and MERT-v2-FullSong are", v["files"])
-check(v.get("label") == "YuE2-RS-FTW-4.6B bf16" and v["size"] == "12.5 GB" and "goldhub/YuE2-RS-FTW-4.6B" in v["note"] and "CC BY-NC-SA 4.0" in v["note"],
+check(v["files"] == [paths.COMFY + "/checkpoints/" + FILE, paths.MISC + "/MERT-v2-FullSong/model.safetensors", weights.TRAINER_HEAD],
+      "ftw-bf16 is here when the trainer file lab/training.py reads for the 4.6B (FTW_CKPT bf16), MERT-v2-FullSong and the v9 head are (HERESY 3328)", v["files"])
+check(v.get("label") == "YuE2-RS-FTW-4.6B bf16" and v["size"] == "12.5 GB" and "goldhub/YuE2-RS-FTW-4.6B_v2" in v["note"] and "CC BY-NC-SA 4.0" in v["note"],
       "its row names the model, 12.5 GB with MERT and the tokenizer head, its repo and licence", v)
 check([x["files"][0] for x in e["variants"][:2]] == [paths.COMFY + "/checkpoints/yue2_3b_bf16.safetensors", paths.COMFY + "/checkpoints/yue2_3b_int8_convrot.safetensors"],
       "the 3B's bf16 and int8 as before")
@@ -79,19 +79,19 @@ pin = twin.pin(REPO, KIT)
 check(re.fullmatch(r"[0-9a-f]{40}", pin) is not None, f"{REPO} is pinned in heresy/hf-revisions.txt", pin)
 rows = [ln.rstrip("\n").split("\t") for ln in (KIT / "heresy" / "hf-manifest.tsv").read_text(encoding="utf-8").splitlines() if not ln.startswith("#")]
 row = [r for r in rows if r[:3] == [REPO, pin, INC]]
-check(len(row) == 1 and row[0][3] == "9813444948" and re.fullmatch(r"[0-9a-f]{64}", row[0][4]),
-      f"heresy/hf-manifest.tsv holds {INC} at the pin, 9 813 444 948 bytes and its SHA-256 (the guard fetches nothing it does not hold)", row)
-sha = row[0][4]
-reg = [ln.split("\t") for ln in (KIT / "heresy" / "weights-registry.tsv").read_text(encoding="utf-8").splitlines() if ln.startswith(FILE + "\t")]
-check(len(reg) == 1 and reg[0][1] == "9813444948" and reg[0][2] == sha and reg[0][3] == "ours" and reg[0][4] == f"{REPO}@{pin[:12]}" and reg[0][5] == INC,
-      "the weights registry names it ours, the same bytes and SHA-256 from the same pin (Installed weights holds the copy here to it)", reg)
+check(len(row) == 1 and row[0][3] == "9813444956" and re.fullmatch(r"[0-9a-f]{64}", row[0][4]),
+      f"heresy/hf-manifest.tsv holds {INC} at the pin, 9 813 444 956 bytes and its SHA-256 (the guard fetches nothing it does not hold)", row)
 
 # ── both fetchers: the 4.6B's file from its own repo, the MERT and the head from v2 as for the 3B ───────────────────────
 twin.ON_WIN = True
 a, steps = twin.plan(["--only", "none", "--trainer", "ftw-bf16", "--yes"], KIT)
 into = [s for s in twin.flat(steps) if s["op"] == "into"]
-check([(s["repo"], s["inc"]) for s in into] == [(REPO, [INC]), (V2, ["checkpoints/MERT-v2-FullSong/*"]), (V2, ["checkpoints/yue2-mothersuperior-realaudio-tokenizer-v4/*"])],   # paths: repo
-      "the Windows twin: the trainer file from the 4.6B's repo, MERT-v2-FullSong and the tokenizer head from v2", [(s["repo"], s["inc"]) for s in into])
+HEAD9 = "checkpoints/yue2-mothersuperior-realaudio-tokenizer-v4/tokenizer_head_joint_v9.safetensors"   # paths: repo · HERESY 3328: the v9 head alone
+CARD9 = "checkpoints/yue2-mothersuperior-realaudio-tokenizer-v4/README.md"   # paths: repo · and its authors' card (CC BY-NC 4.0)
+check([(s["repo"], s["inc"]) for s in into] == [(REPO, [INC]), (V2, ["checkpoints/MERT-v2-FullSong/*"]), (V2, [HEAD9, CARD9])],   # paths: repo
+      "the Windows twin: the trainer file from the 4.6B's repo, MERT-v2-FullSong and the tokenizer's v9 head with its card from v2", [(s["repo"], s["inc"]) for s in into])
+check(into[2]["pin_as"] == twin._pin_line(KIT / "heresy" / "hf-revisions.txt", V2 + "#tokenizer-v9") and re.fullmatch(r"[0-9a-f]{40}", into[2]["pin_as"] or ""),
+      "  the head at its own pin (v2#tokenizer-v9)", into[2])
 check(twin.place(into[0]["inc"]) == ("comfyui/", paths.COMFY + "/checkpoints") and into[0]["what"] == f"{paths.COMFY}/checkpoints/{FILE} (YuE2-RS-FTW-4.6B)",
       f"  into {paths.COMFY}/checkpoints/, said by its place and its model", into[0])
 heads = [s for s in twin.flat(steps) if s["op"] == "asked"]
@@ -109,7 +109,13 @@ bash = (KIT / "heresy" / "fetch-heresy.sh").read_text(encoding="utf-8")
 blk = bash[bash.index('if [ -n "$TRAINER" ]; then'):]
 blk = blk[:blk.index("\nfi\n")]
 SH_CASE = "ftw-bf16) T_FILE=checkpoints/yue2_rs_ftw_4.6b_bf16.safetensors; T_INC=" + INC   # paths: repo
-check(SH_CASE in blk and "T_REPO=goldhub/YuE2-RS-FTW-4.6B; T_FROM=YuE2-RS-FTW-4.6B" in blk
+check(SH_CASE in blk and "T_REPO=goldhub/YuE2-RS-FTW-4.6B_v2; T_FROM=YuE2-RS-FTW-4.6B" in blk
       and 'hf_into "${RS_COMFY#"$ROOT"/}/$T_FILE ($T_FROM)" $T_REPO "$T_INC"' in blk and "--trainer takes bf16, int8 or ftw-bf16" in blk,
       "fetch-heresy.sh: the same file, repo, place and words")
+# the registry last (HERESY 3328's verifier: a red here, as since 3326's rebuild, hid the fetchers' checks above it)
+sha = row[0][4]
+reg = [ln.split("\t") for ln in (KIT / "heresy" / "weights-registry.tsv").read_text(encoding="utf-8").splitlines() if ln.startswith(FILE + "\t")]
+reg = [r for r in reg if len(r) > 4 and r[4] == f"{REPO}@{pin[:12]}"]   # HERESY 3436: v1's row of the same name stays beside it (one line per name and sum)
+check(len(reg) == 1 and reg[0][1] == "9813444956" and reg[0][2] == sha and reg[0][3] == "ours" and reg[0][4] == f"{REPO}@{pin[:12]}" and reg[0][5] == INC,
+      "the weights registry names it ours, the same bytes and SHA-256 from the same pin (Installed weights holds the copy here to it)", reg)
 print(f"{ok} passed")

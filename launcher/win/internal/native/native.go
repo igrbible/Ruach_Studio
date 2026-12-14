@@ -45,6 +45,13 @@ func (l Layout) Logs() string    { return l.at("logs") }
 // InstallDone: the launcher's mark that install.ps1 ended whole, the models a song needs among it (HERESY 2928b): .venv alone is no install
 func (l Layout) InstallDone() string { return l.at(".venv", "ruach-install-done") }
 
+// InstallStopped: the exit code of the last install that stopped (HERESY 3302), so the next start's question says what is missing: 3 the
+// Python packages (setup_win.py), 5 the models declined (fetch_models.py), else either; gone once an install ends whole
+func (l Layout) InstallStopped() string { return l.at(".venv", "ruach-install-stopped") }
+
+// InstallLog: what the install's console showed, kept by install.ps1 (HERESY 3301)
+func (l Layout) InstallLog() string { return filepath.Join(l.Logs(), "install.log") }
+
 // InstalledFor is the version the last whole install was for, the mark's first line (HERESY 2933); "" with no mark. 2928b's mark held only
 // a time: such a folder installs once more and is marked anew.
 func (l Layout) InstalledFor() string {
@@ -168,6 +175,10 @@ type Studio struct {
 
 	once        sync.Once
 	lab, engine *Service
+
+	upMu   sync.Mutex // HERESY 3302: Up, one at a time
+	upNow  bool
+	upPage bool
 }
 
 func (s *Studio) say(format string, a ...any) {
@@ -197,8 +208,100 @@ func (s *Studio) services() (*Service, *Service) {
 	return s.lab, s.engine
 }
 
-// Ensure brings the Studio up from whatever state it is in and returns when the engine answers.
+// ErrUnderWay: Up was asked while another Up runs (the install's console is open, the engine's first load); nothing more is started.
+var ErrUnderWay = errors.New("the Studio is being brought up already")
+
+// Up is Ensure for each way the launcher is asked to bring the Studio up: its own start, a second start of RuachStudio.exe and the icon's Open
+// (page: the page is shown once it is up) and Restart (restart: both services stopped first). HERESY 3302 (the 2.1.2 Windows VM round 3,
+// 07.12.2026: after an install that stopped, «Start Ruach Studio again» opened a page saying the Studio was not running, as the first launcher
+// kept the single-instance lock in the tray, and the icon's Open and Restart started the lab and the engine on a half .venv without asking to
+// go on with the install): every one of them goes through Ensure, so an install that stopped is asked to go on from each. One at a time: a call
+// while another runs starts nothing and returns ErrUnderWay, and a page it asked for is shown when that one ends well. Show: the page is wanted.
+func (s *Studio) Up(ctx context.Context, page, restart bool) (show bool, err error) {
+	s.upMu.Lock()
+	if s.upNow {
+		s.upPage = s.upPage || page
+		s.upMu.Unlock()
+		return false, ErrUnderWay
+	}
+	s.upNow, s.upPage = true, page
+	s.upMu.Unlock()
+	defer func() {
+		s.upMu.Lock()
+		show = s.upPage && err == nil
+		s.upNow, s.upPage = false, false
+		s.upMu.Unlock()
+	}()
+	if restart {
+		s.Stop()
+	}
+	return false, s.Ensure(ctx)
+}
+
+// errInstall marks an install that stopped (said in its own words), for the status line's
+type errInstall struct{ msg string }
+
+func (e errInstall) Error() string { return e.msg }
+
+// Ensure brings the Studio up from whatever state it is in and returns when the engine answers. HERESY 3302 (the VM round 3: the icon's tip
+// said «installing (a console window shows how far)» long after the install had stopped): what stopped it is also the status line's.
 func (s *Studio) Ensure(ctx context.Context) error {
+	err := s.ensure(ctx)
+	var inst errInstall
+	switch {
+	case err == nil:
+	case errors.Is(err, app.ErrDeclined):
+		s.UI.Status("not started: Open Ruach Studio here, or start it again, when you want it")
+	case errors.As(err, &inst):
+		s.UI.Status("the install stopped: Open Ruach Studio here, or start it again, to go on with it")
+	default:
+		s.UI.Status("not running: the box said why; Logs and Tester's report here show more")
+	}
+	return err
+}
+
+// stopWord is the start's question after an install that stopped: what is missing, by the stopped install's exit code (HERESY 3302: the
+// VM round 3's packages had failed and the question spoke of the models alone)
+func stopWord(code string) string {
+	switch code {
+	case "5":
+		return "The install stopped before its end: the models a song needs were not downloaded, and the Studio cannot sing without them.\n\nGo on with it now? A console window shows each step and asks about the models."
+	case "3":
+		return "The install stopped before its end: the Studio's Python packages did not all come (on a slow or broken line most often), and the Studio cannot start without them.\n\nGo on with it now? A console window shows each step; what came already stays, and the models a song needs are asked about after the packages."
+	}
+	return "The install stopped before its end: the Studio's Python packages or the models a song needs are not all here yet, and the Studio cannot start without them.\n\nGo on with it now? A console window shows each step and asks about the models."
+}
+
+// installSaid: the last lines install.ps1 kept of its console in logs\install.log (HERESY 3301), only when the file was written by this run (a
+// log older than since says nothing of it); "" when there are none
+func installSaid(path string, since time.Time, n int) string {
+	st, err := os.Stat(path)
+	if err != nil || st.ModTime().Before(since.Add(-2*time.Second)) {
+		return ""
+	}
+	b, _, err := tailFile(path, 64<<10)
+	if err != nil {
+		return ""
+	}
+	text := strings.ReplaceAll(string(b), "\r\n", "\n")
+	if i := strings.LastIndex(text, "==== "); i >= 0 {
+		if j := strings.IndexByte(text[i:], '\n'); j >= 0 {
+			text = text[i+j+1:]
+		}
+	}
+	var lines []string
+	for _, ln := range strings.Split(text, "\n") {
+		if ln = strings.TrimRight(ln, " \t"); strings.TrimSpace(ln) != "" {
+			lines = append(lines, ln)
+		}
+	}
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (s *Studio) ensure(ctx context.Context) error {
 	l := s.Cfg.Layout
 	first := !isFile(l.Python())
 	done, had := isFile(l.InstallDone()), l.InstalledFor()
@@ -214,7 +317,8 @@ func (s *Studio) Ensure(ctx context.Context) error {
 				return app.ErrDeclined
 			}
 		} else if !done {
-			if !s.UI.Ask("Ruach Studio's install", "The install stopped before its end: the models a song needs are not all here yet, and the Studio cannot sing without them.\n\nGo on with it now? A console window shows each step and asks about the models.") {
+			stopped, _ := os.ReadFile(l.InstallStopped())
+			if !s.UI.Ask("Ruach Studio's install", stopWord(strings.TrimSpace(string(stopped)))) {
 				return app.ErrDeclined
 			}
 		} else if !s.UI.Ask("Ruach Studio "+l.Version(), "This folder now holds Ruach Studio "+l.Version()+" (the last install was for "+versionWord(had)+"). Its packages and the models it needs are brought up to date first, in a console window: a minute or two, longer when something new comes down.\n\nGo on?") {
@@ -222,19 +326,36 @@ func (s *Studio) Ensure(ctx context.Context) error {
 		}
 		s.UI.Status("installing (a console window shows how far)")
 		s.say("install: %s", l.Install())
+		began := time.Now()
 		code, err := s.P.RunInstall(l, append([]string{}, PyEnv...))
 		s.say("install: exit %d %v", code, err)
-		if err == nil && code == 5 { // fetch_models.py: the models not downloaded, as asked
-			return errors.New("the models a song needs were not downloaded, and the Studio cannot sing without them. Start Ruach Studio again when you want them: it goes on from there")
-		}
 		if err != nil || code != 0 {
-			return fmt.Errorf("the install stopped (exit %d%s): its window said why. Start Ruach Studio again and it goes on where it stopped", code, errText(err))
+			// HERESY 3302: what stopped it kept for the next start's question; HERESY 3301: its last lines (logs\install.log) in the box,
+			// and so in launcher.log
+			if st, e := os.Stat(filepath.Dir(l.InstallStopped())); e == nil && st.IsDir() {
+				_ = os.WriteFile(l.InstallStopped(), []byte(fmt.Sprintf("%d\n", code)), 0o644)
+			}
+			again := "Start Ruach Studio again, or Open Ruach Studio from its icon by the clock, and it goes on where it stopped"
+			var msg string
+			switch {
+			case err == nil && code == 5: // fetch_models.py: the models not downloaded, as asked
+				msg = "the models a song needs were not downloaded, and the Studio cannot sing without them. Start Ruach Studio again, or Open Ruach Studio from its icon by the clock, when you want them: it goes on from there"
+			case err == nil && code == 3: // setup_win.py: the packages
+				msg = fmt.Sprintf("the install stopped (exit 3): the Studio's Python packages did not all come, on a slow or broken line most often. %s: what came already stays", again)
+			default:
+				msg = fmt.Sprintf("the install stopped (exit %d%s): its window said why. %s", code, errText(err), again)
+			}
+			if said := installSaid(l.InstallLog(), began, 8); said != "" && code != 5 {
+				msg += ".\n\nIts last lines (logs\\install.log):\n\n" + said
+			}
+			return errInstall{msg}
 		}
 		if !isFile(l.Python()) {
-			return errors.New("the install ended, but the Studio's Python is not in .venv: start Ruach Studio again")
+			return errInstall{"the install ended, but the Studio's Python is not in .venv: start Ruach Studio again"}
 		}
 		if l.Win && l.Py == "" {
 			_ = os.WriteFile(l.InstallDone(), []byte(l.Version()+"\n"+time.Now().Format(time.RFC3339)+"\n"), 0o644) // HERESY 2928b: ended whole; 2933: for this version
+			_ = os.Remove(l.InstallStopped())
 		}
 	}
 	return s.Start(ctx)

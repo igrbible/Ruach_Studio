@@ -8,7 +8,12 @@ answered with the first one's answer, byte for byte, and nothing is done twice (
 sending that comes while the first is still at work waits for it (up to a minute), then is answered the same way.
 
     wid(query) -> "" | the id          begin(wid) -> None (do it, then end()) | bytes (answer with these) | b"" (the first still at work)
-    end(wid, raw)                      the answer kept (None: too long to keep; the next sending does it again)"""
+    end(wid, raw)                      the answer kept (None: too long to keep; the next sending does it again)
+
+HERESY 3305 (the 2.1.2 Windows VM round 3, 07.12.2026: the Writer's save was refused with the lease's 409, the window took the lease with «Create
+here», and the same write sent again was answered with the kept 409, «this window is read-only», its document not saved): only a write that was
+done is kept, a 2xx. A refusal or a failure (a lease's 409, a 4xx, a 5xx) says how things stood at that moment, and the same write sent again
+after they changed is done again, as one too long to keep."""
 import re
 import threading
 import time
@@ -53,6 +58,8 @@ def begin(w):
 
 
 def end(w, raw):
+    if raw is not None and not 200 <= code_of(raw) < 300:    # HERESY 3305: a refusal is not kept; the next sending is done again
+        raw = None
     with _LOCK:
         e = _SEEN.get(w)
         if e is None:

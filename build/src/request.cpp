@@ -29,8 +29,8 @@ void request_init(Yue2Request * r) {
     r->lm_seed          = -1;
     r->seed             = -1;
     r->abc_seed         = YUE2_SCORE_SEED_MUSIC;   // HERESY 3156: the music's, as before
-    r->steps            = 48;   // HERESY 2663 (Viktor 17.11.2026: «По умолчанию… бери 48 шагов. 32 может быть маловато.»): the page's own count
-    r->solver           = "multistep";   // HERESY 2670 (Viktor 17.11.2026): AB2 the default everywhere; midpoint only when named
+    r->steps            = 64;   // HERESY 3430 (Viktor 13.12.2026): Heun 64 the default everywhere; HERESY 2663 (Viktor 17.11.2026: «По умолчанию… бери 48 шагов. 32 может быть маловато.»): the page's own count
+    r->solver           = "heun";        // HERESY 3430 (Viktor 13.12.2026: «отныне всё пелось на HEUN 64»); 2670: AB2 before; midpoint only when named
     r->lm_batch_size    = 1;
     r->synth_batch_size = 1;
     r->peak_clip        = 0;     // HERESY 2007: read and ignored, nothing is cut (upstream 10)

@@ -62,7 +62,7 @@ QUANTS3 = ("BF16", "Q8_0", "Q6_K")
 FW_MERGES = ("0.7x0.75", "1.5x0.75", "2.4x0.75", "3.4x0.7", "3.4x0.75", "4.0x0.65", "4.0x0.7")
 TW_MERGES = ("2.0x0.75", "2.0x0.9")
 # HERESY 3140: YuE2-RS-FTW-4.6B, the Studio's default from 2.1.0, from its own repo (its GGUFs at the root) into models/engine/yue2/; the files' sizes
-FTW_REPO = "goldhub/YuE2-RS-FTW-4.6B"
+FTW_REPO = "goldhub/YuE2-RS-FTW-4.6B_v2"   # HERESY 3436: v2
 FTW_SIZES = {"Q8_0": "4.9 GB", "Q6_K": "3.8 GB", "BF16": "9.2 GB"}
 IRAE_SETS = ("IRAE", "IRAEv2", "IRAEv3", "IRAE-IR", "IRAE-IRv2")
 VERDICTS = ("here", "unknown", "differs", "fetched", "missing", "failed")
@@ -273,10 +273,20 @@ def plan(argv, root=ROOT):
         # HERESY 3207 (the 2.1.0 Windows soak, round 7: «Our decoders: 0 here, 1 not» beside the default v1, here and in use): every install brings v1
         # alone, and the check held v1 and v2 as one row; v1 a row of its own, what the install promises; v2 its own, fetched with the part as before,
         # and in a check said as optional: listed, not counted missing (fetch-heresy.sh's OPTIONAL)
-        S += [head("part", "extras", "Our decoders: YuE2-VAE-RS x3 v1, the Studio's default, and v2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"),
+        S += [head("part", "extras", "Our decoders: YuE2-VAE-RS x3 v1, the Studio's default, and v2, v3.1, v3.2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"),
               into(f"{R.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our default decoder)", FT, ["VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf"]),
               dict(into(f"{R.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our second decoder)", FT, ["VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"]),
                    optional="the Studio sings with v1, its default; this part's Fetch brings v2")]
+        # HERESY 3326: x3_v3.1 and x3_v3.2, a row each, optional as v2, from their own pin (FT#vae-v3; the repo's other files keep theirs)
+        xrev = _pin_line(root / "heresy" / "hf-revisions.txt", FT + "#vae-v3")
+        if xrev:
+            S += [dict(into(f"{R.ENGINE_VAE}/YuE2-VAE-RS-x3_v{v}-F32.gguf (our decoder x3_v{v})", FT, [f"VAE-RS/YuE2-VAE-RS-x3_v{v}-F32.gguf"], xrev),
+                       optional="the Studio sings with v1, its default; this part's Fetch brings v2, v3.1, v3.2") for v in ("3.1", "3.2")]
+        # HERESY 3437: the 256 chain, U1 v1 165K and D256 v1 60K (the lab's, PyTorch), optional rows from their own pin (FT#vae-256) into models/vae256/
+        crev = _pin_line(root / "heresy" / "hf-revisions.txt", FT + "#vae-256")
+        if crev:
+            S += [dict(into(f"{R.ENGINE_VAE256}/{f}.safetensors (the 256 chain)", FT, [f"VAE-RS/{f}.safetensors"], crev),
+                       optional="the 256 chain decodes on an NVIDIA card; x3 v2 on the processor") for f in ("YuE2-VAE-RS-U1_v1_165K", "YuE2-VAE-RS-D256_v1_60K")]
     # the transcriber as an install brings it where there is no bash (launcher/fetch_models.py, HERESY 2952, 2981): the F32 pair and its Refined mode
     f32 = into(f"{R.MISC}/SheetSage2-F32.gguf and MERT-v2-FullSong-F32.gguf", V2, ["models/SheetSage2-F32.gguf", "models/MERT-v2-FullSong-F32.gguf"])   # paths: repo
     rrev = _pin_line(root / "heresy" / "hf-revisions.txt", V2 + "#refined")
@@ -519,12 +529,18 @@ def plan(argv, root=ROOT):
         t_repo, t_from = (FTW_REPO, "YuE2-RS-FTW-4.6B") if ftw else (V2, "Comfy-Org/YuE2")
         t_inc = "comfyui/yue2_rs_ftw_4.6b_bf16.safetensors" if ftw else f"checkpoints/comfy/{t[0]}"   # paths: repo
         mert = f"{R.MISC}/MERT-v2-FullSong"
+        trev = _pin_line(root / "heresy" / "hf-revisions.txt", V2 + "#tokenizer-v9")   # HERESY 3328
         S += [head("asked", "trainer", "The LoRA trainer's base: YuE2-RS-FTW-4.6B's own trainer file (bf16)" if ftw else f"The LoRA trainer's base: Comfy-Org/YuE2 ({a['trainer']})"),
               gate(f"Download {t[1]}, and MERT-v2-FullSong 2.5 GB when it is not here?",
                    [into(f"{R.COMFY}/{t[0]} ({t_from})", t_repo, [t_inc]),
                     into(f"{mert} (m-a-p)", V2, ["checkpoints/MERT-v2-FullSong/*"])],   # paths: repo
                    [tool(mert, [f"{mert}/model.safetensors"], "(m-a-p/MERT-v2-FullSong)", "(2.5 GB: --trainer fetches it with the base)")]),
-              into(f"{R.ENGINE_TOKENIZERS}/yue2-mothersuperior-realaudio-tokenizer-v4 (its head)", V2, ["checkpoints/yue2-mothersuperior-realaudio-tokenizer-v4/*"])]   # paths: repo
+              # HERESY 3328: the joint v9 head alone, from its own pin (fetch-heresy.sh's twin), with its authors' card (README.md, CC BY-NC 4.0); the folder
+              # keeps the name of Mothersuperior's repository
+              into(f"{R.ENGINE_TOKENIZERS}/yue2-mothersuperior-realaudio-tokenizer-v4 (its v9 head and its card)", V2,
+                   ["checkpoints/yue2-mothersuperior-realaudio-tokenizer-v4/tokenizer_head_joint_v9.safetensors",   # paths: repo
+                    "checkpoints/yue2-mothersuperior-realaudio-tokenizer-v4/README.md"], trev) if trev else   # paths: repo
+              {"op": "fail", "what": "the tokenizer head (v9)", "words": f"(heresy/hf-revisions.txt pins no {V2}#tokenizer-v9)"}]
 
     if a.get("backbone"):
         bs = {"BF16": "7.2 GB", "Q8_0": "3.8 GB", "Q6_K": "2.9 GB", "Q5_K_M": "2.6 GB"}.get(a["backbone"])
@@ -1077,7 +1093,7 @@ class Fetch:
         u = setup_win.uv()
         if not u:
             return self.say("failed", s["what"], f"({at}: {', '.join(lack)} not in this Python, and no uv to bring them: run the install again)")
-        env = dict(os.environ, UV_CACHE_DIR=str(self.root / "tmp" / "uv-cache"), UV_LINK_MODE="copy", PYTHONUTF8="1")
+        env = setup_win.uv_env(self.root)                 # HERESY 3300: with a slow line's patience, as the install's own
         try:
             r = subprocess.run([u, "pip", "install", "--python", sys.executable] + list(lack), env=env, stdin=subprocess.DEVNULL,
                                capture_output=True, text=True, encoding="utf-8", errors="replace")

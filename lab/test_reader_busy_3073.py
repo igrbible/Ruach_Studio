@@ -74,11 +74,26 @@ def free_gpu(need, why="", only=None, claim=True, unload=True, held=None, role="
     return (only if only is not None else 0), 24000
 
 
+class Table(dict):
+    """HERESY 3357: the lab's job table, watched: what a reading's run.json said on disk the moment its job left the table (its fix's
+    job aside). Whoever sees a job gone reads its run: it must say there how it ended, never «running»."""
+    left = {}
+
+    def pop(self, key, *a):
+        if str(key).startswith("reader:") and "~" not in str(key):
+            try:
+                with open(r.runs_home() / str(key)[7:] / "run.json", encoding="utf-8") as f:
+                    Table.left[key] = json.load(f).get("status")
+            except (OSError, ValueError) as e:
+                Table.left[key] = repr(e)[:80]
+        return super().pop(key, *a)
+
+
 with tempfile.TemporaryDirectory() as tmp:
     kit = Path(tmp)
     outputs, cfg = kit / "outputs", kit / "user"
     outputs.mkdir()
-    jobs, lock, said = {}, threading.Lock(), []
+    jobs, lock, said = Table(), threading.Lock(), []
     STATE = {"cards": [{"index": 0, "name": "RTX 3090"}, {"index": 1, "name": "RTX 3090"}], "roles": {"jobs": [0, 1]},
              "arc": [{"index": 100, "name": "Intel Arc Pro B50"}], "studio_now": 100}
     r.setup(kit=kit, jobs=jobs, lock=lock, wait_card=None, turn=Turn, free_gpu=free_gpu, say=said.append, outputs=outputs, config_dir=lambda: cfg,
@@ -299,6 +314,8 @@ with tempfile.TemporaryDirectory() as tmp:
           (outputs / str(rj.get("take") or "-") / "audio.wav").is_file(), {k: rj.get(k) for k in ("status", "where", "placed", "card", "error", "take")})
     check("  said in the room's log: it waited for GPU 0, then moved to the processor",
           any("waits for GPU 0" in x for x in said) and any("moved to the processor" in x for x in said), said[-6:])
+    check("  (3357) its job left the lab's table only once its run.json said done: whoever sees the job gone reads the run landed",
+          Table.left.get(key) == "done", Table.left.get(key))
 
     # ---------------------------------------------------------------- HERESY 3073, the review's fixes
     # Auto's refusal for lack of room: a wait only where a job card could take a card tier once it frees; what no wait here can bring, at once
@@ -455,6 +472,14 @@ with tempfile.TemporaryDirectory() as tmp:
         w = r.W["w"]
         return bool(w and w.device == "xpu" and w.alive())
 
+    def given_back(k, why, *words):
+        """HERESY 3357: the card given back whole. Two threads finish it: the watch (yield_arc: the worker killed, the door let go, its words
+        said) and the reading (its worker released, its door let go, queued again with why, its words said); either may let the door go first,
+        so a free door is no sign the rest is done. Waited for together, within the same moments."""
+        j = jobs.get(k) or {}
+        return (not xpu_alive() and door_free() and j.get("status") == "queued" and why in (j.get("waiting") or "") and
+                all(any(w in x for x in said) for w in words))
+
     # the Studio sings on the card: the reading waits outside the heavy turn, takes nothing
     ENG.update(busy=True, loaded=10 * 2 ** 30)
     res = r.say({"mode": "narration", "text": TEXT, "card": 100, "engine": "twinx", "seed": 7, "hear": False, "split": "sentence"})
@@ -473,7 +498,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # a song comes while it reads (sent by no door): the watch gives the card back at once; the reading waits and reads again from its start
     pid1 = r.W["w"].p.pid if r.W["w"] else None
     ENG.update(busy=True, loaded=10 * 2 ** 30)
-    gone = until(lambda: not xpu_alive() and door_free(), 10)
+    gone = until(lambda: given_back(ka, "waits for the Intel card", "gave the Intel card to the Studio's song", "reads again from its start"), 10)
     ja = jobs.get(ka) or {}
     check("  a song while it reads: the watch gives the card back within moments (its worker ended, the lock let go), the reading queued again, waiting for the card, said",
           gone and ja.get("status") == "queued" and "waits for the Intel card" in ja.get("waiting", "") and
@@ -558,13 +583,17 @@ with tempfile.TemporaryDirectory() as tmp:
     ke = "reader:" + res5["id"]
     until(lambda: len(lines()) >= 1)
     FLAG["on"] = True
-    gone = until(lambda: not xpu_alive() and door_free(), 10)
+    gone = until(lambda: given_back(ke, "watchdog"), 10)
     je = jobs.get(ke) or {}
     check("  the Arc's watchdog resetting the card: given back as for a song, the reading waits (the watchdog said)",
           gone and je.get("status") == "queued" and "watchdog" in je.get("waiting", ""), je)
     FLAG["on"] = False
     until(lambda: ke not in jobs, 120)
     check("  the watchdog done: it reads again and lands", json.load(open(r.runs_home() / res5["id"] / "run.json", encoding="utf-8")).get("status") == "done")
+    ends = {k: Table.left.get(k) for k in (key, "reader:" + runm["id"], ka, kb, kc, kd, ke)}
+    check("(3357) every reading's job left the table only after its run.json said how it ended: the moved one and the five on the Intel card done, "
+          "the one stopped while it waited stopped; never a run still «running» on disk with its job gone",
+          list(ends.values()) == ["done", "stopped", "done", "done", "done", "done", "done"], ends)
     hs.shutdown()
     r.unload()
 print("test_reader_busy_3073:", "FAILED " + ", ".join(bad) if bad else "all passed")

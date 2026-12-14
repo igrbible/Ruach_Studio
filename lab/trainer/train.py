@@ -22,10 +22,11 @@ from the tags alone (the prompts ("", lyrics) and (style, "")), from the song's 
 after the mix's: the same gradient as one sum, without three graphs on the card at once.
 Data: a prepared set (datasets/prepared/NAME: NNN.wav + NNN.txt captions) and the studio's own latent cache
 (_ruach_cache: latent [T, 64] and dto.tokens [T] per track, AI-Toolkit's layout), made here by cache.py
-before the model loads for the tracks that have none. Nothing AI-Toolkit made is read.
+before the model loads for the tracks that have none, or whose codes are not the v9 head's (HERESY 3328). Nothing AI-Toolkit made is read.
 Out: OUT/output/RUN/RUN_<step>.safetensors per save, RUN.safetensors at the end, loss_log.db (the
 lab's run cards read it), and on stdout a progress line the lab's watcher reads (step/total, loss).
-A run of the same name goes on from its last save (the adapter and the optimizer state).
+A run of the same name goes on from its last save (the adapter and the optimizer state); HERESY 3328: only from a save that says it learned the
+v9 head's codes (its «codes»), never from one made before 2.2.0, when the Trainer cached with the v4 head: one adapter, one dialect.
 HERESY 1631 (Viktor 20.10.2026: «заменяй TP на DDP… сможем и нечётные количества по картам гнать»; «по батчингу с градиент аккумуляцией допили в
 тренере… автоматизация без костлявых пальцев пользователей»; RIVALS 10, «EMA в обучении LoRA… и resume_from любой эпохи»: «ОДОБРЯЮ в 2.0.0»):
   · cards: started by torchrun (--nproc_per_node=N over N cards), each card holds the whole model and trains its own tracks; the adapters'
@@ -249,6 +250,9 @@ def load_set(folder, lazy="auto"):
             meta = f.metadata() or {}
             if meta.get("filename") not in (None, stem + ".wav"):
                 raise ValueError(f"{path} is the cache of {meta.get('filename')}, not {stem}.wav")
+            if meta.get("latent_space_version") != latent_cache.VERSION:      # HERESY 3328: one dialect of codes in a run, never two
+                raise ValueError(f"{path} holds the codes of {meta.get('latent_space_version') or 'no head it names'}, not {latent_cache.VERSION}: "
+                                 "the Trainer makes such a cache again before it trains (cache.stale)")
             if lazy:
                 items.append(LazyTrack(stem, open(cap, encoding="utf-8").read(), path))
                 continue
@@ -319,6 +323,16 @@ def ar_losses(model, embeds, ids, chunk, kl_on, loras):
     return ce_sum / n, (kl_sum / n if kl_on else None)
 
 
+def going_on_from(out, run, cfg):
+    """HERESY 3328: the save a run goes on from, as main() takes it below (resume_from's, else the last numbered save), None for a fresh run (or a
+    resume_from with no file: refused below by its own words)."""
+    if int(cfg["resume_from"] or 0) > 0:
+        p = os.path.join(out, f"{run}_{int(cfg['resume_from']):09d}.safetensors")
+        return p if os.path.isfile(p) else None
+    saves = sorted(glob.glob(os.path.join(out, f"{run}_[0-9]*.safetensors")))
+    return saves[-1] if saves else None
+
+
 def main():
     cfg = dict(DEFAULTS, **json.load(open(sys.argv[1], encoding="utf-8")))
     run, out = cfg["name"], os.path.join(cfg["out"], "output", cfg["name"])
@@ -345,15 +359,24 @@ def main():
     cot = cfg["cot"]
     if cot not in ("off", "full", "melody"):
         raise ValueError(f"cot {cot!r}: off, full or melody")
+    # HERESY 3328 (the verifier of 09.12.2026): a run goes on only from a save that learned the v9 head's codes, said on every card before any cache
+    # is made: a save from before 2.2.0 names none (the Trainer cached with the v4 head then), and its adapter would learn a second dialect here
+    going = going_on_from(out, run, cfg)
+    why = latent_cache.going_on(going, run) if going else ""
+    if why:
+        raise ValueError(why)
     sep = bool(cfg["do_separation"])
     if main0:                                             # the set's cache first, then the model: never both on the card
         lack = latent_cache.missing(cfg["dataset"])
-        if lack:
-            latent_cache.build(cfg["dataset"], cfg["checkpoint"], KIT, dev, lack)
+        old = latent_cache.stale(cfg["dataset"])          # HERESY 3328: a cache of the old head is made again with v9, never trained beside it
+        if lack or old:
+            latent_cache.build(cfg["dataset"], cfg["checkpoint"], KIT, dev, sorted(set(lack) | set(old)), remake=old)
         if cot != "off" and latent_cache.missing_sheets(cfg["dataset"], cot, cfg["transcriber"]):
             latent_cache.sheets(cfg["dataset"], cot, KIT, transcriber=cfg["transcriber"])
-        if sep and latent_cache.missing_stems(cfg["dataset"], cot, cfg["transcriber"]):     # HERESY 1422: the stems after the mix's cache (cut to its length)
-            latent_cache.stems(cfg["dataset"], KIT, cot, dev, transcriber=cfg["transcriber"])
+        old_st = latent_cache.stale_stems(cfg["dataset"]) if sep else {}     # HERESY 3328: the stems' codes too
+        lack_st = latent_cache.missing_stems(cfg["dataset"], cot, cfg["transcriber"]) if sep else []
+        if lack_st or old_st:                             # HERESY 1422: the stems after the mix's cache (cut to its length)
+            latent_cache.stems(cfg["dataset"], KIT, cot, dev, only=sorted(set(lack_st) | set(old_st)), transcriber=cfg["transcriber"], remake=old_st)
     if dist:
         dist.barrier()                                    # the other cards wait for the first one's cache
     items = load_set(cfg["dataset"], cfg["lazy_cache"])   # HERESY 1662: a big set's latents read when taken
@@ -591,7 +614,8 @@ def main():
     def save(at):
         path = os.path.join(out, f"{run}_{at:09d}.safetensors")
         meta = {"name": run, "studio": "Ruach Studio", "trainer": "ruach", "step": str(at), "rank": str(max(ranks.values())), "rank_ar": str(ranks["ar"]), "rank_nar": str(ranks["nar"]), "format": "pt",
-                "base_model": cfg.get("base_name") or os.path.basename(cfg["checkpoint"]), **({"base_overlay": cfg["overlay"]} if cfg.get("overlay") else {})}   # HERESY 1960: the weights it was trained on; 2321: and the save laid over them; G9-5: the model's name when the lab gives it
+                "base_model": cfg.get("base_name") or os.path.basename(cfg["checkpoint"]), **({"base_overlay": cfg["overlay"]} if cfg.get("overlay") else {}),   # HERESY 1960: the weights it was trained on; 2321: and the save laid over them; G9-5: the model's name when the lab gives it
+                latent_cache.SAVE_KEY: latent_cache.VERSION}   # HERESY 3328: the codes its adapter learned (a run goes on only from v9's)
         if ema is not None:
             save_file(state_dict(loras), rpath, metadata=dict(meta, raw="1"))
             swap()
@@ -965,7 +989,8 @@ def main():
         final = os.path.join(out, f"{run}.safetensors")
         if ema is not None:
             swap()
-        save_file(state_dict(loras), final, metadata=dict({"name": run, "studio": "Ruach Studio", "trainer": "ruach", "base_model": cfg.get("base_name") or os.path.basename(cfg["checkpoint"]), **({"base_overlay": cfg["overlay"]} if cfg.get("overlay") else {})},   # HERESY 1960, 2321
+        save_file(state_dict(loras), final, metadata=dict({"name": run, "studio": "Ruach Studio", "trainer": "ruach", "base_model": cfg.get("base_name") or os.path.basename(cfg["checkpoint"]), **({"base_overlay": cfg["overlay"]} if cfg.get("overlay") else {}),   # HERESY 1960, 2321
+                                                           latent_cache.SAVE_KEY: latent_cache.VERSION},   # HERESY 3328
                                                           **({"ema": f"{ema_decay:.5f}"} if ema is not None else {})))
         if ema is not None:
             swap()

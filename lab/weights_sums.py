@@ -105,11 +105,24 @@ def _load(p):
         return {}
 
 
-def _save(p, data):
+def _save(p, data, tries=40):
+    """HERESY 3304 (the 2.1.2 Windows VM round 3, 07.12.2026: Check sums stopped after 2 of 6 files and the panel said «its sum not read yet» for
+    the rest forever): on Windows a file another process holds open cannot be replaced, and the lab's GET /weights/sums reads these two files while
+    the worker writes them (19 ms there); the replace raised PermissionError, the except branch's save raised it again, and the worker, its stderr
+    in nothing, ended with neither its sums nor «finished». So the replace is tried again while a reader holds the file, up to ~5 s; past that
+    the error is raised as before."""
     p = Path(p)
     tmp = p.with_name(p.name + ".part")
-    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(p)
+    text = json.dumps(data, ensure_ascii=False)
+    for i in range(tries):
+        try:
+            tmp.write_text(text, encoding="utf-8")
+            tmp.replace(p)
+            return
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            time.sleep(0.05 * (1 + i // 10))
 
 
 def mark(name, size, sha, by_sha, by_name):   # name: key(path)
@@ -142,8 +155,35 @@ def report(kit, config_dir):
         rows.append({"path": rel, "bytes": size, "mark": m, "sha": sha, "origin": row["origin"] if row and m == "ours" else "",
                      "source": row["source"] if row else "", "want": row["sha"] if row and m == "pretend" else ""})
     running = bool(prog.get("pid")) and _alive(prog["pid"]) and not prog.get("finished")
-    return {"registry": len(by_sha), "counts": counts, "files": rows, "running": running,
-            "progress": {k: prog.get(k) for k in ("done", "total", "bytes", "bytes_total", "started", "finished", "error", "current")}}
+    progress = {k: prog.get(k) for k in ("done", "total", "bytes", "bytes_total", "started", "finished", "error", "current")}
+    if prog.get("pid") and not running and not prog.get("finished"):
+        # HERESY 3304: the worker gone before its end (killed, or a death its own except could not write down): said, never «not read yet»
+        # forever. Read once more first: a worker that wrote «finished» and ended between the two reads above did end whole
+        again = _load(_progress_path(config_dir))
+        if again.get("finished"):
+            progress = {k: again.get(k) for k in progress}
+        elif not prog.get("error"):
+            last = _worker_said(kit, prog.get("started") or 0)
+            progress["error"] = ("the reader stopped before its end, its worker gone" + (f" ({last})" if last else "") +
+                                 "; Check sums goes on from the file it stopped at")
+            progress["stopped"] = True
+    return {"registry": len(by_sha), "counts": counts, "files": rows, "running": running, "progress": progress}
+
+
+def _worker_log(kit):
+    return Path(kit) / "tmp" / "weights-sums-worker.log"
+
+
+def _worker_said(kit, since):
+    """the worker's last line of its own (its stderr), when it wrote one for this run"""
+    p = _worker_log(kit)
+    try:
+        if p.stat().st_mtime + 1 < since:
+            return ""
+        lines = [ln.strip() for ln in p.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+    except OSError:
+        return ""
+    return lines[-1][:200] if lines else ""
 
 
 def _alive(pid):
@@ -160,8 +200,18 @@ def start(kit, config_dir, py=None):
     import winx                    # HERESY 2934's lock: the niceness by winx, none on Windows
     cmd = winx.nice(19) + (["ionice", "-c", "3"] if os.name != "nt" and _which("ionice") else []) + cmd
     _save(_progress_path(config_dir), {"pid": 0, "started": int(time.time()), "done": 0, "total": 0, "finished": 0, "error": ""})
-    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
-                         env=dict(os.environ, CUDA_VISIBLE_DEVICES=""))
+    # HERESY 3304: its stderr into tmp/weights-sums-worker.log (was nowhere), so a death the progress could not hold leaves its reason
+    try:
+        _worker_log(kit).parent.mkdir(parents=True, exist_ok=True)
+        err = open(_worker_log(kit), "w", encoding="utf-8")
+    except OSError:
+        err = None
+    try:
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err or subprocess.DEVNULL, start_new_session=True,
+                             env=dict(os.environ, CUDA_VISIBLE_DEVICES=""))
+    finally:
+        if err:
+            err.close()
     prog = _load(_progress_path(config_dir))
     prog["pid"] = p.pid
     _save(_progress_path(config_dir), prog)
@@ -186,7 +236,7 @@ def scan(kit, config_dir):
     cache = {k: v for k, v in cache.items() if k in live}       # a file gone leaves no sum behind
     prog = {"pid": os.getpid(), "started": int(time.time()), "done": 0, "total": len(todo), "bytes": 0,
             "bytes_total": sum(t[2] for t in todo), "finished": 0, "error": "", "current": ""}
-    _save(prog_p, prog)
+    _keep(prog_p, prog)
     last = 0.0
     try:
         for rel, p, size, mtime in todo:
@@ -200,17 +250,36 @@ def scan(kit, config_dir):
                     h.update(b)
                     prog["bytes"] += len(b)
                     if time.time() - last > 1:
-                        _save(prog_p, prog)
+                        _keep(prog_p, prog)                      # HERESY 3304: a progress line lost is no sum lost
                         last = time.time()
             cache[rel] = [size, mtime, h.hexdigest()]
-            _save(cache_p, cache)
+            _keep(cache_p, cache)                                # kept again at the end, with every sum
             prog["done"] += 1
     except Exception as e:                                       # said, never a quiet «all ours»
         prog["error"] = f"{type(e).__name__}: {e}"[:300]
     prog["current"] = ""
     prog["finished"] = int(time.time())
-    _save(cache_p, cache)
-    _save(prog_p, prog)
+    # HERESY 3304: the last two saves guarded: the sums that cannot be written are said in the progress, and a progress that cannot be written
+    # either is tried once more after a pause, then said on stderr (tmp/weights-sums-worker.log) for the report's «the reader stopped»
+    try:
+        _save(cache_p, cache)
+    except OSError as e:
+        prog["error"] = prog["error"] or f"the sums read could not be kept ({type(e).__name__}: {e})"[:300]
+    for wait in (0, 2):
+        time.sleep(wait)
+        try:
+            _save(prog_p, prog)
+            break
+        except OSError as e:
+            print(f"weights_sums: the progress could not be written: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+
+
+def _keep(p, data):
+    """a save on the way: retried by _save, and when it still fails, left for the next one"""
+    try:
+        _save(p, data)
+    except OSError as e:
+        print(f"weights_sums: {Path(p).name} not written this time: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "--scan":

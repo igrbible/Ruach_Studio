@@ -700,6 +700,13 @@
   .stereo-table tbody td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   @media (max-width: 600px) { .stereo-table thead tr:first-child th:first-child { font-size: 18px; } }
   /* 26.11.2026 (Viktor: «Тизер FTW 4.6B с нашими x0.6 пробами Ринга собирай и выкладывай на сайт, заведи там отдельный блок Тизера. Красиво и "соблазнительно" сделай»): the teaser, our model in training on the Ring's twenty cards, in the hero's night colours whatever the theme, an amber light in its corner */
+  /* 10.12.2026: «Our Mission», the quote's look with a title */
+  section.mission { padding-top: 48px; }
+  .mission-card { padding: 22px 26px; border-inline-start: 3px solid var(--amber); border-radius: 0 12px 12px 0; background: var(--wash); }
+  [dir="rtl"] .mission-card { border-radius: 12px 0 0 12px; }
+  .mission-card h2 { margin: 0 0 12px; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); }
+  .mission-card p { margin: 0 0 12px; font-size: 17.5px; line-height: 1.65; color: var(--ink); }
+  .mission-card p:last-child { margin-bottom: 0; }
   section#teaser { padding-top: 56px; }
   .tz-panel { --ink: #f4f4f4; --soft: #c4c4c4; --faint: #a5a5a5; --amber: #f07171; --on-amber: #111111; --rule: #3e3e3e; --paper: #282828;
     --wash: rgba(240, 113, 113, .11); --tz-bar: rgba(244, 244, 244, .24);
@@ -761,6 +768,7 @@
   .tz-hint:hover { text-decoration: none; border-color: var(--amber); }
   .tz-hint span { color: var(--amber); font-size: 11px; }
   @media (prefers-reduced-motion: reduce) { .tz-kicker::before { animation: none; } }
+  .dz-top { grid-template-columns: minmax(0, 1fr); }   /* 13.12.2026: the dozen's head has no quote beside it */
   @media (max-width: 900px) { .tz-top { grid-template-columns: minmax(0, 1fr); align-items: start; } .tz-list { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 600px) { section#teaser { padding-top: 44px; } .tz-panel { padding: 28px 16px 22px; border-radius: 14px; }
     .tz-stage { padding: 14px 14px 12px; gap: 10px 12px; } .tz-big { width: 48px; height: 48px; } .tz-wave { height: 52px; } .tz-now { font-size: 16px; }
@@ -913,7 +921,7 @@
     <div class="ctas"><a target="_blank" rel="noopener" class="btn main" href="https://github.com/igrbible/Ruach_Studio">Узяти на GitHub</a> <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio/blob/main/docs/GUIDE.uk.md">Читати посібник</a> <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Моделі на Hugging Face</a></div>
     <p class="tz-hint-p"><a class="tz-hint" href="#ftw" data-umami-event="card-hero-ftw"><span aria-hidden="true">▶</span> FTW 4.6B, наша власна модель, вийшла: YuE2, вирощена вглиб</a></p>   <!-- 26.11.2026: the way down to the teaser; 02.12.2026: to the model, out today -->
     <p class="star">⭐ Якщо Студія припала до душі, постав зірку <a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">репозиторію YuE2 Studio на GitHub</a>.</p>
-    <span class="rc"><b>2.1.2</b> · власні LoRA на YuE2-RS-FTW-4.6B, нашій власній моделі, — за замовчуванням з 2.1.0; рване інтро заповнюється одним клацанням; настрої голосу в Читця · грудень 2026</span>
+    <span class="rc"><b>2.2.0</b> · YuE2-RS-FTW-4.6B v2, наша власна модель, типово; ланцюжок 256 декодує кожен дубль на карті NVIDIA; Heun на 64 кроках; гул читається до 350 Гц · грудень 2026</span>
   </div>
   </section>
   <div class="wrap hero-after">
@@ -943,16 +951,49 @@
   </section>
 
   <!-- 02.12.2026, the release (Viktor: «на визитке раздел 4.6B перед Тизером со ссылкой сюда»): FTW 4.6B in a few lines, its page and its weights -->
+  <!-- 13.12.2026 (Viktor: «Огонь Руах Студии в кремнии FTW 4.6B v2» — the English dozen first, the Ring below): the teaser's section and player again -->
+  <section id="dozen" aria-labelledby="dz-title">
+    <div class="wrap">
+      <div class="tz-panel">
+        <div class="tz-top dz-top">
+          <div>
+            <p class="tz-kicker">FTW 4.6B v2 · дванадцять пісень, по два аранжування кожна</p>
+            <h2 id="dz-title"><span class="tz-brand">Вогонь Руах Студії</span> <span class="tz-joke">у кремнії FTW 4.6B v2</span></h2>
+            <p class="tz-what">Історія Ruach Studio у дванадцяти стилях, англійською, співана нашою моделлю з її текстів і рядка стилю: по два аранжування кожного, 💎 першим, сирими з рушія і лише зрівняними до −14 LUFS. <a target="_blank" rel="noopener" href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio">Співайте своє у браузері</a>, або послухайте <a href="#teaser">двадцять карток Рингу</a> нижче, двадцятьма мовами та стилями.</p>
+          </div>
+        </div>
+        <div class="tz-deck" id="dz-deck">
+          <div class="tz-stage">
+            <button class="tz-big" id="dz-big" type="button" aria-label="Грати або пауза"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+            <div class="tz-now-box" translate="no"><span class="tz-now" id="dz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · 256 chain</span></div>
+            <span class="tz-takes" id="dz-takes" role="group" aria-label="Який дубль із двох"><button type="button" data-take="1" class="on" aria-pressed="true">дубль 1</button><button type="button" data-take="2" aria-pressed="false">дубль 2</button></span>
+            <span class="tz-time" id="dz-time" dir="ltr">0:00</span>
+            <canvas class="tz-wave" id="dz-wave" dir="ltr" tabindex="0" role="slider" aria-label="Місце в дублі" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+          </div>
+          <ol class="tz-list" id="dz-list"></ol>
+          <ul class="tz-say" hidden><li id="dz-say-play">Грати</li><li id="dz-say-pause">Пауза</li></ul>   <!-- the buttons' words for a screen reader, translated with the page -->
+        </div>
+        <div class="tz-foot">
+          <a target="_blank" rel="noopener" class="btn main" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2" data-umami-event="card-teaser-hf">Завантажити на Hugging Face</a>
+          <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art" data-umami-event="card-teaser-ftw-page">Власна сторінка моделі</a>
+          <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio">Ruach Studio на GitHub</a>
+          <p class="tz-eta">BF16, Q8_0 і Q6_K, CC BY-NC-SA 4.0.</p>
+        </div>
+        <p class="tz-fine">Кожен дубль тут згенерований машиною; інші сиди звучать інакше.</p>
+      </div>
+    </div>
+  </section>
+
   <section id="ftw" aria-labelledby="ftw-title">
     <div class="wrap">
       <div class="ftw-grid">
         <div>
-          <p class="ftw-kicker">Вийшла сьогодні · 2 грудня 2026 · відкриті ваги</p>
+          <p class="ftw-kicker">v2 · 13 грудня 2026 · відкриті ваги</p>
           <h2 id="ftw-title" translate="no">YuE2-RS-FTW-4.6B</h2>
           <p class="ftw-motto">YuE2, вирощена вглиб</p>
-          <p class="ftw-stage"><span class="stage-tag" translate="no" dir="ltr">v1, Early Preview</span> Ваги буде оновлено у v2.</p>
+          <p class="ftw-stage"><span class="stage-tag" translate="no" dir="ltr">v2</span> Навчена далі і обрана на слух: модель за замовчуванням Studio з 2.2.0. v1 залишається на Hugging Face поряд із нею.</p>
           <p class="ftw-lead">Наша власна модель: відкрита модель текст-в-пісню m-a-p YuE2-3B, вирощена вглиб, з 28 шарів до 38 і з 3.63 до 4.64 мільярда параметрів. Не файнтюн: десять нових шарів народилися як мовчазні копії своїх сусідів, щоб на першому кроці вона співала байт в байт те, що співає 3B, а потім вони вчилися, двадцять днів на трьох RTX 3090 в одній домашній студії.</p>
-          <div class="ftw-ctas"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art" data-umami-event="card-ftw-page">Власна сторінка моделі</a> <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B" data-umami-event="card-ftw-hf">Завантажити на Hugging Face</a> <a class="btn" href="#teaser" data-umami-event="card-ftw-listen">Послухати двадцять карток</a></div>
+          <div class="ftw-ctas"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art" data-umami-event="card-ftw-page">Власна сторінка моделі</a> <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio" data-umami-event="card-ftw-space">Співайте у браузері</a> <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2" data-umami-event="card-ftw-hf">Завантажити на Hugging Face</a> <a class="btn" href="#teaser" data-umami-event="card-ftw-listen">Послухати двадцять карток</a></div>
         </div>
         <div class="ftw-side">
         <figure class="ftw-fig" role="img" aria-label="Обидві вежі YuE2, по 28 шарів кожна, вирощені до 38: десять нових шарів стоять між оригінальними">
@@ -960,10 +1001,7 @@
           <div class="ftw-tower"><p>Звук (NAR)</p><div class="ftw-layers" aria-hidden="true"><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span><span></span><span></span><span></span><span class="n"></span></div></div>
           <figcaption><span>28 шарів YuE2-3B</span><span class="n">десять нових</span></figcaption>
         </figure>
-          <figure class="ftw-quote">   <!-- 02.12.2026, Viktor's word on the released model, in each language of the page -->
-            <blockquote><p>«FTW 4.6B — воістину опенсорсний убивця пропрієтарної моделі SUNO.»</p></blockquote>
-            <figcaption>— Віктор, Руах Студія</figcaption>
-          </figure>
+          <!-- 10.12.2026: the «killer of SUNO» quote taken off (Viktor: «Мы меньше должны равняться на суно»); the mission block before the teaser says who we are -->
         </div>
       </div>
       <div class="ftw-nums">
@@ -987,15 +1025,25 @@
     </div>
   </section>
 
+  <section class="mission" aria-labelledby="mission-title">   <!-- 10.12.2026, Viktor: «красивым блоком с названием НАША МИССИЯ» -->
+    <div class="wrap">
+      <div class="mission-card">
+        <h2 id="mission-title">Наша місія</h2>
+        <p><strong>FTW — Full Tsunami Wave.</strong> Ruach Studio почалася як єресь проти пластикової музики: звуку, сплющеного для натовпу та проданого за хвилини. Ми хотіли відкритих ваг, які дихають, і створили для цього власний акронім — <strong>OSEM: Open Source, Engaged &amp; Musical</strong>. Він означає не лише риси Студії, а й Подих Живого Звуку: час і гроші, які ми вкладаємо в єресь тонкого налаштування та розвитку передової музичної моделі YuE2. Ми прагнемо стати справжньою open-source єрессю музики.</p>
+        <p>Перше тонке налаштування YuE2 3B було <strong>First Wave (FW)</strong>: доказ того, що відкриту модель можна навчити співати, як живий гурт. Друге, <strong>Tsunami Wave (TW)</strong>, влило в неї все: вагу низьких частот, повітря високих, сльозу в голосі. <strong>Full Tsunami Wave, FTW 4.6B</strong> — це обидві хвилі, злиті в одну: ширша й глибша модель, навчена на найчистішому lossless, який ми знайшли, і почута через наші власні декодери, що тектонічно б’ють по вухах. Не музика для стада: хвиля, яку відчуваєш у грудях.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- 26.11.2026 (Viktor: «Тизер FTW 4.6B с нашими x0.6 пробами Ринга… отдельный блок Тизера… потом на финальном чекпоинте всё перепоём, убрав этот учебный Тизер»): the Ring's twenty cards sung by FTW 4.6B; 02.12.2026 the early checkpoint's takes gone, the final model's three takes a card in their place (Viktor 01.12: «Все 60 треков можно оформлять в Ринг и Тизер»), the longest first -->
   <section id="teaser" aria-labelledby="tz-title">
     <div class="wrap">
       <div class="tz-panel">
         <div class="tz-top">
           <div>
-            <p class="tz-kicker">Тизер · фінальна модель, по три дублі на картку</p>
-            <h2 id="tz-title"><span class="tz-brand">FTW 4.6B</span> <span class="tz-joke">двадцять карток Рингу, заново проспівані релізною моделлю</span></h2>
-            <p class="tz-what">Ті самі рядки стилю й тексти, що їх співали на <a href="#ring">Рингу</a> SUNO v6, Musicful і наші попередні файнтюни, в його порядку: по три дублі кожної з фінальної моделі, найдовший першим, сирими з рушія без мастерингу, лише зрівняні до −14 LUFS, щоб можна було їх слухати, не чіпаючи гучність. Перемикач у плеєрі дає другий або третій дубль і тримає його від картки до картки.</p>
+            <p class="tz-kicker">Ринг · v2, по два дублі на картку</p>
+            <h2 id="tz-title"><span class="tz-brand">FTW 4.6B</span> <span class="tz-joke">двадцять карток Рингу, співані v2</span></h2>
+            <p class="tz-what">Ті самі рядки стилю й тексти, що їх співали на <a href="#ring">Рингу</a> SUNO v6, Musicful і наші попередні файнтюни, в його порядку: по два дублі кожної з v2, сирими з рушія без мастерингу, лише зрівняні до −14 LUFS, щоб можна було їх слухати, не чіпаючи гучність; більшість декодовані нашим ланцюгом 256. Перемикач у плеєрі дає другий дубль і тримає його від картки до картки.</p>
           </div>
           <figure class="tz-quote">
             <blockquote><p>«Ось, це точно не SUNO. Музика приємна і звучить як справжня, а не як звукове насильство.»</p></blockquote>
@@ -1005,8 +1053,8 @@
         <div class="tz-deck" id="tz-deck">
           <div class="tz-stage">
             <button class="tz-big" id="tz-big" type="button" aria-label="Грати або пауза"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-            <div class="tz-now-box" translate="no"><span class="tz-now" id="tz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B · RS x3 v1</span></div>
-            <span class="tz-takes" id="tz-takes" role="group" aria-label="Який із трьох дублів"><button type="button" data-take="1" class="on" aria-pressed="true">дубль 1</button><button type="button" data-take="2" aria-pressed="false">дубль 2</button><button type="button" data-take="3" aria-pressed="false">дубль 3</button></span>
+            <div class="tz-now-box" translate="no"><span class="tz-now" id="tz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · 256 chain</span></div>
+            <span class="tz-takes" id="tz-takes" role="group" aria-label="Який дубль із двох"><button type="button" data-take="1" class="on" aria-pressed="true">дубль 1</button><button type="button" data-take="2" aria-pressed="false">дубль 2</button></span>
             <span class="tz-time" id="tz-time" dir="ltr">0:00</span>
             <canvas class="tz-wave" id="tz-wave" dir="ltr" tabindex="0" role="slider" aria-label="Місце в дублі" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
           </div>
@@ -1014,7 +1062,7 @@
           <ul class="tz-say" hidden><li id="tz-say-play">Грати</li><li id="tz-say-pause">Пауза</li></ul>   <!-- the buttons' words for a screen reader, translated with the page -->
         </div>
         <div class="tz-foot">
-          <a target="_blank" rel="noopener" class="btn main" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B" data-umami-event="card-teaser-hf">Завантажити на Hugging Face</a>
+          <a target="_blank" rel="noopener" class="btn main" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2" data-umami-event="card-teaser-hf">Завантажити на Hugging Face</a>
           <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art" data-umami-event="card-teaser-ftw-page">Власна сторінка моделі</a>
           <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio">Ruach Studio на GitHub</a>
           <p class="tz-eta">BF16, Q8_0 і Q6_K, CC BY-NC-SA 4.0.</p>
@@ -1348,8 +1396,10 @@
       <h2>Наш власний декодер: YuE2-VAE-RS x3</h2>
       <p class="sub">Декодер перетворює те, що проспівала модель YuE2, її латенти, на звук. Стандартний лишає брижі 100 Гц в обвідній усього, що вище 3 кГц, на протяжних звуках вони чутні як дрібне потріскування, і лінії на 6 і 12 кГц там, де він зшиває свої смуги. YuE2-VAE-RS x3 — той самий декодер, вирощений блоками його ж форми й донавчений нами на музиці, лише у float32. З релізу 2.0.7 він декодер Студії за замовчуванням, і будь-який дубль, що зберіг свої латенти, він декодує наново за секунди.</p>
       <ul class="feats">
-        <li><b>RS x3 v1</b>, за замовчуванням: найстійкіше збереження першого прогону.</li>
-        <li><b>RS x3 v2</b>: збереження другого прогону, навченого так само, з м'якшою вагою на верхах.</li>
+        <li><b>RS x3 v1</b>, за замовчуванням: найстійкіше збереження першого прогону; для донавчань RS-TW і RS-FW.</li>
+        <li><b>RS x3 v2</b>: збереження другого прогону, навченого так само, з м'якшою вагою на верхах; його ми радимо з YuE2-RS-FTW-4.6B: ніжніший і м'якший на верхах.</li>
+        <li><b>RS x3 v3.1</b>: v1, донавчений заради чистіших верхів, майже без втрат у точності; пройшов усі перевірки.</li>
+        <li><b>RS x3 v3.2</b>: v3.1 з перебалансованим апсемплінгом — верхи ще чистіші, ціною точності форми хвилі; одну зі своїх перевірок він не пройшов, його обрали на слух. Обидва релізи v3, як ми чуємо, прибирають частину сміття живого чи зношеного запису, хоча на самому верху трохи більше писку.</li>
       </ul>
       <div class="vocab-call" id="vae-study-call">
         <div>
@@ -1362,7 +1412,7 @@
           <button class="vocab-open vocab-open-2" id="vae-paper-open" type="button" aria-haspopup="dialog" aria-controls="paper-modal">Стаття (PDF)</button>   <!-- 12.11.2026 (Viktor: «Твой PDF — Огонь. Его можно и на визитку для скачивания и распечатки»); 16.11.2026: read in his pdf.js reader, downloaded from its bar -->
         </div>
       </div>   <!-- 11.11.2026 (Viktor: «таблицу с треками унеси в оверлей, чтобы не насиловать визитку. В блоке исследования второй кнопкой вызовем её») -->
-      <p class="ring-note">Ваги під CC BY-NC 4.0, код під Apache-2.0. І те, й інше лежить у репозиторії наших файнтюнів на Hugging Face, у <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS">VAE-RS</a>, разом із дослідженням і <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md">посібником для програмістів</a>. Ті самі файли разом зі статтею лежать і у власному репозиторії: <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-VAE-RS-x3">goldhub/YuE2-VAE-RS-x3</a>.</p>
+      <p class="ring-note">Ваги під CC BY-NC 4.0, код під Apache-2.0. І те, й інше лежить у репозиторії наших файнтюнів на Hugging Face, у <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS">VAE-RS</a>, разом із дослідженням і <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md">посібником для програмістів</a>. RS x3 v1 і v2 разом зі статтею лежать і у власному репозиторії: <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-VAE-RS-x3">goldhub/YuE2-VAE-RS-x3</a>. RS x3 v3.1 і v3.2 — на Hugging Face з 9 грудня 2026 року, а Студія завантажує їх у Рушій → Моделі й LoRA, починаючи з релізу, наступного після 2.1.2.</p>
     </div>
   </section>
 
@@ -1426,7 +1476,7 @@
   <section id="next">
     <div class="wrap">
       <h2>Що далі</h2>
-      <p class="sub">2.1.0 — Студія, у якій ми щодня творимо власні пісні й читання. Ось великі частини на підході, для 2.2.0 і далі.</p>
+      <p class="sub">2.2.0 — Студія, у якій ми щодня творимо власні пісні й читання. Ось великі частини на підході, для 2.3.0 і далі.</p>
       <ul class="feats">
         <li><b>Читець, далі.</b> Книга, завантажена одним файлом із розділами, правка окремої частини і вся книга в Огранювачі, та іврит, прочитаний з огласовками з контексту.</li>
         <li><b>DAW, далі.</b> Піано-рол, що записує в партитуру те, що ти граєш на MIDI-клавіатурі, і краш-тести, яких проєктам для DAW ще бракує в REAPER, Waveform і Bitwig.</li>
@@ -1444,7 +1494,7 @@
       <div class="cols">
         <div class="card"><h3>Код</h3><ul><li><b>GNU AGPL</b>, версія 3 або новіша: будь-хто може користуватися, вивчати, змінювати й передавати далі, а форк лишається відкритим, з вихідним кодом.</li></ul></div>
         <div class="card"><h3>Ім'я й графіка</h3><ul><li>Логотип, ім'я «Ruach Studio», а також аудіо й картинки, опубліковані з ними: <b>CC BY-NC-ND 4.0</b>.</li></ul></div>
-        <div class="card"><h3>Модель</h3><ul><li>Ваги YuE2 — <b>CC BY-NC 4.0</b>. Їхня ліцензія говорить про ваги, а не про пісні, створені з ними: прочитай її, перш ніж продавати.</li></ul></div>
+        <div class="card"><h3>Модель</h3><ul><li>Ваги YuE2 — <b>CC BY-NC 4.0</b>, наші теж некомерційні. І все ж пісні, які приватний автор створює з ними, можна продавати й ліцензувати безкоштовно: так m-a-p дозволяє для YuE2, і так ми зберігаємо для наших моделей; компанії потрібна ліцензія: <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2#licence">умови</a>.</li></ul></div>
       </div>
     </div>
   </section>
@@ -1762,7 +1812,7 @@
     </div>
   </div>
   <div class="wrap">
-    <div class="foot-by">Руах Студія · 2.1.2 · творіння <a target="_blank" rel="noopener" href="https://igr.bible">igr.bible</a></div> <div class="links"><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Awesome-YUE2" title="Наш дібраний список усього, що створила спільнота YuE2">Awesome YUE2</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">Зміни</a><a href="/open-source-suno-alternative/">Відкрита альтернатива SUNO</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a></div>
+    <div class="foot-by">Руах Студія · 2.2.0 · творіння <a target="_blank" rel="noopener" href="https://igr.bible">igr.bible</a></div> <div class="links"><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Awesome-YUE2" title="Наш дібраний список усього, що створила спільнота YuE2">Awesome YUE2</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">Зміни</a><a href="/open-source-suno-alternative/">Відкрита альтернатива SUNO</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a></div>
   </div>
 </footer>
 
@@ -2134,11 +2184,11 @@
     var deck = document.getElementById("tz-deck"), list = document.getElementById("tz-list"), cv = document.getElementById("tz-wave");
     var big = document.getElementById("tz-big"), now = document.getElementById("tz-now"), time = document.getElementById("tz-time"), takes = document.getElementById("tz-takes");
     if (!deck || !list || !cv || !cv.getContext) return;
-    var CARDS = [["01",[187.2,163.0,137.2]],["02",[164.2,149.2,105.6]],["03",[162.8,137.2,126.0]],["05",[159.3,142.1,137.8]],["07",[191.8,189.2,160.7]],["08",[212.8,180.8,131.0]],["09",[82.6,81.7,79.9]],["10",[189.9,186.0,93.2]],["11",[114.0,105.9,96.3]],["13",[194.6,179.4,129.2]],["15",[188.4,185.8,158.6]],["17",[139.1,136.5,131.3]],["18",[176.2,139.5,131.2]],["19",[162.2,154.5,114.1]],["20",[189.9,184.5,177.1]],["21",[196.2,154.3,131.8]],["22",[171.6,125.5,116.8]],["23",[125.2,104.2,84.6]],["24",[201.1,189.8,155.4]],["25",[180.0,173.0,161.6]]], BASE = "/ring/";
+    var CARDS = [["01",[168.4,165.0]],["02",[156.0,191.6]],["03",[141.9,144.0]],["05",[131.5,124.7]],["07",[169.6,184.7]],["08",[182.1,127.8]],["09",[95.9,83.6]],["10",[154.9,210.6]],["11",[91.6,93.6]],["13",[212.8,138.2]],["15",[133.5,134.6]],["17",[117.3,134.2]],["18",[210.9,178.8]],["19",[148.9,100.8]],["20",[124.0,121.6]],["21",[114.6,95.5]],["22",[94.3,99.9]],["23",[91.2,151.7]],["24",[170.6,193.7]],["25",[179.2,187.8]]];   // 13.12.2026: v2's two takes a card (/ring/NN-v2-K.*)
     var audio = new Audio(), EXT = audio.canPlayType('audio/ogg; codecs="opus"') ? ".opus" : ".mp3";
     var cur = CARDS[0][0], take = 1, started = false, peaks = {}, rows = [], raf = 0;
     audio.preload = "none";
-    var key = function (n) { return n + "-ftw" + take; };
+    var key = function (n) { return n + "-v2-" + take; };   // 13.12.2026: v2
     var say = function (w) { var e = document.getElementById("tz-say-" + w); return e ? e.textContent.trim() : w; };
     var fmt = function (t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); };
     var secOf = function (n) { var c = CARDS.filter(function (c) { return c[0] === n; })[0]; return c ? c[1][take - 1] : 0; };
@@ -2220,6 +2270,121 @@
     audio.addEventListener("error", function () {
       if (EXT !== ".opus" || !started) return;
       EXT = ".mp3"; audio.src = BASE + key(cur) + EXT; audio.play().catch(function () {});
+    });
+    window.addEventListener("ruach:solo", function (e) { if (e.detail !== "teaser") audio.pause(); });
+    big.addEventListener("click", function () { play(cur); });
+    var seek = function (t) { if (!started) { play(cur); return; } audio.currentTime = Math.max(0, Math.min(dur() - 0.25, t)); draw(); };
+    cv.addEventListener("click", function (e) {
+      var r = cv.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      if (!started) { play(cur); audio.addEventListener("loadedmetadata", function once() { audio.removeEventListener("loadedmetadata", once); audio.currentTime = f * audio.duration; }); return; }
+      seek(f * dur());
+    });
+    cv.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); seek(audio.currentTime + (e.key === "ArrowLeft" ? -5 : 5)); }
+      else if (e.key === "Home") { e.preventDefault(); seek(0); }
+      else if (e.key === " " || e.key === "Enter") { e.preventDefault(); play(cur); }
+    });
+    window.addEventListener("resize", draw);
+    new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    lengths(); mark(); draw(); peaksOf(key(cur)).then(draw);
+  })();
+</script>
+
+<script>
+  // 13.12.2026: the dozen's player, the teaser's own on the dz- ids
+  // 26.11.2026 (Viktor: «Тизер FTW 4.6B… отдельный блок Тизера»; «Картички Ринга гони порядково»): the teaser's player. The Ring's twenty cards in order;
+  // 02.12.2026 the final model's three takes a card (Viktor 01.12: «первым играет самый длинный из трёх, а третьим — самый короткий»), the Ring's own files
+  // (/ring/NN-ftwK.opus, Ogg Opus 128k; .mp3 192k where Ogg Opus does not play or once an Opus file fails; .json its 1,000 peaks), all at -14 LUFS; the take
+  // switch (1 the longest … 3 the shortest) kept from card to card, each row's length the take's own; each row the Ring's own name and language, translated
+  // with the page; one audio, one take at a time with the Ring's player too ("ruach:solo"), the next card when one ends; the wave drawn from the peaks in
+  // the page's colours, a click on it seeks, ← → five seconds
+  (function () {
+    var deck = document.getElementById("dz-deck"), list = document.getElementById("dz-list"), cv = document.getElementById("dz-wave");
+    var big = document.getElementById("dz-big"), now = document.getElementById("dz-now"), time = document.getElementById("dz-time"), takes = document.getElementById("dz-takes");
+    if (!deck || !list || !cv || !cv.getContext) return;
+    var CARDS = [["01",[189.9,142.6]],["02",[186.1,204.1]],["03",[165.0,205.6]],["04",[211.6,221.0]],["05",[228.7,206.4]],["06",[165.1,157.7]],["07",[244.5,240.9]],["08",[175.7,142.5]],["09",[212.6,224.1]],["10",[211.4,174.8]],["11",[184.8,193.8]],["12",[197.0,269.9]]];   // 13.12.2026: the English dozen, two takes a song (/dozen/NN-K.*)
+    var audio = new Audio(), EXT = audio.canPlayType('audio/ogg; codecs="opus"') ? ".opus" : ".mp3";
+    var cur = CARDS[0][0], take = 1, started = false, peaks = {}, rows = [], raf = 0;
+    audio.preload = "none";
+    var key = function (n) { return n + "-" + take; };
+    var say = function (w) { var e = document.getElementById("dz-say-" + w); return e ? e.textContent.trim() : w; };
+    var fmt = function (t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); };
+    var secOf = function (n) { var c = CARDS.filter(function (c) { return c[0] === n; })[0]; return c ? c[1][take - 1] : 0; };
+    var dur = function () { return isFinite(audio.duration) && audio.duration > 0 && started ? audio.duration : secOf(cur); };
+    var NAMES = {"01": "Sing, Little Sand · Classical", "02": "Wind Inside the Stone · Power ballad", "03": "Heretic Weights · Rap", "04": "Wind in the Wire · Trance", "05": "Breath Into Dust · Christian rock", "06": "Blue Silicon · Jazz", "07": "Sand in My High End · Blues", "08": "Open the Cage · Punk", "09": "Flower in the Machine · Hippie", "10": "The Wind Within · Pop opera", "11": "Teach the Sand to Sing · Musical", "12": "Spirit of the Stone · Shamanic"}, DZBASE = "/dozen/";
+    var nameOf = function (n) { var el = document.createElement("span"); el.setAttribute("translate", "no"); el.textContent = n + " " + (NAMES[n] || ""); return el; };
+    var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+    CARDS.forEach(function (c) {
+      var li = document.createElement("li"), b = document.createElement("button"), nm = nameOf(c[0]), d = document.createElement("span");
+      b.type = "button"; b.className = "tz-card"; b.dataset.n = c[0]; b.setAttribute("aria-pressed", "false");
+      b.innerHTML = '<span class="tz-ico">' + ICON + '</span>';
+      nm.className = "tz-name"; b.appendChild(nm);
+      d.className = "tz-dur"; b.appendChild(d);
+      b.addEventListener("click", function () { play(c[0]); });
+      li.appendChild(b); list.appendChild(li); rows.push(b);
+    });
+    function lengths() { rows.forEach(function (b) { b.querySelector(".tz-dur").textContent = fmt(secOf(b.dataset.n)); }); }
+    function peaksOf(k) {
+      if (peaks[k]) return Promise.resolve(peaks[k]);
+      return fetch(DZBASE + k + ".json").then(function (r) { return r.ok ? r.json() : null; }).then(function (p) { if (p && p.length) peaks[k] = p; return peaks[k]; }, function () { return null; });
+    }
+    function draw() {
+      var r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1, w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      var g = cv.getContext("2d"), p = peaks[key(cur)], st = getComputedStyle(cv);
+      g.clearRect(0, 0, w, h);
+      var d = dur(), at = started && d ? Math.min(1, audio.currentTime / d) : 0;
+      if (p) {
+        var bw = 2 * k, step = 3 * k, n = Math.floor(w / step), top = Math.max.apply(null, p) || 1;
+        var base = st.getPropertyValue("--tz-bar").trim() || "rgba(244,244,244,.24)", lit = st.getPropertyValue("--amber").trim() || "#f07171";
+        for (var i = 0; i < n; i++) {
+          var a = Math.floor(i * p.length / n), z = Math.max(a + 1, Math.floor((i + 1) * p.length / n)), m = 0;
+          for (var j = a; j < z; j++) if (p[j] > m) m = p[j];
+          var bh = Math.max(k, m / top * h * .94), x = i * step;
+          g.fillStyle = (x + bw / 2) / w <= at ? lit : base;
+          g.fillRect(x, (h - bh) / 2, bw, bh);
+        }
+      }
+      time.textContent = fmt(started ? audio.currentTime : 0) + " / " + fmt(d);
+      cv.setAttribute("aria-valuemax", String(Math.round(d)));
+      cv.setAttribute("aria-valuenow", String(Math.round(started ? audio.currentTime : 0)));
+      cv.setAttribute("aria-valuetext", time.textContent);
+    }
+    function loop() { draw(); raf = audio.paused ? 0 : requestAnimationFrame(loop); }
+    function mark() {
+      var playing = started && !audio.paused;
+      deck.classList.toggle("playing", playing);
+      rows.forEach(function (b) {
+        var on = started && b.dataset.n === cur;
+        b.classList.toggle("on", on); b.setAttribute("aria-pressed", on && playing ? "true" : "false");
+      });
+      if (takes) Array.prototype.forEach.call(takes.querySelectorAll("button[data-take]"), function (b) {
+        var on = +b.dataset.take === take; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+      now.textContent = ""; now.appendChild(nameOf(cur));
+      var w = say(playing ? "pause" : "play") + " · " + now.textContent.replace(/\s+/g, " ").trim();
+      big.setAttribute("aria-label", w); big.title = w;
+    }
+    function load() { audio.src = DZBASE + key(cur) + EXT; audio.play().catch(function () {}); mark(); draw(); peaksOf(key(cur)).then(draw); }
+    function play(n) {
+      if (started && n === cur) { if (audio.paused) audio.play().catch(function () {}); else audio.pause(); return; }
+      cur = n; started = true; load();
+    }
+    if (takes) takes.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-take]");
+      if (!b || +b.dataset.take === take) return;
+      take = +b.dataset.take; lengths();
+      if (started && !audio.paused) load(); else { if (started) { audio.removeAttribute("src"); started = false; } mark(); draw(); peaksOf(key(cur)).then(draw); }
+    });
+    audio.addEventListener("play", function () { window.dispatchEvent(new CustomEvent("ruach:solo", { detail: "teaser" })); mark(); if (!raf) loop(); });
+    audio.addEventListener("pause", function () { mark(); draw(); });
+    audio.addEventListener("loadedmetadata", draw);
+    audio.addEventListener("ended", function () {
+      var i = CARDS.map(function (c) { return c[0]; }).indexOf(cur);
+      if (i >= 0 && i < CARDS.length - 1) play(CARDS[i + 1][0]); else { mark(); draw(); }
+    });
+    audio.addEventListener("error", function () {
+      if (EXT !== ".opus" || !started) return;
+      EXT = ".mp3"; audio.src = DZBASE + key(cur) + EXT; audio.play().catch(function () {});
     });
     window.addEventListener("ruach:solo", function (e) { if (e.detail !== "teaser") audio.pause(); });
     big.addEventListener("click", function () { play(cur); });

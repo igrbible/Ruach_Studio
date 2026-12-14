@@ -252,7 +252,7 @@ def main(argv):
 
     host = listen_host(env)                            # HERESY 2936: this computer alone on Windows and macOS until Engine → Security opens it
     args = ["--host", host, "--port", port, "--model", f"{quant}={model}"]
-    for rs in ("v1", "v2"):                             # HERESY 2306: RS x3 v1 first, the default
+    for rs in ("v1", "v2", "v3.1", "v3.2"):                             # HERESY 2306: RS x3 v1 first, the default; 3326: x3_v3.1, x3_v3.2
         f = vae_dir / f"YuE2-VAE-RS-x3_{rs}-F32.gguf"
         if f.is_file():
             args += ["--vae", f"rs-x3-{rs}={f}"]

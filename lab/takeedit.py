@@ -166,6 +166,8 @@ def make(outputs, name, body, take_dir):
         meta.update({"title": title or (meta.get("title") or name), "created": int(time.time()), "seconds": said["seconds"], "format": "wav24",
                      "favorite": False, "truncated": False, "edited": how})
         meta.pop("rating", None)
+        meta.pop("rtf", None)                          # HERESY 3362: the run that made the source did not make this one (its sound cut here,
+                                                       # on the processor): no «×N of real time» on its passport, not counted in Engine → Studio performance
         if title:
             req["title"] = title
         if abc is not None:                            # the page's score for the new take, or none

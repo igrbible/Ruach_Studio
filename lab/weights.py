@@ -39,6 +39,7 @@ PARTS = {"extras": "1.6 GB", "whisper": "3.1 GB", "stems": "1.0 GB", "upscale": 
 # 08.11.2026 (Viktor: «Пересмотри, чтобы ничего лишнего не скачивалось при первой установке»): the transcriber, SheetSage2 with MERT-v2-FullSong
 # beside it (1.0 GB), no longer comes with every install; a part of its own, for covers from a recording
 PARTS["transcriber"] = "1.0 GB"
+PARTS["extras"] = "2.5 GB"   # HERESY 3437: with the 256 chain (U1 39 MB, D256 813 MB) beside x3 v1 and v2
 # HERESY 2994: the Refiner's Amp (NAM, 2987): ten captures by their authors (MIT) with captures.json and README.md, from v2 under nam/ at its
 # own pin into models/refiner/nam/ (2 961 589 bytes); small enough to come with every install, so the step has captures out of the box
 PARTS["nam"] = "3.0 MB"
@@ -73,7 +74,7 @@ TW_DEFAULT = "2.0x0.75"   # the Studio's default from 2.0.6 until 2.1.0 (3140)
 # (lab/default_model.py's ftw_quant: Q8_0 for a BF16 or Q8_0 backbone, Q6_K for Q6_K); RS-TW 2.0x0.75 before, as in 2.0.6 to 2.1.0-rc3
 FTW_SIZES = {"Q8_0": "4.9 GB", "Q6_K": "3.8 GB", "BF16": "9.2 GB"}
 FTW_DEFAULT = "Q8_0"
-FTW_REPO = "goldhub/YuE2-RS-FTW-4.6B"
+FTW_REPO = "goldhub/YuE2-RS-FTW-4.6B_v2"   # HERESY 3436: v2, its own repo, the same file names (v1 at goldhub/YuE2-RS-FTW-4.6B, told apart by SHA-256)
 
 
 def ftw_pinned(kit):
@@ -135,11 +136,14 @@ ART_LORAS = [
     {"path": paths.ARTIST_LORAS + "/qwen-image-2.1/GPT-Image-2 Anime.safetensors", "size": 83943992, "sha256": "8f43f3d2f30d98eae38f7b167fb493a09148affff7d901686f5f0017422fdb19", "tensors": "df83900299208316bea382c9f71a611686bf9cdf54a926b59fa5ca104f246b6c"},
     {"path": paths.ARTIST_LORAS + "/qwen-image-2.1/Lenovo UltraReal.safetensors", "size": 79743896, "sha256": "7f1e95c3ec1e9c7cea197f7b6f80f601af8e6b479f6ead78ab16df542f447c0e", "tensors": "d8aae6968836ea7e20d71f7a2f0a52de20c9667d2262d323231499c04a5ec4ca"},
 ]
+# HERESY 3328: the Trainer's tokenizer head, the joint v9 one its latent cache reads with (lab/trainer/head_v9.py HEAD), fetched with its base from its
+# own pin: a variant of the base is here only with it, so an install from before 2.2.0 (the v4 head alone) is offered the fetch that brings it
+TRAINER_HEAD = paths.ENGINE_TOKENIZERS + "/yue2-mothersuperior-realaudio-tokenizer-v4/tokenizer_head_joint_v9.safetensors"
 # the extras, each only when asked for, with fetch-heresy.sh's own sizes and notes; a variant is here when all its files are
 EXTRAS = [
     # HERESY 3140: the Studio's default model from 2.1.0, each of its three files from its own repo (fetch-heresy.sh --ftw), Q8_0 said the default
     {"name": "ftw", "label": "YuE2-RS-FTW-4.6B", "restart": True,
-     "what": "m-a-p's YuE2-3B grown by Ruach Studio from 28 to 38 layers and trained further (4.6 B parameters): the Studio's default model from 2.1.0. Q8_0 is the default, Q6_K for a smaller card, BF16 the whole; from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0). Compute chooses it beside the other backbones",
+     "what": "m-a-p's YuE2-3B grown by Ruach Studio from 28 to 38 layers and trained further (4.6 B parameters): the Studio's default model from 2.1.0. Q8_0 is the default, Q6_K for a smaller card, BF16 the whole; from goldhub/YuE2-RS-FTW-4.6B_v2 (CC BY-NC-SA 4.0). Compute chooses it beside the other backbones",
      "variants": [dict({"id": q, "size": s, "files": [paths.ENGINE_YUE2 + f"/YuE2-RS-FTW-4.6B-{q}.gguf"]}, **({"note": "the Studio's default"} if q == FTW_DEFAULT else {}))
                   for q, s in FTW_SIZES.items()]},
     {"name": "backbone", "label": "Backbone", "restart": True,
@@ -295,14 +299,14 @@ EXTRAS = [
      "what": "Comfy-Org's YuE2 for the Trainer, with Mothersuperior's tokenizer head and m-a-p's MERT-v2-FullSong (the set's latent cache hears with it), from goldhub/Ruach_Studio_Models_v2 (CC BY-NC 4.0)",
      "variants": [
          {"id": "bf16", "size": "10.5 GB", "note": "trains on unquantized weights; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here",
-          "files": [paths.COMFY + "/checkpoints/yue2_3b_bf16.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors"]},
+          "files": [paths.COMFY + "/checkpoints/yue2_3b_bf16.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors", TRAINER_HEAD]},
          {"id": "int8", "size": "6.7 GB", "note": "for a smaller card; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here",
-          "files": [paths.COMFY + "/checkpoints/yue2_3b_int8_convrot.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors"]},
+          "files": [paths.COMFY + "/checkpoints/yue2_3b_int8_convrot.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors", TRAINER_HEAD]},
          # HERESY 3277 (the night's leftover of 04.12.2026: «Строка скачки файла тренера 4.6B. В скачке Студии её нет»): the 4.6B's own trainer
          # file, where lab/training.py reads it for a run on YuE2-RS-FTW-4.6B (FTW_CKPT bf16), from its own repo at its pin
          {"id": "ftw-bf16", "label": "YuE2-RS-FTW-4.6B bf16", "size": "12.5 GB",
-          "note": "the Studio's default model's own trainer file, from goldhub/YuE2-RS-FTW-4.6B (CC BY-NC-SA 4.0): the Trainer's Base offers YuE2-RS-FTW-4.6B with it; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here",
-          "files": [paths.COMFY + "/checkpoints/yue2_rs_ftw_4.6b_bf16.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors"]}]},
+          "note": "the Studio's default model's own trainer file, from goldhub/YuE2-RS-FTW-4.6B_v2 (CC BY-NC-SA 4.0): the Trainer's Base offers YuE2-RS-FTW-4.6B with it; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here",
+          "files": [paths.COMFY + "/checkpoints/yue2_rs_ftw_4.6b_bf16.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors", TRAINER_HEAD]}]},
 ]
 # HERESY 1425 (Viktor 13.10.2026: «В МОДЕЛЯХ и LoRA только Krea 2 Muse доступна, тогда как выше я могу выбрать из полного списка»):
 # the row named by its painter, beside «Qwen painters»; Engine → Artwork chooses among the painters these rows fetch

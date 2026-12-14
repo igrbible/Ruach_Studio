@@ -1510,7 +1510,7 @@
     $("trRun").disabled = !!shut;
     // HERESY 1166: each sentence translated whole where it is made
     if (!Array.isArray(d.gpus)) say = '<span class="tr-err">' + esc(tr(d.gpus && d.gpus.error || "the cards could not be read")) + "</span>";
-    else if (shut) say = '<span class="tr-err">' + esc(tr(quant + " needed " + gbm(need) + " on one card (measured); the largest here has " + gbm(big.total_mb) + (quant === "bf16" ? ": choose int8 weights" : "") + ".")) + "</span>";
+    else if (shut) say = '<span class="tr-err">' + esc(tr(quant + " needed " + gbm(need) + " on one card (measured); the largest here has " + gbm(big.total_mb) + ".")) + "</span>";   // HERESY 3354: never «choose int8 weights»: int8 takes the same memory on the card
     else if (need) say = esc(tr(quant + " · " + gbm(need) + " at the peak (measured).")) + " " + esc(free.length ? tr("Free enough now: " + free.map(function (c) { return procs(c.index); }).join(", ")) : tr("No card has that free now (" + cards.map(function (c) { return "GPU" + c.index + " " + gbm(c.free_mb); }).join(", ") + ")"));
     else say = esc(tr(quant + " · not measured yet for this trainer: the first run measures its peak"));
     $("trRunSay").innerHTML = say;

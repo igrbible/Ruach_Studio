@@ -37,15 +37,20 @@
   function paint(r) {
     var L = r.loudness || {}, fb = r.framebuzz || {}, st = r.stereo || {}, clip = r.clipping || {};
     var tp = L.true_peak, buzz = fb.mean_db;
+    var NW = fb.ctrl === 2, BW = NW ? 2 : BUZZ_WARN, BB = NW ? 4 : BUZZ_BAD, BWW = NW ? 3 : BUZZ_WIN_WARN, BWB = NW ? 5 : BUZZ_WIN_BAD;   // HERESY 3422
     var html = '<div class="in-chips">' +
       chip("LUFS", L.lufs != null ? L.lufs.toFixed(1) : "—", "ok", "Integrated loudness (EBU R128)") +
       chip("LRA", L.lra != null ? L.lra.toFixed(1) + " LU" : "—", "ok", "Loudness range") +
       chip("True peak", tp != null ? (tp > 0 ? "+" : "") + tp.toFixed(1) + " dBTP" : "—", tp > 0 ? "bad" : tp > -1 ? "warn" : "ok",
            "Above 0 dBTP the take clips on most players; the Remaster's -1 dBTP fixes it") +
       chip("Clipping", (clip.runs || 0) + " runs", clip.runs ? "bad" : "ok", "Runs of 3+ samples at full scale") +
-      chip("Frame buzz", buzz != null ? buzz.toFixed(1) + " dB" : "—", buzz > BUZZ_BAD ? "bad" : buzz > BUZZ_WARN ? "warn" : "ok",
-           "The 4–12 kHz envelope at 25, 50 … 150 Hz above its neighbours, mean of all windows: the VAE's 25 frames a second heard as an electric buzz in the highs. Music with no buzz reads about 8 dB here and up to 12 (the measure's own floor, at in-between frequencies on 30 takes): amber past 13 dB, red past 15") +
+      chip("Frame buzz", buzz != null ? buzz.toFixed(1) + " dB" : "—", buzz > BB ? "bad" : buzz > BW ? "warn" : "ok",
+           NW ? "The 4–12 kHz envelope at 25, 50 … 150 Hz over a control where rhythm puts the same and the frame nothing (the lines one step of the rhythm's grid either side, or 12.5 Hz above where there is no grid), mean of all windows: the VAE's 25 frames a second heard as an electric buzz in the highs. Plain music reads −2 to +2 here (400 clean lossless windows, 98 % under 1.8): amber past 2 dB, red past 4"
+                   : "The 4–12 kHz envelope at 25, 50 … 150 Hz above its neighbours, mean of all windows: the VAE's 25 frames a second heard as an electric buzz in the highs. Music with no buzz reads about 8 dB here and up to 12 (the measure's own floor, at in-between frequencies on 30 takes): amber past 13 dB, red past 15") +
       chip("DC", (r.dc || []).map(function (v) { return v.toFixed(4); }).join(" / "), (r.dc || []).some(function (v) { return Math.abs(v) > 0.002; }) ? "warn" : "ok", "Offset of zero per channel") +
+      (r.lowhum ? chip("Bass hum", r.lowhum.mean_db != null ? r.lowhum.mean_db.toFixed(1) + " dB" + (r.lowhum.peak ? " · " + r.lowhum.peak.hz + " Hz" : "") : "—",   // HERESY 3423
+           r.lowhum.mean_db > 4 ? "bad" : r.lowhum.mean_db > 2.5 ? "warn" : "ok",
+           "Steady lines at exactly every multiple of 25 Hz up to 300 (the latent frames' rate) over the music's own lines beside them, the mean of all windows, then the strongest line's frequency: the frame hum a decoder leaves in the bass, heard on heavy tracks and on headphones that reach down to 25 Hz. Plain music reads about −1 to +2 here (104 clean lossless windows, 98 % under 2.0): amber past 2.5 dB, red past 4. A recording's own 50 Hz mains hum reads here too") : "") +
       holesChip(r) +
       "</div>";
 
@@ -61,10 +66,10 @@
 
     // frame buzz windows
     if ((fb.windows || []).length) {
-      var max = Math.max.apply(null, fb.windows.map(function (w) { return w.mean_db; }).concat([12]));
-      html += '<h4 class="in-h">Frame buzz per 30 s <em>25–150 Hz in the highs\' envelope, dB above the neighbours</em></h4><div class="in-bars">' +
+      var max = Math.max.apply(null, fb.windows.map(function (w) { return w.mean_db; }).concat([NW ? 6 : 12]));
+      html += '<h4 class="in-h">Frame buzz per 30 s <em>' + (NW ? "25–150 Hz in the highs\' envelope, dB over the rhythm\'s control" : "25–150 Hz in the highs\' envelope, dB above the neighbours") + '</em></h4><div class="in-bars">' +
         fb.windows.map(function (w) {
-          var lv = w.mean_db > BUZZ_WIN_BAD ? "bad" : w.mean_db > BUZZ_WIN_WARN ? "warn" : "ok";   // HERESY 2852
+          var lv = w.mean_db > BWB ? "bad" : w.mean_db > BWW ? "warn" : "ok";   // HERESY 2852; 3422: over the rhythm's control
           return '<button type="button" class="in-bar is-' + lv + '" data-in-seek="' + w.at + '" data-tip="' + clock(w.at) + ": " + w.by_hz.map(function (v, i) { return fb.hz[i] + " Hz " + v.toFixed(1); }).join(" · ") +
             '"><span style="height:' + Math.max(4, Math.round(Math.max(0, w.mean_db) / max * 100)) + '%"></span><em>' + clock(w.at) + "</em></button>";
         }).join("") + "</div>";

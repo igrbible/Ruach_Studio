@@ -17,7 +17,7 @@ import (
 const ReportLogMax = 4 << 20
 
 // ReportNotice is what the tester reads before the report is made, and what report.txt says of itself.
-const ReportNotice = "The report gathers the Studio's logs (the launcher's, the lab's and the engine's, the last 4 MB of each), the package's BUILD.txt, and this computer's Windows version, processor, memory, free disk and graphics cards (an NVIDIA card's nvidia-smi, and the lab's look at every card it reads, AMD and Intel ones too). No songs, no lyrics files, no models; the logs may name your takes and their titles. It is saved as one .zip and nothing is sent anywhere: you send it yourself."
+const ReportNotice = "The report gathers the Studio's logs (the launcher's, the install's, the lab's and the engine's, the last 4 MB of each), the package's BUILD.txt, and this computer's Windows version, processor, memory, free disk and graphics cards (an NVIDIA card's nvidia-smi, and the lab's look at every card it reads, AMD and Intel ones too). No songs, no lyrics files, no models; the logs may name your takes and their titles. It is saved as one .zip and nothing is sent anywhere: you send it yourself."
 
 // Summary is report.txt's text: what runs where, as one page a person reads first. --status prints it too.
 func (s *Studio) Summary(ctx context.Context) string {
@@ -276,7 +276,9 @@ func (s *Studio) Report(ctx context.Context, dir string) (string, error) {
 	head := fmt.Sprintf("Ruach Studio · a tester's report · %s\n%s\n\n", now.Format("2006-01-02 15:04:05 -0700"), ReportNotice)
 	werr := put("report.txt", []byte(strings.ReplaceAll(head+s.Summary(ctx), "\n", "\r\n")))
 	var logs []string
-	for _, n := range []string{"launcher", "lab", "engine"} {
+	// HERESY 3301 (the 2.1.2 Windows VM round 3: the report made right after an install stopped said nothing of why): install.ps1's console
+	// as it kept it (logs\install.log)
+	for _, n := range []string{"launcher", "install", "lab", "engine"} {
 		p := filepath.Join(l.Logs(), n+".log")
 		logs = append(logs, Rotated(p), p)
 	}

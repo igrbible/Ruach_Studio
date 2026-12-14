@@ -426,7 +426,7 @@
     window.addEventListener("storage", function (e) { if (e.key && e.key.indexOf("yue2.diskWatch") === 0) after(); });
     onView();
   }
-  window.HeresyStorage = { watch: watch, tree: tree, zoom: function (p) { return zoom(p || []); }, judge: function () { return judge(S.w); },
+  window.HeresyStorage = { watch: watch, tree: tree, size: size /* HERESY 3341: the Librarian's sizes by the same rule */, zoom: function (p) { return zoom(p || []); }, judge: function () { return judge(S.w); },
                            state: function () { return { w: S.w, t: S.t, zoom: S.zoom.slice(), lines: lines(), said: recall(SAID) }; } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

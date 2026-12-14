@@ -3566,7 +3566,7 @@ def _work(d, run, job):
                         job["expect"] = round(tier["load_s"] + chars / SPEECH_CPS * tier["rtf"])
                         job["tier"] = tier["quant"]
                         run["tier"] = _tier_public(tier)
-                    run.update(status="running", began=time.time(), where=where)
+                    run.update(status="running", began=time.time(), where=where, backend=_backend_of(dev, card))   # HERESY 3361
                     _write(d / "run.json", run)
                     _say(f"{rid} · reading {run['of']} pieces on {where}" + (f" in {tier['quant']} (RTF {tier['rtf']} measured on a 3090)" if tier else ""))
                     w, fresh = _worker(eng, dev, card, tier, gate=(lambda h=arc: h.get("why")) if arc else None)
@@ -3737,12 +3737,14 @@ def _work(d, run, job):
             _release(w, keep and run.get("status") == "done")
         if isinstance(arc, dict):                        # HERESY 3073 (the review): the Arc's lock after its worker, never before
             _arc_let_go(arc)
-        with H["lock"]:
-            if H["jobs"].get(key) is job:
-                if run.get("status") == "failed":
-                    job["status"] = "failed"              # jobtable remembers a failed job popped (the audit's C4)
-                H["jobs"].pop(key, None)
-        _write(d / "run.json", run)
+        try:                                             # HERESY 3357: how it ended on disk before its job leaves the table, as a transcript does:
+            _write(d / "run.json", run)                  # whoever sees the job gone (runs(), fix(), a test) reads it ended, never «running»
+        finally:
+            with H["lock"]:
+                if H["jobs"].get(key) is job:
+                    if run.get("status") == "failed":
+                        job["status"] = "failed"          # jobtable remembers a failed job popped (the audit's C4)
+                    H["jobs"].pop(key, None)
 
 
 def _link_doc(run):
@@ -3807,6 +3809,10 @@ def _land(d, run, eng):
     _codes_to_take(d, t, run)                            # HERESY 2419
     meta = {"title": run["title"], "created": int(time.time()), "seconds": secs, "format": "wav24", "favorite": False, "truncated": False,
             "render_seconds": run.get("read_s", 0), "song": 0, "variation": 0, "provided_score": False, "model": "reader"}
+    if not run.get("book") and not run.get("parent_run"):   # HERESY 3361: a book's part gets the book's reading (_land_book); a copy, joined again, none
+        rt = run_rtf(run, secs, 1)
+        if rt:
+            meta["rtf"] = rt
     no_train.mark(meta, by, why)
     json.dump(meta, open(t / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
     voices_said = ", ".join(("\u00b6 " if s.startswith("\u00b6") else f"{s}: " if s else "") + run["voice_labels"].get(s, "") for s in run["voice_labels"]
@@ -3916,7 +3922,71 @@ def _land_book(d, run, eng):
         prev = take["name"]
         _say(f"{run['id']} · part {part['k'] + 1} of {len(book['parts'])}: the take {take['name']}")
     (d / "take.wav").unlink(missing_ok=True)            # the whole joined only for the book's gain: its parts are the takes
+    rt = run_rtf(run, total, len(parts))                 # HERESY 3361: every part keeps the book's one reading, as a song's takes keep their run
+    for p in parts if rt else []:
+        f = Path(H["outputs"]) / p["take"] / "meta.json"
+        try:
+            m = json.load(open(f, encoding="utf-8"))
+            m["rtf"] = rt
+            json.dump(m, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+        except (OSError, ValueError) as e:
+            _say(f"{run['id']} · part {p['k']}: its reading's speed not written: {e}")
     return {"name": parts[0]["take"], "seconds": round(total, 2), "parts": parts, "workspace": ws}
+
+
+def _backend_of(dev, card):
+    """HERESY 3361: the device a reading reads on, named as the engine names its own («[Load] LM backend: CUDA0»): CUDAn for the n-th NVIDIA card as
+    nvidia-smi numbers it (the worker's CUDA_DEVICE_ORDER=PCI_BUS_ID), XPUn for the n-th Intel card (as the bar names it), CPU for the processor"""
+    if dev == "cuda":
+        return f"CUDA{card}" if isinstance(card, int) else "CUDA"
+    if dev == "xpu":
+        return f"XPU{card - ARC_BASE}" if isinstance(card, int) and card >= ARC_BASE else "XPU"
+    return "CPU"
+
+
+def _cpu_name():
+    try:
+        for line in open("/proc/cpuinfo", encoding="utf-8", errors="replace"):
+            if line.startswith("model name"):
+                return " ".join(line.split(":", 1)[1].split())
+    except OSError:
+        pass
+    import platform
+    return platform.processor() or platform.machine()
+
+
+def _device_name(backend):
+    """The card's own name as the lab's look at the cards gives it (the processor's from the system), "" when it is not known"""
+    if backend == "CPU":
+        return _cpu_name()
+    m = re.fullmatch(r"(CUDA|XPU)(\d+)", backend or "")
+    if not m:
+        return ""
+    try:
+        s = H["gpus_state"]()
+    except Exception:                                    # noqa: BLE001  the cards unread: the name left out, the speed still said
+        return ""
+    rows, index = (s.get("cards"), int(m.group(2))) if m.group(1) == "CUDA" else (s.get("arc"), ARC_BASE + int(m.group(2)))
+    for c in rows if isinstance(rows, list) else []:
+        if isinstance(c, dict) and c.get("index") == index:
+            return str(c.get("name") or "")
+    return ""
+
+
+def run_rtf(run, audio, takes):
+    """HERESY 3361 (Viktor 05.12.2026: «на паспорт карточек Музыканта и Чтеца… добавить бы просчёт RTF… Многих интересует, какая скорость генераций
+    аудио»): the reading that made a take, in its meta.json's "rtf" as the engine writes a song's run (yue-server.cpp, run_speed_json): its audio (every
+    take it made: all a book's parts), its seconds (read_s: from its loaded worker to its end, its rereads and its ear in it: what the passport says
+    «read in»), how many takes, the device it read on and that device's own name, "reading". None when the run kept no time or no device (a run read
+    before this), never a guess"""
+    try:
+        secs, audio = float(run.get("read_s") or 0), float(audio or 0)
+    except (TypeError, ValueError):
+        return None
+    backend = str(run.get("backend") or "")
+    if secs <= 0 or audio <= 0 or not backend:
+        return None
+    return {"audio": round(audio, 2), "seconds": round(secs, 2), "takes": int(takes), "backend": backend, "device": _device_name(backend), "run": "reading"}
 
 
 def _moods_note(run, ui):

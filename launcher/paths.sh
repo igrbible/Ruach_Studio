@@ -9,6 +9,7 @@ RS_ENGINE_FINETUNES="$ROOT/models/engine/finetunes"
 RS_ENGINE_LEGACY="$ROOT/models/engine/finetunes/legacy"
 RS_ENGINE_OWN="$ROOT/models/engine/finetunes/own"
 RS_ENGINE_VAE="$ROOT/models/engine/vae"
+RS_ENGINE_VAE256="$ROOT/models/engine/vae256"
 RS_ENGINE_TOKENIZERS="$ROOT/models/engine/tokenizers"
 RS_ENGINE_HELPERS="$ROOT/models/engine/helpers"
 RS_LISTENER="$ROOT/models/listener"
@@ -48,6 +49,7 @@ RS_MAP_OLD=(
   '^models/RS-(FW|TW)-([^/]+)/(.+)$'
   '^models/(YuE2-VAE-RS/.+)$'
   '^VAE-RS/(YuE2-VAE-RS[^/]*\.gguf)$'
+  '^VAE-RS/(YuE2-VAE-RS-(?:U1|D256)_[^/]*\.safetensors)$'
   '^nam/(.+)$'
   '^models/(eagle3/.+)$'
   '^models/(muscriptor/.+)$'
@@ -86,6 +88,7 @@ RS_MAP_NEW=(
   'models/engine/finetunes/RS-\1-\2/\3'
   'models/engine/vae/\1'
   'models/engine/vae/\1'
+  'models/engine/vae256/\1'
   'models/refiner/nam/\1'
   'models/engine/helpers/\1'
   'models/refiner/midi/\1'

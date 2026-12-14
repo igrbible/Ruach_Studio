@@ -133,7 +133,10 @@
   // once») a minute ahead of the playhead or the rest of the take held by the element. Until then nothing is asked; looked at again each second
   var WAITS = "waits for its take";
   function due(el, s) {
-    if (el !== footer()) return true;                  // the compare window's version: as before
+    // HERESY 3332 (the verifier of 3331, 09.12.2026: under «two ears» the lab's frames asked again): the compare window's version only while it sounds.
+    // The loop's once-a-second look, still running while the curve breathed out after a pause, asked again for frames just let go («two ears» lets
+    // them go as it pauses the window), on the mode's line; a version standing still needs no frames (the curve falls to nothing), and its play asks
+    if (el !== footer()) return !el.paused;
     if (s.coming) return false;                        // its whole still on its way: the line is the take's
     if (el.paused || el.readyState < 3) return false;  // not sounding yet: its own stream first
     if (s.whole || !s.streamed) return true;

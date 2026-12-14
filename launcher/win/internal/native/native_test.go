@@ -151,6 +151,7 @@ type fakeUI struct {
 	mu      sync.Mutex
 	answers []bool
 	asked   []string
+	askedIn []string // the questions' own words (HERESY 3302)
 	errs    []string
 	status  []string
 }
@@ -162,6 +163,7 @@ func (u *fakeUI) Ask(t, m string) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.asked = append(u.asked, t)
+	u.askedIn = append(u.askedIn, m)
 	if len(u.answers) == 0 {
 		return true
 	}

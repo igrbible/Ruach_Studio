@@ -51,9 +51,17 @@
   }
   function stemsFrom(m) { return m.kind === "stems" && m.source && m.source !== "the take" ? ", from " + fromWhat(m.source) : ""; }
 
-  function say(text, bad) {
-    $("derivedState").textContent = text || "";
-    $("derivedState").classList.toggle("is-bad", !!bad);
+  function say(text, bad, pack) {
+    var el = $("derivedState"), W = window.HeresyWeights;
+    if (pack && W && W.packSay) W.packSay(el, text, pack);   // HERESY 3329: a split refused for a part not here, with the button to its row
+    else { el.textContent = text || ""; delete el.dataset.pack; delete el.dataset.packSaid; }
+    el.classList.toggle("is-bad", !!bad);
+  }
+  // HERESY 3329: the part a split was refused for, by the lab's own words (lab/lab.py: STEMS_MISSING, the stems' models; STEMS_ENGINES_MISSING
+  // and STEMS_BASE_MISSING, the Stemmer engines), for the button to its row in Engine → Models and LoRAs; "" for any other refusal
+  function stemPack(msg) {
+    msg = String(msg || "");
+    return msg.indexOf("(Stemmer engines, ") >= 0 ? "stemmers" : msg.indexOf("The stems' models are not whole in this Studio") >= 0 ? "stems" : "";
   }
 
   // every playable file of the shown take: [{name, source, url, label, kind}]
@@ -569,8 +577,12 @@
       if (sel.value !== want) sel.value = want;
     });
     box.hidden = false;
-    var say = $("stEngSay");                           // where the ones not here come from, under the row (the list's width cuts a long option)
-    if (say) { say.hidden = !gone.length; say.textContent = gone.length ? tt("Not here yet: {0}. Engine \u2192 Models and LoRAs fetches them").replace("{0}", gone.join(", ")) : ""; }
+    var say = $("stEngSay"), W = window.HeresyWeights;   // where the ones not here come from, under the row (the list's width cuts a long option)
+    if (say) {                                         // HERESY 3329: with the button that opens Engine → Models and LoRAs at the Stemmer engines' row
+      var words = gone.length ? tt("Not here yet: {0}. Engine \u2192 Models and LoRAs fetches them").replace("{0}", gone.join(", ")) : "";
+      say.hidden = !gone.length;
+      if (W && W.packSay) W.packSay(say, words, "stemmers"); else say.textContent = words;
+    }
   }
   function loadEngines() {
     return fetch("/lab/stems/engines").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -604,7 +616,7 @@
     ask().then(function (m) {
       if (token === state.token) say("Done: " + (m.files || []).map(function (f) { return f.name; }).join(", ") + " in " + Math.round(m.took || 0) + " s");
     }).catch(function (error) {
-      if (token === state.token) say("Could not split: " + (error && error.message || error), true);
+      if (token === state.token) say("Could not split: " + (error && error.message || error), true, stemPack(error && error.message));   // HERESY 3329
       // HERESY 3020: the cards busy: the lab's offer asked (the processor, a wait for a card, or Cancel); the choice splits again
       if (token === state.token && error && error.busy && window.HeresyDialog && window.HeresyDialog.cardsBusy) {
         window.HeresyDialog.cardsBusy(error.busy).then(function (choice) { if (choice && token === state.token) split(mode, choice); });
@@ -882,6 +894,15 @@
         try { localStorage.setItem(ENG_KEY, JSON.stringify(p)); } catch (x) { /* private mode: for this page */ }
       });
       loadEngines();
+      // HERESY 3329: a fetch in Engine → Models ended (the Stemmer engines, the stems' models): the list asked again, so an engine that came is
+      // offered at once, not after the page is loaded anew (heresy-weights.js says each of its loads with «ruach-weights»)
+      var fetchSeen = 0;
+      window.addEventListener("ruach-weights", function (e) {
+        var j = e.detail && e.detail.job;
+        if (!j || j.kind !== "fetch" || j.status === "running" || !j.ended || j.ended === fetchSeen) return;
+        fetchSeen = j.ended;
+        loadEngines();
+      });
     }
     // HERESY 1527 (Viktor 17.10.2026: «удаление ненужного артефакта, чтобы не плодить мусорку в пайплайне»): a branch into the take's
     // trash, asked; one others were made from asks again, naming them, and goes with them; the trash: Bring back, Empty (asked, for good)
@@ -1143,15 +1164,50 @@
     if (hk.pauseMain) hk.pauseMain();
     active = Math.max(0, Math.min(versions.length - 1, mainAt >= 0 ? mainAt : active || 0));
     var audios = versions.map(function (v) { var a = new Audio(); a.preload = "metadata"; a.src = v.url; a.dataset.oneSound = "compare"; a.dataset.take = v.take || ""; a.dataset.specUrl = v.url; return a; });   // HERESY 1476: they hand over among themselves; HERESY 2849: the take and its address for the live spectrum
-    // HERESY 1871: a take's Opus the lab cannot make: its FLAC, as the footer's player does
+    // HERESY 1871: a take's Opus the lab cannot make: its FLAC, as the footer's player does. HERESY 3313 (the coordinator 08.12.2026, after 3314: a version
+    // stayed silent after a Studio restart until the window was opened again): a stream cut is no missing route. The address that failed is asked again
+    // first (two bytes, 5 s); a refusal (a 4xx, a 500 or 501) goes to the FLAC as before; no answer, or the engine's 502, 503 or 504 for a lab away, is
+    // the Studio gone for a moment: asked every 2 s (90 s at most, 15 s for a lab that stays away), and once it answers the same address plays again from
+    // its second, playing if it is the version heard and the window means to play. An address mended in the last minute that fails again, or a 200 for an
+    // element that did not lose its connection (a file the browser cannot play), goes to the FLAC at once
+    var cutBack = {};
+    function cutAnswer(url) {
+      var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 5000);
+      return fetch(url, { headers: { Range: "bytes=0-1" }, cache: "no-store", signal: ctl.signal }).then(function (r) {
+        clearTimeout(timer);
+        if (r.body) r.body.cancel().catch(function () { /* gone already */ });
+        return r.status;
+      }, function () { clearTimeout(timer); return 0; });
+    }
     audios.forEach(function (a, i) {
       a.addEventListener("error", function () {
         var v = versions[i];
-        if (!v.flac || v.url === v.flac || a.dataset.cached === "1") return;
-        var t = a.currentTime || 0, was = !a.paused;
-        v.url = v.flac; a.src = v.flac;
-        if (t) a.addEventListener("loadedmetadata", function () { try { a.currentTime = t; } catch (e) { /* not seekable yet */ } }, { once: true });
-        if (was) a.play().catch(function () {});
+        var src = a.getAttribute("src") || "";
+        if (/^blob:/.test(src)) return;                  // a version in memory (its flag stays when a network address comes back: the address is what failed)
+        var t = a.currentTime || 0, was = !a.paused || (i === active && wantPlay), wantAt = wantPlay, t0 = Date.now(), lab = 0, waited = false;
+        var net = !!a.error && a.error.code === 2;
+        var flac = function () {
+          if (!v.flac || v.url === v.flac || a.dataset.cached === "1") return;
+          v.url = v.flac; a.src = v.flac;
+          if (t) a.addEventListener("loadedmetadata", function () { try { a.currentTime = t; } catch (e) { /* not seekable yet */ } }, { once: true });
+          if (was) a.play().catch(function () {});
+        };
+        if (!/^\/(?:lab|library)\//.test(src) || t0 - (cutBack[src] || 0) < 60000) return flac();
+        (function ask() {
+          cutAnswer(src).then(function (st) {
+            if (!back.isConnected || (a.getAttribute("src") || "") !== src) return;   // closed, or another address since
+            var away = st === 0 || st === 502 || st === 503 || st === 504;
+            lab = away && st ? lab || Date.now() : 0;
+            if (away && Date.now() - t0 < 90000 && !(lab && Date.now() - lab > 15000)) { waited = true; setTimeout(ask, 2000); return; }
+            if (away || st >= 400 || !(waited || net)) return flac();
+            cutBack[src] = Date.now();
+            a.src = src;
+            a.addEventListener("loadedmetadata", function () {
+              try { if (t > 0) a.currentTime = t; } catch (e) { /* not seekable yet */ }
+              if (i === active && (wantPlay || (was && wantPlay === wantAt))) a.play().catch(function () {});   // playing as the error came, and no pause asked since
+            }, { once: true });
+          });
+        })();
       });
     });
     // HERESY 1504: a take rated through the Librarian's hooks, a file made from one through the lab's marks
@@ -1188,40 +1244,64 @@
     var CMP_ALIGN = "yue2.cmpAlign", ALIGN_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">' +
       '<path d="M2 8h3l2-3 2 6 2-3h4M9 16h3l2-3 2 6 2-3h4M5 3v18"/></svg>';
     // HERESY 2281 · 2286: a version picked for First and second on its row (its order in the square, 1 to 4: the others measured against 1), and the strip's button that runs it
-    var PICK_HTML = '<button type="button" class="coll-act cmp-pick" data-cmp-pick="1" aria-pressed="false" aria-label="Pick for First and second" data-tip="Pick it for First and second, up to four: numbered 1 to 4 as picked, 1 the one the others are measured against; a fifth takes the place of the oldest">' +
+    // HERESY 3340: the window puts the original first when one is picked, and any can be made 1 there
+    var PICK_HTML = '<button type="button" class="coll-act cmp-pick" data-cmp-pick="1" aria-pressed="false" aria-label="Pick for First and second" data-tip="Pick it for First and second, up to four: numbered 1 to 4 as picked, 1 the one the others are measured against (the original first, if one is picked); in its window any can be made 1; a fifth takes the place of the oldest">' +
       '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="cmp-pick-n mono" aria-hidden="true"></span></button>';
     var AB_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 19V10M6.5 19V6M10 19v-5M12 3v18M14 19v-8M17.5 19V8M21 19v-4"/></svg>';
+    // HERESY 3313: «two ears», centred in the strip's free room and shown only while the two versions picked share their latents (two decoders of one music,
+    // the lab's /ears says so); its button opens the mode (heresy-ears.js), L R M beside it say what each ear takes from its version (kept)
+    function cmpTitle(title) {                         // HERESY 3313: «Compare · {0}» translated around the title, the title the user's (translate="no")
+      var f = tt("Compare · {0}"), k = f.indexOf("{0}");
+      if (k < 0) f = "Compare · {0}", k = f.indexOf("{0}");
+      return esc(f.slice(0, k)) + '<span class="cmp-title-name" translate="no">' + esc(title) + "</span>" + esc(f.slice(k + 3));
+    }
+    var EARS_TIP = "Both versions picked at once: the first in the left ear, the second in the right, from one second and at equal loudness; beside it what each ear takes from its version: its left channel, its right or its mono sum. Lit for two versions of the same latents or the same music tokens (two decoders, or two NAR saves, of one music)";
+    // HERESY 3313 (Viktor 07.12.2026 ~23:30: «Чтобы не гадать, если нет матчинга, пусть они висят в баре, но неактивные, и поясняющий тултип»): why the group is grey,
+    // in its tips and on a click
+    var EARS_WHY = {
+      pick: "Two ears: pick two versions with their squares on the rows, two of the same latents or the same music tokens (two decoders, or two NAR saves, of one music)",
+      many: "Two ears takes two versions, no more: leave two picked",
+      take: "Two ears takes two takes of the library: a file of a tree or a mark keeps neither latents nor music tokens",
+      ask: "Asking the lab whether the two share their latents or their music tokens…",
+      other: "These two share neither latents nor music tokens: two ears is for one music, decoded twice or through two NAR saves",
+      "no-latents": "One of the two keeps neither latents nor music tokens (made before they were kept, or imported): the lab cannot tell it is the same music",
+      rate: "The two are at different sample rates: two ears plays them on one timeline",
+      audio: "One of the two has no sound the lab can read",
+      route: "The lab does not know this route yet: restart the lab (it was started before two ears came)",
+      lab: "The lab did not answer: two ears needs the lab"
+    };
+    var EARS_SRC = { L: "The left channel of each version: the first one's in the left ear, the second one's in the right", R: "The right channel of each version", M: "The mono sum of each version, (L+R)/2: nothing of the stereo lost" };
+    var EARS_HTML = '<span class="ears-grp" role="group" aria-label="Two ears" data-why="pick"><button type="button" class="ears-go" data-cmp="ears" aria-label="Two ears" aria-disabled="true" data-tip-head="Two ears" data-tip="' + EARS_WHY.pick + '">' +
+      (window.HeresyEars ? window.HeresyEars.PHONES : "") + '</button><span class="ears-seg" role="group" aria-label="What each ear takes from its version">' +
+      ["L", "R", "M"].map(function (s) { return '<button type="button" data-ears-src="' + s + '" aria-pressed="false" aria-disabled="true" data-tip="' + EARS_WHY.pick + '">' + s + "</button>"; }).join("") + "</span></span>";
     var AB_TIP = "First and second of the versions picked on their rows, two to four, measured against 1: the measures side by side, the spectrograms of each, the difference of a chosen pair, a verdict";
     var ALIGN_TIP = "Lit: each version placed by its own sound against the first (a print through gear comes back late), so a switch keeps the music. Grey: by the clock";
     var MARK_TIP = "Mark this moment (M): a word at this moment goes into the take's note to the millisecond, and a flag stands on the wave. Shift+drag on the wave flags a stretch; a double click on a flag or a stretch changes its word";   // HERESY 2296
     var BLIND_TIP = "Blind: the versions shuffled and named A, B, C…, all that tells them apart hidden; off, their names come back";
     var LOUD_WAVE = '<svg class="loud-wave" viewBox="0 0 44 18" preserveAspectRatio="none" aria-hidden="true"><path class="loud-body" d="M0 18 L0 13 L2 10 L4 12 L6 8 L8 11 L10 6 L12 10 L14 3 L16 9 L18 7 L20 11 L22 5 L24 9 L26 8 L28 12 L30 2 L32 8 L34 6 L36 10 L38 4 L40 9 L42 7 L44 12 L44 18Z"/><path class="loud-tips" d="M13.43 5 L14 3 L14.67 5Z M29.4 5 L30 2 L31 5Z M37.67 5 L38 4 L38.4 5Z"/></svg>';   // HERESY 2044b: the top of a wave, its tips red
-    var TALL_WAVE = '<svg class="loud-wave" viewBox="0 0 44 18" preserveAspectRatio="none" aria-hidden="true"><path class="loud-body" d="M0 9 L0 7 L2 5.5 L4 6.5 L6 4.5 L8 6 L10 3 L12 5 L14 1.5 L16 4 L18 2.5 L20 5.5 L22 3.5 L24 4.5 L26 2 L28 5 L30 1 L32 4 L34 3 L36 6 L38 4.5 L40 6.5 L42 5.5 L44 7.5 L44 9 L44 10.5 L42 12.5 L40 11.5 L38 13.5 L36 12 L34 15 L32 14 L30 17 L28 13 L26 16 L24 13.5 L22 14.5 L20 12.5 L18 15.5 L16 14 L14 16.5 L12 13 L10 15 L8 12 L6 13.5 L4 11.5 L2 12.5 L0 11 Z"/></svg>';   // HERESY 2045: the whole wave, mirrored
     var LOUD_TIP = "As loud as before the cut came out: each take raised by its own measure (the level the old Peak clip raised to full scale, about 2 dB), the few peaks over it cut flat at full scale as that clip cut them; nothing else touches the sound, and the file stays as it is";   // HERESY 2037; 2835: no limiter
     // HERESY 2044 (Viktor 03.11.2026, «Для попапа сравнения»): Play on, Ring, Shuffle (off until lit, remembered), the window's volume to 150 %,
-    // the wave twice as tall, the window up to 2000 px, the wave coloured by its bands, the memory a graph
-    var CMP_ON = "yue2.cmpPlayOn", CMP_RING = "yue2.cmpRing", CMP_SHUF = "yue2.cmpShuffle", CMP_VOL = "yue2.cmpVol", CMP_TALL = "yue2.cmpTall", CMP_WIDE = "yue2.cmpWide", CMP_SPEC = "yue2.cmpSpec";
+    // the wave coloured by its bands, the memory a graph (its ×2 wave and its Wide went with HERESY 3331)
+    var CMP_ON = "yue2.cmpPlayOn", CMP_RING = "yue2.cmpRing", CMP_SHUF = "yue2.cmpShuffle", CMP_VOL = "yue2.cmpVol", CMP_SPEC = "yue2.cmpSpec";
     var ON_TIP = "Play on: when a version ends, the next one in the list plays from its start. Off by default; remembered";
     var RING_TIP = "Ring: after the last version the first comes again (Play on lights with it)";
     var SHUF_TIP = "Shuffle: each version once, by chance, then it stops; with Ring it goes round again (Play on lights with it)";
     var VOL_TIP = "Volume of this window, to 150 %: past 100 % it turns red and is heard once you let go, the peaks over full scale cut flat there as the old Peak clip cut them; a drag from below stops at 100 %, let go and drag again to go past it";   // HERESY 2835
-    // HERESY 2996 (Viktor 25.11.2026: «волна без x2 высоты слишком низкая. Сделай дефолтной нашу 2x высоту, а вместо x2 текущего — ещё раз двойное увеличение по высоте этого нашего текущего двойного»): the wave 164 px by default (2094's ×2), ×2 doubles that to 328 px; off until lit, «1» remembered, so an old default and an old «0» both open at 164
-    var TALL_TIP = "The wave twice as tall, for the peaks and the fades; remembered";
-    var WIDE_TIP = "Wide: the window up to 2000 px, 20 px from the screen's edges, for a longer wave and ruler; remembered";
+    // HERESY 2996 (Viktor 25.11.2026: «волна без x2 высоты слишком низкая. Сделай дефолтной нашу 2x высоту…»): the wave 164 px (2094's ×2).
+    // HERESY 3331 (Viktor 08.12.2026 ~13:54: «Предлагаю убрать x2 увеличитель волны waveform, с его кнопкой в шапке оверлея. Это будет оверкилл с x2 волны…
+    // удали кнопку полного экрана в этом оверлее, и пусть этот режим будет единственным, с макс шириной в 1800 пикселов»): no ×2 and no Wide; the wave
+    // 164 px, the window as wide as the screen lets it up to 1800 px (app.css, .cmp-back.is-cmp), so «Spectrum and harmonics» has its room under the strip
     // HERESY 2057 (Viktor 04.11.2026: «убери регулировку скорости воспроизведения. Для того оно и сравнение, чтобы углы не срезать»): every version at its own pace
     var SPEC_TIP = "The wave coloured by its bands: warm where the bass leads, amber in the middle, cold where the highs lead (against the take's own balance); remembered";
     var back = document.createElement("div");
-    back.className = "cmp-back";
+    back.className = "cmp-back is-cmp";                 // HERESY 3331: this window's own width (the family tree and the playlist wear .cmp-back too)
     back.innerHTML = '<div class="cmp-box" role="dialog" aria-modal="true" aria-label="Compare the versions">' +
-      // HERESY 2057 (Viktor: «перенеси кнопку полного экрана вверх влево перед заголовком оверлея, с отступом между»): Wide heads the window
-      // HERESY 3010, 3082 (Viktor 27.11.2026: «в той высокой жирной шапке сравнителя прямо в z-index бекграунда живую волну спектра проигрываемого
-      // трека… Тот же спектр дублируем из самого плеера»): the player's live spectrum, the background of the head, the player's own frame copied
-      '<div class="cmp-head"><canvas class="cmp-live" aria-hidden="true"></canvas><button type="button" class="cmp-keep cmp-mode cmp-wide-btn" data-cmp="wide" aria-pressed="' + (cmpGet(CMP_WIDE) === "1") + '" aria-label="Wide" data-tip-head="Wide" data-tip="' + WIDE_TIP + '">' + ico(cmpGet(CMP_WIDE) === "1" ? "minimize" : "maximize") + "</button>" +
-      '<div class="cmp-head-t"><div class="cmp-title">Compare · ' + esc(title) + '<span class="cmp-now" translate="no"></span></div>' +   // HERESY 2043: the version playing
-      '<div class="row-hint">' + versions.length + " versions · a click (or its number) plays it from the same second · Space plays and pauses · ← → five seconds</div></div>" +
-      '<span class="cmp-head-r"><span class="cmp-head-b"><button type="button" class="cmp-loud cmp-tall mono" data-cmp="tall" aria-pressed="' + (cmpGet(CMP_TALL) === "1") + '" aria-label="The wave twice as tall" data-tip="' + TALL_TIP + '">' +   // HERESY 2045: beside +dB, its own wave
-      TALL_WAVE + '<span class="loud-t">\u00d72</span></button>' +
-      '<button type="button" class="cmp-loud mono" data-cmp="loud" aria-pressed="' + (cmpGet("yue2.oldLoud") === "1") + '" aria-label="As loud as before the cut" data-tip="' + LOUD_TIP + '">' +   // HERESY 2044b: in the head, its wave under it
+      // HERESY 3412 (Viktor 10.12.2026: «В сравнителе, из-за того, что у нас появился более внятный живой спектр, предлагаю убрать из шапки оверлея нашу копию спектра, что берём из мегаплеера.»): the head holds the title and its buttons only; 3010's and 3082's copy of
+      // the player's live spectrum is gone, «Spectrum and harmonics» under the strip (3313, 3331) is the window's live spectrum
+      '<div class="cmp-head">' +
+      '<div class="cmp-head-t"><div class="cmp-title">' + cmpTitle(title) + '<span class="cmp-now-dot"></span><span class="cmp-now" translate="no"></span></div>' +   // HERESY 2043: the version playing
+      '<div class="row-hint">' + (versions.length === 1 ? "One take · Space plays and pauses · ← → five seconds" : versions.length + " versions · a click (or its number) plays it from the same second · Space plays and pauses · ← → five seconds") + "</div></div>" +   // HERESY 3313: one take
+      '<span class="cmp-head-r"><span class="cmp-head-b"><button type="button" class="cmp-loud mono" data-cmp="loud" aria-pressed="' + (cmpGet("yue2.oldLoud") === "1") + '" aria-label="As loud as before the cut" data-tip="' + LOUD_TIP + '">' +   // HERESY 2044b: in the head, its wave under it
       LOUD_WAVE + '<span class="loud-t">+dB</span></button></span>' +
       '<button type="button" class="btn ghost small" data-cmp="close">Close</button></span></div>' +
       '<div class="cmp-wavebox"><canvas class="cmp-wave" role="slider" aria-label="Position" tabindex="-1"></canvas><canvas class="cmp-over" aria-hidden="true"></canvas><span class="cmp-hover mono" hidden></span><span class="cmp-db mono" aria-hidden="true" translate="no"></span>' +
@@ -1243,13 +1323,21 @@
       '<button type="button" class="cmp-dis cmp-blind" data-cmp="blind" aria-pressed="' + (cmpGet(CMP_BLIND) === "1") + '" aria-label="Blind" data-tip="' + BLIND_TIP + '">' + ico("blind") + "</button>" +   // HERESY 2000; 2043: 🫣, by the flag
       '<button type="button" class="cmp-keep cmp-mode" data-cmp="spec" aria-pressed="' + (cmpGet(CMP_SPEC) === "1") + '" aria-label="Colours of the bands" data-tip-head="Colours of the bands" data-tip="' + SPEC_TIP + '">' + ico("spectrum") + "</button>" +   // HERESY 2044
       '<button type="button" class="cmp-skip cmp-ab" data-cmp="ab" aria-disabled="true" aria-label="First and second" data-tip="' + AB_TIP + '">' + AB_SVG + "</button>" +   // HERESY 2281
-      '<span class="cmp-fill"></span>' +
+      // HERESY 3435: the picked rows into a workspace, moved, or to the trash, as the library's bar does it (its tips, its dialogs, its undo)
+      '<button type="button" class="cmp-skip cmp-bulk" data-cmp="wsadd" aria-disabled="true" aria-label="Add to a workspace" data-tip="Add the checked to a workspace: the tree to choose from, a new one too">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></svg></button>' +
+      '<button type="button" class="cmp-skip cmp-bulk" data-cmp="wsmove" aria-disabled="true" aria-label="Move to a workspace" data-tip="Move the checked into a workspace and out of this one (out of every other in All Workspaces): the tree to choose from">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 13h6M13 10l3 3-3 3"/></svg></button>' +
+      '<button type="button" class="cmp-skip cmp-bulk" data-cmp="trash" aria-disabled="true" aria-label="To the trash" data-tip="To the trash: it gives them back until it is emptied">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>' +
+      '<span class="cmp-fill"></span>' + EARS_HTML + '<span class="cmp-fill"></span>' +   // HERESY 3313
       (rated ? '<button type="button" class="cmp-dis" data-cmp="dis" aria-pressed="' + !hideDis + '" aria-label="Disliked" data-tip="' + DIS_TIP + '">' + ico("dislike") + "</button>" : "") +   // HERESY 1995
       '<span class="cmp-cache cmp-mem" data-tip="Each version fetched whole into memory as the window opens: a switch plays from memory, not the network">' +   // HERESY 1621; 2044: a graph, its words in the tip
       '<svg class="cmp-mem-g" viewBox="0 0 4 18" aria-hidden="true"></svg><span class="cmp-mem-t"></span></span>' +
       "</div>" +
+      '<div class="cmp-ana" hidden></div>' +   // HERESY 3313: one version's spectrum and harmonics (heresy-cmpspec.js)
       '<ol class="cmp-list">' + versions.map(function (v, i) {
-        return '<li class="cmp-li" data-cmp-li="' + i + '"><button type="button" class="cmp-row" data-cmp-i="' + i + '"><span class="cmp-n mono">' + (i + 1) + '</span><span class="cmp-name">' + esc(v.label) + '<span class="cmp-off mono" data-cmp-off="' + i + '" hidden></span></span>' +   // HERESY 2000: its lag
+        return '<li class="cmp-li" data-cmp-li="' + i + '"><button type="button" class="cmp-row" data-cmp-i="' + i + '"><span class="cmp-n mono">' + (i + 1) + '</span><span class="cmp-name" translate="no">' + esc(v.label) + '<span class="cmp-off mono" data-cmp-off="' + i + '" hidden></span></span>' +   // HERESY 2000: its lag
           '<span class="cmp-group">' + esc(v.group || "as YuE2 made it") + '</span><span class="cmp-lufs mono" data-cmp-lufs="' + i + '">\u2026</span><span class="cmp-dur mono">' + (v.seconds ? clock(v.seconds) : "") + "</span></button>" + PICK_HTML + rateHtml(v) + "</li>";   // 1550
       }).join("") + "</ol></div>";
     document.body.appendChild(back);
@@ -1257,15 +1345,17 @@
     // HERESY 3288: the player's equalizer here too, one setting for every version (heresy-eq.js puts its button after the volume and its sign in the
     // head); taken away as the window closes. HERESY 3289: each version makes its copy with the curve as with its lift (ldMake, below), no Web Audio
     var eqOff = window.HeresyEq && window.HeresyEq.compare ? window.HeresyEq.compare(box) : null;
-    box.classList.toggle("is-tall", cmpGet(CMP_TALL) === "1");   // HERESY 2996: off until lit
+    // HERESY 3313 (Viktor 07.12.2026: «разрешить запускать сравнитель даже при выделении одного единственного трека и в таком режиме отключить функционал,
+    // который для сравнения»): one take, Engine → Defaults → «Compare window with one take» on: what switches among versions and compares them put away
+    box.classList.toggle("is-single", versions.length === 1);
     // HERESY 2057 (Viktor: «куда подевалась кнопка вывода второго оверлея листовкой сравниваемых треков?»): in Blind the sheet hid with the titles; it stays
     // when every version has the same style and lyrics (it tells nothing apart then), its name masked
     if (hk.sheet) Promise.all(versions.map(function (v) { return v.take ? Promise.resolve(hk.sheet(v.take)).catch(function () { return null; }) : Promise.resolve(null); })).then(function (ds) {
       var key = function (d) { return d ? String(d.style || "") + "\u0000" + String(d.lyrics || "") : null; }, k0 = key(ds[0]);
       box.classList.toggle("sheet-same", k0 !== null && ds.every(function (d) { return key(d) === k0; }));
-    });   // HERESY 2044; 2047: tall unless turned off (2996: its height the default, ×2 off until lit)
+    });
     if (cmpGet("yue2.cmpSpeed")) cmpPut("yue2.cmpSpeed", null);   // HERESY 2057: a speed kept by 2044d let go
-    back.classList.toggle("is-wide", cmpGet(CMP_WIDE) === "1");
+    ["yue2.cmpTall", "yue2.cmpWide"].forEach(function (k) { if (cmpGet(k)) cmpPut(k, null); });   // HERESY 3331: ×2 and Wide gone, what they kept let go
     // HERESY 1550: each version's loudness, and the louder ones turned down to the quietest while «Equal loudness» is on
     var lufs = versions.map(function () { return null; });
     function levels() {
@@ -1317,6 +1407,9 @@
       });
       var abBtn = box.querySelector('[data-cmp="ab"]');
       if (abBtn) abBtn.setAttribute("aria-disabled", String(abPick.length < 2));
+      var withTake = abPick.some(function (i) { return versions[i] && versions[i].take; });   // HERESY 3435: a take's version, not a file of a tree
+      Array.prototype.forEach.call(box.querySelectorAll(".cmp-bulk"), function (b) { b.setAttribute("aria-disabled", String(!withTake || !(window.HeresyCollection && window.HeresyCollection.bulkOn))); });
+      earsGate(); anaGate();                             // HERESY 3313
     }
     function abToggle(i) {
       var at = abPick.indexOf(i);
@@ -1327,6 +1420,111 @@
       var v = versions[i], nm = box.querySelector('[data-cmp-li="' + i + '"] .cmp-name'), c = nm ? nm.cloneNode(true) : null;
       if (c) Array.prototype.forEach.call(c.querySelectorAll(".cmp-off"), function (x) { x.remove(); });
       return { name: v.take || (state.take && state.take.name) || "", path: v.take ? "" : v.path || "", label: (c ? c.textContent : "").trim() || v.label };
+    }
+    // HERESY 3313: «two ears» for the two versions picked, when the lab says they share their latents; a file of a tree (no latents) never
+    var earsAsk = 0, ears = { same: false, key: "", why: "", basis: "" };
+    function earsSet(g, why) {                           // lit (why ""), or grey with its reason in every tip of the group and on a click
+      var on = !why, say = on ? "" : tt(EARS_WHY[why] || EARS_WHY.lab);
+      g.classList.toggle("on", on); g.dataset.why = why || "";
+      var go = g.querySelector(".ears-go");
+      go.setAttribute("aria-disabled", String(!on)); go.dataset.tip = on ? tt(EARS_TIP) : say;
+      Array.prototype.forEach.call(g.querySelectorAll("[data-ears-src]"), function (b) { b.setAttribute("aria-disabled", String(!on)); b.dataset.tip = on ? tt(EARS_SRC[b.dataset.earsSrc]) : say; });
+    }
+    function earsGate() {
+      var g = box.querySelector(".ears-grp"), tok = ++earsAsk;
+      if (!g) return;
+      if (abPick.length < 2) return earsSet(g, "pick");
+      if (abPick.length > 2) return earsSet(g, "many");
+      if (!abPick.every(function (i) { return versions[i].take && !versions[i].mark; })) return earsSet(g, "take");
+      var pr = abPick.map(abSide), key = pr[0].name + "\n" + pr[1].name;
+      if (ears.key === key) return earsSet(g, ears.same ? "" : ears.why || "other");
+      earsSet(g, "ask");
+      fetch("/lab/ears?v1=" + encodeURIComponent(pr[0].name) + "&v2=" + encodeURIComponent(pr[1].name), { priority: "low" })
+        .then(function (r) {                             // a lab started before 2.2.0 answers «unknown path»; a take with no sound 404 too
+          if (r.ok) return r.json();
+          return r.json().catch(function () { return {}; }).then(function (j) { return { same: false, why: r.status === 404 ? (j && j.error === "unknown path" ? "route" : "audio") : "lab" }; });
+        })
+        .then(function (j) {
+          if (tok !== earsAsk || !back.isConnected) return;
+          var why = j && j.same ? "" : (j && j.why) || "lab";
+          ears = { same: !why, key: why === "route" || why === "lab" ? "" : key, why: why, basis: (j && j.basis) || (j && j.same ? "latents" : "") };   // a lab not there is asked again
+          earsSet(g, why);
+        }, function () { if (tok === earsAsk) { ears = { same: false, key: "", why: "lab", basis: "" }; earsSet(g, "lab"); } });
+    }
+    function earsWhy() {                                 // a click on the grey group: its reason said
+      var g = box.querySelector(".ears-grp");
+      (window.HeresyToast || say)(tt(EARS_WHY[(g && g.dataset.why) || "pick"] || EARS_WHY.pick));
+    }
+    function earsSrcPaint() {
+      var s = cmpGet("yue2.earsSrc") || "M";
+      Array.prototype.forEach.call(box.querySelectorAll("[data-ears-src]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.earsSrc === s)); });
+    }
+    function earsOpen() {
+      if (!window.HeresyEars) return;
+      if (abPick.length !== 2 || !ears.same) return earsWhy();
+      var picks = abPick.slice(), i1 = picks[0], pr = picks.map(abSide), a = cur();
+      var t = cmpShift(a.readyState >= 1 ? a.currentTime || 0 : lastT, off(active), off(i1));   // the first one's own second
+      wantPlay = false; a.pause(); paint();
+      // HERESY 3324 (the verifier of 3320, 08.12.2026, at 3 Mbit/s: while the mode waited for its layouts the window went on with other versions, never with
+      // the two picked, and its own paused element went on buffering 3–4 MB of its stream): while the mode is open the line is the two picked versions' (the
+      // queue below), and the element heard here, not yet on its copy in memory, stops buffering its stream (its address back as the mode closes)
+      earsPicks = picks.slice();
+      if (!/^blob:/.test(a.getAttribute("src") || "")) { parked = { a: a, src: a.getAttribute("src") || "" }; a.removeAttribute("src"); a.load(); }
+      if (cacheKick) cacheKick();
+      var codec = /codec=opus192/.test(versions[i1].url) ? "opus192" : /codec=opus(&|$)/.test(versions[i1].url) ? "opus" : "";   // the player's own choice (1851)
+      window.HeresyEars.open({ versions: [{ take: pr[0].name, path: pr[0].path }, { take: pr[1].name, path: pr[1].path }], labels: [pr[0].label, pr[1].label],
+        at: t, seconds: versions[i1].seconds || 0, codec: codec, play: true, src: cmpGet("yue2.earsSrc") || "M", basis: ears.basis || "latents",
+        volume: function () { return Math.min(1, VOL.v); },
+        mark: function (which, at, word) {               // a line in the notes of the versions heard, each at its own second
+          which.forEach(function (k) { var vi = picks[k - 1]; if (vi != null && versions[vi].take && hk.setNote) addMarkLine(versions[vi], clockMs(cmpShift(at, off(i1), off(vi))) + " \u2014 " + word); });
+        },
+        onSrc: earsSrcPaint,
+        // HERESY 3320: a versions whole copy in this windows memory, for «only 1» and «only 2» (their own stereo): the mode fetches none of it again
+        whole: function (k) { var vi = picks[k]; return vi != null && cached[vi] && /^blob:/.test(cached[vi]) ? cached[vi] : null; },
+        // HERESY 3324: how far its copy has come (in, on its way, waiting its turn, or none to be had: then the mode asks the lab), for the mode's bar
+        wholeLoad: function (k) { var vi = picks[k]; return vi == null ? null : { got: got[vi], size: size[vi], state: cached[vi] ? "in" : noWhole[vi] ? "none" : flight[vi] && !flight[vi].gone ? "loading" : "queued" }; },
+        onClose: function (at) {                         // the window stays, at the second the mode was at
+          earsPicks = null;
+          if (!back.isConnected) return;
+          if (parked) {                                  // HERESY 3324: its address back, or its copy if that came meanwhile
+            var pa = parked.a, pi = audios.indexOf(pa);
+            if (!pa.getAttribute("src")) { if (pi >= 0 && cached[pi]) useCached(pi); else if (parked.src) pa.src = parked.src; }
+            parked = null;
+          }
+          if (cacheKick) setTimeout(cacheKick, 0);       // HERESY 3320: the versions not yet in memory fetched again (3324: those let go asked on where they stopped)
+          var to = cur(), t2 = cmpShift(at, off(i1), off(active));
+          try { to.currentTime = t2; } catch (e) { /* not seekable yet */ }
+          if (to.readyState < 1) to.addEventListener("loadedmetadata", function () { try { to.currentTime = t2; } catch (e) { /* not seekable yet */ } }, { once: true });
+          lastT = t2; paint(); box.focus();
+        } });
+    }
+    // HERESY 3313 (Viktor 07.12.2026: «прикрутить полный спектр анализатор и сводку по гармоникам трека»): a version's spectrum as it plays and its harmonics
+    // (heresy-cmpspec.js, the lab's own measures). HERESY 3331 (Viktor 08.12.2026 ~13:54: «Мне так понравился этот новый блок "Спектр и гармоники" в сравнителе,
+    // что я бы попросил тебя сделать его закреплённым в сравнителе как прописанный в этом домике. Чтобы на каждом треке, который выбран и проигрывается, этот
+    // блок был видим»): always in the window, for the version heard (active), whatever is picked and whatever Engine → Defaults says (its «Compare window with
+    // one take» only lets one take open the window now). A switch names the new version at once and lets the one before go; the lab is asked for the new
+    // one's measures only once the choice has rested ANA_REST ms (digits run through ten versions asking nothing) and once the version heard is whole in
+    // memory (its own sound first: the window plays from memory, and on a slow line the frames, ~4 MB for three minutes, wait behind it), and never while
+    // «two ears» is open over the window (3320, 3324: the line is the mode's; frames still on their way are let go, and nothing is drawn under it)
+    var ana = null, anaAt = -1, ANA_REST = 350;
+    function anaCovered() { return !!earsPicks || !!document.querySelector(".ear-back"); }
+    function anaGate() {
+      var slot = box.querySelector(".cmp-ana"), i = active, first = anaAt < 0;
+      if (!slot) return;
+      if (!window.HeresyCmpSpec) { slot.hidden = true; return; }
+      if (ana && anaAt === i) return;
+      if (ana) ana.stop();
+      anaAt = i; slot.hidden = false;
+      var sd = abSide(i);
+      ana = window.HeresyCmpSpec.mount(slot, { version: { take: versions[i].take || "", name: sd.name, path: sd.path, label: sd.label, url: versions[i].url },
+        rest: first ? 0 : ANA_REST, covered: anaCovered,
+        mayAsk: function () { return !anaCovered() && !!(cached && (cached[i] || noWhole[i])); },
+        waits: function () { return !(cached && (cached[i] || noWhole[i])); },
+        time: function () { var c = cur(); return cmpShift(c.readyState >= 1 ? c.currentTime || 0 : lastT, off(active), off(i)); },
+        playing: function () { return !cur().paused; } });
+    }
+    function anaLabel() {                                // HERESY 3331: the name as the version's row says it now (Blind's letter while Blind is on)
+      if (ana && ana.label && anaAt >= 0) ana.label(abSide(anaAt).label);
     }
     function abRun() {
       if (abPick.length < 2) return (window.HeresyToast || say)(tt("Pick two to four versions on their rows first"));
@@ -1461,7 +1659,24 @@
     });
     function cur() { return audios[active]; }
     function dur() { var a = cur(); return isFinite(a.duration) && a.duration > 0 ? a.duration : (versions[active].seconds || 0); }
-    function shown(i) { return !(hideDis && rateable(versions[i]) && rOf(versions[i]) < 0); }   // 1504: a disliked branch too
+    function shown(i) { return !(gone && gone[i]) && !(hideDis && rateable(versions[i]) && rOf(versions[i]) < 0); }   // 1504: a disliked branch too; 3435: a take gone
+    // HERESY 3435: a version whose take is no longer in the library (to the trash from here or anywhere, or taken away) leaves the window: its row hidden,
+    // its pick let go, the one playing handed to the next shown; asked at every library read («ruach-library») and when a version is chosen
+    var gone = {};
+    function dropGone() {
+      var has = window.HeresyCompare && window.HeresyCompare.has, any = false;
+      if (!has || !box.isConnected) return;
+      versions.forEach(function (v, i) { if (v.take && !gone[i] && !has(v.take)) { gone[i] = 1; any = true; } });
+      if (!any) return;
+      Array.prototype.forEach.call(box.querySelectorAll(".cmp-li"), function (li) { if (gone[+li.dataset.cmpLi]) li.hidden = true; });
+      abPick = abPick.filter(function (i) { return !gone[i]; });
+      abPaint();
+      if (gone[active]) {
+        for (var k = 1; k < versions.length; k++) { var j = (active + k) % versions.length; if (shown(j)) return pick(j); }
+        cur().pause();
+      }
+    }
+    window.addEventListener("ruach-library", dropGone);
     // HERESY 1421 (Viktor 13.10.2026: «кликание обратно со второго трека на первый останавливает воспроизведение»): a version's play
     // resolves when it has loaded, and the old callback paused the one it had been switched from, which by then could be the
     // chosen one again; now whatever resolves last, every version but the chosen one is paused. And the second the switch
@@ -1498,7 +1713,11 @@
     // the bytes and the line says the megabytes; a version streams as before only until its copy is in
     // HERESY 3289 (Viktor 06.12.2026: a dozen at once is forever on remote access, and their bars grew far too thin): two at a time, in the list's order
     // after the chosen one; each bar 4 px wide and 2 px apart, never squeezed, past 24 a second row; a version whole in memory a green dot in its row
-    var got = versions.map(function () { return 0; }), size = versions.map(function () { return 0; });
+    var got = versions.map(function () { return 0; }), size = versions.map(function () { return 0; }), cacheKick = null;
+    // HERESY 3324: what came of a fetch let go (kept, asked on by Range), the fetches under way, the two versions «two ears» has the line for, the element
+    // whose stream it stopped
+    var part = versions.map(function () { return null; }), flight = {}, earsPicks = null, parked = null;
+    function earsTell() { if (earsPicks && window.HeresyEars && window.HeresyEars.wholeChanged) window.HeresyEars.wholeChanged(); }
     function paintLoad() {                               // HERESY 2044 (Viktor: «динамичный SVG граф 1x3… полупрозрачно… не кнопка, а статистика»): a column a version, filled as it comes
       var g = box.querySelector(".cmp-mem-g");
       if (!g) return;
@@ -1515,19 +1734,27 @@
       box.querySelector(".cmp-mem").classList.toggle("is-full", cached.every(Boolean));
     }
     function fetchWhole(i) {
-      return fetch(versions[i].url).then(function (r) {
-        if (!r.ok && versions[i].flac && versions[i].url !== versions[i].flac) { versions[i].url = versions[i].flac; return fetch(versions[i].flac); }   // HERESY 1871
+      // HERESY 3324: one let go (the line given to «two ears») keeps what came and is asked on from there by Range; a 200 to that: the whole again
+      var ctl = window.AbortController ? new AbortController() : null, p = part[i] || (part[i] = { parts: [], type: "" }), from = got[i];
+      var opt = function () { var o = ctl ? { signal: ctl.signal } : {}; if (from) o.headers = { Range: "bytes=" + from + "-" }; return o; };
+      flight[i] = { ctl: ctl, gone: false };
+      return fetch(versions[i].url, opt()).then(function (r) {
+        if (!r.ok && !from && versions[i].flac && versions[i].url !== versions[i].flac) { versions[i].url = versions[i].flac; return fetch(versions[i].flac, opt()); }   // HERESY 1871
         return r;
       }).then(function (r) {
         if (!r.ok) throw new Error(r.status);
-        size[i] = +r.headers.get("Content-Length") || 0;
-        if (!r.body || !r.body.getReader) return r.blob();
-        var reader = r.body.getReader(), parts = [], type = r.headers.get("Content-Type") || "";
+        if (from && r.status !== 206) { p.parts = []; got[i] = 0; from = 0; }
+        p.type = p.type || r.headers.get("Content-Type") || "";
+        var cr = /\/(\d+)\s*$/.exec(r.headers.get("Content-Range") || "");
+        size[i] = cr ? +cr[1] : (+r.headers.get("Content-Length") || 0) + from;
+        var whole = function () { return new Blob(p.parts, p.type ? { type: p.type } : undefined); };
+        if (!r.body || !r.body.getReader) return r.arrayBuffer().then(function (b) { p.parts.push(new Uint8Array(b)); got[i] += b.byteLength; return whole(); });
+        var reader = r.body.getReader();
         var pump = function () {
           return reader.read().then(function (x) {
-            if (x.done) return new Blob(parts, type ? { type: type } : undefined);
+            if (x.done) return whole();
             if (!back.isConnected) { try { reader.cancel(); } catch (e) { /* gone */ } throw new Error("closed"); }
-            parts.push(x.value); got[i] += x.value.length; paintLoad(); paintCached();
+            p.parts.push(x.value); got[i] += x.value.length; paintLoad(); paintCached();
             return pump();
           });
         };
@@ -1535,18 +1762,32 @@
       });
     }
     (function cacheAll() {
-      var order = versions.map(function (v, i) { return i; }).sort(function (x, y) { return (x === active ? 0 : 1) - (y === active ? 0 : 1); });
-      var k = 0, running = 0;
+      // HERESY 3320: none begun while «two ears» is open over the window, so its layouts have the line; begun again as it closes. HERESY 3324 (the verifier of
+      // 3320, 08.12.2026: eight versions, two picked on rows 4 and 6: the window went on with two others, 7.7 MB, while the mode waited, and never fetched the
+      // picked ones, so the mode had the lab make them again): while the mode is open the two picked are fetched before anything else and any other under way
+      // is let go (what came of it kept, asked on once the mode closes); with two picked they come right after the chosen one whenever the window fetches
+      var live = function () { return Object.keys(flight).filter(function (k) { return !flight[k].gone; }).length; };
       var go = function () {
-        while (running < 2 && k < order.length && back.isConnected) {   // HERESY 3289: two at a time (three, a dozen were forever far away)
-          (function (i) {
-            running++;
-            fetchWhole(i).then(function (b) { if (!back.isConnected) return; cached[i] = URL.createObjectURL(b); useCached(i); wantPeaks(i); wholeIn(i); if (window.RuachStudioAudio) ldAhead(); },   // HERESY 2835: lifted ahead
-              function () { noWhole[i] = true; wholeIn(i); })   // this one streams as before
-              .then(function () { running--; paintCached(); paintLoad(); go(); });
-          })(order[k++]);
-        }
+        if (!back.isConnected) return;
+        if (earsPicks) Object.keys(flight).forEach(function (k) { if (earsPicks.indexOf(+k) < 0 && !flight[k].gone) { flight[k].gone = true; if (flight[k].ctl) flight[k].ctl.abort(); } });
+        var rank = function (i) { return earsPicks ? 0 : i === active ? 0 : abPick.length === 2 && abPick.indexOf(i) >= 0 ? 1 : 2; };
+        var order = versions.map(function (v, i) { return i; }).filter(function (i) { return !cached[i] && !noWhole[i] && !flight[i] && (!earsPicks || earsPicks.indexOf(i) >= 0); })
+          .sort(function (x, y) { return rank(x) - rank(y) || x - y; });
+        while (live() < 2 && order.length) start(order.shift());   // HERESY 3289: two at a time (three, a dozen were forever far away)
       };
+      var start = function (i) {
+        fetchWhole(i).then(function (b) {
+          delete flight[i];
+          if (!back.isConnected) return;
+          cached[i] = URL.createObjectURL(b); part[i] = null; useCached(i); wantPeaks(i); wholeIn(i); if (window.RuachStudioAudio) ldAhead();   // HERESY 2835: lifted ahead
+          earsTell();
+        }, function () {
+          var f = flight[i]; delete flight[i];
+          if (f && f.gone) return;                       // HERESY 3324: let go for «two ears», its bytes kept
+          noWhole[i] = true; part[i] = null; wholeIn(i); earsTell();   // this one streams as before
+        }).then(function () { paintCached(); paintLoad(); go(); });
+      };
+      cacheKick = go;
       paintCached(); paintLoad(); go();
     })();
     function wantPeaks(i) {
@@ -1799,7 +2040,11 @@
       wave.setAttribute("aria-valuenow", String(Math.round(a.currentTime || 0)));
       box.dataset.t = (a.currentTime || 0).toFixed(2);   // HERESY 2285: the playhead to the hundredth, for the checks
       var nowEl = box.querySelector(".cmp-now"), nowName = box.querySelector('[data-cmp-li="' + active + '"] .cmp-name');   // HERESY 2043: the head names it
-      if (nowEl) nowEl.textContent = nowName ? " \u00b7 " + nowName.textContent : "";
+      // HERESY 3332 (the verifier of 3331: in Hebrew the name ran into the title, its dot on the far side): the dot apart, outside the name's own direction, so it
+      // stands between the two in a page of either direction; written only when it changes (3324)
+      var nowTx = nowName ? nowName.textContent : "", nowDot = nowEl && nowEl.previousElementSibling;
+      if (nowEl && nowEl.textContent !== nowTx) nowEl.textContent = nowTx;
+      if (nowDot && nowDot.textContent !== (nowTx ? " \u00b7 " : "")) nowDot.textContent = nowTx ? " \u00b7 " : "";
       Array.prototype.forEach.call(box.querySelectorAll(".cmp-row"), function (r) {   // HERESY 2033: by the version a row holds, not its place (blind shuffles)
         var on = +r.dataset.cmpI === active;
         r.classList.toggle("is-on", on);
@@ -1922,6 +2167,7 @@
       lastT = t;
       var place = function () { try { to.currentTime = Math.min(t, isFinite(to.duration) ? Math.max(0, to.duration - 0.05) : t); } catch (e) { /* not seekable yet */ } };
       active = i; LD.used[i] = Date.now();
+      anaGate();                                         // HERESY 3331: «Spectrum and harmonics» follows the version heard
       var want = cached[i] ? ldSrc(i) : null;          // HERESY 2835: its sound for now (its whole, or that lifted) in before its second
       if (want && to.getAttribute("src") !== want) { to.src = want; to.dataset.cached = "1"; paintCached(); }
       if (want && LD.copies[i] && want === LD.copies[i].url && LD.copies[i].eq && window.HeresyEq) window.HeresyEq.report({ copy: LD.copies[i] });   // HERESY 3289: its own «over»
@@ -1994,13 +2240,16 @@
       document.removeEventListener("keydown", key, true);
       window.removeEventListener("resize", drawWave);
       window.removeEventListener("ruach-marks", onMarks);   // HERESY 3009
-      if (window.HeresyLiveSpec && window.HeresyLiveSpec.mirror) window.HeresyLiveSpec.mirror(null);   // HERESY 3010: the head's copy given back
+      window.removeEventListener("ruach-library", dropGone);   // HERESY 3435
       clearInterval(tick);
       back.remove();
       if (eqOff) eqOff();                                // HERESY 3288
+      if (ana) { ana.stop(); ana = null; }               // HERESY 3313
+      if (window.HeresyEars && document.querySelector(".ear-back")) window.HeresyEars.close();
     }
     function key(e) {
       if (document.querySelector(".hd-back")) return;   // HERESY 1724: a dialog over the window (the note) has the keys
+      if (document.querySelector(".ear-back")) return;  // HERESY 3313: the «two ears» mode over the window has them
       var shOver = document.getElementById("collSheet");   // HERESY 2043: the sheet or the datasheet opened over it close first
       if (document.querySelector(".ds-back") || (shOver && !shOver.hidden)) return;
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (loopA != null) { loopA = loopB = null; return drawWave(); } return sheet ? sheetClose() : close(); }   // HERESY 1872: the sheet first; 2000: the loop before it
@@ -2202,6 +2451,7 @@
         nm.innerHTML = on && !orig ? esc(tt("Version {0}").replace("{0}", String.fromCharCode(65 + (pos - origs.length) % 26))) : nm.dataset.real;
       });
       box.classList.toggle("is-blind", on);
+      anaLabel();                                        // HERESY 3331
       // HERESY 2074 (Viktor 05.11.2026: «Давай, быстрецом гоним всё до и для среза 2.0.6»): a sheet 2057 keeps (every version has the same style and lyrics) is not
       // shut here after all; its name masked in Blind (an original's shown, 2063) and back when Blind is off
       if (sheet) sheet.el.querySelector(".cmp-sheet-name").textContent = on && !cmpIsOrig(versions[sheet.i]) ? "\ud83e\udee3" : versions[sheet.i].label;
@@ -2231,10 +2481,6 @@
     // HERESY 3009: 🔥 or 💎 liking a take and 👎 taking them off (2902, the cards' own setMark and rate, the same writes) drawn on this window's 👍 👎
     var onMarks = function (e) { var n = e && e.detail && e.detail.name; if (!n || versions.some(function (v) { return v.take === n; })) paintRates(); };
     window.addEventListener("ruach-marks", onMarks);
-    // HERESY 3010 (Viktor 25.11.2026: «В сравнителе пустует бОльшая часть верхней части окна… Прикрути дублем живую волну, которая у нас в мини-плеере
-    // играет… шириной в пикселов 800»): the player's live spectrum drawn again in the head, the same frame of the version heard (heresy-livespec.js)
-    var liveCv = box.querySelector(".cmp-live");
-    if (liveCv && window.HeresyLiveSpec && window.HeresyLiveSpec.mirror) window.HeresyLiveSpec.mirror(liveCv); else if (liveCv) liveCv.hidden = true;
     back.addEventListener("mousedown", function (e) { if (e.target === back) close(); });
     box.addEventListener("click", function (e) {
       if (e.target.closest('[data-cmp="loud"]')) {        // HERESY 2037: the player's setting, from here
@@ -2270,6 +2516,8 @@
         }
         return;
       }
+      var esb = e.target.closest("[data-ears-src]");     // HERESY 3313: what each ear takes, kept for the mode
+      if (esb) { if (esb.getAttribute("aria-disabled") === "true") return earsWhy(); cmpPut("yue2.earsSrc", esb.dataset.earsSrc === "M" ? null : esb.dataset.earsSrc); return earsSrcPaint(); }
       var row = e.target.closest("[data-cmp-i]"), b = e.target.closest("[data-cmp]");
       if (row) {
         var i = +row.dataset.cmpI;
@@ -2286,11 +2534,16 @@
       if (b && b.dataset.cmp === "align") { cmpPut(CMP_ALIGN, cmpGet(CMP_ALIGN) !== "0" ? "0" : null); b.setAttribute("aria-pressed", String(cmpGet(CMP_ALIGN) !== "0")); return drawWave(); }   // HERESY 2000
       if (b && b.dataset.cmp === "mark") return markMoment();
       if (b && b.dataset.cmp === "ab") return abRun();   // HERESY 2281
+      if (b && /^(wsadd|wsmove|trash)$/.test(b.dataset.cmp || "")) {   // HERESY 3435
+        if (b.getAttribute("aria-disabled") === "true") return;
+        var ns = abPick.map(function (i) { return versions[i].take; }).filter(Boolean);
+        if (ns.length) window.HeresyCollection.bulkOn(ns, b.dataset.cmp);
+        return;
+      }
+      if (b && b.dataset.cmp === "ears") return earsOpen();   // HERESY 3313
       if (b && b.dataset.cmp === "sheet") { if (sheet) return sheetClose(); return versions[active].take ? sheetOpen(active) : (window.HeresyToast || say)(tt("This version is a file of a tree: it has no style and lyrics of its own")); }   // HERESY 2043
       if (b && b.dataset.cmp === "blind") { var bl = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(bl)); cmpPut(CMP_BLIND, bl ? "1" : null); return setBlind(bl); }   // 2009: kept
       if (b && (b.dataset.cmp === "playon" || b.dataset.cmp === "ring" || b.dataset.cmp === "shuffle")) return modeFlip(b.dataset.cmp);   // HERESY 2044
-      if (b && b.dataset.cmp === "tall") { var tl = !box.classList.contains("is-tall"); box.classList.toggle("is-tall", tl); cmpPut(CMP_TALL, tl ? "1" : null); /* HERESY 2996: off by default (2047's tall height), on remembered */ b.setAttribute("aria-pressed", String(tl)); return requestAnimationFrame(drawWave); }
-      if (b && b.dataset.cmp === "wide") { var wd = !back.classList.contains("is-wide"); back.classList.toggle("is-wide", wd); cmpPut(CMP_WIDE, wd ? "1" : null); b.setAttribute("aria-pressed", String(wd)); b.innerHTML = ico(wd ? "minimize" : "maximize"); return requestAnimationFrame(drawWave); }
       if (b && b.dataset.cmp === "spec") { var sp = cmpGet(CMP_SPEC) !== "1"; cmpPut(CMP_SPEC, sp ? "1" : null); b.setAttribute("aria-pressed", String(sp)); if (sp) wantBands(active); return drawWave(); }
       if (b && b.dataset.cmp === "dis") { hideDis = !hideDis; cmpPut(CMP_SHOW, hideDis ? "0" : null); b.setAttribute("aria-pressed", String(!hideDis)); return paintRates(); }
     });
@@ -2335,8 +2588,9 @@
     var onEq = function () { if (!back.isConnected) return window.removeEventListener("ruach-eq", onEq); LD.why = ""; ldSync(); };   // HERESY 3289: a new curve, or Bypass: the one playing at once
     window.addEventListener("ruach-eq", onEq);
     volPaint();
-    var tick = setInterval(paint, 250);
-    back.cmpChecks = { audio: function () { return cur(); }, wants: function () { return wantPlay; }, scale: function () { return typeof scaleTop === "function" ? scaleTop() : null; },   // HERESY 2092 · 2094: for the checks
+    var tick = setInterval(function () { if (!document.querySelector(".ear-back")) paint(); }, 250);   // HERESY 3320: under «two ears» (paused, covered) its wave is not drawn again four times a second
+    back.cmpChecks = { audio: function () { return cur(); },
+      ears: function () { var g = box.querySelector(".ears-grp"), go = g && g.querySelector(".ears-go"); return { same: ears.same, why: ears.why, basis: ears.basis, on: !!box.querySelector(".ears-grp.on"), picks: abPick.slice(), grey: g ? g.dataset.why : null, tip: go ? go.dataset.tip : null, disabled: go ? go.getAttribute("aria-disabled") : null, shown: !!(g && g.getClientRects().length && getComputedStyle(g).display !== "none") }; }, ana: function () { return ana ? Object.assign({ at: anaAt }, ana.state()) : null; }, wants: function () { return wantPlay; }, scale: function () { return typeof scaleTop === "function" ? scaleTop() : null; },   // HERESY 2092 · 2094 · 3313: for the checks
       level: function () { return { level: ldLevel(active), reach: ldReach(active), scale: scaleTop() }; },   // HERESY 2838: for the checks
       lift: function () {                               // HERESY 2835: for the checks
         var a = cur(), src = a.getAttribute("src") || "", c = window.RuachStudioAudio ? window.RuachStudioAudio.of(src) : null;
@@ -2345,6 +2599,7 @@
                  swaps: LD.swaps, waitFor: waitFor, why: LD.why, cached: cached.map(Boolean), eq: c ? c.eq || "" : "", eqWanted: ldSig(), src: src };   // HERESY 3289
       } };
     if (cmpGet(CMP_BLIND) === "1") setBlind(true);       // HERESY 2009: blind as it was left
+    earsSrcPaint(); anaGate();                           // HERESY 3313
     paintRates();
     paint();
     box.setAttribute("tabindex", "-1");                  // the keys are the popup's now, not the field left behind it
@@ -2382,10 +2637,26 @@
   // difference where two); past two, the spectrograms of all side by side; then for the pair chosen (1 ↔ 2 first) the verdict, the tone by zone, the
   // spectrograms of both and their difference, the measures' picture. Every word in the page's language: the lab's templates said here, the pictures
   // drawn in the words the page gives; its files to download (the page and the numbers made here, in that language)
-  var AB_ROWS = [["lufs", "Integrated loudness, LUFS"], ["true_peak_dbtp", "True peak, dBTP"], ["peak_dbfs", "Sample peak, dBFS"], ["plr_db", "Peak over loudness, dB"],
-    ["lra_lu", "Loudness range, LU"], ["crest_db", "Crest, dB"], ["width_db", "Width (side over mid), dB"], ["correlation", "Correlation"], ["balance_db", "Left over right, dB"],
-    ["quiet_dbfs", "The quietest moments, dBFS"], ["clipped_runs", "Clipped runs"]];
-  var AB_REL = [["lag_ms", "Later than 1, ms"], ["likeness", "Likeness to 1"], ["level_db", "Loudness against 1, LU"]];
+  // HERESY 3414 (Viktor 10.12.2026: «замеры с большим объёмом измерений и показателей… та правая колонка в гармонике… средний спектр мощности по
+  // частотным полосам… кадровый гул… в таблицу добавить как дополнительные факторы в сравнении, и то, что ты внутренней кухней замеряешь»): the
+  // analyzer's new measures (lab/ab_compare.py more_measures and distances), the rows in sections; a section is ["#", its name], a header row
+  var AB_ROWS = [["#", "Loudness and peaks"], ["lufs", "Integrated loudness, LUFS"], ["true_peak_dbtp", "True peak, dBTP"], ["peak_dbfs", "Sample peak, dBFS"],
+    ["plr_db", "Peak over loudness, dB"], ["lra_lu", "Loudness range, LU"], ["crest_db", "Crest, dB"], ["attack_db", "Crest of the loudest 10 ms, dB"],
+    ["loud3s_lufs", "The loudest 3 s, LUFS"], ["quiet_dbfs", "The quietest moments, dBFS"], ["clipped_runs", "Clipped runs"],
+    ["#", "Stereo"], ["width_db", "Width (side over mid), dB"], ["width_low_db", "Width under 200 Hz, dB"], ["width_high_db", "Width over 4 kHz, dB"],
+    ["correlation", "Correlation"], ["balance_db", "Left over right, dB"],
+    ["#", "The spectrum by band, dB of the whole"], ["band_sub_db", "SUB 20–80 Hz"], ["band_low_db", "LOW 80–300 Hz"], ["band_mid_db", "MID 300 Hz – 2 kHz"],
+    ["band_himid_db", "HI-MID 2–6 kHz"], ["band_high_db", "HIGH 6–12 kHz"], ["band_air_db", "AIR 12–20 kHz"], ["centroid_hz", "Spectral centroid, Hz"],
+    ["top_db", "Highs 16–20 kHz against the mids, dB"],
+    ["#", "Highs and artifacts"], ["hf_texture_db", "Highs' texture 8–16 kHz, dB"],
+    ["buzz_db", "Frame buzz at 25 Hz and multiples, dB"], ["lowhum_db", "Bass frame hum at 25–300 Hz, dB"]];   // HERESY 3423
+  var AB_REL = [["#", "Against 1"], ["lag_ms", "Later than 1, ms"], ["likeness", "Likeness to 1"], ["level_db", "Loudness against 1, LU"],
+    ["mrstft", "Spectral distance to 1 (MR-STFT)"], ["canvas_db", "Difference picture, mean |Δ|, dB"], ["canvas_hi_db", "Difference picture over 6 kHz, dB"],
+    ["null_db", "Null test: what is left of 1, dB"], ["tone_mean_db", "Tone against 1, mean |Δ|, dB"],
+    ["tone_worst_db", "Tone against 1, the worst band, dB"], ["tone_worst_hz", "The worst band at, Hz"], ["side_tone_db", "Side against 1, mean |Δ|, dB"],
+    ["zone_sub_db", "SUB against 1, dB"], ["zone_low_db", "LOW against 1, dB"], ["zone_mid_db", "MID against 1, dB"], ["zone_himid_db", "HI-MID against 1, dB"],
+    ["zone_high_db", "HIGH against 1, dB"], ["zone_air_db", "AIR against 1, dB"], ["glue_db", "Glue against 1, dB"],
+    ["peak_shave_db", "The sharpest 10 ms against 1, dB"], ["nonlinear_db", "Non-linear against 1, dB"]];
   var AB_ZONES = { sub: "sub-bass", low: "bass", mid: "mids", "hi-mid": "upper mids", high: "highs", air: "air" };
   var AB_PIC = { eq: "{0} (at equal loudness)", diff: "{1} − {0}: red where it is louder, blue where it is quieter (±6 dB)", time: "time, s",
     spec: "Average spectrum at equal loudness", tone: "What changed in the tone (grey: ±1 dB) · blue: what no filter makes", nolin: "no filter makes it, dB under the music",
@@ -2393,7 +2664,7 @@
     same: "No difference: under ±0.1 dB everywhere" };   // HERESY 2629: the difference picture when there is none
   function abNum(v, k, signed) {
     if (v == null || v === "" || !isFinite(+v)) return "—";
-    var x = +v, s = k === "clipped_runs" ? String(Math.round(x)) : x.toFixed(k === "correlation" || k === "likeness" ? 3 : 2);
+    var x = +v, s = k === "clipped_runs" || /_hz$/.test(k) ? String(Math.round(x)) : x.toFixed(3);   // 3414: Hz whole, MR-STFT to 3; 11.12.2026: every dB to 3 as well (Viktor: «с 1e2 до 1e3»)
     return (signed && x >= 0 ? "+" : "") + s.replace("-", "−");
   }
   function abSay(s) {   // a sentence of the verdict: its template in the page's language, a zone's name too
@@ -2413,24 +2684,114 @@
       esc(tt("Building the comparison sheet")) + '</b><span class="ab-wait-t mono">0:00</span></div>' +
       "<p>" + esc(tt("Each version is measured against the first at equal loudness: loudness and peaks, the tone zone by zone, the stereo width and the dynamics; then their spectrograms and difference curves are drawn.")) + "</p>" +
       "<p>" + esc(tt("Two to four versions take 10 to 60 seconds. The sheet fills this window when its charts are ready; Close leaves it unmade.")) + "</p>" +
-      '<ol class="ab-wait-list">' + names.map(function (n) { return "<li>" + esc(n.replace(/^\d+ · /, "")) + "</li>"; }).join("") + "</ol></div>";
+      '<ol class="ab-wait-list">' + names.map(function (n) { return "<li><bdi>" + esc(n.replace(/^\d+ · /, "")) + "</bdi></li>"; }).join("") + "</ol></div>";   // HERESY 3380: its own direction in a Hebrew page
+  }
+  // HERESY 3340 (Viktor 09.12.2026 ~13:30: «Братко, в сравнителе при вызове сравнения Первый/второй, у нас до четырёх треков сравнивается. Нужно дописать
+  // функционал. При вызове компаратора/измерителя иметь возможность выставлять тот или другой трек как Первый. Иначе как ни крути, у нас оригинал где-то,
+  // да не на первом месте.»): which version is the original, by what the Studio knows of them; the first rule that singles one out decides, none or several
+  // leave the order as it came. made: the one the others were made from (a file of a take's tree from the take's own sound; a take from its parent or the
+  // take it was made again from, up the family), nothing among them it came from itself; imported: the only take brought in (its model «import», the
+  // Library's kind «imported»); named: the only one whose own name (what the names do not share, so a song's title holding the word counts for none) holds
+  // the Studio's word for «the original» in one of its languages, as its catalogs write it (2063's «the original» in English, «оригинал» in Russian…)
+  var AB_BY = { made: "1 by default: the original, the others were made from it", imported: "1 by default: the original, the only one imported",
+    named: "1 by default: the original, its name says so" };
+  var AB_W = /[\p{L}\p{N}]/u;
+  function abShared(ls) {                              // the head and the tail all the names share, in letters (a: each name's), never half a word
+    var a = ls.map(function (s) { return Array.from(String(s || "")); }), n0 = a[0], p = 0, q = 0;
+    var min = Math.min.apply(null, a.map(function (x) { return x.length; }));
+    while (p < min && a.every(function (x) { return x[p] === n0[p]; })) p++;
+    while (p > 0 && AB_W.test(n0[p - 1]) && a.some(function (x) { return p < x.length && AB_W.test(x[p]); })) p--;
+    while (q < min - p && a.every(function (x) { return x[x.length - 1 - q] === n0[n0.length - 1 - q]; })) q++;
+    while (q > 0 && AB_W.test(n0[n0.length - q]) && a.some(function (x) { var k = x.length - 1 - q; return k >= p && AB_W.test(x[k]); })) q--;
+    return { a: a, p: p, q: q };
+  }
+  function abOwnNames(ls) {                            // each name without the head and the tail all of them share; the whole name when nothing is left
+    var c = abShared(ls);
+    return c.a.map(function (x, i) { return x.slice(c.p, x.length - c.q).join("").trim() || String(ls[i] || ""); });
+  }
+  // HERESY 3342 (Viktor 09.12.2026 ~13:30: «когда переключаю отображение графиков между 1>2, 1>3, сохранение предлагается только для 1>2 варианта»):
+  // every file was named «First and second - all the names…» cut at 180 characters, so a 1 ↔ 3 picture went under a name that read as 1 ↔ 2 (and was
+  // too long for the disk, 3342 in heresy-history.js). Now a name says what the file holds: «First and second · 1 ↔ 3 · the title they share · the
+  // first — the third» for a pair's pictures, «First and second · the title they share · each one's own name — …» for the sheet, its JSON and the grid;
+  // the shared head once (a song's title), the rest as written; cut to what a disk takes (HeresyHistory.fitName)
+  function abFileName(ls, pair) {
+    var c = abShared(ls), own = c.a.map(function (x) { return x.slice(c.p).join("").trim(); });
+    var head = c.p && own.every(Boolean) ? c.a[0].slice(0, c.p).join("").replace(/[\s·\-—–:|,]+$/u, "").trim() : "";
+    if (!head) own = ls.map(function (s) { return String(s || "").trim(); });
+    return [tt("First and second"), pair || "", head, own.join(" — ")].filter(Boolean).join(" · ").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s{2,}/g, " ");
+  }
+  function abOrigWords() {                             // «the original» in each of the page's languages, lower case, as the catalogs write it
+    var I = window.RuachI18n, out = ["the original"];
+    ((I && I.langs) || []).forEach(function (l) {
+      ["the original", "The original"].forEach(function (k) {
+        var w = I.look ? I.look(k, l.code) : null;
+        if (w && out.indexOf(w.toLowerCase()) < 0) out.push(w.toLowerCase());
+      });
+    });
+    return out;
+  }
+  function abSays(text, w) {                           // a whole word in any case; a word of Chinese or Japanese (written without spaces) anywhere
+    if (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(w)) return String(text).toLowerCase().indexOf(w) >= 0;
+    return new RegExp("(?<![\\p{L}\\p{N}])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "iu").test(String(text));
+  }
+  function abOrigin(sides) {                           // {i, by} or null
+    var HC = window.HeresyCollection, T = function (n) { return (n && window.ruachFindTakeFull && window.ruachFindTakeFull(n)) || null; };
+    var Rw = function (n) { return (n && HC && HC.row && HC.row(n)) || null; };
+    var only = function (hit) { var k = []; sides.forEach(function (s, i) { if (hit(s, i)) k.push(i); }); return k.length === 1 ? k[0] : -1; };
+    var key = function (n, p) { return n + "\n" + (p || ""); }, keys = sides.map(function (s) { return key(s.name, s.path); });
+    var from = sides.map(function (s) {                // what each version was made from, nearest first
+      var out = [], todo = [s.name], seen = {};
+      if (s.path) out.push(key(s.name, ""));
+      seen[s.name] = 1;
+      while (todo.length && out.length < 64) {
+        var n = todo.shift(), t = T(n), r = Rw(n);
+        [t && t.parent, r && r.parent, r && r.regen_of].forEach(function (p) { if (p && !seen[p]) { seen[p] = 1; out.push(key(p, "")); todo.push(p); } });
+      }
+      return out;
+    });
+    var i = only(function (s, k) {
+      return from.some(function (f, j) { return j !== k && f.indexOf(keys[k]) >= 0; }) && !keys.some(function (x, j) { return j !== k && from[k].indexOf(x) >= 0; });
+    });
+    if (i >= 0) return { i: i, by: "made" };
+    i = only(function (s) { var t = !s.path && T(s.name), r = !s.path && Rw(s.name); return !!((t && t.model === "import") || (r && r.kind === "imported")); });
+    if (i >= 0) return { i: i, by: "imported" };
+    var words = abOrigWords(), own = abOwnNames(sides.map(function (s) { return s.label || s.name; }));
+    i = only(function (s, k) { return words.some(function (w) { return abSays(own[k], w); }); });
+    return i >= 0 ? { i: i, by: "named" } : null;
   }
   function abOpen(sides) {
     sides = (sides || []).slice(0, 4);
     if (sides.length < 2) return;
-    var was = document.activeElement, stop = false, timer = 0, enc = encodeURIComponent, blobs = [], R = null, at = 0;
-    var names = sides.map(function (s, i) { return (i + 1) + " · " + (s.label || s.name); }), words = {};
+    // HERESY 3340: the original, when the Studio knows which it is, stands 1 wherever the window is opened from (a take's menu on the checked, the strip's
+    // picks); a chip a version over the sheet makes any of them 1 and measures again, the others after it in the chips' order
+    var org = abOrigin(sides);
+    if (org && org.i > 0) sides = [sides[org.i]].concat(sides.filter(function (s, i) { return i !== org.i; }));
+    var orig = org ? sides[0] : null, chips = sides.slice(), own = abOwnNames(chips.map(function (s) { return s.label || s.name; }));
+    var was = document.activeElement, stop = false, timer = 0, enc = encodeURIComponent, blobs = [], R = null, at = 0, gen = 0, made = {}, waitT0 = 0, waitTick = 0;
+    var names = [], q = "", words = {};
     Object.keys(AB_PIC).forEach(function (k) { var w = tt(AB_PIC[k]); if (w !== AB_PIC[k]) words[k] = w; });
+    function order(list) {                             // HERESY 3340: the versions in this order, their numbers and the lab's question (the lab keys each order apart)
+      sides = list;
+      names = sides.map(function (s, i) { return (i + 1) + " · " + (s.label || s.name); });
+      q = "/lab/abcompare?s=" + enc(JSON.stringify(sides.map(function (s) { return [s.name, s.path || ""]; }))) + "&names=" + enc(JSON.stringify(names)) +
+        (Object.keys(words).length ? "&words=" + enc(JSON.stringify(words)) : "");
+    }
+    order(sides);
     var back = document.createElement("div");
     back.className = "hd-back ab-back";
     back.innerHTML = '<div class="hd-box hd-ab" role="dialog" aria-modal="true" aria-label="First and second"><div class="hd-title">First and second</div>' +
-      '<div class="ab-body" translate="no">' + abWait(names) + "</div>" +   // HERESY 2640: the wait says what it does
+      '<div class="ab-first" role="group" translate="no" aria-label="' + esc(tt("Which version is 1, the one the others are measured against")) + '"><span class="ab-first-k">' +
+      esc(tt("1 is")) + "</span>" + chips.map(function (s, k) {   // HERESY 3340: a chip a version, its number now; lit, the 1
+        return '<button type="button" class="chip ab-first-v" data-ab-first="' + k + '" aria-pressed="false" data-tip-head="' + esc(s.label || s.name) + '"><b class="ab-first-n mono"></b>' +
+          '<bdi class="ab-first-name">' + esc(own[k]) + "</bdi></button>";   // its own direction in a Hebrew page
+      }).join("") + '<span class="ab-first-why"></span></div>' +
+      '<div class="ab-body" translate="no"></div>' +   // HERESY 2640: the wait says what it does (run, below)
       '<div class="hd-acts"><span class="ab-files" translate="no"></span><span class="hd-spacer"></span><button type="button" class="btn small primary hd-yes">Close</button></div></div>';
     document.body.appendChild(back);
     var body = back.querySelector(".ab-body");
     function unblob() { blobs.forEach(function (u) { URL.revokeObjectURL(u); }); blobs = []; }
     function shut() {
-      stop = true; clearTimeout(timer); unblob();
+      stop = true; clearTimeout(timer); clearInterval(waitTick); unblob();
       document.removeEventListener("keydown", key, true);
       back.classList.remove("is-on"); back.classList.add("is-leaving");
       setTimeout(function () { back.remove(); }, 120);
@@ -2449,30 +2810,43 @@
       body.querySelector(".ab-pair").innerHTML = pairHtml();
       files();
     });
+    back.querySelector(".ab-first").addEventListener("click", function (e) {   // HERESY 3340: this one 1, the others after it as the chips stand, measured again
+      var b = e.target.closest("[data-ab-first]"), s = b ? chips[+b.dataset.abFirst] : null;
+      if (!s || s === sides[0]) return;
+      order([s].concat(chips.filter(function (x) { return x !== s; })));
+      run();
+    });
     requestAnimationFrame(function () { back.classList.add("is-on"); back.querySelector(".hd-yes").focus(); });
-    var waitT0 = Date.now(), waitTick = setInterval(function () {   // HERESY 2640: the seconds gone, till the sheet takes the window
+    function tick() {                                  // HERESY 2640: the seconds gone, till the sheet takes the window
       var t = back.isConnected && !stop && body.querySelector(".ab-wait-t");
       if (!t) { clearInterval(waitTick); return; }
       var s = Math.round((Date.now() - waitT0) / 1000);
       t.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
-    }, 1000);
-    var q = "/lab/abcompare?s=" + enc(JSON.stringify(sides.map(function (s) { return [s.name, s.path || ""]; }))) + "&names=" + enc(JSON.stringify(names)) +
-      (Object.keys(words).length ? "&words=" + enc(JSON.stringify(words)) : "");
+    }
     function url(f) { return "/lab/abcompare/file?key=" + R.key + "&f=" + f; }
     function col(i, k) { var p = R.pairs[Math.max(0, i - 1)]; return p ? (i ? p.after : p.before)[k] : null; }
-    function cells() {                                   // the measures: [head, [a value a version…], the difference or null]
+    function cells() {                                   // the measures: [head, [a value a version…], the difference or null]; a section: [its name, null, null, "sec"] (3414)
       var two = R.n === 2, rows = AB_ROWS.map(function (r) {
+        if (r[0] === "#") return [tt(r[1]), null, null, "sec"];
         var v = names.map(function (n, i) { return abNum(col(i, r[0]), r[0]); }), a = col(0, r[0]), b = col(1, r[0]);
         return [tt(r[1]), v, two ? (a == null || b == null ? "—" : abNum(b - a, r[0], true)) : null];
       });
       return rows.concat(AB_REL.map(function (r) {
-        return [tt(r[1]), ["—"].concat(R.pairs.map(function (p) { return abNum(p[r[0]], r[0], r[0] !== "likeness") + (r[0] === "lag_ms" && p.polarity === "inverted" ? " ⇅" : ""); })), two ? "" : null];
+        if (r[0] === "#") return [tt(r[1]), null, null, "sec"];
+        return [tt(r[1]), ["—"].concat(R.pairs.map(function (p) { return abNum(p[r[0]], r[0], r[0] !== "likeness" && r[0] !== "mrstft" && !/_hz$/.test(r[0])) + (r[0] === "lag_ms" && p.polarity === "inverted" ? " ⇅" : ""); })), two ? "" : null];
       }));
+    }
+    function abHeadHtml(n) {                           // HERESY 3380: «1 · » then the name in its own direction: a Hebrew page kept a Cyrillic name's numbers in place
+      var m = /^(\d+ · )([\s\S]*)$/.exec(n);
+      return m ? esc(m[1]) + "<bdi>" + esc(m[2]) + "</bdi>" : "<bdi>" + esc(n) + "</bdi>";
     }
     function table() {
       var two = R.n === 2;
-      return '<table class="ab-tbl"><tr><th></th>' + names.map(function (n) { return '<th title="' + esc(n) + '">' + esc(n) + "</th>"; }).join("") + (two ? "<th>Δ</th>" : "") + "</tr>" +
-        cells().map(function (c, i) { return "<tr" + (i >= AB_ROWS.length ? ' class="ab-rel"' : "") + "><th>" + esc(c[0]) + "</th>" + c[1].map(function (v) { return "<td>" + esc(v) + "</td>"; }).join("") + (c[2] == null ? "" : "<td>" + esc(c[2]) + "</td>") + "</tr>"; }).join("") + "</table>";
+      return '<table class="ab-tbl"><tr><th></th>' + names.map(function (n) { return '<th title="' + esc(n) + '">' + abHeadHtml(n) + "</th>"; }).join("") + (two ? '<th class="ab-d">Δ</th>' : "") + "</tr>" +
+        cells().map(function (c, i) {
+          if (c[3] === "sec") return '<tr class="ab-sec"><th colspan="' + (1 + names.length + (two ? 1 : 0)) + '">' + esc(c[0]) + "</th></tr>";   // 3414: a section's header
+          return "<tr" + (i >= AB_ROWS.length ? ' class="ab-rel"' : "") + "><th>" + esc(c[0]) + "</th>" + c[1].map(function (v) { return "<td>" + esc(v) + "</td>"; }).join("") + (c[2] == null ? "" : '<td class="ab-d">' + esc(c[2]) + "</td>") + "</tr>";
+        }).join("") + "</table>";   // HERESY 3298: Δ a column of its own
     }
     function pic(f) { return '<button type="button" class="ab-pic" data-zoom-pic="' + esc(url(f)) + '"><img src="' + esc(url(f)) + '" alt="" /></button>'; }   // HERESY 2641: in the page
     function zones(p) { var z = p.zones_db || {}; return Object.keys(z).map(function (k) { return [tt(AB_ZONES[k] || k), abNum(z[k], k, true)]; }); }
@@ -2483,7 +2857,7 @@
       }).join("") + "</div>" : "") +
         '<h3 class="ab-h">' + esc(tt("Verdict")) + " · " + p.nums[0] + " ↔ " + p.nums[1] + '</h3><ul class="ab-verdict">' +
         (p.verdict12 || []).map(function (s) { return "<li>" + esc(abSay(s)) + "</li>"; }).join("") + "</ul>" +
-        '<table class="ab-tbl ab-zones"><tr><th>' + esc(tt("The tone by zone at equal loudness, dB against 1")) + "</th>" + z.map(function (c) { return "<th>" + esc(c[0]) + "</th>"; }).join("") + "</tr>" +
+        '<table class="ab-tbl ab-zones"><caption>' + esc(tt("The tone by zone at equal loudness, dB against 1")) + "</caption><tr><th></th>" + z.map(function (c) { return "<th>" + esc(c[0]) + "</th>"; }).join("") + "</tr>" +
         "<tr><th>" + p.nums[1] + " − " + p.nums[0] + "</th>" + z.map(function (c) { return "<td>" + esc(c[1]) + "</td>"; }).join("") + "</tr></table>" +
         pic("pair" + (at + 1) + "/spectrograms.jpg") + pic("pair" + (at + 1) + "/measures.png");
     }
@@ -2491,7 +2865,7 @@
       var two = R.n === 2, row = function (c) { return "| " + c.join(" | ") + " |"; };
       var dash = function (n) { var a = []; while (a.length < n) a.push("---"); return row(a); };
       var L = ["# " + tt("First and second"), "", row([""].concat(names, two ? ["\u0394"] : [])), dash(1 + names.length + (two ? 1 : 0))];
-      cells().forEach(function (c) { L.push(row([c[0]].concat(c[1], c[2] == null ? [] : [c[2]]))); });
+      cells().forEach(function (c) { L.push(c[3] === "sec" ? row(["**" + c[0] + "**"].concat(names.map(function () { return ""; }), two ? [""] : [])) : row([c[0]].concat(c[1], c[2] == null ? [] : [c[2]]))); });   // 3414: a section in bold
       R.pairs.forEach(function (p) {
         var z = zones(p);
         L.push("", "## " + tt("Verdict") + " · " + p.nums[0] + " ↔ " + p.nums[1], "");
@@ -2501,35 +2875,70 @@
       });
       return L.join("\n") + "\n";
     }
-    function files() {
+    function files() {                                 // HERESY 3342: the pair's pictures under the pair's name (and the pair on their buttons past two), the rest the set's
       unblob();
-      var stem = (tt("First and second") + " - " + sides.map(function (s) { return s.label || s.name; }).join(" - ")).replace(/[\\/:*?"<>|]+/g, " ").slice(0, 180);
+      var HH = window.HeresyHistory, fit = HH && HH.fitName ? HH.fitName : function (x) { return x; }, lab = function (s) { return s.label || s.name; };
+      var nums = R.pairs[at].nums, pair = nums[0] + " ↔ " + nums[1];
+      var set = abFileName(sides.map(lab)), two = abFileName([sides[nums[0] - 1], sides[nums[1] - 1]].map(lab), pair);
+      set = fit(set + ".json").replace(/\.json$/, ""); two = fit(two + ".jpg").replace(/\.jpg$/, "");   // cut once for the longest extension: one name a kind
       var blob = function (text, type) { var u = URL.createObjectURL(new Blob([text], { type: type })); blobs.push(u); return u; };
-      var link = function (href, ext, label) { return '<a class="btn ghost small" href="' + esc(href) + '" download="' + esc(stem + "." + ext) + '">' + esc(label) + "</a>"; };
-      var p = "pair" + (at + 1) + "/";
-      back.querySelector(".ab-files").innerHTML = link(blob(md(), "text/markdown"), "md", "MD") + link(blob(JSON.stringify(R, null, 1), "application/json"), "json", "JSON") +
-        link(url(p + "spectrograms.jpg"), "jpg", "JPG") + link(url(p + "measures.png"), "png", "PNG") + (R.grid ? link(url("grid.jpg"), "jpg", "JPG ▦") : "");
+      var link = function (href, stem, ext, label) {
+        var f = fit(stem + "." + ext);
+        return '<a class="btn ghost small" href="' + esc(href) + '" download="' + esc(f) + '" data-tip="' + esc(tt("Downloads as “{0}”").replace("{0}", f)) + '">' + esc(label) + "</a>";
+      };
+      var p = "pair" + (at + 1) + "/", tag = R.n > 2 ? " " + pair : "";
+      back.querySelector(".ab-files").innerHTML = link(blob(md(), "text/markdown"), set, "md", "MD") + link(blob(JSON.stringify(R, null, 1), "application/json"), set, "json", "JSON") +
+        link(url(p + "spectrograms.jpg"), two, "jpg", "JPG" + tag) + link(url(p + "measures.png"), two, "png", "PNG" + tag) + (R.grid ? link(url("grid.jpg"), set, "jpg", "JPG ▦") : "");
     }
-    (function poll() {
+    function paintFirst() {                            // HERESY 3340: each chip its number in this order, the 1 lit; why the original is 1 while it is
+      Array.prototype.forEach.call(back.querySelectorAll("[data-ab-first]"), function (b) {
+        var n = sides.indexOf(chips[+b.dataset.abFirst]) + 1;
+        b.setAttribute("aria-pressed", String(n === 1));
+        b.querySelector(".ab-first-n").textContent = String(n);
+        b.dataset.tip = tt(n === 1 ? "1: the others are measured against it" : "Make it 1: the others are measured against it, the sheet made again");
+      });
+      back.querySelector(".ab-first-why").textContent = orig && sides[0] === orig ? tt(AB_BY[org.by]) : "";
+    }
+    function sheet(j) {
+      R = j; made[q] = j;
+      back.querySelector(".hd-ab").classList.add("is-sheet");   // HERESY 3298: the box widens to the sheet; the wait and a failure keep the narrow one
+      body.innerHTML = table() + (R.grid ? pic("grid.jpg") : "") + '<div class="ab-pair">' + pairHtml() + "</div>";
+      files();
+    }
+    function poll(g) {                                 // HERESY 3340: an order left behind is not drawn (its sheet stays in the lab under its own key)
       fetch(q).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }, function () { return { s: r.status, j: null }; }); })
         .then(function (o) {
-          if (stop) return;
-          if (o.s === 202) { timer = setTimeout(poll, 1500); return; }
+          if (stop || g !== gen) return;
+          if (o.s === 202) { timer = setTimeout(function () { poll(g); }, 1500); return; }
           if (o.s !== 200 || !o.j || !o.j.key || !(o.j.pairs || []).length) throw new Error((o.j && o.j.error) || "HTTP " + o.s);
-          R = o.j;
-          body.innerHTML = table() + (R.grid ? pic("grid.jpg") : "") + '<div class="ab-pair">' + pairHtml() + "</div>";
-          files();
+          sheet(o.j);
         })
-        .catch(function (e) { if (!stop) body.innerHTML = '<p class="ab-err">' + esc(tt("First and second did not run: {0}").replace("{0}", e.message)) + "</p>"; });
-    })();
+        .catch(function (e) {
+          if (stop || g !== gen) return;
+          back.querySelector(".hd-ab").classList.remove("is-sheet");   // HERESY 3380: a failure keeps the narrow box (3298), after a chip's switch too
+          body.innerHTML = '<p class="ab-err">' + esc(tt("First and second did not run: {0}").replace("{0}", e.message)) + "</p>";
+        });
+    }
+    function run() {                                   // HERESY 3340: this order's sheet: one measured in this window comes back at once, else the wait and the lab
+      gen++; clearTimeout(timer); clearInterval(waitTick); R = null; at = 0; unblob();
+      back.querySelector(".ab-files").innerHTML = "";
+      paintFirst();
+      if (made[q]) return sheet(made[q]);
+      back.querySelector(".hd-ab").classList.remove("is-sheet");   // HERESY 3380: the wait keeps the narrow box (3298), after a chip's switch as on opening
+      body.innerHTML = abWait(names);
+      waitT0 = Date.now(); waitTick = setInterval(tick, 1000);
+      poll(gen);
+    }
+    run();
   }
-  window.HeresyAB = { open: abOpen };
+  window.HeresyAB = { open: abOpen, origin: abOrigin, ownNames: abOwnNames, fileName: abFileName };   // HERESY 3340: the original's rules, for the checks; 3342: the files' names
   window.HeresyDerived = { cmp: { startAt: cmpStartAt, seek: cmpSeek, ticks: cmpTicks, keep: cmpKeep, hide: cmpHide, marks: cmpMarks, clockMs: clockMs, shift: cmpShift, isOrig: cmpIsOrig },   // HERESY 1995 · 2000: for the checks; 2063: isOrig
     init: init, setTake: setTake, files: files, refresh: refresh, mdSizes: paintMdSizes, remasterSettings: remasterSettings, chainDeess: chainDeess, compareList: openCompare,
                            compareTwo: compareTwo, versions: function () { return cmpChoices(); }, cmpPaint: paintCmpSources,   // HERESY 2949: the Compare node
                            list: function () { return state.list.slice(); }, renderInto: renderInto,   // HERESY 1964   // 1506: the branches as the lab names them (kind, source), for the Refiner's canvas
                            marks: function (name) { return Object.assign({}, MARKS[name] || {}); },   // 1415; 1504
                            stemEngines: stemEngines, engines: function () { return engInfo; }, loadEngines: loadEngines,   // HERESY 3085: the stemmer's engines, for the chain
+                           stemPack: stemPack,   // HERESY 3329: the part a refused split needs, for the DAW's split too
                            stemPrefs: engPrefs, stemPref: function (k, v) {   // HERESY 3116: the DAW's first split chooses as the node does, one choice
                              var p = engPrefs(); p[k] = v;
                              try { localStorage.setItem(ENG_KEY, JSON.stringify(p)); } catch (x) { /* private mode: for this page */ }

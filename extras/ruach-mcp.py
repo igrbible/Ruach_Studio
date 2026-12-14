@@ -55,7 +55,7 @@ def generate_song(style: str, lyrics: str = "", title: str = "", mode: str = "",
     in. midi_file: a standard MIDI file on this machine whose notes become the song's melody (the top track sung, the
     second played, one line a voice); the answer's "score" says how the studio read it (key, tempo, notes kept and
     dropped). midi_key: the key to write it in (Em, Bb…) when the file has none and the studio's guess would not do.
-    The optional render controls are vae (an installed decoder ID, e.g. standard), steps and solver (e.g. multistep)
+    The optional render controls are vae (an installed decoder ID, e.g. standard), steps and solver (heun, the default, at 64 steps; multistep, euler)
     for denoising, and cfg_scale and cfg_lyrics for music and lyrics guidance. Omitted controls use Studio defaults.
     A score's torn intro (see check_intro) comes back as intro_guard; intro_fill fills it with the key chord first.
     With wait, returns the finished take (a 3-minute song takes one to two minutes); without, the job to poll with

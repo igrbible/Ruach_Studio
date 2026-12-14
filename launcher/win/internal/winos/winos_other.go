@@ -15,3 +15,7 @@ func (NativePlatform) OpenApp(url string) error { fmt.Println("[open app]", url)
 
 // SingleInstance is a no-op off Windows.
 func SingleInstance(string) (release func(), already bool) { return func() {}, false }
+
+// Wakes and Wake (HERESY 3302): off Windows there is no second start to hear.
+func Wakes(string) <-chan struct{} { return nil }
+func Wake(string) bool             { return false }

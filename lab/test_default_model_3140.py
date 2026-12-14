@@ -215,11 +215,11 @@ def asked(argv):
 real_revs = os.environ.get("HF_REVS")
 with tempfile.TemporaryDirectory(prefix="claude-3140-") as t:
     pins = Path(t) / "hf-revisions.txt"
-    pins.write_text("goldhub/YuE2-RS-FTW-4.6B 0123456789abcdef0123456789abcdef01234567\n", encoding="utf-8")
+    pins.write_text("goldhub/YuE2-RS-FTW-4.6B_v2 0123456789abcdef0123456789abcdef01234567\n", encoding="utf-8")
     os.environ["HF_REVS"] = str(pins)
     try:
-        check("its repo pinned, a Q8_0 card: the 4.6B at Q8_0 from goldhub/YuE2-RS-FTW-4.6B first, then m-a-p's backbone and the decoders",
-              asked(["--quant", "Q8_0"])[0] == ("goldhub/YuE2-RS-FTW-4.6B", "YuE2-RS-FTW-4.6B-Q8_0.gguf")
+        check("its repo pinned, a Q8_0 card: the 4.6B at Q8_0 from goldhub/YuE2-RS-FTW-4.6B_v2 first, then m-a-p's backbone and the decoders",
+              asked(["--quant", "Q8_0"])[0] == ("goldhub/YuE2-RS-FTW-4.6B_v2", "YuE2-RS-FTW-4.6B-Q8_0.gguf")
               and not any("RS-TW" in p for _, p in asked(["--quant", "Q8_0"])), asked(["--quant", "Q8_0"]))
         check("  a BF16 card: the 4.6B at Q8_0 (BF16 is offered beside it)", asked(["--quant", "BF16"])[0][1] == "YuE2-RS-FTW-4.6B-Q8_0.gguf", asked(["--quant", "BF16"]))
         check("  a Q6_K card: at Q6_K", asked(["--quant", "Q6_K"])[0][1] == "YuE2-RS-FTW-4.6B-Q6_K.gguf", asked(["--quant", "Q6_K"]))
@@ -250,7 +250,7 @@ with tempfile.TemporaryDirectory(prefix="claude-3140-") as t:
     put(k, "Q8_0")
     check("the part «fw» before the 4.6B's repo is pinned here: RS-TW's size (3.8 GB at Q8_0)", weights.parts_of(k).get("fw") == "3.8 GB", weights.parts_of(k))
     (k / "heresy").mkdir()
-    (k / "heresy" / "hf-revisions.txt").write_text("goldhub/YuE2-RS-FTW-4.6B 0123456789abcdef0123456789abcdef01234567   # a test pin\n", encoding="utf-8")
+    (k / "heresy" / "hf-revisions.txt").write_text("goldhub/YuE2-RS-FTW-4.6B_v2 0123456789abcdef0123456789abcdef01234567   # a test pin\n", encoding="utf-8")
     check("  once pinned: the 4.6B's, 4.9 GB at Q8_0", weights.ftw_pinned(k) and weights.parts_of(k).get("fw") == "4.9 GB", weights.parts_of(k))
     put(k, "BF16")
     check("  a BF16 backbone: still the 4.6B at Q8_0, 4.9 GB", weights.parts_of(k).get("fw") == "4.9 GB", weights.parts_of(k))

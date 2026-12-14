@@ -280,41 +280,112 @@
     });
     return out;
   }
+  // HERESY 3327: a word of letters and digits both (v9, s144, x3, 5c, м9) and no ID's look (2058: «1e53bb», «180155» stay pieces of an ID)
+  function codeWord(w) { return /^(?=\S*\p{L})(?=\S*\p{N})[\p{L}\p{N}]+$/u.test(w) && !idQuery(w); }
+  // HERESY 3330: a code's kind, its letters before its digits (v for v9 and v3s, s for s144, yue for yue2), or after them when it begins with a digit (b for 3b)
+  function codeKind(w) { var m = /^\p{L}+/u.exec(w) || /\p{L}+$/u.exec(w); return m ? m[0] : ""; }
+  // HERESY 3330: m(fields, places): fields, a take's own words (its title, its ID, its note: a string or a list of them); places, the names of the
+  // workspaces and sections it is in (each a path, its levels parted by « / »), when the caller has them. Everything folded once, for every layout's try
   function matcher(q) {
     var own = matcher1(q), alts = relaid(q).map(matcher1);
-    if (!alts.length) return own;
-    return function (fields) { return own(fields) || alts.some(function (m) { return m(fields); }); };
+    return function (fields, places) {
+      var mine = (Array.isArray(fields) ? fields : [fields]).map(fold), at = (places || []).map(fold);
+      var F = { own: mine, all: mine.concat(at), levels: [].concat.apply([], at.map(function (p) { return p.split(SEP); })) };
+      return own(F) || alts.some(function (m) { return m(F); });
+    };
   }
   function matcher1(q) {
     var esc = function (w) { return w.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, "."); };
-    var test = function (w) { if (/[*?]/.test(w)) { var re = new RegExp(esc(w)); return function (s) { return re.test(s); }; } return function (s) { return s.indexOf(w) >= 0; }; };
+    // HERESY 3327: a short code of letters and digits (v9, s144, x3, 5c, mp3) is a whole token, never a piece of a longer one: v9 never finds v90 or v9s;
+    // a word of letters alone stays a piece («милост» finds «милости»), an ID's part stays a piece (2058)
+    // HERESY 3330 (the verifier of 3327: «1e53», «e53bb», «53bb» no longer found «20261104-180155-blind-1e53bb», and the take went out of sight while its
+    // tail was typed): a code of hex letters and digits is also a piece of an ID's hex tail (a run of six or more of them with a digit and a letter), as 2058 had it
+    var tails = function (s, w) {
+      return (s.match(/[\p{L}\p{N}]+/gu) || []).some(function (t) { return t.length >= 6 && /^[0-9a-f]+$/.test(t) && /\d/.test(t) && /[a-f]/.test(t) && t.indexOf(w) >= 0; });
+    };
+    var test = function (w) {
+      if (/[*?]/.test(w)) { var re = new RegExp(esc(w)); return function (s) { return re.test(s); }; }
+      if (codeWord(w)) {
+        var whole = new RegExp("(^|[^\\p{L}\\p{N}])" + w + "(?![\\p{L}\\p{N}])", "u"), hex = /^[0-9a-f]+$/.test(w);
+        return function (s) { return whole.test(s) || (hex && tails(s, w)); };
+      }
+      return function (s) { return s.indexOf(w) >= 0; };
+    };
+    var not = [], typed = [];
+    // HERESY 3330 (the verifier of 3327: the take's own words first, the places' names only when no take answered, took 🧪's takes away as soon as one title
+    // held 🧪, against 1167 and 2919b, and still let «v9 против» bring the v4 takes): each word on its own again, every field of a take at once as 2028 had
+    // it, a workspace's or section's name as its takes' own (1167, 2919b); only a code is weighed. A level of a place's name answers for a code it holds when
+    // it holds no other code of its kind that the search does not hold too: «v4 против v9 · NAR на настоящих кодах» names two codes, so neither v9 nor v4
+    // alone finds its takes, only their own words do; «Миша · P2 v2 s144» answers for v2 and s144; «v4 v9» typed together, or the name in quotes, finds them all
+    // HERESY 3392 (the re-verifier of 3330: «v9 !v4» found nothing inside «v4 против v9 · …», the v9 typed made the name answer for the v4 left out): a word
+    // left out is weighed alone (out), as it finds when it is typed by itself: only the codes looked for make another of their kind no foreign one
+    // HERESY 3393 (the re-verifier of 3392: «bf1*» inside «Декодер · F32, BF16, F16, Q8» found 12 of its 16 takes, the BF16 the pattern meets counted as
+    // foreign to it): mine, the codes of the level the word meets there itself (BF16 for «bf1*», v90 for «v9?»), are its own, and their kind is weighed too
+    var foreign = function (lvl, codes, out, mine) {
+      var ks = mine && mine.length ? codes.concat(mine) : codes;
+      return (lvl.match(/[\p{L}\p{N}]+/gu) || []).some(function (t) {
+        return ks.indexOf(t) < 0 && (out || typed.indexOf(t) < 0) && codeWord(t) && ks.some(function (c) { return codeKind(c) === codeKind(t); });
+      });
+    };
+    var everywhere = function (t) { return function (F) { return F.all.some(t); }; };
+    var weighed = function (t, codes, out, meets) { return function (F) { return F.own.some(t) || F.levels.some(function (l) { return t(l) && !foreign(l, codes, out, meets && meets(l)); }); }; };
+    // HERESY 3392 (the re-verifier of 3330: «v9*» brought all twenty takes of «v4 против v9 · …», v4 and originals too): a pattern of codes alone (v9*, *v9,
+    // v4*v9) is weighed by them as the codes are; a pattern with any other word in it is found as typed, as before
+    // HERESY 3393 (the re-verifier of 3392: «v3*v3s» inside «Декодеры v1, v3, v3s (07.12)» and «f32*bf16» inside «Декодер · F32, BF16, F16, Q8» found nothing,
+    // 24 and 16 on 3327 and 3330, their v1 and F16 foreign): only a pattern of one code is weighed (v9*, *v9, bf1*, v9?), the codes of a level holding that
+    // code its own; a pattern of two codes or more spells a piece of the name, as words in quotes do, and is found as typed (v3*v3s, f32*bf16, v4*v9)
+    var codesOf = function (w) { var ps = w.split(/[*?\s]+/).filter(Boolean); return ps.length === 1 && codeWord(ps[0]) ? ps : []; };
+    var holding = function (c) { return function (l) { return (l.match(/[\p{L}\p{N}]+/gu) || []).filter(function (t) { return t !== c && t.indexOf(c) >= 0 && codeWord(t); }); }; };
+    var word = function (w, out) {
+      var t = test(w), pat = /[*?]/.test(w), codes = pat ? codesOf(w) : codeWord(w) ? [w] : [];
+      return codes.length ? weighed(t, codes, out, pat ? holding(codes[0]) : null) : everywhere(t);
+    };
     // HERESY 2095 (Viktor 05.11.2026: «При "seed 1" запросе выводит оба сида первый и второй, а должно же фильтровать»): a word of digits is a
     // whole number, never a piece of a longer one (a «1» sits in nearly every title: 01, the dates), and typed after a word it goes with that
     // word: «seed 1» is seed, at most three signs, then 1 («seed 1», «seed: 1», «seed1»), never seed 12 or seed 2 beside a card 01
     // HERESY 2130 (the audit of 06.11.2026: «Поиск после HERESY 2095 зависит от порядка слов»): the number goes with the word before it only in a take where
     // that word is followed by a number («seed 1»: seed 1, never seed 2 or seed 12); where the word stands without one («love song 2026», «фолк-фьюжн · №8»)
     // the number is found anywhere, whole, as the words are: in any order. Each test is asked of a take's fields together
-    var any = function (t) { return function (all) { return all.some(t); }; };
     var number = function (n, before) {
       var whole = new RegExp("(^|[^\\p{N}])" + n + "(?![\\p{N}])", "u");
-      if (!before || /^\d+$/.test(before)) return any(function (s) { return whole.test(s); });
+      if (!before || /^\d+$/.test(before)) return everywhere(function (s) { return whole.test(s); });
       var w = before.replace(/[.+^${}()|[\]\\*?]/g, "\\$&");
       var glued = new RegExp(w + "[^\\p{L}\\p{N}]{0,3}" + n + "(?![\\p{N}])", "u"), numbered = new RegExp(w + "[^\\p{L}\\p{N}]{0,3}\\p{N}", "u");
-      return function (all) {
+      return function (F) {
+        var all = F.all;
         if (all.some(function (s) { return glued.test(s); })) return true;
         return !all.some(function (s) { return numbered.test(s); }) && all.some(function (s) { return whole.test(s); });
       };
     };
-    var words = fold(q).trim().split(/\s+/).filter(Boolean), yes = [], not = [];
-    words.forEach(function (w) { if (w.charAt(0) === "!") { if (w.length > 1) not.push(test(w.slice(1))); } else yes.push(w); });
+    // HERESY 3327 (Viktor 08.12.2026: «По запросу "настоящих кодах v9" мне выдало и "настоящих кодах v4"»): a phrase in quotes ("…", «…», “…”) is found as
+    // typed, its words together and in their order, inside one field (a code or a number at its edge whole: "кодах v9" never finds «кодах v90»); !"…" leaves
+    // out a take that has it. A quote left open runs to the end, as it stands while it is typed; * and ? inside quotes are themselves
+    var said = [], s = fold(q).replace(/[«»“”„]/g, "\"");
+    s = s.replace(/(^|\s)(!?)"([^"]*)("|$)/g, function (all, lead, bang, p) {
+      var ws = p.trim().split(/\s+/).filter(Boolean);
+      if (!ws.length) return " ";
+      var edge = function (w) { return codeWord(w) || /^\d+$/.test(w); };
+      var re = new RegExp((edge(ws[0]) ? "(^|[^\\p{L}\\p{N}])" : "") + ws.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("\\s+") +
+        (edge(ws[ws.length - 1]) ? "(?![\\p{L}\\p{N}])" : ""), "u");
+      var t = function (x) { return re.test(x); }, codes = ws.filter(codeWord);   // HERESY 3330: a phrase that holds a code is weighed as the code is
+      if (!bang) typed = typed.concat(codes);
+      // HERESY 3392 (the re-verifier of 3330: «"против v9"» found none of the twenty takes of «v4 против v9 · …», whose name holds it as typed): words in
+      // quotes are found as typed, in a place's name too; quotes round codes alone («"v9"», «"p2 v2"») weigh them as the codes typed bare are
+      (bang ? not : said).push(codes.length && codes.length === ws.length ? weighed(t, codes, bang) : everywhere(t));
+      return " ";
+    });
+    // HERESY 3330: a quote left on a word's edge that opens no phrase («вздохнул»» copied from a title) is no letter of it
+    var words = s.trim().split(/\s+/).map(function (w) { return w.replace(/^"+|"+$/g, ""); }).filter(Boolean), yes = [];
+    words.forEach(function (w) { if (w.charAt(0) === "!") { if (w.length > 1) not.push(word(w.slice(1), true)); } else yes.push(w); });   // HERESY 3392: out
+    typed = typed.concat(yes.filter(codeWord));                         // HERESY 3330: the codes the search holds, which no place's name makes foreign
+    yes.forEach(function (w) { if (/[*?]/.test(w)) typed = typed.concat(w.split(/[*?]+/).filter(codeWord)); });   // HERESY 3392: a pattern's codes too
     var good = yes.some(function (w) { return /[*?]/.test(w); })
-      ? [any(test(yes.join(" ").replace(/\s*\*\s*/g, "*")))]          // the pattern whole: its words in their order, a « * » any run between them
-      : yes.map(function (w, i) { return /^\d+$/.test(w) ? number(w, yes[i - 1]) : any(test(w)); });   // HERESY 2095
+      ? [word(yes.join(" ").replace(/\s*\*\s*/g, "*"))]   // the pattern whole: its words in their order, a « * » any run between them (3392: weighed when it is codes alone)
+      : yes.map(function (w, i) { return /^\d+$/.test(w) ? number(w, yes[i - 1]) : word(w); });   // HERESY 2095
+    good = good.concat(said);                                           // HERESY 3327: each phrase as one more word, all of them needed
     if (!good.length && !not.length) return function () { return true; };
-    return function (fields) {
-      var all = (Array.isArray(fields) ? fields : [fields]).map(fold);
-      return good.every(function (t) { return t(all); }) && !not.some(function (t) { return all.some(t); });
-    };
+    // HERESY 2028: «!word» leaves a take out whichever of its fields has it (HERESY 3330: a code, as it finds)
+    return function (F) { return good.every(function (t) { return t(F); }) && !not.some(function (t) { return t(F); }); };
   }
 
   // HERESY 2058 (Viktor 04.11.2026: «Как мне узнать, где проба 1e53bb? Прикрути поиск в библиотекаре по ID проб и будет нам счастье»): a search that
@@ -435,7 +506,9 @@
     }).catch(function (e) {
       state.loadStatus = (e && e.status) || 0;     // HERESY 1434: 404, no Librarian in this Studio; else one that does not answer
       state.loadError = String((e && e.message) || e || "?");   // HERESY 2169: kept for F5's toast, which said «read again» over it
-      $("collGrid").innerHTML = '<p class="row-hint">The Librarian lives in Forge\'s lab, which does not answer: ' + esc(e.message) + "</p>";
+      // HERESY 3417: the art's trash is the Artist's, not the Librarian's: a Library read that fails while it is open (or comes back late, after
+      // Trash (Art) was opened) leaves it standing instead of writing the Librarian's trouble over its cards (loadError keeps it for F5, as before)
+      if (state.place !== "__trash_art") $("collGrid").innerHTML = '<p class="row-hint">The Librarian lives in Forge\'s lab, which does not answer: ' + esc(e.message) + "</p>";
     });
   }
 
@@ -639,10 +712,17 @@
   // random place, kept while the list repaints, dealt anew when «shuffled» is chosen again and on every load
   var DEAL = {};
   function dealt(name) { if (!(name in DEAL)) DEAL[name] = Math.random(); return DEAL[name]; }
-  function shown() {
-    var m = matcher(state.q), on = filterOn(), logic = state.logic || "and", idq = idQuery(state.q);
+  // HERESY 3327 (Viktor 08.12.2026: «По запросу "настоящих кодах v9" мне выдало и "настоящих кодах v4"»; the v4 takes lived in the workspace
+  // «v4 против v9 · NAR на настоящих кодах», whose name holds all three words): a take's own words (its title, its ID, its note) apart from its places'
+  // names, so the matcher weighs a code a place's name holds (HERESY 3330: each take and each word on its own, no other take's title deciding). q: another
+  // search than the field's
+  function ownWords(r) { return [r.title, r.name, r.note || ""]; }
+  function placeNames(r) { return r.workspaces.map(wsShow); }
+  function shown(q) {
+    if (q === undefined) q = state.q;
+    var m = matcher(q), on = filterOn(), logic = state.logic || "and", idq = idQuery(q);
     var rows = state.rows.filter(function (r) {
-      if (idq) return m([r.title, r.name, r.note || ""].concat(r.workspaces.map(wsShow)));   // HERESY 2058: an ID: every take, wherever it lives; 2919b: with their emoji
+      if (idq) return m(ownWords(r), placeNames(r));   // HERESY 2058: an ID: every take, wherever it lives; 2919b: with their emoji
       if (!iceHere(r)) return false;               // HERESY 1166
       if ((!state.place || state.place.charAt(0) === "_") && !inRealm(r)) return false;   // HERESY 2294: the realm's own; a workspace shows its links too
       if (state.place === "__fav" && !r.favorite) return false;
@@ -656,7 +736,7 @@
       // HERESY 1167: a take's workspaces and sections are searched too (a section's name finds its takes)
       // HERESY 2919b (the mockup's special cases, confirmed: «Поиск находит и по имени, и по эмоджи (набрал 🧪 — видишь все 🧪)»): a workspace's own emoji is
       // searched with its name, so 🧪 still finds the takes of the 🧪 workspaces once the upgrade has moved the emoji out of their names
-      return m([r.title, r.name, r.note || ""].concat(r.workspaces.map(wsShow)));   // HERESY 2028: all its fields at once, so «!word» leaves a take out whichever has it
+      return m(ownWords(r), placeNames(r));      // HERESY 2028: all its fields at once, so «!word» leaves a take out whichever has it
     });
     var sort = recall(SORT_KEY) || "new";
     rows.sort(function (a, b) {
@@ -847,6 +927,7 @@
         : item("__trash", "Trash", state.trash.length || undefined, false, "trash")) +
       (state.artBinErr ? item("__trash_art", "Trash (Art)", "?", false, "trash").replace('<button type="button" ', '<button type="button" data-tip="' + esc("The art's trash could not be read: " + state.artBinErr) + '" ')   // HERESY 2339: «?» and why, as the Trash (2130)
         : item("__trash_art", "Trash (Art)", artCount() || undefined, false, "trash"));   // HERESY 1337; 1998: their outlines
+    sideTips();                                      // HERESY 3341: the room on disk under a row's name in its tip
     fitSide();
   }
 
@@ -1297,7 +1378,7 @@
         '<div class="coll-badges">' + realmBadge(r) /* HERESY 2294 */ + (r.no_train ? badge("never for training", "k-notrain") : "") /* HERESY 2333: the Reader's takes, never for training */ + r.derived.map(dbadge).join("") +
         // HERESY 2872: the workspaces are one button in the bottom bar now (one per line, they swelled the card)
         // HERESY 1162: what it was made again from, on its card
-        (r.regen_of ? '<span class="coll-badge rg" data-tip="Regenerated with a new seed from ' + esc(r.regen_of) + '">regen</span>' : "") + unsungBadge(r.name) + tailBadge(r.name) + "</div>" +
+        (r.regen_of ? '<span class="coll-badge rg' + (rowOf(r.regen_of) ? "" : " is-gone") + '" data-tip="Regenerated with a new seed from ' + esc(r.regen_of) + (rowOf(r.regen_of) ? "" : " \u00b7 \ud83d\uddd1") + '">regen</span>' : "") + unsungBadge(r.name) + tailBadge(r.name) + "</div>" +
         (idQuery(state.q) ? foundAt(r) : "") +            // HERESY 2058: where a take found by its ID lives, each place a button
         "</div>" +
         // HERESY 1155 (Viktor: «Не уходим из студии в другие окна и вкладки, если не нужно»): the whole picture over the page
@@ -1381,21 +1462,144 @@
     return '<div class="coll-empty coll-none"><p class="coll-none-1">' + esc(tr("Nothing here")) + '</p><p class="coll-none-2">' + esc(why) + "</p>" +
       (q || on ? '<p class="coll-none-3"><button type="button" class="btn ghost small" data-coll-reset="1">' + esc(tr("Clear the search and the filters")) + "</button></p>" : "") + "</div>";
   }
+  // HERESY 3341 (Viktor 08.12.2026 ~13:54: «было бы хорошо, если бы при наведении на пространство, архив или мусорку., тултипом, помимо заметки
+  // пространства, показывалось занимаемое на диске место. И это же добавить в (i) статистики пространства, что висит в баре с кнопками и поиском.»):
+  // the room a place takes on disk, under its name in its row's tip (a workspace and each section, Archived and each archived workspace, the Trash and
+  // the Art's; a workspace's note keeps its own tip beside the column) and in ⓘ. The lab counts each take's folder whole (its audio, stems, versions,
+  // pictures) off the request (lab/take_sizes.py, GET /catalog/sizes); the page sums a place's takes, a file of many names (a hard link) once, and
+  // says how much is the place's alone: a take that stands in another workspace too, or a file it shares with a take elsewhere, would stay on the
+  // disk without it, so it is counted in each place and said apart, never as if deleting this one gave it back. Asked when the pointer comes to the
+  // column or ⓘ opens, never at a load; again while the lab says it counts. A lab without it (404): no line at all
+  function sizeOf(b) { return window.HeresyStorage && window.HeresyStorage.size ? window.HeresyStorage.size(b) : Math.round((+b || 0) / 1e6) + " MB"; }
+  function sizesSoon() {
+    if (state.sizesGone || state.sizesAsking) return;
+    if (!state.sizes || state.sizesRows !== state.rows || state.sizesTrash !== state.trash || Date.now() - (state.sizesAt || 0) > 60000) sizesAsk(0);
+  }
+  function sizesAsk(n) {
+    var rows = state.rows, trash = state.trash;
+    state.sizesAsking = true;
+    clearTimeout(state.sizesT); clearTimeout(state.sizesLateT); state.sizesLateT = 0;
+    var got = function (d, err) {
+      state.sizesAsking = false; state.sizesAt = Date.now(); state.sizesRows = rows; state.sizesTrash = trash;
+      if (err) state.sizesErr = err; else { state.sizes = d || {}; state.sizesErr = ""; }
+      // HERESY 3357 (the verifier of 3341: a trash whose list could not be read, or one the lab's count still differed from, said «counting…» for good):
+      // two answers running that say the lab is not counting, both asked with the lists now in hand, hold a count begun and ended between them (the lab
+      // starts one at most every 2 s, this page asks again at most every 3 s); what still differs after them is no count to wait for (sizesSettled)
+      if (!err && d && !d.counting) { state.sizesCalm = state.sizesCalmRows === rows && state.sizesCalmTrash === trash ? (state.sizesCalm || 0) + 1 : 1; state.sizesCalmRows = rows; state.sizesCalmTrash = trash; }
+      if (!err && d && d.counting && n < 40) state.sizesT = setTimeout(function () { sizesAsk(n + 1); }, 1500);   // the count ends in a moment: asked again
+      var pop = $("collStatsPop");
+      if (pop && !pop.hidden) pop.innerHTML = statsHtml();
+      sizesTipAgain();
+    };
+    return api("/catalog/sizes").then(function (d) { got(d); }, function (e) {
+      if (e && e.status === 404) { state.sizesAsking = false; state.sizesGone = true; return; }
+      got(null, String((e && e.message) || e || "?"));
+    });
+  }
+  function sizesLate() {   // a take of the place the last count has not met (it landed since): asked again, at most every 3 s
+    // HERESY 3357: kept for when the 3 s are up rather than dropped, so a tip or ⓘ left open fills itself in without the pointer moving
+    if (!state.sizes || state.sizes.counting || state.sizesAsking || state.sizesLateT) return;
+    state.sizesLateT = setTimeout(function () { state.sizesLateT = 0; state.sizesAt = 0; sizesSoon(); }, Math.max(0, 3000 - (Date.now() - (state.sizesAt || 0))));
+  }
+  function sizesSettled() { return state.sizesCalm >= 2 && state.sizesCalmRows === state.rows && state.sizesCalmTrash === state.trash; }   // HERESY 3357
+  // the tip of the row the pointer rests on, said again when what it says changed (a count landed after it showed «counting…»): the page's own tip
+  // shown anew at once, so it is placed for its new height; the note's tip beside it is left as it is
+  function sizesTipAgain() {
+    var hv = state.sizesHover, tp = Array.prototype.filter.call(document.querySelectorAll("body > .tip.is-on"), function (x) { return !x.classList.contains("ws-note-tip"); })[0];
+    if (!hv || !hv.isConnected || !tp || typeof hv.tipMore !== "function") return;
+    var mb = tp.querySelector(".tip-more"), ps = mb ? mb.querySelectorAll("p") : [];
+    var shown = !mb ? "" : ps.length ? Array.prototype.map.call(ps, function (x) { return x.textContent; }).join("\n") : mb.textContent;
+    if (shown === hv.tipMore()) return;
+    hv.setAttribute("data-tip-delay", "0");
+    document.body.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    hv.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    setTimeout(function () { hv.removeAttribute("data-tip-delay"); }, 60);
+  }
+  // a place's takes on disk: total, each file once; own, what only this place holds (home(w): a workspace of the place; none: all its own)
+  function diskInfo(rows, home) {
+    if (state.sizesErr) return { err: state.sizesErr };
+    var z = state.sizes;
+    if (!z) return { counting: true };
+    var T = z.takes || {}, L = z.links || {}, total = 0, own = 0, missing = 0, sz = {}, nl = {}, all = {}, mine = {};
+    rows.forEach(function (r) {
+      var b = T[r.name];
+      if (b == null) { missing++; return; }
+      var only = !home || (r.workspaces || []).every(home);
+      total += b;
+      if (only) own += b;
+      (L[r.name] || []).forEach(function (x) { sz[x[0]] = x[1]; nl[x[0]] = x[2]; all[x[0]] = (all[x[0]] || 0) + 1; if (only) mine[x[0]] = (mine[x[0]] || 0) + 1; });
+    });
+    if (missing && sizesSettled()) return { err: z.error || "takes missing from the lab's count: " + missing };   // HERESY 3357: no count to wait for, said
+    if (missing) { sizesLate(); return z.error && !z.counting ? { err: z.error } : { counting: true }; }
+    Object.keys(all).forEach(function (k) {
+      total -= (all[k] - 1) * sz[k];                                          // one file of many names, once
+      var m = mine[k] || 0;
+      if (m) own -= m >= nl[k] ? (m - 1) * sz[k] : m * sz[k];                 // the place's own only when every name of it is in the place
+    });
+    return { total: total, own: own, home: !!home };
+  }
+  function diskShared(i) {
+    if (!i.home || i.total <= i.own) return "";
+    if (i.own <= 0) return tr("All of it is shared with other workspaces, counted in each");
+    // HERESY 3357 (the verifier of 3341: «На диске: 10.3 ГБ», then «Только здесь: 10.3 ГБ; остальные 3 МБ общие…»): a part that rounds to the whole is not
+    // named beside it, the small part alone is
+    var all = sizeOf(i.total), own = sizeOf(i.own), other = sizeOf(i.total - i.own);
+    if (own === all) return tr("Of it, " + other + " is shared with other workspaces, counted in each");
+    if (other === all) return tr("Of it, only " + own + " is here alone; the rest is shared with other workspaces, counted in each");
+    return tr("Only here: " + own + "; the other " + other + " is shared with other workspaces, counted in each");
+  }
+  function diskLines(i) {
+    if (i.err) return [tr("On disk: not counted (" + i.err + ")")];
+    if (i.counting) return [tr("On disk: counting…")];
+    var sh = diskShared(i);
+    return [tr("On disk: " + sizeOf(i.total))].concat(sh ? [sh] : []);
+  }
+  function wsHome(p) { return function (w) { return w === p || String(w).indexOf(p + SEP) === 0; }; }
+  // HERESY 3357 (the verifier of 3341: Archived's tip said 10.3 GB, its ⓘ 15.8 GB; the tip counted the realm shown, ⓘ both realms): a place's takes by one
+  // rule for its row's tip and its ⓘ, so both say one figure. A workspace (a section too) all it holds, a link of the other realm as well; a place of the
+  // Studio's own the takes of the realm the switch shows, as its list and the column count them (2294), and so ⓘ's number of takes with them
+  function inPlace(r, p) {
+    if ((!p || p.charAt(0) === "_") && !inRealm(r)) return false;
+    if (p === "__fav") return r.favorite;
+    if (p === "__pinned") return !!pinnedAll()[r.name];
+    if (p === "__none") return noWs(r);   // HERESY 2941
+    if (p === "__hidden") return r.hidden;
+    if (p === "__archived") return r.archived;   // HERESY 2049
+    if (p && p.charAt(0) !== "_") return inTree(r, p);
+    return !r.frozen && !r.archived;
+  }
+  function placeDisk(p) {
+    return diskInfo(state.rows.filter(function (r) { return inPlace(r, p); }), p === "__archived" ? archivedWs : p && p.charAt(0) !== "_" ? wsHome(p) : null);
+  }
+  function trashDisk() {
+    var z = state.sizes, t = z && z.trash;
+    if (state.sizesErr) return [tr("On disk: not counted (" + state.sizesErr + ")")];
+    if (!z) return [tr("On disk: counting…")];
+    if (!t) return [tr("On disk: not counted (" + (z.error || "?") + ")")];
+    // the trash changed since the count: asked again. HERESY 3357: its list not read (state.trashErr), nothing to hold the count against; the lab has
+    // counted again since and still differs (sizesSettled), no count to wait for: both said as the lab counted them, never «counting…»
+    if (!state.trashErr && t.takes !== (state.trash || []).length && !sizesSettled()) { sizesLate(); return [tr("On disk: counting…")]; }
+    var all = sizeOf(t.bytes), fr = sizeOf(t.frees), rest = sizeOf(t.bytes - t.frees);
+    return [tr("On disk: " + all)].concat(t.frees >= t.bytes ? [] : fr === all ? [tr("Of it, " + rest + " stays when it is emptied: files it shares with takes in the library")]
+      : rest === all ? [tr("Emptying it frees only " + fr + "; the rest stays: files it shares with takes in the library")]   // HERESY 3357: as diskShared
+      : [tr("Emptying it frees " + fr + "; the other " + rest + " stays: files it shares with takes in the library")]);
+  }
+  function sideTips() {
+    Array.prototype.forEach.call($("collSide").querySelectorAll(".coll-place[data-place]"), function (b) {
+      var p = b.getAttribute("data-place"), lines = null;
+      if (p === "__trash") lines = trashDisk;
+      else if (p === "__trash_art") lines = function () { return state.artBin && state.artBin.bytes != null ? [tr("On disk: " + sizeOf(+state.artBin.bytes || 0))] : []; };
+      else if (p === "__archived" || (p && p.charAt(0) !== "_")) lines = function () { return diskLines(placeDisk(p)); };   // HERESY 3357: ⓘ's own rule
+      if (lines) b.tipMore = function () { return state.sizesGone && p !== "__trash_art" ? "" : lines().join("\n"); };
+    });
+  }
   // HERESY 2046 (Viktor: «SVG иконкой `i`… оверлеем максимальную статистику по (под)пространству»): the place's numbers, its hidden too
   function statsHtml() {
     // HERESY 2078b (Viktor 05.11.2026, to the proposal «277 · ещё 1 в замороженном»: «Да, делай как предложил»): ⓘ counts the takes of the place its list shows,
     // by the list's own test (iceAt, 2058b): a favourite, a pinned or a hidden take that only a frozen workspace or the archive shows is out of the number and
     // said after it, frozen and archived apart (a take both frozen and archived: the archive's), so ⓘ's old total is the parts' sum; the plans, the time, the
     // marks and the rest count what the list shows
-    var ofPlace = function (r) {
-      if (state.place === "__fav") return r.favorite;
-      if (state.place === "__pinned") return !!pinnedAll()[r.name];
-      if (state.place === "__none") return noWs(r);   // HERESY 2941
-      if (state.place === "__hidden") return r.hidden;
-      if (state.place === "__archived") return r.archived;   // HERESY 2049
-      if (state.place && state.place.charAt(0) !== "_") return inTree(r, state.place);
-      return !r.frozen && !r.archived;
-    };
+    var ofPlace = function (r) { return inPlace(r, state.place); };   // HERESY 3357: the row's tip's rule, a place of the Studio's own the realm shown (2294)
     var all = state.rows.filter(function (r) { return ofPlace(r) && iceAt(r, state.place); });
     var away = state.rows.filter(function (r) { return ofPlace(r) && !iceAt(r, state.place); }), awayArch = away.filter(function (r) { return r.archived; }).length;
     var aways = (away.length > awayArch ? " \u00b7 " + esc(tr("{0} more in a frozen workspace").replace("{0}", away.length - awayArch)) : "") +
@@ -1425,16 +1629,23 @@
     var days = all.map(function (r) { return r.created || 0; }).filter(Boolean).sort();
     var day = function (t) { var d = new Date(t * 1000), z = function (x) { return (x < 10 ? "0" : "") + x; }; return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()); };   // HERESY 2130: the day here, as artDay (toISOString said UTC: an evening take in Canada fell on the morrow)
     var row = function (k, v) { return v ? '<div class="cs-k">' + esc(tr(k)) + '</div><div class="cs-v">' + v + "</div>" : ""; };
+    // HERESY 3341: the place's takes on disk (its list's and those only a frozen workspace or the archive shows), its own said apart
+    // HERESY 3357: placeDisk, the very figure of the row's tip; the value one piece of text, so a line it wraps to never starts at its «·»
+    var di = state.sizesGone ? null : placeDisk(state.place);
+    var disk = !di ? "" : di.err ? esc(tr("not counted (" + di.err + ")")) : di.counting ? esc(tr("counting…")) : '<span><b class="mono">' + esc(sizeOf(di.total)) + "</b>" +
+      (diskShared(di) ? " \u00b7 " + esc(diskShared(di)) : "") + "</span>";
+    var libDisk = state.sizesGone || state.sizesErr || !state.sizes ? {} : diskInfo(state.rows, null);
     var list = function (xs) { return xs.map(function (x) { return '<span class="cs-i">' + esc(x[0]) + ' <b class="mono">' + x[1] + "</b></span>"; }).join(""); };
     return '<div class="cs-head">' + esc(placeName()) + "</div>" + '<div class="cs-grid">' +
-      row("Takes", '<b class="mono">' + n + "</b>" + (hid ? " \u00b7 " + esc((hidDis ? tr("{0} shown, {1} hidden ({2} by hand, {3} disliked)") : tr("{0} shown, {1} hidden")).replace("{0}", n - hid).replace("{1}", hid)
+      row("Takes", '<span><b class="mono">' + n + "</b>" + (hid ? " \u00b7 " + esc((hidDis ? tr("{0} shown, {1} hidden ({2} by hand, {3} disliked)") : tr("{0} shown, {1} hidden")).replace("{0}", n - hid).replace("{1}", hid)
         .replace("{2}", hidHand).replace("{3}", hidDis)) : "") + aways +   // HERESY 2078b: the rest, after the number
-        (state.shownN != null && state.shownN !== n - hid ? " \u00b7 <span>" + esc(n + " take" + (n === 1 ? "" : "s") + " (" + state.shownN + " shown)") + "</span>" : "")) +   // 2846: the search's and the filters' count
+        (state.shownN != null && state.shownN !== n - hid ? " \u00b7 <span>" + esc(n + " take" + (n === 1 ? "" : "s") + " (" + state.shownN + " shown)") + "</span>" : "") + "</span>") +   // 2846: the search's and the filters' count; 3357: one piece of text, as «On disk»
       row("Plan", list(plans)) +
       row("Time", n ? esc(tr("{0} in all · {1} on average").replace("{0}", hms(sec)).replace("{1}", clock(sec / n))) : "") +
+      row("On disk", disk) +   // HERESY 3341: what the place's takes take on disk, all of them (hidden, frozen or archived ones too), its own said apart
       row("Marks", list(marks)) + row("Reactions", list(reacts)) + row("Made", list(kinds)) +
       row("Days", days.length ? esc(day(days[0]) + (day(days[0]) !== day(days[days.length - 1]) ? " \u2192 " + day(days[days.length - 1]) : "")) : "") +
-      row("Library", "<span>" + esc(state.rows.length + " in the library") + "</span>") + "</div>";   // HERESY 2846: the bar's last number, here
+      row("Library", "<span>" + esc(libDisk.total != null ? tr(state.rows.length + " in the library, " + sizeOf(libDisk.total) + " on disk") : state.rows.length + " in the library") + "</span>") + "</div>";   // HERESY 2846: the bar's last number, here; 3341: the library's room on disk
   }
   function placeName() {
     var own = { "": "All Workspaces", __fav: "Favourites", __pinned: "Pinned", __none: "Not in a workspace", __hidden: "Hidden", __archived: "Archived" };
@@ -1444,7 +1655,7 @@
     var pop = $("collStatsPop"), b = $("collStats");
     if (!pop) return;
     if (on === undefined) on = pop.hidden;
-    if (on) pop.innerHTML = statsHtml();
+    if (on) { sizesSoon(); pop.innerHTML = statsHtml(); }   // HERESY 3341: the sizes asked as it opens, laid in when they come
     pop.hidden = !on;
     b.setAttribute("aria-expanded", String(on));
   }
@@ -1550,7 +1761,8 @@
       return paintBulk(rows);
     }
     // HERESY 1098 (Viktor, 02.10.2026): the heading says which collection is open, then what it holds
-    var placeName = { "": "All Workspaces", __fav: "Favourites", __pinned: "Pinned", __none: "Not in a workspace", __hidden: "Hidden" }[state.place];
+    // HERESY 3391 (the verifier of the archive tidy, 10.12.2026): Archived among them, as placeName() has it; it read «Librarian › __archived»
+    var placeName = { "": "All Workspaces", __fav: "Favourites", __pinned: "Pinned", __none: "Not in a workspace", __hidden: "Hidden", __archived: "Archived" }[state.place];
     // HERESY 1165: the Studio's places translate; a workspace's name is kept as typed (its studio-made sections translate)
     // HERESY 2004 (Viktor: «Поддиректорию… второй строкой меньшим кеглем прямо под названием её корневого пространства»): the workspace on the
     // heading's line, its sections under it in a smaller type; the whole path the heading's tip
@@ -1671,6 +1883,13 @@
     if (!n) paintPins();
     $("collSelCount").textContent = n + " selected" + (n && !state.place ? " \u00b7 across ALL workspaces" : "");   // HERESY 1473
     $("collSelCount").classList.toggle("is-all", !!n && !state.place);
+    // HERESY 3327: the checked another search (or a filter) keeps out of sight said beside the count, in words of their own (the page translates each text apart)
+    var unseenSel = n ? selUnseen(rows) : [], bySearch = !!unseenSel.length && /\S/.test(state.q || "") && !selUnseen(shown("")).length;   // an empty search would show every one
+    var hb0 = $("collSelHid");
+    if (hb0) {
+      hb0.hidden = !unseenSel.length;
+      hb0.textContent = !unseenSel.length ? "" : unseenSel.length + (bySearch ? " hidden by the search" : " hidden by the search or filters");
+    }
     $("collWsMove").innerHTML = '<option value="">Move to workspace…</option>' + state.ws.filter(function (w) { return w !== state.place; }).map(function (w) { return '<option translate="no">' + esc(w) + "</option>"; }).join("") +
       '<option value="__new">+ a new one…</option>';
     $("collWsPick").innerHTML = '<option value="">Add to workspace…</option>' + state.ws.map(function (w) { return '<option translate="no">' + esc(w) + "</option>"; }).join("") +
@@ -1682,10 +1901,11 @@
     $("collWsOut").hidden = !state.place || state.place.charAt(0) === "_";
     // HERESY 1415: two to four; 1621: to six; 2043 (Viktor: «обещали до 12 треков»): to twelve, and over twelve it says why (a disabled button shows no tip)
     var cb = $("collCompare"), over = n > 24;   // HERESY 2627: 24
-    cb.disabled = n < 2;
+    var one = !!(window.ruachCmpOne && window.ruachCmpOne());   // HERESY 3313: one take too, with Engine → Defaults' experimental switch
+    cb.disabled = n < (one ? 1 : 2);
     cb.classList.toggle("is-over", over);
     cb.setAttribute("aria-disabled", String(over));
-    cb.dataset.tip = over ? tr("24 at most to compare: uncheck {0}").replace("{0}", n - 24) : "Compare the checked ones, 2 to 24, in one player from the same second";
+    cb.dataset.tip = over ? tr("24 at most to compare: uncheck {0}").replace("{0}", n - 24) : one && n === 1 ? "Open this one in the compare window: its full spectrum as it plays and its harmonics" : "Compare the checked ones, 2 to 24, in one player from the same second";
   }
 
   // HERESY 1843 (TODO 2.0.x from RC3's report of 08.10.2026: «Проверка лирики пачкой на отмеченных дублях из меню Библиотекаря»): sung to the end,
@@ -2036,14 +2256,25 @@
   function freeSearch() { var s = $("collSearch"); if (s && document.activeElement === s) s.blur(); }
   function toggleCard(name, range) {
     freeSearch();                                    // HERESY 3134
-    var rows = shown(), i = rows.findIndex(function (r) { return r.name === name; }), on = !state.sel[name];
+    var rows = shown(), i = rows.findIndex(function (r) { return r.name === name; }), on = !state.sel[name], from = anchorIn(rows);
     if (i < 0 || rows[i].frozen) return;           // HERESY 1166: a frozen take is not checked
-    if (range && state.last !== null) {
-      var a = Math.min(state.last, i), b = Math.max(state.last, i);
+    if (range && from >= 0) {
+      var a = Math.min(from, i), b = Math.max(from, i);
       for (var k = a; k <= b; k++) if (on && !rows[k].frozen) state.sel[rows[k].name] = 1; else delete state.sel[rows[k].name];
     } else if (on) state.sel[name] = 1; else delete state.sel[name];
-    state.last = i;
+    state.last = name;
     paint();
+  }
+  // HERESY 3327 (Viktor 08.12.2026: «Когда я 144 ввёл в поиске, затем выбрал треки, затем в поиске 138, и снова выбрал и эти теки, первое выделение снялось,
+  // а должно оставаться активным»): the checked are kept whatever the search shows. Shift's range starts from the take last clicked, by its name (it was
+  // its place in the list of the search before, so under another search a Shift+click ran from whatever take now stood there); a take out of sight is
+  // no start, and the click checks its one take. -1 when there is none in rows
+  function anchorIn(rows) { return state.last == null ? -1 : rows.findIndex(function (r) { return r.name === state.last; }); }
+  // the checked the view does not show (another search, a filter): the bar acts on them too, its count says how many, a question says it again
+  function selUnseen(rows) {
+    var seen = {};
+    (rows || shown()).forEach(function (r) { seen[r.name] = 1; });
+    return names().filter(function (n) { return !seen[n]; });
   }
 
   // HERESY 1101: the rubber band. A drag that starts on the grid's empty space draws it and checks what it
@@ -2064,7 +2295,9 @@
     if (e.target.closest("button, input, a, select, textarea, .coll-title-edit") && !e.ctrlKey) return;
     band.scroller = scrollerOf($("collGrid"));
     band.x0 = e.clientX; band.y0 = e.clientY + band.scroller.scrollTop; band.mx = e.clientX; band.my = e.clientY;
-    band.base = e.ctrlKey ? Object.assign({}, state.sel) : {};
+    // HERESY 3327: without Ctrl the band takes the place of what is checked among the takes in sight; those another search checked stay checked
+    band.base = {};
+    (e.ctrlKey ? names() : selUnseen()).forEach(function (n) { band.base[n] = 1; });
     band.toggle = !!e.ctrlKey;                        // HERESY 1108: Ctrl toggles what the band crosses
     band.on = "armed";
     e.preventDefault();                               // no text selection while dragging
@@ -2123,7 +2356,7 @@
     // HERESY 2941: a move across the realms is a link offered instead (the lab would refuse it): a drop, the bar's chooser or a name typed
     if (crossMove(w, list, from)) return linkInstead(w, list);
     // HERESY 1474: from the take's menu as from the bar (1473): several takes, or one that lives in more than one workspace, asked first
-    if (n < 2 && (from || reach(list, false, null, true).wss.length < 2)) return go();
+    if (n < 2 && !(fromHere && reach(list).unseen) && (from || reach(list, false, null, true).wss.length < 2)) return go();   // HERESY 3327: one out of sight is asked
     return guarded(tl(n > 1 ? "Move " + n + " takes to \u201c" + w + "\u201d?" : "Move 1 take to \u201c" + w + "\u201d?") + "\n\n" +
                    (from ? tl("They leave \u201c" + from + "\u201d.") : tl("They leave every other workspace of their realm they are in (a locked one keeps its own; their links in the other realm stay).")),
                    tl("Move them"), list, !!from).then(function (yes) { return yes ? go() : false; });
@@ -2527,6 +2760,12 @@
         paint();
       });
     }
+    $("collSide").addEventListener("mouseover", function (e) {   // HERESY 3341: asked before the tip's 400 ms; the row kept, for its tip said again
+      var r = e.target.closest ? e.target.closest(".coll-place[data-place]") : null;
+      state.sizesHover = r;
+      if (r) sizesSoon();
+    });
+    $("collSide").addEventListener("mouseout", function (e) { if (state.sizesHover && !(e.relatedTarget && state.sizesHover.contains(e.relatedTarget))) state.sizesHover = null; });
     if ($("collStats")) {
       $("collStats").addEventListener("click", function (e) { e.stopPropagation(); statsOpen(); });
       document.addEventListener("mousedown", function (e) { if (!$("collStatsPop").hidden && !e.target.closest(".coll-stats-wrap")) statsOpen(false); }, true);
@@ -2672,6 +2911,8 @@
       var text = (add ? "Add " + what + " to \u201c" + w + "\u201d?" : "Move " + what + " to \u201c" + w + "\u201d?") + "\n\n" +
         (add ? "They stay where they are as well." : from ? "Out of \u201c" + from + "\u201d." : "Out of every other workspace they are in.") +
         " Ctrl+Z gives it back.";
+      var hidR = list.length > 1 ? reach(list).bySearch : 0;   // HERESY 3327: the checked the search hides go with the dragged ones, and the question says so
+      if (hidR) text += "\n\n" + searchHid(hidR);
       if (!add && crossMove(w, list, from)) { linkInstead(w, list).then(function (ok) { if (ok) { state.sel = {}; paint(); } }); return; }   // HERESY 2941: a drop across the realms links
       window.HeresyDialog.confirm(text, { ok: add ? "Add" : "Move" }).then(function (yes) {
         if (!yes) return;
@@ -2763,12 +3004,12 @@
       if (e.target.closest("[data-cmenu]") && hooks.menu) { var rc = e.target.getBoundingClientRect(); hooks.menu(cname, rc.left, rc.bottom + 2); return; }
       if (cb) {
         freeSearch();                                  // HERESY 3134
-        var rows = shown(), i = rows.findIndex(function (r) { return r.name === cb.dataset.sel; });
-        if (e.shiftKey && state.last !== null) {            // a range, from the last one clicked
-          var a = Math.min(state.last, i), b = Math.max(state.last, i);
+        var rows = shown(), i = rows.findIndex(function (r) { return r.name === cb.dataset.sel; }), from = anchorIn(rows);
+        if (e.shiftKey && from >= 0 && i >= 0) {            // a range, from the last one clicked (HERESY 3327: by its name, in sight)
+          var a = Math.min(from, i), b = Math.max(from, i);
           for (var k = a; k <= b; k++) if (cb.checked) state.sel[rows[k].name] = 1; else delete state.sel[rows[k].name];
         } else if (cb.checked) state.sel[cb.dataset.sel] = 1; else delete state.sel[cb.dataset.sel];
-        state.last = i;
+        state.last = cb.dataset.sel;
         paint();
       }
     });
@@ -2861,10 +3102,30 @@
     });
 
     $("collSelAll").addEventListener("click", function () { freeSearch(); shown().forEach(function (r) { state.sel[r.name] = 1; }); paint(); });   // HERESY 3134
+    // HERESY 3410 (Viktor 10.12.2026: «По ESC выделение пусть снимается. Для страховки можно изменить на двойную последовательность Esc+Esc.»): Esc in the
+    // Librarian clears the checked only twice. The first that would have cleared them says so in the bar («Esc again clears 4 checked») for ESC_TWICE ms,
+    // and a second in that time clears every checked take, those the search hides too; ✕ clears at once. An Esc that closes something (a menu, ☰, a
+    // window, the take's sheet, the Engine) closes only that, and a field's Esc is the field's own (the search empties itself). What was open is seen on
+    // the window before any handler runs: ☰'s, the menus', the sheet's and the Engine's own Esc run before this one and leave nothing open to see
+    var ESC_TWICE = 1500, escSeen = null, escArm = { until: 0, sig: "", timer: 0 };
+    var ESC_OPEN = ".hd-back:not(.is-leaving), .ds-back, .cmp-back, .hg-back:not([hidden]):not(button), .hm-menu, .hm-pop:not([hidden]), .hc-pop, " +
+      ".menu-pop:not(.is-hidden), #headMorePop:not(.is-hidden), .q-panel:not([hidden]), #view-engine:not(.is-hidden), #collDialog:not([hidden]), #collSheet:not([hidden])";
+    window.addEventListener("keydown", function (e) { if (e.key === "Escape") escSeen = { e: e, open: !!document.querySelector(ESC_OPEN) }; }, true);
+    function libEsc(e) {
+      var t = e.target, open = escSeen && escSeen.e === e ? escSeen.open : !!document.querySelector(ESC_OPEN);
+      if (e.defaultPrevented || open || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
+      var n = names(), h = $("collEscHint"), sig = n.slice().sort().join("\n");
+      clearTimeout(escArm.timer);
+      if (n.length && Date.now() < escArm.until && sig === escArm.sig) { state.sel = {}; paint(); n = []; }   // the second: every checked take goes
+      escArm.until = n.length ? Date.now() + ESC_TWICE : 0; escArm.sig = sig;
+      if (h) { h.hidden = !n.length; h.textContent = n.length ? "Esc again clears " + n.length + " checked" : ""; }
+      if (n.length) escArm.timer = setTimeout(function () { escArm.until = 0; if (h) h.hidden = true; }, ESC_TWICE);
+    }
     // HERESY 1135: the keyboard, as in a file manager: Ctrl+A every take shown, Esc none, Delete to the trash (asked),
     // Ctrl+Z the last change back. Only in the Librarian, never while typing or with a window open over it.
     document.addEventListener("keydown", function (e) {
       if (document.body.dataset.tab !== "collection") return;
+      if (e.key === "Escape") { libEsc(e); return; }   // HERESY 3410: twice for the checked, above
       var t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
       if (typing || document.querySelector(".hd-back, .ds-back, .hm-pop:not([hidden])") || !$("collDialog").hidden || !$("collSheet").hidden) return;
       var mod = e.ctrlKey || e.metaKey, k = (e.key || "").toLowerCase();
@@ -2872,7 +3133,6 @@
       if (mod && k === "f") { e.preventDefault(); $("collSearch").focus(); $("collSearch").select(); return; }
       if (mod && k === "a" && !inTrash()) { e.preventDefault(); shown().forEach(function (r) { if (!r.frozen) state.sel[r.name] = 1; }); paint(); }
       else if (mod && k === "z" && undoState.fn) { e.preventDefault(); undoLast(); }
-      else if (e.key === "Escape" && names().length) { state.sel = {}; paint(); }
       else if (e.key === "Delete" && names().length && !inTrash()) { e.preventDefault(); $("collTrash").click(); }
     });
     // HERESY 2288 (Viktor 09.11.2026: «когда выделены треки в списке/тайлинге, появляется бар с кнопками по массовым действиям. Предлагаю к ним прикрутить
@@ -3040,15 +3300,15 @@
     });
     $("collWsOut").addEventListener("click", function () {     // HERESY 1108: more than one asks first
       var n = names(), go = function () { act({ op: "ws-remove", workspace: state.place, tree: true, names: n }, n.length + " taken out of “" + state.place + "”"); state.sel = {}; };   // HERESY 2130: its sections too
-      if (n.length < 2) return go();
-      guarded(tl("Take " + n.length + " takes out of \u201c" + state.place + "\u201d?") + "\n\n" + tl("They stay in the library and in any other workspace; only this workspace lets them go."), tl("Take them out"), n, true)
+      if (n.length < 2 && !selUnseen().length) return go();   // HERESY 3327: one the search hides is asked too
+      guarded(tl(n.length > 1 ? "Take " + n.length + " takes out of \u201c" + state.place + "\u201d?" : "Take 1 take out of \u201c" + state.place + "\u201d?") + "\n\n" + tl("They stay in the library and in any other workspace; only this workspace lets them go."), tl("Take them out"), n, true)
         .then(function (ok) { if (ok) go(); });   // HERESY 1473
     });
     $("collHide").addEventListener("click", function () {
       var show = state.place === "__hidden", n = names().length;
       var go = function () { act({ op: show ? "show" : "hide", names: names() }, (show ? "Shown again: " : "Hidden from the lists (not deleted): ") + n); state.sel = {}; };
-      if (show || n < 2) return go();
-      guarded(tl("Hide " + n + " takes from the lists?") + "\n\n" + tl("Nothing is deleted: Hidden on the left shows them again."), tl("Hide them"), names())
+      if (show || (n < 2 && !selUnseen().length)) return go();   // HERESY 3327: one the search hides is asked too
+      guarded(tl(n > 1 ? "Hide " + n + " takes from the lists?" : "Hide 1 take from the lists?") + "\n\n" + tl("Nothing is deleted: Hidden on the left shows them again."), tl("Hide them"), names())
         .then(function (ok) { if (ok) go(); });   // HERESY 1473
     });
     $("collExport").addEventListener("click", exportZip);
@@ -3262,9 +3522,17 @@
     });
     var here = place && place.charAt(0) !== "_" ? place.split(SEP)[0] : "";
     var wss = Object.keys(byWs).sort(function (a, b) { return byWs[b] - byWs[a]; });
-    var unseen = list.filter(function (x) { return !seen[x]; }).length, foreign = own ? [] : wss.filter(function (w) { return w !== here; });
-    return { n: list.length, byWs: byWs, wss: wss, none: none, gems: gems, here: here, unseen: unseen, foreign: foreign, place: place, column: !!at,
+    var unseenL = list.filter(function (x) { return !seen[x]; }), unseen = unseenL.length, foreign = own ? [] : wss.filter(function (w) { return w !== here; });
+    // HERESY 3327: the checked the Librarian's search keeps out of sight (an empty search would show them) said as that, apart from those of another view
+    var bySearch = 0;
+    if (!at && unseen && /\S/.test(state.q || "")) { var open = {}; shown("").forEach(function (r) { open[r.name] = 1; }); bySearch = unseenL.filter(function (x) { return open[x]; }).length; }
+    return { n: list.length, byWs: byWs, wss: wss, none: none, gems: gems, here: here, unseen: unseen, bySearch: bySearch, foreign: foreign, place: place, column: !!at,
              risky: !here || foreign.length > 0 || gems > 0 || list.length > 50 || unseen > 0 };
+  }
+  // HERESY 3327: how many of the checked the Librarian's search hides, said in the questions (HERESY 3330: one of them «is», and «it»)
+  function searchHid(n) {
+    return n === 1 ? "1 of them is hidden by the search: checked under another one, this reaches it too."
+                   : n + " of them are hidden by the search: checked under another one, this reaches them too.";
   }
   function reachText(R) {
     var L = [!R.place ? tl("You stand in All Workspaces: this reaches every workspace.")
@@ -3276,8 +3544,9 @@
     }
     if (R.none) L.push(tl("\u00b7 in no workspace: " + R.none));
     if (R.gems) L.push(tl(R.gems + " of them sit in published \ud83d\udc8e sets."));
-    if (R.unseen) L.push(R.column ? tl(R.unseen + " of them are not shown in the column: its search or filters leave them out.")
-                                  : tl(R.unseen + " of them are not shown here: picked in another view."));
+    if (R.bySearch) L.push(tl(searchHid(R.bySearch)));   // HERESY 3327
+    if (R.unseen > (R.bySearch || 0)) L.push(R.column ? tl(R.unseen + " of them are not shown in the column: its search or filters leave them out.")
+                                  : tl((R.unseen - (R.bySearch || 0)) + " of them are not shown here: picked in another view."));
     return L.join("\n");
   }
   function guarded(first, ok, list, own, at) {      // own: the action touches only the place you stand in (a take-out); at: another view's place (2165)
@@ -3876,12 +4145,15 @@
       var known = { style: 1, lyrics: 1, abc: 1, cot: 1, duration: 1, lm_seed: 1, seed: 1, abc_seed: 1, solver: 1, steps: 1, abc_sampling: 1, semantic_sampling: 1, semantic_tokens: 1, semantic_keep: 1,
                     cfg_scale: 1, output_format: 1, title: 1, vae: 1, sliders: 1, loras: 1, parent: 1, plan_only: 1, mp3_bitrate: 1, peak_clip: 1, lm_batch_size: 1, synth_batch_size: 1 };
       var rest = Object.keys(q).filter(function (k) { return !known[k] && (typeof q[k] !== "object" || q[k] === null); });
+      // HERESY 3362: the line's «·» as the Library's cards say it (a bare « · » between the line's flex items lost its spaces; the run's «×N of real time · CUDA0» kept its own)
+      var dot = '<span class="coll-dot"> \u00b7 </span>';
       back.querySelector(".ds-box").innerHTML =
         '<div class="ds-head"><div><div class="sheet-title" translate="no">' + esc(r.title || t.title || name) + '</div><div class="coll-meta mono ds-idrow" translate="no"><span class="ds-idv">' + esc(name) + "</span>" +   // HERESY 2632: the ID and its copy
         '<button type="button" class="btn ghost small icon-btn ds-hico ds-idcopy" data-ds="id" aria-label="Copy the track ID" data-tip="Copy the track ID">' +
         (window.HeresyIcons && window.HeresyIcons.ui ? window.HeresyIcons.ui("copy") : "Copy the track ID") + "</button></div>" +
-        '<div class="coll-meta"><span>' + esc(h.ago(t.created)) + "</span>" + (t.seconds ? " \u00b7 <span>" + h.clock(t.seconds) + "</span>" : "") + (t.render_seconds ? " \u00b7 <span>made in " + h.clock(t.render_seconds) + "</span>" : "") +
-        (t.model ? " \u00b7 <span translate=\"no\">" + esc(t.model) + "</span>" : "") + (t.truncated ? " \u00b7 <span>hit the token cap</span>" : "") + (q.parent ? " \u00b7 <span>from " + esc(q.parent) + "</span>" : "") + "</div></div>" +
+        '<div class="coll-meta"><span>' + esc(h.ago(t.created)) + "</span>" + (t.seconds ? dot + "<span>" + h.clock(t.seconds) + "</span>" : "") + (t.render_seconds ? dot + "<span>made in " + h.clock(t.render_seconds) + "</span>" : "") +
+        (window.ruachTakeSpeed && window.ruachTakeSpeed(t) ? dot + window.ruachTakeSpeed(t).html(esc) : "") +   // HERESY 3361: its run's real time and device
+        (t.model ? dot + "<span translate=\"no\">" + esc(t.model) + "</span>" : "") + (t.truncated ? dot + "<span>hit the token cap</span>" : "") + (q.parent ? dot + "<span>from " + esc(q.parent) + "</span>" : "") + "</div></div>" +
         // HERESY 2565 (the UIX audit, item 53): the song's passport's acts as icons, as the reading's; their words in the label and the tip
         '<span class="spacer"></span><button type="button" class="btn ghost small icon-btn ds-hico" data-ds="json" aria-label="Copy request JSON" data-tip="Copy request JSON">' +
         (window.HeresyIcons && window.HeresyIcons.ui ? window.HeresyIcons.ui("copy") : "Copy request JSON") + "</button>" +
@@ -4932,7 +5204,17 @@
     document.head.appendChild(st);
   }
 
-  window.HeresyCollection = { init: init, reload: load, filterTest: filterTest /* HERESY 3119: the suite asks it */, hubOpen: hubOpen, repaint: paint, paintArts: paintArts, isHidden: isHidden, isFresh: isFresh, markPlayed: markPlayed, takeLocked: takeLocked, cardExtras: cardExtras, matcher: matcher, landed: landed, inCurrent: inCurrent,
+  // HERESY 3435: the compare window's picked takes through this bar's own buttons (their dialogs, guards and undo): the names read as the button reads
+  // the checked, the library's own checks given back at once (each button took its list when clicked)
+  function bulkOn(list, what) {
+    var b = $(what === "trash" ? "collTrash" : what === "wsmove" ? "collWsMoveBtn" : "collWsAddBtn"), keep = state.sel;
+    if (!b || !list || !list.length) return false;
+    state.sel = {};
+    list.forEach(function (n) { state.sel[n] = true; });
+    try { b.click(); } finally { state.sel = keep; }
+    return true;
+  }
+  window.HeresyCollection = { init: init, bulkOn: bulkOn, reload: load, filterTest: filterTest /* HERESY 3119: the suite asks it */, hubOpen: hubOpen, repaint: paint, paintArts: paintArts, isHidden: isHidden, isFresh: isFresh, markPlayed: markPlayed, takeLocked: takeLocked, cardExtras: cardExtras, matcher: matcher, landed: landed, inCurrent: inCurrent,
                               current: function () { return currentIn("creator"); }, currentIn: currentIn, realm: realmNow, /* HERESY 2294: the Creator's own in hand */ landable: landable, closedWs: closedWs, firstWs: firstWs, absent: function () { return state.loadStatus === 404; }, readFailed: function () { return state.loadStatus === 404 ? "" : state.loadError || ""; }, chooseCurrent: chooseCurrent, setCurrent: setCurrent, rating: rating, rate: rate, rateMany: rateMany, markOf: markOf, setMark: setMark, reactLinked: linked, favMany: favMany, exportChecked: exportZip, exportHow: exportHow, note: note, setNote: setNote, editNote: editNote, playlist: function () { return (state.playlist || []).slice(); }, playlistOrder: plPlayOrder, playlistOnly: function () { return state.plOnly; }, playlistAdd: plAdd, openPlaylist: plOpen, paintPlaying: paintPlaying, loaded: function () { return state.loaded; },
                               order: function () { var b = bookOrder(); if (b) return b; return state.place === "__trash" ? [] : state.place === "__playlist" ? plList() : shown().map(function (r) { return r.name; }); },   // HERESY 2402: a book plays through its parts
                               bookOpen: bookOpen, bookParts: function (run) { return bookParts(run).map(function (r) { return r.name; }); }, books: function () { return books(state.rows).filter(function (x) { return x.bookCard; }).map(function (x) { return x.run; }); },

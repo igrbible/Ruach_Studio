@@ -89,6 +89,13 @@
   // /health says whether it is here (has), asked as the page starts and after each fetch, and said with the window's «ruach-packs»
   var PACKS = {
     nam: { part: "nam", label: "NAM amps: the captures the Refiner's Amp (NAM) plays a stem through (guitar amps, a bass amp, a pedal, a rig; MIT, by their authors)" },   // HERESY 2994
+    // HERESY 3329 (Hugging Face, goldhub/Ruach_Studio_Models_v2 discussion 1, 09.12.2026, on the 2.1.2 Windows package: «I can't find where to
+    // download the new engine and models for stem separation. They do not appear to be on the fetch page?»): the Refiner's stems are two parts, the
+    // stems' models (ep317 and htdemucs_ft) and the Stemmer engines (six and eight's own and the node's other separators, 3085, 3093). A Studio no
+    // check has run in lists no part (the Windows package's first start brings the models a song needs through launcher/fetch_models.py, which keeps
+    // no list), so the lines that sent there named a row that was not there; now they carry this card's button, which gives the row while asked
+    stems: { part: "stems", label: "Stems" },
+    stemmers: { part: "stemmers", label: "Stemmer engines" },
     transcriber: { part: "transcriber", label: "The transcriber: covers from a recording, a backing read (SheetSage2 with MERT-v2-FullSong)", engine: true },
     whisper: { part: "whisper", label: "Whisper large-v3: the lyrics check, karaoke timing, sections by ear, a recording's words" },
     refined: { extra: "refined", engine: true },

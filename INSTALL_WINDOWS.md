@@ -14,14 +14,15 @@ Ruach Studio runs on Windows 11 natively, from one zip: `RuachStudio.exe` beside
 ## Install
 
 1. Download `RuachStudio-<version>-windows-x64-<commit>.zip` from the [releases](https://github.com/igrbible/Ruach_Studio/releases).
-2. Unpack the whole zip (right-click it, *Extract All…*) into a short folder, for example `C:\RuachStudio`. Windows' 260-character paths reach into the Studio's Python, so a deep folder can stop the install.
-3. Double-click `RuachStudio.exe` in the unpacked folder. SmartScreen asks once: *More info → Run anyway*.
+2. Unblock the zip before you unpack it: right-click it, *Properties*, tick *Unblock* at the bottom of the *General* tab, *OK*. Windows marks a zip from the internet as downloaded, and *Extract All…* passes that mark to every one of its files, so without this Windows asks «Open File – Security Warning, Unknown Publisher» at every start of the Studio.
+3. Unpack the whole zip (right-click it, *Extract All…*) into a short folder, for example `C:\RuachStudio`. Windows' 260-character paths reach into the Studio's Python, so a deep folder can stop the install.
+4. Double-click `RuachStudio.exe` in the unpacked folder. Should SmartScreen ask: *More info → Run anyway*.
 
-The first start installs into that folder only: a console window brings Python 3.12, the lab's packages and the models a song needs, each step shown. Then the lab and the engine run in the background and the Studio opens in its own window (Edge's app window, else your browser) at **http://localhost:7777**. The zip carries two engines, CUDA 12.8 and the processor's, and the start picks by what `nvidia-smi` sees; since 2.1.0 a third, `engine\vulkan`, for AMD ([below](#amd-beta-vulkan)).
+The first start installs into that folder only: a console window brings Python 3.12, the lab's packages and the models a song needs, each step shown, and keeps what it showed in `logs\install.log`. It is patient with a slow line: uv, which brings the packages, waits up to 300 s for each answer and fetches four at a time, and the console says so before uv's «Resolving dependencies», which can then stand still for minutes. The lab's PyTorch is the CUDA 12.8 one only where `nvidia-smi` names an NVIDIA card of compute 7.5 or newer (Turing and later): an older card gets the processor's PyTorch while the engine sings on the card, and a computer whose `nvidia-smi` names no card (a driver left after the card went) gets the processor's packages, as one without NVIDIA's driver. An install that stops (a slow or broken line, the models declined) goes on where it stopped at the next start of `RuachStudio.exe`, or from the icon's **Open Ruach Studio**. Then the lab and the engine run in the background and the Studio opens in its own window (Edge's app window, else your browser) at **http://localhost:7777**. The zip carries two engines, CUDA 12.8 and the processor's, and the start picks by what `nvidia-smi` sees; since 2.1.0 a third, `engine\vulkan`, for AMD ([below](#amd-beta-vulkan)).
 
 ## Every day
 
-`RuachStudio.exe` keeps an icon in the notification area. Its menu: **Open Ruach Studio**, **Logs** (the `logs\` folder: launcher.log, lab.log, engine.log), **Tester's report…** (the logs and this computer's card, memory and Windows in one .zip on the Desktop; nothing is sent), **Check for updates**, **Restart the Studio**, **Stop the Studio** and **Quit**. Starting `RuachStudio.exe` again while it runs only opens the page.
+`RuachStudio.exe` keeps an icon in the notification area. Its menu: **Open Ruach Studio**, **Logs** (the `logs\` folder: launcher.log, install.log, lab.log, engine.log), **Tester's report…** (the logs and this computer's card, memory and Windows in one .zip on the Desktop; nothing is sent), **Check for updates**, **Restart the Studio**, **Stop the Studio** and **Quit**. Starting `RuachStudio.exe` again while it runs only opens the page.
 
 The Studio answers this computer only, so the firewall asks nothing. Engine → Security opens it to your home network from the next start; then Windows Firewall asks once.
 
@@ -37,7 +38,7 @@ Since 2.1.0 the zip carries a third engine, `engine\vulkan`: ggml's Vulkan backe
 
 ## Updates
 
-**Check for updates** opens the newest release's page. Quit the Studio from its icon, then unpack the new zip over the old folder: the songs, the settings and the models stay, the new version's packages come at its first start, and a model its install set gained since comes from Engine → Models.
+**Check for updates** opens the newest release's page. Quit the Studio from its icon, then unpack the new zip, unblocked first as in [Install](#install), over the old folder: the songs, the settings and the models stay, the new version's packages come at its first start, and a model its install set gained since comes from Engine → Models.
 
 ## Removing it
 
@@ -48,6 +49,9 @@ Quit the Studio from its icon and delete its folder. Copy your songs out of `out
 | what you see | what to do |
 |---|---|
 | «Ruach Studio does not find its folder beside RuachStudio.exe» | unpack the whole zip first, then start `RuachStudio.exe` inside the unpacked folder |
+| «Open File – Security Warning, Unknown Publisher» at every start | the zip was unpacked without *Unblock*: quit the Studio from its icon, then in PowerShell in the Studio's folder `Get-ChildItem -Recurse \| Unblock-File` (or unblock the zip and unpack it again over the folder) |
+| the install stopped (a box says so, its last lines in it) | start `RuachStudio.exe` again, or the icon's **Open Ruach Studio**: it goes on where it stopped, keeping what came; `logs\install.log` keeps what its window showed |
+| «Failed to fetch … operation timed out» in the install's window | a slow or unsteady line, or a firewall. Start it again: it goes on where it stopped. On a line slower still, quit the Studio from its icon and start it from PowerShell in its folder with numbers of your own, which the install keeps: `$env:UV_HTTP_TIMEOUT = "600"; $env:UV_CONCURRENT_DOWNLOADS = "1"; .\RuachStudio.exe`. A firewall such as simplewall must let out `tmp\uv\uv.exe` and the `python.exe` under `tmp\python` and in `.venv\Scripts`. A proxy or VPN that works only inside the browser is not seen by uv: `$env:HTTPS_PROXY = "http://host:port"` before `.\RuachStudio.exe`, or a VPN for the whole system while it installs |
 | the install or Engine → Models stops on a path that is too long | a shorter folder (`C:\RuachStudio`), or Windows' long paths turned on (`LongPathsEnabled`) |
 | the songs are slow, the engine runs on the processor | update the NVIDIA driver for Windows; `nvidia-smi` in a console must list your card |
 | an AMD card, and the songs run on the processor | the Vulkan beta, since 2.1.0: [AMD (beta, Vulkan)](#amd-beta-vulkan) |

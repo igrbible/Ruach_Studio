@@ -80,6 +80,9 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
                                    HERESY 1548: the monitor, a second output on this machine: kept, a tone, a file of a take played
                                    through it from any second, stopped; GET /audio/devices says it and what plays
   GET /loudness?name=TAKE[&path=derived/…]  HERESY 1550: a file's integrated loudness and sample peak, kept per file (an honest A/B)
+  GET /ears?v1=&p1=&v2=&p2=[&full=1]   HERESY 3313: whether two versions share their latents (the compare window's «two ears»); full: the second's lag
+                                   to the sample and the gain that lowers the louder · GET /listen?ears=1&v1=…&left=1M&right=2M[&match=0][&align=0]
+                                   [&codec=opus]: the two laid out one in each ear as a 24-bit WAV (ears_stream.py) · /listen?ears=check: the headphones' check
   POST /gate {name, source, params}  HERESY 1547: the Digital Gateway (digital_gate.py): tape, console, tube, transformer or
                                    vinyl in numbers, a branch of the tree of kind "gate" with what it set and measured
   GET /textend?name=TAKE[&force=1|&cached=1]   where the text of a reading ends (Whisper), for
@@ -109,6 +112,7 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   GET /catalog · POST /collection   the Collection: every take with what is made from it, hidden,
                                    workspaces (user/collection.json); ops hide/show/ws-*/trash-days
   GET /trash · POST /trash         takes in KIT/trash/DATE/: list; move, restore, empty (asked first)
+  GET /catalog/sizes               each take's room on disk and the trash's (take_sizes.py, HERESY 3341): the last count at once, the next in a thread
   POST /export · GET /export?id · GET /exportfile?id    a ZIP of chosen takes, built as a job
   POST /dawproject {name, midi, marks}   the take as a DAWproject in its derived/ (the engine serves it): mix + stems; a GET answers 405 (HERESY 2338);
                                          daw: {set, mix, versions}, the DAW's mix out in place of the stems (DAW Ф5 · 07, daw_out.py; /daw/reaper too)
@@ -159,7 +163,6 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
                                   on a lane's spectrogram attenuated or healed into a new version of the lane (spectral_edit.py)
   GET /plugins · POST /plugin/run {name, source, plugin, step, params}   HERESY 1460: the Refiner's steps of one's own from
                                    user/plugins/*/plugin.json (plugins.py), each a branch of kind "plugin" in derived/
-  GET /ddsp/instruments   HERESY 3176 (DAW Ф3 · 04): the instruments the DDSP step plays a lane with, the Studio's and the user's own (user/ddsp/)
   GET /nam/captures   HERESY 2987: the captures the Refiner's Amp (NAM) plays a stem through, grouped by kind, the user's own from user/nam/
   GET /vst/plugins · GET /vst/info?plugin= · POST /vst/reaudit {plugin}   DAW Ф4 · 06 (2.2.0): the plugins of others here with their audit (vst_audit.py), and one's knobs
                                   and state read in its sandbox (vst_host.py); the step «Plugin (VST3, LV2)» runs them
@@ -285,6 +288,7 @@ import updates  # noqa: E402   HERESY 1169
 import artist  # noqa: E402   HERESY 1255
 import places  # noqa: E402   HERESY 1261: where the user's work lives (outputs, trash, artist, writer)
 import storage  # noqa: E402   HERESY 3166 · 3167: Engine → Disk space (the outputs' watchdog, the folder's sunburst)
+import take_sizes  # noqa: E402   HERESY 3341: each take's room on disk for the Librarian's tips and ⓘ, counted off the request
 import migrate_models  # noqa: E402   HERESY 2330: 2.0.6's folders moved into models/<room>/, once
 import plugins as plugin_kit  # noqa: E402   HERESY 1460: the Refiner's steps of one's own (user/plugins/)
 import lamp  # noqa: E402   HERESY 2301: one stream through the analog gateway at a time on the machine, and its line
@@ -307,6 +311,8 @@ import bankbuilder  # noqa: E402   HERESY 2031: the Bank Builder (recordings of 
 import relay as chat_relay  # noqa: E402   HERESY 2005: a chat server on the local network, for a page over https
 import origin_gate  # noqa: E402   HERESY 2011: a page of another site, or a name of the attacker's, refused on the lab's own port
 import lift_stream  # noqa: E402   HERESY 2837: the player's lifted take streamed, made on the fly, never kept
+import ears_stream  # noqa: E402   HERESY 3313: the compare window's «two ears», two versions laid out one in each ear, made on the fly
+import eqlib  # noqa: E402   HERESY 3307: the players' equalizer's bands and ranges, for the curves kept in the library of presets
 import daw_play  # noqa: E402   HERESY 2865: the DAW's Forge way, the mix rendered in pieces and played as a file
 import note_lanes  # noqa: E402   DAW Ф3 · 08: a lane of notes played by an instrument of the Studio
 import audio_io  # noqa: E402   HERESY 1512: the audio interfaces, physical and virtual, and the analog gateway's choice
@@ -338,7 +344,6 @@ import artist_loras  # noqa: E402   HERESY 1316: the Artist's adapters
 import pianoteq_live  # noqa: E402   HERESY 1977: the Pianoteq installed here, through its own JSON-RPC
 import modartt  # noqa: E402   HERESY 2036: Pianoteq's way for Organteq and Airteq too
 import nam_amp  # noqa: E402   HERESY 2987: the Refiner's Amp (NAM), its engine and its captures
-import ddsp_synth  # noqa: E402   HERESY 3176 (DAW Ф3 · 04): the DDSP instruments, dark until 2.2.0
 import vst_host  # noqa: E402   DAW Ф4 · 06: plugins of others (VST3, LV2), audited and run in a sandbox, a step of 2.2.0
 import weights  # noqa: E402   HERESY 1289: the Engine's Models card over heresy/fetch-heresy.sh
 import weights_sums  # noqa: E402   HERESY 3096: the installed weights against the registry of our SHA-256 sums
@@ -3435,19 +3440,38 @@ def notices_deliver():
 def presets_get(scope=""):
     p = scoped("presets", scope)
     if not p.is_file():
-        return {"styles": [], "setups": [], "textprofiles": [], "briefs": []}
+        return {"styles": [], "setups": [], "textprofiles": [], "briefs": [], "eqs": []}
     d = backups.read_json(p)                    # HERESY 2083: a file truly broken put back first
     return {"styles": d.get("styles", []), "setups": d.get("setups", []), "textprofiles": d.get("textprofiles", []),
-            "briefs": d.get("briefs", [])}            # HERESY 1167: the Writer's briefs, kept by name
+            "briefs": d.get("briefs", []),            # HERESY 1167: the Writer's briefs, kept by name
+            "eqs": d.get("eqs", [])}                  # HERESY 3307: his own curves of the players' equalizer
+
+
+def eq_curve(d):
+    """HERESY 3307: a curve of the players' equalizer as the page sends it, {pre, gains}: the preamp and one gain a band of eqlib's 30, each a
+    finite number, kept in the library's ranges to a tenth of a dB (the page's own steps)"""
+    import math
+    if not isinstance(d, dict) or not isinstance(d.get("gains"), list) or len(d["gains"]) != len(eqlib.EQ_F):
+        raise ValueError(f"an equalizer curve is {{pre, gains}} with {len(eqlib.EQ_F)} gains")
+    try:
+        g, pre = [float(x) for x in d["gains"]], float(d.get("pre") or 0)
+    except (TypeError, ValueError):
+        raise ValueError("an equalizer curve's gains and preamp are numbers")
+    if not all(math.isfinite(x) for x in g + [pre]):
+        raise ValueError("an equalizer curve's gains and preamp are finite numbers")
+    return {"pre": round(min(eqlib.PRE_HI, max(eqlib.PRE_LO, pre)), 1), "gains": [round(min(eqlib.G_MAX, max(-eqlib.G_MAX, x)), 1) for x in g]}
 
 
 def presets_put(body, scope=""):
     data = json.loads(body.decode("utf-8"))
     kind, name, op = data.get("kind"), str(data.get("name") or "").strip(), data.get("op", "put")
-    if kind not in ("style", "setup", "textprofile", "brief") or not name or len(name) > 120:   # HERESY 1043; 1167: briefs
-        raise ValueError("expected {op: put|delete, kind: style|setup|brief, name, data}")
+    if kind not in ("style", "setup", "textprofile", "brief", "eq") or not name or len(name) > 120:   # HERESY 1043; 1167: briefs; 3307: eq curves
+        raise ValueError("expected {op: put|delete|rename, kind: style|setup|textprofile|brief|eq, name, data | to}")
     if op == "put" and not any(x.get("name") == name for x in presets_get(scope).get(kind + "s", [])):
         name_rule.check(name, 120)                  # HERESY 2462: a new preset's name keeps the names' rule; one already there is kept again as it is
+    to = str(data.get("to") or "").strip() if op == "rename" else ""
+    if op == "rename":
+        name_rule.check(to, 120)                    # HERESY 3307: a preset renamed: its new name keeps the names' rule
     key = kind + "s"
     d = config_dir()
     d.mkdir(parents=True, exist_ok=True)
@@ -3464,14 +3488,24 @@ def presets_put(body, scope=""):
                 if not isinstance(text, str) or not text.strip():
                     raise ValueError(f"a {kind} is a text")
                 item["text"] = text
+            elif kind == "eq":                      # HERESY 3307: the curve, its 30 bands and its preamp
+                item["curve"] = eq_curve(data.get("data"))
             else:
                 if not isinstance(data.get("data"), dict):
                     raise ValueError("a profile is an object of settings")
                 item["request"] = data["data"]
             items.append(item)
             items.sort(key=lambda x: x["name"].lower())
+        elif op == "rename":                        # HERESY 3307: kept as it is under its new name; a name another preset has is refused
+            was = [x for x in cur[key] if x.get("name") == name]
+            if not was:
+                raise FileNotFoundError(f"no {kind} preset named {name}")
+            if to != name and any(x.get("name") == to for x in items):
+                raise ValueError(f"another {kind} preset is named {to}")
+            items.append(dict(was[0], name=to))
+            items.sort(key=lambda x: x["name"].lower())
         elif op != "delete":
-            raise ValueError("op is put or delete")
+            raise ValueError("op is put, delete or rename")
         cur[key] = items
         if p.is_file():
             shutil.copy2(p, str(p) + ".bak")
@@ -3543,6 +3577,98 @@ def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None, hw
         except Exception as e:
             job.update(status="failed", error=str(e), **cards_busy.busy_of(e))   # HERESY 3020: the offer with it
     _spawn(work)                                        # HERESY 1962: owned as its starter
+    return dict(job, name=name)
+
+
+# ---- HERESY 3421 (Viktor 11.12.2026: «64-латенты > 256-апскейлер > 256-декодер… А эти дни ты занимаешься кодом для внедрения цепочки в Студию для
+# среза 2.2.0»): a take's own latents decoded again by the 256 chain, U1 (the latent upscaler, 64 numbers at 25 Hz into 128 at 50 Hz) then
+# D256-W (the decoder of that wider latent), as a version of the take beside its other decoders' («rs-256» in its request's vae, the take its
+# parent, the same sound seed, the same latents linked). The weights in paths.ENGINE_VAE256 (goldhub/YuE2-VAE-RS-x3: U1 and D256-W, decoder only;
+# the encoder of the 256 latent is not in the release and not needed to decode). On a card the guard gives (about 6 GB), else the processor.
+VAE256_DIR = KIT / paths.ENGINE_VAE256   # HERESY 3441: the map's place
+# HERESY 3428 (Viktor 12–13.12.2026: «Одобряю U1-SD3 165K… D256… суффикс _v1_60K и _v1_106K»; «на трайбал сделать декод и цепочкой апскейлера»): the release
+# files by their approved names, U1 v1 165K and D256 v1 60K (the pair of the frozen Encoder-256); the choice of D256 60K or 106K in the page comes after
+VAE256_FILES = {"u1": "YuE2-VAE-RS-U1_v1_165K.safetensors", "d256": "YuE2-VAE-RS-D256_v1_60K.safetensors"}
+VAE256_NAME, VAE256_LABEL = "rs-256", "RS 256 · U1 165K · D256 60K"
+
+
+def vae256_status():
+    """whether this Studio can decode with the 256 chain: its two files, their sizes, the version's name and label"""
+    files = {k: VAE256_DIR / f for k, f in VAE256_FILES.items()}
+    have = {k: f.is_file() for k, f in files.items()}
+    try:
+        cuda = bool(gpus_state().get("cards"))        # HERESY 3437: an NVIDIA card here: the chain is the Studio's decoder (x3 v2 on the processor)
+    except Exception:
+        cuda = False
+    return {"name": VAE256_NAME, "label": VAE256_LABEL, "ok": all(have.values()), "have": have, "cuda": cuda,
+            "bytes": {k: (f.stat().st_size if f.is_file() else 0) for k, f in files.items()}, "dir": paths.ENGINE_VAE256}
+
+
+def vae256_version(name):
+    """the folder the 256 version of a take is written to: the take's own name with «-rs256», so asking again finds it"""
+    return name[:190] + "-rs256"
+
+
+def decode256_async(name, hw="", force=False):
+    if not lineage.SAFE.match(name or "") or not (OUTPUTS / name).is_dir():
+        raise FileNotFoundError(f"no take {name!r}")
+    st = vae256_status()
+    if not st["ok"]:
+        raise FileNotFoundError("the 256 chain's weights are not here: " + ", ".join(f"{paths.ENGINE_VAE256}/{VAE256_FILES[k]}" for k, v in st["have"].items() if not v))
+    lat = OUTPUTS / name / "latents.f32"
+    if not lat.is_file():
+        raise ValueError("this take kept no latents (it was made before takes kept them): the 256 chain decodes a take's own latents only")
+    out = OUTPUTS / vae256_version(name)
+    key = "decode256:" + name
+    with jobs_lock:
+        job = jobs.get(key)
+        if job and job["status"] in ("queued", "running"):
+            return dict(job, name=name)
+        if job and job["status"] == "failed" and not force:
+            jobs.pop(key)
+            return dict(job, name=name)
+        if (out / "audio.wav").is_file() and (out / "request.json").is_file() and not force:
+            return {"status": "done", "take": out.name, "name": name}
+        job = {"status": "queued", "started": time.time(), "kind": "decode256", "hw": hw if hw in ("cpu", "wait") else ""}
+        jobs[key] = job
+
+    def work():
+        tmp = OUTPUTS / (out.name + ".part")
+        try:
+            with card_turn(job, 6000, "decode256", name, f"{ACT_SAY['decode256']} · {name}", cpu=True) as gpu:
+                shutil.rmtree(tmp, ignore_errors=True)
+                tmp.mkdir(parents=True)
+                env = dict(os.environ, CUDA_VISIBLE_DEVICES="" if gpu is None else str(gpu), CUDA_DEVICE_ORDER="PCI_BUS_ID")
+                cmd = [str(LAB_PY), str(HERE / "decode256_job.py"), str(lat), str(tmp / "audio.wav"),
+                       str(VAE256_DIR / VAE256_FILES["u1"]), str(VAE256_DIR / VAE256_FILES["d256"])]
+                p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=3600 * (8 if gpu is None else 1), encoding="utf-8", errors="replace")
+                if p.returncode != 0:
+                    raise RuntimeError("the 256 decode failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                r = json.loads(p.stdout.strip().splitlines()[-1])
+                src = OUTPUTS / name
+                meta = json.load(open(src / "meta.json", encoding="utf-8")) if (src / "meta.json").is_file() else {}
+                req = json.load(open(src / "request.json", encoding="utf-8")) if (src / "request.json").is_file() else {}
+                for k_ in ("favorite", "rtf", "stages", "provenance"):
+                    meta.pop(k_, None)
+                meta.update(created=int(time.time()), seconds=r["seconds"], render_seconds=r["took"], format="wav24",
+                            decoded_by={"chain": VAE256_LABEL, "u1": VAE256_FILES["u1"], "d256": VAE256_FILES["d256"], "device": r["device"],
+                                        "peak": r["peak"], "gain_db": r["gain_db"]})
+                req["vae"], req["parent"] = VAE256_NAME, name
+                json.dump(meta, open(tmp / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+                json.dump(req, open(tmp / "request.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+                try:                                     # its latents are the take's: linked, not copied (a copy where a link cannot be made)
+                    os.link(lat, tmp / "latents.f32")
+                except OSError:
+                    shutil.copy2(lat, tmp / "latents.f32")
+                if out.exists():
+                    shutil.rmtree(out)
+                tmp.replace(out)
+            with jobs_lock:
+                jobs.pop(key, None)
+        except Exception as e:
+            shutil.rmtree(tmp, ignore_errors=True)
+            job.update(status="failed", error=str(e), **cards_busy.busy_of(e))
+    _spawn(work)
     return dict(job, name=name)
 
 
@@ -4776,6 +4902,7 @@ ACT_SAY = {"art": "artwork", "stems": "stems (BS-Roformer, htdemucs)", "midi": "
            "debuzz": "debuzz", "gate": "digital gateway", "timing": "lyrics timing (Whisper)", "textend": "lyrics check (Whisper)", "spectrum": "spectrum",
            "inspect": "inspection", "train": "LoRA training", "listen": "listener (Omni)", "artist": "the Artist"}
 ACT_SAY["backing"] = "a voice over a backing"   # HERESY 2677
+ACT_SAY["decode256"] = "the 256 decode (U1 → D256-W)"   # HERESY 3421
 ACT_SAY["midiexport"] = "MIDI export (MuScriptor)"   # HERESY 2913: the stage it is at in its label
 if reader:
     ACT_SAY.update(reader.ACT_SAY)                   # HERESY 2241: «the Reader» in the strip above the player
@@ -4916,6 +5043,21 @@ def _align(key, a, b, ab_compare):
     with ALIGN_LOCK:
         ALIGN[key] = r
     return r
+
+
+# HERESY 3313: the two versions of the compare window's «two ears» (v1, p1 and v2, p2 as /align's name and path): their files, their take folders when
+# each is a take's own sound (a file of a tree keeps no latents), and the pair as ears_stream.pair says it, its loudness lab's own (1550)
+def ears_of(q, full=False):
+    names, paths, files = [q.get("v1", ""), q.get("v2", "")], [q.get("p1", ""), q.get("p2", "")], []
+    for nm, pth in zip(names, paths):
+        f, _t = source_of(nm, pth)
+        if not f:
+            raise FileNotFoundError(f"{nm} has no audio")
+        files.append(f)
+    dirs = [None if pth else take_dir(nm) for nm, pth in zip(names, paths)]
+    with access_log.took("ears", " ".join(x for x in names + paths if x)):
+        r = ears_stream.pair(files[0], files[1], dirs[0], dirs[1], loud=lambda i: loudness_of(names[i], paths[i]).get("lufs"), full=full)
+    return r, files[0], files[1]
 
 
 # HERESY 2281 (Viktor 09.11.2026: «эту ноду «До и после из любых двух звуков»… продублировать в сравнителе, где чекбоксами или SVG иконкой выбираешь два
@@ -5648,6 +5790,19 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/perf":                         # HERESY 1821: Engine → Performance
                 return self.send(200, perf.report())
             if url.path == "/listen":                       # HERESY 1851: the player's stream in Opus 128 (codec=opus), with Range; 3289: or 192 (opus192)
+                if q.get("ears"):                           # HERESY 3313: two versions of the same latents one in each ear (ears_stream.py), or the headphones' check
+                    try:
+                        if q["ears"] == "check":
+                            return ears_stream.send_check(self, byte_ranges.span)
+                        r, f1, f2 = ears_of(q, full=True)
+                        if not r["same"]:
+                            return self.send(409, {"error": r["said"] or "not the same latents", "why": r["why"]})
+                        return ears_stream.send(self, f1, f2, q.get("left", "1M"), q.get("right", "2M"), r["lag"] if q.get("align") != "0" else 0,
+                                                r["gain_db"] if q.get("match") != "0" else [0.0, 0.0], byte_ranges.span, q.get("codec", ""))
+                    except FileNotFoundError as e:
+                        return self.send(404, {"error": str(e)})
+                    except ValueError as e:
+                        return self.send(415, {"error": str(e)})
                 if q.get("lift"):                           # HERESY 2837: the take raised and cut flat at full scale on the fly (lift_stream.py)
                     src = source_of(q.get("name", ""), "")[0]
                     if not src:
@@ -6036,6 +6191,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not re.fullmatch(r"[0-9a-f]{20}", key) or not AB_FILE.fullmatch(f) or not p.is_file():
                     return self.send(404, {"error": "no such report"})
                 return self.send_file(p, AB_FILES[f.rsplit(".", 1)[1]], cache="private, max-age=86400", keyed="")   # its key changes with the files
+            if url.path == "/ears":                          # HERESY 3313: whether two versions share their latents; full=1: their lag and loudness too
+                try:
+                    return self.send(200, ears_of(q, full=q.get("full") == "1")[0])
+                except (ValueError, FileNotFoundError) as e:
+                    return self.send(404, {"error": str(e)})
             if url.path == "/loudness":                      # HERESY 1550
                 try:
                     return self.send(200, loudness_of(q.get("name", ""), q.get("path", "")))
@@ -6050,6 +6210,16 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/inspect":
                 r = inspect_async(q.get("name", ""), q.get("source", ""), q.get("force") == "1", q.get("cached") == "1")
                 return self.send(500 if r.get("status") == "failed" else 202 if r.get("status") else 200, r)
+            if url.path == "/vae256":                        # HERESY 3421: can this Studio decode with the 256 chain
+                return self.send(200, vae256_status())
+            if url.path == "/decode256":                     # HERESY 3421: a take's latents through U1 → D256-W, a version of the take
+                try:
+                    r = decode256_async(q.get("name", ""), q.get("hw", ""), q.get("force") == "1")
+                except FileNotFoundError as e:
+                    return self.send(404, {"error": str(e)})
+                except ValueError as e:
+                    return self.send(422, {"error": str(e)})
+                return self.send(500 if r.get("status") == "failed" else 202 if r.get("status") in ("queued", "running") else 200, r)
             if url.path == "/upscale":
                 return self.send(202, upscale_async(q.get("name", ""), q.get("mode", "subtle"), q.get("source", ""),
                                                     q.get("variants", "2"), q.get("keep", "1") != "0", hw=q.get("hw", "")))   # HERESY 3020: hw
@@ -6071,8 +6241,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, lineage.tree(KIT, q.get("name", ""), collection.load(config_dir()).get("regen_of") or {}))
             if url.path == "/nam/captures":                 # HERESY 2987: the Amp (NAM) step's captures, the Studio's by kind and the user's own (user/nam/), read anew
                 return self.send(200, nam_amp.listing(KIT))
-            if url.path == "/ddsp/instruments":             # HERESY 3176 (DAW Ф3 · 04): the DDSP step's instruments, the Studio's and the user's own (user/ddsp/)
-                return self.send(200, ddsp_synth.public(ddsp_synth.listing(KIT)))
             if url.path == "/vst/plugins":                  # DAW Ф4 · 06 (2.2.0): the plugins of others here, each with its audit, read anew
                 return self.send(200, vst_host.listing(KIT))
             if url.path == "/vst/info":                     # DAW Ф4 · 06: one plugin's knobs and raw state, read in a process of its own with no network
@@ -6383,6 +6551,9 @@ class Handler(BaseHTTPRequestHandler):
                     cat["clips"] = {}
                 # HERESY 2729: with the validator of its bytes: a page that has this very catalog gets a 304 of a few bytes, not 4 MB again
                 return byte_ranges.send_bytes(self, json.dumps(cat, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+            if url.path == "/catalog/sizes":                # HERESY 3341: each take's room on disk, never counted in the request (take_sizes.py)
+                return byte_ranges.send_bytes(self, json.dumps(take_sizes.answer(OUTPUTS, collection.trash_dir(KIT)), ensure_ascii=False,
+                                                               separators=(",", ":")).encode(), "application/json; charset=utf-8")
             if url.path == "/trash":
                 return self.send(200, collection.trash_list(KIT, config_dir()))   # HERESY 3107: with each take's marks and note
             if url.path == "/section/live":              # HERESY 1414: the sections being replaced
@@ -7391,6 +7562,7 @@ if __name__ == "__main__":
     modartt.sweep(KIT)               # HERESY 1977, 2036: a Modartt server's folder left by a crash (its copy of the preferences) goes
     https_door.start(KIT)            # HERESY 1985: the https door beside the lab, unless something answers on its port already
     threading.Thread(target=lambda: training.datasets(KIT), daemon=True).start()   # HERESY 2034: the raw folders counted once, ahead of the Trainer
+    take_sizes.answer(OUTPUTS, collection.trash_dir(KIT))   # HERESY 3341: the takes' sizes counted once in their own thread, ready for the first tip
     print(f"[lab] heresy-lab on :{PORT} · outputs {OUTPUTS} · whisper {WHISPER_DIR}", file=sys.stderr, flush=True)
     training.resume(KIT)            # HERESY 1072: runs still going in their own units are watched again
     for r in _regen_pending():           # HERESY 1160: regenerations still owed their swap

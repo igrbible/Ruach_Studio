@@ -34,8 +34,8 @@ SIZES = {"final": {"16:9": (1280, 704), "9:16": (704, 1280), "1:1": (896, 896)},
          "draft": {"16:9": (1280, 704), "9:16": (704, 1280), "1:1": (896, 896)},
          "fast": {"16:9": (832, 480), "9:16": (480, 832), "1:1": (640, 640)}}
 NEED = {"draft": 23500, "fast": 17000, "final": 23500}   # HERESY 2356: a card's room a mode asks for (704p peaked at 23.8 GB on 10.11)
-# HERESY 3177 (the proof of 3157, 02.12.2026: the collector's spread started a worker for a waiting draft on a card with 19 GB free, the DDSP
-# trainer's 5.4 GB beside it, and the draft ran out of memory at its 1280 × 704): the room a card must have for the spread to start a worker
+# HERESY 3177 (the proof of 3157, 02.12.2026: the collector's spread started a worker for a waiting draft on a card with 19 GB free, an
+# instrument trainer's 5.4 GB beside it, and the draft ran out of memory at its 1280 × 704): the room a card must have for the spread to start a worker
 # there is the most any mode asks, since the worker takes whatever shot waits (h3_worker.steal); 2356 raised the draft's and left this at 17 GB
 NEED_MB = max(NEED.values())
 STRETCH = vg.STRETCH                                     # HERESY 2356: a shot this much longer than one pass is made in one, the clip stretching it

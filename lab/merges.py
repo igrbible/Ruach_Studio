@@ -98,10 +98,16 @@ def parse(said, sources):
 
 
 def merges(kit):
-    """{"merges": {model name: [{name, source, ar, nar}, …]}, "errors": {model name: why}} for every YuE2-3B-<name>.gguf under models/engine/ (lab/paths.py backbones()).
+    """{"merges": {model name: [{name, source, ar, nar}, …]}, "errors": {model name: why}, "sizes": {model name: bytes}} for every YuE2-3B-<name>.gguf under models/engine/ (lab/paths.py backbones()).
     A file without the key is m-a-p's own (or a merge from elsewhere): it is not listed; one that cannot be read is said."""
-    sources, out, errors = _sources(kit), {}, {}
+    sources, out, errors, sizes = _sources(kit), {}, {}, {}
     for f in paths.backbones(kit):
+        # HERESY 3428 (Viktor 13.12.2026: «На HF лежит BF16 весом в 9.18GB… а в Студии на v1 и v2 показывает 7.2GB»): each backbone's own bytes, by
+        # the engine's name for it (start.sh: YuE2-3B-<n> is <n>, YuE2-<n> is <n>), for the page's list instead of the 3B's sizes by format
+        try:
+            sizes[f.name[len("YuE2-3B-"):-5] if f.name.startswith("YuE2-3B-") else f.name[len("YuE2-"):-5]] = f.stat().st_size
+        except OSError:
+            pass
         name = f.name[len("YuE2-3B-"):-len(".gguf")]
         try:
             st = f.stat()
@@ -114,4 +120,4 @@ def merges(kit):
             continue
         if said:
             out[name] = parse(said, sources)
-    return {"merges": out, "errors": errors}
+    return {"merges": out, "errors": errors, "sizes": sizes}

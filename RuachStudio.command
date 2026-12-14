@@ -22,18 +22,38 @@ case "$MACOS" in *.*) MIN="${MACOS#*.}"; MIN="${MIN%%.*}" ;; *) MIN=0 ;; esac
 # A browser's download carries Apple's quarantine mark: the engine is not signed (by decision), so the mark comes off this folder alone
 xattr -dr com.apple.quarantine "$ROOT" 2>/dev/null
 
-if [ ! -x .venv/bin/python ]; then
+# HERESY 3302 (the 2.1.2 Windows VM round 3: a start after an install that stopped went on with a half .venv): the install's own mark, as
+# RuachStudio.exe keeps it (.venv/ruach-install-done: the version it was for, then the time), so a start after an install that stopped (its packages
+# on a slow line, the models declined) goes on with it, and a folder that holds a new version brings its packages first; .venv already made is kept
+MARK=.venv/ruach-install-done
+if [ ! -x .venv/bin/python ] || [ "$(head -n 1 "$MARK" 2>/dev/null)" != "$(head -n 1 VERSION 2>/dev/null)" ]; then
     echo "Ruach Studio $(cat VERSION 2>/dev/null) · $ROOT"
-    if [ ! -x "$UV" ]; then
-        echo "-- uv $UV_VERSION (the Python manager), into tmp/uv"
+    # HERESY 3352: uv comes through curl straight into tar, so a download cut on its way (the window closed, the line gone) can leave a part of
+    # tmp/uv/uv that every start after would run and fail on: the one here is taken only when it runs, else fetched again
+    if [ ! -x "$UV" ] || ! "$UV" --version >/dev/null 2>&1; then
+        [ -e "$UV" ] && echo "-- the uv in tmp/uv does not run (cut before its end?): it is fetched again"
+        # HERESY 3300 (the VM round 3: minutes with no word on a slow line): its size said, curl's progress shown, tried again on a broken line
+        echo "-- uv $UV_VERSION (the Python manager, 15 MB from github.com), into tmp/uv: on a slow line this takes minutes"
         mkdir -p tmp/uv
-        curl -fsSL "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-aarch64-apple-darwin.tar.gz" \
+        curl -fL --progress-bar --retry 5 --retry-delay 5 --connect-timeout 30 \
+            "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-aarch64-apple-darwin.tar.gz" \
             | tar -xz -C tmp/uv --strip-components 1 || stop "uv did not download: check the internet and start again."
     fi
-    export UV_PYTHON_INSTALL_DIR="$ROOT/tmp/python" UV_CACHE_DIR="$ROOT/tmp/uv-cache"
-    echo "-- Python 3.12 and the Studio's .venv"
-    "$UV" venv --python 3.12 --seed .venv || stop "uv could not make .venv."
+    # HERESY 3300: a slow line's patience for uv (300 s for a read, five retries), as install.ps1 gives it; what you set stays. HERESY 3350 (GitHub
+    # issue #31): four downloads at a time, not uv's own 50
+    export UV_PYTHON_INSTALL_DIR="$ROOT/tmp/python" UV_CACHE_DIR="$ROOT/tmp/uv-cache" \
+        UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-300}" UV_HTTP_RETRIES="${UV_HTTP_RETRIES:-5}" UV_CONCURRENT_DOWNLOADS="${UV_CONCURRENT_DOWNLOADS:-4}"
+    # HERESY 3352: a .venv cut while uv made it has no pyvenv.cfg yet, and its Python is not the Studio's: put away and made again
+    if [ -d .venv ] && [ ! -f .venv/pyvenv.cfg ]; then
+        echo "-- the Studio's .venv was cut before its end (it has no pyvenv.cfg): it is made again"
+        rm -rf .venv
+    fi
+    if [ ! -x .venv/bin/python ]; then
+        echo "-- Python 3.12 (about 20 MB from github.com, uv shows how far) and the Studio's .venv"
+        "$UV" venv --python 3.12 --seed .venv || stop "uv could not make .venv."
+    fi
     .venv/bin/python launcher/setup_win.py "$@" || stop "the install stopped. The lines above say why; start RuachStudio.command again to go on where it stopped."
+    { head -n 1 VERSION 2>/dev/null; date -u +%Y-%m-%dT%H:%M:%SZ; } > "$MARK"
 fi
 
 mkdir -p tmp/logs

@@ -4,7 +4,8 @@
 #
 #   tools/test_hf_guard.sh            the guard alone: a good file, a wrong size, a wrong hash, a download cut halfway and its resume,
 #                                     a pin our manifest does not know, an unpinned revision of ours, a list that disagrees with the
-#                                     manifest, a file across disks, an upload refused on a moved head and one checked by its download back
+#                                     manifest, a file across disks, an upload refused on a moved head and one checked by its download back,
+#                                     an upload to goldhub/* from a tree without the lock of private weights refused (HERESY 3359)
 #   tools/test_hf_guard.sh --scripts  also fetch-models.sh --update in a scratch install laid out as 2.0.6 left it
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -140,16 +141,25 @@ def back(spoil):
         if spoil and path.endswith(".gguf"): open(dst, "ab").write(b"!")
         return dst
     return f
-ns = lambda parent, **k: types.SimpleNamespace(repo="goldhub/X", files=[], parent=parent, folder=sys.argv[2], branch="main", path_in_repo="",
-                                               message="m", delete=k.get("delete", []), dry_run=False, quiet=True)
+# HERESY 3359: the scratch Studio holds no lock of private weights (heresy/MISC/, which no release carries): another's repo goes through as before,
+# and an upload to goldhub/* from such a tree is refused before Hugging Face is asked anything
+ns = lambda parent, **k: types.SimpleNamespace(repo=k.get("repo", "tester/X"), files=[], parent=parent, folder=sys.argv[2], branch="main", path_in_repo="",
+                                               message="m", delete=k.get("delete", []), dry_run=k.get("dry", False), quiet=True)
 api = Api("a" * 40)
 print("moved", g.cmd_upload(ns("b" * 40), api, back(False)), len(api.sent))
 print("good", g.cmd_upload(ns("a" * 40, delete=["VAE-RS/*"]), api, back(False)), sorted(type(o).__name__ + ":" + o.path_in_repo for o in api.sent))
 api = Api("a" * 40)
 print("spoiled", g.cmd_upload(ns("a" * 40), api, back(True)))
+class Mute(Api):
+    def repo_info(s, repo, revision=None): s.asked = True; return Api.repo_info(s, repo, revision)
+api = Mute("a" * 40); api.asked = False
+print("nolock", g.cmd_upload(ns("a" * 40, repo="goldhub/X"), api, back(False)), len(api.sent), api.asked)
+api = Mute("a" * 40); api.asked = False
+print("nolockdry", g.cmd_upload(ns("a" * 40, repo="goldhub/X", dry=True), api, back(False)), len(api.sent), api.asked)
 PY
 )
 check "a head that moved since the one read: refused before anything is sent" "$(grep -q "^moved 3 0$" <<< "$out"; echo $?)" "$out"
+check "an upload to goldhub/* from a tree without the lock of private weights: refused before Hugging Face is asked (3359)" "$(grep -q "^nolock 3 0 False$" <<< "$out" && grep -q "^nolockdry 3 0 False$" <<< "$out" && grep -q "lock of private weights cannot be read" <<< "$out"; echo $?)" "$out"
 check "a good upload: committed on its parent, the old file under --delete removed, every file downloaded back whole" "$(grep -q "^good 0 .*CommitOperationDelete:VAE-RS/old.gguf" <<< "$out" && ! grep -q "keep.md" <<< "$(grep '^good' <<< "$out")"; echo $?)" "$out"
 check "a file that came back different: said, failed" "$(grep -q "^spoiled 1$" <<< "$out" && grep -q "downloaded back .* sent" <<< "$out"; echo $?)" "$out"
 

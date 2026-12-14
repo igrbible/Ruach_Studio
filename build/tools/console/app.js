@@ -80,7 +80,7 @@
 
   // The fallbacks are the protocol's own values; /props replaces them.
   var PROTOCOL_DEFAULTS = {
-    cot: "full", duration: 480, steps: 48, mp3_bitrate: 128, output_format: "wav24",   // HERESY 1413: the engine's own default (2663: 48)
+    cot: "full", duration: 480, steps: 64, mp3_bitrate: 128, output_format: "wav24",   // HERESY 1413: the engine's own default (2663: 48; 3430: 64 with Heun)
     // HERESY 1031: Viktor's stable set, as the engine now has it
     // HERESY 1088: floors as fuses: a score not under 200 tokens, the music not under 750 (30 s)
     abc_sampling: { temperature: 0.98, top_p: 0.95, top_k: 50, repetition_penalty: 1.005, penalty_window: 100, min_tokens: 200, max_tokens: 6144 },
@@ -1353,6 +1353,10 @@
   // a card becomes a take whole, only with Engine → Defaults → «Take cards in WAV and FLAC (2.2.0, experimental)» on (yue2.takeCards, Expert's, off); off,
   // the page asks the lab nothing new and every link, ZIP and import is 2.1.0's
   window.ruachTakeCards = function () { return recall("yue2.takeCards") === "1"; };
+  // HERESY 3313 (Viktor 07.12.2026: «разрешить запускать сравнитель даже при выделении одного единственного трека… по умолчанию отключен. Включается в Движке
+  // в умолчаниях как экспериментальная фича»): the compare window on one checked take, its spectrum and harmonics, with Engine → Defaults → «Compare window
+  // with one take (2.2.0, experimental)» on (yue2.cmpOne, Expert's, off); off, it wants two as before
+  window.ruachCmpOne = function () { return recall("yue2.cmpOne") === "1"; };
   function roadOf(key) { var r = ROADS[key]; return r ? (expertOn() ? r.wide : r.narrow) : null; }
   function zoneOf(key, v) {                            // 0 tested, 1 past the tested on the narrow road, 2 off it; -1 no number
     var r = ROADS[key], e = 1e-9;
@@ -1443,7 +1447,7 @@
 
   // HERESY 1710 (Viktor 22.10.2026: «ставь AB2… давай лучше 48 шагов по умолчанию»): the page's default steps 48 (with AB2); the engine's own stays
   // its 32, which a request without steps gets: what the page sends is weighed against the engine's
-  var PAGE_STEPS = 48;
+  var PAGE_STEPS = 64;   // HERESY 3430 (Viktor 13.12.2026: «HEUN 64 выставь основным… отныне всё пелось на HEUN 64 по дефолту»)
   function engineSteps() { var v = STATE.defaults.steps; return v === undefined || v === null ? PROTOCOL_DEFAULTS.steps : v; }
   function outDefault(key) {
     if (key === "steps") return PAGE_STEPS;              // HERESY 1710
@@ -1703,24 +1707,24 @@
   function outputChanged() {
     var off = function (id, key) { var v = parseFloat($(id).value); return isFinite(v) && v !== round(outDefault(key), 3); };
     return off("odeSteps", "steps") || off("maxLength", "duration") ||
-      $("odeSolver").value !== "multistep" || $("outFormat").value !== "wav24" ||   // HERESY 1710: AB2 the default
+      $("odeSolver").value !== "heun" || $("outFormat").value !== "wav24" ||   // HERESY 1710: AB2 the default; 3430: Heun
       $("narDecode").value !== "standard" ||                                       // HERESY 1768: the whole-song decode the default
       $("narLong").value !== "whole";                                              // HERESY 2509: whole, held to one window, the default
   }
   $("resetOutput").addEventListener("click", function () {
-    askReset(outputChanged(), "Reset the output to the defaults?\n\nWAV 24-bit, " + outDefault("steps") + " denoising steps, the AB2 solver, the songs up to " +
+    askReset(outputChanged(), "Reset the output to the defaults?\n\nWAV 24-bit, " + outDefault("steps") + " denoising steps, the Heun solver, the songs up to " +
       clock(outDefault("duration")) + ": what is set here now is kept nowhere else.").then(function (ok) { if (ok) resetOutputNow(); });
   });
   function resetOutputNow() {
     store("yue2.output", null);
     paintOutputDefaults();
     // HERESY 1168 (Viktor 07.10.2026: «Reset output не обнуляет выбор резолвера»): the solver back to midpoint too
-    $("odeSolver").value = "multistep";                 // HERESY 1710: AB2 the default now (Midpoint before)
+    $("odeSolver").value = "heun";                      // HERESY 1710: AB2 (Midpoint before); 3430: Heun the default now
     $("odeSolver").dispatchEvent(new Event("change", { bubbles: true }));
     $("narDecode").value = "standard";                  // HERESY 1768: the whole-song decode
     $("narLong").value = "whole";                       // HERESY 2509: held to one window, never joined
     paintOutput();
-    toast("Output reset: WAV 24-bit, " + outDefault("steps") + " denoising steps, the AB2 solver, the songs up to " + clock(outDefault("duration")));
+    toast("Output reset: WAV 24-bit, " + outDefault("steps") + " denoising steps, the Heun solver, the songs up to " + clock(outDefault("duration")));
   }
 
   function readOutput() {
@@ -1781,6 +1785,14 @@
     store("yue2.vaesActive", names.join(","));
     refreshVaeChoices();
   }
+  // HERESY 3313: a decoder labelled by its folder alone (the engine knows the names of the ones it was built with), shown as its family names it: RS x3 v3, RS x3 v3s;
+  // HERESY 3326: and a point release, RS x3 v3.1, RS x3 v3.2
+  function vaeFamily(v) {
+    // HERESY 3428: a release step after the version, rs-x3-v4_70K, is «RS x3 v4 · 70K»
+    var m = (!v.label || v.label === v.name) && /^rs-x(\d+)-v(\d+(?:\.\d+)?)([a-z]*)(?:[_-](\d+)k)?$/i.exec(v.name || "");
+    return m ? "RS x" + m[1] + " v" + m[2] + m[3] + (m[4] ? " · " + m[4] + "K" : "") : v.label || v.name;
+  }
+  window.ruachVaeFamily = vaeFamily;                    // for the checks
   function vaeLabel(name) { var v = vaeInfo(name); return v ? (v.label || v.name) : (name || "default"); }
 
   // One VAE per song, kept per browser. A take can gain another VAE version
@@ -1798,21 +1810,25 @@
     ["vaePick", "setVae"].forEach(function (id) {            // HERESY 1425: and Engine → Compute's, the same choice
       if ($(id)) $(id).innerHTML = STATE.vaes.map(function (v) {
         return '<option value="' + escape(v.name) + '">' + escape((v.label || v.name) + (YueVaes.kindOf(v) === "add-on" ? " · add-on" : "")) + "</option>";
-      }).join("");
+      }).join("") + (chainHere() ? '<option value="' + escape(STATE.vae256.name) + '" translate="no">' + escape(STATE.vae256.label) + "</option>" : "");   // HERESY 3444
     });
     var want = current || recall("yue2.vae");
     if (!vaeOffered(want)) want = STATE.defaultVae;   // HERESY 2306: a kept m-a-p choice gives way to the default
     checkVae(want);
   }
 
+  // HERESY 3444: the 256 chain in the VAE lists: offered when the lab has its weights and an NVIDIA card (/vae256); shown picked while it decodes the songs
+  // to come (3437's yue2.chainAuto); the engine's decoder under it stays the radios' (the engine sings with it, its version beside the chain's)
+  function chainHere() { return !!(STATE.vae256 && STATE.vae256Info && STATE.vae256Info.cuda); }
+  function vaePickValue() { return chainHere() && recall("yue2.chainAuto") !== "off" ? STATE.vae256.name : selectedVae(); }
+  function syncVaePick() { ["vaePick", "setVae"].forEach(function (id) { if ($(id)) $(id).value = vaePickValue(); }); }
   function checkVae(name) {
     all("#decoders input").forEach(function (input) { input.checked = input.value === name; });
     if (!document.querySelector("#decoders input:checked")) {
       var first = document.querySelector("#decoders input");
       if (first) first.checked = true;
     }
-    if ($("vaePick")) $("vaePick").value = selectedVae();   // HERESY 1168: the menu says the same
-    if ($("setVae")) $("setVae").value = selectedVae();     // HERESY 1425: Engine → Compute too
+    syncVaePick();                                     // HERESY 1168: the menu says the same; 1425: Engine → Compute too; 3444: the chain when it decodes
     YueVaes.repaint();
     paintVaeSeg();                                     // HERESY 3124
   }
@@ -1841,12 +1857,17 @@
   $("decoders").addEventListener("change", function () {
     store("yue2.vae", selectedVae());
     paintVaeSeg();                                     // HERESY 3124
-    if ($("vaePick")) $("vaePick").value = selectedVae();
-    if ($("setVae")) $("setVae").value = selectedVae();
+    syncVaePick();                                     // HERESY 3444
     YueVaes.repaint();
   });
   ["vaePick", "setVae"].forEach(function (id) {             // HERESY 1168: the ☰ menu's VAE; 1425: Engine → Compute's
     if ($(id)) $(id).addEventListener("change", function () {
+      if (chainHere() && this.value === STATE.vae256.name) {   // HERESY 3444: the chain decodes the songs to come; the engine's decoder under it as it was
+        store("yue2.chainAuto", null); syncVaePick();
+        toast("VAE for the songs to come: " + STATE.vae256.label);
+        return;
+      }
+      if (chainHere()) store("yue2.chainAuto", "off");
       checkVae(this.value);
       store("yue2.vae", selectedVae());
       toast("VAE for the songs to come: " + vaeLabel(selectedVae()));
@@ -4705,6 +4726,7 @@
       if (!plays && !job.lost) chimeFor(job, true);   // HERESY 1275: the end heard, unless the new song itself is; 2132: no chime over a loss
       var guarded = job.takes.filter(function (n) { return !/^session-/.test(n); });
       if (job.kind !== "external" && tailGuard() && guarded.length) guardTails(guarded, false);   // HERESY 2056: the tail guards, when chosen
+      if (job.kind !== "external" && chainAuto()) guarded.forEach(function (n) { var t = findTake(n); if (t && !/-rs256$/.test(n) && t.vae !== "rs-256") decode256(t, true); });   // HERESY 3437
     }).catch(function (error) {
       job.error = error.message;
       settle(job, "failed");
@@ -4749,8 +4771,12 @@
 
   // Versions and sound variations get titles of their own ("· v2", "· sound 3"),
   // written into the library so every page sees the same names.
-  function nameVersions(job) {
+  function nameVersions(job, again) {
     if (job.kind !== "song" || (!job.versioned && job.variations < 2)) return Promise.resolve();
+    // HERESY 3311: a take of the run not in the list as read (the read failed, or the library had not filed it yet): read once more, then named;
+    // skipped without a word it kept the bare title for good
+    if (!again && job.takes.some(function (name) { return !/^session-/.test(name) && !findTake(name); }))
+      return refreshLibrary().catch(function () {}).then(function () { return nameVersions(job, true); });
     var chain = Promise.resolve();
     job.takes.forEach(function (name) {
       var take = findTake(name);
@@ -6459,6 +6485,13 @@
     STATE.defaults = props.defaults || {};
     STATE.vaesAll = Array.isArray(props.vaes) && props.vaes.length ? props.vaes
       : [{ name: "standard", label: "Standard", repo: "m-a-p/YuE2-Vae" }];
+    // HERESY 3313 (Viktor 08.12.2026, Engine → Defaults: «rs-x3-v3» and «rs-x3-v3s» beside «RS x3 v1»): the engine labels only the decoders it was built
+    // knowing; a newer one of the family comes with its folder's name, and is shown as the family names it
+    STATE.vaesAll.forEach(function (v) { if (v) v.label = vaeFamily(v); });
+    // HERESY 3421: the 256 chain (U1 → D256-W) is the lab's, not the engine's: asked with each props applied (at load, and when the engine's change);
+    // an older lab, or no weights in the chain's place, offers nothing
+    fetch("/lab/vae256").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { STATE.vae256 = d && d.ok ? d : null; STATE.vae256Info = d || null; paintDecodeSwitch(); chainOffer(); if (STATE.vaes) paintVaes(); },   // 3444: the lists offer it
+      function () { STATE.vae256 = null; });
     // HERESY 2306 (Viktor 10.11.2026: «прикручивай основным VAE версию 1… отказываемся от YuE2 VAE декодеров»): when our own decoders
     // are there, the choices are ours alone; m-a-p's stay known (the encoder, and the takes made with them keep their name)
     STATE.vaes = vaeChoices();                       // HERESY 2307: the user's own pick, else ours
@@ -6559,10 +6592,17 @@
   var MODEL_SIZES = { BF16: "7.2 GB", Q8_0: "3.8 GB", Q6_K: "2.9 GB", Q5_K_M: "2.6 GB" };
   // HERESY 1490 (Viktor 16.10.2026: «более полные имена: стоковые веса `YuE2 ...`, мёрджи `YuE2 IRA/IRAE ...`»): a backbone by its file's
   // name (start.sh offers YuE2-3B-<name>.gguf, wherever under models/engine/ it lies, as <name>): «YuE2 BF16», «YuE2 IRA Q8_0»; its size by its quant; what it is
-  function modelSize(m) { return MODEL_SIZES[String(m).split("-").pop()] || ""; }
+  // HERESY 3428 (Viktor 13.12.2026: «На HF лежит BF16 весом в 9.18GB… а в Студии… 7.2GB… жёстко вшито как YuE2-3B?»): yes, the table was the 3B's by format;
+  // now each file's own size, from the lab (/lab/models/merges, sizes); the table only for m-a-p's own names while the lab is not asked yet
+  function modelSize(m) {
+    var b = MERGES.sizes && MERGES.sizes[m];
+    if (b) return (b / 1e9).toFixed(1) + " GB";
+    return String(m).indexOf("-") < 0 ? MODEL_SIZES[m] || "" : "";
+  }
   // HERESY 1689 (Viktor 21.10.2026: «чтобы они правильно и в своей последовательности прописывались в барном дроплауне выбора модели и её форматности»):
   // a merge's own name kept whole, only its format set apart: «YuE2 IRAE-IR BF16»
-  function modelLabel(m) { if (!m) return m; var parts = String(m).split("-"), q = parts.pop(); return "YuE2 " + (parts.length ? parts.join("-") + " " : "") + q; }
+  // HERESY 3428: a model's own version stands apart as a word: RS-FTW-4.6B-v2-BF16 is «YuE2 RS-FTW-4.6B v2 BF16», its file as published to come
+  function modelLabel(m) { if (!m) return m; var parts = String(m).split("-"), q = parts.pop(); return "YuE2 " + (parts.length ? parts.join("-").replace(/[-_]v(\d+)$/i, " v$1") + " " : "") + q; }
   // HERESY 1490c · 1689: m-a-p's own first; the merges in their lineage (IRA, IRAE, IRAEv2, IRAEv3, IRAE-IR); our own fine-tunes (RS-…) by name; any
   // other by name; within each, the formats from the fullest: BF16, Q8_0, Q6_K_L, Q6_K, Q5_K_L, Q5_K_M
   // HERESY 3131 (Viktor 01.12.2026: the backbone's list by sections, each under a row naming it in full): the grown models first (YuE2-RS-FTW,
@@ -6593,14 +6633,14 @@
   // никому»): what each merge carries, read by the lab from its file (merge-loras writes it there, the quants keep it): its adapters and
   // their strengths after its name in Compute's list, and line by line in the tips of both selectors and of each entry. The lab away:
   // the names alone, as before, and asked again in half a minute
-  var MERGES = { merges: {}, errors: {}, key: null, failed: null, retry: 0 };
+  var MERGES = { merges: {}, errors: {}, sizes: {}, key: null, failed: null, retry: 0 };
   function loadMerges(models) {
     var key = (models || []).join("|");
     if (key === MERGES.key || (key === MERGES.failed && Date.now() < MERGES.retry)) return;   // another list is asked at once
     MERGES.key = key;
     fetch("/lab/models/merges").then(function (r) { return r.ok ? r.json() : Promise.reject(new Error(r.status)); }).then(function (d) {
       if (MERGES.key !== key) return;
-      MERGES.merges = (d && d.merges) || {}; MERGES.errors = (d && d.errors) || {};
+      MERGES.merges = (d && d.merges) || {}; MERGES.errors = (d && d.errors) || {}; MERGES.sizes = (d && d.sizes) || {};   // HERESY 3428
       if (STATE.settings) { paintModelPick(STATE.settings); fillSetModel(STATE.settings, true); }
     }).catch(function () { if (MERGES.key === key) { MERGES.key = null; MERGES.failed = key; MERGES.retry = Date.now() + 30000; } });
   }
@@ -7668,6 +7708,8 @@
     if (take.seconds) eyebrow.push(clock(take.seconds) + " long");
     if (take.render_seconds && !blindHere) eyebrow.push("made in " + clock(take.render_seconds));
     $("takeEyebrow").textContent = eyebrow.map(tr).join(" · ");   // HERESY 1166
+    var speed = blindHere ? null : takeSpeed(take);    // HERESY 3361: the run's real time and its device beside «made in»; blind, none
+    if (speed) $("takeEyebrow").insertAdjacentHTML("beforeend", " · " + speedHtml(speed, escape));
     // HERESY 1026: the take's ID, the folder name on disk; a click copies it
     if (!blindHere) $("takeEyebrow").insertAdjacentHTML("beforeend", ' · <button type="button" class="take-id mono" data-tip="The take\'s ID (its folder in outputs/). Click to copy."><span translate="no">' +
       escape(take.name) + "</span></button>");   // HERESY 1166: the name kept, the tip translated
@@ -7928,8 +7970,30 @@
     var tip = pl > 0 && rq && rq.duration ? tr("The score the music follows lasts {0} at its own tempo, of the {1} asked: Max length is a ceiling, and past the score's end the music has no plan to follow.").replace("{0}", clock(pl)).replace("{1}", clock(rq.duration)) : "";
     return field("Plan length", escape(shown), shown, "Plan length", "num", tip);
   }
+  // HERESY 3361 (Viktor 05.12.2026: «на паспорт карточек Музыканта и Чтеца… добавить бы просчёт RTF… Многих интересует, какая скорость генераций
+  // аудио»): a take's real-time factor from the run that made it, as its meta.json keeps it ("rtf": the engine's for a song and for a decode, the
+  // Narrator's for a reading): the run's audio over its seconds, «×1.3 of real time» (1.3 s of audio a second), the device it ran on as the engine
+  // names it (CUDA0, SYCL0, Vulkan0, CPU; the Narrator's XPU0) and the device's own name in the tip. A decode of kept latents ran the decoder alone
+  // and says so. A take made before keeps no run: none, never a guess from render_seconds (a run of several takes was divided by one take's length).
+  // The Librarian's datasheet of a song (heresy-collection.js) and of a reading (heresy-reader.js) say it through window.ruachTakeSpeed
+  function takeSpeed(take) {
+    var r = take && take.rtf, audio = r ? Number(r.audio) : 0, secs = r ? Number(r.seconds) : 0;
+    if (!r || typeof r !== "object" || !(audio > 0) || !(secs > 0)) return null;
+    var x = audio / secs, n = x >= 10 ? String(Math.round(x)) : x >= 0.095 ? x.toFixed(1) : x.toFixed(2);
+    var backend = String(r.backend || ""), device = String(r.device || ""), decode = r.run === "decode";
+    var tip = tr(+r.takes > 1 ? "The run that made it and its other takes: {0} s of audio in {1} s on {2}" : "The run that made it: {0} s of audio in {1} s on {2}")
+      .replace("{0}", audio.toFixed(1)).replace("{1}", secs.toFixed(1)).replace("{2}", device || backend || "?");
+    return { x: x, said: tr((decode ? "×{0} of real time, the decoder alone" : "×{0} of real time").replace("{0}", n)), backend: backend, device: device, decode: decode, tip: tip };
+  }
+  // its words and its device's name, its tip on both (esc: the caller's escape)
+  function speedHtml(sp, esc) {
+    return '<span class="take-rtf" data-tip="' + esc(sp.tip) + '">' + esc(sp.said) + (sp.backend ? ' \u00b7 <span translate="no">' + esc(sp.backend) + "</span>" : "") + "</span>";
+  }
+  window.ruachTakeSpeed = function (take) { var sp = takeSpeed(take); return sp ? { x: sp.x, said: sp.said, backend: sp.backend, device: sp.device, decode: sp.decode, tip: sp.tip,
+    html: function (esc) { return speedHtml(sp, esc); } } : null; };
   function medcard(take, req, field, column) {
     var st = take.stages || null, rq = req || {}, music = st && st.music, score = st && st.score, sound = st && st.sound;
+    var speed = takeSpeed(take);   // HERESY 3361
     // HERESY 2545 (the UIX audit of 13.11.2026, №38): a word cell keeps one line, cut with an ellipsis (app.css), its whole words its tip
     var cell = function (label, key, text, cls) { text = String(text); var c = cls === undefined ? "num" : cls; return field(label, escape(text), text, key, c, c === "num" || text.length < 10 ? "" : text); };
     var n = function (v) { return v === undefined || v === null || v === "" ? "\u2014" : String(v); };
@@ -7957,7 +8021,8 @@
       smp(rq.semantic_sampling, "Music") + cell("Length cap", "Length cap", rq.duration ? rq.duration + " s" : "\u2014");
     var run = cell("Solver", "Solver", n(rq.solver), "") + cell("Steps", "Run steps", n(rq.steps || take.steps)) + cell("Sound stage", "Sound stage", sound ? secs(sound.seconds) : "\u2014") +
       cell("Decoder", "Decoder", sound ? secs(sound.vae_seconds) : "\u2014") + cell("Whole run", "Whole run", secs(take.render_seconds)) +
-      cell("Realtime", "Realtime", take.render_seconds && take.seconds ? "\u00d7" + (take.seconds / take.render_seconds).toFixed(2) : "\u2014") +
+      cell("Realtime", "Realtime", speed ? "\u00d7" + speed.x.toFixed(2) : take.render_seconds && take.seconds ? "\u00d7" + (take.seconds / take.render_seconds).toFixed(2) : "\u2014") +   // HERESY 3361: its run's own
+      cell("Device", "Device", speed ? [speed.backend, speed.device].filter(Boolean).join(" \u00b7 ") || "\u2014" : "\u2014", "") +   // HERESY 3361
       cell("Versions \u00d7 variations", "Versions x variations", (rq.lm_batch_size || 1) + " \u00d7 " + (rq.synth_batch_size || 1)) +
       cell("Score guard", "Score guard", tr(rq.score_guard === false ? "off" : "on"), "") +
       cell("Plan a broken score again", "Plan a broken score again", +rq.plan_retries > 0 ? tr("on") + " \u00b7 " + rq.plan_retries : "\u2014", "") +   // HERESY 3108
@@ -8759,7 +8824,8 @@
     var dv = STATE.props && STATE.props.default_vae ? vaeInfo(STATE.props.default_vae) : null;
     if (dv && !offered.some(function (v) { return v.name === dv.name; })) offered.unshift(dv);
     if (take && take.vae && !offered.some(function (v) { return v.name === take.vae; }) && vaeInfo(take.vae)) offered.unshift(vaeInfo(take.vae));
-    if (!take || offered.length < 2) { $("decodeSwitch").innerHTML = ""; return; }
+    var v256 = STATE.vae256 && take && (take.latents || take.vae === STATE.vae256.name) ? STATE.vae256 : null;   // HERESY 3421
+    if (!take || offered.length + (v256 ? 1 : 0) < 2) { $("decodeSwitch").innerHTML = ""; return; }
     var family = familyOf(take), pending = liveReplays(take);
     $("decodeSwitch").innerHTML = '<span class="label">VAE</span>' + offered.map(function (v) {
       var label = escape(v.label || v.name), repo = v.repo || v.name;
@@ -8781,7 +8847,58 @@
         escape((take.latents ? "Decode this take again with this VAE: its own sound, another decoder, in seconds"
                              : "Render this take's sound again with this VAE: it was made before takes kept their latents, so it takes as long as its sound did") +
                "\n" + repo) + '">+ ' + label + "</button>";
-    }).join("");
+    }).join("") + (v256 ? chip256(take, family, v256) : "");
+  }
+
+  // HERESY 3421 (Viktor 11.12.2026: «64-латенты > 256-апскейлер > 256-декодер… внедрения цепочки в Студию для среза 2.2.0»): the 256 chain as one more
+  // decoder of a take that kept its latents. The lab decodes it (U1, the latent upscaler, then D256-W, the decoder of the wider latent) and writes
+  // the version beside the take, its parent, with the same sound seed: the chip then plays it as the engine's decoders' versions are played
+  var DEC256 = {};
+  function chip256(take, family, v) {
+    var label = escape(v.label || v.name), repo = "goldhub/YuE2-VAE-RS-x3 · U1 → D256-W";
+    if (take.vae === v.name) {
+      var held = STATE.playerTake && STATE.playerTake.name === take.name;
+      return '<button type="button" class="chip is-on" aria-pressed="true" data-tip="' + escape((held ? "Playing this version\n" : "This version\n") + repo) + '">' + label + "</button>";
+    }
+    var twin = family.filter(function (t) { return t.vae === v.name && String(t.seed) === String(take.seed); })[0];
+    if (twin) return '<button type="button" class="chip" data-play-take="' + escape(twin.name) + '" aria-pressed="false" data-tip="' + escape("Play this version\n" + repo) + '">' + label + "</button>";
+    if (DEC256[take.name]) return '<button type="button" class="chip ghosted" disabled>Rendering ' + label + "\u2026</button>";
+    return '<button type="button" class="chip ghosted" data-add-vae256="' + escape(take.name) + '" data-tip="' +
+      escape("Decode this take again with this VAE: its own sound, another decoder, in seconds\n" + repo) + '">+ ' + label + "</button>";
+  }
+  // HERESY 3437: the chain the Studio's decoder on an NVIDIA card. Its weights not here: offered once (the part «extras», Engine → Models' own fetch, which
+  // brings x3 v2 too, the processor's). Here: every new take decoded by it as it lands (auto), its version opened in the take's place once made
+  function chainAuto() { return !!(STATE.vae256 && STATE.vae256Info && STATE.vae256Info.cuda) && recall("yue2.chainAuto") !== "off"; }
+  function chainOffer() {
+    var d = STATE.vae256Info;
+    if (!d || d.ok || !d.cuda || LLM_SCOPE || recall("yue2.chainOffered") === "1") return;
+    store("yue2.chainOffered", "1");
+    toast(tr("The 256 chain (U1 + D256) is the Studio's decoder on an NVIDIA card from 2.2.0: cleaner and brighter, without the 150 Hz frame hum. Its weights (0.85 GB) are not here yet."), "good",
+      { label: tr("Fetch them"), fn: function () {
+        api("/lab/weights/fetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ part: "extras" }) })
+          .then(function () { toast(tr("Fetching the 256 chain: Engine → Models shows how far it is")); }, function (e) { toast(e.message, "bad"); });
+      } });
+  }
+  function decode256(take, auto) {
+    if (DEC256[take.name] || !STATE.vae256) return;
+    DEC256[take.name] = true;
+    paintDecodeSwitch();
+    if (!auto) toast("Decoding " + displayTitle(take) + " with the " + STATE.vae256.label + " VAE…");
+    var ask = function () {
+      return fetch("/lab/decode256?name=" + encodeURIComponent(take.name)).then(function (r) { return r.json().then(function (d) { return { code: r.status, d: d || {} }; }); });
+    };
+    var loop = function () {
+      return ask().then(function (x) {
+        if (x.code === 200 && x.d.status === "done") return refreshLibrary().then(function () {
+          delete DEC256[take.name]; paintDecodeSwitch();
+          var v = take.name.slice(0, 190) + "-rs256";   // HERESY 3437: the chain's version in the take's place, when that take is the one open
+          if (auto && STATE.take && STATE.take.name === take.name && findTake(v)) openTake(v, { keep: true });
+        });
+        if (x.code >= 400 || x.d.status === "failed") throw new Error(x.d.error || ("HTTP " + x.code));
+        return new Promise(function (res) { setTimeout(res, 3000); }).then(loop);
+      });
+    };
+    loop().catch(function (e) { delete DEC256[take.name]; paintDecodeSwitch(); if (auto) console.warn("the 256 chain on " + take.name + ": " + e.message); else toast(e.message, "bad"); });
   }
 
   function paintSoundSwitch() {
@@ -8808,6 +8925,7 @@
   function onSwitchClick(event) {
     hideTip();
     var play = event.target.closest("[data-play-take]"), add = event.target.closest("[data-add-vae]");
+    if (event.target.closest("[data-add-vae256]") && STATE.take) decode256(STATE.take);   // HERESY 3421
     // Switching keeps the playback position, so A/B listening compares the same bar.
     if (play) openTake(play.dataset.playTake, { keep: true });
     if (add && STATE.take) {
@@ -8958,7 +9076,7 @@
   // multistep. В API оставить midpoint… Euler остаётся как черновой семплер»): the page offers Multistep, Heun and Euler (a draft); Midpoint, the
   // original YuE2's, only in the engine's API; every solver a request, a stored choice or a card brings is read through solverOf
   var SOLVER_NAMES = { multistep: "Multistep", heun: "Heun", euler: "Euler" };
-  function solverOf(v) { return v === "heun" || v === "euler" ? v : "multistep"; }   // hoisted: a draft read at the start comes before SOLVER_NAMES
+  function solverOf(v) { return v === "heun" || v === "euler" ? v : v ? "multistep" : "heun"; }   // 3430: none named is the default, Heun; midpoint and the unknown still sing Multistep   // hoisted: a draft read at the start comes before SOLVER_NAMES
   function alsoState() { try { return JSON.parse(recall("yue2.alsoSolvers") || "{}") || {}; } catch (e) { return {}; } }
   function alsoChosen() {
     var st = alsoState(), main = $("odeSolver").value;
@@ -9024,6 +9142,9 @@
       Object.keys(change).forEach(function (key) { body[key] = change[key]; });
       body.parent = take.session ? "" : take.name;
       if (!change.title) body.title = displayTitle(take);
+      // HERESY 3356 (the verifier of 3355): no backbone added here. A decode of kept latents runs none, and the engine names its take after the take
+      // it decodes; a sound sung again is sung on the request's own backbone, else the Engine's choice, and named after it. 3355 sent the take's own
+      // with every replay: it changed what a new sound was sung on and wrote a backbone into each child's request
       return submitJob(body, { kind: "replay", title: body.title, parent: take.name, what: what });
     }).then(function (job) {
       paintDecodeSwitch();
@@ -10886,7 +11007,7 @@
       if (r) { store(r.dataset.def, r.value === r.dataset.defIs ? null : r.value); applyLookDefaults(); }
     });
     $("defaultsReset").addEventListener("click", function () {
-      ["yue2.seekBtn", "yue2.seekKey", "yue2.seekKeyShift", "yue2.holdStart", "yue2.clickPlay", "yue2.playNew", "yue2.tailGuard", "yue2.dblPlay", "yue2.samplingExpert", "yue2.showDisliked", "yue2.pbRest", "yue2.tips", "yue2.hintLines", "yue2.infoDots", "yue2.sysbar", "yue2.keyHints", "yue2.vaesActive", "yue2.waitAsk", "yue2.liveSpectrum", "yue2.daw.next", "yue2.takeCards", "yue2.trBaseRemember"].forEach(function (k) { store(k, null); });   // HERESY 3172: the DAW's next features off again; 3186: the take cards
+      ["yue2.seekBtn", "yue2.seekKey", "yue2.seekKeyShift", "yue2.holdStart", "yue2.clickPlay", "yue2.playNew", "yue2.tailGuard", "yue2.dblPlay", "yue2.samplingExpert", "yue2.showDisliked", "yue2.pbRest", "yue2.tips", "yue2.hintLines", "yue2.infoDots", "yue2.sysbar", "yue2.keyHints", "yue2.vaesActive", "yue2.waitAsk", "yue2.liveSpectrum", "yue2.daw.next", "yue2.takeCards", "yue2.cmpOne", "yue2.trBaseRemember"].forEach(function (k) { store(k, null); });   // HERESY 3172: the DAW's next features off again; 3186: the take cards
       defaultsChanged();
       refreshVaeChoices();                          // HERESY 2307
       if (window.HeresySysBar) window.HeresySysBar.apply();   // HERESY 2299
@@ -10894,6 +11015,85 @@
   }
   window.ruachPaintDefaults = paintDefaults;
   paintSeekTips(); paintDefaults();
+  // HERESY 3334 (the verifier of 3333: a card of 1200 to about 1520 px in three columns cut the longest choices mid-word, «sofort, gestreamt mit
+  // dem eigenen Puffer des Bro…» at 1600 × 900, the system bar's «in the Artist, the Refiner, the Videogra…» at 1760): Defaults stands in three
+  // columns only where every choice reads whole in its third. Each option's words measured in its select's own font (so the language, the theme's
+  // font and the text size each count), the selects' room read in three columns and in two; where three cut a choice two show whole, the card
+  // keeps two (.def-two, app.css). A choice its field's 34em cuts in two columns as well does not hold the three back.
+  // HERESY 3394 (the re-verifier of 3334: under a card of 1200 px, 3333's own two columns, the Library's part with System on the right has some 29 px
+  // less room for a choice's words than the left, its line and padding; Italian's «nell'Artista, nel Rifinitore, nel Videografo e nell'Addestratore»,
+  // 379.9 px in 370.8 at 1280 × 800 in the Studio's Raleway): in two columns, where a column's choice is cut and the other column's choices can spare
+  // the room, the line between them moves (--def-give, app.css) by half of what the one lacks and the other's tightest choice spares, so neither is
+  // left at its edge (the step row's three narrow at a third of the pace, so the player's column keeps a little more); it stays only if no choice is
+  // cut then and nothing passes a part's edge. Where two columns still cut a choice one column shows whole (a larger text size in a narrow window:
+  // live at 1280 × 800 with the text at +2 pt the system bar's choice in English, Italian, Spanish, Greek and German), the card takes one column
+  // (.def-one, app.css), as under 700 px
+  function defaultsCols() {
+    var card = $("defaultsCard");
+    if (!card || !card.offsetWidth) return;              // hidden: measured when it shows (its heading's size changes)
+    var sels = Array.prototype.slice.call(card.querySelectorAll(".look-parts select"));
+    var cv = defaultsCols.cv || (defaultsCols.cv = document.createElement("canvas").getContext("2d"));
+    var need = sels.map(function (s) {
+      var cs = getComputedStyle(s), w = 0;
+      cv.font = cs.font || cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+      if ("letterSpacing" in cv) cv.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
+      Array.prototype.forEach.call(s.options, function (o) { w = Math.max(w, cv.measureText(o.text).width); });
+      return w;
+    });
+    function defRoom(s, i) {                             // the room for the words less the longest option's (negative: cut); null for a select not laid out
+      var cs = getComputedStyle(s), r = s.getBoundingClientRect().width;
+      if (!r) return null;
+      return r - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) + 0.5 - need[i];
+    }
+    function cut() {                                     // the selects whose longest option is wider than the room for its words
+      return sels.map(function (s, i) { var d = defRoom(s, i); return d !== null && d < 0; });
+    }
+    function defBalance() {                              // HERESY 3394: two columns, the line moved where one column's choice is cut and the other's spare it
+      var d = sels.map(defRoom), lack = [0, 0], spare = [Infinity, Infinity], give = 0;
+      var capped = sels.map(function (s, i) {            // wider than its field's 34em: cut in any column, it asks for no room
+        var f = s.closest(".field"), cs = getComputedStyle(s), cap = f ? parseFloat(getComputedStyle(f).maxWidth) : NaN;
+        return need[i] + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth) > cap;
+      });
+      sels.forEach(function (s, i) {
+        var c = s.closest(".def-p3") ? 1 : 0;            // the Library's part with System and Hints, or the player's and the engine's
+        if (d[i] === null || capped[i]) return;
+        if (d[i] < 0) lack[c] = Math.max(lack[c], -d[i]); else spare[c] = Math.min(spare[c], d[i]);
+      });
+      if (lack[1] && !lack[0] && isFinite(spare[0]) && spare[0] > lack[1]) give = (spare[0] + lack[1]) / 2;
+      else if (lack[0] && !lack[1] && isFinite(spare[1]) && spare[1] > lack[0]) give = -(spare[1] + lack[0]) / 2;
+      if (!give) return cut();
+      card.style.setProperty("--def-give", give.toFixed(1) + "px");
+      var after = cut(), spill = Array.prototype.some.call(card.querySelectorAll(".look-parts > .look-part"), function (p) { return p.scrollWidth > p.clientWidth + 1; });
+      if (spill || after.some(function (c, i) { return c && !capped[i]; })) { card.style.removeProperty("--def-give"); return cut(); }
+      return after;
+    }
+    card.classList.remove("def-two", "def-one");
+    card.style.removeProperty("--def-give");
+    var three = cut();
+    if (three.indexOf(true) < 0) return;
+    card.classList.add("def-two");
+    var two = defBalance();
+    var keep = three.some(function (c, i) { return c && !two[i]; });
+    card.classList.toggle("def-two", keep);
+    if (!keep) card.style.removeProperty("--def-give");
+    var still = keep ? two : three;
+    if (still.indexOf(true) < 0) return;
+    card.classList.add("def-one");                       // HERESY 3394: one column, kept only where it shows whole a choice the columns cut
+    var one = cut();
+    if (still.some(function (c, i) { return c && !one[i]; })) { card.classList.remove("def-two"); card.style.removeProperty("--def-give"); }
+    else card.classList.remove("def-one");
+  }
+  var defaultsColsSoon = (function () { var raf = 0; return function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(defaultsCols); }; })();
+  if ($("defaultsCard")) {
+    // shown, or its width or text size changed (its heading's box), a language, a font, a theme or the fonts loaded: measured in the next frame, so
+    // the change it makes is never a ResizeObserver's loop (1148)
+    if (window.ResizeObserver && $("defaultsCard").querySelector("h3")) new ResizeObserver(defaultsColsSoon).observe($("defaultsCard").querySelector("h3"));
+    window.addEventListener("resize", defaultsColsSoon);
+    window.addEventListener("ruach-lang", defaultsColsSoon);
+    window.addEventListener("ruach-fonts", defaultsColsSoon);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", defaultsColsSoon);
+    new MutationObserver(defaultsColsSoon).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
   // HERESY 1275 (Viktor 28.09.2026: «звуковое оповещение при окончании генерации»): a sound when a run made here ends, two
   // notes up when it is done, two down when it failed; made here (no file), as loud as the player, none when it is muted
   function runChime() { return recall("yue2.runChime") !== "off"; }
@@ -10970,10 +11170,43 @@
   $("nextTake").addEventListener("click", function () { stepTake(1); });
   paintPlayOn();
   audio.addEventListener("emptied", markPlaying);
-  audio.addEventListener("error", function () {          // HERESY 1053: an older server, no FLAC: the WAV, as before
+  // HERESY 3314 (07.12.2026: Viktor in the compare window, the Studio restarted under him, and the lift went, then Opus, then the FLAC, the whole session
+  // fallen to WAV with the red «No FLAC route»): a stream cut is not a missing route. Before the ways below, the address that failed is asked
+  // again. A refusal (a 4xx, a 500 or 501) is what they were made for, and they go on. No answer, or the engine's 502, 503 or 504 for a lab away,
+  // is the Studio gone for a moment: asked every 2 s, the same address plays again from its second once it answers (90 s at most, 15 s for a lab
+  // that stays away), and only if it never does, the ways below. A take changed meanwhile drops it; an address mended in the last minute that
+  // fails again goes to them at once, as does a 200 for an element that did not lose its connection (a file the browser cannot play answers 200 too)
+  var CUT_BACK = {};
+  function streamAnswer(url) {                         // the status the address gets now, 0 when nothing answers
+    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 5000);
+    return fetch(url, { headers: { Range: "bytes=0-1" }, cache: "no-store", signal: ctl.signal }).then(function (r) {
+      clearTimeout(timer);
+      if (r.body) r.body.cancel().catch(function () { /* gone already */ });
+      return r.status;
+    }, function () { clearTimeout(timer); return 0; });
+  }
+  audio.addEventListener("error", function () {
+    var src = audio.getAttribute("src") || "", t0 = Date.now(), lab = 0, waited = false, net = !!audio.error && audio.error.code === 2, wanted = playWanted;
+    if (!/^\/(?:lab|library)\//.test(src) || t0 - (CUT_BACK[src] || 0) < 60000) { playerFailed(wanted); return; }
+    var at = LIFT.pend ? LIFT.pend.at : audio.currentTime, go = LIFT.pend ? LIFT.pend.go : wanted;
+    (function ask() {
+      streamAnswer(src).then(function (st) {
+        if ((audio.getAttribute("src") || "") !== src) return;   // another take, or another way, since
+        var away = st === 0 || st === 502 || st === 503 || st === 504;
+        lab = away && st ? lab || Date.now() : 0;
+        if (away && Date.now() - t0 < 90000 && !(lab && Date.now() - lab > 15000)) { waited = true; setTimeout(ask, 2000); return; }
+        if (away || st >= 400 || !(waited || net)) { playerFailed(wanted); return; }
+        CUT_BACK[src] = Date.now();
+        audio.src = src;
+        audio.addEventListener("loadedmetadata", function () { try { if (at > 0) audio.currentTime = at; } catch (e) { /* not seekable yet */ } if (go) realPlay().catch(playRefused); }, { once: true });
+      });
+    })();
+  });
+  // wanted: playWanted as the error came (a pause may be heard after it, while the address is asked)
+  function playerFailed(wanted) {                      // HERESY 1053: an older server, no FLAC: the WAV, as before
     var lc = liftOf(audio.getAttribute("src") || "");
     if (lc) {                                          // HERESY 2835: its lifted copy would not play: the take's own file, and why
-      var lat = LIFT.pend ? LIFT.pend.at : audio.currentTime, lgo = LIFT.pend ? LIFT.pend.go : playWanted;
+      var lat = LIFT.pend ? LIFT.pend.at : audio.currentTime, lgo = LIFT.pend ? LIFT.pend.go : wanted;
       liftCancel();
       LIFT.broken[lc.src] = true; LIFT.why = "the browser would not play its copy";
       audio.src = lc.src;
@@ -10982,7 +11215,7 @@
       return;
     }
     if (liftStreamOf(audio.getAttribute("src") || "") && audio.dataset.url) {   // HERESY 2837: the lab's lifted stream refused (a take with no WAV, an older lab)
-      var sat = LIFT.pend ? LIFT.pend.at : audio.currentTime, sgo = LIFT.pend ? LIFT.pend.go : playWanted;
+      var sat = LIFT.pend ? LIFT.pend.at : audio.currentTime, sgo = LIFT.pend ? LIFT.pend.go : wanted;
       liftCancel();
       LIFT.broken[audio.dataset.url] = true; LIFT.why = "the lab could not lift it on the fly";
       audio.src = audio.dataset.url;
@@ -10994,7 +11227,7 @@
     if (/^blob:/.test(src)) src = audio.dataset.url || "";   // HERESY 1746: what failed is the element's own src; a held take's blob is its address
     if (src.indexOf("/lab/listen?") === 0 && STATE.playerTake && !STATE.opusOff) {   // HERESY 1851: no Opus from the lab: the FLAC, as before
       STATE.opusOff = true;
-      var oat = audio.currentTime, otake = STATE.playerTake, oasked = playWanted;
+      var oat = audio.currentTime, otake = STATE.playerTake, oasked = wanted;
       audio.dataset.url = playerAudioUrl(otake); HOLD.url = ""; holdPaint();
       audio.src = playerAudioUrl(otake);
       try { audio.currentTime = oat; } catch (e) { /* not seekable yet */ }
@@ -11006,13 +11239,13 @@
     STATE.listenOff = true;
     // HERESY 1361: a take asked to play goes on; asked as the events say it (playWanted): Chrome has paused the element silently by the
     // time its error is heard (measured: a capture listener still saw it playing, this handler paused, no pause event between)
-    var at = audio.currentTime, take = STATE.playerTake, asked = playWanted;
+    var at = audio.currentTime, take = STATE.playerTake, asked = wanted;
     audio.dataset.url = wavUrl(take); HOLD.url = ""; holdPaint();   // HERESY 1746: the WAV plays from the stream
     audio.src = wavUrl(take);
     try { audio.currentTime = at; } catch (e) { /* not seekable yet */ }
     if (asked) audio.play().catch(playRefused);
     toast("No FLAC route on this server: the player plays the WAVs this session", "bad");
-  });
+  }
 
   // HERESY 1854 (Viktor 29.10.2026: «Только по кнопке, но с жирным красным сигнальным маркером в плеере и на карточке клипа»): a take whose timing
   // heard its lyrics stop before their end says so in signal red, beside its title in the player and in its card in the Takes column
@@ -12375,7 +12608,8 @@
 
   /* -------------------------------------------------------------- library */
 
-  var libraryAsk = 0;
+  // HERESY 3311: libraryNewest, the newest read's promise: an older reply landing after it was asked waits for it (see below)
+  var libraryAsk = 0, libraryNewest = null;
   function refreshLibrary() {
     if (!STATE.library) {
       STATE.takes = STATE.session.slice();
@@ -12384,9 +12618,13 @@
       return Promise.resolve();
     }
     var ask = ++libraryAsk;
-    return api("/library").then(function (data) {
-      if (ask !== libraryAsk) return;   // an older reply landing after a newer one
+    var read = api("/library").then(function (data) {
+      // an older reply landing after a newer one is not painted; HERESY 3311: and its caller waits for the newer one, so what it does next (the
+      // versions' titles, a take opened) finds the library as it is now: resolved at once, the titler found none of the first pass's takes, which
+      // a big library read slowly while the second pass ran, and left them «Batch Song» for good (the full runs of 07.12)
+      if (ask !== libraryAsk) return libraryNewest;
       STATE.takes = STATE.session.concat((data && data.takes) || []);
+      setTimeout(function () { try { window.dispatchEvent(new CustomEvent("ruach-library")); } catch (e) { /* no CustomEvent */ } }, 0);   // HERESY 3435: the compare window drops what left
       if (STATE.take) {
         var fresh = findTake(STATE.take.name);
         if (fresh) { STATE.take = fresh; paintTakeHead(); paintTakeMeta(); }
@@ -12397,6 +12635,8 @@
       restorePostTake();   // HERESY 1132
       restorePlayer();     // HERESY 1258: after the Refiner's take, so the player's own comes back over it
     });
+    libraryNewest = read;
+    return read;
   }
 
   function markActive() {
@@ -15011,6 +15251,15 @@
       }
       store("yue2.ab2Default", "1");
     }
+    // HERESY 3430 (Viktor 13.12.2026: «HEUN 64 выставь основным… отныне всё пелось на HEUN 64 по дефолту»): the form at the old default (AB2 at 48) moved once to Heun at 64
+    if (!recall("yue2.heun64Default")) {
+      var was48 = parseInt($("odeSteps").value, 10);
+      if ($("odeSolver").value === "multistep" && (!isFinite(was48) || was48 === 48)) {
+        $("odeSolver").value = "heun"; $("odeSteps").value = String(PAGE_STEPS); syncStepsRange();
+        $("odeSolver").dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      store("yue2.heun64Default", "1");
+    }
   }
   // input и change — поля и ползунки; click — кости сидов, New song, Reuse:
   // они меняют форму без события ввода. Всплытие ловим на document.
@@ -15647,14 +15896,21 @@
   if (window.HeresyUpdates) window.HeresyUpdates.init({ toast: toast,
     hub: function () { if (window.HeresyCollection && window.HeresyCollection.hubOpen) window.HeresyCollection.hubOpen(); },
     models: function (part) {                       // HERESY 3095: the window after an update opens Engine → Models and LoRAs at the new part's row
-      if ($("view-engine").classList.contains("is-hidden")) show("engine");
-      engineTab("models");
-      if (window.HeresyWeights) window.HeresyWeights.load().then(function () {
-        var row = document.querySelector('#wtParts .wt-part[data-part="' + String(part || "").replace(/[^a-z]/g, "") + '"]');
-        if (row) row.scrollIntoView({ block: "center" });
-      });
+      // HERESY 3329: through the card's own button where it knows the part (the Stemmer engines), so the row is there where no check has run
+      if (window.HeresyWeights && window.HeresyWeights.openAt) {
+        return window.HeresyWeights.openAt(String(part || "")).then(function (ok) { if (!ok) openModelsAt(part); });
+      }
+      openModelsAt(part);
     },
     idle: function () { return !STATE.jobs.some(function (j) { return isLive(j); }); } });
+  function openModelsAt(part) {                     // the card at a part's row, as the last check lists it (3095)
+    if ($("view-engine").classList.contains("is-hidden")) show("engine");
+    engineTab("models");
+    if (window.HeresyWeights) window.HeresyWeights.load().then(function () {
+      var row = document.querySelector('#wtParts .wt-part[data-part="' + String(part || "").replace(/[^a-z]/g, "") + '"]');
+      if (row) row.scrollIntoView({ block: "center" });
+    });
+  }
   // HERESY 1169 (Viktor: «…продублировать в правильных местах в самом Огранщике»): the Refiner's ways out, to the same window
   all("#postDaw, [data-daw-open]").forEach(function (b) { b.addEventListener("click", function () { if (window.HeresyDaw) window.HeresyDaw.open(); }); });
   if ($("postTree")) $("postTree").addEventListener("click", function () { if (STATE.take && window.HeresyLineage) window.HeresyLineage.open(STATE.take.name); });   // HERESY 1992
@@ -15805,14 +16061,19 @@
         bulk ? null : { icon: "\u223f", label: "Check its end now", hint: "where its sound comes back after a silence; sung to the end? (Whisper)", action: function () { guardTails([name], true); } },
         { label: "On every new take", hint: "off unless chosen; Whisper only while a card has room", checked: tailGuard(), action: function () { setTailGuard(!tailGuard()); } }
       ].filter(Boolean) } : null,
+      // HERESY 3437: the 256 chain on every new take, on unless turned off here (with an NVIDIA card and its weights here)
+      !take.session && STATE.vae256 && STATE.vae256Info && STATE.vae256Info.cuda ? { icon: "\u2194", label: "The 256 chain", items: [
+        { label: "On every new take", hint: "its version plays in the new take's place; the engine's stays beside it", checked: chainAuto(), action: function () { store("yue2.chainAuto", chainAuto() ? "off" : null); syncVaePick(); } }   // 3444: the VAE lists say it
+      ] } : null,
       // HERESY 2434 (Viktor 12.11.2026: «Виспер нужно опцией в Чтеце… или постпроцессингом того же трека»): a Narrator's take heard by Whisper
       // afterwards (heresy-reader.js, lab/reader.py check): the letters off and the words flagged into its note and beside it, its audio untouched
       !take.session && !bulk && row && row.realm === "reader" && row.no_train && window.RuachReaderCheck && window.RuachReaderWords
         ? { icon: "\ud83c\udfa7", label: window.RuachReaderWords.en("reader.wcheck"), hint: window.RuachReaderWords.en("reader.wcheck.hint"), action: function () { window.RuachReaderCheck(name); } } : null,
       // HERESY 1415: its namesakes in one player, two to four of them
-      bulk && bulk.length > 1 ? { icon: "\u2261", label: "Compare the selected\u2026", hint: "2 to 24 of the checked", action: function () { compareTakes(bulk.slice(0, 24)); } } : null,   // HERESY 1716; 1724: twelve
-      // HERESY 2281 · 2286: two to four checked: First and second on them (1991's analyzer), each against the first checked
-      bulk && bulk.length >= 2 && bulk.length <= 4 && window.HeresyAB ? { icon: "\u25e7", label: "Compare: first and second", hint: "two to four, each against the first checked", action: function () {
+      bulk && bulk.length > (window.ruachCmpOne() ? 0 : 1) ? { icon: "\u2261", label: "Compare the selected\u2026", hint: bulk.length === 1 ? "this one alone: its spectrum and harmonics" : "2 to 24 of the checked", action: function () { compareTakes(bulk.slice(0, 24)); } } : null,   // HERESY 3313: one, with the switch   // HERESY 1716; 1724: twelve
+      // HERESY 2281 · 2286: two to four checked: First and second on them (1991's analyzer), each against the first checked; 3340: against the original when the
+      // Studio knows one among them, and any can be made 1 in the window
+      bulk && bulk.length >= 2 && bulk.length <= 4 && window.HeresyAB ? { icon: "\u25e7", label: "Compare: first and second", hint: "two to four, each against 1: the original if one of them is, else the first checked; in the window any can be made 1", action: function () {
         var side = function (n) { var t = findTake(n); return { name: n, path: "", label: t ? displayTitle(t) : n }; }, all = bulk.map(side);
         all.forEach(function (x) { if (all.filter(function (y) { return y.label === x.label; }).length > 1) x.dup = true; });
         all.forEach(function (x) { if (x.dup) x.label += " \u00b7 " + x.name; });   // namesakes told apart
@@ -17842,7 +18103,8 @@
   }
   function compareTakes(names) {                             // two to four takes in the Refiner's compare player
     var list = names.map(findTake).filter(Boolean);
-    if (list.length < 2) return toast("Tick 2 at least, 24 at most", "bad");   // HERESY 1621; 2043: twelve; 2627: 24
+    var one = window.ruachCmpOne();                          // HERESY 3313: one take, with the experimental switch on
+    if (list.length < (one ? 1 : 2)) return toast(one ? "Tick 1 at least, 24 at most" : "Tick 2 at least, 24 at most", "bad");   // HERESY 1621; 2043: twelve; 2627: 24
     if (list.length > 24) { toast("24 at most: the first 24"); list = list.slice(0, 24); }   // HERESY 1724 («можно смело 12 вместо 6»)
     if (!window.HeresyDerived || !window.HeresyDerived.compareList) return;
     window.HeresyDerived.compareList(baseShown(displayTitle(list[0])) || displayTitle(list[0]), list.map(function (t) {   // HERESY 2057: its case kept
@@ -17858,7 +18120,7 @@
       }) }], { ok: "Compare", wide: true, count: function (v) { return v.length; } })
       .then(function (r) { if (r && r.values) compareTakes(r.values); });
   }
-  window.HeresyCompare = { shown: baseShown, takes: compareTakes, namesakes: function (name) { var t = findTake(name); return t ? namesakes(t).map(function (x) { return x.name; }) : []; }, base: baseTitle };
+  window.HeresyCompare = { has: function (name) { return !!findTake(name); } /* HERESY 3435 */, shown: baseShown, takes: compareTakes, namesakes: function (name) { var t = findTake(name); return t ? namesakes(t).map(function (x) { return x.name; }) : []; }, base: baseTitle };
   window.ruachRefreshLibrary = refreshLibrary;
   if (window.HeresySpectrum) {
     window.HeresySpectrum.init({
@@ -18033,10 +18295,16 @@
     if (!abc) return { empty: true };
     if (window.__abcjsFailed || !window.ABCJS) return { why: "the engraver did not load; the ABC in the box is the score" };
     if (!SHEET.host) {
+      // HERESY 3424 (the suite's scrollbar, 11.12.2026: from the 3032 section on, every later part ran with a 10 px vertical bar, the compare
+      // window 5 px off its centre): abcjs's «responsive» engraving restyles the box it draws into (position relative, inline-block, its height
+      // a padding of the score's aspect), so the off-page box became a box at the foot of the page, 748 px tall with one score. It draws into a
+      // box of its own now, inside a fixed frame of no height whose overflow is clipped: laid out and measured the same, adding nothing
+      var frame = document.createElement("div");
+      frame.setAttribute("aria-hidden", "true");
+      frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1100px;height:0;overflow:hidden";
       SHEET.host = document.createElement("div");
-      SHEET.host.setAttribute("aria-hidden", "true");
-      SHEET.host.style.cssText = "position:absolute;left:-10000px;top:0;width:1100px";   // laid out off the page, as the print's is
-      document.body.appendChild(SHEET.host);
+      frame.appendChild(SHEET.host);
+      document.body.appendChild(frame);
     }
     SHEET.host.textContent = "";
     var tunes;

@@ -4001,10 +4001,11 @@ body[data-tab="post"] .lib-refined { display: inline-flex; }
 .cmp-box { width: min(1200px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 16px 18px; border: 1px solid var(--line-strong-a);
   border-radius: var(--r-lg); background: var(--panel); box-shadow: 0 20px 60px var(--shadow-lg); display: flex; flex-direction: column; gap: 12px; }
 .cmp-head { display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; }
-.cmp-head > .cmp-wide-btn { flex: none; margin-right: 4px; }   /* HERESY 2057: Wide heads the window, before its title */
 .cmp-head > .cmp-head-t { flex: 1 1 auto; min-width: 0; }
 .cmp-title { font: 600 16px/1.3 var(--sans); }
 .cmp-transport { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-md); background: color-mix(in oklab, var(--amber) 6%, transparent); }
+/* HERESY 3332 (the verifier of 3331: the window 960 px wide beside the sheet, its time drawn over the volume and L R M cut at its edge): a strip with no room for all of it goes on in a second row */
+.cmp-transport { flex-wrap: wrap; row-gap: 6px; }
 .cmp-play { flex: none; width: 40px; height: 40px; border: 0; background: none; color: var(--amber); cursor: pointer; display: grid; place-items: center; }
 .cmp-play .ui-ico { width: 28px; height: 28px; }
 .cmp-seek { flex: 1; accent-color: var(--amber); }
@@ -4042,29 +4043,62 @@ body[data-tab="post"] .lib-refined { display: inline-flex; }
 .cmp-pick[aria-pressed="true"] { color: var(--amber); }
 .cmp-pick[aria-pressed="true"] rect { fill: currentColor; fill-opacity: .16; }
 .cmp-ab[aria-disabled="true"] { opacity: .45; }
-.hd-box.hd-ab { width: min(1200px, 100%); max-height: calc(100vh - 32px); }
+/* HERESY 3298 (Viktor 07.12.2026: «Окошко подготовки данных можно сделать уже, убрать жёсткие переносы… когда все данные готовы, текст там можно
+   увеличить на 2pt и саму таблицу отформатировать приятнее, выровняв её по середине оверлея»): the wait (and a failure) in a box of 640 px whose words
+   run to its edge; once the sheet comes (.is-sheet) the box widens to 1200 px, its text 2 pt larger on the page's own scale, its tables centred, framed
+   and striped, the versions' names whole over their columns, Δ a column of its own, the tone by zone under its caption */
+.hd-box.hd-ab { width: min(640px, 100%); max-height: calc(100vh - 32px); transition: transform .12s ease, width .22s ease; }
+.hd-box.hd-ab.is-sheet { width: min(1200px, 100%); }
 .hd-ab .ab-body { flex: 1 1 auto; min-height: 120px; overflow: auto; display: flex; flex-direction: column; }
 /* HERESY 2286: First and second: the measures a compact table (a column a version, the units in the rows' names), the pairs' buttons, the verdict close */
 .hd-ab .ab-body { gap: 8px; font-size: 13px; line-height: 1.4; }
-.hd-ab .ab-tbl { border-collapse: collapse; width: max-content; max-width: 100%; font-size: 12.5px; }
-.hd-ab .ab-tbl th, .hd-ab .ab-tbl td { padding: 2px 10px 2px 0; border-bottom: 1px solid var(--line-soft, var(--line)); white-space: nowrap; text-align: right; }
-.hd-ab .ab-tbl th:first-child { text-align: left; font-weight: 500; color: var(--muted); }
-.hd-ab .ab-tbl tr:first-child th { color: var(--dim); font-weight: 500; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-.hd-ab .ab-tbl td { font-variant-numeric: tabular-nums; }
+.hd-ab.is-sheet .ab-body { gap: 12px; font-size: calc(13px + 2pt + var(--fs, 0pt)); }
+.hd-ab .ab-tbl { align-self: center; border-collapse: separate; border-spacing: 0; width: max-content; max-width: 100%; font-size: calc(12.5px + 2pt + var(--fs, 0pt));
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunk); }
+.hd-ab .ab-tbl th, .hd-ab .ab-tbl td { padding: 5px 16px; border-bottom: 1px solid var(--line-soft, var(--line)); white-space: nowrap; text-align: right; }
+.hd-ab .ab-tbl tr:last-child > * { border-bottom: 0; }
+/* HERESY 3414: a section of the measures, a quiet header across the table */
+.hd-ab .ab-tbl tr.ab-sec > th { text-align: start; color: var(--ink); font-weight: 600; font-size: 0.86em; letter-spacing: 0.04em; text-transform: uppercase; padding-top: 12px; background: var(--raise); }
+.hd-ab .ab-tbl th:first-child { text-align: start; font-weight: 500; color: var(--muted); }
+.hd-ab .ab-tbl tr:first-child > * { color: var(--ink); font-weight: 600; background: var(--raise); border-bottom-color: var(--line-strong); white-space: normal;
+  max-width: 320px; text-align: center; vertical-align: bottom; }
+.hd-ab .ab-tbl tr:first-child > :first-child { border-start-start-radius: var(--r-md); }
+.hd-ab .ab-tbl tr:first-child > :last-child { border-start-end-radius: var(--r-md); }
+.hd-ab .ab-tbl tr:last-child > :first-child { border-end-start-radius: var(--r-md); }
+.hd-ab .ab-tbl tr:last-child > :last-child { border-end-end-radius: var(--r-md); }
+.hd-ab .ab-tbl tr:nth-child(odd):not(:first-child) > * { background: color-mix(in srgb, var(--raise) 40%, transparent); }
+.hd-ab .ab-tbl tr:not(:first-child):hover > * { background: var(--hover); }
+.hd-ab .ab-tbl td { font-variant-numeric: tabular-nums; color: var(--ink); direction: ltr; }   /* a Hebrew page's −12.67 not turned into 12.67− */
 .hd-ab .ab-tbl tr.ab-rel th, .hd-ab .ab-tbl tr.ab-rel td { color: var(--muted); }
+.hd-ab .ab-tbl tr:not(.ab-rel):has(+ tr.ab-rel) > * { border-bottom-color: var(--line-strong); }
+.hd-ab .ab-tbl .ab-d { border-inline-start: 1px solid var(--line); font-weight: 600; }
+.hd-ab .ab-zones caption { caption-side: top; padding: 0 0 6px; color: var(--dim); font-weight: 500; }
+.hd-ab .ab-zones td, .hd-ab .ab-zones th:not(:first-child) { text-align: center; }
 .hd-ab .ab-pairs { display: flex; gap: 6px; flex-wrap: wrap; }
 .hd-ab .ab-pairs [aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
-.hd-ab .ab-h { margin: 4px 0 0; font-size: 13.5px; }
+.hd-ab .ab-h { margin: 6px 0 0; font-size: calc(13.5px + 2pt + var(--fs, 0pt)); }
 .hd-ab .ab-verdict { margin: 0; padding-left: 18px; }
 .hd-ab .ab-pair { display: flex; flex-direction: column; gap: 8px; }
 .hd-ab .ab-pic img { display: block; width: 100%; height: auto; border-radius: 6px; }
 .hd-ab .ab-wait { color: var(--muted); }
 .hd-ab .ab-err { color: var(--bad); }
 .hd-ab .ab-files { display: flex; gap: 6px; flex-wrap: wrap; }
+/* HERESY 3340: which version is 1: a chip a version under the title, its number in the order now, the 1 lit as the pair buttons are; why the original is 1 beside them.
+   HERESY 3380 (the verifier of 3340): the number a badge of its own, framed as the compare window's pick squares are, filled on the 1, so it never reads into a name
+   that starts with a number («2 1 оригинал»), in any language and right to left */
+.hd-ab .ab-first { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.hd-ab .ab-first-k { color: var(--muted); font-size: 12.5px; margin-inline-end: 2px; }
+.hd-ab .ab-first .chip { display: inline-flex; align-items: center; gap: 7px; text-align: start; }
+.hd-ab .ab-first .chip[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, transparent); cursor: default; }
+.hd-ab .ab-first-n { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 19px; height: 19px; padding: 0 4px;
+  border: 1px solid currentColor; border-radius: var(--r-xs); font-size: 11px; line-height: 1; font-weight: 700; }
+.hd-ab .ab-first .chip[aria-pressed="true"] .ab-first-n { border-color: var(--amber); background: var(--amber); color: var(--on-amber); }
+.hd-ab .ab-first-why { color: var(--dim); font-size: 12px; }
+.hd-ab .ab-first-why:empty { display: none; }
 /* HERESY 1872: the take's sheet beside the compare window: the window a fifth narrower, the pair centred; the sheet min(95 % of the screen,
    1000 px) high, its corner dragged wider and taller (the pair centred again), its texts − + ⟲ */
 .cmp-back.has-sheet { gap: 16px; }
-.cmp-back.has-sheet .cmp-box { width: auto; flex: 1 1 0; max-width: 1200px; min-width: min(520px, 100%); }   /* 1875: what the sheet leaves, up to its own width */
+.cmp-back.has-sheet .cmp-box { width: auto; flex: 1 1 0; max-width: 1800px; min-width: min(520px, 100%); }   /* 1875: what the sheet leaves, up to its own width (3331: 1800) */
 .cmp-sheet { flex: 0 0 auto; box-sizing: border-box; width: max(360px, calc(100vw - 32px - 16px - 960px)); height: min(95vh, 1000px); min-width: 360px; min-height: 320px;
   max-width: calc(100vw - 32px - 16px - 520px); max-height: calc(100vh - 32px); resize: both; overflow: hidden;
   display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--line-strong-a); border-radius: var(--r-lg);
@@ -5433,6 +5467,9 @@ body:not([data-frame]) .frame-fs { display: none; }
    one row of groups, each a frame around its icons; the trash at the end */
 .coll-bulk { flex-wrap: nowrap; gap: 10px; }
 .coll-bulk .coll-count { flex: none; min-width: 9ch; }
+/* HERESY 3327: the checked another search keeps out of sight, beside the count, in the theme's accent; it never wraps the bar's one row */
+.coll-bulk .coll-count-hid { flex: none; font-size: 12px; color: var(--amber); white-space: nowrap; }
+.coll-bulk .coll-count-hid[hidden] { display: none; }
 .coll-group { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border: 1px solid var(--line-a); border-radius: var(--r-md); flex: none; }
 .coll-group select { max-width: 200px; }
 .coll-bulk .icon-btn .ui-ico { width: 17px; height: 17px; }
@@ -8038,14 +8075,46 @@ body.has-train-strip .coll-col::after { height: 0; }
     color-mix(in srgb, var(--amber) 40%, transparent)); }
 /* HERESY 1810: Defaults as Appearance: two parts under a thin line (stacked in a narrow card), the three seek steps on one row, a field no wider
    than its words */
+/* HERESY 3333 (Viktor 08.12.2026 ~12:20: «перенеси в правую колонку перед подсказками блок СИСТЕМА. По вертикали нужно сбалансировать правую и левую
+   колонки. Или вообще даже три колонки сделать… и тогда всё будет без прокрутки здесь»): three parts, the player's (.def-p1), the engine's (.def-p2) and
+   the Library's with System before Hints (.def-p3). A card 1200 px wide or more (1920, 2560 and 3840 screens) has them side by side, each under its
+   thin line; under it the player's and the engine's one over the other as one left column, the Library's on the right as before; under 700 px one column,
+   the Library's under its line. The engine's part's first heading keeps its top margin only where it goes on from the player's.
+   HERESY 3394 (the re-verifier of 3334): in two columns the line between them stands where app.js' defaultsCols moves it (--def-give, px given by
+   the player's and the engine's column to the Library's; none: the middle as before), so a choice of the Library's part with System is not cut there */
 .defaults-card { container-type: inline-size; }
-.defaults-card .look-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; }
+.defaults-card .look-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 28px; }
 .defaults-card .look-part { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .defaults-card .look-part + .look-part { padding-left: 28px; border-left: 1px solid var(--line-soft); }
-@container (max-width: 700px) {
-  .defaults-card .look-parts { grid-template-columns: minmax(0, 1fr); }
-  .defaults-card .look-part + .look-part { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line-soft); }
+#defaultsCard .look-part > h4.mini.def-h:first-child { margin-top: 0; }
+@container (max-width: 1199px) {
+  .defaults-card .look-parts { grid-template-columns: minmax(0, calc(50% - 14px - var(--def-give, 0px))) minmax(0, 1fr); grid-template-rows: auto 1fr; row-gap: 10px; }
+  .defaults-card .look-part.def-p1 { grid-column: 1; grid-row: 1; }
+  .defaults-card .look-part.def-p2 { grid-column: 1; grid-row: 2; padding-left: 0; border-left: 0; }
+  .defaults-card .look-part.def-p3 { grid-column: 2; grid-row: 1 / span 2; }
+  #defaultsCard .look-part.def-p2 > h4.mini.def-h:first-child { margin-top: 10px; }
 }
+/* HERESY 3334 (the verifier of 3333: a card of 1200 to about 1520 px in three columns cut the longest choices mid-word, «sofort, gestreamt mit dem
+   eigenen Puffer des Bro…» at 1600 × 900): the same two columns on a wider card where three would cut a choice's words that two show whole
+   (.def-two, set by app.js' defaultsCols, which measures each option in its select's own font: the language, the theme's font and the text size) */
+@container (width > 700px) {
+  #defaultsCard.def-two .look-parts { grid-template-columns: minmax(0, calc(50% - 14px - var(--def-give, 0px))) minmax(0, 1fr); grid-template-rows: auto 1fr; row-gap: 10px; }
+  #defaultsCard.def-two .look-part.def-p1 { grid-column: 1; grid-row: 1; }
+  #defaultsCard.def-two .look-part.def-p2 { grid-column: 1; grid-row: 2; padding-left: 0; border-left: 0; }
+  #defaultsCard.def-two .look-part.def-p3 { grid-column: 2; grid-row: 1 / span 2; }
+  #defaultsCard.def-two .look-part.def-p2 > h4.mini.def-h:first-child { margin-top: 10px; }
+}
+@container (max-width: 700px) {
+  .defaults-card .look-parts { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .defaults-card .look-part.def-p3 { grid-column: 1; grid-row: auto; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line-soft); margin-top: 2px; }
+}
+/* HERESY 3394: one column on a card of any width where two would still cut a choice's words that one shows whole (.def-one, set by defaultsCols: a
+   larger text size in a narrow window), laid out as under 700 px: the three parts one under another, the Library's under its line */
+#defaultsCard.def-one .look-parts { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 10px; }
+#defaultsCard.def-one .look-part.def-p1 { grid-column: 1; grid-row: 1; }
+#defaultsCard.def-one .look-part.def-p2 { grid-column: 1; grid-row: 2; padding-left: 0; border-left: 0; }
+#defaultsCard.def-one .look-part.def-p3 { grid-column: 1; grid-row: 3; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line-soft); margin-top: 2px; }
+#defaultsCard.def-one .look-part.def-p2 > h4.mini.def-h:first-child { margin-top: 10px; }
 .defaults-card .mini { margin: 0; }
 .defaults-card .look-checks { display: flex; flex-direction: column; gap: 7px; }
 .defaults-card .look-part > .field { max-width: 34em; }
@@ -8140,6 +8209,14 @@ html.no-info .info:not(.is-warn) { display: none !important; }
 .perf-keys span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
 .perf-models { border-collapse: collapse; font-size: 12.5px; }
 .perf-models td { padding: 2px 14px 2px 0; }
+/* HERESY 3361: the generation speed under the time: a column of two parts in the grid's first cell; its table's heads small, its numbers to the right */
+.perf-card .perf-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.perf-speed th { padding: 0 14px 4px 0; font-weight: 500; font-size: 11.5px; color: var(--muted); text-align: right; white-space: nowrap; }
+.perf-speed td:not(:first-child) { text-align: right; white-space: nowrap; }
+.perf-speed tr.perf-sep td { padding: 0; height: 6px; border-top: 1px solid var(--line-soft); }
+.perf-note { margin: 0; font-size: 11.5px; color: var(--muted); }
+/* HERESY 3361: «×1.3 of real time · CUDA0» goes to the next line whole, beside «made in» in the takes head and the datasheets */
+.take-rtf { white-space: nowrap; }
 .perf-models td:first-child { color: var(--muted); }
 .perf-row { display: grid; grid-template-columns: 4em minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .perf-spark { width: 100%; height: 40px; display: block; }
@@ -9362,19 +9439,17 @@ html.booting .boot-veil .boot-words { bottom: 202px; }
 /* HERESY 2043: the compare window: the sheet and the datasheet over it, the version playing in the head, more room under it, the blind button by
    the flag, the Librarian's Compare over twelve */
 body:has(.cmp-back) .coll-sheet, body:has(.cmp-back) .ds-back { z-index: 85; }
-.cmp-now { color: var(--amber); font-weight: 500; }
+.cmp-now, .cmp-now-dot { color: var(--amber); font-weight: 500; }
+/* HERESY 3332 (the follow-up's own Hebrew shots): +dB reads «+dB» in a Hebrew page too (it read «dB+») */
+.cmp-loud .loud-t { direction: ltr; unicode-bidi: isolate; }
 .cmp-head .row-hint { margin-top: 6px; }
 .cmp-blind { margin-left: 10px; }   /* HERESY 2043c: 20 px from the flag with the strip's own 10 px gap */
 #collCompare.is-over { opacity: .45; }
 .coll-blind .ui-ico, .when-blind .ui-ico, .meta-blind .ui-ico { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
 
-/* HERESY 2044: the compare window's second round: Play on, Ring, Shuffle; its volume to 150 %, red past 100 %; the wave ×2; Wide to 2000 px,
-   20 px from the edges; the memory a small graph (a column a version), half seen, at the strip's end */
+/* HERESY 2044: the compare window's second round: Play on, Ring, Shuffle; its volume to 150 %, red past 100 %; the memory a small graph (a column a
+   version), half seen, at the strip's end (its ×2 wave and its Wide to 2000 px went with HERESY 3331) */
 .cmp-mode .ui-ico { width: 18px; height: 18px; }
-.cmp-box.is-tall .cmp-wave { height: 144px; }
-.cmp-back.is-wide { padding-left: 20px; padding-right: 20px; }
-.cmp-back.is-wide .cmp-box { width: min(2000px, 100%); }
-.cmp-back.is-wide.has-sheet .cmp-box { max-width: 2000px; }
 .cmp-volbox { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .cmp-vol { width: 92px; height: 4px; padding: 0; border: 0; border-radius: var(--r-pill); appearance: none; -webkit-appearance: none; cursor: pointer;
   background: linear-gradient(to right, var(--amber) 0 var(--vol, 66.7%), var(--line) var(--vol, 66.7%) 100%); }
@@ -9406,10 +9481,6 @@ html.by-pointer .mode input:focus-visible + .mode-body { outline: none; }
 [aria-pressed="true"] > .loud-wave .loud-tips { opacity: .95; }
 .loud-t { position: relative; }
 .cmp-head-r { display: flex; align-items: center; gap: 20px; flex: none; }
-.cmp-x2 { flex: none; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 9px; background: transparent; color: var(--dim);
-  font-size: 10px; line-height: 16px; cursor: pointer; white-space: nowrap; }
-.cmp-x2:hover { color: var(--ink); }
-.cmp-x2[aria-pressed="true"] { color: var(--ink); border-color: var(--amber); background: color-mix(in srgb, var(--amber) 16%, transparent); }
 /* HERESY 2044d: the strip's second group (keep, sync, sheet, flag…) 20 px after the player's own (the strip's 10 px gap and 10 px of its own) */
 .cmp-transport .cmp-g2 { margin-left: 10px; }
 .cmp-transport .cmp-speed { height: 26px; }
@@ -9422,10 +9493,9 @@ html.by-pointer .mode input:focus-visible + .mode-body { outline: none; }
 .cmp-mem-bg { opacity: .7; }
 .cmp-mem-in { opacity: .5; }
 .cmp-mem-in.is-in { opacity: .8; }
-/* HERESY 2045: ×2 beside +dB in the compare window's head, 8 px apart, 20 px from Close; both quieter («dB иконка очень агрессивная») */
+/* HERESY 2045: +dB in the compare window's head, 20 px from Close, quieter («dB иконка очень агрессивная»); its ×2 neighbour gone (3331) */
 .cmp-head-b { display: flex; align-items: center; gap: 8px; }
 .cmp-loud { font-weight: 400; min-width: 52px; }
-.cmp-tall { min-width: 44px; }
 .loud-body { opacity: .14; }
 .loud-tips { opacity: .38; }
 [aria-pressed="true"] > .loud-wave .loud-body { opacity: .24; }
@@ -9569,9 +9639,8 @@ html.by-pointer .mode input:focus-visible + .mode-body { outline: none; }
 }
 /* HERESY 2094 (Viktor 05.11.2026: «…На 10px сделай выше компактную волну, а полную двойную высоту на 20px… градации по dB прорисовать слева от волны…»): the
    compare window's wave 10 px taller (20 twice as tall); its dB marks at its left, in the window's own margin, small and dim */
-/* HERESY 2996 (Viktor 25.11.2026: «волна без x2 высоты слишком низкая»): 2094's ×2 height the default, ×2 twice that */
+/* HERESY 2996 (Viktor 25.11.2026: «волна без x2 высоты слишком низкая»): 2094's ×2 height the default; 3331: the only one, ×2 gone */
 .cmp-wave { height: 164px; }
-.cmp-box.is-tall .cmp-wave { height: 328px; }
 .cmp-db { position: absolute; top: 0; bottom: 0; right: 100%; width: 16px; margin-right: 2px; pointer-events: none; }
 .cmp-db i { position: absolute; right: 0; transform: translateY(-50%); font-style: normal; font-size: 8.5px; line-height: 1; color: var(--dim); white-space: nowrap; }
 
@@ -10183,7 +10252,9 @@ select.hc-src[data-hc-pick="1"] + .hc-box { display: block; min-width: 0; }
 .lora-foreign-tag.is-ico .ui-ico { width: 15px; height: 15px; }
 .lora-row [data-remove-lora] .ui-ico { width: 14px; height: 14px; }
 /* №38: the run's card: a word cell keeps one line, cut, its words its tip; its label whole */
-.meta-row.medcard .meta-rows { grid-template-columns: auto minmax(0, 1fr); }
+/* HERESY 3362: a label holds 64 % of its column at most (a longer one wraps, whole), its value the rest: «auto» gave a long label all of it, and in
+   Russian, Ukrainian and German at 1920 the run's values got 0 to 23 px («Перепланировать битую партитуру», «Eine kaputte Partitur neu planen») */
+.meta-row.medcard .meta-rows { grid-template-columns: fit-content(64%) minmax(0, 1fr); }
 .meta-row.medcard .meta-rows dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 /* №39: a narrow card shows the shape's dots alone, the word its tip */
 @container (max-width: 620px) { .meta-rows.shape-trio dd.is-ranked .shape-word { display: none; } }
@@ -10233,9 +10304,9 @@ select.hc-src[data-hc-pick="1"] + .hc-box { display: block; min-width: 0; }
 /* HERESY 2942: what the window holds of the song at hand, beside Max length's name; amber when Max length goes past it */
 .knob-room { order: 8; font-size: 10.5px; color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; white-space: nowrap; cursor: help; }
 .knob-room.is-over { color: var(--amber); font-weight: 600; }
-/* HERESY 2640: the comparison sheet's wait, said */
-.hd-ab .ab-wait { display: flex; flex-direction: column; gap: 8px; padding: 18px 4px; color: var(--muted); max-width: 72ch; }
-.hd-ab .ab-wait p { margin: 0; }
+/* HERESY 2640: the comparison sheet's wait, said (HERESY 3298: no measure of its own, its words run to the narrow box's edge) */
+.hd-ab .ab-wait { display: flex; flex-direction: column; gap: 8px; padding: 10px 2px 4px; color: var(--muted); }
+.hd-ab .ab-wait p { margin: 0; text-wrap: pretty; }
 .hd-ab .ab-wait-head { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 14px; }
 .hd-ab .ab-wait-t { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
 .hd-ab .ab-wait-list { margin: 0; padding-left: 20px; color: var(--dim); }
@@ -10889,17 +10960,8 @@ html body :is(.pl-play, .coll-play, .ln-play, .cmp-play):hover, html body .art-c
 .wse-none-say { font-size: 12px; color: var(--muted); }
 .wse-foot { margin-top: 9px; font-size: 11px; line-height: 1.35; color: var(--dim); }
 
-/* HERESY 3010 (Viktor 25.11.2026: «Прикрути дублем живую волну… шириной в пикселов 800»), 3082 (27.11.2026: «Сделай фиксированную тут и там на 600
-   пикселов»; «в той высокой жирной шапке сравнителя прямо в z-index бекграунда живую волну спектра проигрываемого трека в сравнителе. Тот же спектр
-   дублируем из самого плеера»): the player's live spectrum the background of the compare window's head, 600 px wide, centred, from the head's foot to
-   5 px under its top, behind the title and the buttons (z-index −1 in the head's own stacking context), taking no click; the same frame as the
-   player's (heresy-livespec.js mirror: the take's spectrogram at the playhead, never a tap of the sound, 2849); a head narrower than 600 px narrows it */
+/* HERESY 3412 (Viktor 10.12.2026): the head's copy of the player's live spectrum (3010, 3082) removed; the head stays a positioned box of its own */
 .cmp-head { position: relative; isolation: isolate; }
-.cmp-live { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: 600px; max-width: 100%; height: calc(100% - 5px); z-index: -1;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
-.cmp-live[hidden] { display: none; }
 /* HERESY 3012: the Amp (NAM) step's «Add capture…» under its list */
 .nam-add-row { margin: 4px 0 0; }
 /* HERESY 3113: the Trainer's «Trends»: its button under the run's curves; its overlay in the Studio's dialog frame, the words 2 pt over the page's */
@@ -11008,7 +11070,12 @@ html body :is(.pl-play, .coll-play, .ln-play, .cmp-play):hover, html body .art-c
 .cfg-light.is-amber { background: #e0b030; box-shadow: 0 0 0 1px #b8901f; }
 /* Expert: what is Expert's stays hidden until it is on */
 .smp-body:not(.is-expert) .smp-x { display: none !important; }
-#defaultsCard:not(.is-expert) .def-x { display: none !important; }   /* the 2.1.0 cut: «DAW: next features (2.2.0)» only beside Expert sampling */
+#defaultsCard:not(.is-expert) .def-x { display: none !important; }
+/* HERESY 3313 (Viktor 08.12.2026: «Сделай мини-разделами. Отдели декодеры от других опций.»): the Player part of Defaults in mini sections, a little room
+   above each; a ticked row's focus ring around the row (its box and its words), not the tiny box alone in the page's accent */
+#defaultsCard h4.mini.def-h { margin-top: 10px; }
+#defaultsCard .look-checks .check:has(input:focus-visible) { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: var(--r-sm); }
+#defaultsCard .look-checks .check input:focus-visible { outline: none; }   /* the 2.1.0 cut: «DAW: next features (2.2.0)» only beside Expert sampling */
 .smp-expert { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 9px 12px; border: 1px dashed var(--line-strong); border-radius: var(--r-md); background: var(--field); }
 .smp-expert > b { font-size: 13.5px; }
 .smp-expert > .row-hint { margin: 0; flex: 1 1 220px; min-width: 0; }
@@ -11363,7 +11430,7 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 /* HERESY 3288: the players' equalizer (heresy-eq.js). Its popup stands over the player or the compare window (80), under the dialogs (120), in the
    look of the Studio's menus (.hm-menu): the panel, its strong line, its shadow. The faders and the curve run left to right in every language (a
    scale of frequency, as the spectrum is: the box says dir=ltr, and a rule naming input[type=range] is never mirrored by heresy-rtl.js) */
-.eq-pop { position: fixed; z-index: 92; width: min(1080px, calc(100vw - 16px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
+.eq-pop { position: fixed; z-index: 92; width: min(1180px, calc(100vw - 16px));   /* HERESY 3307: a little larger (was 1080) */ box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
   padding: 10px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong-a); border-radius: var(--r-md);
   box-shadow: 0 12px 34px var(--shadow-lg); font-size: 12.5px; line-height: 1.4; outline: none; }
 .eq-pop[hidden] { display: none; }
@@ -11394,8 +11461,23 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 .eq-side { flex: 0 0 200px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .eq-find { box-sizing: border-box; width: 100%; height: var(--bar-ctl-h); padding: 0 8px; border: 1px solid var(--line-a); border-radius: var(--r-sm); background: var(--raise);
   color: var(--ink); font: inherit; font-size: 12px; }
-.eq-list { flex: 1 1 auto; height: 300px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; }
+.eq-list { flex: 1 1 0; height: auto; min-height: 220px; overflow-y: auto;   /* HERESY 3307: as tall as the faders' side */ overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; }
 .eq-grp { padding: 7px 8px 2px; color: var(--dim); font-size: 11px; }
+/* HERESY 3307: his own presets: the save beside the search; each of his with its rename and its delete, shown under the pointer, in focus or chosen
+   (always where nothing hovers: a phone) */
+.eq-findrow { display: flex; gap: 6px; min-width: 0; }
+.eq-findrow .eq-find { flex: 1 1 auto; min-width: 0; }
+.eq-hbtn.eq-save { width: var(--bar-ctl-h); padding: 0; }
+.eq-save .ui-ico { width: 16px; height: 16px; }
+.eq-grp.eq-grp-mine { color: var(--amber); }
+.eq-mrow { flex: none; display: flex; align-items: center; gap: 2px; min-width: 0; }
+.eq-mrow .eq-item { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-mact { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--dim);
+  cursor: pointer; opacity: 0; }
+.eq-mrow:hover .eq-mact, .eq-mrow:focus-within .eq-mact, .eq-mrow:has(.eq-item[aria-selected="true"]) .eq-mact { opacity: .8; }
+.eq-mact:hover, .eq-mact:focus-visible { opacity: 1; color: var(--ink); background: var(--hover); outline: none; }
+.eq-mact .ui-ico { width: 14px; height: 14px; }
+@media (hover: none) { .eq-mact { opacity: .8; } }
 .eq-item { flex: none; display: block; width: 100%; padding: 3px 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit;
   text-align: start; cursor: pointer; }
 .eq-item:hover, .eq-item:focus-visible { background: var(--hover); outline: none; }
@@ -11405,12 +11487,12 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 .eq-now { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .eq-name { font-weight: 600; }
 .eq-pop.is-on .eq-name { color: var(--amber); }
-.eq-curve { display: block; width: 100%; height: 104px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.eq-curve { display: block; width: 100%; height: clamp(104px, 20vh, 148px);   /* HERESY 3307: taller where the window lets it (was 104) */ border-radius: var(--r-sm); background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .eq-faders { display: flex; gap: 2px; }
 .eq-band { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .eq-v, .eq-hz { font-size: 10px; line-height: 1.2; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .eq-band.is-set .eq-v { color: var(--amber); }
-.eq-pop input[type="range"].eq-f { writing-mode: vertical-lr; direction: rtl; width: 18px; height: 118px; margin: 0; padding: 0; accent-color: var(--amber); cursor: ns-resize; }
+.eq-pop input[type="range"].eq-f { writing-mode: vertical-lr; direction: rtl; width: 18px; height: clamp(118px, 22vh, 156px);   /* HERESY 3307: was 118 */ margin: 0; padding: 0; accent-color: var(--amber); cursor: ns-resize; }
 .eq-prerow { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .eq-prek { flex: none; color: var(--muted); white-space: nowrap; }
 .eq-pop input[type="range"].eq-pref { flex: 1 1 auto; min-width: 80px; margin: 0; accent-color: var(--amber); }
@@ -11430,3 +11512,210 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 /* and in the rows, where the playing dot stands: a version whole in memory a green dot, the pulsing play dot over it while it plays */
 .cmp-row.is-in:not(.is-playing)::before { background: var(--good); }
 
+
+/* HERESY 3313: the compare window's «two ears» (heresy-ears.js), its group in the strip, one take in the window, one version's analyzer (heresy-cmpspec.js) */
+:root { --ear1: light-dark(#bf3439, #f07171); --ear2: light-dark(#2a63ad, #7aa9ea); --earx: light-dark(#7547bf, #b79cf0); }
+/* the group in the strip: centred in its free room, only while the two picked share their latents; 31 px tall, five under the mockup's 36 (Viktor: «Кнопочки в баре немного мельче, на 4-6 пикселов по высоте»), as wide as it was */
+.ears-grp { display: inline-flex; flex: none; align-items: center; gap: 6px; }
+.ears-grp.on { animation: ears-in .2s ease; }
+/* HERESY 3313 (Viktor 07.12 ~23:30): always in the strip; grey, its reason in its tips, when the picked versions are not two of one music */
+.ears-grp:not(.on) .ears-go, .ears-grp:not(.on) .ears-seg { opacity: .45; }
+.ears-grp:not(.on) button { cursor: default; }
+.ears-grp:not(.on) .ears-go:hover { background: var(--amber-dim); }
+.ears-grp:not(.on) .ears-seg button:hover { background: none; color: var(--dim); }
+@keyframes ears-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+.ears-go { display: grid; place-items: center; width: 64px; height: 31px; padding: 0; border: 0; border-radius: var(--r-md); background: var(--amber-dim); color: var(--ink); cursor: pointer; }
+.ears-go:hover { background: color-mix(in oklab, var(--amber) 45%, var(--panel)); }
+.ears-go svg { width: 42px; height: 26px; }
+.ears-seg { display: inline-flex; height: 31px; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.ears-seg button { min-width: 40px; padding: 0 9px; border: 0; background: none; color: var(--dim); font: 700 13px var(--mono); cursor: pointer; }
+.ears-seg button + button { border-left: 1px solid var(--line); }
+.ears-seg button:hover { background: var(--hover); color: var(--ink); }
+.ears-seg button[aria-pressed="true"] { background: color-mix(in oklab, var(--amber) 20%, var(--panel)); color: var(--ink); }
+/* one take: what switches among versions and compares them put away, not broken */
+.cmp-box.is-single .cmp-pick, .cmp-box.is-single [data-cmp="ab"], .cmp-box.is-single [data-cmp="keep"], .cmp-box.is-single [data-cmp="align"],
+.cmp-box.is-single [data-cmp="blind"], .cmp-box.is-single [data-cmp="dis"], .cmp-box.is-single [data-cmp="playon"], .cmp-box.is-single [data-cmp="ring"],
+.cmp-box.is-single [data-cmp="shuffle"], .cmp-box.is-single .ears-grp, .cmp-box.is-single .cmp-off { display: none !important; }
+
+/* one version's analyzer */
+.cmp-ana { container-type: inline-size; margin: 8px 0 4px; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: color-mix(in oklab, var(--amber) 4%, transparent); }
+.cmp-ana[hidden] { display: none; }
+.ana-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin-bottom: 6px; }
+.ana-title { flex: none; font-weight: 700; }
+.ana-of { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.ana-state { flex: none; margin-left: auto; color: var(--muted); font-size: 12.5px; }
+.ana-state.is-bad { color: var(--bad); }
+.ana-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: 10px; align-items: start; }
+@container (max-width: 980px) { .ana-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ana-live { grid-column: 1 / -1; } }
+.ana-cell { position: relative; min-width: 0; }
+.ana-live canvas, .ana-avg canvas { display: block; width: 100%; border-radius: var(--r-sm); }
+.ana-live canvas { cursor: crosshair; }
+.ana-read { position: absolute; top: 18px; right: 12px; padding: 1px 6px; border-radius: var(--r-sm); background: color-mix(in oklab, var(--panel) 85%, transparent); font-size: 12px; pointer-events: none; }
+.ana-bands { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.ana-band { display: flex; flex-direction: column; align-items: center; padding: 3px 2px; border-radius: var(--r-sm); background: var(--sunk); font-size: 11.5px; }
+.ana-band b { color: var(--muted); font-size: 10.5px; }
+/* HERESY 3332 (the verifier of 3331: in a Hebrew page the bands read «60.0-», the Hz after its number): the numbers and units left to right whatever the page's direction, and the two spectra with their six bands as the player's spectrum keeps them (heresy-rtl.js), 20 Hz on the left */
+.cmp-ana .mono, .cmp-ana bdi { direction: ltr; unicode-bidi: isolate; }
+.cmp-ana :is(.ana-live, .ana-avg) { direction: ltr; }
+.ana-harm { max-height: 214px; overflow: auto; overscroll-behavior: contain; padding-right: 2px; }
+.ana-h { margin: 0 0 4px; font-size: 13px; font-weight: 700; }
+.ana-h em { display: block; color: var(--muted); font-size: 11.5px; font-style: normal; font-weight: 400; }
+.ana-h2 { margin-top: 8px; }
+.ana-fams { display: flex; flex-direction: column; gap: 3px; }
+.ana-fam { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.ana-f0 { min-width: 3.4em; font-weight: 700; }
+.ana-hz { min-width: 5.6em; color: var(--muted); }
+.ana-kids { display: inline-flex; flex: 1; flex-wrap: wrap; gap: 4px; }
+.ana-kid { display: inline-flex; align-items: flex-end; gap: 3px; padding: 0 4px; border-radius: 3px; background: var(--sunk); font-size: 11.5px; }
+.ana-kid i { display: inline-block; width: 3px; background: var(--amber); }
+.ana-buzz { display: flex; align-items: stretch; width: 100%; }   /* HERESY 3434: full width, one zero axis */
+.ana-bz { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; }
+.ana-bzbar { position: relative; width: 100%; height: 96px; background: linear-gradient(var(--muted), var(--muted)) center / 100% 1px no-repeat; }
+.ana-bz i { position: absolute; left: 50%; bottom: 50%; width: 12px; max-width: 70%; transform: translateX(-50%); border-radius: 2px 2px 0 0; background: var(--good); }
+.ana-bz.is-neg i { bottom: auto; top: 50%; border-radius: 0 0 2px 2px; }
+.ana-bz b { position: absolute; left: 0; right: 0; text-align: center; font-size: 9.5px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.ana-bzaxis { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding-right: 5px; font-size: 9.5px; color: var(--muted); }
+.ana-bzaxis .ana-bzscale { display: flex; flex-direction: column; justify-content: space-between; height: 96px; line-height: 1; }
+.ana-bzaxis em { font-style: normal; }
+.ana-bz.is-warn i { background: var(--amber); }
+.ana-bz.is-bad i { background: var(--bad); }
+.ana-bz em { color: var(--muted); font-style: normal; }
+.ana-none { margin: 4px 0; color: var(--muted); font-size: 12.5px; }
+.ana-none.is-bad { color: var(--bad); }
+.ana-from { margin: 6px 0 0; color: var(--muted); font-size: 11.5px; }
+/* HERESY 3331 (Viktor 08.12.2026 ~13:54: «…пусть этот режим будет единственным, с макс шириной в 1800 пикселов»; «Чтобы на каждом треке, который выбран и
+   проигрывается, этот блок был видим»): the compare window one size, as wide as the screen lets it up to 1800 px (the family tree and the playlist, which
+   wear .cmp-back too, keep theirs); «Spectrum and harmonics» always under the strip, its cells one height from the first frame (the average's canvas
+   its own 116 px before it is drawn, the harmonics a box that scrolls), so a switch to another version moves nothing under it; the live 160 px and the
+   average 116 (170 and 150 before) and the block's own margins a little tighter, so ten rows of the Studio's own fonts (42 px) stay whole under it at 1080 */
+.cmp-back.is-cmp > .cmp-box { width: min(1800px, 100%); }
+.cmp-box > .cmp-ana { margin: 0; padding-top: 6px; padding-bottom: 6px; }
+.cmp-box > .cmp-ana .ana-head { margin-bottom: 4px; }
+.cmp-box > .cmp-ana .ana-bands { margin-top: 4px; }
+.ana-avg canvas { height: 116px; }
+.ana-grid { align-items: stretch; }
+.ana-harm { position: relative; max-height: none; overflow: visible; padding-right: 0; }   /* its height the row's (the live and the average set it), its words scroll */
+.ana-harm > .ana-hbody { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; padding-right: 2px; }
+
+/* the mode, over the compare window (which stays under it) */
+.ear-back { position: fixed; inset: 0; z-index: 85; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, var(--ground) 62%, transparent); backdrop-filter: blur(4px); animation: ears-in .14s ease; }
+.ear-box { width: min(1180px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px 20px 12px; border: 1px solid var(--line-strong-a); border-radius: var(--r-lg); background: var(--panel); box-shadow: 0 24px 80px var(--shadow-lg); }
+.ear-box:focus { outline: none; }
+.ear-box kbd { display: inline-block; min-width: 1.6em; padding: 0 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: var(--r-sm); color: var(--muted); font: 600 11px/1.6 var(--mono); text-align: center; }
+.ear-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ear-title { flex: none; font: 600 18px/1.3 var(--sans); }
+.ear-basis { flex: none; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: 600 11.5px/1.5 var(--mono); }
+.ear-basis[data-basis="tokens"] { border-color: color-mix(in oklab, var(--amber) 55%, var(--line)); color: var(--ink); }
+.ear-sync { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--good); font: 500 12px var(--mono); }
+.ear-fill { flex: 1; }
+.ear-esc { flex: none; color: var(--dim); font-size: 12px; }
+.ear-ind { display: grid; grid-template-columns: minmax(0, 1fr) 200px minmax(0, 1fr); gap: 14px; }
+.ear-side { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px 16px; border: 2px solid var(--line); border-radius: var(--r-lg); background: var(--sunk); transition: border-color .12s, background .12s, box-shadow .12s; }
+.ear-side.v1 { border-color: var(--ear1); background: linear-gradient(180deg, color-mix(in oklab, var(--ear1) 20%, transparent), transparent 75%), var(--sunk); }
+.ear-side.v2 { border-color: var(--ear2); background: linear-gradient(180deg, color-mix(in oklab, var(--ear2) 20%, transparent), transparent 75%), var(--sunk); }
+.ear-side.vx { border-color: var(--earx); background: linear-gradient(180deg, color-mix(in oklab, var(--earx) 18%, transparent), transparent 75%), var(--sunk); }
+.ear-side[data-ear-side="R"] { align-items: flex-end; text-align: right; }
+.ear-lab { color: var(--dim); font: 700 11.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.ear-big { display: flex; align-items: baseline; gap: 12px; }
+.ear-side[data-ear-side="R"] .ear-big { flex-direction: row-reverse; }
+.ear-num { font: 800 52px/0.95 var(--sans); }
+.ear-side.v1 .ear-num { color: var(--ear1); }
+.ear-side.v2 .ear-num { color: var(--ear2); }
+.ear-side.vx .ear-num { color: var(--earx); }
+.ear-ch { padding: 2px 10px; border-radius: var(--r-md); background: var(--raise); color: var(--ink); font: 700 18px var(--mono); }
+.ear-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13.5px; }
+.ear-lvl { color: var(--dim); font: 500 12px var(--mono); }
+.ear-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.ear-phones { color: var(--ink); }
+.ear-phones svg { display: block; width: 160px; height: 98px; }
+.ear-checking { min-height: 1.2em; color: var(--amber); font-size: 12px; text-align: center; }
+/* HERESY 3324: each ear's light of the headphones' check is a layer of its own whose opacity the compositor animates on the noise's own clock (heresy-ears.js),
+   with no transition: the side's own .12s on its shadow kept the light that much behind the noise; the class lights it where no animation can */
+.ear-side { position: relative; }
+.ear-lit { position: absolute; inset: -2px; border-radius: inherit; box-shadow: 0 0 0 3px var(--amber); opacity: 0; pointer-events: none; will-change: opacity; }
+.ear-box.is-check-L .ear-lit[data-ear-lit="L"], .ear-box.is-check-R .ear-lit[data-ear-lit="R"] { opacity: 1; }
+.ear-row { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 18px; }
+.ear-grp { display: flex; flex-direction: column; gap: 6px; }
+.ear-gh { color: var(--dim); font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.ear-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ear-btn { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 64px; height: 44px; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--raise); color: var(--muted); cursor: pointer; transition: background .1s, border-color .1s, color .1s; }
+.ear-btn:hover { background: var(--hover); color: var(--ink); }
+.ear-btn[aria-pressed="true"] { border-color: var(--amber); background: color-mix(in oklab, var(--amber) 16%, var(--panel)); box-shadow: inset 0 0 0 1px var(--amber); color: var(--ink); }
+.ear-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ear-btn .ui-ico { width: 20px; height: 20px; }
+.ear-mode { min-width: 118px; height: 72px; }
+.ear-mode svg, .ear-amb svg { width: 56px; height: 35px; overflow: visible; }
+.ear-bl { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.ear-srcs { gap: 14px; }
+.ear-sg { display: inline-flex; align-items: center; gap: 5px; }
+.ear-sh { margin-right: 2px; color: var(--muted); font-size: 12px; }
+.ear-src { min-width: 46px; height: 44px; }
+.ear-sl { font: 700 15px var(--mono); }
+.ear-trans { display: flex; align-items: center; gap: 10px; }
+.ear-step { min-width: 72px; }
+.ear-play { min-width: 112px; height: 48px; color: var(--amber); }
+.ear-play .ui-ico { width: 26px; height: 26px; }
+.ear-time { min-width: 130px; color: var(--ink); font: 500 18px var(--mono); text-align: center; }
+.ear-seek { position: relative; flex: 1 1 auto; height: 12px; border-radius: 6px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.ear-seek i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: linear-gradient(90deg, var(--ear1), var(--ear2)); opacity: .75; }
+.ear-cards { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; }
+.ear-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--sunk); }
+.ear-ch2 { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.ear-go { flex-direction: row; min-width: 104px; height: 34px; }
+.ear-go[aria-pressed="true"] { color: var(--amber); }
+.ear-p { margin: 0; color: var(--muted); font-size: 12.5px; }
+.ear-am { gap: 6px; }
+.ear-amb { min-width: 92px; height: 56px; }
+.ear-amb svg { width: 44px; height: 27px; }
+.ear-per { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; }
+.ear-per input { flex: 1; }
+.ear-autobar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.ear-autobar i { display: block; height: 100%; width: 0; background: var(--amber); }
+.ear-now { color: var(--muted); font: 500 12px var(--mono); }
+.ear-care .check { font-size: 12.5px; }
+.ear-blindrow { display: flex; align-items: center; gap: 12px; }
+.ear-blind { flex-direction: row; gap: 8px; min-width: 104px; }
+.ear-guess { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ear-q { color: var(--muted); font-size: 12.5px; }
+.ear-gb { min-width: 84px; height: 34px; }
+.ear-score { color: var(--ink); font-size: 13px; }
+.ear-wide { flex-direction: row; gap: 8px; height: 38px; }
+.ear-wide svg { width: 30px; height: 19px; }
+.ear-said { min-height: 1.1em; color: var(--muted); font-size: 12px; }
+.ear-foot { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--dim); font-size: 12px; }
+.ear-box.is-blind .ear-name { letter-spacing: .3em; }
+/* HERESY 3320: the layouts on their way into memory: a bar and its megabytes under the head, each mode its own fill, a source asked for pulsing, the play
+   button pulsing while it waits for them */
+.ear-load { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; }
+.ear-load[hidden] { display: none; }
+.ear-load-bar { flex: 1 1 auto; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.ear-load-bar i { display: block; height: 100%; width: 0; background: var(--amber); transition: width .2s linear; }
+.ear-load-t { flex: none; }
+.ear-mode.is-loading::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 5px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--amber) calc(var(--ld, 0) * 100%), var(--line) 0); }
+.ear-src.is-pending { border-color: var(--amber); animation: cmp-wait 1s ease-in-out infinite; }
+.ear-play.is-wait { animation: cmp-wait 1s ease-in-out infinite; }
+/* HERESY 3313: a short window (1280 × 720, 1366 × 650) keeps the whole mode on screen without a scroll */
+@media (max-height: 800px) {
+  .ear-box { gap: 7px; padding: 10px 18px; }
+  .ear-ind { grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr); }
+  .ear-num { font-size: 40px; }
+  .ear-phones svg { width: 120px; height: 72px; }
+  .ear-row { gap: 12px; }
+  .ear-mode { height: 58px; }
+  .ear-mode svg { width: 46px; height: 28px; }
+  .ear-src { height: 38px; }
+  .ear-play { height: 42px; }
+  .ear-amb { height: 48px; }
+  .ear-card { gap: 6px; padding: 8px 12px; }
+}
+@media (max-height: 680px) {
+  .ear-side { padding: 6px 14px; }
+  .ear-num { font-size: 34px; }
+  .ear-phones svg { width: 96px; height: 58px; }
+  .ear-mode { height: 50px; }
+  .ear-mode svg { width: 40px; height: 24px; }
+  .ear-amb { height: 44px; }
+}
+@media (max-height: 700px) { .ear-num { font-size: 40px; } .ear-phones svg { width: 120px; height: 74px; } .ear-mode { height: 60px; } .ear-amb { height: 48px; } .ear-box { gap: 8px; } }
+/* HERESY 3435b: a regen badge whose parent is in the trash */
+.coll-badge.rg.is-gone { opacity: 0.45; text-decoration: line-through; }

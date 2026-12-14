@@ -128,7 +128,7 @@ func (NativePlatform) RunInstall(l native.Layout, env []string) (int, error) {
 	cmd := "try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }; " +
 		"$Host.UI.RawUI.WindowTitle = 'Ruach Studio - install'; " +
 		"try { & '" + script + "'; $c = $LASTEXITCODE } catch { Write-Host $_; $c = 1 }; " +
-		"if ($c) { Write-Host ''; Write-Host 'Ruach Studio: the install stopped. The lines above say why. Press Enter to close this window, then start Ruach Studio again: it goes on where it stopped.'; [void](Read-Host) }; " +
+		"if ($c) { Write-Host ''; Write-Host 'Ruach Studio: the install stopped. The lines above say why (logs\\install.log keeps them). Press Enter to close this window, then start Ruach Studio again, or Open Ruach Studio from its icon by the clock: it goes on where it stopped.'; [void](Read-Host) }; " +
 		"exit $c"
 	// HERESY 2928: started in its console with that console's input and output (os/exec would hand it NUL: an empty window, the
 	// models' question and the closing «Press Enter» reading end-of-file)

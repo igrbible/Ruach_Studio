@@ -24,7 +24,13 @@ Viktor 11.11.2026: «Тройного сторожа на выгрузках и 
     hf_guard.py upload REPO --parent REV --folder DIR [--path-in-repo P] [--message M] [--delete PATTERN ...] [--dry-run] [FILE ...]
         refused when the repo's head is not REV (a commit we did not read: someone else's, or a pin we never updated); committed with
         REV as its parent, so Hugging Face refuses it as well if the head moves meanwhile; then every uploaded file is downloaded back
-        at the new commit and hashed against the local one. Prints the new commit; the manifest lines for it come from «manifest»
+        at the new commit and hashed against the local one. Prints the new commit; the manifest lines for it come from «manifest».
+        HERESY 3359: before Hugging Face is asked anything, every file is held to the lock of private weights (heresy/MISC/private_weights.py,
+        which no release carries): a file whose SHA-256 is registered there, or whose name in the repo or folder on disk marks the private
+        line, is refused with the law it keeps, and so is the whole upload while that lock cannot be read where it is kept, or an upload to
+        goldhub/* from a tree without it. HERESY 3360: so is an upload whose repo or branch is named for the private line, and a file that is
+        a copy or a hard link of a private-line weight on disk the registry does not hold yet. No flag of this tool goes past it, --dry-run
+        included
     hf_guard.py pins
         every pin of ours in heresy/hf-revisions.txt has its lines in our manifest (make-release asks it before a cut)
 
@@ -42,6 +48,7 @@ import argparse
 import errno
 import fnmatch
 import hashlib
+import importlib.util
 import ntpath
 import os
 import re
@@ -217,8 +224,17 @@ def sha256(path):
     return h.hexdigest()
 
 
-def hf_program():
-    return os.environ.get("YUE2_HF") or (os.path.join(ROOT, ".venv", "Scripts", "hf.exe") if os.name == "nt" else os.path.join(ROOT, ".venv", "bin", "hf"))   # 2649
+def hf_cmd():
+    """The pinned downloader as a command line. HERESY 3429: on Windows it is huggingface_hub's own module run by the Studio's Python, not
+    .venv\\Scripts\\hf.exe: that file is uv's small launcher, which keeps the full path of the python.exe it was made beside and stops with
+    «uv trampoline failed to canonicalize script path» when Windows cannot resolve that path (discussion #42: every fetch failed so, while
+    the Studio itself, started by that same Python, ran). YUE2_HF (the tests' fake hf) still wins everywhere; Linux and macOS keep .venv/bin/hf."""
+    if os.environ.get("YUE2_HF"):
+        return [os.environ["YUE2_HF"]]
+    if os.name == "nt":
+        py = os.path.join(ROOT, ".venv", "Scripts", "python.exe")
+        return [py if os.path.isfile(py) else sys.executable, "-m", "huggingface_hub.cli.hf"]
+    return [os.path.join(ROOT, ".venv", "bin", "hf")]   # 2649
 
 
 def manifest_file():
@@ -398,7 +414,7 @@ def cmd_download(a, verify_only=False):
 
     part = os.path.join(top, PART)
     os.makedirs(L(part), exist_ok=True)
-    cmd = [hf_program(), "download", repo, *need, "--revision", rev, "--local-dir", part]
+    cmd = [*hf_cmd(), "download", repo, *need, "--revision", rev, "--local-dir", part]
     if a.quiet:
         cmd.append("--quiet")
     try:
@@ -430,7 +446,7 @@ def cmd_download(a, verify_only=False):
                 tail = "; what was here stays as it was" if os.path.exists(L(target)) else "; nothing was put in its place"
         tried = []
         if why and chans and exp["sha"] and not outside:   # the second channel (Viktor 21.11.2026): only for a file whose SHA-256 is known before it comes
-            via, delivered = hf_channels.deliver(repo, rev, path, exp["size"], exp["sha"], part, hf_program())
+            via, delivered = hf_channels.deliver(repo, rev, path, exp["size"], exp["sha"], part, hf_cmd())
             if via:
                 got, rec = delivered, None
             else:
@@ -476,7 +492,7 @@ def cmd_manifest(a):
     sums, where = {}, os.path.join(ROOT, "tmp", "hf-guard-manifest", a.repo.replace("/", "__") + "@" + a.revision)
     if small:
         os.makedirs(where, exist_ok=True)
-        r = subprocess.run([hf_program(), "download", a.repo, *small, "--revision", a.revision, "--local-dir", where, "--quiet"],
+        r = subprocess.run([*hf_cmd(), "download", a.repo, *small, "--revision", a.revision, "--local-dir", where, "--quiet"],
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
         for p in small:
             f = os.path.join(where, p)
@@ -518,6 +534,35 @@ def cmd_pins(_a):
     return 1 if bad else 0
 
 
+def lock_homes():
+    """HERESY 3360: the folders where this tree keeps the lock of private weights: heresy/MISC/ beside tools/ (the dev root's tools/hf_guard.py)
+    and, for the master copy in heresy/root/tools/, the heresy/MISC/ above it. 3359 looked only in the first, so the master copy found no lock and
+    held only uploads to goldhub/*; links are read through as well."""
+    homes = []
+    for root in (ROOT, os.path.dirname(os.path.dirname(os.path.realpath(__file__)))):
+        homes.append(os.path.join(root, "heresy", "MISC"))
+        up = os.path.dirname(root)
+        if os.path.basename(root) == "root" and os.path.basename(up) == "heresy":
+            homes.append(os.path.join(up, "MISC"))
+    return list(dict.fromkeys(homes))
+
+
+def private_lock():
+    """HERESY 3359: the lock of private weights, heresy/MISC/private_weights.py with its registry of SHA-256 and sizes and its block of names
+    (the law it keeps is quoted there; MISC never ships). (lock, None) when it reads whole; (None, why not) when it is not here or cannot be read."""
+    found = [os.path.join(h, "private_weights.py") for h in lock_homes() if os.path.isfile(os.path.join(h, "private_weights.py"))]
+    if not found:
+        return None, "no heresy/MISC/private_weights.py in this tree"
+    src = found[0]
+    try:
+        spec = importlib.util.spec_from_file_location("ruach_private_weights", src)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.Lock(), None
+    except Exception as e:  # a lock that cannot be read is never a pass
+        return None, f"{os.path.relpath(src, ROOT)}: {e}"
+
+
 def cmd_upload(a, api=None, fetch_back=None):
     """API and FETCH_BACK stand in for huggingface_hub in the tests; the real ones otherwise."""
     if api is None or fetch_back is None:
@@ -531,16 +576,54 @@ def cmd_upload(a, api=None, fetch_back=None):
     if not files:
         print(f"{R}refused{X}   nothing to upload in {folder}")
         return 3
+    # HERESY 3359: the lock of private weights, before Hugging Face is asked anything (--dry-run too): a file whose SHA-256 is registered there or
+    # whose name in the repo marks the private line is refused, the whole upload with it; so is every upload while the lock cannot be read in a
+    # tree that keeps one (heresy/MISC/), and one to goldhub/* from a tree without it. No flag of this tool goes past it
+    prefix = a.path_in_repo.strip("/")
+    lock, why = private_lock()
+    if lock is None and (ours(a.repo) or any(os.path.isdir(h) for h in lock_homes())):
+        print(f"{R}refused{X}   {a.repo}: the lock of private weights cannot be read ({why}): nothing is uploaded without it")
+        return 3
+    hashes, blocked = {}, []
+    if lock is not None:
+        # HERESY 3360: the repo's own name and its branch are held to the block as its files are
+        for what, name in (("the repo's name", a.repo), ("the branch's name", a.branch)):
+            hits = lock.names(name or "")
+            if hits:
+                blocked.append((name, f"{what} marks the private line (" + ", ".join(hits) + ")"))
+        for rel in files:
+            p, src = (prefix + "/" + rel) if prefix else rel, os.path.join(folder, rel)
+            why = lock.check(p, src, hashes=hashes)
+            # a file of a private-line folder on disk (a run's checkpoint before the morning sweep has registered it), whatever its name in the repo:
+            # each folder's own name as the sweep reads it, one at a time, so a word of the block in one folder and a size in another is no hit
+            parts = set(os.path.abspath(src).split(os.sep)) | set(os.path.realpath(src).split(os.sep))
+            disk = sorted({t for part in parts if part for t in lock.names(part)})
+            if disk:
+                why.append("its file on disk lies under a name of the private line (" + ", ".join(disk) + ")")
+            blocked += [(p, w) for w in why]
+        # HERESY 3360: a copy or a hard link of a private-line weight on disk that the registry does not hold yet, under any name, anywhere
+        try:
+            twins = lock.twins([os.path.join(folder, rel) for rel in files])
+        except Exception as e:  # a lock that cannot compare is never a pass
+            twins = {}
+            blocked.append((a.repo, f"the private line's weights on disk could not be compared ({type(e).__name__}: {e})"))
+        for src, why in sorted(twins.items()):
+            rel = os.path.relpath(src, folder)
+            blocked += [((prefix + "/" + rel) if prefix else rel, w) for w in why]
+    if blocked:
+        for p, w in blocked:
+            print(f"{R}refused{X}   {p}: {w}")
+        print(f"{R}{lock.refusal()}{X}\n{D}nothing was sent to {a.repo}{X}")
+        return 3
     head = api.repo_info(a.repo, revision=a.branch).sha
     if head != a.parent:
         print(f"{R}refused{X}   {a.repo}: its head is {head[:12]}, not {a.parent[:12]}: a commit since the one read (someone else's, or a pin not "
               f"updated). Read the repo at its head, then upload with --parent {head}")
         return 3
-    prefix = a.path_in_repo.strip("/")
     local = {}
     for rel in files:
         src = os.path.join(folder, rel)
-        local[(prefix + "/" + rel) if prefix else rel] = (src, os.path.getsize(src), sha256(src))
+        local[(prefix + "/" + rel) if prefix else rel] = (src, os.path.getsize(src), hashes.get(src) or sha256(src))
     ops = [CommitOperationAdd(path_in_repo=p, path_or_fileobj=v[0]) for p, v in sorted(local.items())]
     if a.delete:
         there = api.list_repo_files(a.repo, revision=head)

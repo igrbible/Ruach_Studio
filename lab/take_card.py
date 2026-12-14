@@ -65,7 +65,8 @@ RECIPE = {"title": S, "style": S, "lyrics": S, "cot": S, "abc": S, "abc_continue
           "preset_changed": B, "fade_in": N, "fade_out": N, "end_at": N, "no_train": B}
 # how it came out (the passport's rows); the listener's marks (favorite) and the provenance's «by» stay home
 META = {"model": S, "stages": D, "plan_seconds": N, "render_seconds": N, "provided_score": B, "truncated": B, "song": I, "variation": I,
-        "score_warning": S, "kv_fit": D, "floor_lowered": D, "floor_bound": D, "window_held": N, "seconds": N, "format": S, "no_train": B}
+        "score_warning": S, "kv_fit": D, "floor_lowered": D, "floor_bound": D, "window_held": N, "seconds": N, "format": S, "no_train": B,
+        "rtf": D}                                       # HERESY 3361: the run that made it (its audio, its seconds, the device, what ran)
 TOP = ("schema", "studio", "take", "title", "made", "meta", "recipe", "file", "source", "masked", "left_out")
 SIGNS = ("#!/bin/", "#!/usr/bin/", "%PDF-1.", "This program cannot be run in DOS mode")   # upload_guard._SIGNS that JSON text could spell («<» apart)
 HOME_PATH = r"(?:~|/home/[^/\s\"']+|/Users/[^/\s\"']+|/root|[A-Za-z]:\\Users\\[^\\\s\"']+)"
@@ -411,7 +412,7 @@ def accept(text):
 
 
 KEEP_META = ("model", "stages", "plan_seconds", "render_seconds", "provided_score", "truncated", "song", "variation", "score_warning", "kv_fit",
-             "floor_lowered", "floor_bound", "window_held")
+             "floor_lowered", "floor_bound", "window_held", "rtf")
 
 
 def made_here(card, title, filename, nbytes, at):
@@ -437,6 +438,8 @@ def made_here(card, title, filename, nbytes, at):
     meta_src = dict(src.get("meta") or {}) if src and not _sings(card["recipe"]) else {}
     meta_src.update(card["meta"])
     meta = {k: meta_src[k] for k in KEEP_META if k in meta_src}
+    if isinstance(meta.get("rtf"), dict):                  # HERESY 3361: its passport keeps its run, made in another Studio: Engine → Studio performance
+        meta["rtf"] = dict(meta["rtf"], imported=True)    # counts only what this one made
     if meta_src.get("no_train") or rec.get("no_train"):    # HERESY 2241's mark kept: its source said never for training
         import no_train
         no_train.mark(meta, "another Studio's take card", f"its card from Ruach Studio {card['studio']} says never for training")

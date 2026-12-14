@@ -182,26 +182,31 @@ if ch == 2:
     R["stereo"] = {"bands": bands, "negative": neg[:30]}
 
 # ---- frame buzz: the 4–12 kHz envelope's spectrum at the multiples of 25 Hz, per 30 s window
-def buzz(seg):
-    X = np.fft.rfft(seg); f = np.fft.rfftfreq(len(seg), 1 / sr)
-    X[(f < 4000) | (f >= 12000)] = 0
-    env = np.abs(np.fft.irfft(X, len(seg)))
-    d = max(1, sr // 2000); env = env[: len(env) // d * d].reshape(-1, d).mean(1); fs = sr / d
-    env = env - env.mean()
-    E = np.abs(np.fft.rfft(env * np.hanning(len(env)))); fe = np.fft.rfftfreq(len(env), 1 / fs)
-    vals = []
-    for target in (25, 50, 75, 100, 125, 150):
-        at = (fe > target - 0.6) & (fe < target + 0.6)
-        ref = ((fe > target - 8) & (fe < target - 2)) | ((fe > target + 2) & (fe < target + 8))
-        vals.append(float(20 * np.log10(E[at].max() / (np.median(E[ref]) + 1e-20) + 1e-20)))
-    return vals
+# HERESY 3422: framebuzz.py, each line over a control where rhythm puts the same and the frame nothing (the raw reading kept beside it)
+import framebuzz as FB
 wins = []
 for a in range(0, max(1, int(secs) - 29), 30):
-    v = buzz(mono[int(a * sr):int((a + 30) * sr)])
-    wins.append({"at": a, "by_hz": [round(q, 1) for q in v], "mean_db": round(float(np.mean(v)), 1)})
-R["framebuzz"] = {"hz": [25, 50, 75, 100, 125, 150], "windows": wins,
+    v, raw, grid = FB.window(mono[int(a * sr):int((a + 30) * sr)], sr, FB.HZ_WIDE)   # HERESY 3434: every line to 350 Hz; the means of the first six
+    k = len(FB.HZ)
+    wins.append({"at": a, "by_hz": [round(q, 1) for q in v], "mean_db": round(float(np.mean(v[:k])), 1), "raw_db": round(float(np.mean(raw[:k])), 1),
+                 "grid_hz": round(grid, 2) if grid else None})
+R["framebuzz"] = {"hz": list(FB.HZ_WIDE), "mean_of": len(FB.HZ), "windows": wins, "ctrl": 2,
                   "mean_db": round(float(np.mean([w["mean_db"] for w in wins])), 1) if wins else None,
                   "worst": sorted(wins, key=lambda w: -w["mean_db"])[:3]}
+
+# ---- HERESY 3423 (Viktor 11.12.2026: «на очень тяжёлых басовых треках НЧ кадровый гул заметен сильно… делай отдельный НЧ-метр»): the frame hum
+# in the bass (lowhum.py): steady lines at exactly every 25·k Hz up to 300 over the music's own lines beside them (the rhythm grid's, or 12.5 Hz
+# above), per 30 s window; the strongest line of the song and the 25 Hz line's level under the window's loudness beside it
+import lowhum as LH
+hw = []
+for a in range(0, max(1, int(secs) - 29), 30):
+    v, under = LH.window(mono[int(a * sr):int((a + 30) * sr)], sr)
+    hw.append({"at": a, "by_hz": [round(q, 1) for q in v], "mean_db": round(float(np.mean(v)), 1), "under_db": round(under, 1)})
+R["lowhum"] = {"hz": list(LH.HZ), "windows": hw, "mean_db": round(float(np.mean([w["mean_db"] for w in hw])), 1) if hw else None,
+               "under_db": round(float(np.median([w["under_db"] for w in hw])), 1) if hw else None}
+if hw:                                                     # the line that stands highest over the whole song: its frequency and its mean reading
+    per = np.mean([w["by_hz"] for w in hw], 0)
+    R["lowhum"]["peak"] = {"hz": int(LH.HZ[int(np.argmax(per))]), "db": round(float(np.max(per)), 1)}
 
 # ---- loudness (ffmpeg ebur128)
 p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", src, "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"],

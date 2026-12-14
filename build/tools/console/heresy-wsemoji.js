@@ -33,7 +33,7 @@
   // system's font draws them; no faces of mockery, no hearts, nothing of the toilet
   var GROUPS = [
     ["Ours", "🧪 🥊 🎛️ 🌿 🎸 🎼 🌶️ 🔥 🗣️ ⭐ 🎧 📏 📖 🔔 🔱 🕎 🎶 🎙️ 🎹 🌬️ 🔊"],
-    ["Feeling", "😎 🤔 🤯 😮 😌 🥲 😢 😭 🤩 😤 😱 🥳 😴 🙏 💪 👀 🤝 ✊ 🤘 👏"],
+    ["Feeling", "😎 🤔 🤯 😮 😌 🥲 😢 😭 🤩 😤 😱 🥳 😴 🙏 💪 👀 🤝 ✊ 🙌 👏"],
     ["Message", "⚡ 💥 🌊 🌪️ ☀️ 🌙 🌅 🕯️ 🗝️ 🛡️ ⚔️ 🏹 🎯 🚀 🧭 🕊️ 👑 ⚓ ⛰️ 🌋"],
     ["Sound", "🎤 🥁 🎻 🎺 🎷 🪕 🪘 📯 🔉 🎚️ 💿 📼 📻 🎵"],
     ["Making", "🎬 🖼️ 🎨 ✍️ 📜 🧩 🛠️ 🔬 📊 🗂️ 📦 🏁 🚧 ⏳ 🧹 🔁 ✅ 🆕"],

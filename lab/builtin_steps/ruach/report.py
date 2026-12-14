@@ -72,7 +72,7 @@ def measures(x, sr):
         out["width_db"] = 20 * math.log10(max(float(np.sqrt((side ** 2).mean())), 1e-12) / max(float(np.sqrt((mid ** 2).mean())), 1e-12))
         a, b = x[:, 0] - x[:, 0].mean(), x[:, 1] - x[:, 1].mean()
         out["correlation"] = float((a * b).sum() / max(math.sqrt(float((a * a).sum() * (b * b).sum())), 1e-12))
-    return {k: (None if v is None else round(float(v), 2)) for k, v in out.items()}
+    return {k: (None if v is None else round(float(v), 3)) for k, v in out.items()}   # 11.12.2026: 1e-3 (was 1e-2), Viktor
 
 
 def spectrum(x, sr, n=1 << 15):
@@ -101,7 +101,7 @@ def sixth(f, p):
 
 def shares(f, p):
     tot = float(p.sum()) or 1e-30
-    return {name: round(10 * math.log10(max(float(p[(f >= a) & (f < b)].sum()), 1e-30) / tot), 2) for name, a, b in BANDS}
+    return {name: round(10 * math.log10(max(float(p[(f >= a) & (f < b)].sum()), 1e-30) / tot), 3) for name, a, b in BANDS}
 
 
 def short_term(x, sr):
@@ -146,8 +146,8 @@ def alone(audio, rel, outdir, t0):
     rows = [("Integrated loudness", "lufs", "LUFS"), ("True peak", "true_peak_dbtp", "dBTP"), ("Loudness range", "lra_lu", "LU"),
             ("Crest", "crest_db", "dB"), ("Width (side over mid)", "width_db", "dB"), ("Correlation", "correlation", "")]
     lines = [f"# Before and after · {rel}", "", "The take itself: nothing before it, measured alone.", "", "| | | |", "|---|---|---|"]
-    lines += [f"| {n} | {'—' if a.get(k) is None else f'{a[k]:.2f}'} {u} |" for n, k, u in rows]
-    lines += [f"| Share of the {name} | {a['bands'][name]:.2f} dB |" for name, _lo, _hi in BANDS] + [""]
+    lines += [f"| {n} | {'—' if a.get(k) is None else f'{a[k]:.3f}'} {u} |" for n, k, u in rows]
+    lines += [f"| Share of the {name} | {a['bands'][name]:.3f} dB |" for name, _lo, _hi in BANDS] + [""]
     (outdir / "report.md").write_text("\n".join(lines), encoding="utf-8")
     print(json.dumps({"files": [{"name": "Before and after", "file": "report.md"}, {"name": "Before and after (picture)", "file": "report.png"}],
                       "measure": {"after": a, "before": None}, "summary": f"{a['lufs']} LUFS, true peak {a['true_peak_dbtp']} dBTP, range {a['lra_lu']} LU",
@@ -166,14 +166,14 @@ def against(audio, rel, before, bname, outdir, t0):
     fb, pb = spectrum(y, sry)
     a, b = {"file": rel, **R["after"], "bands": shares(fa, pa)}, {"file": bname, **R["before"], "bands": shares(fb, pb)}
     t, i = R["tone"], int(np.argmax(np.abs(R["tone"]["db"]))) if R["tone"]["db"] else 0
-    said = [f"{R['level_db']:+.1f} LU"]
+    said = [f"{R['level_db']:+.2f} LU"]
     if a.get("true_peak_dbtp") is not None and b.get("true_peak_dbtp") is not None:
-        said.append(f"true peak {b['true_peak_dbtp']:.1f} → {a['true_peak_dbtp']:.1f} dBTP")
+        said.append(f"true peak {b['true_peak_dbtp']:.2f} → {a['true_peak_dbtp']:.2f} dBTP")
     if t["db"]:
         said.append(f"most at {t['centres'][i]:.0f} Hz ({t['db'][i]:+.1f} dB)")
-    said.append(f"crest {b['crest_db']:.1f} → {a['crest_db']:.1f} dB")
+    said.append(f"crest {b['crest_db']:.2f} → {a['crest_db']:.2f} dB")
     d = R["dynamics"]
-    said.append(f"loud moments {d['glue_db']:+.1f} dB, peaks {d['peak_shave_db']:+.1f} dB")
+    said.append(f"loud moments {d['glue_db']:+.2f} dB, peaks {d['peak_shave_db']:+.2f} dB")
     print(json.dumps({"files": [{"name": "Before and after", "file": "report.md"}, {"name": "Before and after (measures)", "file": "report.png"},
                                 {"name": "Before and after (spectrograms)", "file": "spectrograms.jpg"}],
                       "measure": {"after": a, "before": b, "level_db": R["level_db"], "lag_ms": R["lag_ms"], "polarity": R["polarity"], "likeness": R["likeness"],
