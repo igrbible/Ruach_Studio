@@ -24,12 +24,20 @@ type fakeProc struct {
 	once    sync.Once
 	stopped *int
 	mu      *sync.Mutex
+	down    func() // HERESY 3447: its health ends with it, before done closes (see Spawn)
 }
 
 func (p *fakeProc) Pid() int              { return p.pid }
 func (p *fakeProc) Done() <-chan struct{} { return p.done }
 func (p *fakeProc) ExitCode() int         { return p.code }
-func (p *fakeProc) end()                  { p.once.Do(func() { close(p.done) }) }
+func (p *fakeProc) end() {
+	p.once.Do(func() {
+		if p.down != nil {
+			p.down()
+		}
+		close(p.done)
+	})
+}
 func (p *fakeProc) Stop() error {
 	p.mu.Lock()
 	*p.stopped++
@@ -72,19 +80,25 @@ func (f *fakePlat) Spawn(s Spec, out *Log) (Proc, error) {
 	f.mu.Unlock()
 	fmt.Fprintln(out, r.say)
 	p := &fakeProc{pid: 100*n + len(s.Name), done: make(chan struct{}), code: r.code, stopped: &f.stopped, mu: &f.mu}
-	go func() {
-		if r.life > 0 {
+	// HERESY 3447 (the 2.2.0 CI, twice: «Restart: <nil>, show false, lab 1 engine 1|2, stopped 0→2»): the health went down in a goroutine
+	// after done closed, so on a slow runner Restart's Start still heard the stopped one answer (left it as running outside), or the old
+	// one's late goroutine took down the new one's health; now it goes down with the process itself, and only while it is still this one's
+	p.down = func() {
+		f.mu.Lock()
+		if f.spawns[s.Name] == n {
+			f.up[s.Name] = false
+		}
+		f.mu.Unlock()
+	}
+	if r.life > 0 {
+		go func() {
 			select {
 			case <-time.After(r.life):
 			case <-p.done:
 			}
 			p.end()
-		}
-		<-p.done
-		f.mu.Lock()
-		f.up[s.Name] = false
-		f.mu.Unlock()
-	}()
+		}()
+	}
 	return p, nil
 }
 
