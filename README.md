@@ -59,7 +59,7 @@ If you came looking for a **YuE2 WebUI** or a **YuE studio**: this is one, grown
 > | **LoRA Trainer** | an adapter taught on your own songs, unquantized, on several cards, its telemetry naming the epochs to hear first | no training |
 > | **Librarian** | every take kept: workspaces, reactions, notes, locks, a family tree, blind sets, up to twelve versions compared by ear and by measure; Content Credentials (C2PA) signed into every download | your songs in their cloud |
 > | seeing the sound | the take's whole spectrogram over the player, in time with its wave: the sections, the brightness and loudness, the spectrum and note under the pointer | a waveform |
-> | scripts and agents | an API (OpenAPI 3.1) and an MCP server, on your machine and your network | no public API |
+> | scripts and agents | an API (OpenAPI 3.1) and an MCP server, on your machine and your network | no public API; a corporate one, sold to resellers such as Musicful |
 > | the code | open, every change documented | closed |
 > | **polish out of the box** | **less**: a mix can buzz (Debuzz helps), lyrics can drift (the lyrics check finds where), some instruments YuE2 plays thinly or not at all (a LoRA teaches them) | **more** |
 > | **what you need** | **an NVIDIA GPU (24 GB for everything at full precision), Linux (Windows 11 and a Mac with Apple Silicon as a beta), 30.4 to 33.7 GB of disk for the install, 128.7 to 246.5 GB with every room ([what it downloads](#what-it-downloads))** | a browser |
