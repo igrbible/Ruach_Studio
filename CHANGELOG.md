@@ -6,6 +6,8 @@ Ruach Studio is a music studio on [YuE2](https://huggingface.co/m-a-p/YuE2-3B): 
 
 After 2.2.0.
 
+- The README measures YuE2-RS-FTW-4.6B v1 and v2 in the Ring beside SUNO v6, Musicful V3, the stock YuE2-3B and our fine-tunes of it: ten sides, all 359 takes measured again with one yardstick (the 2.2.0 lab’s meters, Whisper large-v3 on the same card, on the mix and on the separated voice); its comparison with SUNO goes room by room on the 4.6B v2, the Writer, the Refiner, the DAW, the Narrator, the Artist, the Videographer, the Trainer and the Librarian among them; the release history is one line a release, CHANGELOG telling it whole (HERESY 3450).
+
 ## 2.2.0 · 2026-12-14
 
 **YuE2-RS-FTW-4.6B v2 and the 256 chain.** The Studio's own model, trained further and chosen by ear, from its own repository ([goldhub/YuE2-RS-FTW-4.6B_v2](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)), and a new decoder on an NVIDIA card: U1 lifts the latent, D256 decodes it, with about 2.3 times fewer dips in the mids and a 150 Hz frame hum like x3 v1 and v2 (measured on 73 songs, each decoded five ways from the same latents). Try it in the browser first: [the Studio on Hugging Face Spaces](https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio).

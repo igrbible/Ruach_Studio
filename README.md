@@ -10,7 +10,7 @@
 
 > Ruach Studio is open music generation that runs on your own hardware: the model, the score, the adapters and every take stay yours, and nothing is rented by the token. Open models are now good enough to stand on their own, and what was missing is the Studio around them: that is what we build, in the open. Music should be free to make and to share: whoever has no voice, no instrument and no studio still has the right to lay their thoughts and feelings onto sound.
 
-> **⚠ Not on free cloud GPUs.** Ruach Studio does not run on Google Colab, Kaggle or any free notebook GPU, so don't spend an evening on it there: it is a whole studio, not a notebook. It builds its C++/CUDA engine on the machine it lives on, keeps a server and a lab of Python services running beside it, and takes about 23–26 GB of disk (62–69 GB with the Artist). A free session's card, memory, wiped disk and hours-long limit cannot hold that. It wants your own Linux computer, or a server you rent and keep, with an NVIDIA card: 24 GB for everything, 16 GB with the smaller model copies.
+> **⚠ Not on free cloud GPUs.** Ruach Studio does not run on Google Colab, Kaggle or any free notebook GPU, so don't spend an evening on it there: it is a whole studio, not a notebook. It builds its C++/CUDA engine on the machine it lives on, keeps a server and a lab of Python services running beside it, and takes 30.4 to 33.7 GB of disk for the install (128.7 to 246.5 GB with every room). A free session's card, memory, wiped disk and hours-long limit cannot hold that. It wants your own Linux computer, or a server you rent and keep, with an NVIDIA card: 24 GB for everything, 16 GB with the smaller model copies.
 
 > **⚠ The screen.** The Studio's design adapts to the window, but everything has its limit. It is made for a browser window of **1920×1080 at 100 % zoom**; the ideal monitor is **2K (2560×1440), 22″ or larger, 16:9 or wider**.
 
@@ -23,7 +23,7 @@ If you came looking for a **YuE2 WebUI** or a **YuE studio**: this is one, grown
 > - **Whole songs**, up to eight minutes: a 6:12 song in 135 s, a 7:25 song with its score first in 212 s, on one RTX 3090; a four-minute song in about six minutes on an Intel Arc Pro B50 (beta).
 > - **The score first, and yours to edit**: YuE2 writes the melody and chords as ABC before a note sounds; change them in the piano roll, transpose them, bring your own score or MIDI, let the model write on from a few bars of yours, or lay a chord bed and let it sing over it. *Chords* (Off · Gentle · Varied · Bold) keeps the harmony from looping one progression through the whole song.
 > - **Songs edited as the model writes them**: replace a section with the seam unheard, extend a take, two guidances (the style's pull and the lyrics' hold), two seeds you keep (the music's and the sound's).
-> - **Our own models**: **YuE2-RS-FTW-4.6B** v2 as the default from 2.2.0 (v1 from 2.1.0, m-a-p's YuE2-3B grown by us from 28 to 38 layers and trained further on music ([its page](https://ftw.ruachstudio.art)); our fine-tunes beside it, the Tsunami Wave (RS-TW 2.0 ×0.75, taught on 109,250 tracks, about 6,650 hours, the default before it) and the First Wave, every word they were told published, both measured in [the ring](#the-ring-yue2-against-suno-v6-and-musicful) against SUNO v6 and Musicful V3. Our own decoder, **YuE2-VAE-RS x3**, the Studio's sound from 2.0.7: m-a-p's Standard grown three times and trained by us on music, in true float32; v1 decodes every new take, v2 stands beside it, and any take is decoded again with either ([the weights](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS), [the study](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-study.html) and [the programmers' guide](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md)).
+> - **Our own models**: **YuE2-RS-FTW-4.6B v2**, the Studio's default from 2.2.0: m-a-p's YuE2-3B grown by us from 28 to 38 layers, trained further on music and chosen by ear ([its repository](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2), [its page](https://ftw.ruachstudio.art), [the Studio on Hugging Face Spaces](https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio) to try it in the browser); v1, the default of 2.1, keeps [its own repository](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B). Our fine-tunes of the 3B stand beside them, the Tsunami Wave (RS-TW 2.0, taught on 109,250 tracks, about 6,650 hours) and the First Wave, every word they were told published. All of them are measured in [the Ring](#the-ring-yue2-against-suno-v6-and-musicful) against SUNO v6 and Musicful V3. Our own decoders: on an NVIDIA card **the 256 chain** (U1 lifts the latent, D256 decodes it, 0.85 GB), on the processor **YuE2-VAE-RS x3 v2**, and x3 v1 beside them; a take that kept its latents is decoded again by any of them ([the weights](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS), [the study](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-study.html) and [the programmers' guide](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md)).
 > - **Every peak whole**: no clipper at the output, the long tails and the quiet kept.
 > - **The Refiner**: thirty-some nodes on a canvas like ComfyUI's: stems (BS-Roformer, htdemucs), debuzz, a remaster to a loudness target, upscales (UniverSR, Apollo-vocal), sound to MIDI (MuScriptor, Basic Pitch), a MIDI orchestra on the take's own score (SFZ, and Pianoteq if you own it), nature laid under the song, a lyrics check by Whisper; and a DAW with lanes, EQ, gate, compressor, sends, automation and an audio editor's cuts and fades.
 > - **Your own instruments**: the Bank Builder turns recordings of one instrument (a duduk, a shofar) into a tuned, looped SFZ bank for the DAW.
@@ -37,23 +37,33 @@ If you came looking for a **YuE2 WebUI** or a **YuE studio**: this is one, grown
 > - **Your language**: the page whole in English, Russian, Ukrainian, Belarusian, Greek, Spanish, Italian, French, Portuguese, German, Japanese, Chinese and Hebrew (right to left), at a click in the bar, the logo's words with it.
 > - **Several GPUs, several jobs**: synthesis on one card, training or narration on the others; the Studio installs as an app, over https, and plays on a phone.
 >
-> ### **WHY RUACH STUDIO'S YuE2 BEATS SUNO, AND WHERE IT DOES NOT (YET)**
+> ### **WHY RUACH STUDIO BEATS SUNO, AND WHERE IT DOES NOT (YET)**
 >
-> | | Ruach Studio (YuE2) | SUNO |
+> Ruach Studio 2.2 with our YuE2-RS-FTW-4.6B v2 against SUNO, room by room.
+>
+> | | Ruach Studio 2.2 · YuE2-RS-FTW-4.6B v2 | SUNO |
 > |---|---|---|
-> | where it runs | your GPU; your songs never leave it | their cloud |
+> | **the model** | YuE2-RS-FTW-4.6B v2, ours, open weights you download and keep; m-a-p's YuE2-3B, our fine-tunes and your own LoRAs beside it, chosen song by song | theirs, chosen from their list, never on your disk |
+> | **in the Ring** | Whisper's error on the lyrics 21.8 % on the mix and 26.7 % on the separated voice; sand in the quiet -15.6 dB; the decoder's 25 Hz buzz 0.9 dB (twenty cards, two seeds a card, [the Ring](#the-ring-yue2-against-suno-v6-and-musicful)) | 23.1 % and 27.4 %; -15.7 dB; 0.1 dB (as their service delivers them, mastered) |
+> | where it runs | your GPU, or several; your songs never leave it | their cloud |
 > | what it costs | the electricity | a subscription and credits |
-> | the score | written first, shown, editable, yours (ABC, MIDI) | hidden |
-> | the lyrics | a meter beside each line: its beats against its section's ruler, syllables by each language's own rules; the section tags offered as you type «[» | a text box; lyrics written for you on request |
-> | repeat a take | exactly: two seeds you keep | no |
-> | your own sound | train a LoRA on your songs, in the Studio | no training |
-> | after the render | stems, debuzz, remaster, upscale, lyrics check, all local | stems, in the cloud |
+> | **Musician** · the score | written first, shown, editable, yours (ABC, MIDI); bring your own score or MIDI, or lay a chord bed and let it sing over it | hidden |
+> | **Musician** · the lyrics | a meter beside each line: its beats against its section's ruler, syllables by each language's own rules; the section tags offered as you type «[» | a text box |
+> | **Musician** · a take, again and changed | exactly again from two seeds you keep; a section replaced with the seam unheard, extended, cropped, removed, arranged, its speed changed on the score's bar lines | extend, replace a section, crop: in the cloud |
+> | **Writer** | songs as documents with versions and text profiles; a chat model drafts and revises with you, Qwopus3.5-9B on your own card, a cloud model only if you point it there | lyrics written for you on request |
+> | **Refiner** | thirty-some nodes on a canvas: stems (BS-Roformer, htdemucs), debuzz, a remaster to a loudness target, upscales (UniverSR, Apollo-vocal), sound to MIDI, a MIDI orchestra on the take's own score, a lyrics check by Whisper, the frame hum read in the bass; Before and after measures what each step changed | stems, in the cloud |
+> | **DAW** | in the Refiner: lanes, a version per lane, EQ, gate, compressor, sends, buses, automation, cuts with fades; out to REAPER or a DAWproject with the score, the sections and the lyrics (experimental) | their own DAW in the browser, on the top plan |
+> | **Narrator** | your text read aloud in twelve languages, as narration or a dialog: twelve stock voices, a voice from a description, or your own from a short clip with its owner's consent; Whisper hears every piece back | none |
+> | **Artist** | the cover, the 16:9 and the 9:16 from your words (Qwen-Image 2512), on your card | a cover made with each song |
+> | **Videographer** (beta) | a music video: shots cut at the sung lines, key frames by the Artist, moving shots by MiniMax H3, a timeline and a look of its own | a short video to share |
+> | **LoRA Trainer** | an adapter taught on your own songs, unquantized, on several cards, its telemetry naming the epochs to hear first | no training |
+> | **Librarian** | every take kept: workspaces, reactions, notes, locks, a family tree, blind sets, up to twelve versions compared by ear and by measure; Content Credentials (C2PA) signed into every download | your songs in their cloud |
 > | seeing the sound | the take's whole spectrogram over the player, in time with its wave: the sections, the brightness and loudness, the spectrum and note under the pointer | a waveform |
-> | into a DAW | a REAPER project with the score, sections and lyrics (experimental) | audio stems |
+> | scripts and agents | an API (OpenAPI 3.1) and an MCP server, on your machine and your network | no public API |
 > | the code | open, every change documented | closed |
 > | **polish out of the box** | **less**: a mix can buzz (Debuzz helps), lyrics can drift (the lyrics check finds where), some instruments YuE2 plays thinly or not at all (a LoRA teaches them) | **more** |
-> | **what you need** | **an NVIDIA GPU (24 GB for everything at full precision), Linux (Windows 11 and a Mac with Apple Silicon as a beta), 29.3 to 36.0 GB of disk for the install, 128 to 249 GB with every room ([what it downloads](#what-it-downloads))** | a browser |
-> | **the licence of the songs** | the YuE2 weights are CC BY-NC 4.0 with an individual creator permission (M-A-P, 16.09.2026): a musician, a creator or a personal user acting on their own may publish, sell and license the songs, free of charge; a company needs the authors' licence ([MODEL_LICENSE](https://github.com/multimodal-art-projection/YuE/blob/main/MODEL_LICENSE)); we keep the same permission for our own models ([commercial use](#commercial-use)) | SUNO's terms per plan |
+> | **what you need** | **an NVIDIA GPU (24 GB for everything at full precision), Linux (Windows 11 and a Mac with Apple Silicon as a beta), 30.4 to 33.7 GB of disk for the install, 128.7 to 246.5 GB with every room ([what it downloads](#what-it-downloads))** | a browser |
+> | **the licence of the songs** | m-a-p's YuE2 weights are CC BY-NC 4.0 and ours (YuE2-RS-FTW-4.6B, the RS fine-tunes) CC BY-NC-SA 4.0, both with the individual creator permission (M-A-P, 16.09.2026, which we keep for our own models): a musician, a creator or a personal user acting on their own may publish, sell and license the songs, free of charge; a company needs the authors' licence ([MODEL_LICENSE](https://github.com/multimodal-art-projection/YuE/blob/main/MODEL_LICENSE), [commercial use](#commercial-use)) | SUNO's terms per plan |
 >
 > Every week a video says some model *KILLS* SUNO. This is not a model: it is a workstation around one, open to the bone.
 
@@ -159,42 +169,45 @@ The Studio has 22 themes, kept for working in: clear, quiet, readable for hours.
 
 ## The Ring: YuE2 against SUNO v6 and Musicful
 
-Twenty cards, each a style line and lyrics, sent unchanged to every side: SUNO v6 and Musicful V3 as their services deliver them, ours raw from the engine, sung again in November with every peak whole: the stock YuE2-3B, our own fine-tune RS-FW at three of its saves, and RS-TW 2.0 at two strengths. Eight sides, one yardstick for all: the card plays one take of each side for each card, 160 in all, and the 280 measured below hold two takes of each card for each of our six sides and one for each of theirs. **[Listen to them side by side](https://ruachstudio.art/#ring)** on the visiting card, every file at the same loudness, a name switched on the same second.
+Twenty cards, each a style line and lyrics, sent unchanged to every side: SUNO v6 and Musicful V3 as their services deliver them, ours raw from the engine with every peak whole. Ten sides: the stock YuE2-3B, our fine-tune RS-FW at three of its saves and RS-TW 2.0 at two strengths, sung in November, two seeds a card and neither chosen over the other; and our own model, **YuE2-RS-FTW-4.6B**: v1 on its final weights (30.11–01.12.2026, two takes a card) and v2 (13.12.2026, two seeds a card, decoded by the 256 chain, the Studio's decoder on an NVIDIA card). **[Listen to them side by side](https://ruachstudio.art/#ring)** on the visiting card, every file at the same loudness, a name switched on the same second.
 
-FW and TW are the code names of our two fine-tunes of YuE2 3B: the First Wave and the Tsunami Wave. The Tsunami Wave was trained on 109,250 tracks, about 6,650 hours: 66.7 % of the hours instrumental, 31.6 % sung, 1.8 % spoken. The voices are in English (7.0 % of the hours), Russian (5.8 %), Hebrew (1.7 %), Greek and Ukrainian (0.6 % each), French and Spanish (0.5 % each), Portuguese (0.3 %), Italian (0.2 %) and fourteen more languages under 0.1 % each; in 15.9 % of the hours a voice is heard whose language was not identified.
+FW and TW are the code names of our two fine-tunes of YuE2 3B: the First Wave and the Tsunami Wave. The Tsunami Wave was trained on 109,250 tracks, about 6,650 hours: 66.7 % of the hours instrumental, 31.6 % sung, 1.8 % spoken. The voices are in English (7.0 % of the hours), Russian (5.8 %), Hebrew (1.7 %), Greek and Ukrainian (0.6 % each), French and Spanish (0.5 % each), Portuguese (0.3 %), Italian (0.2 %) and fourteen more languages under 0.1 % each; in 15.9 % of the hours a voice is heard whose language was not identified. RS-TW 2.0 is its epoch 2.0 merged over RS-FW 2.4 at two strengths, ×0.75, the Studio's default from 2.0.6 to 2.1, and ×0.9, more tectonic, with no promise of stability. YuE2-RS-FTW-4.6B is m-a-p's YuE2-3B grown from 28 to 38 layers and trained further: [its page](https://ftw.ruachstudio.art) tells how.
 
-RS-TW 2.0 is our second fine-tune: its epoch 2.0, merged over RS-FW 2.4 at two strengths, ×0.75, the safe balance and the Studio's default, and ×0.9, more tectonic, with no promise of stability. Ours are two seeds a card, both on the visiting card, neither chosen over the other, and the table's means count both.
+The 4.6B's takes were sung for its own Ring and heard before they were kept: on a few cards a seed was sung again after a poor take, so its two columns are a little kinder than the November ones, where nothing was chosen.
 
 <table>
 <thead>
-<tr><th rowspan="2">measured raw, the means</th><th rowspan="2">SUNO v6</th><th rowspan="2">Musicful V3</th><th rowspan="2">YuE2-3B</th><th colspan="5">Ruach Studio (RS-…) Finetunes of YuE2 3B</th></tr>
-<tr><th>FW 0.7</th><th>FW 1.5</th><th>FW 2.4</th><th>TW 2.0 ×0.75</th><th>TW 2.0 ×0.9</th></tr>
+<tr><th rowspan="2">measured raw, the means</th><th rowspan="2">SUNO v6</th><th rowspan="2">Musicful V3</th><th rowspan="2">YuE2-3B</th><th colspan="5">Ruach Studio (RS-…) Finetunes of YuE2 3B</th><th colspan="2">YuE2-RS-FTW-4.6B</th></tr>
+<tr><th>FW 0.7</th><th>FW 1.5</th><th>FW 2.4</th><th>TW 2.0 ×0.75</th><th>TW 2.0 ×0.9</th><th>v1</th><th>v2</th></tr>
 </thead>
 <tbody>
-<tr><td>Whisper's error on the lyrics, heard on the mix, % (lower is better)</td><td>23.1</td><td><b>19.5</b></td><td>20.0</td><td>19.9</td><td>24.8</td><td>21.8</td><td>23.0</td><td>26.1</td></tr>
-<tr><td>Whisper's error on the lyrics, heard on the separated voice, % (lower is better)</td><td>27.4</td><td><b>18.9</b></td><td>21.6</td><td>24.8</td><td>31.1</td><td>28.8</td><td>29.5</td><td>33.7</td></tr>
-<tr><td>sand in the quiet, 6–16 kHz, dB (lower is better)</td><td>-15.7</td><td>-14.8</td><td>-17.6</td><td><b>-18.1</b></td><td>-17.3</td><td>-17.3</td><td>-17.9</td><td>-17.5</td></tr>
-<tr><td>stray standing tones (lower is better)</td><td>2.2</td><td>1.9</td><td>4.33</td><td>2.0</td><td>2.27</td><td>2.23</td><td>2.15</td><td><b>1.6</b></td></tr>
-<tr><td>the decoder's 25 Hz buzz in the highs, dB (lower is better)</td><td>8.3</td><td><b>8.0</b></td><td>11.4</td><td>11.6</td><td>11.6</td><td>11.5</td><td>11.6</td><td>11.1</td></tr>
-<tr><td>sub 20–60 Hz share, dB</td><td><b>-8.6</b></td><td>-10.2</td><td>-10.0</td><td>-9.6</td><td>-9.9</td><td>-10.4</td><td>-10.0</td><td>-9.8</td></tr>
-<tr><td>loudness as delivered, LUFS</td><td>-15.5</td><td><b>-14.3</b></td><td>-14.5</td><td>-14.7</td><td>-14.7</td><td>-14.4</td><td>-14.6</td><td>-14.8</td></tr>
-<tr><td>true peak as delivered, dBTP</td><td><b>-3.4</b></td><td>-0.5</td><td>-0.2</td><td>-0.2</td><td>-0.1</td><td>-0.2</td><td>-0.3</td><td>-0.1</td></tr>
+<tr><td>Whisper's error on the lyrics, heard on the mix, % (lower is better)</td><td>23.1</td><td><b>19.5</b></td><td>19.6</td><td>19.5</td><td>27.8</td><td>21.8</td><td>22.2</td><td>26.2</td><td>22.7</td><td>21.8</td></tr>
+<tr><td>Whisper's error on the lyrics, heard on the separated voice, % (lower is better)</td><td>27.4</td><td><b>19.6</b></td><td>21.6</td><td>24.7</td><td>30.6</td><td>28.5</td><td>27.5</td><td>33.7</td><td>32.0</td><td>26.7</td></tr>
+<tr><td>sand in the quiet, 6–16 kHz, dB (lower is better)</td><td>-15.7</td><td>-14.8</td><td>-17.6</td><td><b>-18.1</b></td><td>-17.3</td><td>-17.3</td><td>-17.9</td><td>-17.5</td><td>-15.1</td><td>-15.6</td></tr>
+<tr><td>stray standing tones (lower is better)</td><td>2.20</td><td>1.90</td><td>4.33</td><td>2.00</td><td>2.27</td><td>2.23</td><td>2.15</td><td>1.60</td><td>0.90</td><td><b>0.82</b></td></tr>
+<tr><td>the decoder's 25 Hz buzz in the highs, dB over the music's own lines; plain music reads −2 to +2 (lower is better)</td><td>0.1</td><td><b>0.0</b></td><td>2.1</td><td>1.6</td><td>1.6</td><td>1.6</td><td>1.4</td><td>1.8</td><td>1.3</td><td>0.9</td></tr>
+<tr><td>sub 20–60 Hz share, dB</td><td><b>-8.6</b></td><td>-10.2</td><td>-10.0</td><td>-9.6</td><td>-9.9</td><td>-10.4</td><td>-10.0</td><td>-9.8</td><td>-10.0</td><td>-15.0</td></tr>
+<tr><td>loudness as delivered, LUFS</td><td>-15.5</td><td>-14.2</td><td>-14.5</td><td>-14.7</td><td>-14.7</td><td>-14.4</td><td>-14.6</td><td>-14.8</td><td><b>-13.9</b></td><td>-13.5</td></tr>
+<tr><td>true peak as delivered, dBTP</td><td><b>-3.4</b></td><td>-0.5</td><td>-0.2</td><td>-0.2</td><td>-0.1</td><td>-0.2</td><td>-0.3</td><td>-0.1</td><td>-0.2</td><td>-0.2</td></tr>
+<tr><td>takes measured</td><td>20</td><td>20</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>39</td></tr>
 </tbody>
 </table>
 
-In bold, each row's best of the eight: the lowest where lower is better; for loudness the closest to −14 LUFS, for the true peak the closest to −1.0 dBTP from below, for the sub 20–60 Hz share the highest (denser lows).
+In bold, each row's best of the ten: the lowest where lower is better; for loudness the closest to −14 LUFS, for the true peak the closest to −1.0 dBTP from below, for the sub 20–60 Hz share the highest (denser lows).
 
-Every side is heard on an RTX 3090, the mix and the voice alike, by Whisper large-v3: the first Whisper row on the mix, the second on the separated voice, where BS-Roformer splits all of a take's voices from the music, the lead, the backing voices and the choir together, never the lead alone. Without the music Whisper sometimes loses whole lines and writes words nobody sang into the pauses, on every side, so the two rows are best read together.
+All 359 takes were measured again in December with one yardstick for every side: the meters of the 2.2.0 lab and Whisper on the same card, so the eight November columns read a little differently than in the November table.
 
-Theirs come mastered, ours raw at the decoder's own level with every peak whole: loudness is left to the master, which is the Refiner's to do. Other seeds and other prompts sound different on every side; the ring shows the quality and the spread, not a final ranking. The whole table and how it was measured are on the [model card](https://huggingface.co/goldhub/YuE2-RS-Finetunes).
+Every side is heard by Whisper large-v3 on an RTX 3090, the mix and the voice alike: the first Whisper row on the mix, the second on the separated voice, where BS-Roformer splits all of a take's voices from the music, the lead, the backing voices and the choir together, never the lead alone. Without the music Whisper sometimes loses whole lines and writes words nobody sang into the pauses, on every side, so the two rows are best read together.
+
+Theirs come mastered, ours raw at the decoder's own level with every peak whole: loudness is left to the master, which is the Refiner's to do. Other seeds and other prompts sound different on every side; the Ring shows the quality and the spread, not a final ranking. The November table and how it was measured are on the [model card](https://huggingface.co/goldhub/YuE2-RS-Finetunes).
 
 ### What the Spectrum Says
 
-The ring measured instead of heard: 280 takes, 40 for each of our six sides, 20 of SUNO v6 and 20 of Musicful V3. Every take was first brought to −14 LUFS, so loudness wins nothing, and every curve is its take's own level, band by band, against that take's whole power: only the shape is compared. Ours are the engine's raw output and theirs come mastered, so some of the gaps below are the master's. The four graphs are on [the visiting card](https://ruachstudio.art/#spectrum).
+Measured in November on the eight first sides: 280 takes, 40 for each of our six, 20 of SUNO v6 and 20 of Musicful V3. Every take was first brought to −14 LUFS, so loudness wins nothing, and every curve is its take's own level, band by band, against that take's whole power: only the shape is compared. Ours are the engine's raw output and theirs come mastered, so some of the gaps below are the master's. The four graphs are on [the visiting card](https://ruachstudio.art/#spectrum).
 
 - **One curve, until the last octave.** From 100 Hz to 10 kHz the mean curves of all eight sides stay within 5.2 dB of one another; above 16 kHz they part. Musicful V3 holds nothing past 16 kHz in 38 of its 40 takes, SUNO v6 keeps the most up there (−31.0 dB in 16–20 kHz), and ours sit at −39.3 to −42.3 dB.
 - **The air: theirs brighter by 2.3 to 4.6 dB.** In the air band, 8–16 kHz, SUNO v6 and Musicful V3 sit at −19.4 and −19.6 dB of their takes' power, our six sides at −21.8 to −24.0 dB. A master usually lifts the air, and ours have had none: in the Studio that is the Refiner's to do.
-- **Peaks and range: ours breathe wider.** Crest factor, the peak over the average: SUNO v6 14.4 dB, Musicful V3 15.7 dB, ours 16.2 to 16.6 dB; loudness range: theirs 5.9 and 6.0 LU, ours 6.4 to 7.0 LU. RS-TW 2.0 ×0.9 is the widest of our fine-tunes, 16.6 dB and 7.0 LU, as wide as the stock YuE2-3B; ×0.75 is the tighter, 16.2 dB and 6.6 LU.
+- **Peaks and range: ours breathe wider.** Crest factor, the peak over the average: SUNO v6 14.4 dB, Musicful V3 15.7 dB, ours 16.2 to 16.6 dB; loudness range: theirs 5.9 and 6.0 LU, ours 6.4 to 7.0 LU. Measured in December on the raw takes, the 4.6B's crest and range: v1 15.9 dB and 5.9 LU, v2 16.2 dB and 6.3 LU; and v2 sits lighter in the lows than every other side, sub 20–60 Hz -15.0 dB and bass 60–150 Hz -7.6 dB of its takes' power, against -8.6 to -10.4 and -4.3 to -6.0 dB on the other nine. RS-TW 2.0 ×0.9 is the widest of our fine-tunes, 16.6 dB and 7.0 LU, as wide as the stock YuE2-3B; ×0.75 is the tighter, 16.2 dB and 6.6 LU.
 - **Four strengths, one psalm.** The blind set: twelve cards sung at four strengths of RS-TW 2.0 over RS-FW 2.4, the same seed at every strength. On Psalm 22 in Greek the step from ×0.75/0.75 to ×0.8/0.8 took 36 dB out of the sub-bass, 20–60 Hz; across the twelve cards ×0.75/0.75 comes closest to the ring's own median curve on 6 cards of 12, a mean distance of 4.1 dB against 4.8 to 5.2 dB. That is why ×0.75 is the Studio's default in 2.0.6, and ×0.9 the one that promises no stability.
 
 Measured with our own code on the CPU: 1/3-octave bands from a Welch spectrum, loudness and its range by ITU-R BS.1770-4 and EBU Tech 3342.
@@ -350,326 +363,43 @@ Issues and pull requests are read and answered; the roadmap moves with them.
 
 ## What Comes Next
 
-### Done › 2.0.0-rc2 (October 2026)
-
-- **The engine on ggml 0.26.0**, with yue2.cpp's latest: a two-minute song in 51 s on an RTX 3090 (54–61 s before).
-- **Another VAE in seconds**: every take keeps its latents, and + Standard, + Legacy, + Blend decode them again with the VAE alone (about 2 s for two minutes).
-- **Lyrics that keep time**: each line's beats against its section's ruler, a syllable by each language's own rules and the consonants that take a beat of their own; the section tags offered as you type «[»; stress marks astray found; Ctrl+F inside a box.
-- **The Creator**: frames over the room, the VAE in the ☰ menu under the model, Max length in Sampling, Denoising steps.
-- **The Writer**: the whole notebook exported to one file and imported back, nothing written over.
-- **Open** says what of a prompt file the form could not take; copying works on the machine's address; F5 keeps a run.
-- **Windows 11**: a guide through WSL2, dropped on 25.11.2026 for the native zip ([INSTALL_WINDOWS.md](INSTALL_WINDOWS.md)).
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.0-rc3 (October 2026)
-
-- **The Writer's models with their prices**, from OpenRouter's list, as you type.
-- **Every button that cannot be undone behind a dialog**, and drawing artwork for several takes or regenerating several asked first.
-- **One shape for the icon buttons** across the rooms.
-- **A voice's kind in the Trainer**: measured on speech and on singing, shown beside the set, with a name to give it.
-- **The lyrics box as a code editor**: numbered lines, marks to jump between, mcedit's keys, the section tags under «[» along a song's arc with what each one is, the brackets checked before Generate.
-- **End at…**: a take ending where you choose, its last seconds faded, from its kept latents in seconds; the tail after a Full song's proper end is the score's leftover bars, measured.
-- **The logo is the name alone**: RUACH and the STUDIO block in each language, in the bar of one height, on the veil and in About; the tab's icon the name's first letter (R, Р, Π).
-- **The Refiner's chain in the order of the work**: the stems split from the debuzzed and upscaled take and mixed by the remaster, the top drawn anew at the end.
-- **The guide's Score and Voices on a Score**: YuE2's ABC line by line, and how a narrator and a choir are timed on one take.
-- **The Artist room, an early preview**: pictures for your songs from a prompt of your own, in three shapes from one seed, painted by Krea 2 Muse, seen developing step by step and kept in a gallery; a square one becomes a take's cover.
-- **[Pinokio](https://pinokio.co) on Linux**: install, start, update and more models from its menu; the work is done by bash scripts that run the same from a terminal ([INSTALL.md › Moving from a Pinokio install](INSTALL.md#moving-from-a-pinokio-install)).
-- **The player where the songs are**: in two rows where they are heard and compared, in one elsewhere, and back with its take and its place after a reload.
-- **Fewer tips**: none repeats what the screen already says.
-- **The cards live**: each card's load and memory second by second, under it in Engine → GPUs and beside the server log, the Studio's card framed.
-
-### Done › 2.0.0-rc4 (October 2026)
-
-- **The models converted once**: the legacy and blend decoders and the sixteen sliders come as GGUF from [goldhub/Ruach_Studio_Models_v2](https://huggingface.co/goldhub/Ruach_Studio_Models_v2), so nothing is converted on your machine and no checkpoints are fetched.
-- **Engine → Models and LoRAs**: what the install brings, part by part, here or not, fetched again from the Studio (a download cut short goes on where it stopped), and the extras each asked with its size.
-- **Engine → Folders**: the songs, the trash, the Artist's pictures and the Writer's documents moved to any disk from the page, checked file by file.
-- **The downloads made whole**: a failure says why and is tried again, the LoRAs come with the install, BF16 beside Q8_0 from Pinokio's More models.
-- **The Artist in three columns**: the prompt, the picture as it develops with its run's data, the gallery in even tiles; Stop while it draws.
-- **Find and replace** in the lyrics and the style (F4 or Ctrl+H), the lyrics as a `.txt` named by the Title, a second tag on a line, ♂ and ♀ in the Style.
-- **The player**: the take's menu on its wave, the sections on the wave, a sound when a run ends.
-- **Nothing from the internet in the page**: abcjs and ten font families served by the Studio itself; Ctrl+S, Ctrl+N and F5 that keep your work.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.0-rc5 (October 2026)
-
-- **The Artist room, nearly whole**: a reference picture to paint from, its mask, painting around it, and the canvas as InvokeAI's (the picture placed in each shape's frame by hand, the mask painted over it); LoRA adapters, up to four, each muted at a click; Qwen-Image 2512 and 2.1 beside Krea 2 Muse, with Lightning and the samplers we paint with; an upscale to 2K and 4K; two runs at a time; a painter streamed from RAM when it does not fit the card.
-- **The page in all six languages**, wall to wall, and the cheat-sheet's descriptions with it.
-- **The wave's sections are the lyrics' own tags**, each where Whisper hears its first line.
-- **A new studio reads its machine at its first start** and offers what suits it; a VRAM limit for each card; one card for everything (the engine lets its models go for a job).
-- **The server log on either side**, the Artist's own log beside it, and a window of its own with the cards live.
-- **Trash (Art)** in the Librarian; the LoRA Trainer's runs go on to more epochs.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.0-rc6 (October 2026)
-
-- **The Artist room, nearly closed**: regions (up to three parts of the frame, each with words of its own), a reference edited by the prompt's words or used for its style alone, a second pass at ×1.5 or ×2 with extra noise as Viktor's ComfyUI workflow paints it, Qwen-Image 2.1 on a 16 GB card, adapters' strength over the steps and from Civitai, a painter kept between runs, a run's pictures on several cards, upscale in passes with TTA, protected pictures; the whole room in depth: [docs/ARTIST.md](docs/ARTIST.md).
-- **Five more languages**: French, Portuguese, German, Japanese and Chinese, the page whole and the guide in all twelve.
-- **SUNO's quick ideas**: Crop and Remove a section on the score's bar lines, Adjust speed with the tempo written into the score, Tighten these lyrics and style suggestions, the wave's sections on the music's own changes, and the take's whole spectrogram over the player.
-- **The LoRA Trainer, held at 90 %**: it trains well on our own songs and voices, and your sets and scenarios are not ours; tell us how it went, with the set, the mode, the settings and what you heard ([a trainer report](https://github.com/igrbible/Ruach_Studio/issues/new?template=trainer-report.md)).
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.0-rc7 (October 2026)
-
-- **Songs edited as the model writes them**: Replace a section from the player's wave, its words sung anew between the rests the ear finds and the rest of the take kept to the sample, several sections in one go; Free tempo; two guidances, the style's pull and the lyrics' hold.
-- **Compare**: a take with its namesakes, or two to twelve checked, in one player from the same second, each heard as it is: its wave with the second under the pointer and a ruler under it, ⏪ ⏩, the second kept or each from its start, thumbs and star, 👎 to show or hide the disliked, each version placed by its own sound (a print through gear comes back late), an A–B loop on the ruler, a blind mode, a moment marked into the take's note, and each take's own menu on its row.
-- **The Studio's own LoRA Trainer, whole**: epochs, score mode (Full, Melody) and the separation of vocals and music; AI-Toolkit no longer needed.
-- **Covers by the cards**: Qwen-Image 2512 where a card holds it, Krea 2 Muse below; a cover copied to a take's namesakes; the Refiner's Colour (vinyl, tape, room); the Artist's guide in twelve languages.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.0-rc8 (October 2026)
-
-- **Every weight from one repo**: [goldhub/Ruach_Studio_Models_v2](https://huggingface.co/goldhub/Ruach_Studio_Models_v2) is the Studio's own disk, file for file, the LoRA Trainer's base in it; the install takes all of it from there at one pin, and a file renamed or moved into a folder of your own is known by its content.
-- **The Artist on Qwen-Image alone**: Krea 2 out; the brushes in one list; Qwen-Image 2.1's fp8 fine-tunes, its Turbo in 4 steps and Outpaint; a picture's note; ten adapters shared by their authors.
-- **Who may open the Studio**: Engine → Security, asked at the first start; the Studio on port 7777.
-- **Guards and comfort**: no take outside a workspace that takes them; the lyrics' arc and the voices among their tags; a font and a size for the section marks, the buttons and the rooms; the Creator's long lists in the Studio's dialog.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.0-pre (October 2026)
-
-- **The Refiner as a canvas**: every step a node, wired the way the sound goes; seven pipelines shipped and a plugin's own, run up to any node, bypass, clones, profiles; the chain on many takes at once.
-- **The DAW, a preview**: the take's stems on lanes over a console: a version per lane, EQ, compressor, sends, buses, VCAs, sidechain, automation, fades on a cut, moving and copying, the master's EQ, compressor and limiter, inserts through the Digital Gateway; **Mix** renders it on Forge.
-- **New steps**: Whole lead, Voice upscale, Before and after, Match to a reference, the Digital Gateway; eight stems by their proper names; steps of your own as plugins, on a set of stems and on the GPU too ([docs/PLUGINS.md](docs/PLUGINS.md)).
-- **The Creator**: each LoRA's wave through the song and a budget for the adapters that share their layers; the IRA merge; the denoising steps on a slider; Also render with; the Creator's versions; the song's length by its mode.
-- **Content Credentials (C2PA)** on every download; the Engine and the guide over the room in tabs; every job's progress above the player; new pictures of every room.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.0 (October 2026)
-
-- **Ruach Studio's own fine-tune**: YuE2-RS-FW folded into the base at seven points of its training, each named by its epoch and strength ([goldhub/YuE2-RS-Finetunes](https://huggingface.co/goldhub/YuE2-RS-Finetunes), CC BY-NC-SA 4.0); RS-FW 2.4x0.75, the safest, was the Studio's default and came with the install until 2.0.6; the adapters themselves are not published. **Its vocabulary**, every word it was trained on and its scores' keys, counted: [docs/FW-VOCABULARY.md](docs/FW-VOCABULARY.md), searchable on [the Studio's page](https://ruachstudio.art/#vocabulary) and in F1.
-- **Songs edited as the model writes them**: Extend from any moment; a section sung once more, a line re-sung, a window sung anew with its neighbours kept and the sound decoded whole; a take arranged anew from its sections and matched section by section; music before a repeat and an interlude written by the model; the opening alone.
-- **The piano roll** (beta): the scores YuE2 writes opened and played on real instruments, its Vocal singing the vowels in phrases; Chords, and a chord bed the model sings over; a segment transposed; MIDI for the whole Studio and a MIDI API; a planned score read before it is sung.
-- **The Refiner is its canvas, and the DAW (beta) had a sound engineer's pass**: the nodes wired as the work flows; Voice tamer, Voice attack and body, Bass under the kick, Details up, Mono Maker, Peak glue, a true-peak ceiling and the voice transposer; the console's solo, reference, fades, typed values, parallel compression, a gate on every strip, returns with pre-delay, LRA and PLR.
-- **Listening and choosing**: the playlist and its crossfade; Compare from memory, up to twelve takes, with a star, a dislike and a note; the Library's cards anew; the lyrics timed word by word; the tags in every download.
-- **The Trainer**: on several cards; a rank for each half, and tracks without the music lesson; saves in tenths of an epoch, Pause and Resume, the held-out best; the learning rate honest, with a fade; datasets as parquet.
-- **Lettering on a cover**: the title and a second line painted into the picture by Qwen-Image, each picture read back and painted again when misspelled.
-- **The engine**: at upstream's level; AB2 at 48 steps by default; Full an octave lower by default; a job names its backbone and Regenerate keeps a take's own; the IRAE merges in the lineage; the sound decode's ladder, an experiment in the Creator's Sampling; Intel Arc as a beta.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.1 (October 2026)
-
-- **The Studio's own Writer**: Qwopus3.5-9B-v3, quantized with AutoRound and moved into GGUF bit for bit, on your own card through llama.cpp's llama-server, quality for 12 GB and compact for 8 GB; the default where it is here, so the Writer needs no chat server of yours and nothing leaves the machine.
-- **Playing and choosing**: a take starts on a slow line before all of it has come; Engine → Defaults for the player's steps, its clicks and the disliked takes; a double-click plays a card; a workspace moved into another.
-- **An https door for MIDI**, the log's own window with every view, the Trainer's progress in the log, and the fixes of the days after 2.0.0.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.2 (October 2026)
-
-- **The writer gives its card back**: a room that needs the card the Studio's writer holds gets it; the writer leaves unless it is answering.
-- **The playlist's «Up next» and «Play only»**, and a training that goes on when one of its cards runs out of memory.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.3 (October 2026)
-
-- **Sound to MIDI**: MuScriptor turns a take, a stem or any file into multi-instrument MIDI, in the datasheet and as a Refiner step, and opens it in the piano roll.
-- **The Videographer (beta)**: four rooms on one canvas (Editing, Shots, The idea and the look, Animatic and clip); a take cut into shots at its sung lines, the cuts moved onto the beat, the scenes written with the Writer, every shot drawn by the Artist in one go around one hero kept across them, an animatic and a clip with the sung lines, a title and credits, a cut, a dip to black, a flash or a dissolve between sections, in 16:9, 9:16 or 1:1; each shot set in motion by MiniMax H3 (draft or final, long shots in pieces without a seam) and made larger by SeedVR2; an edit page in the manner of DaVinci Resolve, and the plan as an editor's project (OTIO, EDL).
-- **The Refiner's canvas, closer to ComfyUI**: each node's window as large as what it holds, Ctrl+wheel from 50 to 200 %, Mute and Bypass (Ctrl+M, Ctrl+B), a bucket of up to ten takes run as a batch, the way kept as a profile (Ctrl+S, each flow its own layout), and on the running node a bar with its time left and a Stop.
-- **Adapters against their model**: one trained on another model (YuE2's on the RS-FW fine-tune, or the other way round) is marked, asked before it goes in and muted when the model changes; the Studio's trainer writes its base into every adapter it saves.
-- **The Refiner's MIDI orchestra and Ambient**: a stem played again by sampled instruments (sfizz, FluidSynth); a fireplace, rain, thunder, a forest, water or birds under the song, as a strip of its own in the DAW.
-- **Sung to the end?**: Whisper says whether a take's last lines were sung and Regenerate from… starts where they stopped; the Librarian checks many at once and marks the takes.
-- **The Library**: reactions beside 🔥 and 💎, blind listening for a workspace, the player's stream in FLAC or Opus, and its place kept in a take.
-- **The Remaster's Colour** gains cassette, radio and hall; an adapter's wave gains Rise and Fall; End at… finds the coda after the song.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.4 (October 2026)
-
-- **The DAW as an audio editor**: a drag selects; the selection is moved, copied, cut, silenced, faded or raised from its right-click; the level's line over every wave is taken at a point up into a peak or down into a fade; Ctrl+E splits; the place a stretch leaves fades into its silence and out of it, its fades drawn with the right button or set by sliders; a selection's edges cling to sections, splits and the playhead.
-- **The DAW's lanes and console**: each lane its own height and its own right-click menu; the console pinned beside the lanes, on hover at the right edge, or floating.
-- **Pianoteq**: a step of the Studio's own on a set of stems, played by the Pianoteq you installed and activated, into a lane of its own in the DAW.
-- **The Refiner's nodes in FULL**: every step's settings on its node's face as ComfyUI's rows (name … ◀ value ▶), folded and unfolded; a node's output in its window.
-- **The Studio on a phone**: the Creator, the Writer and the Librarian in one column, the player in one row.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.5 (November 2026)
-
-- **Every peak left whole**: the engine's hard clip (Peak clip) taken out; the song leaves the engine as it is, and loudness is the master's work.
-- **A take's family tree**: every take it came from and every take made from it, the Refiner's versions inside; a click shows it in the Library, the way there and back.
-- **Compare, deeper**: each version heard as it is and synced by its own sound, an A–B loop on the ruler, a blind mode, a moment marked into the take's note.
-- **Before and after**: a node that measures any two sounds against each other: their spectrograms, their difference, the measures and a verdict.
-- **Your first node**: a guide to the Refiner's nodes and an example to copy; Basic Pitch, the first plugin made by someone else (Steven Altsman).
-- **Pianoteq, whole**: its own window (presets, effects, the pedals) and a tab of its own in the Engine.
-- **The Studio over https**: its own authority trusted once, the settings handed over; MIDI, the console's own window, the clipboard and the Writer from another computer.
-- **The DAW's lanes**: S L R M, polarity, colour, fold and order; a whole lane shifted in time; the level on the console; a layer from a bank under the song.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.6 (November 2026)
-
-- **RS-TW 2.0 ×0.75, the Studio's default**: Ruach Studio's second fine-tune, the Tsunami Wave (TW), trained over RS-FW 2.4 ×0.75 of the First Wave (FW) and folded back into it, comes with the install at your backbone's format; a model you chose stays yours. ×0.75 is the safe balance; ×0.9 is «tectonic», the most fire in the blind listening and no promise of stability, fetched only when you ask (`heresy/fetch-heresy.sh --tw 2.0x0.9-Q8_0`). Both at [goldhub/YuE2-RS-Finetunes](https://huggingface.co/goldhub/YuE2-RS-Finetunes), both in [the ring](#the-ring-yue2-against-suno-v6-and-musicful).
-- **The debug journal**: Engine → Debugging, off unless you choose it, keeps a day of what goes wrong in this browser: what was clicked (never its words), keys pressed as commands (never what you type), the requests and the page's errors. *Download* and *Send* first scrub it on your own machine with the Studio's and the lab's logs (prompts cut out, names turned into marks, your folders, names, addresses and keys gone), show what the guard still found, and only on your yes save it or send it to the Studio's receiver for a ticket number ([what it keeps](extras/debug-receiver/README.md)). It tells a stalled line from a stalled page: keys by their code and never a modifier alone, nothing at all from a secret field, a hidden tab marked, the connection, the build beside every error, the long tasks and the memory, each write refused, sent again or lost; the lab's own log says when each request came, how long it took and who asked.
-- **A bad line said, never hidden**: each change the page sends is counted until the Studio answers (a cloud with the count in the bar), the quick ones sent again with the same id and done once, and a change lost after three tries said so, never left to look saved; a broken link in the bar when the line itself is stuck; the window that holds the Studio keeps it through a stall, and a read-only window greys what writes and says why a change was not saved.
-- **Every writer in one place**: Engine → Writer and Artwork holds the Studio's own writer, vLLM, LM Studio, Ollama and OpenRouter, each with a tick, its state and *Test connection*; the Writer, Tighten, the style's suggestions and the Videographer ask only the ticked ones that answer, and the OpenRouter key is kept by the Studio on this machine, never in a browser and in no backup.
-- **Tail guards on new takes**: ∿ among the player's switches, off unless you choose it (also in a take's menu and in Engine → Defaults): each new take's end checked as it lands, for a sound that comes back after a silence (End at… offers that second) and, with lyrics, whether its last lines were sung (Whisper only while a card has room, never on the processor).
-- **The compare window, anew**: Blind (🫣) across the Studio, a version titled «the original» keeping its name and the first place; one 📄 for the style and lyrics of the version playing; Play on, Ring and Shuffle; its own volume to 150 %; the wave ×2 and coloured by its bands; Wide to 2000 px; up to twelve takes from the Librarian. **+dB**, there and beside the player's volume, plays a take as loud as the old Peak clip made it.
-- **The More menu (☰) in a new order**: GPU and VRAM, Model, VAE, then Engine, Theme and Guide in one row, and Text size last; Export to DAW left it for a take's menu and the Refiner (Ctrl+Alt+8 opens it).
-- **Hebrew and Greek in fonts of their own**: every Hebrew letter in David CLM and every Greek letter in GFS Didot wherever they show (the lyrics, the titles, the styles), the rest of the line in its own font; Engine → Appearance → Fonts changes them.
-- **The Creator** (the Musician since 2.0.7): both waves' vocabularies, the First Wave's and the Tsunami Wave's, under the Style and as tabs of the ♪ cheat-sheet, every word of your style the training data knew and how many tracks named it in each; Full's planned Vocal line sung as the model wrote it by default (an octave down is a choice in Engine → Creator Heresy).
-- **The Librarian to the end**: a take found by its ID wherever it lives; hidden takes counted and shown again; workspaces archived out of sight; a loose search (words in any order, `*` and `?`, `!word` to leave out); a whole workspace in the playlist, albums with square covers.
-- **Sounds and the DAW**: SFZ banks built from your own recordings by the Trainer, ready in the DAW's + Layer; Organteq and Airteq beside Pianoteq in the Refiner; a DAW lane's sound as a preset, markers, and the master's loudness against a platform's target (it only says).
-- **A safer Studio, after a full audit**: a page of another website can no longer drive the Studio on your computer or network; Engine → Security refuses networks beyond the private ones; `RUACH_HOSTS` names the extra names your Studio may be reached by.
-- **What the last audit found in the rooms, mended**: the Takes column's ⋯ sends the non-favourites of its workspace to the Librarian's trash, never past it (a take with a mark, a reaction or a note stays unless you tick it); the Refiner keeps your way across F5; a take's note survives a 👍; a workspace's marks go with it when it is deleted, poured or merged; every run filed in the workspace it was sent into, a refusal said with its reason; Instrumental kept with the take; «Song complete» only over a kept take; a reload no longer says the Studio is open in another window.
-- **Doors, reloads and a new address**: another site can no longer put the Studio in a frame (Pinokio still can; `RUACH_FRAME_ANCESTORS` names more); the fonts, sounds, covers and icons are kept by your browser under a key of their own content, so a new build or release fetches only what changed; the Studio's page at its own address, [ruachstudio.art](https://ruachstudio.art), linked from F1 › About.
-- **The Studio as an app**, from Chrome's or Edge's address bar (a PWA, nothing of it kept offline); the Intel Arc an equal member of Engine → GPUs; the clip's look (3D LUTs) and film in the Videographer; the player whole at any zoom and width; the page gzipped over a slow link.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.7 (November 2026)
-
-- **Our own decoders, the Studio's sound**: YuE2-VAE-RS x3 v1 decodes every new take and v2 stands beside it, m-a-p's Standard grown three times and trained by us on music, in true float32 on NVIDIA cards; a take's VAE switch decodes any take again from the music it holds; Engine → Defaults chooses the decoders offered (up to three, Standard among them if you want it); Legacy and the 0.666 Blend leave the Studio. Public with their study, a programmers' guide and an integration kit for ComfyUI and YuE2's own pipeline: [the weights](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS), [the study](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-study.html) and [the programmers' guide](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md).
-- **The Narrator**, a room for the spoken word: your text read aloud by Fish Audio's Drama 3 through audio.cpp, in the quant your card allows or on the processor, as narration or a dialog; stresses from your marks and your dictionary, lang-uk's for Ukrainian, and a big dictionary of your own for Russian or any other language ([NARRATOR-DICTIONARIES.md](docs/NARRATOR-DICTIONARIES.md)); Whisper hears every piece and a word lost or added is read again; a take fixed piece by piece, its pauses shaped to the hundredth; a book read part by part in one voice, a recording turned into a script; its own realm in the Library and its own speech chain in the Refiner. Built with Fish Audio.
-- **The rooms by their new names and in a new order**: the Musician (once the Creator) and the Narrator; the keys 1–8 with the Narrator second, the Engine on 0.
-- **The page in Hebrew**, right to left, its thirteenth language (נפחות רוח); the Greek letters in Noto Sans by default.
-- **The DAW grows up**: a bar grid from the take's own tempo and sections, a chord and key lane, a reference at equal loudness, Bounce in place, Audition from the click point, the automation's shapes and an LFO; your markers and the score's chords and lyrics into REAPER.
-- **The Videographer for quality**: MiniMax H3 at 1280 × 704, the hero in his own words and as a shot's last frame, cuts on the bar grid, karaoke, colour matched across shots, film and titles, every card of the lab at once.
-- **The compare window**: First and second from any two versions with their measures in a table, an A–B loop with grips that holds the playhead, flags to the millisecond, one clock with the player.
-- **The Artist**: SeedVR2 as an upscale pass, a size of your own, the painter's pass at the end of a chain, Viktor's ComfyUI way and a samplers grid.
-- **Two transcriber modes** where a score is written from a recording, named alike in every language: **Heretical**, SheetSage2 with the bf16 angles it was trained with (the default), and **Refined**, anime-song's community fine-tune SheetSage2-Refined; each tooltip says what it is, whose it is and what it risks. SheetSage2 with exact angles (the scores before 2.0.7) left the page; a set whose sheets it wrote keeps them.
-- **Legacy and Blend out of the Studio**: Standard and our two decoders remain; a take decoded with Legacy or Blend before keeps its decoder's name.
-- **Around the rooms**: a live spectrum behind the player, the system bar in every room, the page a centred block of 2560 px on a 4K screen, the worn words of each language marked, a song or a reading asked before it waits long behind other work, every file the engine writes whole or not at all, and the AppImage with a window of its own and its own C library.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.8 (November 2026)
-
-- **The Writer in two worlds and in order**: a song for the Musician or a reading for the Narrator, the Library's realm knob in its bar, each world with its own tasks, templates, charter and preferences; the document, the Writing room and the LLM assistant's output as three steps of one accordion, a start canvas of cards, the notebook's acts as icons; a song's versions under one name in the list, any version compared with any other, the trash brought back.
-- **A Writing room you can trust**: it writes into the open document (or the Musician's song in hand) and says which, never changes your lyrics unasked, says an empty answer as empty, keeps every answer with its brief and model, counts the question before it is sent and stops when you say so; the Studio's own writer reads 32,768 tokens and runs on an Intel Arc too.
-- ~~**Higgs TTS 3 by Boson AI**, the Narrator's second engine beside Drama 3: fetched from Boson's own repositories by your own hand once you accept its licences, never mirrored by us; a model behind a licence or a gate asks once.~~ Taken out in 2.1.0: Drama 3 reads alone.
-- **The Narrator grown**: figures said in words in the case the sentence asks (Russian, Ukrainian, Greek); the stresses of Russian (A. A. Zaliznyak's Grammatical Dictionary, from gramdict's data) and Belarusian (GrammarDB) come with it beside Ukrainian's, clitic groups and homographs read as the language says them ([NARRATOR-DICTIONARIES.md](docs/NARRATOR-DICTIONARIES.md)); polytonic Greek read as monotonic; Japanese and Chinese cut at their own stops; a seam guard and the Speech de-clicker take out the knock where pieces meet; Whisper's ear off, or a take heard afterwards.
-- **Voices**: a voice builder that makes candidates from a description and keeps the one you choose; twelve stock voices, one for each of the Narrator's languages, made by Drama 3 itself from words alone, and Drama 3's own set. Built with Fish Audio.
-- **The Narrator as the Musician's mirror**: its room in the Musician's cards and icons; a reading read again or reused four ways, with a passport and a menu of its own; a book as one card in the Library; Drama 3 on an Intel Arc through Vulkan, and Q8_0 by default on NVIDIA cards.
-- **The Videographer's two viewers**, as an editor's: the animatic or the clip on the left, the edit's program on the right, one sound in the room; the edit's own tracks for the shots, the titles, the karaoke, the look and the song; your own fonts in the titles; a light copy of a clip for a slow link.
-- **Every model kept at home by its content**, and every pin asked on Hugging Face before each release, so a model deleted or changed upstream is found before a release, not after it.
-- **Long songs whole by default**, held to one window of the model's context; the pieces an experimental choice.
-- **Around the rooms**: a score without its key line sung and its key offered; one rule for every name the Studio gives; the Trainer's eight charts for every run; «aa» and «AA» for the case of a text; notes of 6000 characters; abbreviations kept as themselves in every language; the engine measured on Vulkan beside SYCL (the Arc stays on SYCL).
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.9 (November 2026)
-
-- **The Studio on Windows 11 and on a Mac with Apple Silicon, natively (beta)**: one zip each, no WSL2 and no Docker; on Windows `RuachStudio.cmd` with the CUDA engine for NVIDIA cards from Pascal to Blackwell and the processor's beside it, on a Mac `RuachStudio.command` with the Metal engine for macOS 13.3 and later; made and tried for the Musician and the Librarian, the other rooms following one by one; unsigned, so SmartScreen and Gatekeeper ask once ([Windows and macOS](#windows-and-macos-native-beta)).
-- **The AppImage on the newest Linux libraries**: it takes no library from the system but the NVIDIA driver, so Arch, CachyOS and Fedora's newest no longer stop it ([#10](https://github.com/igrbible/Ruach_Studio/issues/10)); its window light unless the desktop is dark.
-- **Vocal over My Backing**: the Musician's Cover or Remix reads an instrumental of yours (its key, tempo, bars, chords and parts), sings your lyrics over its chords and lays the voice onto your backing bar by bar, both stems kept; your backing never changed.
-- **The Musician grows**: a song's history with every version and its takes; re-sing from the break nearest a moment; several scores side by side before any sound; Re-denoise and Re-decode from what a take kept; the lyrics' density against their genre; a style's ceiling of 800 characters without spaces, 200 the ideal; a queue of 12 songs (up to 20) and a question before Generate jumps it; Multistep the sound solver everywhere.
-- **The players play a take as it is**: no compressor or limiter in any player, so the low end no longer pumps on loud passages.
-- **The Narrator**: your own voice cut on its wave; ~~Higgs v3 holding its voice through a long narration~~ (taken out in 2.1.0); Greek read polytonic as written; Drama 3's Window and Scene; a stalled or cut piece read again; tags suggested by the Writer's model.
-- **The Trainer**: its curves together on their own scales, values under the cursor, a run started by hand shown and steered, its list in a blink while a run trains, a score-mode run without sheets stopped aloud; the Studio ready for a grown 4.6B backbone beside the 3B ones.
-- **A page that rests when you do**: a tab at rest asks for the cards once in 50 s, the bars and canvases redraw only what moved, the Library and the covers' list answer from what did not change.
-- **One gate for every sound brought in**, by its bytes, never its name; a take's datasheet says its licence part by part; a failed computation stops a song instead of making silence; the GPU tested at start, the processor taken when it fails.
-- **Around the rooms**: one field height of 34 px, the Studio's own checkboxes and radios, the Library's eye that remembers, the Guide's Hebrew right to left, one name for each processor, the audio upscale working again; from Timon's yue2.cpp the music cache in Q8_0 and tinyBLAS; from leeQzz's fork the lyrics' guidance in the API.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.0.10 (November 2026)
-
-A hotfix for 2.0.9, from [#13](https://github.com/igrbible/Ruach_Studio/issues/13):
-
-- **Songs follow your sections**: in Full and Melody the planned score now writes the lyrics' own sections in order (no Bridge or Outro dropped, no Interlude made up) and the song does not end before the last one; «Follow my sections» beside Chords, on by default.
-- **No restart after the Outro**: the engine no longer makes the music run past the planned end; the song ends with its plan.
-- **No out-of-memory from the Writer's model**: when you press Generate, the Writer's local model leaves the CUDA card the song sings on, and the page tells you.
-- **Unload frees every room's models**: the bar's Unload now lights for and lets go of the Writer's, the Narrator's, the Artist's and the Videographer's models too, not only the song engine's; the heavy Artist and Videographer models ask first.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.1.0-rc1 (November 2026)
-
-- **The Section editor**: a take's sections as a strip over the whole Musician room; queue one edit a section (replace it, re-sing a line, sing it once more, insert an interlude or a part, repeat, remove, re-sing to the end, extend) and assemble them into one new take, the source kept; a take with no score of its own gets one written from its sound first.
-- **The Narrator in three columns**: the text, «At hand» and the voice side by side; the lyrics editor's tools and «[» for tags and voices; its readings on the right with reactions; the first 2, 3 or 5 minutes and up to four versions at once; Top-p; a director's line for Drama 3 written by the Writer's model; your own voice renamed, cleaned or given a profile.
-- **Versions everywhere**: the Writer, the Narrator and the Musician keep every version, 1.0 when none is set; a song lives in the Writer from its first save, and Ctrl+S in the Musician reaches it.
-- **Workspaces and the Library**: an emoji for each workspace and section in an even column of the tree, its order and filters in a chooser, a card's workspaces opened in one click; lower, tidier cards; a history of plays and downloads (Ctrl+H, Ctrl+J); play-on from 0:00 in the list's own order.
-- **MIDI export in one window**: the score's MIDI at once, or MuScriptor on the mix or per stem, on the take's own beats.
-- **The DAW**: «Live» in the browser or «Forge» rendered by the Studio; a lane as a spectrogram; detached windows that follow your screens.
-- **Songs**: «Follow my sections» (2.0.10) off by default under the planning modes, with a guard that asks before a plan past 4:00; [Interlude] with words stays an interlude; the music cache in 8 bits for smaller cards.
-- **Windows**: `RuachStudio.exe` starts the Studio without console windows and makes a tester's report; the Weights panel and the system bar work natively ([#15](https://github.com/igrbible/Ruach_Studio/issues/15)).
-- **Around the rooms**: one play button everywhere, ✕ at the top right of every dialog, the Trainer's honest cards and clock, a deleted take freeing all of its files, Pinokio's page listing what the Studio stands on.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.1.0-rc2 (November 2026)
-
-- **The whole of YuE2 in the install**: m-a-p's own backbone beside ours, both decoders, and the transcriber with its Refined mode, so covers and remixes work from the first start; an update brings the transcriber once.
-- **A missing model says so**: a control the Studio turns off because a model is not here looks off, names the model and opens Engine → Models at it; a refused download says why.
-- **Workspaces**: every chooser of workspaces is the Library's own tree, with its emoji column and the sections in a petal to the right.
-- **The guide in Hebrew**: F1 opens the whole guide and the Narrator's in Hebrew, right to left.
-- **The Narrator**: a voice for each paragraph; its voice laid over a song's clip in the Videographer.
-- **The Musician and the DAW**: how long a song can really be beside Max length; a plan with a chord that swallowed its notes planned again; comping a stretch from another version of a stem; the Refiner's Compare node.
-- **The Trainer**: its steps show the run you chose; the run's events in every chart view.
-- **Windows, macOS and Pinokio**: every room's Python found on Windows, no firewall question at the first start, the debug journal with the engine's and the lab's logs.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.1.0-rc3 (November 2026)
-
-- **Windows natively, WSL2 gone**: RuachStudio.exe runs the native zip alone; FFmpeg 9.0.2, FluidSynth 2.5.7, llama.cpp's and audio.cpp's servers and the sound-to-MIDI transcriber come with the package, for a card and for the processor; the tester's report names each program with its version.
-- **UTF-8 from any folder**: a Studio in a folder with spaces or Cyrillic, songs in one, Cyrillic tags and lyrics: every file, pipe and console in UTF-8; every part of Engine → Models fetches without bash; the model cards come with every install.
-- **Amp (NAM) in the Refiner**: a stem through a capture of an amp, a pedal or a rig; ten captures by their authors under MIT with the install, your own .nam files beside them.
-- **The players**: a stereo wave tinted by its pan in the player, the compare window and the Refiner's tree; the compare window taller, its 👍 following 🔥 and 💎, the live spectrum in its head.
-- **The Videographer**: a clip's whole render as one order for the night; Qwen-Image 2.1's key frames read in one pass per card; DejaVu Sans as its own font on every system.
-- **Guards**: a training track mastered past full scale scaled to −0.1 dBFS before the decoder; private voice adapters kept out of every publish under any name.
-- **Pinokio cut to a minimal Linux menu, unsupported**: the Studio installs from its GitHub clone on Linux (Pinokio's menu runs the same `launcher/install.sh --yes` and start), and from its own packages on Windows and macOS; a Pinokio install moves over with its models, settings and songs ([INSTALL.md](INSTALL.md#moving-from-a-pinokio-install)).
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.1.0 (December 2026)
-
-- **YuE2-RS-FTW-4.6B, our own model, the default** (v1, Early Preview; the weights will be updated in v2): m-a-p's YuE2-3B grown by us from 28 to 38 layers and trained further on music ([its page](https://ftw.ruachstudio.art), [its weights](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)), with our YuE2-VAE-RS x3 v1 decoder; a new install brings it at Q8_0 (Q6_K for a smaller card), a Studio updated from its old default is moved to it once and says so; the model list by sections, the grown models first.
-- **The DAW as a tool of its own**: a project from nothing; a MIDI file of your own as lanes, each played by any instrument; the score's notes and the sung words under its chords; the Refiner's steps as a chain on a lane, a bus or the master; a take split in the DAW itself, and a second split by other engines on the same lanes; a mix as a take of its own.
-- **The Musician around a canvas**: Setup, Generation and Passport in its third column; Sampling from ten presets instead of the shape sliders; where the score comes from asked in one place (the model, a recording, your take, your own MIDI or ABC); the score's own seed beside the music's, and the preset each take keeps; guidance 2.4 with the lyrics at 1.6; All modes sing Full, Melody and Minus from one plan.
-- **Songs fit the card again**: the music's cache sized to the song (a long song beside the 4.6B in 6.3 GB instead of 10.9), the idle models leaving first; a broken score planned again on seeds of the song's own.
-- **Stems**: the stemmer chooses its engines; six and eight stems by the Stemmer engines part, fetched only when you ask; the drum kit's pieces as lanes of their own in the DAW.
-- **AMD cards as a beta, through Vulkan**: a third engine in the Windows zip, `./build.sh --vulkan` on Linux; the monitors read AMD and other cards without nvidia-smi; Pianoteq, Organteq and Airteq on Windows and macOS.
-- **The Narrator**: Drama 3 alone (Higgs taken out); a voice of your own holding in every piece; a reading on the Arc going on where a song stopped it.
-- **Around the rooms**: Engine → Disk space watching the outputs, the Studio's folder in rings; downloads as in Chrome, with their progress; Engine → Models checking the weights against our SHA-256 sums; an update naming the optional models it brought; the 💎 sets under their models' roots; the Library's filter for everything a take can be; agents through MCP, documented ([docs/MCP.md](docs/MCP.md)); nothing in the Studio asks for money.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.1.1 (December 2026)
-
-A fix for 2.1.0, from [#26](https://github.com/igrbible/Ruach_Studio/issues/26) and [#28](https://github.com/igrbible/Ruach_Studio/issues/28):
-
-- **The score right again on RTX 50 cards**: on Blackwell cards (the RTX 5070, the 5070 Ti and the rest of the series) the engine no longer writes garbage instead of a score; CUDA's programmatic dependent launch, used only on cards of compute 9.0 and newer, is off unless you set `GGML_CUDA_PDL` yourself. Every other card sings exactly as in 2.1.0.
-- **Diagnostic switches for RTX 50 owners**, all off by default: `YUE2_NO_INPLACE=1` (the attention's Q, K, V as copies, as in 2.0.10), `YUE2_KV_FULL=1` (the music cache for the whole context), `YUE2_FA_VEC_N1=0` (a single-sequence decode on the MMA kernel, as on an RTX 30), `YUE2_FA_STREAM_K=0` (the prefill without stream-K) and `YUE2_NO_FA_LM=1` (no flash attention in the music half); one at a time, if a score still comes out garbled.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
-
-### Done › 2.2.0 (December 2026)
-
-What was made since 2.1.2:
-
-- **YuE2-RS-FTW-4.6B v2**, the default model, from its own repository [goldhub/YuE2-RS-FTW-4.6B_v2](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2); an update from 2.1.x replaces v1 by SHA-256. Try it first in the browser: [the Studio on Hugging Face Spaces](https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio).
-- **The 256 chain** (U1 + D256) decodes every new take on an NVIDIA card, offered once with its 2.5 GB; x3 v2 on the processor.
-- **Heun at 64 steps** is the default sampler of the sound half.
-- The compare window: the frame hum read to 350 Hz on one zero axis, versions whose take left the library dropped, the picked rows to a workspace or the trash.
-
-### Done › 2.1.2 (December 2026)
-
-What was made since 2.1.0, with [#29](https://github.com/igrbible/Ruach_Studio/issues/29) first:
-
-- **Your own LoRA on YuE2-RS-FTW-4.6B**: the Trainer trains on the Studio's default model unless you choose YuE2 3B, asks on which base when a training starts (and can remember it), and fetches the 4.6B's trainer file from Engine → Models. An adapter made for the 28-layer models is flagged and muted on the 4.6B, with its reason.
-- **A preview with each save** and **the learning rate by points** for the AR and the NAR, both optional.
-- **A torn intro filled at a click**: the score check says when an opening's riff keeps stopping dead, and fills those stops with the key chord.
-- **The Narrator**: a voice's moods (calm, moved, firm), and a whole chapter in one window on a free 3090.
-- **An equalizer in the player and the compare window**: 30 bands from 25 Hz to 20 kHz, presets with why and where from, linked faders, 0 dB that stays 0 dB, bypassed by default; played by the browser's own player, never through Web Audio. **Opus 192** beside Opus 128 for a slow line, and the compare window fetches two versions at a time.
-- **Behind their switches** (Engine → Defaults, off until you turn them on): the DAW's re-sing, plugins on a lane's chain, note lanes, a spectral box; take cards in WAV and FLAC.
-
-Everything that changed: [CHANGELOG.md](CHANGELOG.md).
+### Done
+
+Every release, from 2.0.0-rc2 in October to 2.2.0 on 14 December 2026, is told whole in [CHANGELOG.md](CHANGELOG.md): what it brought, what it fixed, and the HERESY numbers of each change. One line each, the latest first:
+
+- **2.2.0** (December 2026): YuE2-RS-FTW-4.6B v2 the default model, and the 256 chain the decoder on an NVIDIA card.
+- **2.1.2** (December 2026): Your own LoRA on YuE2-RS-FTW-4.6B.
+- **2.1.1** (December 2026): The score right again on RTX 50 cards.
+- **2.1.0** (December 2026): YuE2-RS-FTW-4.6B, our own model, the default.
+- **2.1.0-rc3** (November 2026): Windows natively, WSL2 gone.
+- **2.1.0-rc2** (November 2026): The whole of YuE2 in the install.
+- **2.1.0-rc1** (November 2026): The Section editor.
+- **2.0.10** (November 2026): Songs follow your sections.
+- **2.0.9** (November 2026): The Studio on Windows 11 and on a Mac with Apple Silicon, natively (beta).
+- **2.0.8** (November 2026): The Writer in two worlds and in order.
+- **2.0.7** (November 2026): Our own decoders, the Studio's sound.
+- **2.0.6** (November 2026): RS-TW 2.0 ×0.75, the Studio's default.
+- **2.0.5** (November 2026): Every peak left whole.
+- **2.0.4** (October 2026): The DAW as an audio editor.
+- **2.0.3** (October 2026): Sound to MIDI.
+- **2.0.2** (October 2026): The writer gives its card back.
+- **2.0.1** (October 2026): The Studio's own Writer.
+- **2.0.0** (October 2026): Ruach Studio's own fine-tune.
+- **2.0.0-pre** (October 2026): The Refiner as a canvas.
+- **2.0.0-rc8** (October 2026): Every weight from one repo.
+- **2.0.0-rc7** (October 2026): Songs edited as the model writes them.
+- **2.0.0-rc6** (October 2026): The Artist room, nearly closed.
+- **2.0.0-rc5** (October 2026): The Artist room, nearly whole.
+- **2.0.0-rc4** (October 2026): The models converted once.
+- **2.0.0-rc3** (October 2026): The Writer's models with their prices.
+- **2.0.0-rc2** (October 2026): The engine on ggml 0.26.0.
 
 ### To Do › After 2.0.0
 
 2.0.0 is the Studio we make our own songs in every day. These are the larger pieces on their way, planned or put off until their time:
 
 - **Right-to-left languages beyond Hebrew** (Arabic, Urdu): the page runs right to left since 2.0.7.
-- **The Videographer** (2.2.0): several takes a shot with the best kept, and a shot's last frame carried into the next.
+- **The Videographer** (2.3.0): several takes a shot with the best kept, and a shot's last frame carried into the next.
 - **The DAW, further**: a stretch of a take sung again inside the DAW, a piano roll that writes what you play on a MIDI keyboard into the score, and the crash tests its projects still need in REAPER, Waveform and Bitwig.
 - **The Narrator, further**: a book downloaded as one file with its chapters, a part edited and the whole book sent into the Refiner; Hebrew read with its vowels from the context.
 - **Windows and the Mac, out of beta**: the native packages of 2.0.9 grown room by room until every room runs on Windows 11 and on a Mac with Apple Silicon as it does on Linux, with an installer of their own and an update in place (asked for in [#1](https://github.com/igrbible/Ruach_Studio/issues/1)).
