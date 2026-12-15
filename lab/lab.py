@@ -3242,6 +3242,67 @@ def _import_no_train(original, body, found):
     return None
 
 
+def publish_instru(engine_id, title, workspace, scope):
+    """Split an unpublished INSTRU render, then import only the accompaniment."""
+    import tempfile
+    import urllib.request
+
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", engine_id):
+        raise ValueError("Identifiant de génération INSTRU invalide.")
+    key = "instru-publish:" + engine_id
+    with jobs_lock:
+        if key in jobs:
+            return dict(jobs[key])
+        # These receipts deduplicate requests while the engine job is available.
+        for old_key, old in list(jobs.items()):
+            if old_key.startswith("instru-publish:") and old.get("ended", time.time()) < time.time() - 86400:
+                del jobs[old_key]
+        job = {"status": "queued", "started": time.time(), "kind": "instru-publish"}
+        jobs[key] = job
+
+    def work():
+        try:
+            need_stems("vocals")
+            query = urllib.parse.urlencode({"id": engine_id, "result": "1", "instru_audio": "1"})
+            with tempfile.TemporaryDirectory(prefix="ruach-instru-") as directory:
+                root = Path(directory)
+                source = root / "render.wav"
+                with urllib.request.urlopen(ENGINE_URL + "/job?" + query, timeout=120) as response:
+                    if response.headers.get_content_type() != "audio/wav":
+                        raise ValueError("Le moteur n’a pas fourni le rendu WAV temporaire.")
+                    with source.open("wb") as target:
+                        shutil.copyfileobj(response, target)
+                with card_turn(job, 8000, "stems", title, "INSTRU", cpu=True, mode="vocals") as gpu:
+                    env = dict(os.environ, CUDA_VISIBLE_DEVICES="" if gpu is None else str(gpu),
+                               CUDA_DEVICE_ORDER="PCI_BUS_ID")
+                    command = [str(LAB_PY), str(HERE / "stems_job.py"), str(source), str(root / "stems"), "vocals"]
+                    if gpu is None:
+                        env, command = behind_training(env, command)
+                    result = subprocess.run(command, env=env, capture_output=True, text=True,
+                                            timeout=43200 if gpu is None else 3600, encoding="utf-8", errors="replace")
+                    if result.returncode:
+                        raise RuntimeError((result.stderr.strip().splitlines() or ["La séparation a échoué."])[-1][-300:])
+                instrumental = root / "stems" / "instrumental.flac"
+                if not instrumental.is_file() or instrumental.stat().st_size == 0:
+                    raise RuntimeError("La séparation n’a pas fourni d’instrumental.")
+                take = import_track("instrumental.flac", title, instrumental.read_bytes(), scope=scope)
+                if workspace and workspace != take.get("workspace"):
+                    try:
+                        collection.collection_post(config_dir(), OUTPUTS, {
+                            "op": "ws-add", "workspace": workspace, "names": [take["name"]]
+                        })
+                    except (OSError, ValueError) as error:
+                        take["workspace_warning"] = str(error)
+            with jobs_lock:
+                job.update(status="done", take=take, ended=time.time())
+        except Exception as error:
+            with jobs_lock:
+                job.update(status="failed", error=str(error), ended=time.time())
+
+    _spawn(work)
+    return dict(job)
+
+
 def import_track(filename, title, body, parent="", what="", realm="", workspace="", scope="", card=False):   # HERESY 1988: and what it is a version of, for the take's family tree
     # HERESY 2437 (Viktor 12.11.2026: «Эти пространства TTS ты по ошибке импортнул в мир Музыканта»): realm=reader for speech brought in (a TTS
     # file, a probe's take): its realm written on it when made (the root rule sees it as the Narrator's, as 2298 marked the first 117), and it lands
@@ -6386,6 +6447,24 @@ class Handler(BaseHTTPRequestHandler):
                             if isinstance(pj.get("progress"), (int, float)):
                                 s["progress"] = float(pj["progress"])
                 return self.send(200, dict(job, name=q.get("name", "")) if job else {"status": "none", "name": q.get("name", "")})
+            if url.path == "/applio-cover":
+                import applio_cover
+                if q.get("models") == "1":
+                    return self.send(200, applio_cover.model_choices())
+                if q.get("preview"):
+                    try:
+                        path = applio_cover.reference_audio(q["preview"])
+                    except ValueError as error:
+                        return self.send(404, {"error": str(error)})
+                    return self.send_file(path, "audio/flac", cache="no-store")
+                return self.send(200, applio_cover.snapshot(q.get("id", "")))
+            if url.path == "/instru-publish":
+                with jobs_lock:
+                    status = dict(jobs.get("instru-publish:" + q.get("id", ""), {"status": "missing"}))
+                return self.send(200, status)
+            if url.path == "/ace-cover":
+                import ace_cover
+                return self.send(200, ace_cover.status(q.get("id", "")))
             if url.path == "/derived":
                 with access_log.took("derived", q.get("name", "")):   # HERESY 2103
                     got = derived_list(q.get("name", ""))
@@ -7405,6 +7484,167 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, writer.post(KIT, json.loads(body.decode("utf-8")), q.get("scope", "")))
             if url.path == "/writer/versions":               # HERESY 1519: {op: keep|mark|delete|undelete, …}
                 return self.send(200, creator_versions.post(KIT, json.loads(body.decode("utf-8")), q.get("scope", "")))
+            if url.path == "/applio-cover":
+                import applio_cover
+                if q.get("delete_model") == "1":
+                    try:
+                        data = json.loads(body)
+                        if not isinstance(data, dict) or not isinstance(data.get("model"), str):
+                            raise ValueError("Voix à supprimer invalide.")
+                        return self.send(200, applio_cover.delete_model(data["model"]))
+                    except (ValueError, OSError) as error:
+                        return self.send(409, {"error": str(error)})
+                if q.get("cancel"):
+                    try:
+                        return self.send(200, applio_cover.cancel(q["cancel"]))
+                    except (RuntimeError, ValueError, OSError) as error:
+                        return self.send(409, {"error": str(error)})
+                filename = q.get("file", "source.wav")
+                title = q.get("title", "Cover Applio")
+                scope = q.get("scope", "")
+
+                def split(source, target):
+                    need_stems("vocals")
+                    job = {"status": "running", "started": time.time(), "kind": "stems"}
+                    with card_turn(job, 8000, "stems", title, "Applio", cpu=True, mode="vocals") as gpu:
+                        env = dict(os.environ, CUDA_VISIBLE_DEVICES="" if gpu is None else str(gpu),
+                                   CUDA_DEVICE_ORDER="PCI_BUS_ID")
+                        applio_cover.run([str(LAB_PY), str(HERE / "stems_job.py"),
+                                          str(source), str(target), "vocals"], env=env)
+
+                def save(audio, voice_only):
+                    label = title + " · Voix seule" if voice_only else title
+                    return import_track("applio-cover.wav", label, audio, what="Cover Applio", scope=scope)
+
+                def gpu_slot():
+                    job = {"status": "running", "started": time.time(), "kind": "training"}
+                    return card_turn(job, 8000, "training", title, "Applio")
+
+                try:
+                    if q.get("train") == "1":
+                        data = json.loads(body)
+                        if not isinstance(data, dict):
+                            raise ValueError("Réglages d’entraînement invalides.")
+                        result = applio_cover.train_voice(
+                            data.get("references", []), str(data.get("title", "")),
+                            int(data.get("epochs", 50)), str(data.get("resume", "")), gpu_slot)
+                        return self.send(202, result)
+                    upload_guard.inspect(body)
+                    if q.get("reference") == "1":
+                        result = applio_cover.prepare_reference(body, filename, split)
+                    else:
+                        result = applio_cover.start(body, filename, split, save,
+                                                    q.get("model", "wadoud"), q.get("reference_id", ""), q.get("index_rate", "0"))
+                except (RuntimeError, ValueError, OSError) as error:
+                    return self.send(400, {"error": str(error)})
+                return self.send(202, result)
+            if url.path == "/instru-vdj":
+                import shutil
+                import socket
+                import uuid
+
+                if not q.get("inst"):
+                    return self.send(403, {"error": "Utilise le bouton Envoyer à VirtualDJ dans un onglet Ruach actif."})
+                suffix = Path(q.get("file", "")).suffix.lower()
+                if suffix not in {".wav", ".flac", ".ogg", ".opus", ".mp3", ".m4a", ".aac"}:
+                    raise ValueError("Format du morceau original non reconnu.")
+                upload_guard.inspect(body)
+                source, _ = source_of(q.get("name", ""), "original.flac")
+                root = Path("/mnt/d/Ruach-VirtualDJ")
+                if not root.is_dir():
+                    return self.send(409, {"error": "Dossier D:\\Ruach-VirtualDJ introuvable."})
+
+                import fcntl
+                import hashlib
+                import unicodedata
+
+                digest = hashlib.sha256(body).hexdigest()[:16]
+                title = Path(q.get("file", "")).stem
+                title = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode("ascii")
+                title = re.sub(r"[^A-Za-z0-9]+", "-", title)[:80].strip("-") or "Morceau"
+
+                def save_audio(target, write):
+                    temporary = target.with_name("." + target.name + "." + uuid.uuid4().hex + ".tmp")
+                    try:
+                        write(temporary)
+                        temporary.replace(target)
+                    finally:
+                        temporary.unlink(missing_ok=True)
+
+                with (root / ".ruach-export.lock").open("a") as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX)
+                    marker = ".ruach-original-" + digest
+                    folders = sorted(folder for folder in root.iterdir() if folder.is_dir())
+                    destination = next(
+                        (folder for folder in folders if (folder / marker).is_file()),
+                        None,
+                    )
+                    legacy = next(
+                        (folder for folder in folders if folder.name.endswith("--" + digest)),
+                        None,
+                    )
+                    if destination is None or destination == legacy:
+                        number = 1
+                        while True:
+                            name = title if number == 1 else f"{title}-{number}"
+                            candidate = root / name
+                            if not candidate.exists():
+                                if legacy is None:
+                                    candidate.mkdir()
+                                else:
+                                    legacy.rename(candidate)
+                                destination = candidate
+                                break
+                            number += 1
+                        (destination / marker).touch(exist_ok=True)
+
+                    export = destination.name
+                    label = export
+                    original = next(
+                        (item for item in sorted(destination.glob("original.*")) if item.is_file()),
+                        None,
+                    )
+                    if original is None:
+                        original = destination / ("original" + suffix)
+                        save_audio(original, lambda target: target.write_bytes(body))
+
+                    numbers = []
+                    for item in destination.glob("*-Instru-*.flac"):
+                        match = re.search(r"-Instru-(\d+)\.flac$", item.name)
+                        if match:
+                            numbers.append(int(match.group(1)))
+                    number = max(numbers, default=0) + 1
+                    instru = destination / f"{label}-Instru-{number:02d}.flac"
+                    save_audio(instru, lambda target: shutil.copyfile(source, target))
+
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as osc:
+                    for deck, filename in ((1, instru.name), (2, original.name)):
+                        path = rf"\\192.168.1.19\Ruach-VirtualDJ\{export}\{filename}"
+                        address = f'/vdj/deck/{deck}/load/"{path}"'.encode("ascii")
+                        packet = address + bytes(4 - len(address) % 4) + b",\0\0\0"
+                        osc.sendto(packet, ("192.168.1.17", 19090))
+                return self.send(200, {"sent": True, "export": export})
+            if url.path == "/instru-publish":
+                data = json.loads(body)
+                if not isinstance(data, dict):
+                    raise ValueError("Réglages de publication invalides.")
+                return self.send(202, publish_instru(str(data.get("id", "")), str(data.get("title", "")),
+                                                     str(data.get("workspace", "")), q.get("scope", "")))
+            if url.path == "/ace-cover":
+                import ace_cover
+                if q.get("cancel"):
+                    try:
+                        return self.send(200, ace_cover.cancel(q["cancel"]))
+                    except (RuntimeError, ValueError, OSError) as error:
+                        return self.send(409, {"error": str(error)})
+                title, scope = q.get("title", "Cover ACE-Step"), q.get("scope", "")
+                def save_cover(audio):
+                    return import_track("ace-cover.wav", title, audio, what="ACE-Step Cover", scope=scope)
+                try:
+                    result = ace_cover.start(body, q.get("content_type") or self.headers.get("Content-Type") or "", save_cover)
+                except (RuntimeError, ValueError, OSError) as error:
+                    return self.send(400, {"error": str(error)})
+                return self.send(202, result)
             if url.path == "/import" and bytes(body[:4]) == b"MThd":   # HERESY 3118: a MIDI file alone, a take made of it
                 return self.send(200, import_midi_take(q.get("file", "song.mid"), q.get("title", ""), body, q.get("scope", "")))
             if url.path == "/daw/project":                   # HERESY 3123: {title, bpm, meter, bars | seconds}: a DAW project of its own

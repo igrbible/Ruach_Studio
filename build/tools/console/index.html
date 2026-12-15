@@ -92,6 +92,92 @@
     document.documentElement.classList.add("booting");</script>
 <link rel="stylesheet" href="app.css" />
 <link rel="stylesheet" href="themes.css" />
+<style>
+  #view-instru { min-width: 0; padding: clamp(14px, 2.4vw, 36px); }
+  #view-instru .instru-workspace { max-width: 105rem; margin-inline: auto; }
+  #view-instru .instru-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: clamp(12px, 2vw, 28px);
+  }
+  #view-instru .instru-fields { display: grid; align-content: start; gap: 12px; }
+  #view-instru textarea { width: 100%; resize: vertical; }
+  #view-instru .instru-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 16px; }
+  #view-instru .instru-fields > .btn { justify-self: start; }
+  #view-cover {
+    min-width: 0;
+    container-type: inline-size;
+    padding: clamp(14px, 2.4vw, 36px);
+  }
+  #view-cover .cover-workspace {
+    width: 100%;
+    max-width: 105rem;
+    margin-inline: auto;
+  }
+  #view-cover .cover-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  #view-cover .cover-mode { flex: 1 1 18rem; max-width: 28rem; }
+  #view-cover .cover-layout:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: clamp(14px, 2vw, 28px);
+  }
+  #view-cover .cover-layout-ace:not([hidden]) {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
+  #view-cover .cover-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    gap: 16px;
+    padding: clamp(16px, 2.1vw, 28px);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+  }
+  #view-cover .cover-panel h2 { margin: 0 0 4px; font-size: 1.15rem; }
+  #view-cover .cover-panel > .btn { align-self: flex-start; }
+  #view-cover .cover-panel input,
+  #view-cover .cover-panel select,
+  #view-cover .cover-panel textarea { min-width: 0; max-width: 100%; }
+  #view-cover .cover-panel textarea { width: 100%; resize: vertical; }
+  #view-cover .cover-progress,
+  #view-cover .cover-actions {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 8px;
+    padding: 14px 18px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+  }
+  #view-cover .cover-progress progress { display: block; width: 100%; }
+  #view-cover .cover-progress p,
+  #view-cover .cover-actions p { margin: 0; overflow-wrap: anywhere; }
+  #view-cover .cover-progress p:empty,
+  #view-cover .cover-actions p:empty { display: none; }
+  #view-cover .cover-actions > .btn { justify-self: start; }
+  #applioReferences:empty { display: none; }
+  #applioReferences > div {
+    display: grid;
+    gap: 6px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  #applioReferences audio { width: 100%; height: 36px; }
+  @container (max-width: 720px) {
+    #view-cover .cover-layout:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
 </head>
 <body>
 
@@ -192,6 +278,8 @@
        room of another kind, a pill of its own right of the logo -->
   <nav class="tabs" id="tabs" aria-label="Workspace">
     <button type="button" data-tab="create" class="is-active" data-tip="The Musician: a song from words and knobs, its style, lyrics, score and sound">Musician</button>
+    <button type="button" data-tab="cover">COVER</button>
+    <button type="button" data-tab="instru">INSTRU</button>
     <button type="button" data-tab="write" data-tip="The Writer: lyrics and documents, with a language model beside you to write them">Writer</button>
     <button type="button" data-tab="post" data-tip="The Refiner: a take on a canvas of nodes: stems, remaster, upscale, MIDI and the mix">Refiner</button>
     <!-- HERESY 1255 (Viktor 08.10.2026: «RC3 завтра или послезавтра с Artist Early Preview»): the Artist's room opens -->
@@ -1585,6 +1673,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
               </div>
               <div class="drawer-act">
                 <button type="button" class="btn ghost" id="abcInstrumental" data-tip="Move the vocal melody of this score to the instrument (the official instrumental recipe) and tick Instrumental">Make instrumental</button>
+                <button type="button" class="btn ghost" id="abcBacking" data-tip="Keep chords and instrumental notes while removing the vocal melody from the score">Préparer l’accompagnement</button>
                 <button type="button" class="btn ghost danger" id="abcRemove" data-abc="">Remove score</button>
                 <button type="button" class="btn ghost roll-btn" id="rollOpen" data-tip="The score in the box as a piano roll: both staves, Vocal and Ins, a note a click; written back into the score line by line, every untouched line as YuE2 wrote it" aria-label="Piano roll"><svg class="roll-btn-svg" viewBox="0 0 96 26" width="96" height="26" aria-hidden="true"><g stroke="currentColor" stroke-width="1" opacity=".55"><line x1="2" y1="5" x2="94" y2="5"/><line x1="2" y1="9" x2="94" y2="9"/><line x1="2" y1="13" x2="94" y2="13"/><line x1="2" y1="17" x2="94" y2="17"/><line x1="2" y1="21" x2="94" y2="21"/></g><ellipse cx="12" cy="23.0" rx="3.6" ry="2.6" transform="rotate(-20 12 23.0)" fill="currentColor"/><line x1="15.3" y1="23.0" x2="15.3" y2="11.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="22" cy="21.0" rx="3.6" ry="2.6" transform="rotate(-20 22 21.0)" fill="currentColor"/><line x1="25.3" y1="21.0" x2="25.3" y2="9.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="32" cy="19.0" rx="3.6" ry="2.6" transform="rotate(-20 32 19.0)" fill="currentColor"/><line x1="35.3" y1="19.0" x2="35.3" y2="7.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="42" cy="17.0" rx="3.6" ry="2.6" transform="rotate(-20 42 17.0)" fill="currentColor"/><line x1="45.3" y1="17.0" x2="45.3" y2="5.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="52" cy="15.0" rx="3.6" ry="2.6" transform="rotate(-20 52 15.0)" fill="currentColor"/><line x1="55.3" y1="15.0" x2="55.3" y2="3.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="62" cy="13.0" rx="3.6" ry="2.6" transform="rotate(-20 62 13.0)" fill="currentColor"/><line x1="65.3" y1="13.0" x2="65.3" y2="1.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="72" cy="11.0" rx="3.6" ry="2.6" transform="rotate(-20 72 11.0)" fill="currentColor"/><line x1="75.3" y1="11.0" x2="75.3" y2="-1.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="82" cy="9.0" rx="3.6" ry="2.6" transform="rotate(-20 82 9.0)" fill="currentColor"/><line x1="85.3" y1="9.0" x2="85.3" y2="-3.0" stroke="currentColor" stroke-width="1.2"/></svg></button>   <!-- HERESY 1578 -->
               </div>
@@ -1894,6 +1983,130 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
   </section>
 
   <!-- HERESY 1014: the Write tab — the writing room with the song in the form beside it -->
+  <section class="col write-col is-hidden" id="view-instru" aria-labelledby="instruHeading">
+    <div class="instru-workspace">
+      <h2 id="instruHeading">INSTRU</h2>
+      <div class="instru-grid">
+        <div class="instru-fields">
+          <label class="field"><span class="label">Morceau original</span>
+            <input id="instruAudio" type="file" accept=".wav,.flac,.ogg,.opus,.mp3,.m4a,.aac" />
+          </label>
+          <button type="button" class="btn ghost" id="instruRead">Relever la partition</button>
+          <label class="field"><span class="label">Style</span>
+            <textarea id="instruStyle" rows="4" placeholder="Techno festival, kick puissant, basse roulante, riff au synthé"></textarea>
+          </label>
+        </div>
+        <div class="instru-fields">
+          <label class="field"><span class="label">Partition ABC</span>
+            <textarea id="instruAbc" rows="12" spellcheck="false" placeholder="La partition relevée apparaît ici. Tu peux aussi coller une partition Ruach."></textarea>
+          </label>
+          <button type="button" class="btn ghost" id="instruImport">Reprendre la partition de Musicien</button>
+        </div>
+      </div>
+      <div class="instru-actions">
+        <button type="button" class="btn primary" id="instruGenerate">Générer l’instru</button>
+        <button type="button" class="btn ghost" id="instruCancel" hidden>Arrêter</button>
+        <a class="btn ghost" id="instruDownload" hidden>Télécharger l’instru FLAC</a>
+        <button type="button" class="btn ghost" id="instruSendVdj" hidden>Envoyer à VirtualDJ</button>
+      </div>
+      <p class="cover-status" id="instruStatus" role="status"></p>
+    </div>
+  </section>
+
+  <section class="col write-col is-hidden" id="view-cover">
+    <div class="cover-workspace">
+      <div class="cover-toolbar">
+        <label class="field cover-mode"><span class="label">Mode</span>
+          <select id="coverWorkflow">
+            <option value="applio">Applio · Remplacer la voix</option>
+            <option value="ace">ACE-Step · Recréer le morceau</option>
+          </select>
+        </label>
+        <button type="button" class="btn" id="coverReset">Réinitialiser l’écran</button>
+      </div>
+      <div id="coverWorkflowApplio" class="cover-layout">
+      <section class="cover-panel">
+        <h2>Créer une voix</h2>
+        <label class="field"><span class="label">Nom de la voix</span>
+          <input id="applioVoiceName" type="text" maxlength="100" />
+        </label>
+        <label class="field"><span class="label">Morceaux de référence</span>
+          <input id="applioReferenceAudio" type="file" multiple accept=".wav,.flac,.mp3,.ogg,.m4a" />
+        </label>
+        <button type="button" class="btn" id="applioReferencePrepare">Isoler les voix</button>
+        <div id="applioReferences"></div>
+        <label class="field"><span class="label">Époques</span>
+          <select id="applioEpochs">
+            <option value="25">25</option><option value="50" selected>50</option><option value="100">100</option>
+          </select>
+        </label>
+        <button type="button" class="btn primary" id="applioTrainVoice" disabled>Entraîner la voix</button>
+        <button type="button" class="btn" id="applioStopVoice" hidden>Arrêter le traitement</button>
+      </section>
+      <section class="cover-panel">
+        <h2>Faire un cover</h2>
+        <label class="field"><span class="label">Voix à utiliser</span>
+          <select id="applioCoverModel"><option value="wadoud">wadoud-rvc-v2</option></select>
+        </label>
+        <button type="button" class="btn" id="applioContinueVoice" hidden>Continuer l’entraînement jusqu’à 100 époques</button>
+        <button type="button" class="btn" id="applioDeleteVoice" disabled>Supprimer cette voix…</button>
+        <label class="field"><span class="label">Morceau à transformer</span>
+          <input id="applioCoverAudio" type="file" accept=".wav,.flac,.mp3,.ogg,.m4a" />
+        </label>
+        <label class="field"><span class="label">Influence de l’index (0 à 1)</span>
+          <input id="applioIndexRate" type="number" min="0" max="1" step="0.05" value="0" />
+        </label>
+        <div class="field-row wrap">
+          <button type="button" class="btn primary" id="applioGenerateCover">Lancer le cover</button>
+          <button type="button" class="btn" id="applioStopCover" hidden>Arrêter le cover</button>
+        </div>
+      </section>
+      <div class="cover-progress">
+        <progress id="applioCoverProgress" max="100" value="0" aria-label="Progression Applio"></progress>
+        <p id="applioCoverStatus" role="status"></p>
+      </div>
+      </div>
+      <section id="coverWorkflowAce" class="cover-layout cover-layout-ace" hidden>
+        <section id="coverAceFields" class="cover-panel">
+          <h2>Source et réglages</h2>
+          <label class="field"><span class="label">Morceau source</span>
+            <input type="file" id="coverAceAudio" accept=".wav,.flac,.mp3,.ogg" /></label>
+          <label class="field"><span class="label">Référence vocale (facultative)</span>
+            <input type="file" id="coverAceReference" accept=".wav,.flac,.mp3,.ogg"
+                   data-tip="Voix isolée du même artiste. Si ce champ est vide, le morceau source sert aussi de référence." /></label>
+          <label class="field"><span class="label">Réglages ACE-Step (.json, facultatif)</span>
+            <input type="file" id="coverAceRecipe" accept=".json,application/json" /></label>
+          <label class="field"><span class="label">Mode du cover</span>
+            <select id="coverAceMode">
+              <option value="cover">Cover classique</option>
+              <option value="cover-nofsq">Cover sans FSQ</option>
+            </select></label>
+          <label class="field"><span class="label">Influence de la source (%)</span>
+            <input id="coverAceStrength" type="number" min="0" max="100" step="1" placeholder="100"
+                   data-tip="À 100 %, le morceau source guide toutes les étapes. Baisse cette valeur pour laisser plus de place au style demandé." /></label>
+          <label class="field"><span class="label">Graine du cover (facultative)</span>
+            <input id="coverAceSeed" type="number" min="0" max="4294967295" step="1"
+                   data-tip="Utilise la même valeur pour comparer les deux modes sur le même morceau." /></label>
+        </section>
+        <section class="cover-panel">
+          <h2>Style et paroles</h2>
+        <label class="field"><span class="label">Style</span>
+          <textarea id="coverAceStyle" rows="3"></textarea>
+        </label>
+        <label class="field"><span class="label">Paroles</span>
+          <textarea id="coverAceLyrics" rows="12"></textarea>
+        </label>
+        </section>
+        <div class="cover-actions">
+          <div class="field-row wrap">
+          <button type="button" class="btn primary" id="coverAceGenerate">Lancer le cover ACE-Step</button>
+          <button type="button" class="btn" id="coverAceStop" hidden>Arrêter le cover</button>
+        </div>
+          <p class="cover-status" id="coverAceStatus" role="status"></p>
+        </div>
+      </section>
+    </div>
+  </section>
   <section class="col write-col is-hidden" id="view-write">
     <!-- HERESY 2490 (Viktor 12.11.2026: «В верхней полосе-баре ПИСАТЕЛЬ оформи переключатель миров… для глобальных действий… всё SVG иконками»): the Writer's
          bar: the worlds' knob (the Library's own), the world's name, the notebook's acts as icons -->
@@ -2685,6 +2898,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
               <input type="text" id="trStyle" placeholder="dark cinematic gothic metal, female contralto vocal, church choir, slow" /></label>
             <label class="field" data-tip="The set's folder: datasets/prepared/NAME/. Made again under the same name, the old set steps aside whole (kept as .NAME.date.old)."><span class="label">Set name</span><input type="text" id="trSetName" /></label>
           </div>
+          <label class="check" data-tip="Sépare un morceau et prépare plusieurs passages vocaux. Les paroles du morceau entier ne sont pas copiées sur les extraits."><input type="checkbox" id="trVocalExamples" /> <span>Préparer la voix depuis un morceau (expérimental)</span></label>
           <div class="tr-bar"><button type="button" class="btn primary small" id="trMake">Make the set</button><span class="row-hint" id="trMakeState"></span>
             <span class="spacer"></span><button type="button" class="btn ghost small" data-go="train">Train ›</button></div>
         </section>
