@@ -252,7 +252,10 @@ def main(argv):
 
     host = listen_host(env)                            # HERESY 2936: this computer alone on Windows and macOS until Engine → Security opens it
     args = ["--host", host, "--port", port, "--model", f"{quant}={model}"]
-    for rs in ("v1", "v2", "v3.1", "v3.2"):                             # HERESY 2306: RS x3 v1 first, the default; 3326: x3_v3.1, x3_v3.2
+    # HERESY 3449 (the 2.2.0 Windows soak: a CPU song on the 4.6B decoded by x3 v1 with x3 v2 beside it): the order of start.sh since 3431,
+    # Viktor 13.12.2026 «1. U1+D256… 2. x3-v2 (нейтральный стабильный) 3. x3-v3.1»: the first --vae is the engine's default decoder, x3 v2
+    # when it is here (the processor's, and the engine take under the 256 chain); then v3.1, v3.2, v1
+    for rs in ("v2", "v3.1", "v3.2", "v1"):
         f = vae_dir / f"YuE2-VAE-RS-x3_{rs}-F32.gguf"
         if f.is_file():
             args += ["--vae", f"rs-x3-{rs}={f}"]
