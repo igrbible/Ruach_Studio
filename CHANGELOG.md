@@ -7,6 +7,8 @@ Ruach Studio is a music studio on [YuE2](https://huggingface.co/m-a-p/YuE2-3B): 
 After 2.2.0.
 
 - The README measures YuE2-RS-FTW-4.6B v1 and v2 in the Ring beside SUNO v6, Musicful V3, the stock YuE2-3B and our fine-tunes of it: ten sides, all 359 takes measured again with one yardstick (the 2.2.0 lab’s meters, Whisper large-v3 on the same card, on the mix and on the separated voice); its comparison with SUNO goes room by room on the 4.6B v2, the Writer, the Refiner, the DAW, the Narrator, the Artist, the Videographer, the Trainer and the Librarian among them; the release history is one line a release, CHANGELOG telling it whole (HERESY 3450).
+- A tip no longer stays on describing a button the page has just repainted under a still mouse (the VAE row after + Standard, for one): once what stands under the pointer is no longer its button, the tip goes within half a second (HERESY 3451).
+- The Artist: an adapter’s keyframes field keeps its focus, caret and words when the list of adapters is painted again while you type (a painter changed, the list read again); a wrong keyframe being typed was lost to such a repaint (HERESY 3453).
 
 ## 2.2.0 · 2026-12-14
 

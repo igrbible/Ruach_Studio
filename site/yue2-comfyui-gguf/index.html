@@ -29,13 +29,13 @@
   "mainEntityOfPage": "https://ruachstudio.art/yue2-comfyui-gguf/",
   "inLanguage": "en",
   "datePublished": "2026-12-04",
-  "dateModified": "2026-12-04",
+  "dateModified": "2026-12-15",
   "image": "https://ruachstudio.art/assets/og.jpg",
   "proficiencyLevel": "Beginner",
   "author": { "@type": "Organization", "name": "Ruach Studio", "url": "https://ruachstudio.art/" },
   "publisher": { "@type": "Organization", "name": "Ruach Studio", "url": "https://ruachstudio.art/", "logo": { "@type": "ImageObject", "url": "https://ruachstudio.art/assets/ruach-icon-180.png" } },
   "about": [
-    { "@type": "Thing", "name": "YuE2-RS-FTW-4.6B", "sameAs": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B" },
+    { "@type": "Thing", "name": "YuE2-RS-FTW-4.6B", "sameAs": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2" },
     { "@type": "SoftwareApplication", "name": "ComfyUI", "applicationCategory": "MultimediaApplication", "url": "https://github.com/Comfy-Org/ComfyUI" }
   ]
 }
@@ -104,10 +104,10 @@
 <main class="wrap">
 <article>
 <h1>Run YuE2-RS-FTW-4.6B in ComfyUI and as GGUF</h1>
-<p class="lead">YuE2-RS-FTW-4.6B is an open-source lyrics-to-song model: m-a-p's YuE2-3B grown in depth from 28 to 38 layers. It runs locally in three ways: in <a href="https://github.com/igrbible/Ruach_Studio">Ruach Studio</a>, where it is the default and needs no setup; in ComfyUI; and as GGUF from the command line. This page covers the last two. Checked on 4 December 2026.</p>
+<p class="lead">YuE2-RS-FTW-4.6B is an open-source lyrics-to-song model: m-a-p's YuE2-3B grown in depth from 28 to 38 layers. It runs locally in three ways: in <a href="https://github.com/igrbible/Ruach_Studio">Ruach Studio</a>, where it is the default and needs no setup; in ComfyUI; and as GGUF from the command line. This page covers the last two. Checked on 4 December 2026 with v1; v2 (13 December 2026) has the same files and layout in its own repository.</p>
 
 <h2 id="files">The files</h2>
-<p>All in one repository, <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">goldhub/YuE2-RS-FTW-4.6B</a> on Hugging Face (CC BY-NC-SA 4.0, non-commercial).</p>
+<p>All in one repository, <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2">goldhub/YuE2-RS-FTW-4.6B_v2</a> on Hugging Face (CC BY-NC-SA 4.0, non-commercial).</p>
 <div class="scroll">
 <table>
 <thead><tr><th scope="col">file</th><th scope="col">size</th><th scope="col">for</th></tr></thead>
@@ -134,7 +134,7 @@
 <h2 id="comfyui-core">ComfyUI's own YuE2 workflow and the depth patch</h2>
 <p>ComfyUI's built-in YuE2 support builds both towers with 28 layers whatever the checkpoint holds, and loads with <code>strict=False</code>. Given the 38-layer file, it silently drops ten layers of each tower and runs the wrong network: in our measurement on ComfyUI master 501d2bc, the score logits were 38 % off the trained network's and the sound tower's output had a cosine of 0.16 with the right one. Until ComfyUI merges the fix, which we proposed as <a href="https://github.com/Comfy-Org/ComfyUI/pull/18125">pull request #18125</a>, apply the patch:</p>
 <ol>
-<li>Download <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B/blob/main/comfyui/comfyui-yue2-depth-from-checkpoint.patch"><code>comfyui/comfyui-yue2-depth-from-checkpoint.patch</code></a> (17 lines in five files) and apply it in your ComfyUI folder:
+<li>Download <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/blob/main/comfyui/comfyui-yue2-depth-from-checkpoint.patch"><code>comfyui/comfyui-yue2-depth-from-checkpoint.patch</code></a> (17 lines in five files) and apply it in your ComfyUI folder:
 <pre><code>cd ComfyUI
 git apply comfyui-yue2-depth-from-checkpoint.patch</code></pre></li>
 <li>Put one of the two checkpoints in <code>ComfyUI/models/checkpoints/</code>.</li>
@@ -148,7 +148,7 @@ git apply comfyui-yue2-depth-from-checkpoint.patch</code></pre></li>
 <ol>
 <li>Download the model and a decoder:
 <pre><code>pip install -U huggingface_hub
-hf download goldhub/YuE2-RS-FTW-4.6B YuE2-RS-FTW-4.6B-Q8_0.gguf --local-dir models
+hf download goldhub/YuE2-RS-FTW-4.6B_v2 YuE2-RS-FTW-4.6B-Q8_0.gguf --local-dir models
 hf download goldhub/YuE2-VAE-RS-x3 VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf --local-dir models</code></pre></li>
 <li>Build the engine (NVIDIA shown; the other configure lines are in the guide below):
 <pre><code>git clone https://github.com/igrbible/Ruach_Studio.git
@@ -160,17 +160,17 @@ cmake --build build -j --target yue-synth yue-server quantize</code></pre></li>
     --vae models/VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf \
     --request request.json --device CUDA0 --out out.wav</code></pre></li>
 </ol>
-<p>The full walk-through, with a ready request, our preset «Music · up to 8:00», the server and every flag, is <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B/blob/main/INFERENCE.md">INFERENCE.md</a> on the model card.</p>
+<p>The full walk-through, with a ready request, our preset «Music · up to 8:00», the server and every flag, is <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/blob/main/INFERENCE.md">INFERENCE.md</a> on the model card.</p>
 <p><b>Length and memory.</b> One take is up to 7:05–7:59, depending on how long the prompt is. Which file for which card: 16 GB and more, BF16 or Q8_0 at any length; 12 GB, Q8_0; 8 to 10 GB, Q6_K, with <code>--kv-q8</code> for long songs. The processor runs any file, slowly.</p>
 
 <h2 id="easiest">The easiest way</h2>
 <p><a href="https://github.com/igrbible/Ruach_Studio">Ruach Studio</a> does all of this for you: it is a free, open-source, local AI music generator with the 4.6B as its default model, and it picks the copy by your card (Q8_0 from 7 GB of video memory, Q6_K from 4.5 GB). How it compares with SUNO: <a href="/open-source-suno-alternative/">an open-source SUNO alternative, side by side</a>.</p>
-<div class="btns"><a class="btn main" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">The model on Hugging Face</a><a class="btn" href="https://github.com/igrbible/Ruach_Studio">Ruach Studio on GitHub</a><a class="btn" href="https://ftw.ruachstudio.art/">The model's page</a></div>
+<div class="btns"><a class="btn main" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2">The model on Hugging Face</a><a class="btn" href="https://github.com/igrbible/Ruach_Studio">Ruach Studio on GitHub</a><a class="btn" href="https://ftw.ruachstudio.art/">The model's page</a></div>
 </article>
 </main>
 <footer>
   <div class="wrap">
-    <div class="foot-by">Ruach Studio · a work of <a href="https://igr.bible">igr.bible</a></div> <div class="links"><a href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">Hugging Face</a><a href="https://ftw.ruachstudio.art/">YuE2-RS-FTW-4.6B</a><a href="/open-source-suno-alternative/">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a><a href="https://github.com/igrbible/Awesome-YUE2">Awesome YUE2</a></div>
+    <div class="foot-by">Ruach Studio · a work of <a href="https://igr.bible">igr.bible</a></div> <div class="links"><a href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2">Hugging Face</a><a href="https://ftw.ruachstudio.art/">YuE2-RS-FTW-4.6B</a><a href="/open-source-suno-alternative/">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a><a href="https://github.com/igrbible/Awesome-YUE2">Awesome YUE2</a></div>
   </div>
 </footer>
 </body>

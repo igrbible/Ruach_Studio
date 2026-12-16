@@ -1077,12 +1077,11 @@
     <div class="wrap">
       <h2>八个房间，一个工作室</h2>
       <p class="sub"><b>音乐人</b>做出歌曲，<b>朗读</b>把文本读出声来，<b>写作室</b>与聊天模型一起写歌，<b>精修室</b>完成它，<b>画室</b>为它画图，<b>影像室</b>为它策划音乐视频，<b>LoRA 训练室</b>把你自己的歌教给 YuE2，<b>资料馆</b>收藏每一段录音。每个房间的指南都在工作室里。</p>
-      <p class="sub rooms-207">从 2.0.7 版起，创作室改名为<b>音乐人</b>，旁边的<b>朗读</b>把文本读出声来。</p>   <!-- 11.11.2026 (Viktor: «Перенеси Чтеца сразу после Музыканта и перед Писателем… На визитке и в репо исправь семь комнат на восемь») -->
       <div class="rooms">
         <article class="room"><a class="pic" href="../assets/shots/zh/studio-create.webp" data-night="../assets/shots/zh/studio-create-night.webp"><img class="day" src="../assets/shots/zh/studio-create.webp" alt="音乐人" loading="lazy"><img class="night" src="../assets/shots/zh/studio-create-night.webp" alt="音乐人" loading="lazy"></a>
-          <div><h3>音乐人</h3><p class="soon">2.0.7 新增</p><p>风格、歌词、规划模式、解码器、在由绿到红的道路上的 LoRA；录音附带它的乐谱、种子以及重做它所需的一切。</p></div></article>
+          <div><h3>音乐人</h3><p>风格、歌词、规划模式、解码器、在由绿到红的道路上的 LoRA；录音附带它的乐谱、种子以及重做它所需的一切。</p></div></article>
         <article class="room" id="narrator"><a class="pic" href="../assets/shots/narrator.webp"><img src="../assets/shots/narrator.webp" alt="朗读：文本、声音、引擎、运行" loading="lazy"></a>
-          <div><h3>朗读</h3><p class="soon">2.0.7 新增</p><p>在你自己的 GPU 上把文本读出声来：一章、一本书、一部广播剧、一期播客，用一个平稳的声音或以对话的方式，十二种语言，各用自己的文字。由 Fish Audio Drama 3 朗读；Whisper 听每一段，读错的会重读；成品合成到 −16 LUFS，并标记为永不用于训练。Built with Fish Audio.</p></div></article>   <!-- 11.11.2026 (Viktor: «и Чтеца сразу, пусть ждут релиза»), from 2.0.7, its shot from the Narrator's guide; second since 11.11 (Viktor: «Перенеси Чтеца сразу после Музыканта и перед Писателем») -->
+          <div><h3>朗读</h3><p>在你自己的 GPU 上把文本读出声来：一章、一本书、一部广播剧、一期播客，用一个平稳的声音或以对话的方式，十二种语言，各用自己的文字。由 Fish Audio Drama 3 朗读；Whisper 听每一段，读错的会重读；成品合成到 −16 LUFS，并标记为永不用于训练。Built with Fish Audio.</p></div></article>   <!-- 11.11.2026 (Viktor: «и Чтеца сразу, пусть ждут релиза»), from 2.0.7, its shot from the Narrator's guide; second since 11.11 (Viktor: «Перенеси Чтеца сразу после Музыканта и перед Писателем») -->
         <article class="room"><a class="pic" href="../assets/shots/zh/studio-writer.webp" data-night="../assets/shots/zh/studio-writer-night.webp"><img class="day" src="../assets/shots/zh/studio-writer.webp" alt="写作室" loading="lazy"><img class="night" src="../assets/shots/zh/studio-writer-night.webp" alt="写作室" loading="lazy"></a>
           <div><h3>写作室</h3><p>把歌曲当作带版本的文档，文本配置，以及你自己的聊天模型（或 OpenRouter）与你一起起草和修改。</p></div></article>
         <article class="room"><a class="pic" href="../assets/shots/zh/studio-post.webp" data-night="../assets/shots/zh/studio-post-night.webp"><img class="day" src="../assets/shots/zh/studio-post.webp" alt="精修室" loading="lazy"><img class="night" src="../assets/shots/zh/studio-post-night.webp" alt="精修室" loading="lazy"></a>
@@ -1209,7 +1208,7 @@
       <h2>擂台：FTW 4.6B 与 YuE2 对阵 SUNO v6、Musicful、MiniMax-Music3 与 ACE-Step 1.5 XL</h2>
       <p class="sub">二十张卡片，每张有一行风格描述和一段歌词，原封不动地发给每一方。首先是我们的自有模型 FTW 4.6B，最终模型为每张卡片录制三遍，最长的一遍在前；接着是我们对 YuE2-3B 的微调模型，RS-TW 2.0 的两种强度版本以及 RS-FW 的三个存档点；然后是原版 YuE2-3B；接着是 SUNO v6 和 Musicful V3，按其服务交付的原样；最后是两个开放领域的对手，MiniMax-Music3 和 ACE-Step 1.5 XL SFT，使用它们各自的引擎和设置在我们的显卡上演唱。我们的作品直接出自引擎，每个峰值都完整保留；任何一方的时长都不超过擂台的 240 秒。这里每个文件都以相同响度播放，谁也不会因为更响而胜出。点一个名字即可收听；同一张卡片上的另一个名字会从同一秒接着播放。</p>
       <p class="sub ring-seeds">RS-TW 2.0 是我们的第二个微调：它训练到 2.0 个轮次，以两种强度合并在 RS-FW 2.4 之上：×0.75 是稳妥的平衡，×0.9 更具地壳运动般的起伏，不保证稳定。在我们的显卡上演唱的开放模型，YuE2-3B、我们的微调模型、MiniMax-Music3 和 ACE-Step，每张卡片有两个种子，都在这里，没有挑出其中一个：播放器里的切换按钮给出种子 1 或种子 2，并在卡片之间保持不变；表中的平均值把两者都算在内。FTW 4.6B 的三遍录制各有专属列；SUNO 和 Musicful 播放其服务交付的第一遍。</p>
-      <p class="sub ring-vae">RS-TW 2.0 ×0.75 在这里通过 RS x3 v1 播放，这是我们自己的解码器，也是工作室从 2.0.7 起的默认选择：同样的片段、同样的种子，只是把它们的潜变量重新解码。播放器里种子旁边的切换按钮还给出 RS x3 v2（我们解码器的第二个分支）和“标准”（这些片段最初发布时所用的 YuE2 解码器），并从同一秒继续播放。哪个更好听，由你的耳朵来判断；再往下的测量针对的是最初发布的片段，即经过“标准”解码的版本。</p>
+      <p class="sub ring-vae">RS-TW 2.0 ×0.75 在这里通过 RS x3 v1 播放，这是我们自己的解码器，也是工作室从 2.0.7 到 2.1.2 的默认选择：同样的片段、同样的种子，只是把它们的潜变量重新解码。播放器里种子旁边的切换按钮还给出 RS x3 v2（我们解码器的第二个分支）和“标准”（这些片段最初发布时所用的 YuE2 解码器），并从同一秒继续播放。哪个更好听，由你的耳朵来判断；再往下的测量针对的是最初发布的片段，即经过“标准”解码的版本。</p>
       <div class="ring-deck" id="ring-deck">
         <div class="ring-head" aria-hidden="true">
           <span class="ring-head-name"></span>
@@ -1395,9 +1394,9 @@
   <section id="vae">   <!-- 11.11.2026 (Viktor: «отдельную секцию касательно нашего адаптера в обеих версиях и попап оверлеем учёный документ… все 20 участников ринга с Standard vs v1 vs v2») -->
     <div class="wrap">
       <h2>我们自己的解码器：YuE2-VAE-RS x3</h2>
-      <p class="sub">解码器把 YuE2 唱出的东西，也就是它的潜变量，变成声音。标准解码器会在 3 kHz 以上一切声音的包络里留下 100 Hz 的波纹，在持续音上听起来像细碎的噼啪声，还会在它缝合频带的 6 kHz 和 12 kHz 处留下谱线。YuE2-VAE-RS x3 就是这个解码器，用它自己形式的单元扩大，再由我们用音乐继续训练，只有 float32。从 2.0.7 版起，它是工作室的默认解码器，任何保留了潜变量的片段都能用它在几秒内重新解码。</p>
+      <p class="sub">解码器把 YuE2 唱出的东西，也就是它的潜变量，变成声音。标准解码器会在 3 kHz 以上一切声音的包络里留下 100 Hz 的波纹，在持续音上听起来像细碎的噼啪声，还会在它缝合频带的 6 kHz 和 12 kHz 处留下谱线。YuE2-VAE-RS x3 就是这个解码器，用它自己形式的单元扩大，再由我们用音乐继续训练，只有 float32。从 2.0.7 到 2.1.2 版，它是工作室的默认解码器；自 2.2.0 起，NVIDIA 显卡上由 256 链解码，其他情况由 x3 解码。任何保留了潜变量的片段都能在几秒内重新解码。</p>
       <ul class="feats">
-        <li><b>RS x3 v1</b>，默认：第一次训练中最稳定的存档；适合 RS-TW 和 RS-FW 微调。</li>
+        <li><b>RS x3 v1</b>，2.0.7 至 2.1.2 的默认：第一次训练中最稳定的存档；适合 RS-TW 和 RS-FW 微调。</li>
         <li><b>RS x3 v2</b>：第二次训练的存档，训练方式相同，高频的权重更温和；配合 YuE2-RS-FTW-4.6B 我们推荐它，高频更柔和、不刺耳。</li>
         <li><b>RS x3 v3.1</b>：在 v1 上继续训练，让高频更干净，几乎不损失保真度；通过了所有检查。</li>
         <li><b>RS x3 v3.2</b>：在 v3.1 上重新平衡了上采样，高频更干净，代价是波形保真度；它有一项检查没有通过，是凭耳朵选出的。在我们听来，两个 v3 都能去掉现场录音或老旧录音里的一部分杂音，只是最高频处会多一点尖啸。</li>
@@ -1413,7 +1412,7 @@
           <button class="vocab-open vocab-open-2" id="vae-paper-open" type="button" aria-haspopup="dialog" aria-controls="paper-modal">论文（PDF）</button>   <!-- 12.11.2026 (Viktor: «Твой PDF — Огонь. Его можно и на визитку для скачивания и распечатки»); 16.11.2026: read in his pdf.js reader, downloaded from its bar -->
         </div>
       </div>   <!-- 11.11.2026 (Viktor: «таблицу с треками унеси в оверлей, чтобы не насиловать визитку. В блоке исследования второй кнопкой вызовем её») -->
-      <p class="ring-note">权重采用 CC BY-NC 4.0，代码采用 Apache-2.0。两者都在我们 Hugging Face 上的微调仓库里，位于 <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS">VAE-RS</a>，还有研究和<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md">给程序员的指南</a>。RS x3 v1 和 v2 连同论文，也放在它们自己的仓库里：<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-VAE-RS-x3">goldhub/YuE2-VAE-RS-x3</a>。RS x3 v3.1 和 v3.2 自 2026 年 12 月 9 日起在 Hugging Face 上，从 2.1.2 之后的版本起，工作室会在 引擎 → 模型与 LoRA 中下载它们。</p>
+      <p class="ring-note">权重采用 CC BY-NC 4.0，代码采用 Apache-2.0。两者都在我们 Hugging Face 上的微调仓库里，位于 <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS">VAE-RS</a>，还有研究和<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md">给程序员的指南</a>。RS x3 v1 和 v2 连同论文，也放在它们自己的仓库里：<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-VAE-RS-x3">goldhub/YuE2-VAE-RS-x3</a>。RS x3 v3.1 和 v3.2 自 2026 年 12 月 9 日起在 Hugging Face 上，从 2.2.0 版起，工作室会在 引擎 → 模型与 LoRA 中下载它们。</p>
     </div>
   </section>
 

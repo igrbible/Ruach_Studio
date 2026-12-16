@@ -7878,11 +7878,19 @@ const ky65 = await ev(`(async () => {
   o.kbBefore = !!row().querySelector("[data-lk]") && !row().querySelector(".ar-lora-k");
   row().querySelector("[data-lk]").click(); await wait(100);
   const f = row().querySelector(".ar-lora-k");
-  o.opened = !!f && document.activeElement === f;
+  // HERESY 3451b (the nightly dry of 15.12 under load, and 12.12: «opened» false, the field there and working): the focus given at the click is
+  // waited on up to 1 s, not read once after 100 ms; a field that never holds it still fails, and says what holds it instead
+  o.opened = !!f && !!(await until(() => document.activeElement === f, 1000));
+  if (!o.opened) { const a = document.activeElement; o.focusOn = a ? a.tagName + (a.id ? "#" + a.id : "") + (a.className ? "." + String(a.className).split(" ")[0] : "") : "none"; }
   f.value = "half:1"; f.dispatchEvent(new Event("input", { bubbles: true }));
   o.bad = f.classList.contains("is-bad") && /Not a keyframe/.test(f.dataset.tip || "") && !AR.loras.now()[0].keys;
-  f.value = "0%:1, 50%:1, 60%:0"; f.dispatchEvent(new Event("input", { bubbles: true }));
-  o.kept = JSON.stringify(AR.loras.now()[0].keys); o.on = row().querySelector("[data-lk]").classList.contains("is-on") && !f.classList.contains("is-bad");
+  // HERESY 3453: the list painted again while the field is typed in (the adapters' list read again, as a painter's change does): the field
+  // keeps the focus, the words typed and their verdict
+  await AR.loras.reload(); await wait(50);
+  { const g = row().querySelector(".ar-lora-k"); o.repaint = !!g && document.activeElement === g && g.value === "half:1" && g.classList.contains("is-bad"); }
+  const f2 = row().querySelector(".ar-lora-k");   // the field as painted now (3453)
+  f2.value = "0%:1, 50%:1, 60%:0"; f2.dispatchEvent(new Event("input", { bubbles: true }));
+  o.kept = JSON.stringify(AR.loras.now()[0].keys); o.on = row().querySelector("[data-lk]").classList.contains("is-on") && !f2.classList.contains("is-bad");
   const prompt = document.getElementById("arPrompt"); prompt.value = "a lighthouse at dawn"; prompt.dispatchEvent(new Event("input", { bubbles: true }));
   await until(() => !document.getElementById("arDraw").disabled, 3000);
   document.getElementById("arDraw").click();
@@ -7899,7 +7907,7 @@ const ky65 = await ev(`(async () => {
 check("keyframes read: «0%:1, 50%:1, 60%:0» as shares and multipliers, all at 1 or nothing as none, past 2 or a word refused, written back as typed",
   JSON.stringify(ky65.parse) === JSON.stringify([[[0, 1], [0.5, 1], [0.6, 0]], null, null, true, true, "0%:1, 50%:1, 60%:0"]), JSON.stringify(ky65.parse));
 check("  ⏱ beside an adapter opens its field (focused); a wrong keyframe said, nothing kept; a right one kept, ⏱ lit; Draw sends them with the strength; ⏱ again closes and lets them go",
-  ky65.kbBefore && ky65.opened && ky65.bad && ky65.kept === "[[0,1],[0.5,1],[0.6,0]]" && ky65.on && JSON.stringify(ky65.sent) === JSON.stringify([{ id: "qwen-image-2512/cinematic_movie_still_krea2.safetensors", weight: 0.8, keys: [[0, 1], [0.5, 1], [0.6, 0]] }]) && ky65.closed,
+  ky65.kbBefore && ky65.opened && ky65.bad && ky65.repaint && ky65.kept === "[[0,1],[0.5,1],[0.6,0]]" && ky65.on && JSON.stringify(ky65.sent) === JSON.stringify([{ id: "qwen-image-2512/cinematic_movie_still_krea2.safetensors", weight: 0.8, keys: [[0, 1], [0.5, 1], [0.6, 0]] }]) && ky65.closed,
   JSON.stringify(ky65));
 
 // HERESY 1169 · 1366 (Viktor 11.10.2026: «Выровняй высоты полей ввода в пар с дропдаун селекторами. При сжатии колонки РАСПИСАНИЕ остаётся на той
@@ -42195,8 +42203,11 @@ section("The trash list shows each take's marks (3107): 👍 👎 🔥 💎 ⭐,
     try {
       document.querySelector('.topbar [data-tab="collection"]').click(); await wait(300);
       document.querySelector('#collSide [data-place="__trash"]').click();
-      await until(() => document.querySelectorAll("#collGrid .coll-card").length === 4, 3000); await wait(150);
+      // HERESY 3453b (the nightly dry of 15.12 under load: the four cards not there in 3 s, cards[0] undefined, and the throw stopped the whole run):
+      // waited on up to 10 s; fewer said in o.err, the checks below failing on it, the run going on
+      await until(() => document.querySelectorAll("#collGrid .coll-card").length === 4, 10000); await wait(150);
       const cards = [...document.querySelectorAll("#collGrid .coll-card")], row = (i) => cards[i].querySelector(".coll-tmarks");
+      if (cards.length !== 4) throw new Error("the trash shows " + cards.length + " cards, not 4");
       o.marks = cards.map((c) => [...c.querySelectorAll(".coll-tmark")].map((m) => m.className.replace(/.*coll-tmark-/, "")).join(","));
       o.react = (cards[0].querySelector(".coll-tmark-react") || {}).textContent || "";
       o.reactTip = (cards[0].querySelector(".coll-tmark-react") || { dataset: {} }).dataset.tip || "";
@@ -42209,7 +42220,8 @@ section("The trash list shows each take's marks (3107): 👍 👎 🔥 💎 ⭐,
       const colour = (i, k) => getComputedStyle(cards[i].querySelector(".coll-tmark-" + k)).color;
       for (const th of ["igr-night", "igr-day"]) { root.dataset.theme = th; await wait(120); o[th] = { fire: colour(0, "fire"), gem: colour(0, "gem"), like: colour(0, "like"), dislike: colour(1, "dislike"), h: Math.round(cards[0].getBoundingClientRect().height) }; }
       o.inBar = cards.every((c) => { const b = c.querySelector(".coll-body").getBoundingClientRect(), m = c.querySelector(".coll-tmarks"); return !m || m.getBoundingClientRect().right <= b.right + 0.5; });
-    } finally {
+    } catch (e) { o.err = String(e && e.message || e); }
+    finally {
       window.fetch = real; if (theme0) root.dataset.theme = theme0; else delete root.dataset.theme;
       document.querySelector('#collSide [data-place=""]').click(); await wait(200);
       document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);

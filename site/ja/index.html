@@ -1077,12 +1077,11 @@
     <div class="wrap">
       <h2>8 つの部屋、1 つのスタジオ</h2>
       <p class="sub"><b>ミュージシャン</b>が曲を作り、<b>朗読</b>がテキストを声に出して読み、<b>ライター</b>がチャットモデルと曲を書き、<b>仕上げ師</b>が仕上げ、<b>絵師</b>が絵を描き、<b>映像師</b>がミュージックビデオを組み立て、<b>LoRA トレーナー</b>があなた自身の歌を YuE2 に教え、<b>司書</b>がすべてのテイクを保管します。各部屋のガイドはスタジオの中にあります。</p>
-      <p class="sub rooms-207">リリース 2.0.7 から、クリエイターは<b>ミュージシャン</b>と呼ばれ、その隣で<b>朗読</b>がテキストを声に出して読みます。</p>   <!-- 11.11.2026 (Viktor: «Перенеси Чтеца сразу после Музыканта и перед Писателем… На визитке и в репо исправь семь комнат на восемь») -->
       <div class="rooms">
         <article class="room"><a class="pic" href="../assets/shots/ja/studio-create.webp" data-night="../assets/shots/ja/studio-create-night.webp"><img class="day" src="../assets/shots/ja/studio-create.webp" alt="ミュージシャン" loading="lazy"><img class="night" src="../assets/shots/ja/studio-create-night.webp" alt="ミュージシャン" loading="lazy"></a>
-          <div><h3>ミュージシャン</h3><p class="soon">2.0.7 の新機能</p><p>スタイル、歌詞、計画モード、デコーダー、緑から赤への道の上の LoRA。テイクには楽譜、シード、作り直すためのすべてが付きます。</p></div></article>
+          <div><h3>ミュージシャン</h3><p>スタイル、歌詞、計画モード、デコーダー、緑から赤への道の上の LoRA。テイクには楽譜、シード、作り直すためのすべてが付きます。</p></div></article>
         <article class="room" id="narrator"><a class="pic" href="../assets/shots/narrator.webp"><img src="../assets/shots/narrator.webp" alt="朗読：テキスト、声、エンジン、実行" loading="lazy"></a>
-          <div><h3>朗読</h3><p class="soon">2.0.7 の新機能</p><p>あなた自身の GPU でテキストを声に。章、本、ラジオドラマ、ポッドキャストを、ひとつの落ち着いた声で、または対話として、12 の言語で、それぞれ自分の文字のまま読みます。読むのは Fish Audio Drama 3。Whisper がひとつひとつの断片を聞き、読み違えたものは読み直させます。テイクは −16 LUFS にまとめられ、学習には決して使わないという印が付きます。Built with Fish Audio.</p></div></article>   <!-- 11.11.2026 (Viktor: «и Чтеца сразу, пусть ждут релиза»), from 2.0.7, its shot from the Narrator's guide; second since 11.11 (Viktor: «Перенеси Чтеца сразу после Музыканта и перед Писателем») -->
+          <div><h3>朗読</h3><p>あなた自身の GPU でテキストを声に。章、本、ラジオドラマ、ポッドキャストを、ひとつの落ち着いた声で、または対話として、12 の言語で、それぞれ自分の文字のまま読みます。読むのは Fish Audio Drama 3。Whisper がひとつひとつの断片を聞き、読み違えたものは読み直させます。テイクは −16 LUFS にまとめられ、学習には決して使わないという印が付きます。Built with Fish Audio.</p></div></article>   <!-- 11.11.2026 (Viktor: «и Чтеца сразу, пусть ждут релиза»), from 2.0.7, its shot from the Narrator's guide; second since 11.11 (Viktor: «Перенеси Чтеца сразу после Музыканта и перед Писателем») -->
         <article class="room"><a class="pic" href="../assets/shots/ja/studio-writer.webp" data-night="../assets/shots/ja/studio-writer-night.webp"><img class="day" src="../assets/shots/ja/studio-writer.webp" alt="ライター" loading="lazy"><img class="night" src="../assets/shots/ja/studio-writer-night.webp" alt="ライター" loading="lazy"></a>
           <div><h3>ライター</h3><p>バージョン付きの文書としての歌、テキストプロファイル、そしてあなた専用のチャットモデル（または OpenRouter）が一緒に下書きし、推敲します。</p></div></article>
         <article class="room"><a class="pic" href="../assets/shots/ja/studio-post.webp" data-night="../assets/shots/ja/studio-post-night.webp"><img class="day" src="../assets/shots/ja/studio-post.webp" alt="仕上げ師" loading="lazy"><img class="night" src="../assets/shots/ja/studio-post-night.webp" alt="仕上げ師" loading="lazy"></a>
@@ -1209,7 +1208,7 @@
       <h2>リング：FTW 4.6B と YuE2 対 SUNO v6、Musicful、MiniMax-Music3、ACE-Step 1.5 XL</h2>
       <p class="sub">20 枚のカード。それぞれにスタイルの 1 行と歌詞があり、どの側にも変えずに送りました。最初に私たち自身のモデル、FTW 4.6B、最終モデルからカードごとに3テイク、長い順に。次に私たちの YuE2-3B のファインチューン、2つの強さの RS-TW 2.0 と3つの保存点の RS-FW。次に標準の YuE2-3B。次に SUNO v6 と Musicful V3 はそれぞれのサービスが出すままに。そして最後尾に2つのオープンな競合、MiniMax-Music3 と ACE-Step 1.5 XL SFT が、私たちの GPU 上で彼ら自身のエンジンと設定で歌ったものです。私たちのものはエンジンからの未加工でピークは一つも削らず。どの側もリングの240秒を超えません。ここではどのファイルも同じラウドネスで鳴るので、音が大きいことで勝つものはありません。名前を押すと再生します。同じカードの別の名前は、同じ秒から続きます。</p>
       <p class="sub ring-seeds">RS-TW 2.0 は私たちの 2 つ目のファインチューンで、2.0 エポックまで学習したものを RS-FW 2.4 の上に 2 つの強さでマージしています。×0.75 は安定したバランス、×0.9 はより地殻変動的で、安定性の保証はありません。私たちの GPU 上で歌われたオープンモデル、YuE2-3B、私たちのファインチューン、MiniMax-Music3、ACE-Step は、カードごとに 2 つのシードで、どちらもここにあり、どちらかを選んではいません。プレーヤーの切り替えでシード 1 かシード 2 を聴けて、その選択はカードを移っても保たれます。表の平均は両方を数えています。FTW 4.6B は3つのテイクをそれぞれの列に持っています。SUNO と Musicful はサービスが提供した最初のテイクを再生します。</p>
-      <p class="sub ring-vae">RS-TW 2.0 ×0.75 は、ここでは私たち自身のデコーダー RS x3 v1 を通して再生されます。2.0.7 からのスタジオの既定です。同じテイク、同じシードで、潜在表現をデコードし直しただけです。プレーヤーのシードの隣の切り替えで、私たちのデコーダーの 2 つ目の系統 RS x3 v2 と、これらのテイクが最初に公開されたときの YuE2 のデコーダー「標準」を選べ、同じ秒から続きます。どちらが良く聞こえるかは、耳で判断してください。さらに下の測定値は、最初に公開されたとおりのテイク、つまり標準を通したものです。</p>
+      <p class="sub ring-vae">RS-TW 2.0 ×0.75 は、ここでは私たち自身のデコーダー RS x3 v1 を通して再生されます。2.0.7 から 2.1.2 までのスタジオの既定でした。同じテイク、同じシードで、潜在表現をデコードし直しただけです。プレーヤーのシードの隣の切り替えで、私たちのデコーダーの 2 つ目の系統 RS x3 v2 と、これらのテイクが最初に公開されたときの YuE2 のデコーダー「標準」を選べ、同じ秒から続きます。どちらが良く聞こえるかは、耳で判断してください。さらに下の測定値は、最初に公開されたとおりのテイク、つまり標準を通したものです。</p>
       <div class="ring-deck" id="ring-deck">
         <div class="ring-head" aria-hidden="true">
           <span class="ring-head-name"></span>
@@ -1395,9 +1394,9 @@
   <section id="vae">   <!-- 11.11.2026 (Viktor: «отдельную секцию касательно нашего адаптера в обеих версиях и попап оверлеем учёный документ… все 20 участников ринга с Standard vs v1 vs v2») -->
     <div class="wrap">
       <h2>私たち自身のデコーダー：YuE2-VAE-RS x3</h2>
-      <p class="sub">デコーダーは、YuE2 が歌ったもの、その潜在表現を音に変えます。標準のデコーダーは、3 kHz より上のすべての包絡に 100 Hz のさざ波を残し、伸ばした音では細かなパチパチという音として聞こえます。また、帯域を縫い合わせる 6 kHz と 12 kHz に線を残します。YuE2-VAE-RS x3 はそのデコーダーを同じ形のユニットで大きくし、私たちが音楽でさらに学習させたもので、float32 のみです。リリース 2.0.7 からスタジオの既定のデコーダーになり、潜在表現を残したテイクなら、どれでも数秒でデコードし直せます。</p>
+      <p class="sub">デコーダーは、YuE2 が歌ったもの、その潜在表現を音に変えます。標準のデコーダーは、3 kHz より上のすべての包絡に 100 Hz のさざ波を残し、伸ばした音では細かなパチパチという音として聞こえます。また、帯域を縫い合わせる 6 kHz と 12 kHz に線を残します。YuE2-VAE-RS x3 はそのデコーダーを同じ形のユニットで大きくし、私たちが音楽でさらに学習させたもので、float32 のみです。リリース 2.0.7 から 2.1.2 まではスタジオの既定のデコーダーでした。2.2.0 からは NVIDIA カードでは 256チェーンが、それ以外では x3 がデコードします。潜在表現を残したテイクなら、どれでも数秒でデコードし直せます。</p>
       <ul class="feats">
-        <li><b>RS x3 v1</b>、既定：1 回目の学習で最も安定した保存。RS-TW と RS-FW のファインチューン向け。</li>
+        <li><b>RS x3 v1</b>、2.0.7 から 2.1.2 までの既定：1 回目の学習で最も安定した保存。RS-TW と RS-FW のファインチューン向け。</li>
         <li><b>RS x3 v2</b>：同じ方法で、高域の重みをより穏やかにした 2 回目の学習の保存。YuE2-RS-FTW-4.6B にはこちらをおすすめします。高域がより穏やかで、きつさが少ない。</li>
         <li><b>RS x3 v3.1</b>：高域をよりきれいにするため v1 をさらに学習させたもの。忠実度はほとんど損なわず、すべての検査に合格しました。</li>
         <li><b>RS x3 v3.2</b>：v3.1 のアップサンプリングのバランスを取り直し、高域をさらにきれいにしたもの。その代わり波形の忠実度が下がり、検査の一つに不合格でしたが、耳で選びました。私たちの耳では、v3 の二つはどちらもライブ録音や劣化した録音の雑音を一部取り除き、最上域のキーキー音が少し増えます。</li>
@@ -1413,7 +1412,7 @@
           <button class="vocab-open vocab-open-2" id="vae-paper-open" type="button" aria-haspopup="dialog" aria-controls="paper-modal">論文（PDF）</button>   <!-- 12.11.2026 (Viktor: «Твой PDF — Огонь. Его можно и на визитку для скачивания и распечатки»); 16.11.2026: read in his pdf.js reader, downloaded from its bar -->
         </div>
       </div>   <!-- 11.11.2026 (Viktor: «таблицу с треками унеси в оверлей, чтобы не насиловать визитку. В блоке исследования второй кнопкой вызовем её») -->
-      <p class="ring-note">重みは CC BY-NC 4.0、コードは Apache-2.0 です。どちらも Hugging Face の私たちのファインチューンのリポジトリ、<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS">VAE-RS</a> にあり、研究と<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md">プログラマー向けのガイド</a>も一緒です。RS x3 v1 と v2 は論文とあわせて、専用のリポジトリ <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-VAE-RS-x3">goldhub/YuE2-VAE-RS-x3</a> にもあります。RS x3 v3.1 と v3.2 は 2026 年 12 月 9 日から Hugging Face にあり、2.1.2 の次のリリースからスタジオが エンジン → モデルと LoRA でダウンロードします。</p>
+      <p class="ring-note">重みは CC BY-NC 4.0、コードは Apache-2.0 です。どちらも Hugging Face の私たちのファインチューンのリポジトリ、<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS">VAE-RS</a> にあり、研究と<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md">プログラマー向けのガイド</a>も一緒です。RS x3 v1 と v2 は論文とあわせて、専用のリポジトリ <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-VAE-RS-x3">goldhub/YuE2-VAE-RS-x3</a> にもあります。RS x3 v3.1 と v3.2 は 2026 年 12 月 9 日から Hugging Face にあり、2.2.0 からスタジオが エンジン → モデルと LoRA でダウンロードします。</p>
     </div>
   </section>
 

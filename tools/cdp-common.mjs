@@ -248,14 +248,28 @@ export function makeSend(ws, pending, next, defaultMs = 60000) {
 // waitFor: the first truthy value, or null when the time is up; a throw on the way counts as "not yet"
 // (the page is still loading, or the element is not there yet). click: false when nothing matches.
 function pageHelpers(send) {
+  // HERESY 3451 (the nightly of 12.12 and 15.12 stopped at 3410 after ~55 min, «DevTools Runtime.evaluate failed: Promise was collected»; the
+  // section alone, and with the five before it, green every time): Runtime.evaluate with awaitPromise holds the page's promise weakly, and
+  // a major GC late in a long run takes it while it is still on its way (the wait(300) before a return after a room switch only dodged it).
+  // Now the promise is held by its remote object (strong until released) and awaited by Runtime.awaitPromise; any other value read by value
+  const fail = (x, expr) => {
+    const what = (x.exception?.description || x.text || "exception").split("\n")[0];
+    throw new PageError(`page script failed: ${what}  [in: ${expr.replace(/\s+/g, " ").trim().slice(0, 110)}]`);
+  };
   const ev = async (expr) => {
-    const r = await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true });
-    const x = r.result?.exceptionDetails;
-    if (x) {
-      const what = (x.exception?.description || x.text || "exception").split("\n")[0];
-      throw new PageError(`page script failed: ${what}  [in: ${expr.replace(/\s+/g, " ").trim().slice(0, 110)}]`);
+    const r = await send("Runtime.evaluate", { expression: expr, objectGroup: "cdp-ev", returnByValue: false, awaitPromise: false });
+    if (r.result?.exceptionDetails) fail(r.result.exceptionDetails, expr);
+    const o = r.result?.result || {};
+    if (!o.objectId) return o.value;
+    try {
+      const a = o.subtype === "promise"
+        ? await send("Runtime.awaitPromise", { promiseObjectId: o.objectId, returnByValue: true })
+        : await send("Runtime.callFunctionOn", { objectId: o.objectId, functionDeclaration: "function () { return this; }", returnByValue: true });
+      if (a.result?.exceptionDetails) fail(a.result.exceptionDetails, expr);
+      return a.result?.result?.value;
+    } finally {
+      send("Runtime.releaseObject", { objectId: o.objectId }).catch(() => {});
     }
-    return r.result?.result?.value;
   };
   const waitFor = async (expr, timeout = 10000, step = 100) => {
     const end = Date.now() + timeout;

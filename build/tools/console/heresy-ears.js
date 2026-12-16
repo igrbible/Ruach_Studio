@@ -251,7 +251,9 @@
         if (th < aim && !els.some(function (a) { return a.paused || a.ended; }) && performance.now() - go < 3000) return setTimeout(hear, 5);
         var spread = 0;
         els.forEach(function (a) { spread = Math.max(spread, a.paused ? 1 : Math.abs(at(a) - th)); });
-        if (spread > 0.003 && (tries || 0) < 3) { S.resyncs++; return together(t, true, (tries || 0) + 1); }   // apart: all of them again, unheard
+        // HERESY 3454 (the nightly of 16.12 under load: «resyncs 1» with the layouts 0.09 ms apart the whole time): a start whose layouts came up
+        // more than 3 ms apart is started again before anything is heard; counted as such (startTries), not as a resync of what plays
+        if (spread > 0.003 && (tries || 0) < 3) { S.startTries = (S.startTries || 0) + 1; return together(t, true, (tries || 0) + 1); }   // apart: all of them again, unheard
         S.pre = false;                    // heard now: playing once the heard one is up (the 3313 check reads its full volume the moment it plays)
         rise(function () { if (S !== mine || S.syncs !== tok) return; S.syncing = false; S.playing = true; autoArm(); paint(); });
       })();
@@ -809,7 +811,7 @@
     var h = heard(), L = loadState();
     return { mode: S.mode, layout: layout(S.mode), src: S.src, link: S.link, match: S.match, blind: S.blind, a: S.a, score: S.score, playing: S.playing, want: S.want, t: now(),
              heard: S.cur, els: Object.keys(S.els).map(function (u) { var a = S.els[u]; return { u: u, v: a.volume, paused: a.paused, t: at(a), ready: a.readyState, own: /^blob:/.test(a.src) && !S.mem[u], gain: a._gain, off: a._off }; }),
-             volume: h ? h.volume : null, floor: FLOOR, drift: drift(), most: S.most, swOff: S.swOff.slice(), pre: !!S.pre, resyncs: S.resyncs, syncing: S.syncing, switches: S.switches, pair: S.pair,
+             volume: h ? h.volume : null, floor: FLOOR, drift: drift(), most: S.most, swOff: S.swOff.slice(), pre: !!S.pre, resyncs: S.resyncs, startTries: S.startTries || 0, syncing: S.syncing, switches: S.switches, pair: S.pair,
              auto: { on: S.auto.on, runs: autoRuns(), modes: autoModes(), per: autoPer() }, check: !!S.check, checkOn: !!S.checkOn, checkIn: !!(S.checkEl && S.checkEl.readyState >= 4),
              lit: S.lit ? S.lit.map(function (x) { return [x.playState, !!x.pending, x.startTime == null ? null : Math.round(x.startTime), x.currentTime == null ? null : Math.round(x.currentTime)]; }) : null,
              started: S.started, preparing: !!S.preparing, pend: S.pend, load: { left: L.left, got: L.got, size: L.size, inMemory: Object.keys(S.mem).length, loading: Object.keys(S.load) }, failed: S.failed };

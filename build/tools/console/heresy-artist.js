@@ -2493,6 +2493,10 @@
     var titles = (state.loraLib && state.loraLib.titles) || {}, have = state.loraLib ? loraRows(fam).length : null;
     $("arLoraSay").textContent = list.length ? tr(loraOn(list) + " on · " + list.length + " / " + LORA_MAX) : have === 0 ? tr("none here for " + (titles[fam] || fam)) : have ? tr(have + " here") : state.loraFailed ? tr("the adapters could not be read") : "";   // HERESY 1353; 2339
     $("arLoraAdd").disabled = !fam;
+    // HERESY 3453 (the nightly dry of 15.12: ⏱ opened the field, then a paint landing a moment later put a new row in its place and the focus
+    // fell to the page): a keyframes field being typed in keeps its focus, caret, words and their verdict through a repaint of the list
+    var ae = document.activeElement, held = ae && ae.classList && ae.classList.contains("ar-lora-k") && box.contains(ae) && ae.closest("[data-li]")
+      ? { li: ae.closest("[data-li]").dataset.li, id: (ae.closest("[data-li]").querySelector(".ar-lora-name") || {}).title, v: ae.value, a: ae.selectionStart, z: ae.selectionEnd, bad: ae.classList.contains("is-bad"), tip: ae.dataset.tip } : null;
     box.innerHTML = list.map(function (l, i) {
       var e = loraFind(l.id), words = ((e && e.info && e.info.words) || []).slice(0, 4);
       return '<div class="ar-lora' + (l.muted ? " is-muted" : "") + '" data-li="' + i + '">' +   // HERESY 1341: muted, dimmed
@@ -2509,6 +2513,11 @@
         (l.keys || l.keysOpen ? '<span class="ar-lora-keys"><input type="text" class="ar-lora-k mono" spellcheck="false" autocomplete="off" value="' + esc(keysText(l.keys)) +   // HERESY 1365
           '" placeholder="0%:1, 50%:1, 60%:0" aria-label="' + esc(tr("Its keyframes")) + '" data-tip="' + esc(tr(KEYS_TIP)) + '" /></span>' : "") + "</div>";
     }).join("") + loraTotalBar(list);                     // HERESY 1335
+    var back = held && list[held.li] && list[held.li].id === held.id && box.querySelector('[data-li="' + held.li + '"] .ar-lora-k');   // the same adapter
+    if (back) {
+      back.value = held.v; back.classList.toggle("is-bad", held.bad); if (held.tip !== undefined) back.dataset.tip = held.tip;
+      back.focus(); try { back.setSelectionRange(held.a, held.z); } catch (e) { /* a field that keeps no caret */ }
+    }
   }
   // HERESY 1335: the adapters' strengths together, zoned; dragged, all of them in proportion
   var LORA_TOTAL = { safe: 1.2, limit: 1.8, max: 4 };

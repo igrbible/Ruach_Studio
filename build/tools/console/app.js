@@ -688,8 +688,14 @@
   // HERESY 1167 (Viktor: «Глобально по всем тултипам Студии, выставь задержку в показ на 400ms… А то у нас сотни тултипов
   // на странице, и куда не двинешь мышью, куча выскачек»): a tip shows when the pointer rests 400 ms on its target
   // (data-tip-delay names another wait); one reached by the keyboard shows at once
-  var tipWait = 0, tipNext = null;
+  var tipWait = 0, tipNext = null, tipPtr = null;
+  // HERESY 3451 (the nightly of 15.12: «stale: Decode this take again with this VAE…» after + Standard repainted the VAE row under a resting
+  // pointer): where the pointer stands, so the ticker can see a tip it showed no longer has its target under it
+  // (a hand's events alone: one a script sends has no place of its own, and leaves the rule off)
+  var ptrOf = function (event) { return event.isTrusted ? { x: event.clientX, y: event.clientY } : null; };
+  document.addEventListener("mousemove", function (event) { tipPtr = ptrOf(event); }, { passive: true, capture: true });
   document.addEventListener("mouseover", function (event) {
+    tipPtr = ptrOf(event);
     var target = tipTarget(event.target);
     if (target === tipNext || (target && target === tipFor)) return;
     clearTimeout(tipWait);
@@ -5871,6 +5877,12 @@
   setInterval(function () {
     if (document.hidden) return;
     if (tipFor && !tipFor.isConnected) hideTip();
+    // HERESY 3451: a tip the pointer showed goes once its target is no longer under the pointer (a row repainted or moved under a still
+    // mouse sends no mouseover); the one the pointer rests on now shows after its own wait, as any
+    if (tipFor && !tipKept && tipPtr) {
+      var under = tipTarget(document.elementFromPoint(tipPtr.x, tipPtr.y));
+      if (under !== tipFor) { hideTip(); tipNext = null; }
+    }
     paintClock();
     var job = STATE.job;
     if (job && isLive(job)) paintRun();
