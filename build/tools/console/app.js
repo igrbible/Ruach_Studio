@@ -13583,6 +13583,73 @@
     $("instruCancel").hidden = !instruJob;
   }
 
+  // Assistant de correction d'erreur ABC en direct sous l'éditeur de l'onglet Instru : la partition est
+  // relue à chaque frappe par le dialecte natif de YuE2 (YueInstrumental.parse) ; le premier écart est
+  // dit sous l’éditeur avec sa correction conseillée, une partition valide est résumée en une ligne.
+  var INSTRU_ABC_HINTS = [
+    [/Incomplete native two-voice ABC/, "Une partition Ruach fait au moins 12 lignes : X:1, T:, M:…, L:…, Q:…, les deux V:, K:… puis les groupes V: Vocal / V: Ins. Colle-la en entier."],
+    [/Expected native X:1/, "La 1re ligne doit être X:1, la 2e exactement T: (titre vide)."],
+    [/Missing header M:/, "Ajoute la mesure en 3e ligne, p. ex. M:4/4."],
+    [/Unsupported meter/, "Écris la mesure comme une fraction explicite : 4/4, 3/4, 6/8…"],
+    [/Expected L:1\//, "Ajoute l’unité en 4e ligne, une puissance de deux : L:1/32."],
+    [/Expected integer quarter-note tempo/, "Écris le tempo Q:1/4=120 (un entier), ou Q: seul pour le laisser libre."],
+    [/Preserve native Vocal and Ins/, "Garde telles quelles les deux lignes V: Vocal clef=treble… et V: Ins clef=treble… du relevé."],
+    [/Missing header K:/, "Ajoute la tonalité après les deux lignes V:, p. ex. K:C."],
+    [/Unsupported key/, "Tonalité standard majeure ou mineure attendue : C, G, D, Bb, Am, F#m…"],
+    [/Dangling section comment/, "Chaque commentaire de section (% intro) doit être suivi de sa musique."],
+    [/expected V: /, "Dans chaque groupe, V: Vocal vient avant V: Ins, chacun suivi de sa ligne de musique."],
+    [/missing music line/, "La ligne V: doit être suivie de sa ligne de musique."],
+    [/must end with a plain barline/, "Chaque ligne de musique finit par un | simple : ni |:, ni :|, ni ||."],
+    [/empty measure or unsupported double/, "Sépare les mesures par de simples | ; les reprises et les mesures vides ne sont pas admises."],
+    [/expected 1–4 measures/, "Une à quatre mesures par ligne de voix, Z dépliés compris (Z4 compte pour 4)."],
+    [/voices have different measure counts/, "Dans chaque groupe, Vocal et Ins portent le même nombre de mesures."],
+    [/unresolved tie/, "Une liaison - reste ouverte en fin de partition : termine-la sur une note de la même hauteur."],
+    [/belong in Vocal, not Ins/, "Les accords entre guillemets se placent dans la voix Vocal, jamais dans Ins."],
+    [/meter\/time grids differ/, "Les deux voix changent de mesure au même endroit."],
+    [/key-change timelines differ/, "Les deux voix changent de tonalité au même endroit."],
+    [/unsupported token at/, "Symbole inconnu : le dialecte admet notes, altérations, silences z et Z, durées, accords entre guillemets et [K:] — pas d’ornements, nuances ni slurs."],
+    [/unsupported chord/, "Chiffrage standard attendu : C, Am, G7, F#m7, Bb, Csus4…"],
+    [/unsupported duration/, "Durée hors grille : découpe-la en valeurs liées par - parmi 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48."],
+    [/exceeds meter duration|event after the measure end|!= meter duration/, "La mesure déborde de son M: : raccourcis une note ou ajoute un silence z."],
+    [/mixed octave marks/, "Une même note ne mélange pas , (grave) et ’ (aigu)."],
+    [/a rest cannot have/, "Le silence z ne porte ni altération, ni marque d’octave, ni liaison."],
+    [/tie enters a rest/, "Une liaison ne peut pas arriver sur un silence."],
+    [/tie changes pitch/, "La liaison - relie deux notes de la même hauteur."],
+    [/outside MIDI range/, "La note sort du clavier MIDI (0–127) : vérifie les marques d’octave , et ’."],
+    [/duplicate [MK]: field/, "Un seul M: et un seul K: par groupe de voix."],
+  ];
+  function instruAbcEsc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&" + "#" + c.charCodeAt(0) + ";"; }); }
+  function instruAbcCheck() {
+    var box = $("instruAbcCheck"), abc = $("instruAbc").value;
+    if (!box) return;
+    if (!abc.trim()) { box.innerHTML = ""; box.hidden = true; return; }
+    box.hidden = false;
+    var score;
+    try { score = YueInstrumental.parse(abc); }
+    catch (error) {
+      var hint = null;
+      for (var i = 0; i < INSTRU_ABC_HINTS.length; i++) if (INSTRU_ABC_HINTS[i][0].test(error.message)) { hint = INSTRU_ABC_HINTS[i][1]; break; }
+      box.innerHTML = '<p class="sc-bad">✗ ' + instruAbcEsc(error.message) + "</p>" +
+        '<p class="row-hint">' + instruAbcEsc(hint || "Corrige ce qui est cité, ou relance « Relever la partition » : la génération exige le dialecte natif à deux voix.") + "</p>";
+      return;
+    }
+    var bars = score.voices.Vocal.bars.length, chords = score.voices.Vocal.chords.length;
+    box.innerHTML = '<p class="sc-ok">✓ Partition native valide · ' + instruAbcEsc(score.voices.Vocal.keys[0][1]) + " · " +
+      (score.free ? "tempo libre (rendu à 120)" : score.bpm + " BPM") + " · " + bars + " mesures · mode " + (chords ? "full · " + chords + " accords" : "melody") +
+      " · ≈ " + clock(score.voices.Vocal.time * 60 / score.bpm) + "</p>";
+  }
+  var instruAbcTimer = 0;
+  $("instruAbc").addEventListener("input", function () {
+    clearTimeout(instruAbcTimer);
+    instruAbcTimer = setTimeout(instruAbcCheck, 250);
+  });
+  (function () {   // relevé, import et effacement écrivent le champ sans événement input : le setter les montre au diagnostic aussi (HERESY 1262)
+    var el = $("instruAbc"), d = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+    if (!d || !d.set) return;
+    Object.defineProperty(el, "value", { configurable: true, enumerable: true,
+      get: function () { return d.get.call(this); }, set: function (v) { d.set.call(this, v); instruAbcCheck(); } });
+  })();
+
   $("instruAudio").addEventListener("change", function () {
     $("instruAbc").value = "";
     instruStatus.textContent = "";

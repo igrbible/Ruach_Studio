@@ -1926,6 +1926,8 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <label class="field"><span class="label">Partition ABC</span>
             <textarea id="instruAbc" rows="12" spellcheck="false" placeholder="La partition relevée apparaît ici. Tu peux aussi coller une partition Ruach."></textarea>
           </label>
+          <!-- Diagnostic d'erreurs ABC en direct sous l'éditeur : le dialecte natif de YuE2 relu à chaque frappe -->
+          <div class="score-check" id="instruAbcCheck" hidden></div>
           <button type="button" class="btn ghost" id="instruImport">Reprendre la partition de Musicien</button>
         </div>
       </div>
