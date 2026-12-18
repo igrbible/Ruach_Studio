@@ -367,7 +367,7 @@
   }
   function chooseInto(tag) {
     var st = stBox();
-    if (!st || !tag) return;
+    if (!st || st.disabled || !tag) return;
     var copied = toClip(tag), v = st.value.replace(/\s+$/, "");
     function finish(words) {
       st.dispatchEvent(new Event("input", { bubbles: true }));
@@ -512,7 +512,7 @@
   // what a click did, in words (said() says them once the clipboard has answered)
   function addTag(tag) {
     var st = stBox();
-    if (!st || !tag) return "";
+    if (!st || st.disabled || !tag) return "";
     var v = st.value.replace(/\s+$/, "");
     if (fold(v).indexOf(fold(tag)) >= 0) return ("“" + tag + "” is in the style already");
     st.value = v ? v.replace(/[.,;]?$/, ", ") + tag : tag;
@@ -840,7 +840,8 @@
     box.addEventListener("mouseover", function (e) {
       var b = e.target.closest("[data-chip]");
       if (!b || +b.dataset.chip === cardFor) return;
-      var own = b.closest(".hi-chips"); cardList = (own && own._chips) || chipList;   // HERESY 2491
+      var own = b.closest(".hi-chips"); cardList = (own && own._chips) || chipList;
+      TARGET = own && own.dataset.target && $(own.dataset.target) ? own.dataset.target : "style";   // HERESY 2491
       clearTimeout(cardTimer);
       cardTimer = setTimeout(function () { showCard(+b.dataset.chip, b); }, 600);   // HERESY 1167 (Viktor: «Там 600ms задержки»)
     });
@@ -855,20 +856,20 @@
       var own = b.closest(".hi-chips"), lst = (own && own._chips) || chipList;   // HERESY 2491
       cardList = lst; TARGET = own && own.dataset.target && $(own.dataset.target) ? own.dataset.target : "style";
       var f = lst[+b.dataset.chip];
-      if (f && f.kind === "w") { hideCard(); open(f.item.name, waveOf(f.per || [])); return; }   // HERESY 2051: the word in the vocabulary (2109: its wave's)
+      if (f && f.kind === "w") { hideCard(); open(f.item.name, waveOf(f.per || []), TARGET); return; }   // HERESY 2051: the word in the vocabulary (2109: its wave's)
       if (f && f.kind === "u") { clearTimeout(cardTimer); showCard(+b.dataset.chip, b); return; }
       var art = f && artOf(probes(f.item.slug));
       if (f && f.kind === "v") { clearTimeout(cardTimer); showCard(+b.dataset.chip, b); return; }   // HERESY 1167: its card, its plays
       if (art && window.HeresyArt) {
         hideCard();
         window.HeresyArt.show(art, lst.map(function (g) { return artOf(probes(g.item.slug)); }).filter(Boolean));
-      } else if (f) { hideCard(); open(chipName(f), f.kind === "s" ? "styles" : "instruments"); }
+      } else if (f) { hideCard(); open(chipName(f), f.kind === "s" ? "styles" : "instruments", TARGET); }
     });
     if (card._wired) return;
     card._wired = true;
     card.addEventListener("click", function (e) {
       var a = e.target.closest("[data-hi-art]"), pl = e.target.closest("[data-hi-play]"), vq = e.target.closest("[data-hi-vocab]");
-      if (vq) { hideCard(); open(vq.dataset.hiVocab, vq.dataset.hiWave === "tw" ? "tw" : "fw"); return; }   // HERESY 2051, 2109
+      if (vq) { hideCard(); open(vq.dataset.hiVocab, vq.dataset.hiWave === "tw" ? "tw" : "fw", TARGET); return; }   // HERESY 2051, 2109
       if (a && window.HeresyArt) { hideCard(); window.HeresyArt.show(a.dataset.hiArt); }
       if (pl) { var take = state.hooks.findTake(pl.dataset.hiPlay); if (take) state.hooks.playNow(take); else state.hooks.toast("The probe is not in the library now", "bad"); }
     });

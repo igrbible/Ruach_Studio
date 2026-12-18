@@ -3121,20 +3121,26 @@
     $("editGuard").addEventListener("change", function () { store(EDIT_KEY, this.value === "pitch" ? null : this.value); });
   }
 
-  $("abcInstrumental").addEventListener("click", function () {
+  function prepareInstrumentalScore(backing) {
     var abc = $("abc").value.trim();
-    if (!abc) return toast("Plan or paste a score first; this moves its vocal melody to the instrument", "bad");
+    if (!abc) return toast("Plan or paste a score first", "bad");
     try {
-      var result = YueInstrumental.convert(abc);
-      keepForm("before");                              // HERESY 1596
+      var result = YueInstrumental.convert(backing ? YueInstrumental.rests(abc) : abc);
+      keepForm("before");
       $("abc").value = result.abc;
       $("instrumental").checked = true;
-      allModesYield();                                 // HERESY 3030: the two never both; 3092: said when All modes was on
-      toast(result.check.vocalNotes + " vocal notes moved to the instrument; Instrumental is on for Generate", "good");
+      allModesYield();
+      var message = backing
+        ? "Accompagnement prêt. Lance Générer pour écouter le résultat."
+        : result.check.vocalNotes + " vocal notes moved to the instrument; Instrumental is on for Generate";
+      toast(message, "good");
     } catch (error) {
       toast("Cannot convert this score: " + error.message, "bad");
     }
-  });
+  }
+
+  $("abcInstrumental").addEventListener("click", function () { prepareInstrumentalScore(false); });
+  $("abcBacking").addEventListener("click", function () { prepareInstrumentalScore(true); });
 
   // HERESY 1169 (Viktor 08.10.2026: «Открыл `[` и не закрыл. Целый блок проебал в синтезе... И из-за этого срань пошла в конце
   // трека»): a tag not closed or astray in the lyrics asks before the run: to the line, or as it is
@@ -4345,10 +4351,22 @@
         .then(function (y) {
           // HERESY 2898: on a CUDA card the songs' engine shares with it, the writer's model leaves it too (the lab checks it is that very card), said
           if (y && y.yielded && y.card === "cuda") toast(tr("The Writer's model left the card the song sings on, so the song has its memory; it loads again when the Writer is asked"));
-          return post("/synth", sent);
+          if (meta.task !== "instru-render") return post("/synth", sent);
+          return api("/props").then(function (props) {
+            if (!props || props.instru_deferred_library !== true) {
+              throw new Error("Redémarre Ruach avec le moteur recompilé pour publier uniquement l’instru nettoyée.");
+            }
+            return post("/synth?defer_library=1" + (meta.instruRS256 ? "&instru_rs256=1" : ""), sent);
+          });
         });
     }).then(function (data) {
       var job = registerJob(data.id, meta, body);
+      if (meta.task === "instru-render") {
+        job.instruRS256 = meta.instruRS256 === true;
+        if (job.instruRS256) stageOf(job, "decode").note = "VAE: RS256";
+        job.stages.push({ key: "instru-stems", label: "Séparation des voix",
+                          note: "", state: "waiting", done: 0, total: 0, skipNote: "" });
+      }
       paintAllRuns();
       return job;
     });
@@ -4651,6 +4669,7 @@
   function finishJob(job, data) {
     if (!isLive(job) || job.finishing) return;
     job.finishing = true;
+    if (job.task === "instru-render") return instruPublish(job);
     if (job.kind === "transcribe") { settle(job, "done"); chimeFor(job, true); return finishTranscription(job); }   // HERESY 1275
     if (job.request.plan) { settle(job, "done"); return finishPlan(job, data); }
     var names = data.takes || [];
@@ -5715,7 +5734,7 @@
     if (r.replay) parts.push("from saved codes");
     if (r.songs > 1) parts.push(r.songs + " songs");
     if (r.variations > 1) parts.push(r.variations + " sounds each");
-    parts.push(vaeLabel(r.vae) + " VAE");
+    parts.push((job.instruRS256 ? "RS256" : vaeLabel(r.vae)) + " VAE");
     if (FORMAT_LABELS[r.format]) parts.push(FORMAT_LABELS[r.format]);
     if (job.versioned && job.count) parts.push("versions " + (job.index + 1) + (job.count > 1 ? "\u2013" + (job.index + job.count) : ""));
     return parts.map(tr).join(" · ");              // HERESY 1166
@@ -13403,6 +13422,16 @@
   });
 
   function finishTranscription(job) {
+    if (job.task === "instru") {
+      api("/job?id=" + encodeURIComponent(job.id) + "&result=1").then(function (data) {
+        if (!data || !data.abc) throw new Error("Le transcripteur n’a pas renvoyé de partition.");
+        $("instruAbc").value = instruTrimSilence(data.abc);
+        instruStatus.textContent = "Partition prête. Vérifie la piste Ins, puis lance la génération.";
+      }).catch(function (error) {
+        instruStatus.textContent = error.message;
+      }).finally(function () { instruBusy(false); });
+      return;
+    }
     api("/job?id=" + encodeURIComponent(job.id) + "&result=1").then(function (data) {
       var abc = (data && data.abc) || "";
       if (!abc) throw new Error("The transcriber returned no score");
@@ -13425,11 +13454,344 @@
   }
 
   function transcriptionFailed(job, message) {
+    if (job.task === "instru") {
+      instruStatus.textContent = message;
+      instruBusy(false);
+      return;
+    }
     clearInterval(coverTicker);
     delete $("coverAudioStatus").dataset.busy;
     $("coverAudioStatus").textContent = message;
     $("coverFromAudio").disabled = !STATE.transcriber;
   }
+
+  /* INSTRU uses the native transcriber and the same score preparation as Minus. */
+  var instruStatus = $("instruStatus"), instruJob = null;
+
+  let instruVdjPair = null;
+  const instruVdjButton = $("instruSendVdj");
+
+  async function sendInstruToVdj(takeName, original) {
+    const query = new URLSearchParams({ name: takeName, file: original.name });
+    const result = await api("/lab/instru-vdj?" + query, {
+      method: "POST",
+      body: original.slice(0, original.size, "application/octet-stream")
+    });
+    if (!result.sent) throw new Error(result.error || "Envoi VirtualDJ incomplet.");
+  }
+
+  function sendLibraryInstruToVdj(takeName) {
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = ".wav,.flac,.ogg,.opus,.mp3,.m4a,.aac";
+    picker.hidden = true;
+    picker.addEventListener("cancel", function () { picker.remove(); }, { once: true });
+    picker.addEventListener("change", async function () {
+      const original = picker.files[0];
+      picker.remove();
+      if (!original) return;
+      toast("Export de l’instru vers VirtualDJ…");
+      try {
+        await sendInstruToVdj(takeName, original);
+        toast("Commandes envoyées à VirtualDJ · instru A, original B.");
+      } catch (error) {
+        toast("Envoi VirtualDJ : " + error.message, "bad");
+      }
+    }, { once: true });
+    document.body.appendChild(picker);
+    picker.click();
+  }
+
+  instruVdjButton.addEventListener("click", async function () {
+    const pair = instruVdjPair;
+    if (!pair || instruVdjButton.disabled) return;
+    instruVdjButton.disabled = true;
+    instruStatus.textContent = "Export de l’instru et de l’original…";
+    try {
+      await sendInstruToVdj(pair.take, pair.original);
+      instruStatus.textContent = "Commandes envoyées à VirtualDJ · instru A, original B.";
+    } catch (error) {
+      instruStatus.textContent = error.message;
+    } finally {
+      instruVdjButton.disabled = false;
+    }
+  });
+
+  async function instruPublish(job) {
+    instruBusy(true);
+    $("instruCancel").hidden = true;
+    instruStatus.textContent = "Préparation de la séparation…";
+    const started = Date.now();
+    const scope = new URLSearchParams(location.search).get("scope") || "";
+    const route = "/lab/instru-publish";
+    try {
+      let result = await post(route + "?" + new URLSearchParams({ scope: scope }), {
+        id: job.id, title: job.title, workspace: job.ws, rs256: job.instruRS256 === true,
+        recipe: job.instruRecipe
+      });
+      while (result.status === "queued" || result.status === "running") {
+        let stage = "Préparation du rendu";
+        if (result.stage === "rs256") {
+          runStage(job, "decode");
+          stage = "Décodage RS256";
+        } else if (result.stage === "stems") {
+          completeStage(job, "decode");
+          runStage(job, "instru-stems");
+          stage = "Séparation des voix";
+        }
+        if (STATE.job === job) paintRun();
+        instruStatus.textContent = stage + " · " + Math.floor((Date.now() - started) / 1000) + " s";
+        await new Promise(resolve => setTimeout(resolve, 2500));
+        result = await api(route + "?" + new URLSearchParams({ id: job.id }));
+      }
+      if (result.status !== "done" || !result.take || !result.take.name) {
+        throw new Error(result.error || "La publication n’a pas abouti.");
+      }
+
+      completeStage(job, "decode");
+      completeStage(job, "instru-stems");
+      job.takes = [result.take.name];
+      settle(job, "done");
+      const url = "/lab/file?" + new URLSearchParams({ name: result.take.name, path: "original.flac" });
+      const download = $("instruDownload");
+      download.href = url;
+      download.download = job.title.replace(/[\\/:*?"<>|]/g, "_") + ".flac";
+      download.hidden = false;
+
+      if (job.vdjOriginal) {
+        instruVdjPair = { take: result.take.name, original: job.vdjOriginal };
+        instruVdjButton.hidden = false;
+      }
+      instruStatus.textContent = "Instru nettoyée disponible dans le Bibliothécaire.";
+      if (result.take.workspace_warning) instruStatus.textContent += " Espace de travail : " + result.take.workspace_warning;
+      if (window.HeresyCollection) window.HeresyCollection.reload();
+      refreshLibrary().catch(function () {});
+    } catch (error) {
+      job.error = error.message;
+      settle(job, "failed");
+      instruStatus.textContent = error.message;
+    } finally {
+      instruBusy(false);
+    }
+  }
+
+  function instruBusy(busy) {
+    ["instruAudio", "instruRead", "instruAbc", "instruImport", "instruStyle", "instruGenerate", "instruPrepareArrangement", "instruArrangement", "instruTestSeed", "instruTestNormal", "instruTestArrangement"].forEach(function (id) {
+      $(id).disabled = busy;
+    });
+    if (!busy) instruJob = null;
+    $("instruCancel").hidden = !instruJob;
+  }
+
+  $("instruAudio").addEventListener("change", function () {
+    $("instruAbc").value = "";
+    instruStatus.textContent = "";
+  });
+
+  $("instruImport").addEventListener("click", function () {
+    const score = $("abc").value.trim();
+    if (!score) {
+      instruStatus.textContent = "Musicien n’a pas de partition chargée.";
+      return;
+    }
+    $("instruAbc").value = instruTrimSilence(score);
+    const style = $("instruStyle");
+    if (!style.value.trim()) {
+      style.value = $("style").value;
+      style.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    instruStatus.textContent = "Partition reprise de Musicien.";
+  });
+
+  $("instruRead").addEventListener("click", async function () {
+    const file = $("instruAudio").files[0];
+    if (!file || !STATE.transcriber) {
+      instruStatus.textContent = file ? tr(PACK_LINES.score) : "Choisis le morceau original.";
+      return;
+    }
+    instruBusy(true);
+    instruStatus.textContent = "Préparation du morceau…";
+    try {
+      const blob = await prepareAudio(file);
+      const transcriber = selectedTranscriber();
+      const form = new FormData();
+      form.append("audio", blob, blob === file ? file.name : file.name.replace(/\.[^.]+$/, "") + ".wav");
+      form.append("transcriber", transcriber);
+      const data = await api("/transcribe", { method: "POST", body: form });
+      instruJob = registerJob(data.id, { kind: "transcribe", title: file.name, task: "instru", fileName: file.name, transcriber: transcriber }, {});
+      instruStatus.textContent = "Transcription en cours…";
+      $("instruCancel").hidden = false;
+    } catch (error) {
+      instruStatus.textContent = error.cancelled ? "Préparation annulée." : error.message;
+      instruBusy(false);
+    }
+  });
+
+  function instruTrimSilence(abc) {
+    const lines = abc.trim().split(/\r?\n/);
+    const rest = /^Z([2-4])?\|$/;
+
+    function silentGroup(i) {
+      return lines[i] === "V: Vocal" &&
+        rest.test(lines[i + 1] || "") &&
+        lines[i + 2] === "V: Ins" &&
+        lines[i + 1] === lines[i + 3];
+    }
+
+    let start = 8;
+    while (start < lines.length) {
+      let i = start;
+      if (lines[i] === "% silence") i++;
+      if (!silentGroup(i)) break;
+      lines.splice(start, i - start + 4);
+    }
+
+    while (lines.length > 12) {
+      const i = lines.length - 4;
+      if (!silentGroup(i)) break;
+      lines.splice(i, 4);
+      if (lines[lines.length - 1] === "% silence") lines.pop();
+    }
+
+    const result = lines.join("\n");
+    if (result !== abc.trim()) {
+      try {
+        YueInstrumental.parse(result);
+      } catch (error) {
+        return abc;
+      }
+    }
+    return result;
+  }
+
+  function instruNormalizeFinalRests(abc) {
+    const lines = abc.split(/\r?\n/);
+    const lastMusicLine = new Map();
+    let voice = "";
+    lines.forEach(function (line, index) {
+      const field = line.trim();
+      const voiceHeader = /^V:\s*(\S+)/.exec(field);
+      if (voiceHeader) {
+        voice = voiceHeader[1];
+      } else if (voice && field && !/^(?:%|[A-Za-z]:)/.test(field)) {
+        lastMusicLine.set(voice, index);
+      }
+    });
+    for (const index of lastMusicLine.values()) {
+      lines[index] = lines[index].replace(
+        /\[K:[^\]\r\n]+\](?=(?:\s*z\d*)+\s*\|\s*$)/,
+        ""
+      );
+    }
+    return lines.join("\n");
+  }
+
+  $("instruPrepareArrangement").addEventListener("click", function () {
+    const abc = instruTrimSilence($("instruAbc").value.trim());
+    if (!abc) {
+      instruStatus.textContent = "Charge d’abord une partition.";
+      return;
+    }
+    $("instruArrangement").value = YueInstrumental.lyricTags(abc);
+    instruStatus.textContent = "Sections récupérées. Personnalise les consignes dans les crochets.";
+  });
+
+  $("instruGenerate").addEventListener("click", function () { generateInstru("normal"); });
+  $("instruTestNormal").addEventListener("click", function () { generateInstru("A"); });
+  $("instruTestArrangement").addEventListener("click", function () { generateInstru("B"); });
+
+  async function generateInstru(testMode) {
+    const style = styleOneLine($("instruStyle").value);
+    const original = instruNormalizeFinalRests(instruTrimSilence($("instruAbc").value.trim()));
+    if (!style || !original) {
+      instruStatus.textContent = "Renseigne le style et relève ou colle la partition.";
+      return;
+    }
+    const file = $("instruAudio").files[0];
+    const title = cleanTitle(((file ? file.name.replace(/\.[^.]+$/, "") : "Partition") + " · Instru").slice(0, TITLE_MAX)).text;
+    instruBusy(true);
+    $("instruDownload").hidden = true;
+
+    instruVdjPair = null;
+    instruVdjButton.hidden = true;
+    try {
+      const library = YueInstrumental;
+      const before = library.parse(original);
+      const score = library.convert(library.rests(original)).abc;
+      const after = library.parse(score);
+      if (after.voices.Vocal.notes.length ||
+          JSON.stringify(after.voices.Ins.notes) !== JSON.stringify(before.voices.Ins.notes) ||
+          JSON.stringify(after.voices.Ins.bars) !== JSON.stringify(before.voices.Ins.bars)) {
+        throw new Error("La préparation a changé l’accompagnement. Génération interrompue.");
+      }
+      instruStatus.textContent = "Partition préparée. Envoi au moteur de Musicien…";
+      const backbone = (STATE.settings && STATE.settings.model) || "";
+      const useRS256 = chainHere() && vaePickValue() === STATE.vae256.name;
+      const nativeTags = library.lyricTags(score);
+      let lyrics = nativeTags;
+      const testSeeds = {};
+
+      if (testMode !== "normal") {
+        const seed = $("instruTestSeed").valueAsNumber;
+        if (!$("instruTestSeed").checkValidity() || !Number.isInteger(seed)) {
+          throw new Error("Graine de test invalide.");
+        }
+        testSeeds.lm_seed = String(seed);
+        testSeeds.seed = String(seed);
+      }
+
+      if (testMode === "B") {
+        lyrics = $("instruArrangement").value.trim();
+        const lines = lyrics.split(/\r?\n/).filter(line => line.trim());
+        const tags = nativeTags.split(/\r?\n/).filter(line => line.trim());
+
+        if (!tags.length || lines.length !== tags.length ||
+            lines.some((line, i) => {
+              const tag = tags[i].slice(1, -1).toLowerCase();
+              const match = /^\[([^\[\]]+)\]$/.exec(line.trim());
+              if (!match) return true;
+              const name = match[1].split(":")[0].trim().toLowerCase();
+              return name !== tag;
+            })) {
+          throw new Error("Conserve les sections d’origine, dans leur ordre. Ajoute les consignes après un deux-points dans les crochets.");
+        }
+      }
+
+      const render = {
+        ...(testMode === "normal" ? {} : { ...testSeeds, backbone: backbone }),
+        title: title, style: library.style(style), lyrics: lyrics,
+        abc: score, cot: library.mode(score), output_format: "wav24",
+        vae: selectedVae(), solver: solverOf($("odeSolver").value)
+      };
+      instruJob = await submitJob(render, { kind: "song", task: "instru-render", instruRS256: useRS256, title: title, words: { title: title, style: style, lyrics: lyrics, abc: score } });
+      instruJob.instruRS256 = useRS256;
+      instruJob.instruRecipe = { backbone: backbone, vae: render.vae, solver: render.solver, style: render.style,
+        arrangement_test: testMode, lyrics: lyrics, ...testSeeds };
+      instruJob.vdjOriginal = file;
+      $("instruCancel").hidden = false;
+      const job = instruJob;
+      const timer = setInterval(function () {
+        if (job.finishing) {
+          clearInterval(timer);
+          return;
+        }
+        if (isLive(job)) {
+          const elapsed = Math.round((Date.now() - (job.started || job.submitted)) / 1000);
+          instruStatus.textContent = (job.status === "queued" ? "En attente" : "Génération") + " · " + elapsed + " s";
+          return;
+        }
+        clearInterval(timer);
+        instruStatus.textContent = job.status === "cancelled" ? "Génération arrêtée." :
+          job.error || "La génération n’a pas abouti. Consulte le journal de Ruach.";
+        instruBusy(false);
+      }, 500);
+    } catch (error) {
+      instruStatus.textContent = error.message;
+      instruBusy(false);
+    }
+  }
+
+  $("instruCancel").addEventListener("click", function () { cancelJob(instruJob); });
 
   /* ------------------------------------------------- a vocal over my backing */
   // HERESY 2677 (Viktor 18.11.2026: «Голос поверх своей минусовки … строй, раз сам предложил, и строй основательно, чтобы не возвращаться к
@@ -15920,6 +16282,8 @@
   // HERESY 2491 (Viktor 12.11.2026: «в редактор стилей нужно подтянуть и теги инструментов»): the Writer's STYLE gets the Musician's chips and sheet
   if (window.HeresyInstruments && window.HeresyInstruments.attachStyle && $("wrStyle"))
     window.HeresyInstruments.attachStyle("wrStyle", "wrHiChips", null, $("wrStyle").closest(".field").querySelector(".label"));
+  if (window.HeresyInstruments && window.HeresyInstruments.attachStyle && $("instruStyle"))
+    window.HeresyInstruments.attachStyle("instruStyle", "instruHiChips", null, $("instruStyle").closest(".field").querySelector(".label"));
 
   // HERESY 1160: the lab makes them again (its own queue in the engine) and swaps each new take in when it lands, even
   // with this page closed; the activity log says each swap
@@ -16035,6 +16399,10 @@
       // HERESY 2020 (Viktor 02.11.2026: «Уведи Лист и Паспорт в корень вверху как Листовка и Паспорт»): the take's two readings head its menu
       HC && HC.openSheet && here === "collection" ? { icon: "\u25a4", label: "Sheet", action: function () { HC.openSheet(name); } } : null,
       HC && HC.datasheet ? { icon: "\u2630", label: "Datasheet", hint: "all it was made with", action: function () { HC.datasheet(name); } } : null,
+      !take.session && !bulk && !RDT &&
+        /(?:^|[^a-z0-9])instru(?:mental)?(?:[- _]*\d+)?(?:$|[^a-z0-9])/i.test(displayTitle(take) + " " + name)
+        ? { icon: "♫", label: "Envoyer à VirtualDJ…", hint: "Choisir le morceau original pour le deck B", action: function () { sendLibraryInstruToVdj(name); } }
+        : null,
       here !== "post" && !take.session && !RDT ? { icon: "✨", label: "Refine", action: go("post") } : null,   // HERESY 1877: the card's button, at the head
       { icon: now ? "❚❚" : "▶", label: now ? "Pause" : "Play", action: function () {
         if (now) return togglePlay();
@@ -17075,12 +17443,13 @@
   }
   function setTab(tab) {
     var extra = window.RuachRooms || {};   // HERESY 2241: a room a module brings (its tab, view and log its own: the Reader); a page without the module has none
-    if (["create", "write", "post", "artist", "video", "collection", "train"].indexOf(tab) < 0 && !(extra[tab] && $(extra[tab].view))) tab = "create";   // HERESY 1824: the Videographer   // HERESY 1255: the Artist
+    if (["create", "instru", "write", "post", "artist", "video", "collection", "train"].indexOf(tab) < 0 && !(extra[tab] && $(extra[tab].view))) tab = "create";   // HERESY 1824: the Videographer   // HERESY 1255: the Artist
     if (phoneSize() && !PHONE_ROOMS[tab]) { phoneSay(tab); tab = PHONE_ROOMS[currentTab()] ? currentTab() : "create"; }   // HERESY 1976: a phone's three rooms
     document.body.dataset.tab = tab;
     $("view-compose").classList.toggle("is-hidden", tab !== "create");
     $("view-take").classList.toggle("is-hidden", tab !== "create");
     if ($("canvas")) $("canvas").classList.toggle("is-hidden", tab !== "create");   // HERESY 3127
+    $("view-instru").classList.toggle("is-hidden", tab !== "instru");
     $("view-write").classList.toggle("is-hidden", tab !== "write");
     $("view-post").classList.toggle("is-hidden", tab !== "post");
     $("view-artist").classList.toggle("is-hidden", tab !== "artist");            // HERESY 1255

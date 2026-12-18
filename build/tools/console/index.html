@@ -92,6 +92,19 @@
     document.documentElement.classList.add("booting");</script>
 <link rel="stylesheet" href="app.css" />
 <link rel="stylesheet" href="themes.css" />
+<style>
+  #view-instru { min-width: 0; padding: clamp(14px, 2.4vw, 36px); }
+  #view-instru .instru-workspace { max-width: 105rem; margin-inline: auto; }
+  #view-instru .instru-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: clamp(12px, 2vw, 28px);
+  }
+  #view-instru .instru-fields { display: grid; align-content: start; gap: 12px; }
+  #view-instru textarea { width: 100%; resize: vertical; }
+  #view-instru .instru-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 16px; }
+  #view-instru .instru-fields > .btn { justify-self: start; }
+</style>
 </head>
 <body>
 
@@ -192,6 +205,7 @@
        room of another kind, a pill of its own right of the logo -->
   <nav class="tabs" id="tabs" aria-label="Workspace">
     <button type="button" data-tab="create" class="is-active" data-tip="The Musician: a song from words and knobs, its style, lyrics, score and sound">Musician</button>
+    <button type="button" data-tab="instru">INSTRU</button>
     <button type="button" data-tab="write" data-tip="The Writer: lyrics and documents, with a language model beside you to write them">Writer</button>
     <button type="button" data-tab="post" data-tip="The Refiner: a take on a canvas of nodes: stems, remaster, upscale, MIDI and the mix">Refiner</button>
     <!-- HERESY 1255 (Viktor 08.10.2026: «RC3 завтра или послезавтра с Artist Early Preview»): the Artist's room opens -->
@@ -1585,6 +1599,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
               </div>
               <div class="drawer-act">
                 <button type="button" class="btn ghost" id="abcInstrumental" data-tip="Move the vocal melody of this score to the instrument (the official instrumental recipe) and tick Instrumental">Make instrumental</button>
+                <button type="button" class="btn ghost" id="abcBacking" data-tip="Keep chords and instrumental notes while removing the vocal melody from the score">Préparer l’accompagnement</button>
                 <button type="button" class="btn ghost danger" id="abcRemove" data-abc="">Remove score</button>
                 <button type="button" class="btn ghost roll-btn" id="rollOpen" data-tip="The score in the box as a piano roll: both staves, Vocal and Ins, a note a click; written back into the score line by line, every untouched line as YuE2 wrote it" aria-label="Piano roll"><svg class="roll-btn-svg" viewBox="0 0 96 26" width="96" height="26" aria-hidden="true"><g stroke="currentColor" stroke-width="1" opacity=".55"><line x1="2" y1="5" x2="94" y2="5"/><line x1="2" y1="9" x2="94" y2="9"/><line x1="2" y1="13" x2="94" y2="13"/><line x1="2" y1="17" x2="94" y2="17"/><line x1="2" y1="21" x2="94" y2="21"/></g><ellipse cx="12" cy="23.0" rx="3.6" ry="2.6" transform="rotate(-20 12 23.0)" fill="currentColor"/><line x1="15.3" y1="23.0" x2="15.3" y2="11.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="22" cy="21.0" rx="3.6" ry="2.6" transform="rotate(-20 22 21.0)" fill="currentColor"/><line x1="25.3" y1="21.0" x2="25.3" y2="9.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="32" cy="19.0" rx="3.6" ry="2.6" transform="rotate(-20 32 19.0)" fill="currentColor"/><line x1="35.3" y1="19.0" x2="35.3" y2="7.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="42" cy="17.0" rx="3.6" ry="2.6" transform="rotate(-20 42 17.0)" fill="currentColor"/><line x1="45.3" y1="17.0" x2="45.3" y2="5.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="52" cy="15.0" rx="3.6" ry="2.6" transform="rotate(-20 52 15.0)" fill="currentColor"/><line x1="55.3" y1="15.0" x2="55.3" y2="3.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="62" cy="13.0" rx="3.6" ry="2.6" transform="rotate(-20 62 13.0)" fill="currentColor"/><line x1="65.3" y1="13.0" x2="65.3" y2="1.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="72" cy="11.0" rx="3.6" ry="2.6" transform="rotate(-20 72 11.0)" fill="currentColor"/><line x1="75.3" y1="11.0" x2="75.3" y2="-1.0" stroke="currentColor" stroke-width="1.2"/><ellipse cx="82" cy="9.0" rx="3.6" ry="2.6" transform="rotate(-20 82 9.0)" fill="currentColor"/><line x1="85.3" y1="9.0" x2="85.3" y2="-3.0" stroke="currentColor" stroke-width="1.2"/></svg></button>   <!-- HERESY 1578 -->
               </div>
@@ -1894,6 +1909,53 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
   </section>
 
   <!-- HERESY 1014: the Write tab — the writing room with the song in the form beside it -->
+  <section class="col write-col is-hidden" id="view-instru" aria-labelledby="instruHeading">
+    <div class="instru-workspace">
+      <h2 id="instruHeading">INSTRU</h2>
+      <div class="instru-grid">
+        <div class="instru-fields">
+          <label class="field"><span class="label">Morceau original</span>
+            <input id="instruAudio" type="file" accept=".wav,.flac,.ogg,.opus,.mp3,.m4a,.aac" />
+          </label>
+          <button type="button" class="btn ghost" id="instruRead">Relever la partition</button>
+          <label class="field"><span class="label">Style</span>
+            <textarea id="instruStyle" rows="4" placeholder="Techno festival, kick puissant, basse roulante, riff au synthé"></textarea>
+          </label>
+        </div>
+        <div class="instru-fields">
+          <label class="field"><span class="label">Partition ABC</span>
+            <textarea id="instruAbc" rows="12" spellcheck="false" placeholder="La partition relevée apparaît ici. Tu peux aussi coller une partition Ruach."></textarea>
+          </label>
+          <button type="button" class="btn ghost" id="instruImport">Reprendre la partition de Musicien</button>
+        </div>
+      </div>
+      <details class="instru-fields" id="instruArrangementPanel">
+        <summary>Arrangement par section — EXPÉRIMENTAL</summary>
+        <button type="button" class="btn ghost" id="instruPrepareArrangement">Préparer l’arrangement</button>
+        <label class="field">
+          <span class="label">Consignes par section</span>
+          <textarea id="instruArrangement" rows="12" spellcheck="false"
+            placeholder="[Intro: Soft piano]"></textarea>
+        </label>
+        <label class="field">
+          <span class="label">Graine fixe pour les tests A/B</span>
+          <input id="instruTestSeed" type="number" min="0" max="2147483647" step="1" value="12345" />
+        </label>
+        <div class="instru-actions">
+          <button type="button" class="btn ghost" id="instruTestNormal">Test A — Sans arrangement</button>
+          <button type="button" class="btn primary" id="instruTestArrangement">Test B — Avec arrangement</button>
+        </div>
+      </details>
+      <div class="instru-actions">
+        <button type="button" class="btn primary" id="instruGenerate">Générer l’instru</button>
+        <button type="button" class="btn ghost" id="instruCancel" hidden>Arrêter</button>
+        <a class="btn ghost" id="instruDownload" hidden>Télécharger l’instru FLAC</a>
+        <button type="button" class="btn ghost" id="instruSendVdj" hidden>Envoyer à VirtualDJ</button>
+      </div>
+      <p class="cover-status" id="instruStatus" role="status"></p>
+    </div>
+  </section>
+
   <section class="col write-col is-hidden" id="view-write">
     <!-- HERESY 2490 (Viktor 12.11.2026: «В верхней полосе-баре ПИСАТЕЛЬ оформи переключатель миров… для глобальных действий… всё SVG иконками»): the Writer's
          bar: the worlds' knob (the Library's own), the world's name, the notebook's acts as icons -->
@@ -2668,7 +2730,8 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <div class="tr-runof"></div>   <!-- HERESY 2960: the run chosen, its page read only; or the new run's bar -->
           <div class="tr-phead"><b>Material</b><span class="row-hint">a folder of songs in <code>datasets/raw/</code>; pick it, choose the tracks, give each its lyrics</span></div>
           <!-- HERESY 2093 (Viktor 05.11.2026: «Давай вообще удалим … Слишком много услужливости. У нас есть гайды по тренеру… Ничего по стартовым датасетам не даём»): no ready sets offered here; one's own songs in datasets/raw/ -->
-          <div class="tr-picks" id="trRaw"></div>
+
+<div class="tr-picks" id="trRaw"></div>
           <div class="tr-voice" id="trVoice" hidden></div>   <!-- HERESY 1169: the picked folder's voice, measured -->
           <div class="tr-bar"><span class="row-hint" id="trTracksNote"></span><span class="spacer"></span>
             <button type="button" class="btn ghost small" id="trAllIn">All in</button><button type="button" class="btn ghost small" id="trNoneIn">None</button>

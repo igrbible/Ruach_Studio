@@ -435,11 +435,20 @@
     merged.sort(compareTuples);
     var sections = sectionStarts(source), starts = {};
     vocal.bars.forEach(function (b) { starts[b[0]] = true; });
-    fail(vocal.keys.some(function (k) { return !starts[k[0]]; }),
-      "An inline key change occurs inside a bar; normalize its spelling without changing pitches first");
+    var lastBarStart = vocal.bars.length ? vocal.bars[vocal.bars.length - 1][0] : Infinity;
+    var keys = vocal.keys.filter(function (k) {
+      if (starts[k[0]]) return true;
+      var finalSilence = k[0] > lastBarStart &&
+        vocal.notes.every(function (n) { return n[0] + n[2] <= k[0]; }) &&
+        ins.notes.every(function (n) { return n[0] + n[2] <= k[0]; }) &&
+        vocal.chords.every(function (ch) { return ch[0] < k[0]; });
+      fail(!finalSilence,
+        "An inline key change occurs inside a bar; normalize its spelling without changing pitches first");
+      return false;
+    });
     var bars = vocal.bars.map(function (b) {
       var start = b[0], key = null;
-      vocal.keys.forEach(function (k) { if (k[0] <= start) key = k[1]; });
+      keys.forEach(function (k) { if (k[0] <= start) key = k[1]; });
       var bar = { meter: b[2][0] + "/" + b[2][1], key: key };
       if (Object.prototype.hasOwnProperty.call(sections, start)) bar.section = sections[start];
       return bar;
