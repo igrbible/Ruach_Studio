@@ -198,6 +198,11 @@ struct Job {
     std::atomic<JobStatus> status{ JobStatus::RUNNING };
     std::string            result_body;
     std::string            result_mime;
+    std::string            instru_latents;
+    bool                   instru_latents_only = false;
+    std::string            instru_model_used;
+    std::string            instru_vae_used;
+    bool                   defer_library = false;  // INSTRU publishes only its cleaned result
     std::atomic<bool>      cancel{ false };
 
     // Local additions, written before status like the result fields: the
@@ -2393,6 +2398,7 @@ static void handle_props(const httplib::Request &, httplib::Response & res) {
     yyjson_doc_free(sources);
     yyjson_mut_obj_add_int(doc, root, "max_batch", g_pipeline.params.max_batch);
     yyjson_mut_obj_add_bool(doc, root, "transcriber", !g_transcriber_path.empty());
+    yyjson_mut_obj_add_bool(doc, root, "instru_deferred_library", true);
     yyjson_mut_obj_add_bool(doc, root, "transcriber_refined", !g_transcriber_path.empty() && !g_transcriber_refined_path.empty());
     yyjson_mut_obj_add_str(doc, root, "kv_cache", g_pipeline.configured ? ggml_type_name(g_pipeline.kv.type) : "f16");   // HERESY 2633: F16, or Q8_0 under --kv-q8
     yyjson_mut_obj_add_strcpy(doc, root, "self_test", g_backend_self_test.c_str());   // HERESY 2635: empty when the device held
@@ -2922,9 +2928,23 @@ static void run_job(std::shared_ptr<Job> job, Yue2Request request) {
         job->status.store(JobStatus::FAILED);
         return;
     }
+    if (job->defer_library) {
+        job->instru_model_used = std::filesystem::path(g_pipeline.model_path).stem().string();
+        std::string vae_path;
+        if (!job->instru_latents_only && pipeline_vae_path(&g_pipeline, request.vae, &vae_path)) {
+            job->instru_vae_used = std::filesystem::path(vae_path).stem().string();
+            for (const auto & vae : g_pipeline.vaes) {
+                if (vae.second == vae_path && (request.vae.empty() || vae.first == request.vae)) {
+                    job->instru_vae_used = vae.first;
+                    break;
+                }
+            }
+        }
+    }
     std::vector<Yue2Song> songs;
     auto                  started = std::chrono::steady_clock::now();
-    bool ok = pipeline_generate(&g_pipeline, request, &songs, server_cancel_job, (void *) &job->cancel);
+    bool ok = pipeline_generate(&g_pipeline, request, &songs, server_cancel_job,
+                                (void *) &job->cancel, job->instru_latents_only);
     double render_seconds =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
 
@@ -2988,6 +3008,24 @@ static void run_job(std::shared_ptr<Job> job, Yue2Request request) {
     run_speed.takes   = (int) songs.size();
     std::vector<std::string>        audio_parts;
     std::vector<std::string>        request_parts;
+    if (job->instru_latents_only) {
+        active_job_set(nullptr);
+        if (songs.size() != 1 || songs.front().T_lat <= 0 ||
+            songs.front().latents.size() != (size_t) songs.front().T_lat * YUE2_LATENT_DIM) {
+            job->error = "INSTRU did not produce one valid latent track";
+            job->status.store(JobStatus::FAILED);
+            return;
+        }
+        const auto & song = songs.front();
+        const int32_t head[3] = { 2, (int32_t) song.T_lat, YUE2_LATENT_DIM };
+        job->instru_latents.assign(reinterpret_cast<const char *>(head), sizeof(head));
+        job->instru_latents.append(reinterpret_cast<const char *>(song.latents.data()),
+                                  song.latents.size() * sizeof(float));
+        job->made = 1;
+        job->status.store(JobStatus::DONE);
+        results_trim();
+        return;
+    }
     std::vector<std::vector<float>> latents;
     for (size_t t = 0; t < songs.size(); t++) {
         Yue2Song & song = songs[t];
@@ -3026,8 +3064,8 @@ static void run_job(std::shared_ptr<Job> job, Yue2Request request) {
             replay.abc_seed = YUE2_SCORE_SEED_MUSIC;
         }
         request_parts.push_back(request_to_json(&replay));
-        // Local addition: every track lands in the library as it is encoded
-        if (!g_outputs_dir.empty()) {
+        // INSTRU keeps the raw audio in the job until the lab extracts its accompaniment.
+        if (!job->defer_library && !g_outputs_dir.empty()) {
             std::string name = library_save(replay, audio_parts.back(), is_mp3, song, (int) t, (int) songs.size(),
                                             (int) t / M, (int) t % M, !request.abc.empty() && !request.score_planned, render_seconds,
                                             &job->library_error, std::string(), &run_speed);
@@ -3040,8 +3078,20 @@ static void run_job(std::shared_ptr<Job> job, Yue2Request request) {
     }
 
     active_job_set(nullptr);
-    job->result_body = multipart_build_tracks(request_parts, audio_parts, is_mp3 ? "audio/mpeg" : "audio/wav", latents);
-    job->result_mime = MULTIPART_MIME;
+    if (job->defer_library) {
+        if (!latents.empty() && !latents.front().empty() &&
+            latents.front().size() % YUE2_LATENT_DIM == 0) {
+            const auto & data = latents.front();
+            const int32_t head[3] = { 2, (int32_t) (data.size() / YUE2_LATENT_DIM), YUE2_LATENT_DIM };
+            job->instru_latents.assign(reinterpret_cast<const char *>(head), sizeof(head));
+            job->instru_latents.append(reinterpret_cast<const char *>(data.data()), data.size() * sizeof(float));
+        }
+        job->result_body = std::move(audio_parts.front());
+        job->result_mime = is_mp3 ? "audio/mpeg" : "audio/wav";
+    } else {
+        job->result_body = multipart_build_tracks(request_parts, audio_parts, is_mp3 ? "audio/mpeg" : "audio/wav", latents);
+        job->result_mime = MULTIPART_MIME;
+    }
     job->made        = (int) audio_parts.size();
     job->status.store(JobStatus::DONE);
     results_trim();
@@ -3591,7 +3641,21 @@ int main(int argc, char ** argv) {
             fprintf(stderr, "[Server] Song refused: the queue holds %d of %d tracks, it would add %d\n", held, limit, tracks);
             return;
         }
+        const bool defer_library = req.get_param_value("defer_library") == "1";
+        const bool instru_latents_only = req.get_param_value("instru_rs256") == "1";
+        if (instru_latents_only && !defer_library) {
+            res.status = 400;
+            res.set_content(json_string("error", "RS256 latents need a deferred INSTRU render"), "application/json");
+            return;
+        }
+        if (defer_library && (tracks != 1 || request.plan_only || !request.decode_from.empty())) {
+            res.status = 400;
+            res.set_content(json_string("error", "INSTRU needs one audio render"), "application/json");
+            return;
+        }
         auto job     = job_create();
+        job->defer_library = defer_library;
+        job->instru_latents_only = instru_latents_only;
         job->lm_seed = request.lm_seed;
         job->seed    = request.seed;
         job->abc_seed = request_score_seed(request);   // HERESY 3156
@@ -3795,10 +3859,33 @@ int main(int argc, char ** argv) {
             res.set_content(json_string("error", "result not ready"), "application/json");
             return;
         }
+        if ((req.has_param("instru_audio") || req.has_param("instru_latents")) && !job->defer_library) {
+            res.status = 400;
+            res.set_content(json_string("error", "this job is not an INSTRU render"), "application/json");
+            return;
+        }
         std::lock_guard<std::mutex> lock(mtx_results);
         if (job->result_freed) {                                     // HERESY 2011 (P2)
             res.status = 410;
             res.set_content(job_status_json(*job), "application/json");
+            return;
+        }
+        if (job->instru_latents_only && !req.has_param("instru_latents")) {
+            res.status = 400;
+            res.set_content(json_string("error", "this INSTRU render provides latents only"), "application/json");
+            return;
+        }
+        if (job->defer_library) {
+            res.set_header("X-Ruach-Instru-Model", job->instru_model_used);
+            res.set_header("X-Ruach-Instru-Vae", job->instru_vae_used);
+        }
+        if (req.has_param("instru_latents")) {
+            if (job->instru_latents.empty()) {
+                res.status = 404;
+                res.set_content(json_string("error", "INSTRU render has no latents"), "application/json");
+                return;
+            }
+            res.set_content(job->instru_latents, "application/octet-stream");
             return;
         }
         res.set_content(job->result_body, job->result_mime.c_str());

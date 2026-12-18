@@ -1191,7 +1191,8 @@ static bool pipeline_generate(Yue2Pipeline *          p,
                               const Yue2Request &     r,
                               std::vector<Yue2Song> * songs,
                               bool (*cancelled)(void *) = nullptr,
-                              void * cancel_data        = nullptr) {
+                              void * cancel_data        = nullptr,
+                              bool latents_only         = false) {
     Timer   total_timer;
     Yue2Cot cot;
     if (!yue2_cot_parse(r.cot, &cot)) {
@@ -1206,7 +1207,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
         return false;
     }
     std::string vae_path;
-    if (!pipeline_vae_path(p, r.vae, &vae_path)) {
+    if (!latents_only && !pipeline_vae_path(p, r.vae, &vae_path)) {
         fprintf(stderr, "[Pipeline] FATAL: unknown decoder '%s'\n", r.vae.c_str());
         return false;
     }
@@ -1979,6 +1980,10 @@ static bool pipeline_generate(Yue2Pipeline *          p,
         fprintf(stderr, "[LM-KV] Released %d sets (%.1f MB) before the decoder, which reads none\n", p->kv.n_sets,
                 (double) qw3lm_kv_held(&p->kv) / (1024 * 1024));
         qw3lm_kv_free(&p->kv);
+    }
+    if (latents_only) {
+        fprintf(stderr, "[Pipeline] INSTRU: latents ready for RS256, engine VAE skipped\n");
+        return true;
     }
     VAEGGML * vae = require_vae(p, vae_path);
     if (!vae) {

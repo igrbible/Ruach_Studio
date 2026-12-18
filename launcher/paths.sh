@@ -49,7 +49,7 @@ RS_MAP_OLD=(
   '^models/RS-(FW|TW)-([^/]+)/(.+)$'
   '^models/(YuE2-VAE-RS/.+)$'
   '^VAE-RS/(YuE2-VAE-RS[^/]*\.gguf)$'
-  '^VAE-RS/(YuE2-VAE-RS-(?:U1|D256)_[^/]*\.safetensors)$'
+  '^VAE-RS/(YuE2-VAE-RS-(U1|D256)_[^/]*\.safetensors)$'
   '^nam/(.+)$'
   '^models/(eagle3/.+)$'
   '^models/(muscriptor/.+)$'
