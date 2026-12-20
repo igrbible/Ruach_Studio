@@ -221,6 +221,10 @@ with tempfile.TemporaryDirectory() as d:
     check(any(r["state"] == "here" and r["text"].startswith("loras/voice-x") for p in last["parts"] for r in p["rows"]), "fetch-ruach-loras.py's lines listed as bash lists them")
     ex = next((p for p in last["parts"] if p["part"] == "extras"), {"rows": []})
     v3x = bool(twin._pin_line(KIT / "heresy" / "hf-revisions.txt", "goldhub/YuE2-RS-Finetunes#vae-v3"))   # HERESY 3326: x3_v3.1 and x3_v3.2 at their own pin
+    chain = [r for r in ex["rows"] if "/vae256/" in r["text"]]          # HERESY 3421/3456: the 256 chain's U1 and D256 after the x3 decoders, optional
+    check(len(chain) in (0, 2) and all("optional" in r["text"] for r in chain) and ex["rows"][len(ex["rows"]) - len(chain):] == chain,
+          "HERESY 3421: the 256 chain's two files listed last among «Our decoders», optional")
+    ex = dict(ex, rows=[r for r in ex["rows"] if r not in chain])
     check(len(ex["rows"]) == (4 if v3x else 2) and "x3_v1" in ex["rows"][0]["text"] and "x3_v2" in ex["rows"][1]["text"] and "optional" in ex["rows"][1]["text"]
           and (not v3x or ("x3_v3.1" in ex["rows"][2]["text"] and "x3_v3.2" in ex["rows"][3]["text"] and all("optional" in r["text"] for r in ex["rows"][2:]))),
           "HERESY 3207: the list: v1 and v2 two rows of «Our decoders», v2's listed as optional, so the part's Fetch still brings it; 3326: x3_v3.1 and x3_v3.2 after them, optional as v2, once their pin is there")
@@ -245,7 +249,7 @@ with tempfile.TemporaryDirectory() as d:
     f = Stub(k, "check", False, listing=False, out=out)
     f.steps(twin.plan(["--check", "--only", "extras"], k)[1])
     f.finish()
-    check(f.n["here"] == (3 if v3x else 1) and f.n["missing"] == 0 and f"optional  {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf" in out.getvalue(),   # 3326: v3.1, v3.2 fetched above
+    check(f.n["here"] == (3 if v3x else 1) + len(chain) and f.n["missing"] == 0 and f"optional  {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf" in out.getvalue(),   # 3326: v3.1, v3.2 fetched above; 3456: and the 256 chain's two
           f"HERESY 3207: v1 here, v2 not: one here, none missing, v2 said as optional ({dict(f.n)})")
 
     # a path Windows would not open: refused before the download, with what to do

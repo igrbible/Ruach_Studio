@@ -210,7 +210,7 @@ def takes():
         hit = cache.get(n)
         if not hit or hit[0] != mt:
             try:
-                m = json.load(open(f, encoding="utf-8"))
+                m = json.loads(Path(f).read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
             st = m.get("stages") or {}

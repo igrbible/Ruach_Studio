@@ -120,19 +120,24 @@ def hero_set(kit, name, run, file):
     if not plan.get("exists"):
         raise ValueError("no plan for this take yet: Make the plan first")
     words = hero_words(_hero_prompt(run, file))
-    plan["hero"] = {"run": str(run), "file": str(file)}
-    if words:
-        plan["hero"]["words"] = words
-    plan.pop("exists", None)
-    vg._write(kit, name, plan)
+    with vg.SETTING:                                     # HERESY 3461 (the audit of 17.12.2026): read and written whole under the plan's lock, as
+        plan = vg.get(kit, name)                         # frame_set and the H3 collector write it (a shot's new picture or video not lost)
+        if not plan.get("exists"):
+            raise ValueError("no plan for this take yet: Make the plan first")
+        plan["hero"] = {"run": str(run), "file": str(file)}
+        if words:
+            plan["hero"]["words"] = words
+        plan.pop("exists", None)
+        vg._write(kit, name, plan)
     return vg.get(kit, name)
 
 
 def hero_off(kit, name):
-    plan = vg.get(kit, name)
-    if plan.get("exists") and plan.pop("hero", None) is not None:
-        plan.pop("exists", None)
-        vg._write(kit, name, plan)
+    with vg.SETTING:                                     # HERESY 3461
+        plan = vg.get(kit, name)
+        if plan.get("exists") and plan.pop("hero", None) is not None:
+            plan.pop("exists", None)
+            vg._write(kit, name, plan)
     return vg.get(kit, name)
 
 
@@ -304,9 +309,13 @@ def start(kit, name, shots, prompts, heroes, refine=REFINE, seed=None, cards=Non
         if not str(prompts.get(str(i)) or prompts.get(i) or "").strip():
             raise ValueError(f"shot {i + 1} has nothing to draw: write its scene first")
     if not plan.get("seed"):                              # the plan's own seed, kept: a shot drawn again comes the same
-        plan["seed"] = int(seed) if seed is not None else random.randint(1000, 999999)
-        plan.pop("exists", None)
-        vg._write(kit, name, plan)
+        with vg.SETTING:                                  # HERESY 3461: read again and written under the plan's lock
+            plan = vg.get(kit, name)
+            if not plan.get("seed"):
+                plan["seed"] = int(seed) if seed is not None else random.randint(1000, 999999)
+                plan.pop("exists", None)
+                vg._write(kit, name, plan)
+            plan = vg.get(kit, name)
     heroes = {int(i) for i in heroes or []}
     if heroes & set(shots) and not plan.get("hero"):
         raise ValueError("the hero's picture first: pick it in «The look of the clip»")

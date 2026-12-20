@@ -588,8 +588,44 @@ static void worker_main() {
             job = std::move(g_work_queue.front());
             g_work_queue.pop_front();
         }
-        job();
+        // HERESY 3467: a throw out of a task (std::bad_alloc on a computer short of memory) ended the whole server; a job's own is caught
+        // by job_guarded and fails the job, anything left is said here and the worker goes on
+        try {
+            job();
+        } catch (const std::exception & e) {
+            fprintf(stderr, "[Server] ERROR: a queued task threw: %s\n", e.what());
+        } catch (...) {
+            fprintf(stderr, "[Server] ERROR: a queued task threw\n");
+        }
     }
+}
+
+// HERESY 3467: a job run so that a throw out of it (std::bad_alloc when the computer's memory runs out on a long song, any other
+// std::exception) fails that job with the reason instead of ending the server; the worker and the next jobs go on
+static void job_failed_on_throw(const std::shared_ptr<Job> & job, const std::string & why) {
+    active_job_set(nullptr);
+    fprintf(stderr, "[Server] Job %s failed: %s\n", job->id.c_str(), why.c_str());
+    if (job->status.load() == JobStatus::RUNNING) {
+        job->error = why;
+        job->status.store(job->cancel.load() ? JobStatus::CANCELLED : JobStatus::FAILED);
+    }
+}
+
+static void models_after_throw();   // HERESY 3477: below, with the settings
+
+static std::function<void()> job_guarded(std::shared_ptr<Job> job, std::function<void()> fn) {
+    return [job, fn] {
+        try {
+            fn();
+        } catch (const std::bad_alloc &) {
+            job_failed_on_throw(job, "the computer's memory ran out (a shorter song, fewer versions or closing other programs may help)");
+            models_after_throw();
+        } catch (const std::exception & e) {
+            const std::string why = e.what();   // HERESY 3477: no room on the device is said in its own words, which the page knows
+            job_failed_on_throw(job, why.rfind("Out of GPU memory", 0) == 0 ? why : "the engine failed: " + why);
+            models_after_throw();
+        }
+    };
 }
 
 static Yue2Pipeline g_pipeline;
@@ -1517,6 +1553,15 @@ static void idle_unload_check() {
             (double) freed / (1024.0 * 1024.0));
 }
 
+// HERESY 3477: a job left its models in the middle of something: they leave the device with the cache, and the next job loads them anew
+// (the handles of the job are gone by now: the stack was unwound)
+static void models_after_throw() {
+    const size_t freed = store_unload_idle(g_pipeline.store);
+    qw3lm_kv_free(&g_pipeline.kv);
+    refresh_loaded();
+    fprintf(stderr, "[Server] After the failure the models left GPU memory (%.0f MB): the next job loads them anew\n", (double) freed / (1024.0 * 1024.0));
+}
+
 static std::string hardware_json() {
     yyjson_mut_doc * doc  = yyjson_mut_doc_new(NULL);
     yyjson_mut_val * root = yyjson_mut_obj(doc);
@@ -1744,10 +1789,34 @@ static std::string job_status_json(const Job & job) {
     return out;
 }
 
-static void on_signal(int) {
-    active_job_cancel();
-    if (g_svr) {
-        g_svr->stop();
+// HERESY 3468: the handler took mtx_active (active_job_cancel) and called httplib's stop() (a socket closed, an assert) inside the signal:
+// neither is async-signal-safe, and a SIGTERM landing while the worker held the lock hung the server for good. The handler only stores
+// the signal now (a lock-free atomic); stop_watch_main, an ordinary thread, cancels the job and stops the server. On Windows the C runtime
+// runs a SIGINT/SIGTERM handler on a thread of its own: the same path serves it
+static std::atomic<int>  g_stop_signal{ 0 };
+static std::atomic<bool> g_stop_watch_done{ false };
+static_assert(ATOMIC_INT_LOCK_FREE == 2, "the signal handler needs a lock-free int");
+
+static void on_signal(int sig) {
+    g_stop_signal.store(sig != 0 ? sig : -1);
+}
+
+static void stop_watch_main() {
+    while (!g_stop_watch_done.load()) {
+        const int sig = g_stop_signal.load();
+        if (sig != 0) {
+            fprintf(stderr, "[Server] Signal %d: the active job cancelled, the server stops\n", sig);
+            active_job_cancel();
+            // a signal before the listen began: stop once it runs (stop() before it does nothing), or give up when it never does
+            while (!g_stop_watch_done.load() && !(g_svr && g_svr->is_running())) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            if (!g_stop_watch_done.load() && g_svr) {
+                g_svr->stop();
+            }
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
 }
 
@@ -3388,6 +3457,8 @@ int main(int argc, char ** argv) {
 
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
+    g_engine_fail_throws = true;   // HERESY 3477: from here a failure ends its job, not the server
+    std::thread stop_watch(stop_watch_main);   // HERESY 3468: the signal's work, outside the handler
 
     svr.Get("/health", [](const httplib::Request &, httplib::Response & res) {
         res.set_content(json_string("status", "ok"), "application/json");
@@ -3596,7 +3667,7 @@ int main(int argc, char ** argv) {
         job->seed    = request.seed;
         job->abc_seed = request_score_seed(request);   // HERESY 3156
         job->tracks  = tracks;
-        work_push([job, request] { run_job(job, request); });
+        work_push(job_guarded(job, [job, request] { run_job(job, request); }));   // HERESY 3467
         res.set_content(json_string("id", job->id), "application/json");
     });
 
@@ -3672,7 +3743,9 @@ int main(int argc, char ** argv) {
             // HERESY 2625: precision=q8 (or small) asks SheetSage2 with MERT in Q8_0, where the server was given them; F32 otherwise
             std::string prec  = field("precision");
             bool        q8    = !refined && (prec == "q8" || prec == "Q8_0" || prec == "small") && !g_transcriber_small_path.empty();
-            work_push([job, audio, melody_only, refined, key_mode, rope, q8] { run_transcribe(job, audio, melody_only, refined, key_mode, rope, q8); });
+            work_push(job_guarded(job, [job, audio, melody_only, refined, key_mode, rope, q8] {   // HERESY 3467
+                run_transcribe(job, audio, melody_only, refined, key_mode, rope, q8);
+            }));
             res.set_content(json_string("id", job->id), "application/json");
         });
     }
@@ -3701,7 +3774,7 @@ int main(int argc, char ** argv) {
                 return;
             }
             auto job = job_create();
-            work_push([job, audio] { run_tokenize(job, audio); });
+            work_push(job_guarded(job, [job, audio] { run_tokenize(job, audio); }));   // HERESY 3467
             res.set_content(json_string("id", job->id), "application/json");
         });
     }
@@ -3753,7 +3826,7 @@ int main(int argc, char ** argv) {
             std::vector<float> audio(planar, planar + (size_t) 2 * T);
             free(planar);
             auto job = job_create();
-            work_push([job, audio, T, sr] { run_vae_encode(job, audio, T, sr); });
+            work_push(job_guarded(job, [job, audio, T, sr] { run_vae_encode(job, audio, T, sr); }));   // HERESY 3467
             res.set_content(json_string("id", job->id), "application/json");
         } else {
             const std::string & file    = req.form.get_file("src_latents").content;
@@ -3773,7 +3846,7 @@ int main(int argc, char ** argv) {
             std::vector<float> latents((size_t) T_lat * YUE2_LATENT_DIM);
             memcpy(latents.data(), file.data(), file.size());
             auto job = job_create();
-            work_push([job, request, latents, T_lat] { run_vae_decode(job, request, latents, T_lat); });
+            work_push(job_guarded(job, [job, request, latents, T_lat] { run_vae_decode(job, request, latents, T_lat); }));   // HERESY 3467
             res.set_content(json_string("id", job->id), "application/json");
         }
     });
@@ -4355,6 +4428,8 @@ int main(int argc, char ** argv) {
         fprintf(stderr, "[Server] FATAL: cannot bind %s:%d\n", host, port);
         exit_code = 1;
     }
+    g_stop_watch_done.store(true);   // HERESY 3468
+    stop_watch.join();
 
     {
         std::lock_guard<std::mutex> lock(mtx_work);

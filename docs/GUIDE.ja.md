@@ -247,6 +247,28 @@ YuE2 には **2 つの半分** があり、スタジオで設定することの�
 
 **ロシア語向けの保守的なレシピ**（Viktor のもの、耳で決めた）：楽譜プランナーは温度 0.85、top-p 0.92、top-k 40、音楽トークンは 0.85、0.93、80、繰り返しペナルティは 1.005 と 1.3 で窓は 100、ガイダンス 1.6、歌詞のガイダンス 2.2。AB2 で 48 ノイズ除去ステップ。最大 10:00。高速化なし、ラップは中くらいのペース。組み込みのプリセット *Musical Heresy of Creator's Ear* で、ヴィクトルが調整します：💾 で上書きすると値が Forge に保たれ、🗑 でこの値に戻ります。
 
+### 自動EQ：バージョンAとB <!-- #auto-eq-versions-a-and-b -->
+
+スタイルの下にある**デノイズ時の自動EQ**は、オンにするまでオフです。オンにすると、新しいテイクはいつもどおりデコードされ、そのあとスタジオがプレーヤーのイコライザーのプリセットを通したコピーを作ります。いつものテイクがバージョンAで、何も手を加えません。イコライザーを通したコピーがバージョンBで、同じカードの下にあります。カードのEQボタンで、Aと各Bを同じ秒から再生し、Bをダウンロードし、削除し、削除したものを戻せます。プリセットごとにBは多くてもひとつ。カードをゴミ箱に入れると両方が移り、両方が戻ります。
+
+プリセットはスタイルの言葉を最初のタグから順に読んで選ばれます。表にある最初のジャンルで決まり、ジャンルがなければ最初の楽器、どちらもなければ*ザラつきを抑える*です。スイッチの横のボタンでプリセットとカーブが見られ、すべての曲に使うプリセットをひとつ選ぶこともできます。
+
+| プリセット | ジャンル | 楽器 |
+| --- | --- | --- |
+| 話し声の明瞭さ | `spoken word`, `audiobook`, `narration`, `podcast`, `poetry reading` | — |
+| ヒップホップとトラップ | `hip-hop`, `hip hop`, `hiphop`, `rap`, `trap`, `drill`, `boom bap`, `phonk`, `grime`, `reggaeton`, `dancehall` | `808`, `808s`, `trap drums`, `turntables`, `scratches` |
+| ロック | `rock`, `pop rock`, `metal`, `metalcore`, `punk`, `grunge`, `hardcore`, `shoegaze`, `blues rock`, `rock ballad`, `power ballad`, `rock opera`, `rock anthem` | `distorted guitar`, `distorted guitars`, `electric guitar`, `electric guitars`, `overdriven guitar`, `power chords`, `double kick` |
+| エレクトロニック | `electronic`, `electronica`, `edm`, `house`, `techno`, `trance`, `dubstep`, `drum and bass`, `drum & bass`, `dnb`, `synthwave`, `synth-pop`, `synthpop`, `synth pop`, `electropop`, `eurodance`, `electro`, `breakbeat`, `idm`, `hardstyle`, `industrial`, `disco` | `synth`, `synths`, `synthesizer`, `synthesizers`, `drum machine`, `arpeggiator`, `four-on-the-floor` |
+| ジャズ | `jazz`, `swing`, `bebop`, `bossa nova`, `big band`, `ragtime`, `dixieland`, `smooth jazz` | `saxophone`, `sax`, `upright bass`, `double bass`, `brushed drums`, `muted trumpet`, `vibraphone` |
+| クラシック | `classical`, `orchestral`, `symphonic`, `symphony`, `baroque`, `opera`, `operatic`, `chamber`, `choral`, `a cappella`, `gregorian`, `cinematic`, `film score`, `soundtrack`, `romantic era`, `oratorio`, `requiem`, `neoclassical`, `ambient`, `new age` | `strings`, `string quartet`, `orchestra`, `choir`, `harpsichord`, `pipe organ`, `cello`, `violin`, `violins`, `french horn`, `timpani`, `grand piano` |
+| アコースティック | `acoustic`, `folk`, `country`, `bluegrass`, `singer-songwriter`, `americana`, `bard song`, `klezmer`, `celtic`, `flamenco`, `fado`, `unplugged`, `campfire` | `acoustic guitar`, `acoustic guitars`, `nylon guitar`, `banjo`, `mandolin`, `ukulele`, `fiddle`, `harmonica`, `accordion`, `bandura`, `balalaika`, `bouzouki`, `harp` |
+| より暖かく | `soul`, `r&b`, `rnb`, `funk`, `lo-fi`, `lofi`, `blues`, `gospel`, `reggae`, `dub`, `neo-soul`, `motown`, `chanson`, `lullaby` | `rhodes`, `hammond`, `hammond organ`, `electric piano`, `fretless bass` |
+| ポップ | `pop`, `worship`, `schlager`, `j-pop`, `k-pop`, `dance`, `indie`, `musical`, `christian`, `ballad`, `power pop`, `estrada` | `piano`, `handclaps`, `claps` |
+
+テイクのメニューの**EQの試聴…**では、すでにあるテイクでプリセットを聴き、同じ秒でAとBを切り替え、ひとつをBとして残せます。自分のワークスペースで複数のテイクを選んでいれば全部に適用されます。「すべてのワークスペース」ではできません。
+
+Bのピークは Aのピークを超えません。カーブがピークを持ち上げるところでは、コピー全体を単純なゲインで下げ、その値はEQボタンのメニューに出ます。コンプレッサーもリミッターもありません。Bがもう一度イコライザーやほかの処理を通ることはありません。仕上げ師が受け取るのはAで、その**イコライザー**のステップで同じプリセットをかけられます。APIでは `POST /api/v1/songs` の `auto_eq` に `true`、または `"rock"` のようなプリセットを指定します。
+
 ### ABC 楽譜を作成、そして生成 <!-- #create-abc-score-and-generate -->
 
 - **ABC 楽譜を作成**（設定 → 楽譜の *モデルが書く* の下、**複数のスコア** の隣）は楽譜を書いて止まります：読んで、編集して、*生成* でまさにその楽譜をレンダリングします。欄にすでにある楽譜は、確認の後に上書きされます。

@@ -36,6 +36,9 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   GET /midi/sets?name=TAKE         HERESY 1834: the take's MIDI sets, newest first · GET /midi/status: the program, the sizes here, the suggested
   GET /midi/score?name=TAKE&id=midi-…   HERESY 1835: a MIDI set's file as the Creator's score (midi_score.py)
   GET /debug/download?id=ID        HERESY 2054: the scrubbed debug journal (POST /debug/bundle makes it, /debug/send posts it, /debug/clear)
+  GET /autoeq?name=TAKE             HERESY 3476: the take's equalized versions B (autoeq.py), what is being made, its trash · GET /autoeq/pick?style= the
+                                   preset a style asks for · GET /autoeq/plan?name=&preset= the gain it would have · POST /autoeq/make {names, preset,
+                                   workspace} · POST /autoeq/watch {job, preset}; a version is deleted and restored by /derived/delete and /derived/restore
   GET /tail/marks                   HERESY 2056: the takes whose tail guard found the sound back after a silence (kept words only)
   GET /tail?name=TAKE              HERESY 1836: where the take's sound comes back after a silence in its last half minute (tailguard.py):
                                    {seconds, suggest, gap, back, why}, suggest null when its end is clean
@@ -312,6 +315,7 @@ import relay as chat_relay  # noqa: E402   HERESY 2005: a chat server on the loc
 import origin_gate  # noqa: E402   HERESY 2011: a page of another site, or a name of the attacker's, refused on the lab's own port
 import lift_stream  # noqa: E402   HERESY 2837: the player's lifted take streamed, made on the fly, never kept
 import ears_stream  # noqa: E402   HERESY 3313: the compare window's «two ears», two versions laid out one in each ear, made on the fly
+import autoeq  # noqa: E402   HERESY 3476: a take's equalized versions B
 import eqlib  # noqa: E402   HERESY 3307: the players' equalizer's bands and ranges, for the curves kept in the library of presets
 import daw_play  # noqa: E402   HERESY 2865: the DAW's Forge way, the mix rendered in pieces and played as a file
 import note_lanes  # noqa: E402   DAW Ф3 · 08: a lane of notes played by an instrument of the Studio
@@ -358,6 +362,7 @@ import perf  # noqa: E402   HERESY 1821: the Studio over time (Engine → Perfor
 import videographer  # noqa: E402   HERESY 1824: the Videographer's plan of a take
 import luts  # noqa: E402   HERESY 2010: the clip's looks (3D LUTs)
 import video_fonts  # noqa: E402   HERESY 2394: the Videographer's own fonts
+import video_looks  # noqa: E402   HERESY 3475: the titles' designed looks
 import muscriptor  # noqa: E402   HERESY 1834: a take, a stem or any sound into multi-instrument MIDI (MuScriptor)
 import midi_export  # noqa: E402   HERESY 2913: a take's transcription as one MIDI file on its own beats
 muscriptor.BESIDE = lambda: training_now()   # HERESY 2914: its program behind a training (nice 19, 8 threads)
@@ -602,11 +607,13 @@ def engine_unload(why):
         for look in (0, 1):
             if look:
                 time.sleep(3)
-            hw = json.load(urllib.request.urlopen(ENGINE_URL + "/hardware", timeout=5))
+            with urllib.request.urlopen(ENGINE_URL + "/hardware", timeout=5) as _resp:   # HERESY 3469: the answer's socket closed on every path
+                hw = json.load(_resp)
             if hw.get("busy") or (hw.get("loaded_bytes") or 0) < 256 * 2 ** 20:
                 return 0
         req = urllib.request.Request(ENGINE_URL + "/unload", data=b"{}", method="POST", headers={"Content-Type": "application/json"})
-        r = json.load(urllib.request.urlopen(req, timeout=15))
+        with urllib.request.urlopen(req, timeout=15) as _resp:   # HERESY 3469: the answer's socket closed on every path
+            r = json.load(_resp)
         freed = int(r.get("freed_mb") or 0) if r.get("applied") else 0
     except (OSError, ValueError):
         return 0
@@ -698,16 +705,22 @@ def card_or_processor(need):
         return None, None
 
 
+CARDS_UNREAD = ""     # HERESY 3464 (the audit, 17.12.2026): why more_gpus could not read the cards last time (nvidia-smi failed), "" when it could
+
+
 def more_gpus(need, exclude=(), most=1, role="jobs"):
     """HERESY 1354: the other cards given to `role` with room for `need` now, the most free first; never a card of another role (no
     fallback): the Artist spreads a run's pictures over them."""
     if most < 1:
         return []
+    global CARDS_UNREAD
     try:
         allowed = gpu_roles.load(KIT, training.gpus()).get(role) or []
         cards = gpu_guard.snapshot()
-    except (OSError, subprocess.SubprocessError, RuntimeError):
+    except (OSError, subprocess.SubprocessError, RuntimeError) as e:
+        CARDS_UNREAD = winx.said(e)                     # HERESY 3464: said in the refusal, not a bare «no card free»
         return []
+    CARDS_UNREAD = ""
     with claims_lock:                                   # HERESY 1376: the claims off each card's room; the cards given claimed
         less = claimed()
         good = [c for c in cards if c["ok"] and c["index"] in allowed and c["index"] not in exclude and
@@ -808,6 +821,8 @@ def video_busy(kind, name, need, words):
     """HERESY 3020 (the review, 26.11.2026: the Videographer's SeedVR2 and H3 said «no card free … now» and nothing else): their refusal with who holds the
     cards and the offer (a wait for a card, or Cancel: neither model runs on the processor or the Arc here), for a 409 the room's dialog reads."""
     held = cards_busy.holders()
+    if CARDS_UNREAD:                                    # HERESY 3464: the cards unread is no busy card: the reason said
+        words += f" \u00b7 the cards could not be read ({CARDS_UNREAD})"
     e = cards_busy.CardsBusy(words + (f" \u00b7 held by {cards_busy.said(held)}" if held else ""), need, held).offer(kind, name)
     return {"error": str(e), "busy": e.busy}
 
@@ -835,7 +850,8 @@ def video_wait(name, what, need, cards_now, start):
                     start(cards)
                     break
                 held = cards_busy.holders()
-                job["waiting"] = f"no card has {need} MB free now" + (f" \u00b7 held by {cards_busy.said(held)}" if held else "")
+                job["waiting"] = (f"the cards could not be read ({CARDS_UNREAD})" if CARDS_UNREAD else f"no card has {need} MB free now") + \
+                    (f" \u00b7 held by {cards_busy.said(held)}" if held else "")
                 if time.time() - t0 > ART_WAIT_S:
                     raise RuntimeError(f"no card came free in {ART_WAIT_S // 3600} hours: {job['waiting']}")
                 if not said:                               # the activity says «waits for a card» itself: here, why
@@ -890,7 +906,8 @@ def engine_room(need):
     idle and holding models now. False when it renders, holds nothing, or cannot be asked."""
     import urllib.request
     try:
-        hw = json.load(urllib.request.urlopen(ENGINE_URL + "/hardware", timeout=5))
+        with urllib.request.urlopen(ENGINE_URL + "/hardware", timeout=5) as _resp:   # HERESY 3469: the answer's socket closed on every path
+            hw = json.load(_resp)
     except (OSError, ValueError):
         return False
     if hw.get("busy") or (hw.get("loaded_bytes") or 0) < 256 * 2 ** 20:
@@ -1097,7 +1114,8 @@ def studio_restart():
     port = os.environ.get("YUE2CPP_PORT", "7777")
     import urllib.request
     try:
-        hw = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/hardware", timeout=5))
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/hardware", timeout=5) as _resp:   # HERESY 3469: the answer's socket closed on every path
+            hw = json.load(_resp)
     except (OSError, ValueError) as e:
         raise RuntimeError(f"the Studio does not answer: {e}")
     if hw.get("busy"):
@@ -1123,7 +1141,7 @@ def studio_restart():
 
 
 def take_dir(name):
-    if not name or "/" in name or name.startswith("."):
+    if lineage.bad_take(name):                        # HERESY 3456: «\\» on Windows too
         raise ValueError("bad take name")
     d = OUTPUTS / name
     if not (d / "request.json").is_file():
@@ -1152,14 +1170,35 @@ class NotYet(FileNotFoundError):
     """HERESY 2103: a measurement asked from the cache (cached=1) that is not made yet: 204, not the 404 of a take that is not there"""
 
 
+def _cache_put(path, obj):
+    """HERESY 3461 (the audit of 17.12.2026): a measure's cache written whole (a .part, then replaced): a lab stopped mid-write left half a JSON,
+    and every later GET answered 400 «Expecting value» until the page asked force."""
+    tmp = Path(str(path) + ".part")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False)
+    winx.replace(tmp, path)
+
+
+def _cache_get(path):
+    """A measure's cache, or None when it is not there or does not parse (then measured again, the broken one dropped)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return None
+    except ValueError:
+        Path(path).unlink(missing_ok=True)
+        return None
+
+
 def gloss(name, force=False, cached_only=False, source="", job=None):
     d = take_dir(name)
     CACHE.mkdir(exist_ok=True)
     src_audio, tag = source_of(name, source)
     cached = CACHE / f"{name}{tag}.gloss.json"
-    req = json.load(open(d / "request.json", encoding="utf-8"))
-    if cached.is_file() and not force:
-        return json.load(open(cached, encoding="utf-8"))
+    req = json.loads(Path(d / "request.json").read_text(encoding="utf-8"))
+    if cached.is_file() and not force and (got := _cache_get(cached)) is not None:
+        return got
     if cached_only:
         raise NotYet(f"{name} has not been measured yet")
     audio = src_audio
@@ -1175,12 +1214,12 @@ def gloss(name, force=False, cached_only=False, source="", job=None):
                            env=env, capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
         if p.returncode != 0:
             raise RuntimeError("Whisper failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1])
-    w = json.load(open(raw, encoding="utf-8"))
+    w = json.loads(Path(raw).read_text(encoding="utf-8"))
     result = gloss_core.measure(w, req.get("lyrics", ""))
     result.update(name=name, source=source, language=lang, gpu=gpu, took=round(time.time() - t0, 1), device_note=why,
                   load_s=w.get("load_s"), listen_s=w.get("listen_s"), model="whisper-large-v3 (float16)",
                   at=time.strftime("%Y-%m-%d %H:%M"))
-    json.dump(result, open(cached, "w", encoding="utf-8"), ensure_ascii=False)
+    _cache_put(cached, result)
     return result
 
 
@@ -1197,8 +1236,8 @@ def gloss_async(name, force=False, source=""):
         if job and job["status"] == "failed" and not force:
             jobs.pop(key)                           # report once, then allow a new try
             return dict(job, name=name)
-        if cached.is_file() and not force:
-            return json.load(open(cached, encoding="utf-8"))
+        if cached.is_file() and not force and (got := _cache_get(cached)) is not None:
+            return got
         job = {"status": "queued", "started": time.time()}
         jobs[key] = job
 
@@ -1219,7 +1258,7 @@ def gloss_async(name, force=False, source=""):
 # lyrics re-aligns without hearing the take again.
 def timing_async(name, force=False, cached_only=False, auto=False):
     d = take_dir(name)
-    lyrics = json.load(open(d / "request.json", encoding="utf-8")).get("lyrics", "")
+    lyrics = json.loads(Path(d / "request.json").read_text(encoding="utf-8")).get("lyrics", "")
     if not timing.rows_of(lyrics):
         raise ValueError("this take has no lyrics to time")
     audio, _ = source_of(name, "")
@@ -1236,18 +1275,17 @@ def timing_async(name, force=False, cached_only=False, auto=False):
         if job and job["status"] == "failed" and not force:
             jobs.pop(key)
             return dict(job, name=name)
-        if out.is_file() and not force and out.stat().st_mtime >= newest:
-            res = json.load(open(out, encoding="utf-8"))
+        if out.is_file() and not force and out.stat().st_mtime >= newest and (res := _cache_get(out)) is not None:
             # HERESY 1646: a timing made before each word kept its time is aligned again from Whisper's words already heard (no new pass)
             if res.get("rows") and "tt" not in res["rows"][0] and words.is_file():
                 try:
-                    rows = timing.align(json.load(open(words, encoding="utf-8")), lyrics)
+                    rows = timing.align(json.loads(Path(words).read_text(encoding="utf-8")), lyrics)
                     hint = CACHE / f"{name}.words-hint.json"
                     if hint.is_file():
-                        rows = timing.merge(rows, timing.align(json.load(open(hint, encoding="utf-8")), lyrics))
+                        rows = timing.merge(rows, timing.align(json.loads(Path(hint).read_text(encoding="utf-8")), lyrics))
                     if len(rows) == len(res["rows"]):
                         res["rows"] = rows
-                        json.dump(res, open(out, "w", encoding="utf-8"), ensure_ascii=False)
+                        _cache_put(out, res)
                 except (OSError, ValueError, KeyError):
                     pass                                 # the timing as it was: its words share their lines evenly
             return res
@@ -1274,7 +1312,7 @@ def timing_async(name, force=False, cached_only=False, auto=False):
                         raise RuntimeError("Whisper failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                     os.replace(part, words)
             job["status"] = "running"
-            rows = timing.align(json.load(open(words, encoding="utf-8")), lyrics)
+            rows = timing.align(json.loads(Path(words).read_text(encoding="utf-8")), lyrics)
             heard = sum(not r["guessed"] for r in rows) / len(rows)
             hinted, by = 0, ""
             # HERESY 1417 (Viktor: «Лучше Whisper с Qwen-Omni допилить ещё малость»): under 85 % heard, a second pass with the lyrics as
@@ -1295,14 +1333,14 @@ def timing_async(name, force=False, cached_only=False, auto=False):
                             if p.returncode != 0:
                                 raise RuntimeError((p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                             os.replace(part, words2)
-                    rows = timing.merge(rows, timing.align(json.load(open(words2, encoding="utf-8")), lyrics))
+                    rows = timing.merge(rows, timing.align(json.loads(Path(words2).read_text(encoding="utf-8")), lyrics))
                     hinted = sum(1 for r in rows if r.get("hinted"))
                     by = "the vocal stem, the lyrics as hints" if stem else "the lyrics as hints"
                 except Exception as e:                   # the second pass is a help, never a failure of the timing
                     act_say(f"lyrics timing · {name} · the second pass failed: {e}")
             res = {"name": name, "language": lang or "auto", "rows": rows, "hinted": hinted, "second_pass": by,
                    "heard": round(sum(not r["guessed"] for r in rows) / len(rows), 3), "at": time.strftime("%Y-%m-%d %H:%M")}
-            json.dump(res, open(out, "w", encoding="utf-8"), ensure_ascii=False)
+            _cache_put(out, res)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
@@ -1357,7 +1395,7 @@ def timing_recording(data):
                         if r.returncode != 0:
                             raise RuntimeError("Whisper failed: " + (r.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                         os.replace(part, words)
-            rows = timing.align(json.load(open(words, encoding="utf-8")), lyrics)
+            rows = timing.align(json.loads(Path(words).read_text(encoding="utf-8")), lyrics)
             job.update(status="done", rows=rows, language=lang or "auto", heard=round(sum(not x["guessed"] for x in rows) / len(rows), 3))
         except Exception as e:
             job.update(status="failed", error=str(e))
@@ -1496,7 +1534,9 @@ def derived_list(name):
     out = []
     for m in sorted(d.glob("*/manifest.json")) if d.is_dir() else []:
         try:
-            out.append(json.load(open(m, encoding="utf-8"), parse_constant=lambda c: None))   # HERESY 1576: NaN/Infinity as null, the reply stays JSON
+            if m.parent.name.startswith(autoeq.HEAD):    # HERESY 3476: a version B is the card's, never a source of the Refiner's
+                continue
+            out.append(json.loads(Path(m).read_text(encoding="utf-8"), parse_constant=lambda c: None))   # HERESY 3469: closed at once; HERESY 1576: NaN/Infinity as null, the reply stays JSON
         except ValueError:
             pass
     with jobs_lock:
@@ -1505,7 +1545,8 @@ def derived_list(name):
                                                                        "orchestra", "midilanes"))]   # 1460, 1470, 1547, 1834, 1884; 3118
         landed = [x for x in LANDED.get(name, []) if time.time() - x["at"] < 900]   # HERESY 2298
     return {"name": name, "derived": out, "running": running, "marks": derived_marks.read(take_dir(name)),   # HERESY 1504
-            "landed": landed, "realm": collection.take_realms(OUTPUTS, [name])[name],   # HERESY 2312: the Refiner shows a realm's own steps by it
+            "eqb": autoeq.versions(take_dir(name)), "landed": landed,   # HERESY 3476
+            "realm": collection.take_realms(OUTPUTS, [name])[name],   # HERESY 2312: the Refiner shows a realm's own steps by it
             "trash": derived_trash.listing(take_dir(name))}   # HERESY 1527
 
 
@@ -1540,16 +1581,16 @@ def c2pa_for(d, data, fmt, rel=""):
     if not s["on"]:
         return data, "unsigned: off"
     try:
-        req = json.load(open(d / "request.json", encoding="utf-8"))
-    except (OSError, ValueError):
-        req = {}
-    if req.get("imported"):
+        req = json.loads(Path(d / "request.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):                         # HERESY 3461 (the audit of 17.12.2026): unread, it cannot say whether the take was made
+        return data, "unsigned: its request could not be read (made here or imported cannot be told)"   # here: never signed as YuE2's music on a guess
+    if not isinstance(req, dict) or req.get("imported"):
         return data, "unsigned: imported (not made here)"
     ok, why = c2pa_sign.available()
     if not ok:
         raise ValueError("Content Credentials are on but cannot sign: " + why)
     try:
-        meta = json.load(open(d / "meta.json", encoding="utf-8"))
+        meta = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         meta = {}
     title = meta.get("title") or d.name
@@ -1647,6 +1688,22 @@ def daw_info(name, rel):
     return d, info
 
 
+DIDS_TAKEN = set()
+
+
+def _new_did(name, kind):
+    """HERESY 3456 (the audit of 16.12.2026): a derived version's id, KIND-STAMP, and KIND-STAMP-2, -3… when one of that second is taken (in the take's
+    derived/, as a .part, or claimed by a job not started yet): two remasters or bounces of one take in one second shared one job, one .part and
+    one target, and the second failed on its rename and left its .part for good."""
+    der, stamp = OUTPUTS / name / "derived", time.strftime("%Y%m%d-%H%M%S")
+    with jobs_lock:
+        did, k = kind + stamp, 2
+        while (name, did) in DIDS_TAKEN or (der / did).exists() or (der / (did + ".part")).exists():
+            did, k = f"{kind}{stamp}-{k}", k + 1
+        DIDS_TAKEN.add((name, did))
+    return did
+
+
 def daw_async(name, rel, mix, versions, printed=False, as_take=False, title_fmt=""):
     """HERESY 1470: the set mixed as the DAW says, a branch of kind "daw" beside the take's others; 1531: the mixer's ruach.mix/1 too,
     checked before the job is queued, and `printed`: each strip and return as its own file beside the mix. HERESY 3161: `as_take`, the mix of an
@@ -1664,7 +1721,7 @@ def daw_async(name, rel, mix, versions, printed=False, as_take=False, title_fmt=
     for s in info["strips"]:
         if s["name"] in versions and versions[s["name"]] not in [v["path"] for v in s["versions"]]:
             raise ValueError(f"{versions[s['name']]} is not a version of {s['name']}")
-    did = "daw-" + time.strftime("%Y%m%d-%H%M%S")
+    did = _new_did(name, "daw-")
     key = f"daw:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "daw", "id": did, "label": "DAW mix"}
     as_take = bool(as_take) and not daw_project.of(d)   # HERESY 3161: heard, so the page knows this lab makes it (a project's always is)
@@ -1683,13 +1740,17 @@ def daw_async(name, rel, mix, versions, printed=False, as_take=False, title_fmt=
                 job["status"] = "running"
                 tmp.mkdir(parents=True, exist_ok=True)
                 spec = tmp / ".spec.json"
-                json.dump({"set": info["set"], "mix": mix, "versions": versions, "print": bool(printed)}, open(spec, "w", encoding="utf-8"), ensure_ascii=False)
+                Path(spec).write_text(json.dumps({"set": info["set"], "mix": mix, "versions": versions, "print": bool(printed)}, ensure_ascii=False), encoding="utf-8")
                 p = subprocess.Popen([str(LAB_PY), str(HERE / "daw_job.py"), str(d), str(spec), str(tmp)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
                 DAW_PROCS[key] = p
                 if job.get("stop"):
                     p.terminate()
                 try:
                     out, err = p.communicate(timeout=3600)
+                except subprocess.TimeoutExpired:    # HERESY 3456: communicate leaves the child running past its hour; it is ended, not left
+                    p.kill()
+                    p.communicate()
+                    raise RuntimeError("the DAW job took more than an hour: stopped")
                 finally:
                     DAW_PROCS.pop(key, None)
                 if job.get("stop"):
@@ -1711,7 +1772,7 @@ def daw_async(name, rel, mix, versions, printed=False, as_take=False, title_fmt=
                     act_say(f"DAW {'mix' if as_take else 'project'} · {name} · its mix a take: {made['title']}")
                 except Exception as e:                # said with the mix: a take that did not come is never silently missing
                     manifest["take_error"] = str(e) or e.__class__.__name__
-            json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
             tmp.rename(d / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
@@ -1722,6 +1783,7 @@ def daw_async(name, rel, mix, versions, printed=False, as_take=False, title_fmt=
                     jobs.pop(key, None)
                 act_say(f"DAW mix · {name} · stopped")
                 return
+            shutil.rmtree(tmp, ignore_errors=True)   # HERESY 3456: a failed mix leaves no .part behind
             job.update(status="failed", error=str(e))
     _spawn(work)                                        # HERESY 1962: owned as its starter
     return dict(job, name=name)
@@ -1736,7 +1798,7 @@ def take_grid(name, change=None):
     audio = source_of(name, "")[0]
     if not audio:
         raise FileNotFoundError(f"no audio in {name}")
-    req = json.load(open(d / "request.json", encoding="utf-8"))
+    req = json.loads(Path(d / "request.json").read_text(encoding="utf-8"))
     with GRID_LOCK:                                      # one at a time of its own, never behind a mix's render
         changes, why = None, ""
         try:
@@ -1786,8 +1848,8 @@ def daw_notes(name):
     out, sets = {}, []
     for man in sorted(d.glob("derived/midi-*/manifest.json"), key=lambda p: p.stat().st_mtime):
         try:
-            m = json.load(open(man, encoding="utf-8"))
-            nj = json.load(open(man.parent / "notes.json", encoding="utf-8"))
+            m = json.loads(Path(man).read_text(encoding="utf-8"))
+            nj = json.loads(Path(man.parent / "notes.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if m.get("kind") != "midi" or "muscriptor" not in str(m.get("engine") or "").lower():
@@ -1854,7 +1916,7 @@ def bounce_async(name, rel, mix, versions, members, title="", dry=False):
         k += 1
     track = f"bounce_{k}"
     title = name_rule.check(title or "", 60) or f"Bounce {k}"   # HERESY 2462: the bounce's name keeps the names' rule
-    did = "bounce-" + time.strftime("%Y%m%d-%H%M%S")
+    did = _new_did(name, "bounce-")
     key = f"daw:{name}:{did}"
     dry = bool(dry)                                   # HERESY 2366: without the room and the delay
     job = {"status": "queued", "started": time.time(), "kind": "bounce", "id": did, "label": "Bounce in place, dry" if dry else "Bounce in place", "dry": dry}
@@ -1870,14 +1932,17 @@ def bounce_async(name, rel, mix, versions, members, title="", dry=False):
                 job["status"] = "running"
                 tmp.mkdir(parents=True, exist_ok=True)
                 spec = tmp / ".spec.json"
-                json.dump({"set": info["set"], "mix": mix, "versions": versions, "bounce": {"members": members, "title": title, "track": track, "dry": dry}},
-                          open(spec, "w", encoding="utf-8"), ensure_ascii=False)
+                Path(spec).write_text(json.dumps({"set": info["set"], "mix": mix, "versions": versions, "bounce": {"members": members, "title": title, "track": track, "dry": dry}}, ensure_ascii=False), encoding="utf-8")
                 p = subprocess.Popen([str(LAB_PY), str(HERE / "daw_job.py"), str(d), str(spec), str(tmp)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
                 DAW_PROCS[key] = p
                 if job.get("stop"):
                     p.terminate()
                 try:
                     out, err = p.communicate(timeout=3600)
+                except subprocess.TimeoutExpired:    # HERESY 3456: communicate leaves the child running past its hour; it is ended, not left
+                    p.kill()
+                    p.communicate()
+                    raise RuntimeError("the DAW job took more than an hour: stopped")
                 finally:
                     DAW_PROCS.pop(key, None)
                 if job.get("stop"):
@@ -1891,7 +1956,7 @@ def bounce_async(name, rel, mix, versions, members, title="", dry=False):
                         "realm": collection.take_realms(OUTPUTS, [name])[name],
                         "files": [dict(f, path=f"derived/{did}/{f['file']}") for f in r["files"]], "took": r["took"],
                         "created": time.strftime("%Y-%m-%d %H:%M")}
-            json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
             tmp.rename(d / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
@@ -1902,6 +1967,7 @@ def bounce_async(name, rel, mix, versions, members, title="", dry=False):
                     jobs.pop(key, None)
                 act_say(f"Bounce · {name} · stopped")
                 return
+            shutil.rmtree(tmp, ignore_errors=True)   # HERESY 3456: a failed bounce leaves no .part of full WAVs behind
             job.update(status="failed", error=str(e))
     _spawn(work)
     return dict(job, name=name, track=track, title=title)
@@ -1937,10 +2003,10 @@ def stems_async(name, mode, source="", hw="", engines=""):
     # the tree (a debuzzed or an upscaled take) are a set of their own beside the take's, their source in the manifest;
     # the same file split again answers with the set it gave
     if source:
-        audio = source_of(name, source)[0]
+        audio = source_of(name, autoeq.refuse(source, "the stems' split"))[0]   # HERESY 3476
         for man in sorted(d.glob(f"derived/stems-{mode}-*/manifest.json")):
             try:
-                made = json.load(open(man, encoding="utf-8"))
+                made = json.loads(Path(man).read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
             if made.get("source") == source and (made.get("engines") or {}) == eng:   # HERESY 3085: split by the same engines
@@ -1955,7 +2021,7 @@ def stems_async(name, mode, source="", hw="", engines=""):
             jobs.pop(key)
             return dict(job, name=name)
         if (target / "manifest.json").is_file():
-            return json.load(open(target / "manifest.json", encoding="utf-8"))
+            return json.loads(Path(target / "manifest.json").read_text(encoding="utf-8"))
         job = {"status": "queued", "started": time.time(), "kind": "stems", "mode": mode, "id": did, "hw": hw if hw in ("cpu", "wait") else ""}
         jobs[key] = job
 
@@ -1978,9 +2044,8 @@ def stems_async(name, mode, source="", hw="", engines=""):
                         **({"engines": eng} if eng else {}),         # HERESY 3085
                         "files": [dict(s, path=f"derived/{did}/{s['file']}") for s in r["stems"]],
                         "took": r["took"], "gpu": "processor" if gpu is None else gpu, "created": time.strftime("%Y-%m-%d %H:%M")}
-            json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-            shutil.rmtree(target, ignore_errors=True)
-            tmp.rename(target)
+            Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            winx.replace_dir(tmp, target)   # HERESY 3462: the old aside first, deleted last (Windows held files)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
@@ -2030,7 +2095,7 @@ def _backing_split(name, source, job, what):
     want = source or "the take"
     for man in sorted(d.glob("derived/stems-*/manifest.json")):
         try:
-            m = json.load(open(man, encoding="utf-8"))
+            m = json.loads(Path(man).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if (m.get("source") or "the take") != want:
@@ -2063,9 +2128,8 @@ def _backing_split(name, source, job, what):
     manifest = {"id": did, "kind": "stems", "parent": name, "mode": "vocals", "source": want, "models": r["models"],
                 "files": [dict(s, path=f"derived/{did}/{s['file']}") for s in r["stems"]], "took": r["took"],
                 "gpu": "processor" if gpu is None else gpu, "created": time.strftime("%Y-%m-%d %H:%M"), "made_for": "a voice over a backing"}
-    json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-    shutil.rmtree(target, ignore_errors=True)
-    tmp.rename(target)
+    Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    winx.replace_dir(tmp, target)   # HERESY 3462: the old aside first, deleted last (Windows held files)
     where = "on the processor" if gpu is None else f"on {proc_name(gpu)}"
     return target / "vocals.flac", target / "instrumental.flac", f"split now {where}, {round(time.time() - t0)} s"
 
@@ -2144,7 +2208,7 @@ def _backing_transcribe(name, path, audio, transcriber, job):
 
 def _backing_kept(d):
     try:
-        return json.load(open(d / BACKING_KEEP, encoding="utf-8"))
+        return json.loads(Path(d / BACKING_KEEP).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
@@ -2230,7 +2294,7 @@ def backing_read_async(name, path="", transcriber="heretical", split=True):
             kept = _backing_kept(d)
             kept[k] = {"of": stamp, "read": read}
             tmpf = d / (BACKING_KEEP + ".part")
-            json.dump(kept, open(tmpf, "w", encoding="utf-8"), ensure_ascii=False)
+            Path(tmpf).write_text(json.dumps(kept, ensure_ascii=False), encoding="utf-8")
             os.replace(tmpf, d / BACKING_KEEP)
             with jobs_lock:
                 jobs.pop(key, None)
@@ -2244,9 +2308,9 @@ def _backing_take(sung, read, rep, made, title, ws):
     """The new take: the mix as its audio.wav, its two stems as a set the DAW opens (written at the mix's level, their sum the take), the
     song's request with what was done, its family tree under the song, its realm the song's; filed in ws when one is given."""
     sd = take_dir(sung)
-    req = json.load(open(sd / "request.json", encoding="utf-8"))
+    req = json.loads(Path(sd / "request.json").read_text(encoding="utf-8"))
     try:
-        meta0 = json.load(open(sd / "meta.json", encoding="utf-8"))
+        meta0 = json.loads(Path(sd / "meta.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         meta0 = {}
     base = str(meta0.get("title") or req.get("title") or sung)
@@ -2273,21 +2337,20 @@ def _backing_take(sung, read, rep, made, title, ws):
         files = [{"name": "vocals", "title": "Voice", "file": "vocals.flac", "seconds": secs, "rate": backing.RATE, "path": "derived/stems-vocals/vocals.flac"},
                  {"name": "instrumental", "title": "Backing", "file": "instrumental.flac", "seconds": secs, "rate": backing.RATE,
                   "path": "derived/stems-vocals/instrumental.flac"}]
-        json.dump({"id": "stems-vocals", "kind": "stems", "parent": name, "mode": "vocals", "source": "the take", "models": ["backing.py (HERESY 2677)"],
+        Path(sdir / "manifest.json").write_text(json.dumps({"id": "stems-vocals", "kind": "stems", "parent": name, "mode": "vocals", "source": "the take", "models": ["backing.py (HERESY 2677)"],
                    "files": files, "took": rep.get("took"), "gpu": None, "created": time.strftime("%Y-%m-%d %H:%M"),
-                   "made_for": "a voice over a backing: the voice as laid and levelled, the backing as it came; their sum is the take"},
-                  open(sdir / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                   "made_for": "a voice over a backing: the voice as laid and levelled, the backing as it came; their sum is the take"}, ensure_ascii=False, indent=2), encoding="utf-8")
         meta = {"title": title, "created": int(time.time()), "seconds": secs, "format": "wav24", "favorite": False, "truncated": False,
                 "render_seconds": rep.get("took") or 0, "song": 0, "variation": 0, "provided_score": True, "model": meta0.get("model") or "import"}
         try:
             meta["realm"] = collection.take_realms(OUTPUTS, [sung])[sung]   # HERESY 2298: of its song's realm, written when made
         except (OSError, ValueError, KeyError) as e:
             print(f"[lab] {name}: its realm not written, it follows its song's: {e}", file=sys.stderr, flush=True)
-        json.dump(meta, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+        Path(d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=4), encoding="utf-8")
         req = dict(req, title=title, parent=sung, what="voice over the backing",
                    backing={"take": read["name"], "path": read["path"], "clean": read["clean"], "transcriber": read["transcriber"], "split": read["split"],
                             "key": read["key"], "meter": read["meter"], "bpm": read["bpm"], "bars": read["bars"]}, alignment=rep)
-        json.dump(req, open(d / "request.json", "w", encoding="utf-8"), ensure_ascii=False)
+        Path(d / "request.json").write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
     except Exception:
         shutil.rmtree(d, ignore_errors=True)
         raise
@@ -2339,7 +2402,7 @@ def backing_finish_async(name, path="", transcriber="heretical", split=True, eng
             made = Path(tempfile.mkdtemp(prefix=".backing-", dir=str(OUTPUTS)))   # beside the takes (one disk, a rename), hidden from the Library
             spec = {"backing": str(take_dir(name) / read["clean"]), "take_vocals": str(voc), "take_band": str(band), "bars": read["grid"]["bars"],
                     "num": read["grid"].get("num") or 4, "limit": backing.LIMIT}
-            json.dump(spec, open(made / "spec.json", "w", encoding="utf-8"))
+            Path(made / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
             with cpu:
                 rep = _backing_run(["voice", made / "spec.json", made], timeout=3600)
             rep["split"] = how
@@ -2374,6 +2437,7 @@ def backing_finish_of(name, engine_job="", sung=""):
 # as the stems are. The same sound at the same size and choice again answers with the set it gave. On the processor, one at a time
 # (muscriptor.py's own lock), never waiting for a card
 def midi_async(name, size="", source="", only="", fresh=False):   # HERESY 2913: fresh: transcribed again, the set made kept beside the new
+    autoeq.refuse(source, "the transcription")       # HERESY 3476
     d = take_dir(name)
     if not muscriptor.binary(KIT).is_file():
         raise FileNotFoundError(muscriptor.not_built())   # HERESY 2992: on Windows the package's engine\cpu, not build.sh
@@ -2388,7 +2452,7 @@ def midi_async(name, size="", source="", only="", fresh=False):   # HERESY 2913:
     said = source or "the take"
     for man in ([] if fresh else sorted(d.glob(f"derived/midi-{size}-*/manifest.json"), reverse=True)):
         try:
-            made = json.load(open(man, encoding="utf-8"))
+            made = json.loads(Path(man).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if made.get("source") == said and made.get("only", "") == only:
@@ -2416,9 +2480,8 @@ def midi_async(name, size="", source="", only="", fresh=False):   # HERESY 2913:
                         "files": [{"file": "song.mid", "path": f"derived/{did}/song.mid", "kind": "midi", "title": "MIDI"},
                                   {"file": "notes.json", "path": f"derived/{did}/notes.json", "kind": "text", "title": "the notes"}],
                         "created": time.strftime("%Y-%m-%d %H:%M")}
-            json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-            shutil.rmtree(target, ignore_errors=True)
-            tmp.rename(target)
+            Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            winx.replace_dir(tmp, target)   # HERESY 3462: the old aside first, deleted last (Windows held files)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
@@ -2445,7 +2508,7 @@ def midi_export_plan(name):
     stems = _export_stems(d)
     seconds = 0.0
     try:
-        seconds = float(json.load(open(d / "meta.json", encoding="utf-8")).get("seconds") or 0)
+        seconds = float(json.loads(Path(d / "meta.json").read_text(encoding="utf-8")).get("seconds") or 0)
     except (OSError, ValueError):
         pass
     if not seconds:
@@ -2477,7 +2540,7 @@ def _export_stems(d):
     """The take's newest stems set that MuScriptor's groups can read (orchestra.STEMS), or None"""
     for man in sorted(d.glob("derived/stems-*/manifest.json"), key=lambda m: m.stat().st_mtime, reverse=True):
         try:
-            m = json.load(open(man, encoding="utf-8"))
+            m = json.loads(Path(man).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         files = [f for f in m.get("files") or [] if f.get("name") in orchestra.STEMS and f.get("name") in EXPORT_STEMS]
@@ -2559,7 +2622,7 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
                 job.update(stage="MuScriptor on the mix", steps=1, step=1)
                 m = follow(lambda: midi_async(name, size, "", "", fresh=bool(again) and not job.get("asked")), 0.0, 1.0)
                 job["asked"] = True
-                notes = json.load(open(d / m["files"][1]["path"], encoding="utf-8")).get("notes") or []
+                notes = json.loads(Path(d / m["files"][1]["path"]).read_text(encoding="utf-8")).get("notes") or []
                 parts.update(midi_export.parts_of(notes))
                 sources.append(m["id"])
             else:
@@ -2577,7 +2640,7 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
                     lo, hi = 0.15 + 0.85 * i / len(files), 0.15 + 0.85 * (i + 1) / len(files)
                     m = follow(lambda: midi_async(name, size, f["path"], only, fresh=bool(again) and f"asked:{stem}" not in job), lo, hi)
                     job[f"asked:{stem}"] = True
-                    notes = json.load(open(d / m["files"][1]["path"], encoding="utf-8")).get("notes") or []
+                    notes = json.loads(Path(d / m["files"][1]["path"]).read_text(encoding="utf-8")).get("notes") or []
                     job["stage"] = f"the velocities of {stem}"
                     vel = orchestra.velocities(notes, d / f["path"]) if notes else []
                     mine = midi_export.parts_of(notes, vel, stem=f.get("title") or stem)
@@ -2604,9 +2667,8 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
                         "parts": sorted(p["name"] for p in parts.values()), "notes": sum(len(p["notes"]) for p in parts.values()),
                         "instruments": [{"label": p["name"], "notes": len(p["notes"])} for p in parts.values()], "no_notes": silent,
                         "took": round(time.time() - job["started"], 1), "files": files, "created": time.strftime("%Y-%m-%d %H:%M")}
-            json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-            shutil.rmtree(target, ignore_errors=True)
-            tmp.rename(target)
+            Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            winx.replace_dir(tmp, target)   # HERESY 3462: the old aside first, deleted last (Windows held files)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
@@ -2721,6 +2783,24 @@ def clip_ask(name, data, check=False):
                       words=bool(data.get("words")), match=mt, primary=pr if any(pr.values()) else None, upscale=up)   # HERESY 2248–2250; 2356
 
 
+def title_look_still(name, look, part, shape):
+    """HERESY 3475: the still of a titles' look as this clip would wear it: its first picture (or the cover), its own title, words, section and fonts."""
+    p, d = videographer.get(KIT, name), take_dir(name)
+    src = d / "artwork.jpg"
+    for s in p.get("shots") or []:
+        if s.get("frame"):
+            try:
+                src = videographer.frame_path(KIT, name, s["frame"])
+                break
+            except (OSError, ValueError):
+                continue
+    said = [w.strip() for s in p.get("shots") or [] for w in str(s.get("words") or "").split(" / ") if w.strip()]
+    title = p.get("clip_title") or p.get("title") or name
+    fonts = {k: video_looks.user_face(video_fonts.path(KIT, p["font_" + k]), video_fonts.family(KIT, p["font_" + k])) for k in ("titles", "lyrics") if p.get("font_" + k)}
+    return video_looks.still(KIT, look, part, shape, src, title, p.get("author") or "", p.get("verse") or "", p.get("credits") or "",
+                             max(said[:8], key=len) if said else title, next((n for _, n in video_looks.sections_of(p.get("shots"))), "verse"), fonts)
+
+
 def clip_job(name, data):
     """HERESY 2982: the clip job a clip_ask of these settings started, while the lab keeps it (gone once it ended well, as /video/clip reads it)."""
     shape = str(data.get("shape") or "16:9")
@@ -2818,7 +2898,7 @@ def tail_of(name):
     f = CACHE / f"{name}.tail.json"
     if f.is_file() and f.stat().st_mtime >= audio.stat().st_mtime:
         try:
-            return json.load(open(f, encoding="utf-8"))
+            return json.loads(Path(f).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass                                        # a word that cannot be read is asked again
     r = tailguard.tail(audio)
@@ -2839,7 +2919,7 @@ def tail_marks():
             audio = source_of(name, "")[0]
             if not audio or f.stat().st_mtime < audio.stat().st_mtime:
                 continue
-            r = json.load(open(f, encoding="utf-8"))
+            r = json.loads(Path(f).read_text(encoding="utf-8"))
             if r.get("suggest") is not None and r.get("gap"):
                 out[name] = {"suggest": r["suggest"], "gap": r["gap"], "back": r.get("back")}
         except (OSError, ValueError, KeyError, TypeError):
@@ -2858,7 +2938,7 @@ def sung_marks():
             audio = source_of(name, "")[0]
             if not audio or f.stat().st_mtime < max(audio.stat().st_mtime, (d / "request.json").stat().st_mtime):
                 continue
-            r = json.load(open(f, encoding="utf-8"))
+            r = json.loads(Path(f).read_text(encoding="utf-8"))
             if r.get("rows"):
                 out[name] = sung_of(name, r).get("done")
         except (OSError, ValueError, KeyError, TypeError):
@@ -2888,7 +2968,7 @@ def listen_opus(name, kbps=128):
         if out.is_file() and out.stat().st_mtime >= src.stat().st_mtime:
             return out
         try:
-            title = json.load(open(d / "meta.json", encoding="utf-8")).get("title") or name
+            title = json.loads(Path(d / "meta.json").read_text(encoding="utf-8")).get("title") or name
         except (OSError, ValueError):
             title = name
         part = d / (out.name + ".part")
@@ -2915,7 +2995,7 @@ def orchestra_async(name, source, mode="instead", shift="12", instrument="", siz
     shift = int(shift or 12) if mode == "octave" else 0
     for man in sorted(d.glob("derived/orchestra-*/manifest.json"), reverse=True):
         try:
-            made = json.load(open(man, encoding="utf-8"))
+            made = json.loads(Path(man).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if made.get("source") == source and made.get("mode") == mode and made.get("instrument") == inst and int(made.get("shift", 0)) == shift:
@@ -2957,7 +3037,7 @@ def midi_lanes_async(name, filename, body):
     for man in sorted(d.glob("derived/midilanes-*/manifest.json"), reverse=True):
         try:
             if hashlib.sha1((man.parent / "song.mid").read_bytes()).hexdigest() == sha:
-                return json.load(open(man, encoding="utf-8"))
+                return json.loads(Path(man).read_text(encoding="utf-8"))
         except OSError:
             continue
     if daw_project.of(d):                                # HERESY 3123: a project grows to hold the whole file (and its last notes' tail), never cut
@@ -3014,7 +3094,7 @@ def daw_sets(name):
         if mp.parent.name.endswith(".part"):
             continue
         try:
-            man = json.load(open(mp, encoding="utf-8"))
+            man = json.loads(Path(mp).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if man.get("kind") == "stems":
@@ -3057,7 +3137,7 @@ def daw_resing_hear(path, a, b, lyrics):
                                env=env, capture_output=True, text=True, timeout=900, encoding="utf-8", errors="replace")
         if p.returncode != 0:
             raise RuntimeError("Whisper failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-200:])
-        w = json.load(open(raw, encoding="utf-8"))
+        w = json.loads(Path(raw).read_text(encoding="utf-8"))
     return " ".join(str(s.get("text") or "") for s in w.get("segments") or [])
 
 
@@ -3136,7 +3216,7 @@ def midi_sets(name):
     out = []
     for man in sorted(d.glob("derived/midi-*/manifest.json"), reverse=True):
         try:
-            out.append(json.load(open(man, encoding="utf-8")))
+            out.append(json.loads(Path(man).read_text(encoding="utf-8")))
         except (OSError, ValueError):
             continue
     with jobs_lock:
@@ -3153,11 +3233,11 @@ def remaster_async(name, settings):
         cfg = json.loads(settings or "{}")
     except ValueError:
         raise ValueError("settings are not JSON")
-    src = cfg.get("source") or ""
+    src = autoeq.refuse(cfg.get("source") or "", "the remaster")   # HERESY 3476
     if src and not (d / src / "manifest.json").is_file():
         if not (src.startswith("derived/") and source_of(name, src)[0]):   # HERESY 1030: or one file of the tree
             raise ValueError("no such stems: " + src)
-    did = "remaster-" + time.strftime("%Y%m%d-%H%M%S")
+    did = _new_did(name, "remaster-")
     key = f"remaster:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "remaster", "id": did}
     with jobs_lock:
@@ -3170,7 +3250,7 @@ def remaster_async(name, settings):
                 tmp = d / "derived" / (did + ".part")
                 tmp.mkdir(parents=True, exist_ok=True)
                 cfgfile = tmp / "settings.json"
-                json.dump(cfg, open(cfgfile, "w", encoding="utf-8"), ensure_ascii=False)
+                Path(cfgfile).write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
                 p = subprocess.run([str(LAB_PY), str(HERE / "remaster_job.py"), str(d), str(tmp), str(cfgfile)],
                                    capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace")
                 if p.returncode != 0:
@@ -3181,7 +3261,7 @@ def remaster_async(name, settings):
                         "models": ["Debunker v6.1"], "settings": cfg, "lufs_in": r["lufs_in"], "lufs_out": r["lufs_out"],
                         "files": [dict(f, path=f"derived/{did}/{f['file']}", seconds=secs) for f in r["files"] if f["format"] in ("wav", "flac")],
                         "took": r["took"], "created": time.strftime("%Y-%m-%d %H:%M")}
-            json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
             tmp.rename(d / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
@@ -3289,20 +3369,22 @@ def import_track(filename, title, body, parent="", what="", realm="", workspace=
         shutil.rmtree(d, ignore_errors=True)
         raise ValueError("ffmpeg could not read it: " + (p.stderr.strip().splitlines() or ["?"])[-1])
     import wave
-    w = wave.open(str(d / "audio.wav"))
-    secs = w.getnframes() / w.getframerate()
-    json.dump({"title": title, "created": int(time.time()), "seconds": secs, "format": "wav24", "favorite": False,
+    with wave.open(str(d / "audio.wav")) as w:         # HERESY 3469: closed at once (Windows kept the file held for the take's later moves)
+        secs = w.getnframes() / w.getframerate()
+    Path(d / "meta.json").write_text(json.dumps({"title": title, "created": int(time.time()), "seconds": secs, "format": "wav24", "favorite": False,
                "truncated": False, "render_seconds": 0, "song": 0, "variation": 0, "provided_score": False,
-               "model": "import"}, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+               "model": "import"}, ensure_ascii=False, indent=4), encoding="utf-8")
     req = {"title": title, "style": "imported: " + filename, "lyrics": "", "cot": "off",
            "imported": {"file": filename, "bytes": len(body), "at": time.strftime("%Y-%m-%d %H:%M")}}
+    Path(d / "request.json").write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")   # HERESY 3461: «imported» on disk at once; a failure below
+                                                       # leaves a take that says it, never one that reads as made here (signed as YuE2's music)
     if found is not None:                              # HERESY 3186: its recipe and how it came out, the import said with the card's Studio; its card whole beside
         try:
             rec, extra = take_card.made_here(found, title, filename, len(body), time.strftime("%Y-%m-%d %H:%M"))
-            m = json.load(open(d / "meta.json", encoding="utf-8"))
+            m = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
             m.update(extra)
-            json.dump(m, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
-            json.dump(found["card"], open(d / "card.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            Path(d / "meta.json").write_text(json.dumps(m, ensure_ascii=False, indent=4), encoding="utf-8")
+            Path(d / "card.json").write_text(json.dumps(found["card"], ensure_ascii=False, indent=1), encoding="utf-8")
             req = rec
         except (OSError, ValueError, TypeError, KeyError) as e:
             card_why, found = f"its card could not be written: {type(e).__name__}: {e}", None
@@ -3310,24 +3392,24 @@ def import_track(filename, title, body, parent="", what="", realm="", workspace=
     if parent and lineage.SAFE.match(parent) and (OUTPUTS / parent).is_dir():   # HERESY 1988: a version of a take here, said so in its family tree
         req["parent"] = parent
         try:                                             # HERESY 2298: a version of a take is of its realm, written on it when made
-            m = json.load(open(d / "meta.json", encoding="utf-8"))
+            m = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
             m["realm"] = collection.take_realms(OUTPUTS, [parent])[parent]
-            json.dump(m, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+            Path(d / "meta.json").write_text(json.dumps(m, ensure_ascii=False, indent=4), encoding="utf-8")
         except (OSError, ValueError) as e:
             print(f"[lab] {name}: its realm not written, it follows its parent's: {e}", file=sys.stderr, flush=True)
         if what:
             req["what"] = str(what)[:80]
     elif realm == "reader":                              # HERESY 2437: speech of its own, the Narrator's, its line anchored here
-        m = json.load(open(d / "meta.json", encoding="utf-8"))
+        m = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
         m["realm"] = "reader"
-        json.dump(m, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+        Path(d / "meta.json").write_text(json.dumps(m, ensure_ascii=False, indent=4), encoding="utf-8")
     if held:                                             # HERESY 3216: the mark on the take as no_train.mark() puts it on every take made under such terms
-        m = json.load(open(d / "meta.json", encoding="utf-8"))
+        m = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
         if not m.get("no_train"):
             no_train.mark(m, *held)
-            json.dump(m, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+            Path(d / "meta.json").write_text(json.dumps(m, ensure_ascii=False, indent=4), encoding="utf-8")
         req["no_train"] = True
-    json.dump(req, open(d / "request.json", "w", encoding="utf-8"), ensure_ascii=False)
+    Path(d / "request.json").write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
     out = {"name": name, "title": title, "seconds": round(secs, 2)}
     if held:
         out["no_train"] = True
@@ -3421,7 +3503,7 @@ def settings_put(body, scope=""):
             json.dump(out, f, ensure_ascii=False, indent=1)
             f.flush()
             os.fsync(f.fileno())   # HERESY 2083: written whole and on the disk before it takes the file's place
-        os.replace(tmp, p)
+        winx.replace(tmp, p)                           # HERESY 3456: tried again on Windows while a read holds it
     return {"ok": True, "path": str(p), "keys": len(cur)}
 
 
@@ -3520,7 +3602,7 @@ def presets_put(body, scope=""):
 
 def set_lyrics(name, text):
     d = take_dir(name)
-    r = json.load(open(d / "request.json", encoding="utf-8"))
+    r = json.loads(Path(d / "request.json").read_text(encoding="utf-8"))
     r["lyrics"] = text
     part = d / "request.json.part"                    # HERESY 2011 (C3): a full disk or a kill mid-write left the take without its recipe
     with open(part, "w", encoding="utf-8") as f:
@@ -3540,10 +3622,10 @@ def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None, hw
     if mode not in ("subtle", "normal", "high", "extreme"):
         raise ValueError("mode is subtle, normal, high or extreme")
     d = take_dir(name)
-    audio, tag = source_of(name, source)
+    audio, tag = source_of(name, autoeq.refuse(source, "the upscale"))   # HERESY 3476
     if not audio:
         raise FileNotFoundError(f"{name} has no audio")
-    did = f"upscale-{mode}-" + time.strftime("%Y%m%d-%H%M%S")
+    did = _new_did(name, f"upscale-{mode}-")
     key = f"upscale:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "upscale", "mode": mode, "id": did, "hw": hw if hw in ("cpu", "wait") else ""}
     with jobs_lock:
@@ -3570,7 +3652,7 @@ def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None, hw
                         "keep_low": r["keep_low"], "gpu": "processor" if gpu is None or r.get("device") == "cpu" else gpu, **({"ceiling_db": r["ceiling_db"]} if r.get("ceiling_db") is not None else {}),
                         "files": [dict(f, path=f"derived/{did}/{f['file']}") for f in r["files"]],
                         "took": r["took"], "created": time.strftime("%Y-%m-%d %H:%M")}
-            json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
             tmp.rename(d / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
@@ -3646,16 +3728,16 @@ def decode256_async(name, hw="", force=False):
                     raise RuntimeError("the 256 decode failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                 r = json.loads(p.stdout.strip().splitlines()[-1])
                 src = OUTPUTS / name
-                meta = json.load(open(src / "meta.json", encoding="utf-8")) if (src / "meta.json").is_file() else {}
-                req = json.load(open(src / "request.json", encoding="utf-8")) if (src / "request.json").is_file() else {}
+                meta = json.loads(Path(src / "meta.json").read_text(encoding="utf-8")) if (src / "meta.json").is_file() else {}
+                req = json.loads(Path(src / "request.json").read_text(encoding="utf-8")) if (src / "request.json").is_file() else {}
                 for k_ in ("favorite", "rtf", "stages", "provenance"):
                     meta.pop(k_, None)
                 meta.update(created=int(time.time()), seconds=r["seconds"], render_seconds=r["took"], format="wav24",
                             decoded_by={"chain": VAE256_LABEL, "u1": VAE256_FILES["u1"], "d256": VAE256_FILES["d256"], "device": r["device"],
                                         "peak": r["peak"], "gain_db": r["gain_db"]})
                 req["vae"], req["parent"] = VAE256_NAME, name
-                json.dump(meta, open(tmp / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
-                json.dump(req, open(tmp / "request.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+                Path(tmp / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=4), encoding="utf-8")
+                Path(tmp / "request.json").write_text(json.dumps(req, ensure_ascii=False, indent=4), encoding="utf-8")
                 try:                                     # its latents are the take's: linked, not copied (a copy where a link cannot be made)
                     os.link(lat, tmp / "latents.f32")
                 except OSError:
@@ -3663,6 +3745,7 @@ def decode256_async(name, hw="", force=False):
                 if out.exists():
                     shutil.rmtree(out)
                 tmp.replace(out)
+                eqb_twin(name)                              # HERESY 3476
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
@@ -3670,6 +3753,161 @@ def decode256_async(name, hw="", force=False):
             job.update(status="failed", error=str(e), **cards_busy.busy_of(e))
     _spawn(work)
     return dict(job, name=name)
+
+
+# HERESY 3476: a take's equalized versions (autoeq.py): the take is A, untouched; a B a preset, made from A on the processor, kept under A's card
+EQB_PLANS = {}                                       # (name, the audio's stamp, the curve) -> plan(), so a preset turned back to is said at once
+
+
+def eqb_presets(scope=""):
+    return presets_get(scope).get("eqs", [])
+
+
+def eqb_style(name):
+    try:
+        r = json.loads(Path(take_dir(name) / "request.json").read_text(encoding="utf-8"))
+        return str(r.get("style") or "") if isinstance(r, dict) else ""
+    except (OSError, ValueError):
+        return ""
+
+
+def eqb_list(name):
+    """the take's versions, what is being made, what is in its trash, the preset its style asks for"""
+    d = take_dir(name)
+    with jobs_lock:
+        run = [dict(id=v["id"], preset=v["preset"], status=v["status"], error=v.get("error", "")) for k, v in jobs.items() if k.startswith("eqb:" + name + ":")]
+    return {"name": name, "versions": autoeq.versions(d), "running": run, "pick": autoeq.pick(eqb_style(name)),
+            "trash": [x for x in derived_trash.listing(d) if x["kind"] == autoeq.KIND]}
+
+
+def eqb_plan(name, pid, scope=""):
+    p = autoeq.preset_of(pid, eqb_presets(scope))
+    audio, _ = source_of(name, "")
+    if not audio:
+        raise FileNotFoundError(f"{name} has no audio")
+    st = audio.stat()
+    key = (name, st.st_mtime_ns, st.st_size, p["pre"], p["gains"])
+    if key not in EQB_PLANS:
+        while len(EQB_PLANS) >= 400:
+            EQB_PLANS.pop(next(iter(EQB_PLANS)), None)
+        EQB_PLANS[key] = autoeq.plan(audio, p)
+    return dict(EQB_PLANS[key], name=name, preset=p["id"], pre=p["pre"], gains=list(p["gains"]))
+
+
+def eqb_async(name, pid="", scope="", auto=False):
+    """one version B of one take; pid «»: the preset its style asks for"""
+    picked = autoeq.pick(eqb_style(name)) if not pid else None
+    p = autoeq.preset_of(pid or picked["preset"], eqb_presets(scope))
+    d = take_dir(name)
+    audio, _ = source_of(name, "")
+    if not audio:
+        raise FileNotFoundError(f"{name} has no audio")
+    vid = autoeq.vid_of(p["id"])
+    key = f"eqb:{name}:{vid}"
+    with jobs_lock:
+        job = jobs.get(key)
+        if job and job["status"] in ("queued", "running"):
+            return dict(job, name=name)
+        job = jobs[key] = {"status": "queued", "started": time.time(), "kind": "eqb", "id": vid, "preset": p["id"]}
+
+    def work():
+        try:
+            with cpu:
+                job["status"] = "running"
+                autoeq.make(d, audio, p, dict(picked or {}, asked=bool(auto)) if picked or auto else None)
+            with jobs_lock:
+                jobs.pop(key, None)
+            if auto:
+                eqb_twin(name)
+        except Exception as e:
+            job.update(status="failed", error=str(e))
+    _spawn(work)
+    return dict(job, name=name)
+
+
+def eqb_twin(name):
+    """the 256 chain decodes a new take once more, into a take beside it: whichever of the two comes last, the version the wish made is on both"""
+    other = vae256_version(name)
+    try:
+        if name.endswith("-rs256") or not (OUTPUTS / other / "request.json").is_file():
+            return
+        have = {v["id"] for v in autoeq.versions(OUTPUTS / other)}
+        for v in autoeq.versions(OUTPUTS / name):
+            if (v.get("auto") or {}).get("asked") and v["id"] not in have and not v["preset"]["id"].startswith("u:"):
+                eqb_async(other, v["preset"]["id"], auto=True)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"[lab] auto-EQ · {other}: {e}", file=sys.stderr, flush=True)
+
+
+def eqb_many(names, pid="", scope="", workspace=""):
+    """one take, or the selected takes of one workspace of the user's: never the root, where everything is"""
+    names = list(dict.fromkeys(str(n) for n in names if n)) if isinstance(names, list) else []
+    if not names:
+        raise ValueError("names: the takes")
+    marks = collection.load(config_dir())
+    if len(names) > 1:
+        ws = str(workspace or "")
+        if ws not in marks["workspaces"]:
+            raise ValueError("several takes at once only in a workspace of your own, never in All Workspaces: open one and select them there")
+        out = [n for n in names if n not in marks["workspaces"][ws]]
+        if out:
+            raise ValueError(f"not in the workspace {ws}: " + ", ".join(out[:5]))
+    ice = collection.frozen_takes(marks)
+    cold = [n for n in names if n in ice]
+    if cold:
+        raise ValueError("frozen with its workspace, nothing is made of it: " + ", ".join(cold[:5]))
+    if pid:
+        autoeq.preset_of(pid, eqb_presets(scope))       # a wrong one said before any is made
+    for n in names:
+        take_dir(n)
+    return {"jobs": [eqb_async(n, pid, scope) for n in names]}
+
+
+def eqb_wav(flac):
+    """a version B as the 24-bit WAV the lifted stream is made from, kept in the cache while it is fresh"""
+    import soundfile as sf
+    st = flac.stat()
+    out = CACHE / ("eqb-" + hashlib.sha256(f"{flac}|{st.st_mtime_ns}|{st.st_size}".encode("utf-8")).hexdigest()[:24] + ".wav")
+    if not out.is_file():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_name(f"{out.name}.{threading.get_ident()}.part")
+        with sf.SoundFile(str(flac)) as f, sf.SoundFile(str(tmp), "w", f.samplerate, f.channels, "PCM_24", format="WAV") as w:
+            for x in f.blocks(blocksize=1 << 18, dtype="int32", always_2d=True):
+                w.write(x)
+        winx.replace(tmp, out)
+    return out
+
+
+def eqb_move(name, bid, how):
+    """a version B to the take's own trash and back; the take itself is never touched, and no other branch goes this way"""
+    if not str(bid).startswith(autoeq.HEAD):
+        raise ValueError(f"{bid} is not a version B")
+    if derived_busy(name):
+        raise ValueError("a job runs on this take: its branches stay until it is done")
+    return how(take_dir(name), bid)
+
+
+def eqb_land(names, pid, scope=""):
+    for n in names:
+        try:
+            eqb_async(n, pid, scope, auto=True)
+        except (OSError, ValueError) as e:               # the take stays as it is; the log says why it has no B
+            print(f"[lab] auto-EQ · {n}: {e}", file=sys.stderr, flush=True)
+
+
+def eqb_engine(path):
+    with urllib.request.urlopen(ENGINE_URL + path, timeout=60) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+EQB_WATCH = autoeq.Watch(lambda: config_dir() / "autoeq-pending.json", eqb_engine, eqb_land)
+
+
+def eqb_wish(job, pid="", scope=""):
+    if pid:
+        autoeq.preset_of(pid, eqb_presets(scope))
+    EQB_WATCH.ask(job, pid, scope)
+    return {"job": str(job), "preset": pid}
 
 
 # HERESY 1030: the VAE's frame ripple out of the highs (debuzz.py), a branch of the tree. CPU.
@@ -3692,7 +3930,7 @@ def file_param(name, value, label):
             raise ValueError(f"{label}: {other} has no audio")
         return a, other
     d = take_dir(name)
-    p = (d / v).resolve()
+    p = (d / autoeq.refuse(v, label)).resolve()      # HERESY 3476
     if d.resolve() not in p.parents or not p.is_file():
         raise ValueError(f"{label}: {v} is not a file of this take")
     return p, v
@@ -3722,7 +3960,7 @@ def land_mixed(name, did, source, manifest, takes_in):
     dest.mkdir(exist_ok=True)
     if home != name:
         try:
-            title = json.load(open(take_dir(home) / "meta.json", encoding="utf-8")).get("title") or home
+            title = json.loads(Path(take_dir(home) / "meta.json").read_text(encoding="utf-8")).get("title") or home
         except (OSError, ValueError):
             title = home
         with jobs_lock:
@@ -3753,14 +3991,14 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
     if step["input"] == "stems":                     # HERESY 1464: a set of stems, its folder with its manifest
         sd = (d / source).resolve() if source else None
         man = sd / "manifest.json" if sd else None
-        if not man or d.resolve() not in sd.parents or not man.is_file() or json.load(open(man, encoding="utf-8")).get("kind") != "stems":
+        if not man or d.resolve() not in sd.parents or not man.is_file() or json.loads(Path(man).read_text(encoding="utf-8")).get("kind") != "stems":
             raise ValueError(f"{step['label']} works on a set of stems: split the take into stems, then pick the set")
         audio = sd
     else:
-        audio, _tag = source_of(name, source)
+        audio, _tag = source_of(name, autoeq.refuse(source, step["label"]))   # HERESY 3476
     if not audio:
         raise FileNotFoundError(f"{name} has no audio")
-    did = f"plugin-{pid}-{sid}-" + time.strftime("%Y%m%d-%H%M%S")
+    did = _new_did(name, f"plugin-{pid}-{sid}-")
     key = f"plugin:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "plugin", "id": did, "plugin": pid, "step": sid, "label": step["label"],
            "rate": step.get("rate"), "builtin": plugin.get("builtin", False),   # HERESY 1549: a step's own pace (seconds of work a second of audio), for its progress
@@ -3781,7 +4019,7 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
             told["_history"] = {k: [str((d / v).resolve()) for v in vs if d.resolve() in (d / v).resolve().parents] for k, vs in (history or {}).items()}
         if one:                                         # HERESY 3122
             told["_lane"] = one
-        json.dump(told, open(pfile, "w", encoding="utf-8"))
+        Path(pfile).write_text(json.dumps(told), encoding="utf-8")
         p = subprocess.run(plugin_kit.command(plugin, step, audio, tmp, pfile, LAB_PY), cwd=plugin["folder"], env=env,
                            capture_output=True, text=True, timeout=4 * 3600, encoding="utf-8", errors="replace")
         if p.returncode != 0:
@@ -3835,7 +4073,7 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
             if insert:                                  # HERESY 3122: which insert, which link, what it was made from
                 manifest["insert"] = dict(insert)
             home = land_mixed(name, did, source, manifest, [str(params.get(k))[5:] for k in files_in if str(params.get(k) or "").startswith("take:")])
-            json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
             tmp.rename(home / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
@@ -3851,10 +4089,10 @@ def debuzz_async(name, source="", strength=0.8, period=1920, rate=48000):
     if not (256 <= period <= 16384 and 8000 <= rate <= 192000):
         raise ValueError("period or rate out of range")
     d = take_dir(name)
-    audio, tag = source_of(name, source)
+    audio, tag = source_of(name, autoeq.refuse(source, "Debuzz"))   # HERESY 3476
     if not audio:
         raise FileNotFoundError(f"{name} has no audio")
-    did = f"debuzz-{round(strength * 100)}-" + time.strftime("%Y%m%d-%H%M%S")
+    did = _new_did(name, f"debuzz-{round(strength * 100)}-")
     key = f"debuzz:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "debuzz", "id": did}
     with jobs_lock:
@@ -3877,7 +4115,7 @@ def debuzz_async(name, source="", strength=0.8, period=1920, rate=48000):
                         "files": [{"name": f"debuzz {round(strength * 100)} %", "file": "debuzz.flac",
                                    "path": f"derived/{did}/debuzz.flac", "seconds": r["seconds"]}],
                         "took": r["took"], "created": time.strftime("%Y-%m-%d %H:%M")}
-            json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
             tmp.rename(d / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
@@ -3893,7 +4131,7 @@ def gate_async(name, source="", params=None, insert=None):
     import digital_gate
     p = digital_gate.settings(params or {})
     d = take_dir(name)
-    audio, _tag = source_of(name, source)
+    audio, _tag = source_of(name, autoeq.refuse(source, "the Digital Gateway"))   # HERESY 3476
     if not audio:
         raise FileNotFoundError(f"{name} has no audio")
     try:
@@ -3901,7 +4139,7 @@ def gate_async(name, source="", params=None, insert=None):
         secs = float(_sf.info(str(audio)).duration)
     except Exception:
         secs = 0.0
-    did = f"gate-{p['character']}-" + time.strftime("%Y%m%d-%H%M%S")
+    did = _new_did(name, f"gate-{p['character']}-")
     key = f"gate:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "gate", "id": did, "seconds": round(secs, 2),
            "expect": round(10 + 0.13 * secs * p["oversample"] / 4, 1)}   # what a 3090's host took: 45 s for 6:37 at 4×
@@ -3916,7 +4154,7 @@ def gate_async(name, source="", params=None, insert=None):
                 tmp = d / "derived" / (did + ".part")
                 tmp.mkdir(parents=True, exist_ok=True)
                 pf = tmp / "params.json"
-                json.dump(dict(params or {}), open(pf, "w", encoding="utf-8"))
+                Path(pf).write_text(json.dumps(dict(params or {})), encoding="utf-8")
                 r = subprocess.run([str(LAB_PY), str(HERE / "digital_gate.py"), str(audio), str(tmp / "gate.flac"), str(pf)],
                                    capture_output=True, text=True, timeout=7200, encoding="utf-8", errors="replace")
                 if r.returncode != 0:
@@ -3932,7 +4170,7 @@ def gate_async(name, source="", params=None, insert=None):
             if insert:                                  # HERESY 3122: a link of an insert, its sound a version of the lane
                 manifest["files"][0]["source"] = str(insert.get("origin") or "")
                 manifest["insert"] = dict(insert)
-            json.dump(manifest, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
             tmp.rename(d / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
@@ -3957,7 +4195,7 @@ def textend_async(name, force=False, cached_only=False):
             jobs.pop(key)
             return dict(job, name=name)
         if out.is_file() and not force:
-            return json.load(open(out, encoding="utf-8"))
+            return json.loads(Path(out).read_text(encoding="utf-8"))
         if cached_only:
             raise FileNotFoundError("not measured yet")
         job = {"status": "queued", "started": time.time(), "kind": "textend"}
@@ -3979,7 +4217,7 @@ def textend_async(name, force=False, cached_only=False):
                     raise RuntimeError("textend failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                 r = json.loads(p.stdout.strip().splitlines()[-1])
                 r["device"] = device
-                json.dump(r, open(out, "w", encoding="utf-8"))
+                Path(out).write_text(json.dumps(r), encoding="utf-8")
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
@@ -4004,7 +4242,7 @@ def inspect_async(name, source="", force=False, cached_only=False):
             jobs.pop(key)
             return dict(job, name=name)
         if out.is_file() and not force and out.stat().st_mtime >= audio.stat().st_mtime:
-            return json.load(open(out, encoding="utf-8"))
+            return json.loads(Path(out).read_text(encoding="utf-8"))
         if cached_only:
             raise NotYet("not inspected yet")
         job = {"status": "queued", "started": time.time(), "kind": "inspect"}
@@ -4103,7 +4341,7 @@ def _pace_key(st):
 
 def _pace(key):
     try:
-        rates = (json.load(open(PACE_FILE, encoding="utf-8")) or {}).get(key) or []
+        rates = (json.loads(Path(PACE_FILE).read_text(encoding="utf-8")) or {}).get(key) or []
     except (OSError, ValueError):
         rates = []
     rates = sorted(float(r) for r in rates if isinstance(r, (int, float)) and r > 0)
@@ -4113,13 +4351,13 @@ def _pace(key):
 def _pace_put(key, rate):
     with PACE_LOCK:
         try:
-            d = json.load(open(PACE_FILE, encoding="utf-8")) or {}
+            d = json.loads(Path(PACE_FILE).read_text(encoding="utf-8")) or {}
         except (OSError, ValueError):
             d = {}
         d[key] = ((d.get(key) or []) + [round(rate, 4)])[-20:]
         PACE_FILE.parent.mkdir(parents=True, exist_ok=True)
         tmp = PACE_FILE.with_suffix(".part")
-        json.dump(d, open(tmp, "w", encoding="utf-8"))
+        Path(tmp).write_text(json.dumps(d), encoding="utf-8")
         tmp.replace(PACE_FILE)
 
 
@@ -4158,7 +4396,7 @@ def _follow(r, key):
 
 
 def _first_file(d, did, fmt=("wav", "flac")):
-    man = json.load(open(d / "derived" / did / "manifest.json", encoding="utf-8"))
+    man = json.loads(Path(d / "derived" / did / "manifest.json").read_text(encoding="utf-8"))
     files = man.get("files") or []
     pick = next((f for f in files if str(f.get("path", "")).rsplit(".", 1)[-1] in fmt), files[0] if files else None)
     if not pick:
@@ -4272,7 +4510,7 @@ def chain_async(name, spec, key=None):
                 k = st["step"]
                 if k == "lane":                         # HERESY 3122 (DAW Ф1 · 05): one lane of the set, its version in hand; every link works on it alone
                     sm = d / st["set"] / "manifest.json"
-                    if not sm.is_file() or json.load(open(sm, encoding="utf-8")).get("kind") != "stems":
+                    if not sm.is_file() or json.loads(Path(sm).read_text(encoding="utf-8")).get("kind") != "stems":
                         raise RuntimeError(f"{st['set']} is not a set of stems of this take")
                     fp = (d / st["file"]).resolve()
                     if d.resolve() not in fp.parents or not fp.is_file():
@@ -4296,7 +4534,7 @@ def chain_async(name, spec, key=None):
                     if k == "gate":
                         r = gate_async(name, cur, st.get("params") or {}, insert=mark)
                         _follow(r, f"gate:{name}:{r['id']}")
-                        made = [f for f in json.load(open(d / "derived" / r["id"] / "manifest.json", encoding="utf-8")).get("files", [])]
+                        made = [f for f in json.loads(Path(d / "derived" / r["id"] / "manifest.json").read_text(encoding="utf-8")).get("files", [])]
                         what = "the Digital Gateway"
                     else:
                         _p, sp = plugin_kit.find(plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)[0], st["plugin"], st["sid"])
@@ -4307,7 +4545,7 @@ def chain_async(name, spec, key=None):
                         else:
                             r = plugin_async(name, st["plugin"], st["sid"], cur, st.get("params") or {}, None, None, hw=hw, insert=mark)
                         _follow(r, f"plugin:{name}:{r['id']}")
-                        made = json.load(open(d / "derived" / r["id"] / "manifest.json", encoding="utf-8")).get("files", [])
+                        made = json.loads(Path(d / "derived" / r["id"] / "manifest.json").read_text(encoding="utf-8")).get("files", [])
                         rawf = d / "derived" / r["id"] / "plugin-state.txt"   # HERESY 3262: a plugin's own state after the render, for the page's link
                         if rawf.is_file():
                             st["raw"] = rawf.read_text(encoding="ascii", errors="replace")[:vst_host.RAW_TEXT_MAX]
@@ -4345,13 +4583,13 @@ def chain_async(name, spec, key=None):
                         raise RuntimeError(sp["label"] + " works on a set of stems: put Stems before it")
                     stem = st.get("stem") or ""
                     if stem:                            # one stem of the set: its last version in, the stem's new version out
-                        smf = [x for x in json.load(open(d / stems / "manifest.json", encoding="utf-8")).get("files", []) if x["name"] == stem]
+                        smf = [x for x in json.loads(Path(d / stems / "manifest.json").read_text(encoding="utf-8")).get("files", []) if x["name"] == stem]
                         if not smf:
                             raise RuntimeError(f"the set has no stem {stem}: split it as a profile of this step asks")
                         on = versions.get(stem) or f"{stems}/{smf[0]['file']}"
                     r = plugin_async(name, st["plugin"], st["sid"], on, st.get("params") or {}, dict(versions), history, hw=hw)   # HERESY 3020
                     _follow(r, f"plugin:{name}:{r['id']}")
-                    man = json.load(open(d / "derived" / r["id"] / "manifest.json", encoding="utf-8"))
+                    man = json.loads(Path(d / "derived" / r["id"] / "manifest.json").read_text(encoding="utf-8"))
                     made = [f for f in man.get("files", []) if f.get("kind") not in ("text", "image")]
                     if made and stem:
                         versions[stem] = made[0]["path"]
@@ -4359,7 +4597,7 @@ def chain_async(name, spec, key=None):
                         st["file"] = made[0]["path"]
                     elif made and all(f.get("source") for f in made):   # versions of the set's stems
                         for f in made:
-                            stem = next((x["name"] for x in json.load(open(d / stems / "manifest.json", encoding="utf-8")).get("files", [])
+                            stem = next((x["name"] for x in json.loads(Path(d / stems / "manifest.json").read_text(encoding="utf-8")).get("files", [])
                                          if f"{stems}/{x['file']}" == f["source"]), None)
                             if stem:
                                 versions[stem] = f["path"]
@@ -4387,7 +4625,7 @@ def chain_async(name, spec, key=None):
                         job["final"] = src
                 elif k == "stems" and st.get("set"):     # HERESY 1553: a set the take has, as it is
                     sm = d / st["set"] / "manifest.json"
-                    if not sm.is_file() or json.load(open(sm, encoding="utf-8")).get("kind") != "stems":
+                    if not sm.is_file() or json.loads(Path(sm).read_text(encoding="utf-8")).get("kind") != "stems":
                         raise RuntimeError(f"{st['set']} is not a set of stems of this take")
                     stems = st["set"]
                     st["file"] = stems
@@ -4560,7 +4798,7 @@ def art_painter(asked=None):
     p = art_here(asked)
     if not p:
         try:
-            p = art_here(json.load(open(KIT / "user/settings.json", encoding="utf-8")).get("keys", {}).get("yue2.artPainter"))
+            p = art_here(json.loads(Path(KIT / "user/settings.json").read_text(encoding="utf-8")).get("keys", {}).get("yue2.artPainter"))
         except (OSError, ValueError, AttributeError):
             p = ""
     if p:
@@ -4596,7 +4834,7 @@ def art_info(name):
         return None
     meta = {}
     try:
-        meta = json.load(open(d / "artwork.json", encoding="utf-8"))
+        meta = json.loads(Path(d / "artwork.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         pass
     return dict(meta, name=name, url="/lab/art?name=" + urllib.parse.quote(name) + "&v=" + str(int(f.stat().st_mtime)))
@@ -4607,6 +4845,8 @@ def refined():
     the newest one; the ones running now count as now."""
     out = {}
     for f in OUTPUTS.glob("*/derived/*/manifest.json"):
+        if f.parent.name.startswith(autoeq.HEAD):        # HERESY 3476
+            continue
         name, t = f.parents[2].name, int(f.stat().st_mtime)
         if t > out.get(name, 0):
             out[name] = t
@@ -4635,11 +4875,11 @@ def art_copy(src, dst, why):
         return False
     shutil.copy2(src / "artwork.jpg", dst / "artwork.jpg")
     try:
-        meta = json.load(open(src / "artwork.json", encoding="utf-8"))
+        meta = json.loads(Path(src / "artwork.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         meta = {}
     meta.update(copied_from=src.name, why=why)
-    json.dump(meta, open(dst / "artwork.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    Path(dst / "artwork.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     return True
 
 
@@ -4647,7 +4887,7 @@ def art_pair(name):
     """HERESY 1162 (Viktor: «Для A/B семплов зачем нам мучиться с двумя картинками?»): the other letter's takes of an A/B
     pair (a title ending -a or -b), whichever of them there are."""
     try:
-        title = json.load(open(OUTPUTS / name / "meta.json", encoding="utf-8")).get("title") or ""
+        title = json.loads(Path(OUTPUTS / name / "meta.json").read_text(encoding="utf-8")).get("title") or ""
     except (OSError, ValueError):
         return []
     m = re.match(r"^(.*)-([ab])$", title)
@@ -4657,7 +4897,7 @@ def art_pair(name):
     out = []
     for f in OUTPUTS.glob("*/meta.json"):
         try:
-            if json.load(open(f, encoding="utf-8")).get("title") == other:
+            if json.loads(Path(f).read_text(encoding="utf-8")).get("title") == other:
                 out.append(f.parent)
         except (OSError, ValueError):
             pass
@@ -4701,7 +4941,7 @@ def arts():
             continue
         if ART_SEEN.get(name, (None,))[0] != t:
             try:
-                m = json.load(open(meta, encoding="utf-8"))
+                m = json.loads(Path(meta).read_text(encoding="utf-8"))
                 ART_SEEN[name] = (t, m.get("seen"), art_credit(m))
             except (OSError, ValueError):
                 ART_SEEN[name] = (t, None, None)
@@ -4813,7 +5053,7 @@ def art_async(name, again=False, seed=None, painter=None):
                 (d / "artwork.jpg").replace(keep / f"{stamp}.jpg")
                 if (d / "artwork.json").is_file():
                     (d / "artwork.json").replace(keep / f"{stamp}.json")
-            json.dump(r, open(d / "artwork.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            Path(d / "artwork.json").write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
             tmp.replace(d / "artwork.jpg")
             for sib in art_pair(name):                 # HERESY 1162: the pair's other letter gets it too, when it has none
                 art_copy(d, sib, "the other letter of its A/B pair")
@@ -4888,6 +5128,8 @@ def api_ctx():
             "rpp": rpp, "kit": KIT, "cache": CACHE, "art": {"info": art_info, "draw": art_async},
             "refine": {"stems": stems_async, "debuzz": debuzz_async, "remaster": remaster_async, "upscale": upscale_async,
                        "gloss": gloss_async, "derived": derived_list},
+            "eqb": {"make": eqb_async, "many": eqb_many, "list": eqb_list, "wish": eqb_wish,
+                    "delete": lambda n, i: eqb_move(n, i, derived_trash.delete), "restore": lambda n, i: eqb_move(n, i, derived_trash.restore), "check": lambda p: autoeq.preset_of(p, eqb_presets())},   # HERESY 3476
             "daw_return": {"lanes": daw_lanes, "version": daw_version, "on": daw_next, "off": daw_return.OFF}}   # DAW Ф5 · 07, dark unless its switch is on
 
 
@@ -4902,6 +5144,7 @@ ACT_SAY = {"art": "artwork", "stems": "stems (BS-Roformer, htdemucs)", "midi": "
            "debuzz": "debuzz", "gate": "digital gateway", "timing": "lyrics timing (Whisper)", "textend": "lyrics check (Whisper)", "spectrum": "spectrum",
            "inspect": "inspection", "train": "LoRA training", "listen": "listener (Omni)", "artist": "the Artist"}
 ACT_SAY["backing"] = "a voice over a backing"   # HERESY 2677
+ACT_SAY["eqb"] = "the equalized version B"   # HERESY 3476
 ACT_SAY["decode256"] = "the 256 decode (U1 → D256-W)"   # HERESY 3421
 ACT_SAY["midiexport"] = "MIDI export (MuScriptor)"   # HERESY 2913: the stage it is at in its label
 if reader:
@@ -5077,8 +5320,8 @@ AB_RUN = "import json, sys; sys.path.insert(0, '.'); import ab_compare as ab; a 
 
 def ab_done(key):
     out = CACHE / "ab" / key
-    m = json.load(open(out / "many.json", encoding="utf-8"))
-    pairs = [json.load(open(out / f"pair{k}" / "compare.json", encoding="utf-8")) for k in range(1, m["n"])]
+    m = json.loads(Path(out / "many.json").read_text(encoding="utf-8"))
+    pairs = [json.loads(Path(out / f"pair{k}" / "compare.json").read_text(encoding="utf-8")) for k in range(1, m["n"])]
     return dict(m, key=key, pairs=pairs, grid=(out / "grid.jpg").is_file())
 
 
@@ -5119,8 +5362,7 @@ def ab_report(sides, names, words):
                 if r.returncode != 0 or not (tmp / "pair1" / "compare.json").is_file():
                     raise RuntimeError(((r.stderr or "").strip().splitlines() or ["ab_compare ended with " + str(r.returncode)])[-1])
                 (tmp / "many.json").write_text(json.dumps({"n": len(files), "names": names}, ensure_ascii=False), encoding="utf-8")
-                shutil.rmtree(out, ignore_errors=True)
-                os.replace(tmp, out)
+                winx.replace_dir(tmp, out)   # HERESY 3462
                 old = sorted((p for p in out.parent.iterdir() if p.is_dir() and not p.name.endswith(".part")), key=lambda p: p.stat().st_mtime)
                 for p in old[:-AB_KEEP]:
                     shutil.rmtree(p, ignore_errors=True)
@@ -5373,7 +5615,7 @@ def _regen_pending(add=None, done=None):
     with REGEN_LOCK:
         p = config_dir() / "regen-pending.json"
         try:
-            rows = json.load(open(p, encoding="utf-8"))
+            rows = json.loads(Path(p).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             rows = []
         if add or done is not None:
@@ -5382,8 +5624,8 @@ def _regen_pending(add=None, done=None):
             if done is not None:
                 rows = [r for r in rows if str(r.get("job")) != str(done)]
             tmp = p.with_name(p.name + ".part")
-            json.dump(rows, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
-            os.replace(tmp, p)
+            Path(tmp).write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+            winx.replace(tmp, p)                         # HERESY 3456: tried again on Windows while a read holds it
         return rows
 
 
@@ -5403,6 +5645,9 @@ def _regen_watch(job, old):
     def watch():
         try:
             run()
+        except Exception as e:                            # noqa: BLE001   HERESY 3456: never a silent death, never a job left owed for nothing
+            act_say(f"regenerate · {old} · stopped: {winx.said(e)}; the new take is in the library, the old one may still stand where it was")
+            _regen_pending(done=job)
         finally:
             REGEN_LIVE.pop(str(job), None)
 
@@ -5442,25 +5687,37 @@ def _regen_watch(job, old):
                         f"({st.get('library_error') or 'the engine gave no reason; its log has it'})"
                         + ("" if new else ": the old one stays where it was"))
             if new:
+                # HERESY 3456 (the audit of 16.12.2026): a step refused (a workspace frozen while the engine sang, a mark refused) killed this
+                # thread silently: the new takes in no workspace, the old one not moved, the job left owed and said after a restart as «the engine
+                # lost its job». Each step now goes on past a refusal, and what was refused is said with the rest
+                refused = []
+
+                def step(body):
+                    try:
+                        collection.collection_post(cfg, OUTPUTS, body)
+                        return True
+                    except Exception as e:                    # noqa: BLE001: said below, the other steps still done
+                        refused.append(f"{body.get('op')} {body.get('workspace') or ''}: {e}".replace("  ", " "))
+                        return False
                 cfg = config_dir()
                 d = collection.load(cfg)
                 wss = [w for w, ns in d["workspaces"].items() if old in ns and w.split(collection.SEP)[-1] != REGEN_WS]
                 if not wss:      # HERESY 1165: made again from a take already set aside: the new one where its section's parent is
                     wss = sorted({collection.SEP.join(w.split(collection.SEP)[:-1]) for w, ns in d["workspaces"].items()
                                   if old in ns and w.split(collection.SEP)[-1] == REGEN_WS and collection.SEP in w})
-                for w in wss:
-                    collection.collection_post(cfg, OUTPUTS, {"op": "ws-add", "workspace": w, "names": new})
+                added = [w for w in wss if step({"op": "ws-add", "workspace": w, "names": new})]
+                added0 = wss
                 # HERESY 1162 (Viktor: «При риджене оставляй в новой версии пометки»): its note, its like and its star, and its
                 # picture go with it; a dislike does not (it is why a take is made again: the new one starts unjudged); what it
                 # was made from is kept, for its card
                 note = d["notes"].get(old)
                 if note:
-                    collection.collection_post(cfg, OUTPUTS, {"op": "note", "names": new, "text": note})
+                    step({"op": "note", "names": new, "text": note})
                 if d["ratings"].get(old, 0) > 0:
-                    collection.collection_post(cfg, OUTPUTS, {"op": "rate", "names": new, "value": 1})
-                collection.collection_post(cfg, OUTPUTS, {"op": "regen-of", "names": new, "from": old})
+                    step({"op": "rate", "names": new, "value": 1})
+                step({"op": "regen-of", "names": new, "from": old})
                 try:
-                    if json.load(open(OUTPUTS / old / "meta.json", encoding="utf-8")).get("favorite"):
+                    if json.loads(Path(OUTPUTS / old / "meta.json").read_text(encoding="utf-8")).get("favorite"):
                         for n in new:
                             api._engine("/library/update?name=" + urllib.parse.quote(n), {"favorite": True})
                 except (OSError, ValueError):
@@ -5468,23 +5725,25 @@ def _regen_watch(job, old):
                 # HERESY 1166 (Viktor: «смело переименовывай все треки в законченных 💎 воркспейсах»): its title too: the new
                 # one comes with its request's, the title it was first made with, and would undo a rename
                 try:
-                    old_title = json.load(open(OUTPUTS / old / "meta.json", encoding="utf-8")).get("title")
+                    old_title = json.loads(Path(OUTPUTS / old / "meta.json").read_text(encoding="utf-8")).get("title")
                     for n in new if old_title else []:
                         api._engine("/library/update?name=" + urllib.parse.quote(n), {"title": old_title})
                 except (OSError, ValueError):
                     pass
                 for n in new:
                     art_copy(OUTPUTS / old, OUTPUTS / n, "made again from " + old)
-                for w in wss:
-                    collection.collection_post(cfg, OUTPUTS, {"op": "ws-remove", "workspace": w, "names": [old]})
+                wss = [w for w in added if step({"op": "ws-remove", "workspace": w, "names": [old]})]   # 3456: the old one leaves only where the new one came
                 # HERESY 1162 (Viktor: «Sourced for regen давай как подкатегорию исходного воркспейса»): a section of each of
                 # its workspaces (of the workspace itself, not of a section); only a take in none goes to the one by that name
                 roots = sorted({w.split(collection.SEP)[0] for w in wss})
-                kept = [r + collection.SEP + REGEN_WS for r in roots] or [REGEN_WS]
+                kept = [r + collection.SEP + REGEN_WS for r in roots] or ([] if added0 else [REGEN_WS])   # 3456: one left in place is not set aside
                 for w in kept:                     # HERESY 1167: past the freeze, and the section frozen
-                    collection.keep_sourced(cfg, w, [old])
+                    try:
+                        collection.keep_sourced(cfg, w, [old])
+                    except Exception as e:                    # noqa: BLE001   HERESY 3456
+                        refused.append(f"keep {w}: {e}")
                 act_say(f"regenerate · {old} → {', '.join(new)} · in {', '.join(wss) or 'no workspace'}, with its marks; the old one in "
-                        + ", ".join(f"“{w}”" for w in kept))
+                        + ", ".join(f"“{w}”" for w in kept) + (f" · refused: {'; '.join(refused)}" if refused else ""))
             _regen_pending(done=job)
             return
     threading.Thread(target=watch, daemon=True).start()
@@ -5501,7 +5760,7 @@ def regen(names, same_seeds=False):
             continue
         try:
             d = take_dir(name)
-            req = json.load(open(d / "request.json", encoding="utf-8"))
+            req = json.loads(Path(d / "request.json").read_text(encoding="utf-8"))
         except (OSError, ValueError, FileNotFoundError):
             out.append({"name": name, "error": "no request kept: an imported take cannot be made again"})
             continue
@@ -5516,7 +5775,7 @@ def regen(names, same_seeds=False):
                 out.append({"name": name, "error": str(e)})
             continue
         try:
-            meta = json.load(open(d / "meta.json", encoding="utf-8"))
+            meta = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             meta = {}
         for k in ("semantic_tokens", "semantic_keep", "parent") + (() if same_seeds else ("lm_seed", "seed", "abc_seed")):   # HERESY 3169: the score's too
@@ -5804,9 +6063,11 @@ class Handler(BaseHTTPRequestHandler):
                     except ValueError as e:
                         return self.send(415, {"error": str(e)})
                 if q.get("lift"):                           # HERESY 2837: the take raised and cut flat at full scale on the fly (lift_stream.py)
-                    src = source_of(q.get("name", ""), "")[0]
+                    src = source_of(q.get("name", ""), q.get("path", ""))[0]   # HERESY 3476: &path=, a version B streamed lifted
                     if not src:
                         return self.send(404, {"error": "no audio in this take"})
+                    if q.get("path") and src.suffix == ".flac":   # HERESY 3476: the stream is made from a WAV
+                        src = eqb_wav(src)
                     try:                                    # HERESY 3289: and the equalizer's curve (eq=PRE,G1,…,G30) made in it
                         return lift_stream.send(self, src, q.get("lift"), byte_ranges.span, q.get("codec", ""), q.get("eq", ""))
                     except ValueError as e:
@@ -5870,7 +6131,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(404, {"error": "no editor's project for this take yet"})
                 title = ""
                 try:
-                    title = json.load(open(take_dir(name) / "meta.json", encoding="utf-8")).get("title") or ""
+                    title = json.loads(Path(take_dir(name) / "meta.json").read_text(encoding="utf-8")).get("title") or ""
                 except (OSError, ValueError):
                     pass
                 return self.send_file(f, "application/zip", download=(title or name) + " · edit.zip")
@@ -5900,6 +6161,11 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/video/font":                   # HERESY 2394: one of them, for the page's own preview (FontFace)
                 f = video_fonts.path(KIT, q.get("id", ""))
                 return self.send_file(f, "font/otf" if f.suffix == ".otf" else "font/ttf", cache="private, max-age=86400")
+            if url.path == "/video/title-looks":            # HERESY 3475: the titles' designed looks and their parts
+                return self.send(200, video_looks.listing())
+            if url.path == "/video/title-look.jpg":         # HERESY 3475: a still of one part of a look over the take's own picture
+                return self.send_file(title_look_still(q.get("name", ""), q.get("id", ""), q.get("part") or "card", q.get("shape") or "16:9"), "image/jpeg",
+                                      cache="private, max-age=600", keyed="")
             if url.path == "/video/clip-view":              # HERESY 2395: a light copy on its way, else whether the clip has one
                 with jobs_lock:
                     job = jobs.get(f"video:{q.get('name', '')}:view:{q.get('shape') or '16:9'}")
@@ -6023,7 +6289,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(404, {"error": "no score from the sound yet"})
                 meta = {}
                 try:
-                    meta = json.load(open(d / "score-from-sound.json", encoding="utf-8"))
+                    meta = json.loads(Path(d / "score-from-sound.json").read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     pass
                 return self.send(200, dict(meta, abc=f.read_text(encoding="utf-8")))
@@ -6283,7 +6549,7 @@ class Handler(BaseHTTPRequestHandler):
                 r = timing_async(q.get("name", ""), q.get("force") == "1", q.get("cached") == "1")
                 fmt = q.get("fmt", "json")
                 if fmt in ("lrc", "lrcw", "srt") and "rows" in r:   # HERESY 1646: lrcw, every word timed
-                    title = json.load(open(take_dir(q["name"]) / "meta.json", encoding="utf-8")).get("title", "")
+                    title = json.loads(Path(take_dir(q["name"]) / "meta.json").read_text(encoding="utf-8")).get("title", "")
                     text = timing.lrc(r["rows"], title) if fmt == "lrc" else timing.lrc_words(r["rows"], title) if fmt == "lrcw" else timing.srt(r["rows"])
                     data = text.encode("utf-8")
                     self.send_response(200)
@@ -6329,7 +6595,7 @@ class Handler(BaseHTTPRequestHandler):
                 base, sets = KIT / "user" / "vocab", []
                 for f in sorted(base.glob("*.json")) if base.is_dir() else []:
                     try:
-                        v = json.load(open(f, encoding="utf-8"))
+                        v = json.loads(Path(f).read_text(encoding="utf-8"))
                         name = str(v.get("name") or (v.get("meta") or {}).get("name") or f.stem)
                     except (OSError, ValueError, AttributeError):
                         continue
@@ -6390,6 +6656,12 @@ class Handler(BaseHTTPRequestHandler):
                 with access_log.took("derived", q.get("name", "")):   # HERESY 2103
                     got = derived_list(q.get("name", ""))
                 return self.send(200, got)
+            if url.path == "/autoeq":                       # HERESY 3476: a take's versions B
+                return self.send(200, eqb_list(q.get("name", "")))
+            if url.path == "/autoeq/pick":                  # ?style=: the preset it asks for and the word that said so
+                return self.send(200, autoeq.pick(q.get("style", "")))
+            if url.path == "/autoeq/plan":                  # ?name=&preset=: the gain the version would have, nothing written
+                return self.send(200, eqb_plan(q.get("name", ""), q.get("preset", ""), q.get("scope", "")))
             if url.path == "/daw/set":                      # HERESY 1470: the Refiner's DAW
                 return self.send(200, daw_info(q.get("name", ""), q.get("set", ""))[1])
             if url.path == "/daw/insert":                   # HERESY 3122: the take's insert render, its steps
@@ -6944,7 +7216,7 @@ class Handler(BaseHTTPRequestHandler):
                 who = {"sheetsage2-refined": "Refined", "sheetsage2-bf16": "Heretical",
                        "sheetsage2": "Standard"}.get(str(json.loads(body.decode("utf-8")).get("transcriber") or ""))
                 meta = {"by": f"the transcriber ({who})" if who else "the transcriber (SheetSage2)", "made": time.strftime("%Y-%m-%d %H:%M")}
-                json.dump(meta, open(d / "score-from-sound.json", "w", encoding="utf-8"), ensure_ascii=False)
+                Path(d / "score-from-sound.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
                 return self.send(200, meta)
             if url.path == "/gpus/engine":                   # HERESY 3109: Engine → GPUs → Compute engine, saved alone (a machine without CUDA cards too)
                 gpu_roles.save_engine(KIT, json.loads(body.decode("utf-8") or "{}").get("engine"))
@@ -6993,8 +7265,8 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError(r["error"])
                     return self.send(202, {"waiting": "timing", "status": r.get("status")})
                 d = take_dir(name)
-                return self.send(200, videographer.make(KIT, name, json.load(open(d / "meta.json", encoding="utf-8")),
-                                                        json.load(open(d / "request.json", encoding="utf-8")), r["rows"]))
+                return self.send(200, videographer.make(KIT, name, json.loads(Path(d / "meta.json").read_text(encoding="utf-8")),
+                                                        json.loads(Path(d / "request.json").read_text(encoding="utf-8")), r["rows"]))
             if url.path == "/video/animatic":               # HERESY 1837: draw the take's animatic (its labels in the page's language)
                 data = json.loads(body.decode("utf-8") or "{}")
                 return self.send(202, animatic_async(str(data.get("name", "")), data.get("labels") or {}))
@@ -7007,7 +7279,7 @@ class Handler(BaseHTTPRequestHandler):
                 meter = None                                # HERESY 2247: the DAW's bar grid, from the take's request
                 try:
                     from dawproject import tempo_meter
-                    meter = tempo_meter(json.load(open(take_dir(name) / "request.json", encoding="utf-8")))
+                    meter = tempo_meter(json.loads(Path(take_dir(name) / "request.json").read_text(encoding="utf-8")))
                 except (OSError, ValueError):
                     meter = None
                 how = str(data.get("how") or "") or None      # HERESY 2262: off, sections or beats
@@ -7040,7 +7312,7 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError, FileNotFoundError, OSError):
                     rows = None
                 try:
-                    title = json.load(open(take_dir(name) / "meta.json", encoding="utf-8")).get("title") or ""
+                    title = json.loads(Path(take_dir(name) / "meta.json").read_text(encoding="utf-8")).get("title") or ""
                 except (OSError, ValueError):
                     pass
                 return self.send(200, videographer.edit_bundle(KIT, name, audio, title, rows))
@@ -7167,7 +7439,7 @@ class Handler(BaseHTTPRequestHandler):
                     rows = timing_async(name, cached_only=True).get("rows")
                 except (ValueError, FileNotFoundError, OSError):
                     rows = None
-                lyrics = json.load(open(take_dir(name) / "request.json", encoding="utf-8")).get("lyrics", "")
+                lyrics = json.loads(Path(take_dir(name) / "request.json").read_text(encoding="utf-8")).get("lyrics", "")
                 return self.send(200, videographer.recut(KIT, name, data.get("cuts"), data.get("parents"), rows, lyrics))
             if url.path == "/video/split-long":             # HERESY 2356: a plan's shots longer than one H3 pass cut into pieces of one pass
                 data = json.loads(body.decode("utf-8") or "{}")
@@ -7176,7 +7448,7 @@ class Handler(BaseHTTPRequestHandler):
                     rows = timing_async(name, cached_only=True).get("rows")
                 except (ValueError, FileNotFoundError, OSError):
                     rows = None
-                lyrics = json.load(open(take_dir(name) / "request.json", encoding="utf-8")).get("lyrics", "")
+                lyrics = json.loads(Path(take_dir(name) / "request.json").read_text(encoding="utf-8")).get("lyrics", "")
                 return self.send(200, videographer.split_long(KIT, name, rows, lyrics))
             if url.path == "/video/voice":                  # HERESY 2963: the Narrator's voice over the clip {name, take, at, duck}; {name, off} takes it off
                 data = json.loads(body.decode("utf-8") or "{}")
@@ -7288,6 +7560,12 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/audio/probe":                   # HERESY 1512: {device, rate, seconds}: an input's floor in dBFS per channel
                 data = json.loads(body.decode("utf-8"))
                 return self.send(200, audio_io.probe(str(data.get("device") or ""), int(data.get("rate") or 48000), int(data.get("seconds") or 2)))
+            if url.path == "/autoeq/make":                  # HERESY 3476: {names, preset («»: by each one's style), workspace}
+                data = json.loads(body.decode("utf-8"))
+                return self.send(202, eqb_many(data.get("names"), str(data.get("preset") or ""), q.get("scope", ""), str(data.get("workspace") or "")))
+            if url.path == "/autoeq/watch":                 # {job, preset}: the engine's job whose takes get their B
+                data = json.loads(body.decode("utf-8"))
+                return self.send(202, eqb_wish(data.get("job"), str(data.get("preset") or ""), q.get("scope", "")))
             if url.path in ("/derived/delete", "/derived/restore", "/derived/empty"):   # HERESY 1527: {name, id, with_children} · {name, id} · {name}
                 data = json.loads(body.decode("utf-8"))
                 name = str(data.get("name", ""))
@@ -7464,6 +7742,9 @@ class Handler(BaseHTTPRequestHandler):
 # HERESY 1031: deleting a take removes its folder with everything derived from it; the lab's own
 # measurements of it (spectrum, Whisper, artifacts in cache/) went on lying there. Dropped at
 # start and every hour: a cache file stays while some take's name is its prefix.
+CACHE_OWN, CACHE_OWN_PREFIX = {"artist-loras.json"}, ("rec-",)
+
+
 def prune_cache():
     if not CACHE.is_dir():
         return 0
@@ -7472,6 +7753,10 @@ def prune_cache():
         return 0                                       # no library in sight: never empty the cache for that
     gone = 0
     for f in CACHE.iterdir():
+        # HERESY 3456 (the audit of 16.12.2026): the lab's own files beside the takes' caches are no take's: the adapters' hashes and Civitai's
+        # answers (artist-loras.json, lora_cache) and a recording waiting for its Whisper turn (rec-<id>.*) were deleted every hour
+        if f.name in CACHE_OWN or f.name.startswith(CACHE_OWN_PREFIX):
+            continue
         if f.is_file() and not any(f.name.startswith(t + ".") for t in takes):
             f.unlink()
             gone += 1
@@ -7567,6 +7852,7 @@ if __name__ == "__main__":
     training.resume(KIT)            # HERESY 1072: runs still going in their own units are watched again
     for r in _regen_pending():           # HERESY 1160: regenerations still owed their swap
         _regen_watch(r.get("job"), r.get("old"))
+    EQB_WATCH.resume()                   # HERESY 3476: the wishes for a version B still owed
     owed = api.resume_filing(api_ctx())  # HERESY 1156: the API's takes still owed a workspace are watched again
     if owed:
         print(f"[lab] {owed} API job(s) still to file into their workspaces: watched again", file=sys.stderr, flush=True)

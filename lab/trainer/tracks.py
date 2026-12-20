@@ -12,6 +12,7 @@ Their rows are tracks named SHARD.parquet#ROW; the style comes from the genres a
     .venv/bin/python lab/trainer/tracks.py unpack SET_FOLDER [--keep]   (the WAVs back, read back alike; then the parquet goes)
     .venv/bin/python lab/trainer/tracks.py info FOLDER
 """
+from pathlib import Path
 import contextlib
 import glob
 import hashlib
@@ -129,7 +130,7 @@ def pack(set_folder, keep=False, shard_bytes=SHARD_BYTES, say=print):
                 part = os.path.join(set_folder, f"tracks-{shard:05d}.parquet.part")
                 writer = pq.ParquetWriter(part, schema, compression="none")       # FLAC is compressed already
                 made.append(part)
-            writer.write_table(pa.table({"stem": [stem], "audio": [b], "caption": [open(cap, encoding="utf-8").read() if os.path.isfile(cap) else ""],
+            writer.write_table(pa.table({"stem": [stem], "audio": [b], "caption": [Path(cap).read_text(encoding="utf-8") if os.path.isfile(cap) else ""],
                                          "seconds": [len(data) / sr], "sha256": [digests[stem]]}, schema=schema))
             size += len(b)
             wav_bytes += os.path.getsize(w)

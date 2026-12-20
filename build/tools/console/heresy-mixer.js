@@ -87,7 +87,7 @@
       if (token !== S.token) return;
       S.named = d.named || []; S.lab.broken = d.broken || ""; S.lab.err = "";
       var w = d.working && d.working.state;
-      if (w && (+w.t || 0) > (+keptT || 0)) {         // Forge's is newer: the mix as it was left on another machine
+      if (w && !keepTimer && (+w.t || 0) > Math.max(+keptT || 0, +S.t || 0)) {   // Forge's is newer: the mix as it was left on another machine; 3457b: newer than a fader moved meanwhile too
         S.strips = migrate(w.strips || {}); S.versions = w.versions || {}; S.buses = busesOf(w.buses); S.ab = w.ab && w.ab.cur ? w.ab : { cur: "A", A: null, B: null };
         S.marks = marksOf(w.marks);                   // HERESY 2016
         S.t = +w.t;
@@ -605,7 +605,6 @@
       S.marks = marksOf(kept.marks);                  // HERESY 2016
       S.owner = keyOf();                              // HERESY 1545: this mix is this take's and set's
       S.t = +kept.t || 0; S.named = []; S.lab = { saved: 0, err: "", broken: "" };
-      labLoad(token, kept.t);                          // HERESY 1533: Forge's copy, when newer, replaces this browser's
       S.ab = kept.ab && kept.ab.cur ? kept.ab : { cur: "A", A: null, B: null };
       if (S.focus && names().indexOf(S.focus) < 0) S.focus = "";
       S.at = 0;

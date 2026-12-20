@@ -98,6 +98,13 @@ const barStill = () => waitFor(`!document.getAnimations().some(a => a.transition
 const synthBodies = async () => (await mockGet("mock/requests")).filter((r) => r.path === "/synth").map((r) => r.body);
 // the song page shows this take (its card is the active one)
 const showsTake = (name) => waitFor(`document.querySelector("#libList .take.is-active")?.dataset.name === ${JSON.stringify(name)}`, 4000, 50);
+// HERESY 3473: a run made of PARENT has landed and the page is done with it (it opens itself when nothing plays): the next section's take is then not
+// changed under its hand (Extend on the new sound's take, the nightly of 18.12; Loop… on the faded one)
+const landedOf = async (parent, re = /./) => {
+  await waitFor(`fetch("/library").then((r) => r.json()).then((d) => (d.takes || []).some((x) => x.parent === ${JSON.stringify(parent)} && x.name !== x.parent && ${re}.test(x.title)))`, 30000, 250);
+  await waitFor(`!document.querySelector("#libList .is-running-row")`, 15000, 100);
+  await sleep(600);
+};
 const engineOpen = (open) => waitFor(`document.getElementById("view-engine").classList.contains("is-hidden") === ${!open}`, 4000, 50);
 const toastSays = (re, timeout = 5000) => waitFor(`[...document.querySelectorAll(".toast")].some(t => ${re}.test(t.textContent))`, timeout, 50);
 
@@ -11440,7 +11447,7 @@ const bb18 = await ev(`(async () => {
     if (u.startsWith("/lab/catalog")) return json({ takes: names.map(row), workspaces: [W], trash_days: 0, locks: {}, pins: { [W]: [names[0]] }, frozen: [] });
     if (u.startsWith("/lab/collection") && opt && opt.body) return json({ ok: true });
     return real(u, opt); };
-  document.querySelector('.topbar [data-tab="collection"]').click(); window.HeresyCollection.reload(); await wait(500);
+  document.querySelector('.topbar [data-tab="collection"]').click(); window.dispatchEvent(new Event("ruach-catalog")); window.HeresyCollection.reload(); await wait(500);   // HERESY 3473: the lab changed, said as the lab says it: a read of the two takes' landing still on its way is not shared (2219)
   const side = await until(() => document.querySelector('#collSide [data-place="W2218"]'), 3000);
   if (!side) return { noside: true };
   side.click(); await wait(400);
@@ -15685,7 +15692,9 @@ const cf67Run = () => ev(`(async () => {
     const d1 = dock().getBoundingClientRect(), l1 = lanes.getBoundingClientRect();
     o.pinned = d1.left >= l1.right - 2 && d1.width > 300 && Math.abs(d1.top - l1.top) < 30;
     o.room = panel.dataset.dockRoom === "1"; o.under = d1.top >= l1.bottom - 2 && d1.left < l1.right - 100; o.width = innerWidth;   // HERESY 3162
-    const mode = async (v) => { const b = document.querySelector('#mxDock [data-act="dockmode"][data-v="' + v + '"]'); if (b) b.click(); await wait(350); };
+    // HERESY 3473: measured once its slide (transform .18s) has ended; a loaded machine's 350 ms caught it on its way (the nightly dry of 19.12)
+    const still = async () => { for (let i = 0; i < 100 && dock().getAnimations().some((a) => a.playState === "running" || a.pending); i++) await wait(50); };
+    const mode = async (v) => { const b = document.querySelector('#mxDock [data-act="dockmode"][data-v="' + v + '"]'); if (b) b.click(); await wait(350); await still(); };
     await mode("hover");
     const d2 = dock().getBoundingClientRect();
     o.hover = panel.dataset.dock === "hover" && d2.left > innerWidth - 60 && lanes.getBoundingClientRect().right > innerWidth - 80;
@@ -26826,7 +26835,11 @@ check("  a new sound for it in the player goes on the standard decode: the take'
   !!nd68snd && nd68snd.parent === nd68name && !("nar_ladder" in nd68snd) && !!String(nd68snd.semantic_tokens || "").trim(),
   nd68snd ? JSON.stringify({ parent: nd68snd.parent, keys: Object.keys(nd68snd).filter((k) => /ladder|solver|seed/.test(k)) }) : "none");
 await mockClear();
+// HERESY 3473 (the nightly of 18.12): the new sound asked for above landed between the click and Extend and opened itself under the same title, so Extend
+// was of that take: it lands first, its row no longer running, and the take reopened is known by its name
+await landedOf(nd68name, /Multistep 32/);
 await click(`#libList .take[data-name="${nd68name}"]`);   // the take reopened: a job that ended meanwhile may have shown another (29.10, twice under load)
+await showsTake(nd68name);
 await waitFor(`document.getElementById("takeTitle").textContent === "Ladder 1768 · Multistep 32"`, 4000);
 const nd68ext = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
@@ -27503,7 +27516,7 @@ section("versions and batches");
 await mockClear();
 const before = await ev(`document.querySelectorAll("#libList .take:not(.is-running-row)").length`);
 await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = v; };
-  set("title", "Batch Song"); set("style", "German synth pop, 118 BPM"); set("lmSeed", "1000"); set("soundSeed", "");
+  set("title", "Batch Song"); set("style", "German synth pop, 118 BPM MOCK-SLOW");   /* HERESY 3473: the run still live when a take is opened; on a loaded machine both passes were done by then, with nothing to go back to */ set("lmSeed", "1000"); set("soundSeed", "");
   set("versions", "2"); set("variations", "2"); set("odeSteps", "8"); set("cfg", "1.2"); set("cfgLyrics", ""); document.getElementById("cfg").dataset.touched = "1";   /* HERESY 1498: no lyrics' own CFG here: 2 KV sets a probe, as this check was made for */
   window.ruachProbeLimit(1);   /* HERESY 3124: Probes 2 at most; this card kept to one at a time (as after running out of memory with two), so the two go as two passes */
   const f = document.getElementById("outFormat"); f.value = "wav16"; f.dispatchEvent(new Event("change")); return true; })()`);
@@ -27515,7 +27528,7 @@ await ev(`(() => { const f = window.__libKept = window.fetch;
   window.fetch = function (u, o) { const s = String(u && u.url || u); return /^\\/library$/.test(s) ? new Promise((r) => setTimeout(r, 3000)).then(() => f.call(window, u, o)) : f.apply(this, arguments); };
   return true; })()`);
 await click("#generateBtn");
-const bodies = await waitFor(`fetch("/mock/requests").then(r => r.json()).then(a => { const b = a.filter(x => x.path === "/synth").map(x => x.body); return b.length >= 2 ? b : null; })`, 6000);
+const bodies = await waitFor(`fetch("/mock/requests").then(r => r.json()).then(a => { const b = a.filter(x => x.path === "/synth").map(x => x.body); return b.length >= 2 ? b : null; })`, 30000);
 await click("#libList .take:not(.is-running-row)");
 const away = await waitFor(`!document.getElementById("backToRun").classList.contains("is-hidden") && /Back to Batch Song/.test(document.getElementById("backToRunLabel").textContent)`, 3000);
 check("opening a take during a run offers the way back", !!away);
@@ -27530,7 +27543,7 @@ check("the second pass continues the music seeds (1000, 1001)", parsed[0]?.lm_se
 check("sound variations, steps, format and guidance are sent", parsed.every((p) => p.synth_batch_size === 2 && p.steps === 8 && p.output_format === "wav16" && p.cfg_scale === 1.2),
   JSON.stringify(parsed[0] && { v: parsed[0].synth_batch_size, s: parsed[0].steps, f: parsed[0].output_format, c: parsed[0].cfg_scale }));
 const batchDone = await waitFor(`document.querySelectorAll("#libList .take:not(.is-running-row)").length >= ${before + 4} &&
-  [...document.querySelectorAll("#libList .take-title")].filter(e => /^Batch Song · v\\d · sound \\d$/.test(e.textContent)).length === 4`, 30000, 250);
+  [...document.querySelectorAll("#libList .take-title")].filter(e => /^Batch Song · v\\d · sound \\d$/.test(e.textContent)).length === 4`, 90000, 250);
 const titles = await ev(`[...document.querySelectorAll("#libList .take-title")].map(e => e.textContent).filter(t => t.startsWith("Batch Song")).sort()`);
 await ev(`(window.fetch = window.__libKept, delete window.__libKept, true)`);   // HERESY 3311: the library as fast as it is again
 check("4 takes land, named v1..v2 × sound 1..2 (the library slow: each read 3 s, 3311)", !!batchDone, titles.slice(0, 3).join(" | ") + " … " + titles.slice(-1));
@@ -27575,7 +27588,8 @@ check("when it lands, the page switches to the Standard version", !!switched);
 const tipState = `(() => { const t = document.querySelector(".tip");
   if (!t.classList.contains("is-on")) return "off";
   const under = document.elementFromPoint(${lastHover.x}, ${lastHover.y}), target = under && under.closest("[data-tip]");
-  return target && target.dataset.tip === t.innerText ? "matches " + target.textContent : "stale: " + t.innerText.split("\\n")[0]; })()`;
+  const one = (x) => String(x || "").replace(/\\s+/g, " ").trim();   // HERESY 3473: the tip draws its lines as blocks, two breaks to the text's one: the new chip's own tip read as stale
+  return target && one(target.dataset.tip) === one(t.innerText) ? "matches " + target.textContent : "stale: " + t.innerText.split("\\n")[0]; })()`;
 await waitFor(`/^(off|matches)/.test(${tipState})`, 2000, 100);   // the page's 500 ms ticker closes a tip whose button went away
 const hanging = await ev(tipState);
 check("no tip is left describing a button that was repainted away", /^(off|matches)/.test(hanging), hanging);
@@ -27697,6 +27711,7 @@ const endCodes = String(endRep.semantic_tokens || "").split(",").filter((t) => t
 check("End at… asks the moment and sends the same take ending there: end_at 4, fade_out 2, its music codes cut at 4 s (100 at 25 a second; the CDP take is 5 s long), from its kept latents (decode_from), parent set, titled «· ends at 0:04»",
   !!endAsk && /^End the take at a moment/.test(endAsk.text) && endAsk.ok === "End it there" && endRep.end_at === 4 && endRep.fade_out === 2 && endCodes === 100 && endRep.duration === 4 &&
   endRep.decode_from === cdpTake && endRep.parent === cdpTake && /· ends at 0:04$/.test(endRep.title || ""), JSON.stringify({ endAsk, end_at: endRep.end_at, fade_out: endRep.fade_out, endCodes, duration: endRep.duration, decode_from: endRep.decode_from, title: endRep.title }));
+await landedOf(cdpTake, /ends at/);
 // HERESY 1169 · 1235 (Viktor 08.10.2026: «первая статичная строка фильтрации... сделай её ахуйной»; «всё, что может быть применено массово, оформи на tracks selection… всё в попап диалоги»)
 section("the Librarian: its filter window, the menu on the checked");
 // HERESY 1169 · 1241 (Viktor 08.10.2026: «Вижу визуал так же как в попап селектре воркспейса… Идея фильтра SUNO, с чекбоксами, логикой AND, OR, NOR. Фильтр прикрути как кнопку… в самый конец справа»)
@@ -27823,6 +27838,7 @@ const fiCodes = String(fiRep.semantic_tokens || "").split(",").filter((t) => t.t
 check("Fade in… asks the seconds (2 offered) and sends the same take whole with fade_in 1.5 (a comma read as a point), from its kept latents, parent set, titled «· fades in 1.5 s»",
   !!fiAsk && /^Fade the take in/.test(fiAsk.text) && fiAsk.ok === "Fade it in" && fiAsk.value === "2" && fiRep.fade_in === 1.5 && fiCodes >= 120 && !fiRep.end_at &&
   fiRep.decode_from === cdpTake && fiRep.parent === cdpTake && /· fades in 1\.5 s$/.test(fiRep.title || ""), JSON.stringify({ fiAsk, fade_in: fiRep.fade_in, fiCodes, end_at: fiRep.end_at, decode_from: fiRep.decode_from, title: fiRep.title }));
+await landedOf(cdpTake, /fades in/);
 // HERESY 1169 · 1325 (from SUNO v6, TODO.md: «A loop from the song: 1, 2, 4 or 8 bars cut on the score's bar lines, seamless, as a WAV»)
 section("Loop…: bars of the take on its score's bar lines, cut by the lab, saved as a WAV named with its bars, tempo and key");
 await ev(`document.querySelector('#tabs [data-tab="create"]').click(); true`);
@@ -28020,6 +28036,7 @@ await ev(`document.activeElement && document.activeElement.blur(); document.body
 await send("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32, text: " " });
 await send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
 check("a take is playing", !!(await waitFor(`!document.getElementById("audio").paused`, 3000)));
+await ev(`document.getElementById("audio").loop = true; true`);   // HERESY 3473: the mock's takes are 5 s; on a loaded machine the song came to its own end before the new one landed, and nothing was playing to be kept
 const playingSrc = await ev(`(document.getElementById("audio").dataset.url || document.getElementById("audio").src)`);
 await ev(`(() => { const set = (id, v) => { document.getElementById(id).value = v; };
   set("title", "Keep Playing"); set("style", "English, pop, bright female voice"); set("lyrics", "[Verse]\\nla la la");
@@ -28042,6 +28059,7 @@ const after = await ev(`({ paused: document.getElementById("audio").paused, src:
 check("the new song finished and was saved", !!landed);
 check("  the playing song kept playing (same audio, not paused)", !after.paused && after.src === playingSrc, after.paused ? "paused" : "playing");
 check("  the toast says so", /Keep Playing.*keeps playing/.test(after.toasts), after.toasts.slice(0, 160));
+await ev(`document.getElementById("audio").loop = false; true`);
 await send("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32, text: " " });
 await send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
 await waitFor(`document.getElementById("audio").paused`, 2000);
@@ -28057,6 +28075,7 @@ await ev(`document.activeElement && document.activeElement.blur(); document.body
 await send("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32, text: " " });
 await send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 });
 check("song A plays", !!(await waitFor(`!document.getElementById("audio").paused`, 3000)));
+await ev(`document.getElementById("audio").loop = true; true`);   // HERESY 3473: a 5 s take must not end by itself while a loaded machine walks through this section
 const srcA = await ev(`(document.getElementById("audio").dataset.url || document.getElementById("audio").src)`), barA = await ev(`document.getElementById("playbarTitle").textContent`);
 t = await hoverOn("#playbarTitle");
 check("the player shows just the song's name, and no tip over it (HERESY 1260: its style is on its card, at hand)", (await ev(`!document.getElementById("playbarStyle")`)) === true && !t?.on, t?.text);
@@ -28147,7 +28166,7 @@ check("a long song name wraps in the player (two lines at most) instead of being
 check("  its card says PLAYING, and the page shows it with Pause in Play's place", JSON.stringify(await playingCards()) === JSON.stringify([songA]) &&
   (await ev(`(() => { const b = document.getElementById("playHere"); return !b.classList.contains("is-hidden") && b.dataset.ui === "pause" && document.getElementById("renameInput") === null; })()`)) === true,
   JSON.stringify(await playingCards()));
-await ev(`document.getElementById("audio").pause(); true`);
+await ev(`document.getElementById("audio").pause(); document.getElementById("audio").loop = false; true`);
 await click(`#libList .take[data-name="${songB}"]`);
 await showsTake(songB);
 
@@ -31705,7 +31724,8 @@ const no64 = await ev(`(async () => {
       if (u.startsWith("/lab/derived?name=")) return json({ name: T, derived: [branch], running: [], marks: {} });
       if (u.indexOf("/peaks") >= 0) return json({ peaks: [0.1, 0.5, 0.3], seconds: 10 });
       return real(u, opt); };
-    HeresyPost.setTake({ name: T, label: "Take 1964", seconds: 10 }); await wait(600);
+    HeresyPost.setTake({ name: T, label: "Take 1964", seconds: 10 });
+    HeresyDerived.setTake({ name: T, label: "Take 1964", seconds: 10 }); await wait(600);   // as app.js hands a take over; the tree was read here only because the mock's 404 to /lab/chain passed for «no run» (until 3463)
     P.open("debuzzPanel"); await wait(300);
     const box = document.getElementById("ndBox"), tabs = box.querySelector(".nd-tabs");
     o.tabs = !!tabs && !tabs.hidden && [...tabs.querySelectorAll("[data-ndtab]")].map((b) => b.dataset.ndtab + ":" + b.getAttribute("aria-selected")).join(",");
@@ -42198,7 +42218,9 @@ section("The trash list shows each take's marks (3107): 👍 👎 🔥 💎 ⭐,
     const it = (name, x) => Object.assign({ name, day: "2026-11-23", title: "zz Trash " + name, seconds: 190, trashed: 1764000000, bytes: 4.2e7, favorite: false }, x);
     const items = [it("t1", { rating: 1, fire: true, gem: true, favorite: true, react: "love", note: "", }), it("t2", { rating: -1, fire: false, gem: false, react: "", note }),
       it("t3", { rating: 0, fire: false, gem: false, react: "", note: "" }), { name: "t4", day: "2026-11-23", title: "zz Trash t4", seconds: 60, trashed: 1764000000, bytes: 1e6 }];
-    window.fetch = (u, opt) => { const s = String(u && u.url || u); if (s.startsWith("/lab/trash") && !(opt && opt.method === "POST"))
+    let noCatalog = false;   // HERESY 3473: the Library's read failing while the trash is open
+    window.fetch = (u, opt) => { const s = String(u && u.url || u); if (noCatalog && s.startsWith("/lab/catalog")) return Promise.resolve(new Response('{"error":"not found"}', { status: 404, headers: { "Content-Type": "application/json" } }));
+      if (s.startsWith("/lab/trash") && !(opt && opt.method === "POST"))
       return Promise.resolve(new Response(JSON.stringify({ items }), { status: 200, headers: { "Content-Type": "application/json" } })); return real(u, opt); };
     try {
       document.querySelector('.topbar [data-tab="collection"]').click(); await wait(300);
@@ -42220,6 +42242,9 @@ section("The trash list shows each take's marks (3107): 👍 👎 🔥 💎 ⭐,
       const colour = (i, k) => getComputedStyle(cards[i].querySelector(".coll-tmark-" + k)).color;
       for (const th of ["igr-night", "igr-day"]) { root.dataset.theme = th; await wait(120); o[th] = { fire: colour(0, "fire"), gem: colour(0, "gem"), like: colour(0, "like"), dislike: colour(1, "dislike"), h: Math.round(cards[0].getBoundingClientRect().height) }; }
       o.inBar = cards.every((c) => { const b = c.querySelector(".coll-body").getBoundingClientRect(), m = c.querySelector(".coll-tmarks"); return !m || m.getBoundingClientRect().right <= b.right + 0.5; });
+      noCatalog = true; await Promise.resolve(window.HeresyCollection.reload()).catch(() => {}); await wait(300);
+      o.kept = { cards: document.querySelectorAll("#collGrid .coll-card").length, hint: !!document.querySelector("#collGrid .row-hint") };
+      noCatalog = false; await Promise.resolve(window.HeresyCollection.reload()).catch(() => {});
     } catch (e) { o.err = String(e && e.message || e); }
     finally {
       window.fetch = real; if (theme0) root.dataset.theme = theme0; else delete root.dataset.theme;
@@ -42229,6 +42254,8 @@ section("The trash list shows each take's marks (3107): 👍 👎 🔥 💎 ⭐,
     return o; })()`);
   check("each take shows only the marks it has: 👍 🔥 💎 ⭐ and its reaction's face; 👎 and a note; none on a take without marks or from an older lab",
     tm.marks && tm.marks[0] === "like,fire,gem,star,react" && tm.marks[1] === "dislike" && tm.react === "❤️‍🔥" && tm.reactTip === "Burning love" && tm.none.every(Boolean) && /0:60|1:00/.test(tm.oldRow) === true, JSON.stringify(tm));
+  // HERESY 3473 (the nightly dry of 19.12, red under load: «the trash shows 0 cards, not 4»): the Library's read failing late wrote the Librarian's trouble over the trash
+  check("  3473: a Library read that fails while the trash is open leaves its four cards standing", !!tm.kept && tm.kept.cards === 4 && !tm.kept.hint, JSON.stringify(tm.kept));
   check("  the note on one line, cut by its box inside the card, whole in its tip; nothing in the marks to press (read only)",
     tm.noteTipWhole && tm.noteOneLine && tm.noteInside && tm.buttons === 0 && tm.inBar, JSON.stringify({ whole: tm.noteTipWhole, one: tm.noteOneLine, inside: tm.noteInside, buttons: tm.buttons, inBar: tm.inBar }));
   check("  the Library's colours by night and by day: 🔥 orange, 💎 teal, 👍 and 👎 the theme's good and bad; the row's height the same",
@@ -45241,14 +45268,16 @@ const abN = JSON.parse(await ev(`(async () => {
   try {
     window.HeresyAB.open(sides);
     const box = await until(() => document.querySelector(".ab-back .hd-ab .ab-wait") && document.querySelector(".ab-back .hd-ab"), 3000);
-    await wait(400);                                       // the box's own entrance done
+    // HERESY 3473: the entrance (scale .98 to 1) waited out by its own animations, not 400 ms: a loaded machine measured 638 px on its way
+    const still = async (e) => { await wait(400); for (let i = 0; i < 100 && e.getAnimations().some((a) => a.playState === "running" || a.pending); i++) await wait(50); };
+    await still(box);
     const body = box.querySelector(".ab-body"), wt = box.querySelector(".ab-wait"), ps = [...wt.querySelectorAll("p")], br = r(body);
     o.wait = { w: Math.round(r(box).width), sheet: box.classList.contains("is-sheet"), max: getComputedStyle(wt).maxWidth, pMax: ps.map((p) => getComputedStyle(p).maxWidth).join(),
       edge: ps.map((p) => Math.round(br.right - r(p).right)).join(), wrapped: ps.every((p) => p.getClientRects().length >= 1 && r(p).height > px(p) * 1.5), lis: wt.querySelectorAll("li").length };
     o.f0 = px(body);
     say.hold = false;
     const tbl = await until(() => box.querySelector(".ab-tbl"), 8000);
-    await wait(400);                                       // the width's change done
+    await still(box);                                      // the width's change done
     const t = box.querySelector(".ab-tbl"), z = box.querySelector(".ab-zones"), heads = [...t.querySelector("tr").children];
     const inner = r(body), left = r(t).left - inner.left - body.clientLeft, right = inner.left + body.clientLeft + body.clientWidth - r(t).right;
     o.sheet = { w: Math.round(r(box).width), sheet: box.classList.contains("is-sheet"), f1: px(body), ft: px(t), gaps: [Math.round(left), Math.round(right)],
@@ -45263,7 +45292,7 @@ const abN = JSON.parse(await ev(`(async () => {
     say.fail = true;
     window.HeresyAB.open(sides);
     const box2 = await until(() => document.querySelector(".ab-back .hd-ab .ab-err") && document.querySelector(".ab-back .hd-ab"), 4000);
-    await wait(400);
+    if (box2) await still(box2);
     o.fail = box2 ? { w: Math.round(r(box2).width), sheet: box2.classList.contains("is-sheet"), said: box2.querySelector(".ab-err").textContent } : null;
     if (box2) { box2.querySelector(".hd-yes").click(); await wait(300); }
     o.asked = say.asked; o.left = document.querySelectorAll(".ab-back").length;
@@ -45734,8 +45763,10 @@ const ot = JSON.parse(await ev(`(async () => {
     const rf = window.fetch, asked = []; window.fetch = (u, x) => { asked.push(String((u && u.url) || u)); return rf(u, x); };   // the lab asked while it plays
     await a.play().catch(() => {});
     await until(() => !a.paused && a.currentTime > 0.6, 4000);
-    const s1 = K.ana(); await wait(1500); const s2 = K.ana(); window.fetch = rf;
-    o.run = { a: s1.frame, b: s2.frame, drawn: s2.drawn - s1.drawn, running: s2.running, t: a.currentTime, lab: asked.filter((u) => /\\/lab\\/(spectrum|inspect)/.test(u)), ms: s2.ms, bytes: s2.bytes, seconds: s2.seconds };
+    // HERESY 3473: the browser's own frames counted beside it, as the ten versions' check does (a loaded machine gave 1.5 s fewer than a dozen)
+    const R = { n: 0, on: true }, tick = () => { R.n++; if (R.on) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+    const s1 = K.ana(), r1 = R.n; await wait(1500); const s2 = K.ana(), raf = R.n - r1; R.on = false; window.fetch = rf;
+    o.run = { raf, a: s1.frame, b: s2.frame, drawn: s2.drawn - s1.drawn, running: s2.running, t: a.currentTime, lab: asked.filter((u) => /\\/lab\\/(spectrum|inspect)/.test(u)), ms: s2.ms, bytes: s2.bytes, seconds: s2.seconds };
     a.pause();
     o.ink = (() => { const c = slot.querySelector(".ana-cv"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i] > 0 ? 1 : 0; return s; })();
     await close();
@@ -45768,7 +45799,7 @@ check("  its spectrum from the lab alone (labData asked for the take, never deco
   !ot.err && ot.asked && ot.asked.length >= 1 && ot.ana && ot.ana.avg && ot.ana.bands === 6, JSON.stringify({ asked: ot.asked, ana: ot.ana }));
 check("  paused at 2.0 s: the frame drawn is the lab's frame of that second (47), the curve highest where that frame is (bin 67, ≈ 1570 Hz)",
   !ot.err && ot.paused && ot.paused.frame === ot.want.frame && Math.abs(ot.paused.peak - ot.want.hz) / ot.want.hz < 0.07 && ot.ink > 1000, JSON.stringify({ got: ot.paused, want: ot.want, ink: ot.ink }));
-check("  playing: drawn frame by frame from memory as the plain <audio> moves (in 1.5 s the frame goes on by about 35, drawn a dozen times or more), not one ask of the lab's spectrum or harmonics meanwhile, a frame drawn in under 8 ms on average", !ot.err && ot.run && ot.run.b - ot.run.a >= 25 && ot.run.drawn >= 12 && ot.run.running && ot.run.lab.length === 0 && ot.run.ms && ot.run.ms.avg < 8, JSON.stringify(ot.run));
+check("  playing: drawn frame by frame from memory as the plain <audio> moves (in 1.5 s the frame goes on by about 35, drawn a dozen times or more, or on every other frame a loaded browser has), not one ask of the lab's spectrum or harmonics meanwhile, a frame drawn in under 8 ms on average", !ot.err && ot.run && ot.run.b - ot.run.a >= 25 && ot.run.drawn >= Math.max(2, Math.min(12, Math.floor(ot.run.raf / 2))) && ot.run.running && ot.run.lab.length === 0 && ot.run.ms && ot.run.ms.avg < 8, JSON.stringify(ot.run));
 check("  the harmonics: the Artifacts node's held tones grouped by fundamental (A2 ×1 ×2 ×3; the hum alone; the whine alone), tagged music, mains, high whine; the frame buzz at 25…150 Hz by its thresholds",
   !ot.err && ot.ana && ot.ana.fams === "G1:×1 | A2:×1×2×3 | B9:×1" && ot.ana.tags === "is-bad,is-ok,is-warn" && ot.ana.buzz === "is-ok,is-ok,is-ok,is-ok,is-warn,is-bad" && ot.insp && /\/lab\/inspect\?name=/.test(ot.insp[0]) && /cached=1/.test(ot.insp[0]),
   JSON.stringify({ ana: ot.ana, insp: ot.insp }));

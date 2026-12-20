@@ -23,7 +23,7 @@ made, skipped = [], []
 with w.LOCK:
     for p in sorted(vd.glob("*.json")):
         try:
-            book = json.load(open(p, encoding="utf-8"))
+            book = json.loads(Path(p).read_text(encoding="utf-8"))
         except ValueError:
             continue
         root, vs = book.get("title") or "", [v for v in book.get("versions") or [] if isinstance(v, dict)]
@@ -49,8 +49,8 @@ with w.LOCK:
             have.add(w.stem_key(root))
     if apply and made:
         p = wd / ".backfill-2905.manifest"
-        old = json.load(open(p, encoding="utf-8")) if p.is_file() else []
-        json.dump(old + [{"at": time.time(), **m} for m in made], open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        old = json.loads(Path(p).read_text(encoding="utf-8")) if p.is_file() else []
+        Path(p).write_text(json.dumps(old + [{"at": time.time(), **m} for m in made], ensure_ascii=False, indent=1), encoding="utf-8")
 for m in made:
     print(("made  " if apply else "would ") + m["id"] + "  " + m["title"] + "  · branches " + ", ".join(m["branches"]) + f" · {m['versions']} versions · {m['takes']} takes")
 print(f"{len(made)} {'made' if apply else 'to make'}, {len(skipped)} with a document already: " + "; ".join(skipped))

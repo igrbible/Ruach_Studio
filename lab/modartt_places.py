@@ -183,7 +183,7 @@ def find(kit, slug):
     cfg = Path(kit) / "user" / f"{slug}.json"
     if cfg.is_file():
         try:
-            p = Path(os.path.expanduser(str(json.load(open(cfg, encoding="utf-8")).get("path") or "")))
+            p = Path(os.path.expanduser(str(json.loads(Path(cfg).read_text(encoding="utf-8")).get("path") or "")))
             if p.is_file() and (s == "windows" or os.access(p, os.X_OK)):
                 return p
         except (OSError, ValueError):

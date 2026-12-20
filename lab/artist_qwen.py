@@ -235,7 +235,7 @@ def modules_of(ckpt):
     elif ckpt.is_dir():
         idx = next(iter(ckpt.glob("*.safetensors.index.json")), None)
         if idx:
-            names = list(json.load(open(idx, encoding="utf-8"))["weight_map"])
+            names = list(json.loads(Path(idx).read_text(encoding="utf-8"))["weight_map"])
         else:
             from safetensors import safe_open
             for f in ckpt.glob("*.safetensors"):

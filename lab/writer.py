@@ -45,7 +45,12 @@ def stem_key(title):
 
 def _dir(kit, scope=""):
     """KIT/writer, or KIT/writer-SCOPE for a test page (?scope=NAME), as the settings do"""
-    scope = re.sub(r"[^a-z0-9_-]", "", (scope or "").lower())[:20]
+    # HERESY 3456 (the audit of 16.12.2026): a scope outside the settings' own rule (lab.scoped) is refused, never cleaned into another: «тест»
+    # wrote into KIT/writer (Viktor's own documents) and two long probe scopes cut to 20 shared one folder. Lowercase kept: the folders already on disk (writer-claude…) are named so
+    scope = (scope or "").strip()
+    if scope and not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", scope):
+        raise ValueError("bad scope")
+    scope = scope.lower()
     d = kit / (f"writer-{scope}" if scope else "writer")
     d.mkdir(exist_ok=True)
     return d
@@ -61,7 +66,7 @@ def _read(d, did):
     p = _path(d, did)
     if not p.is_file():
         raise FileNotFoundError("no such document")
-    return json.load(open(p, encoding="utf-8"))
+    return json.loads(Path(p).read_text(encoding="utf-8"))
 
 
 def _write(d, doc):
@@ -78,7 +83,7 @@ def listing(kit, scope=""):
     out = []
     for p in sorted(_dir(kit, scope).glob("*.json")):
         try:
-            d = json.load(open(p, encoding="utf-8"))
+            d = json.loads(Path(p).read_text(encoding="utf-8"))
         except ValueError:
             continue
         lyr = (d.get("lyrics") or "").strip().split("\n")
@@ -147,7 +152,7 @@ def post(kit, data, scope=""):
             src = _path(wd / ".trash", data.get("id"))
             if not src.is_file():
                 raise FileNotFoundError("no such document in the trash")
-            doc = json.load(open(src, encoding="utf-8"))
+            doc = json.loads(Path(src).read_text(encoding="utf-8"))
             if _path(wd, doc["id"]).is_file():
                 old = doc["id"]
                 doc["id"] = uuid.uuid4().hex[:12]
@@ -403,7 +408,7 @@ def _trash_list(wd):
     out = []
     for p in (wd / ".trash").glob("*.json") if (wd / ".trash").is_dir() else []:
         try:
-            d = json.load(open(p, encoding="utf-8"))
+            d = json.loads(Path(p).read_text(encoding="utf-8"))
         except ValueError:
             continue
         lyr = (d.get("lyrics") or "").strip().split("\n")
@@ -432,7 +437,7 @@ def _drafts_path(wd, did):
 
 def _drafts_read(p):
     try:
-        v = json.load(open(p, encoding="utf-8"))
+        v = json.loads(Path(p).read_text(encoding="utf-8"))
         return [r for r in v if isinstance(r, dict)] if isinstance(v, list) else []
     except (OSError, ValueError):
         return []
@@ -492,7 +497,7 @@ def _all(d):
     out = []
     for p in sorted(d.glob("*.json")) if d.is_dir() else []:
         try:
-            out.append(json.load(open(p, encoding="utf-8")))
+            out.append(json.loads(Path(p).read_text(encoding="utf-8")))
         except ValueError:
             continue
     return out
@@ -548,7 +553,7 @@ def _import(kit, wd, backup, scope=""):
         here = next((d / f"{doc['id']}.json" for d in (wd, trash) if (d / f"{doc['id']}.json").is_file()), None)
         if here is not None:
             try:
-                mine = json.load(open(here, encoding="utf-8"))
+                mine = json.loads(Path(here).read_text(encoding="utf-8"))
             except ValueError:
                 mine = {}
             if all(mine.get(f) == doc[f] for f in FIELDS) and len(mine.get("versions") or []) >= len(doc["versions"]):

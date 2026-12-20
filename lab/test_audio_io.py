@@ -131,5 +131,20 @@ with _tf.TemporaryDirectory() as _u:
     _kept = aio.set_monitor(_u, "hw:CARD=Plus,DEV=0", 48000)
     check("no monitor on the gateway's own card (refused, said); another card kept", "gateway's own card" in _said and _kept["out"] == "hw:CARD=Plus,DEV=0", (_said, _kept))
     check("cards read from both ways of naming them", aio.card_of("hw:CARD=S24,DEV=0") == "S24" and aio.card_of("plughw:4,0") == "4" and aio.card_of("pulse") == "", "")
+# HERESY 3465: the output refusing the tone ends the recorder too (it held the input for its whole -d before)
+import audio_io as _A
+_real_cmd = _A._cmd
+_A._cmd = lambda cmd: ["sleep", "30"] if cmd[0] == "arecord" else (["sh", "-c", "echo no such device >&2; exit 1"] if cmd[0] == "aplay" else _real_cmd(cmd))
+_t0 = __import__("time").time()
+try:
+    _A.loop("hw:9,0", "hw:9,0")
+    _said = ""
+except ValueError as e:
+    _said = str(e)
+_A._cmd = _real_cmd
+_left = __import__("subprocess").run(["pgrep", "-f", "^sleep 30$"], capture_output=True, text=True).stdout.split()
+check("3465: the output refused: said, and the recorder ended at once", "output refused" in _said and __import__("time").time() - _t0 < 10 and not _left,
+      (_said, _left))
+
 print("test_audio_io:", "FAILED " + ", ".join(bad) if bad else "all passed")
 sys.exit(1 if bad else 0)

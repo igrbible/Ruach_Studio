@@ -99,6 +99,7 @@
   function preDb() { return S.pre; }                  // where the hand left it, 0 dB first: never the curve's
   // what the players make into the take: null while bypassed, or with a flat curve and no preamp (the take's own file then, bit for bit)
   function params() {
+    if (S.pv) return S.pv.g ? { pre: S.pv.pre, f: BANDS.slice(), g: S.pv.g.slice() } : null;   // HERESY 3476: the EQ Transformation Preview's curve, or none
     if (!S.on) return null;
     var pre = preDb();
     if (!pre && !S.gains.some(Boolean)) return null;
@@ -107,6 +108,9 @@
   function sig() { var p = params(); return p ? L.param(p.pre, p.g) : ""; }
 
   // ------------------------------------------------------------------ changes: the setting at once, a new copy once the hand lets go
+  // HERESY 3476: while the EQ Transformation Preview is open, the players make its preset with the version's own gain into the take ({pre, g}; g null: the
+  // take's own file); null: the setting here again, which it never touches
+  function preview(o) { S.pv = o ? { pre: +o.pre || 0, g: Array.isArray(o.g) ? o.g.map(Number) : null } : null; emit(); }
   function emit() {
     var s = sig();
     if (s === S.sent) return;                          // the same curve as the players have: nothing to make
@@ -353,15 +357,16 @@
     drawCurve();
     place();                                           // its words grew or shrank: still over its button, growing upward
   }
-  function drawCurve() {
-    var c = S.pop.querySelector(".eq-curve"), w = c.clientWidth, h = c.clientHeight;
-    if (!w || !h) return;
+  function drawCurve() { var z = drawOn(S.pop.querySelector(".eq-curve"), S.gains, preDb(), S.on); if (z) S.zones = z; }
+  function drawOn(c, gains, pre, lit) {                // HERESY 3476: on any canvas (the auto-EQ's windows), the zones as drawn given back
+    var w = c.clientWidth, h = c.clientHeight;
+    if (!w || !h) return null;
     var dpr = window.devicePixelRatio || 1;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-    var g = c.getContext("2d"), cs = getComputedStyle(S.pop);
+    var g = c.getContext("2d"), cs = getComputedStyle(c);
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     var ink = cs.getPropertyValue("--ink").trim() || "#ccc", accent = cs.getPropertyValue("--amber").trim() || "#e8a33d", dim = cs.getPropertyValue("--muted").trim() || "#888";
-    var r = L.respDb(S.gains, DRAW), pre = preDb(), most = 0, k;
+    var r = L.respDb(gains, DRAW), most = 0, k;
     for (k = 0; k < r.length; k++) most = Math.max(most, Math.abs(r[k]), Math.abs(r[k] + pre));
     // HERESY 3307: a strip of ZH px over the curve for the zones' names; the curve and its dots below it, the scale they need
     var ZH = 14, PH = h - ZH;
@@ -378,7 +383,6 @@
       if (shown) { g.globalAlpha = 0.85; g.fillStyle = dim; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(label, cx, ZH / 2 + 0.5); }
       zs.items.push({ key: z[0], label: label, f0: z[1], f1: z[2], x0: Math.round(x0), x1: Math.round(x1), shown: shown, box: shown ? [Math.round(cx - tw / 2), 0, Math.ceil(tw), ZH] : null });
     });
-    S.zones = zs;
     g.font = "9px " + (cs.getPropertyValue("--mono").trim() || "monospace"); g.fillStyle = dim; g.textBaseline = "middle";
     [-12, -6, 0, 6, 12].forEach(function (db) {
       g.font = "9px " + (cs.getPropertyValue("--mono").trim() || "monospace");
@@ -389,7 +393,7 @@
       g.globalAlpha = 0.12; g.fillStyle = ink; g.fillRect(Math.round(X(f)), 0, 1, h);
       g.globalAlpha = 0.6; g.fillStyle = dim; g.textAlign = "left"; g.textBaseline = "bottom"; g.fillText(["100", "1k", "10k"][i], X(f) + 3, h - 1);
     });
-    var col = S.on ? accent : dim;
+    var col = lit ? accent : dim;
     g.globalAlpha = 1; g.textBaseline = "middle";
     g.font = "9px " + (cs.getPropertyValue("--mono").trim() || "monospace");
     g.beginPath(); g.moveTo(0, Y(0));
@@ -404,7 +408,8 @@
       g.setLineDash([3, 3]); g.globalAlpha = 0.55; g.lineWidth = 1; g.stroke(); g.setLineDash([]);
     }
     g.globalAlpha = 1;
-    BANDS.forEach(function (f, i) { if (!S.gains[i]) return; g.beginPath(); g.arc(X(f), Y(S.gains[i]), 2, 0, 2 * Math.PI); g.fillStyle = col; g.fill(); });   // each fader's own height at its centre
+    BANDS.forEach(function (f, i) { if (!gains[i]) return; g.beginPath(); g.arc(X(f), Y(gains[i]), 2, 0, 2 * Math.PI); g.fillStyle = col; g.fill(); });   // each fader's own height at its centre
+    return zs;
   }
   function place() {                                    // pinned by its bottom over its button (over the player when the fit stepped the button aside): it grows upward
     var p = S.pop, a = S.anchor;
@@ -505,7 +510,7 @@
   setTimeout(mineLoad, 0);                             // 3307: his own presets' names for the popup and the compare window's sign
   window.addEventListener("ruach-lang", function () { if (S.pop && !S.pop.hidden) { paintList(); drawCurve(); } });   // 3307: the zones' names are drawn, not walked
   wireButton(document.getElementById("eqBtn"));
-  window.HeresyEq = { bands: BANDS, presets: LIST, state: state, params: params, report: report,
+  window.HeresyEq = { bands: BANDS, presets: LIST, state: state, params: params, report: report, preview: preview, draw: drawOn,
     set: function (o) {                                // for the checks: as a hand would, the copy asked at once
       o = o || {};
       if (o.preset) { var pr = presetOf(o.preset); if (pr) { S.preset = o.preset; S.gains = pr.gains.slice(); S.on = true; } }

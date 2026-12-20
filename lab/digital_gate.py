@@ -19,6 +19,7 @@ blocks at N×, so a long song costs no more memory than a short one.
 
     digital_gate.py IN OUT.flac PARAMS.json    → one line of JSON: what was set, the harmonics it adds to a −12 dBFS tone, levels
 """
+from pathlib import Path
 import json
 import math
 import sys
@@ -321,7 +322,7 @@ def process(x, sr, raw):
 def main():
     t0 = time.time()
     src, dst, pfile = sys.argv[1], sys.argv[2], sys.argv[3]
-    raw = json.load(open(pfile, encoding="utf-8"))
+    raw = json.loads(Path(pfile).read_text(encoding="utf-8"))
     x, sr = sf.read(src, dtype="float64", always_2d=True)
     y, rep = process(x, sr, raw)
     sf.write(dst, y.astype(np.float32), sr, subtype="PCM_24")

@@ -19,6 +19,7 @@ import tempfile
 from pathlib import Path
 
 import paths                       # HERESY 2330: where the weights live
+import backups                                     # HERESY 3456: read_or_empty
 
 GROUPS = ("acoustic_piano", "electric_piano", "chromatic_percussion", "organ", "acoustic_guitar", "clean_electric_guitar",
           "distorted_electric_guitar", "acoustic_bass", "electric_bass", "violin", "viola", "cello", "contrabass", "orchestral_harp", "timpani",
@@ -402,14 +403,14 @@ def part(notes, which):
 
 def load_notes(folder):
     """A MIDI set's notes.json (lab.py midi_async's derived/midi-*/): its notes and its instruments."""
-    d = json.load(open(os.path.join(folder, "notes.json"), encoding="utf-8"))
+    d = json.loads(Path(os.path.join(folder, "notes.json")).read_text(encoding="utf-8"))
     return d.get("notes", []), d.get("instruments", [])
 
 
 def given_velocities(folder, n):
     """HERESY 3118: the velocities a MIDI set carries for its n notes (a file of one's own, midi_lanes.py), or None (MuScriptor's: measured)."""
     try:
-        v = json.load(open(os.path.join(folder, "notes.json"), encoding="utf-8")).get("velocities")
+        v = json.loads(Path(os.path.join(folder, "notes.json")).read_text(encoding="utf-8")).get("velocities")
     except (OSError, ValueError):
         return None
     return [max(1, min(127, int(x))) for x in v] if isinstance(v, list) and len(v) == n else None
@@ -435,7 +436,7 @@ def map_file(kit, d=None):
 
 def _read_map(f):
     try:
-        m = json.load(open(f, encoding="utf-8")).get("map", {})
+        m = json.loads(Path(f).read_text(encoding="utf-8")).get("map", {})
     except (OSError, ValueError):
         m = {}
     return {g: m[g] for g in GROUPS if isinstance(m.get(g), dict)}
@@ -458,10 +459,8 @@ def set_map(kit, group, inst, d=None):
             if not (paths.at(paths.REFINER_INSTRUMENTS, kit) / f.get("file", "")).is_file():
                 raise FileNotFoundError(f"no instrument {f.get('file')}")
     f = map_file(kit, d)
-    try:
-        doc = json.load(open(f, encoding="utf-8"))
-    except (OSError, ValueError):
-        doc = {}
+    doc = backups.read_or_empty(f, {})                  # HERESY 3456: the map is not written back empty over a held file
+    doc = doc if isinstance(doc, dict) else {}
     m = doc.get("map", {})
     if inst is None:
         m.pop(group, None)
@@ -470,7 +469,7 @@ def set_map(kit, group, inst, d=None):
     doc["map"] = m
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".part")
-    json.dump(doc, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    Path(tmp).write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(f)
     return instrument_map(kit, d)
 
@@ -479,7 +478,7 @@ def midi_set_of(d, source, only):
     """A take's MIDI set made from `source` with `only` (lab.py midi_async's derived/midi-*), the newest, or None."""
     for man in sorted(Path(d).glob("derived/midi-*/manifest.json"), reverse=True):
         try:
-            m = json.load(open(man, encoding="utf-8"))
+            m = json.loads(Path(man).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if m.get("source") == source and m.get("only", "") == only and (man.parent / "notes.json").is_file():
@@ -522,7 +521,7 @@ def make_version(kit, d, source, inst=None, mode="instead", shift=12, size="", j
                "files": [{"file": "song.mid", "path": f"derived/{did}/song.mid", "kind": "midi", "title": "MIDI"},
                          {"file": "notes.json", "path": f"derived/{did}/notes.json", "kind": "text", "title": "the notes"}],
                "created": _t.strftime("%Y-%m-%d %H:%M")}
-        json.dump(man, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        Path(tmp / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
         tmp.rename(folder)
     notes, _inst = load_notes(folder)
     if not notes:
@@ -580,7 +579,7 @@ def make_version(kit, d, source, inst=None, mode="instead", shift=12, size="", j
            "lowered_db": round(20 * np.log10(0.98 / peak), 2) if peak > 0.98 else 0.0,
            "files": [{"file": name, "name": f"MIDI · {label} · {shown}", "path": f"derived/{oid}/{name}", "source": source, "kind": "audio"}],
            "created": _t.strftime("%Y-%m-%d %H:%M")}
-    json.dump(man, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    Path(tmp / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.rename(d / "derived" / oid)
     return man
 
@@ -643,7 +642,7 @@ def sounds(kit, inst, stem):
     import numpy as np
     import soundfile as sf
     store = paths.at(paths.REFINER_INSTRUMENTS, kit) / KEYMAPS / SOUNDS
-    seen = json.load(open(store, encoding="utf-8")) if store.is_file() else {}
+    seen = json.loads(Path(store).read_text(encoding="utf-8")) if store.is_file() else {}
     files = [r[2]["file"] for r in inst["ranges"]] if inst["kind"] == "split" else [inst["file"]]
     tag = "|".join(files + [stem, inst.get("keymap", ""), str(inst.get("preset", ""))])
     if tag in seen:
@@ -661,10 +660,10 @@ def sounds(kit, inst, stem):
         except Exception:                             # noqa: BLE001 — a set that will not render is offered nothing, said in its peak
             return -120.0
     peak = round(float(20 * np.log10(np.abs(a).max() + 1e-9)), 1)
-    seen = json.load(open(store, encoding="utf-8")) if store.is_file() else {}
+    seen = json.loads(Path(store).read_text(encoding="utf-8")) if store.is_file() else {}
     seen[tag] = peak
     store.parent.mkdir(parents=True, exist_ok=True)
-    json.dump(seen, open(store, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    Path(store).write_text(json.dumps(seen, ensure_ascii=False, indent=1), encoding="utf-8")
     return peak
 
 
@@ -759,7 +758,7 @@ def keymap(kit, inst, fresh=False):
     root = paths.at(paths.REFINER_INSTRUMENTS, kit)
     cache = root / KEYMAPS / (inst["file"].replace("/", "__") + ".json")
     if cache.is_file() and not fresh:
-        km = json.load(open(cache, encoding="utf-8"))
+        km = json.loads(Path(cache).read_text(encoding="utf-8"))
         if km.get("v") == 2:                          # 1891: one of the first reading (an octave slip a hole) is heard again
             return km
     rows = probe(kit, inst)
@@ -774,7 +773,7 @@ def keymap(kit, inst, fresh=False):
     keys = sorted(k for k, _db, p, _c in rows if lo <= k <= hi and (p is None or near(p - k - off)))   # 1891: no pitch heard is a pluck missed
     km = {"v": 2, "file": inst["file"], "offset": off, "low": lo, "high": hi, "keys": keys, "sounding": len(rows)}
     cache.parent.mkdir(parents=True, exist_ok=True)
-    json.dump(km, open(cache, "w", encoding="utf-8"), indent=1)
+    Path(cache).write_text(json.dumps(km, indent=1), encoding="utf-8")
     return km
 
 

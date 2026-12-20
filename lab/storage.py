@@ -168,7 +168,7 @@ def merge(node):
 
 def _json(p):
     try:
-        v = json.load(open(p, encoding="utf-8"))
+        v = json.loads(Path(p).read_text(encoding="utf-8"))
         return v if isinstance(v, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -458,6 +458,10 @@ def _running():
         H["say"](f"[storage] {S['error']}")
     else:
         S["error"] = ""
+    try:
+        p.stderr.close()                                 # HERESY 3469: read or not, its pipe closed once it ended
+    except (OSError, ValueError, AttributeError):
+        pass
     return False
 
 

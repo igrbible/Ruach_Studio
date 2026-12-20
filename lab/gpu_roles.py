@@ -48,7 +48,7 @@ _LAST = {}                                           # HERESY 1430: the last use
 def load(kit, cards):
     roles = defaults(cards)
     try:
-        saved = json.load(open(path(kit), encoding="utf-8"))
+        saved = json.loads(Path(path(kit)).read_text(encoding="utf-8"))
         if not isinstance(saved, dict):
             raise ValueError("not an object")
         _LAST.clear()
@@ -80,7 +80,7 @@ def _engine(v):
 
 def _saved_engine(kit):
     try:
-        got = json.load(open(path(kit), encoding="utf-8"))
+        got = json.loads(Path(path(kit)).read_text(encoding="utf-8"))
         return _engine(got.get("engine") if isinstance(got, dict) else None)
     except (OSError, ValueError):
         return _engine(_LAST.get("engine"))
@@ -103,7 +103,7 @@ def save_engine(kit, engine):
     if v != "auto" and v not in engine_kind.KINDS:
         raise ValueError(f"engine: one of auto, {', '.join(engine_kind.KINDS)}")
     try:
-        out = json.load(open(path(kit), encoding="utf-8"))
+        out = json.loads(Path(path(kit)).read_text(encoding="utf-8"))
         if not isinstance(out, dict):
             raise ValueError("not an object")
     except FileNotFoundError:

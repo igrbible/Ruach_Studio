@@ -32,6 +32,7 @@ from pathlib import Path
 
 import hf_access                   # the one-time token and the gates (night 11→12.11.2026)
 import paths                       # HERESY 2330: where the weights live
+import winx                        # HERESY 3469: a run ended and its pipe closed on every path
 
 # what the install brings, part by part (fetch-heresy.sh --only NAME): what a fetch of the whole part takes, measured on the
 # Forge 10.10.2026 (HERESY 1290: the extras come converted, from goldhub/Ruach_Studio_Models_v2: nothing is made here any more)
@@ -388,11 +389,39 @@ def _extras(kit):
     return out
 
 
-def _strip(kit, text):
+def _root_forms(kit, nt=None):
+    r"""HERESY 3471 (the audit of 17.12.2026): every way a line may name the Studio's folder: as given and as resolved, each with either slash, as
+    Windows' long-path form \\?\D:\... (\\?\UNC\server\... for a share), and as Git Bash's MSYS form /d/... (a drive letter as the first folder);
+    with its separator after it, the longest first. nt: Windows' forms too (by default where the lab runs on Windows)."""
+    nt = os.name == "nt" if nt is None else nt
+    out = set()
     for root in {str(kit), os.path.realpath(kit)}:
-        for sep in {"/", os.sep}:                   # HERESY 2983: and C:\RuachStudio\ where Windows says it so
-            text = text.replace(root + sep, "")
-    return text
+        root = root.rstrip("/\\") or root
+        if root.startswith("\\\\?\\UNC\\"):
+            root = "\\\\" + root[8:]
+        elif root.startswith(("\\\\?\\", "//?/")):
+            root = root[4:]
+        bases = {root}
+        if nt:
+            back, fwd = root.replace("/", "\\"), root.replace("\\", "/")
+            if len(fwd) >= 3 and fwd[0] == "/" and fwd[1].isalpha() and fwd[2] == "/":   # given as /d/...: its D: forms
+                fwd = fwd[1].upper() + ":" + fwd[2:]
+                back = fwd.replace("/", "\\")
+            bases |= {back, fwd}
+            if len(fwd) >= 2 and fwd[1] == ":" and fwd[0].isalpha():   # D:/RuachStudio: \\?\D:\RuachStudio and /d/RuachStudio
+                bases |= {"\\\\?\\" + back, "/" + fwd[0].lower() + fwd[2:]}
+            elif fwd.startswith("//"):                                 # \\server\share: \\?\UNC\server\share
+                bases |= {"\\\\?\\UNC\\" + back[2:]}
+        for b in bases:
+            out |= {b + "/", b + "\\"}
+    return sorted(out, key=len, reverse=True)
+
+
+def _strip(kit, text, nt=None):
+    r"""The Studio's folder taken out of a downloader's line, in whatever form the line names it (HERESY 2983: either slash; 3471: \\?\, the MSYS
+    /d/... of Git Bash, the drive letter in either case on Windows)."""
+    nt = os.name == "nt" if nt is None else nt
+    return re.sub("|".join(re.escape(f) for f in _root_forms(kit, nt)), "", text, flags=re.IGNORECASE if nt else 0)
 
 
 def _last_run(kit):
@@ -717,14 +746,18 @@ def _say_py(kit, env):
         return 1
     p = subprocess.Popen([sys.executable, str(script), "--transcriber-only", "--yes"], cwd=str(kit), env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", encoding="utf-8")
-    for line in p.stdout:
-        line = hf_access.scrub(_strip(kit, line.rstrip("\n")))
-        with LOCK:
-            JOB["lines"].append(line)
-            del JOB["lines"][:-1000]
-            if JOB["kind"] == "fetch" and re.match(r"^done\s+" + re.escape(paths.MISC) + "/SheetSage", line):   # the engine lists them when it starts
-                JOB["restart"] = True
-    return p.wait()
+    try:                                            # HERESY 3469: a throw while reading ends the run and closes its pipe
+        for line in p.stdout:
+            line = hf_access.scrub(_strip(kit, line.rstrip("\n")))
+            with LOCK:
+                JOB["lines"].append(line)
+                del JOB["lines"][:-1000]
+                if JOB["kind"] == "fetch" and re.match(r"^done\s+" + re.escape(paths.MISC) + "/SheetSage", line):   # the engine lists them when it starts
+                    JOB["restart"] = True
+        p.wait()
+    finally:
+        rc = winx.end_proc(p)
+    return rc
 
 
 def _twin(kit):
@@ -742,6 +775,9 @@ def _say(kit, args, token=None):
     if token:                                       # else whatever the user's own environment holds, as before
         env["HF_TOKEN"] = token
     bash = _bash()
+    if (os.name == "nt" or sys.platform == "darwin") and _twin(kit):   # HERESY 3460 (kagefu, #42; the audit of 17.12): the twin wherever bash is not
+        bash = None                                 # Linux's own: Git Bash refused a regex and runs uv's audio-separator.exe launcher; macOS's /bin/bash 3.2
+                                                    # kept quotes in every path and has no mapfile. The twin is what the VM rounds drove
     if bash is None and _base_only(args):           # HERESY 2952: the transcriber and its Refined mode come without Git for Windows too
         return _say_py(kit, env)
     twin = _twin(kit) if bash is None else None
@@ -757,19 +793,23 @@ def _say(kit, args, token=None):
     cmd = [sys.executable, str(twin)] + args if twin else [bash, str(kit / "heresy" / "fetch-heresy.sh")] + args
     p = subprocess.Popen(cmd, cwd=str(kit), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                          errors="replace", encoding="utf-8" if twin else None)
-    for line in p.stdout:
-        line = hf_access.scrub(_strip(kit, line.rstrip("\n")))
-        with LOCK:
-            JOB["lines"].append(line)
-            del JOB["lines"][:-1000]
-            m = SUM.match(line)
-            if m:
-                JOB["counts"] = dict(zip(("here", "unknown", "differs", "fetched", "missing", "failed"), map(int, m.groups())))
-            # a backbone, a decoder or the sliders: the engine reads those when it starts (LoRAs it reads each time); HERESY 2330: the engine's
-            # own folder and the transcriber's, no other room's
-            if JOB["kind"] == "fetch" and re.match(r"^fetched\s+(" + re.escape(paths.ENGINE) + "/|" + re.escape(paths.MISC) + "/SheetSage|legacy and blend decoders)", line):   # 1449: no sliders
-                JOB["restart"] = True
-    return p.wait()
+    try:                                            # HERESY 3469: a throw while reading ends the run and closes its pipe
+        for line in p.stdout:
+            line = hf_access.scrub(_strip(kit, line.rstrip("\n")))
+            with LOCK:
+                JOB["lines"].append(line)
+                del JOB["lines"][:-1000]
+                m = SUM.match(line)
+                if m:
+                    JOB["counts"] = dict(zip(("here", "unknown", "differs", "fetched", "missing", "failed"), map(int, m.groups())))
+                # a backbone, a decoder or the sliders: the engine reads those when it starts (LoRAs it reads each time); HERESY 2330: the engine's
+                # own folder and the transcriber's, no other room's
+                if JOB["kind"] == "fetch" and re.match(r"^fetched\s+(" + re.escape(paths.ENGINE) + "/|" + re.escape(paths.MISC) + "/SheetSage|legacy and blend decoders)", line):   # 1449: no sliders
+                    JOB["restart"] = True
+        p.wait()
+    finally:
+        rc = winx.end_proc(p)
+    return rc
 
 
 def _signed(rc):
@@ -821,7 +861,7 @@ def _run(kit, args, then_check, token=None):
                 JOB["counts"] = counts
         with LOCK:
             JOB["status"] = "done" if rc == 0 else "failed"
-    except (OSError, subprocess.SubprocessError) as e:
+    except Exception as e:                           # HERESY 3461: any failure ends the run (it stayed «running» till a restart)
         with LOCK:
             JOB["lines"].append(f"failed: {e}")
             JOB["status"] = "failed"

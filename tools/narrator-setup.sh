@@ -40,6 +40,7 @@ while [ $# -gt 0 ]; do
 done
 case "$QUANT" in auto|Q4_K|Q6_K|Q8_0) ;; *) echo "--quant takes Q4_K, Q6_K or Q8_0"; exit 2 ;; esac
 # HERESY 2441: the quant fetched when none is asked: Q8_0 on a card of 24 GB (a 3090 says 24576 MiB; 23000 as lab/weights.py judges the tiers), else Q4_K
+be_word() { case $1 in cuda) echo card ;; vulkan) echo "Intel card (Vulkan)" ;; *) echo processor ;; esac; }   # 3460: a case inside $( ) is a syntax error to bash 3.2
 biggest_mb() { command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | sort -n | tail -1 | tr -dc 0-9; }
 if [ "$QUANT" = auto ]; then
   MB=$(biggest_mb); MB=${MB:-0}
@@ -130,7 +131,7 @@ build() {
   [ -n "$nv" ] && export PATH="$(dirname "$nv"):$PATH"
   local args=(--backend "$be" --model-set custom --models fish_drama3 --target audiocpp_server -j "${NARRATOR_JOBS:-$(nproc)}")   # NARRATOR_JOBS: fewer compilers beside other work
   [ "$be" = cuda ] && args+=(--cuda-arch native)
-  echo "${B}building audio.cpp's server for the $(case $be in cuda) echo card ;; vulkan) echo "Intel card (Vulkan)" ;; *) echo processor ;; esac)${X} ${D}(build/audio.cpp, fish_drama3 only; the log in tmp/narrator-build.log)${X}"
+  echo "${B}building audio.cpp's server for the $(be_word "$be")${X} ${D}(build/audio.cpp, fish_drama3 only; the log in tmp/narrator-build.log)${X}"
   mkdir -p "$ROOT/tmp"
   if ( cd "$SRC" && bash scripts/build_linux.sh "${args[@]}" ) >"$ROOT/tmp/narrator-build.log" 2>&1 && server "$be" >/dev/null; then
     echo "${G}built${X}     $(server "$be")"

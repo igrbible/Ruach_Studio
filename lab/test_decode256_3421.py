@@ -100,7 +100,7 @@ else:
     check("its request: vae rs-256, the take its parent, the same sound seed, the rest the take's", req.get("vae") == "rs-256" and req.get("parent") == T
           and req.get("seed") == 4242 and req.get("title") == "Test song", req)
     meta = json.loads((v / "meta.json").read_text(encoding="utf-8")) if (v / "meta.json").is_file() else {}
-    check("its meta: the chain and its files said, the take's favourite not carried over", (meta.get("decoded_by") or {}).get("chain") == "RS 256 · U1"
+    check("its meta: the chain and its files said, the take's favourite not carried over", ((meta.get("decoded_by") or {}).get("chain") or "").startswith("RS 256 · U1")   # 3428: «RS 256 · U1 165K · D256 60K»
           and "favorite" not in meta and meta.get("seconds") == 3.0, meta)
     check("its latents are the take's, byte for byte", (v / "latents.f32").read_bytes() == (lab.OUTPUTS / T / "latents.f32").read_bytes())
     t1 = time.time()

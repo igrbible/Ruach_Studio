@@ -23,7 +23,7 @@ import vst_host  # noqa: E402
 def main():
     t0 = time.time()
     audio, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    p = json.load(open(pfile, encoding="utf-8"))
+    p = json.loads(Path(pfile).read_text(encoding="utf-8"))
     name = str(p.get("plugin") or "").strip()
     if not name:
         raise SystemExit("choose a plugin: none is chosen for this step")

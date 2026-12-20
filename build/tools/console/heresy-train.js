@@ -1456,7 +1456,7 @@
           if (j.status === "running") return setTimeout(poll, 1500);
           $("trMake").disabled = false;
           if (j.status === "done") { state.set = name; keep("yue2.trSet", name); toast("The set " + name + " is made"); load().then(function () { showPane("train"); }); }
-        });
+        }).catch(function (e) { $("trMake").disabled = false; $("trMakeState").textContent = "failed: " + e.message; toast(e.message, true); });   // HERESY 3463: a lab restarted mid-set
       })();
     }).catch(function (e) { $("trMake").disabled = false; toast(e.message, true); });
   }

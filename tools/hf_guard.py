@@ -61,7 +61,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                                   # the Studio: this file is in its tools/
 sys.path.insert(0, HERE)
-from hf_expect import expected_files  # noqa: E402  the pinned lists, and their cache in tmp/hf/expect
+from hf_expect import expected_files, native_dir, repo_prefix  # noqa: E402  the pinned lists, and their cache in tmp/hf/expect; 3471: paths read alike
 try:                                                           # the second channels (Viktor 21.11.2026): none when the module is not here
     import hf_channels  # noqa: E402
 except ImportError:
@@ -293,6 +293,7 @@ def expect(repo, rev, path, remote, man):
 
 
 def local_rel(path, strip):
+    strip = repo_prefix(strip)                  # HERESY 3471: a prefix with Windows' backslashes or a leading ./ reads as the repo's own
     return path[len(strip):] if strip and path.startswith(strip) else path
 
 
@@ -368,7 +369,7 @@ def read_list(repo, rev):
 
 
 def cmd_download(a, verify_only=False):
-    repo, rev, top = a.repo, a.revision, os.path.abspath(a.local_dir)
+    repo, rev, top = a.repo, a.revision, os.path.abspath(native_dir(a.local_dir))   # HERESY 3471: Git Bash's /d/… read as D:/…
     if not PIN.fullmatch(rev):
         if ours(repo):
             print(f"{R}refused{X}   {repo} @ {rev}: not a pinned commit; our files come only at the commit heresy/hf-revisions.txt pins")
@@ -570,7 +571,7 @@ def cmd_upload(a, api=None, fetch_back=None):
         api = api or HfApi()
         fetch_back = fetch_back or (lambda repo, path, rev, into: hf_hub_download(repo, path, revision=rev, local_dir=into))
     from huggingface_hub import CommitOperationAdd, CommitOperationDelete
-    folder = os.path.abspath(a.folder)
+    folder = os.path.abspath(native_dir(a.folder))   # HERESY 3471
     files = a.files or sorted(os.path.relpath(os.path.join(d, n), folder) for d, ds, ns in os.walk(folder)
                               for n in ns if not os.path.relpath(d, folder).split(os.sep)[0] in (".cache", ".git"))
     if not files:

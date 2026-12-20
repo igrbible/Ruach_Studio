@@ -247,6 +247,28 @@ Every strength sits on a **road**: green is safe, yellow is its limit, red is pa
 
 **A conservative recipe for Russian** (Viktor's, by ear): the score planner at temperature 0.85, top-p 0.92, top-k 40, the music tokens at 0.85, 0.93, 80, the repetition penalties 1.005 and 1.3 over a window of 100, guidance 1.6 with the lyrics' own 2.2; 48 denoising steps with AB2; up to 10:00. No speeding up, rap at a moderate pace. It is the built-in preset *Musical Heresy of Creator's Ear*, his to set: 💾 over it keeps his values on Forge, 🗑 brings these back.
 
+### Auto-EQ: Versions A and B
+
+**Auto-EQ on denoise**, under the Style, is off until you turn it on. With it on, each new take is decoded as always, and then the Studio makes a copy of it through a preset of the player's equalizer. The take as always is version A, and nothing touches it. The equalized copy is version B, under the same card: the card's EQ button plays A and each B from the same second, downloads a B, deletes it and brings a deleted one back. There is one B a preset at most. A card moved to the trash takes both with it, and both come back.
+
+The preset is picked by the style's words, tag by tag from the first: the first genre of the table decides; with no genre, the first instrument; with neither, *Tame sand*. The button beside the switch shows the preset and its curve; there you can also choose one preset for every song.
+
+| Preset | Genres | Instruments |
+| --- | --- | --- |
+| Speech clarity | `spoken word`, `audiobook`, `narration`, `podcast`, `poetry reading` | — |
+| Hip-hop and trap | `hip-hop`, `hip hop`, `hiphop`, `rap`, `trap`, `drill`, `boom bap`, `phonk`, `grime`, `reggaeton`, `dancehall` | `808`, `808s`, `trap drums`, `turntables`, `scratches` |
+| Rock | `rock`, `pop rock`, `metal`, `metalcore`, `punk`, `grunge`, `hardcore`, `shoegaze`, `blues rock`, `rock ballad`, `power ballad`, `rock opera`, `rock anthem` | `distorted guitar`, `distorted guitars`, `electric guitar`, `electric guitars`, `overdriven guitar`, `power chords`, `double kick` |
+| Electronic | `electronic`, `electronica`, `edm`, `house`, `techno`, `trance`, `dubstep`, `drum and bass`, `drum & bass`, `dnb`, `synthwave`, `synth-pop`, `synthpop`, `synth pop`, `electropop`, `eurodance`, `electro`, `breakbeat`, `idm`, `hardstyle`, `industrial`, `disco` | `synth`, `synths`, `synthesizer`, `synthesizers`, `drum machine`, `arpeggiator`, `four-on-the-floor` |
+| Jazz | `jazz`, `swing`, `bebop`, `bossa nova`, `big band`, `ragtime`, `dixieland`, `smooth jazz` | `saxophone`, `sax`, `upright bass`, `double bass`, `brushed drums`, `muted trumpet`, `vibraphone` |
+| Classical | `classical`, `orchestral`, `symphonic`, `symphony`, `baroque`, `opera`, `operatic`, `chamber`, `choral`, `a cappella`, `gregorian`, `cinematic`, `film score`, `soundtrack`, `romantic era`, `oratorio`, `requiem`, `neoclassical`, `ambient`, `new age` | `strings`, `string quartet`, `orchestra`, `choir`, `harpsichord`, `pipe organ`, `cello`, `violin`, `violins`, `french horn`, `timpani`, `grand piano` |
+| Acoustic | `acoustic`, `folk`, `country`, `bluegrass`, `singer-songwriter`, `americana`, `bard song`, `klezmer`, `celtic`, `flamenco`, `fado`, `unplugged`, `campfire` | `acoustic guitar`, `acoustic guitars`, `nylon guitar`, `banjo`, `mandolin`, `ukulele`, `fiddle`, `harmonica`, `accordion`, `bandura`, `balalaika`, `bouzouki`, `harp` |
+| Warmer | `soul`, `r&b`, `rnb`, `funk`, `lo-fi`, `lofi`, `blues`, `gospel`, `reggae`, `dub`, `neo-soul`, `motown`, `chanson`, `lullaby` | `rhodes`, `hammond`, `hammond organ`, `electric piano`, `fretless bass` |
+| Pop | `pop`, `worship`, `schlager`, `j-pop`, `k-pop`, `dance`, `indie`, `musical`, `christian`, `ballad`, `power pop`, `estrada` | `piano`, `handclaps`, `claps` |
+
+**EQ Transformation Preview…** in a take's menu lets you hear the presets on a take you already have, A and B switched at the same second, and keep one as B. With several takes selected in a workspace of your own it applies to all of them; never in All Workspaces.
+
+The peaks of B stay at those of A: where the curve raises them, the whole copy is turned down by one plain gain, shown in the EQ button's menu. There is no compressor and no limiter. A B is never equalized or processed again: the Refiner takes A, and its **Equalizer** step applies the same preset. In the API it is `auto_eq` of `POST /api/v1/songs`: `true`, or a preset such as `"rock"`.
+
 ### Create ABC Score, and Generate
 
 - **Create ABC Score** (Setup → Score, under *The model writes it*, beside **Several scores**) writes the score and stops: read it, edit it, then *Generate* renders exactly that score. A score already in the field is written over, after a question.

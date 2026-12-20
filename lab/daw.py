@@ -19,6 +19,7 @@ import numpy as np
 import soundfile as sf
 
 import stem_engines
+import lineage                                     # HERESY 3456: bad_take
 
 PARTS = {"instrumental": ("drums", "bass", "other", "guitar", "piano", "winds"), "vocals": ("lead_vocal", "backing_vocals")}
 KIT = ("kick", "snare", "toms", "hihat", "ride", "crash")   # HERESY 3085: the drum kit's pieces beside the whole drums: these wait while the drums play
@@ -55,7 +56,7 @@ def other_splits(d, rel_set, seconds, rate):
         if orel == rel_set or od.name.endswith(".part"):
             continue
         try:
-            man = json.load(open(mp, encoding="utf-8"))
+            man = json.loads(Path(mp).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if man.get("kind") != "stems":
@@ -77,7 +78,7 @@ def other_splits(d, rel_set, seconds, rate):
 def set_info(d, rel, derived):
     """The DAW's strips of the set at `rel` (derived/stems-…) of take folder `d`; `derived`: the take's branch manifests."""
     sd = _inside(d, rel)
-    man = json.load(open(sd / "manifest.json", encoding="utf-8"))
+    man = json.loads(Path(sd / "manifest.json").read_text(encoding="utf-8"))
     if man.get("kind") != "stems":
         raise ValueError(f"{rel} is not a set of stems")
     files = [f for f in man.get("files", []) if (sd / f["file"]).is_file()]
@@ -404,7 +405,7 @@ def ref_path(outputs, refs_dir, spec):
     if not spec.startswith("take:"):
         raise ValueError("a reference is take:NAME, take:NAME:PATH or own:ID")
     name, _, rel = spec[5:].partition(":")
-    if not name or "/" in name or name.startswith("."):
+    if lineage.bad_take(name):
         raise ValueError("bad take name")
     d = Path(outputs) / name
     if not (d / "meta.json").is_file():

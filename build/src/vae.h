@@ -15,6 +15,7 @@
 // (.weights_f32: the release is float32 only); a file without those keys is Standard and loads as before.
 
 #pragma once
+#include "engine-fail.h"
 #include "backend.h"
 #include "ggml-backend.h"
 #include "ggml.h"
@@ -178,11 +179,11 @@ static void vae_load_bias(struct ggml_tensor * dst, const GGUFModel & gf, const 
 }
 
 // Load model
-static void vae_ggml_load(VAEGGML * m, const char * path) {
+static bool vae_ggml_load(VAEGGML * m, const char * path) {
     GGUFModel gf = {};
     if (!gf_load(&gf, path)) {
         fprintf(stderr, "[VAE] FATAL: cannot load %s\n", path);
-        exit(1);
+        engine_fail(std::string("cannot load ") + path);
     }
 
     static const int strides[]   = { 6, 5, 4, 4, 2, 2 };
@@ -207,7 +208,7 @@ static void vae_ggml_load(VAEGGML * m, const char * path) {
     (void) f32_key;
     if (m->n_pre < 0 || m->n_pre > 3 || n_extra < 0 || n_extra > 3) {
         fprintf(stderr, "[VAE] FATAL: %s: %d pre units, %d extra units a block (at most 3 and 3)\n", path, m->n_pre, n_extra);
-        exit(1);
+        engine_fail(std::string(path) + ": " + std::to_string(m->n_pre) + " pre units, " + std::to_string(n_extra) + " extra units a block (at most 3 and 3)");
     }
     const enum ggml_type wt = m->f32 ? GGML_TYPE_F32 : GGML_TYPE_F16;
 
@@ -262,7 +263,9 @@ static void vae_ggml_load(VAEGGML * m, const char * path) {
     m->buf         = ggml_backend_alloc_ctx_tensors(ctx, m->backend);
     if (!m->buf) {
         fprintf(stderr, "[VAE] FATAL: failed to allocate weight buffer\n");
-        exit(1);
+        g_engine_no_room = true;   // HERESY 3477: said to the caller, who has models to let go of and the job to answer for
+        gf_close(&gf);
+        return false;
     }
     fprintf(stderr, "[VAE] Backend: %s, Weight buffer: %.1f MB\n", ggml_backend_name(m->backend),
             (float) ggml_backend_buffer_get_size(m->buf) / (1024 * 1024));
@@ -306,6 +309,7 @@ static void vae_ggml_load(VAEGGML * m, const char * path) {
         fprintf(stderr, "[VAE] Loaded: 6 blocks, upsample=1920x, F32 activations, %s weights\n", m->f32 ? "F32" : "F16");   // HERESY 3080
     }
     gf_close(&gf);
+    return true;
 }
 
 // Graph building

@@ -605,8 +605,8 @@ def _decode(path, head, limit_s=DECODE_S):
             p.kill()
             p.wait()
         p.stdout.close()
-    reader.join(10)
-    p.stderr.close()
+        reader.join(10)                                 # HERESY 3469: on a refusal too, its error pipe read out and closed
+        p.stderr.close()
     if late:
         raise Refused(W_SLOW.format(name, limit_s))
     said = (err[0] if err else b"").decode("utf-8", "replace").strip().replace(str(path), name)   # the words name the file, never where it lies

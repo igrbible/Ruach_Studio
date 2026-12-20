@@ -247,6 +247,28 @@
 
 **מתכון שמרני לרוסית** (של ויקטור, לפי האוזן): מתכנן הפרטיטורה בטמפרטורה 0.85, top-p 0.92, top-k 40, טוקני המוזיקה ב-0.85, 0.93, 80, קנסות החזרה 1.005 ו-1.3 בחלון של 100, הנחיה 1.6 והנחיית המילים 2.2; 48 צעדי הסרת רעש עם AB2; עד 10:00. בלי האצה, ראפ בקצב מתון. זה הפריסט המובנה *Musical Heresy of Creator's Ear*, ואת ערכיו קובע ויקטור: 💾 מעליו שומר על Forge את הערכים של ויקטור, 🗑 מחזירה את אלה.
 
+### EQ אוטומטי: גרסאות A ו-B <!-- #auto-eq-versions-a-and-b -->
+
+**EQ אוטומטי בניקוי הרעש**, מתחת לסגנון, כבוי עד שמדליקים אותו. כשהוא דולק, כל טייק חדש מפוענח כתמיד, ואז הסטודיו יוצר עותק שלו דרך פריסט של אקולייזר הנגן. הטייק כתמיד הוא גרסה A, ושום דבר לא נוגע בו. העותק עם האקולייזר הוא גרסה B, תחת אותו כרטיס: כפתור EQ בכרטיס מנגן את A ואת כל B מאותה שנייה, מוריד את B, מוחק אותה ומחזיר אחת שנמחקה. לכל היותר B אחת לכל פריסט. כרטיס שעובר לסל לוקח איתו את שתיהן, ושתיהן חוזרות.
+
+הפריסט נבחר לפי מילות הסגנון, תגית אחר תגית מהראשונה: קובע הז'אנר הראשון מהטבלה; אין ז'אנר, כלי הנגינה הראשון; אין אף אחד מהם, *לאלף את החול*. הכפתור שליד המתג מראה את הפריסט ואת העקומה שלו; שם אפשר גם לבחור פריסט אחד לכל השירים.
+
+| פריסט | ז'אנרים | כלי נגינה |
+| --- | --- | --- |
+| בהירות דיבור | `spoken word`, `audiobook`, `narration`, `podcast`, `poetry reading` | — |
+| היפ־הופ וטראפ | `hip-hop`, `hip hop`, `hiphop`, `rap`, `trap`, `drill`, `boom bap`, `phonk`, `grime`, `reggaeton`, `dancehall` | `808`, `808s`, `trap drums`, `turntables`, `scratches` |
+| רוק | `rock`, `pop rock`, `metal`, `metalcore`, `punk`, `grunge`, `hardcore`, `shoegaze`, `blues rock`, `rock ballad`, `power ballad`, `rock opera`, `rock anthem` | `distorted guitar`, `distorted guitars`, `electric guitar`, `electric guitars`, `overdriven guitar`, `power chords`, `double kick` |
+| אלקטרונית | `electronic`, `electronica`, `edm`, `house`, `techno`, `trance`, `dubstep`, `drum and bass`, `drum & bass`, `dnb`, `synthwave`, `synth-pop`, `synthpop`, `synth pop`, `electropop`, `eurodance`, `electro`, `breakbeat`, `idm`, `hardstyle`, `industrial`, `disco` | `synth`, `synths`, `synthesizer`, `synthesizers`, `drum machine`, `arpeggiator`, `four-on-the-floor` |
+| ג'אז | `jazz`, `swing`, `bebop`, `bossa nova`, `big band`, `ragtime`, `dixieland`, `smooth jazz` | `saxophone`, `sax`, `upright bass`, `double bass`, `brushed drums`, `muted trumpet`, `vibraphone` |
+| קלאסית | `classical`, `orchestral`, `symphonic`, `symphony`, `baroque`, `opera`, `operatic`, `chamber`, `choral`, `a cappella`, `gregorian`, `cinematic`, `film score`, `soundtrack`, `romantic era`, `oratorio`, `requiem`, `neoclassical`, `ambient`, `new age` | `strings`, `string quartet`, `orchestra`, `choir`, `harpsichord`, `pipe organ`, `cello`, `violin`, `violins`, `french horn`, `timpani`, `grand piano` |
+| אקוסטית | `acoustic`, `folk`, `country`, `bluegrass`, `singer-songwriter`, `americana`, `bard song`, `klezmer`, `celtic`, `flamenco`, `fado`, `unplugged`, `campfire` | `acoustic guitar`, `acoustic guitars`, `nylon guitar`, `banjo`, `mandolin`, `ukulele`, `fiddle`, `harmonica`, `accordion`, `bandura`, `balalaika`, `bouzouki`, `harp` |
+| חם יותר | `soul`, `r&b`, `rnb`, `funk`, `lo-fi`, `lofi`, `blues`, `gospel`, `reggae`, `dub`, `neo-soul`, `motown`, `chanson`, `lullaby` | `rhodes`, `hammond`, `hammond organ`, `electric piano`, `fretless bass` |
+| פופ | `pop`, `worship`, `schlager`, `j-pop`, `k-pop`, `dance`, `indie`, `musical`, `christian`, `ballad`, `power pop`, `estrada` | `piano`, `handclaps`, `claps` |
+
+**מדידת EQ…** בתפריט של טייק מאפשרת לשמוע את הפריסטים על טייק קיים, לעבור בין A ל-B באותה שנייה, ולשמור אחד מהם כ-B. כשמסומנים כמה טייקים במרחב משלך, הפריסט חל על כולם; ב«כל המרחבים» אף פעם לא.
+
+השיאים של B נשארים כמו של A: במקום שהעקומה מעלה אותם, כל העותק יורד בהגבר פשוט אחד, שמוצג בתפריט של כפתור EQ. אין קומפרסור ואין לימיטר. גרסה B לא עוברת שוב אקולייזר או עיבוד אחר: המלטש מקבל את A, והשלב **אקולייזר** שלו מחיל את אותו פריסט. ב-API זה `auto_eq` של `POST /api/v1/songs`: הערך `true`, או פריסט כמו `"rock"`.
+
 ### "יצירת פרטיטורת ABC" ו"יצירה" <!-- #create-abc-score-and-generate -->
 
 - **יצירת פרטיטורת ABC** (הגדרות ← פרטיטורה, תחת *המודל כותב אותה*, ליד **כמה פרטיטורות**) כותבת את הפרטיטורה ונעצרת: קרא אותה, ערוך אותה, ואז *יצירת שיר* מרנדרת בדיוק את הפרטיטורה הזאת. פרטיטורה שכבר נמצאת בשדה מוחלפת, אחרי שאלה.

@@ -100,7 +100,7 @@ def here(kit):
 
 def _saved(kit):
     try:
-        return json.load(open(Path(kit) / "user" / "writer.json", encoding="utf-8"))
+        return json.loads(Path(Path(kit) / "user" / "writer.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
@@ -262,7 +262,7 @@ def _drm_vram(pids=None):
             try:
                 if not os.readlink(f"/proc/{pid}/fd/{fd}").startswith("/dev/dri/"):
                     continue
-                info = dict(line.split(":", 1) for line in open(f"/proc/{pid}/fdinfo/{fd}", encoding="utf-8").read().splitlines() if ":" in line)
+                info = dict(line.split(":", 1) for line in Path(f"/proc/{pid}/fdinfo/{fd}").read_text(encoding="utf-8").splitlines() if ":" in line)
             except (OSError, ValueError):
                 continue
             key = (info.get("drm-pdev", "").strip(), info.get("drm-client-id", "").strip())
@@ -602,12 +602,16 @@ def _adopt():
              backend=("vulkan" if "build-vulkan" in exe else "sycl") if arc else None)
     where = "the Intel Arc" if arc else "the processor" if gpu is None else f"GPU {gpu}"
     if arc:
+        fd = None
         try:
             fd = open(ARC_LOCK, "a", encoding="utf-8")
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            S["arc_fd"] = fd
+            S["arc_fd"], fd = fd, None
         except OSError:
             pass                                        # held by another of ours: the watcher still makes it leave when the card is wanted
+        finally:
+            if fd is not None:                          # HERESY 3469: the lock held by another: our file closed, not left to the collector
+                fd.close()
         threading.Thread(target=_watch_arc, args=(KIT_ROOT, pid), daemon=True, name="writer-arc-watch").start()
     print(f"[lab] the Studio's writer: the one an earlier lab left (pid {pid}, {v or model}) on {where}, taken over", file=sys.stderr, flush=True)
     _say(f"its model ({v or model}) on {where}, left by an earlier lab, taken over")
@@ -733,10 +737,13 @@ def ensure(kit):
                 cmd = winx.nice(CPU_NICE) + cmd                # HERESY 2934: nice where the system has it
         log = Path(kit) / "tmp" / "writer-llm.log"
         log.parent.mkdir(parents=True, exist_ok=True)
+        _log_turn(log)
         said = ("the Intel Arc (" + back.upper() + ")" if where == "arc" else "the processor" if gpu is None
                 else f"GPU {gpu}" + (", part on the processor" if fit else ""))
         print(f"[lab] the Studio's writer: {v} on {said}" + (f" ({why})" if why else ""), file=sys.stderr, flush=True)
-        S.update(proc=subprocess.Popen(cmd, env=env, stdout=open(log, "ab"), stderr=subprocess.STDOUT, **winx.group_kwargs()),   # HERESY 2934
+        with open(log, "ab") as out:                   # HERESY 3469: the child has its own copy; ours closed at once, on a refusal too
+            proc = subprocess.Popen(cmd, env=env, stdout=out, stderr=subprocess.STDOUT, **winx.group_kwargs())   # HERESY 2934
+        S.update(proc=proc,
                  pid=None, elsewhere=None, variant=v, gpu=gpu if where == "cuda" else None, fit=where == "cpu" or (where == "cuda" and fit),
                  started=time.time(), used=time.time(), error="", where=where, backend=back if where == "arc" else None)
         _say(f"its model ({v}) starting on {said}" + (f" ({why})" if why else ""))
@@ -755,6 +762,19 @@ def ensure(kit):
             time.sleep(0.5)
         stop("did not start in 5 minutes")
         raise ValueError("the Studio's writer did not start in 5 minutes: " + _tail(log))
+
+
+LOG_MAX = 4 << 20
+
+
+def _log_turn(log):
+    """HERESY 3473 (left by the audit of 16.12.2026, 3457): llama-server's log grew for ever (a start appends to it). Past 4 MB it becomes
+    writer-llm.1.log at the next start, the one before it gone: two files at most, as the engine's and the lab's on Windows."""
+    try:
+        if Path(log).stat().st_size > LOG_MAX:
+            os.replace(log, Path(log).with_suffix(".1.log"))
+    except OSError:
+        pass                                           # none yet, or held by a reader on Windows: turned at a later start
 
 
 def _tail(log):

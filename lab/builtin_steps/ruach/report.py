@@ -45,7 +45,7 @@ def before_of(take, rel, hops=0):
     man = take / Path(rel).parent / "manifest.json"
     if not man.is_file():
         return None
-    m = json.load(open(man, encoding="utf-8"))
+    m = json.loads(Path(man).read_text(encoding="utf-8"))
     src = str(m.get("source") or "the take")
     if src == "the take":
         return take_audio(take)
@@ -55,7 +55,7 @@ def before_of(take, rel, hops=0):
     if p.is_file():
         return p
     if p.is_dir() and (p / "manifest.json").is_file():   # a set of stems: the file it was split from
-        sm = json.load(open(p / "manifest.json", encoding="utf-8"))
+        sm = json.loads(Path(p / "manifest.json").read_text(encoding="utf-8"))
         s2 = str(sm.get("source") or "the take")
         return take_audio(take) if s2 == "the take" else ((take / s2).resolve() if (take / s2).is_file() else None)
     return None
@@ -187,7 +187,7 @@ def main():
     audio, outdir = Path(sys.argv[1]), Path(sys.argv[2])
     p = {}
     if len(sys.argv) > 3 and Path(sys.argv[3]).is_file():
-        p = json.load(open(sys.argv[3], encoding="utf-8"))
+        p = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
     take, rel = take_of(audio)
     given = str(p.get("before") or "")                 # HERESY 1991: the second input, chosen; else what it was made from
     before = Path(given) if given else before_of(take, rel)

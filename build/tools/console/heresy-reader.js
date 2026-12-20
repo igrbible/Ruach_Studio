@@ -1602,6 +1602,9 @@
         toast(fill("reader.landed", { 0: r.title || r.take }));
       } else if (!live(r)) delete st.watch[r.id];
     });
+    var here = {};                                    // HERESY 3463 (the audit of 17.12.2026): a run gone from the list is no more watched (polled for ever)
+    now.forEach(function (r) { here[r.id] = true; });
+    Object.keys(st.watch).forEach(function (id) { if (!here[id]) delete st.watch[id]; });
   }
   function poll(now) {
     clearTimeout(st.timer);
@@ -2508,7 +2511,7 @@
     if (!st.design || !live(st.design)) return;
     st.designTimer = setTimeout(function () {
       api("/reader/design?id=" + encodeURIComponent(st.design.id)).then(function (d) { st.design = d; designPaint(); designWatch(); })
-        .catch(function () { designWatch(); });
+        .catch(function (e) { if (e.status === 404) { st.design = null; designForm(); return; } designWatch(); });   // HERESY 3463: a run deleted ends the wait
     }, 2500);
   }
   function designSend() {

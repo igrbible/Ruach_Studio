@@ -12,6 +12,7 @@
 // The head GGUF names its base model, MERT loads from the GGUF of the same
 // quant beside it, on the backend of the head.
 
+#include "engine-fail.h"
 #include "backend.h"
 #include "debug.h"
 #include "graph-arena.h"
@@ -62,7 +63,7 @@ static void atok_load_config(AtokConfig * c, const char * json, std::string * ba
     yyjson_doc * doc = yyjson_read(json, strlen(json), 0);
     if (!doc) {
         fprintf(stderr, "[Tokenizer] FATAL: malformed config json\n");
-        exit(1);
+        engine_fail("malformed config json");
     }
     yyjson_val * root = yyjson_doc_get_root(doc);
     c->mert_layer     = (int) mert_json_num(root, "mert_layer");
@@ -81,7 +82,7 @@ static void atok_load_config(AtokConfig * c, const char * json, std::string * ba
     yyjson_doc_free(doc);
     if (c->n_layers > ATOK_MAX_LAYERS || base_model->empty()) {
         fprintf(stderr, "[Tokenizer] FATAL: unsupported config\n");
-        exit(1);
+        engine_fail("unsupported config");
     }
 }
 

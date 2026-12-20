@@ -57,8 +57,9 @@ def start(kit):
     log = Path(kit) / "tmp" / "tls-door.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     try:
-        subprocess.Popen([sys.executable, str(Path(kit) / "lab" / "tls_door.py")], cwd=str(kit), stdin=subprocess.DEVNULL,
-                         stdout=open(log, "ab"), stderr=subprocess.STDOUT)
+        with open(log, "ab") as out:                   # HERESY 3469: ours closed at once, the child keeps its own
+            subprocess.Popen([sys.executable, str(Path(kit) / "lab" / "tls_door.py")], cwd=str(kit), stdin=subprocess.DEVNULL,
+                             stdout=out, stderr=subprocess.STDOUT)
     except OSError as e:
         print(f"[lab] the https door did not start: {e}", file=sys.stderr, flush=True)
         return False
@@ -79,7 +80,7 @@ def status(kit):
     d = tls_dir(kit)
     leaf = {}
     try:
-        leaf = json.load(open(d / "leaf.json", encoding="utf-8"))
+        leaf = json.loads(Path(d / "leaf.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         pass
     return {"door": answers(), "port": PORT, "ca": (d / "ca.pem").is_file(), "ca_sha256": _fp(d / "ca.pem"), "cert_sha256": _fp(d / "cert.pem"),

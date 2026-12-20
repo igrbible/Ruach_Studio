@@ -23,7 +23,12 @@ WORDS = ("title", "style", "lyrics", "abc")
 
 
 def _dir(kit, scope=""):
-    scope = re.sub(r"[^a-z0-9_-]", "", (scope or "").lower())[:20]
+    # HERESY 3456 (the audit of 16.12.2026): a scope outside the settings' own rule (lab.scoped) is refused, never cleaned into another: «тест»
+    # wrote into KIT/writer (Viktor's own documents) and two long probe scopes cut to 20 shared one folder. Lowercase kept: the folders already on disk (writer-claude…) are named so
+    scope = (scope or "").strip()
+    if scope and not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", scope):
+        raise ValueError("bad scope")
+    scope = scope.lower()
     d = Path(kit) / (f"writer-versions-{scope}" if scope else "writer-versions")
     d.mkdir(parents=True, exist_ok=True)
     return d
@@ -54,7 +59,7 @@ def _adopt(d):
     books = []
     for p in sorted(d.glob("*.json")):
         try:
-            books.append((p, json.load(open(p, encoding="utf-8"))))
+            books.append((p, json.loads(Path(p).read_text(encoding="utf-8"))))
         except ValueError:
             continue
     roots = {}
@@ -106,7 +111,7 @@ def _read(d, vid):
     p = _path(d, vid)
     if not p.is_file():
         raise FileNotFoundError("no versions under this title")
-    return json.load(open(p, encoding="utf-8"))
+    return json.loads(Path(p).read_text(encoding="utf-8"))
 
 
 def _write(d, book):
@@ -136,7 +141,7 @@ def listing(kit, scope=""):
         _adopt(d)                                         # HERESY 1614
     for p in d.glob("*.json"):
         try:
-            b = json.load(open(p, encoding="utf-8"))
+            b = json.loads(Path(p).read_text(encoding="utf-8"))
         except ValueError:
             continue
         vs = b.get("versions") or []
@@ -147,7 +152,7 @@ def listing(kit, scope=""):
     dropped = []                                          # HERESY 1614: the trees deleted whole, to bring back
     for p in sorted((d / ".trash").glob("*.json")) if (d / ".trash").is_dir() else []:
         try:
-            b = json.load(open(p, encoding="utf-8"))
+            b = json.loads(Path(p).read_text(encoding="utf-8"))
         except ValueError:
             continue
         dropped.append({"file": p.name, "title": b.get("title") or "Untitled", "versions": len(b.get("versions") or []), "dropped": b.get("dropped")})
@@ -251,14 +256,14 @@ def post(kit, data, scope=""):
             (d / ".trash").mkdir(exist_ok=True)
             book["dropped"] = time.time()
             name = f"{book['id']}-{int(book['dropped'])}.json"
-            json.dump(book, open(d / ".trash" / name, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            Path(d / ".trash" / name).write_text(json.dumps(book, ensure_ascii=False, indent=1), encoding="utf-8")
             _path(d, book["id"]).unlink()
             return {"dropped": name, "title": book.get("title"), "versions": len(book.get("versions") or [])}
         if op == "undrop":                                # back whole; a tree grown again under its root meanwhile takes it in
             name = str(data.get("file") or "")
             if not re.fullmatch(r"[0-9a-f]{12}-\d+\.json", name) or not (d / ".trash" / name).is_file():
                 raise ValueError("no such deleted tree")
-            book = json.load(open(d / ".trash" / name, encoding="utf-8"))
+            book = json.loads(Path(d / ".trash" / name).read_text(encoding="utf-8"))
             book.pop("dropped", None)
             try:
                 here = _read(d, book["id"])
@@ -284,7 +289,7 @@ def export_all(kit, scope=""):
     out = []
     for p in sorted(_dir(kit, scope).glob("*.json")):
         try:
-            out.append(json.load(open(p, encoding="utf-8")))
+            out.append(json.loads(Path(p).read_text(encoding="utf-8")))
         except ValueError:
             continue
     return out

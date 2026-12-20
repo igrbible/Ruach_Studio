@@ -19,6 +19,14 @@ from pathlib import Path
 LOCK = threading.Lock()
 _IDX = {"sig": None, "parent": {}, "kids": {}, "info": {}}
 SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$")
+TRASHED = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}(?:~\d{1,4})?$")
+
+
+def bad_take(name, trash=False):
+    """HERESY 3456 (the audit of 16.12.2026): a take's name from a request that is not one: empty, or anything but letters, digits, «.», «_», «-»
+    (a «\\» on Windows, a «..», a leading dot). The checks before refused only «/», and on Windows x\\..\\..\\trash\\… passed and left
+    outputs/. trash: a second copy in the trash's day folder (n~2, 3433) is a name too."""
+    return not (TRASHED if trash else SAFE).match(str(name or ""))
 WHAT = {"trim": "trimmed to the text", "crop": "cropped", "cut": "a section removed", "repeat": "a section repeated", "insert": "a part inserted",
         "speed": "its speed changed", "extend": "extended", "end": "ended earlier", "fade": "faded in", "replay": "sung again", "resing": "a line sung again",
         "replace": "a section replaced", "once": "sung once more", "interlude": "an interlude inserted", "window": "a window sung anew", "vla": "through the analog loop"}
@@ -64,11 +72,11 @@ def _index(kit):
                 continue
             d = Path(e.path)
             try:
-                r = json.load(open(d / "request.json", encoding="utf-8"))
+                r = json.loads(Path(d / "request.json").read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 r = {}
             try:
-                m = json.load(open(d / "meta.json", encoding="utf-8"))
+                m = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 m = {}
             p = str(r.get("parent") or "")
@@ -127,8 +135,10 @@ def _derived(kit, name, info=None):
     root = Path(kit) / "outputs" / name / "derived"
     out = []
     for m in sorted(root.glob("*/manifest.json")) if root.is_dir() else []:
+        if m.parent.name.startswith("eqb-"):             # HERESY 3476: a version B is the card's, under its EQ button
+            continue
         try:
-            j = json.load(open(m, encoding="utf-8"))
+            j = json.loads(Path(m).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         out.append({"id": str(j.get("id") or m.parent.name), "kind": str(j.get("kind") or ""), "label": str(j.get("label") or ""),

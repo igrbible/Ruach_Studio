@@ -11,6 +11,7 @@
 // writes both melody voices without chord symbols, the score the cover
 // path of YuE2 takes as its abc.
 
+#include "engine-fail.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -387,7 +388,7 @@ static int not_key_count(const std::string & key) {
         }
     }
     fprintf(stderr, "[Notation] FATAL: unsupported ABC key signature %s\n", key.c_str());
-    exit(1);
+    engine_fail(std::string("unsupported ABC key signature ") + key);
 }
 
 static void not_key_accidentals(const std::string & key, int acc[7]) {

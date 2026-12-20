@@ -40,7 +40,10 @@ step "④ the models this release pins"
 # 08.11.2026 (Viktor: «ничего лишнего не скачивалось … при апдейте версии Студии»): only what changed among the files here, said and asked
 # HERESY 2330: an install of 2.0.6 moved into models/<room>/ first (the Studio's start does it too, whichever comes first), so the update
 # finds every file where this version reads it
-.venv/bin/python lab/migrate_models.py --auto 2>/dev/null || python3 lab/migrate_models.py --auto || true
+# HERESY 3470: its errors said, never thrown away (2>/dev/null hid a move that stopped, then ran it again under the system's Python); the venv's
+# Python where there is one (Scripts\python.exe on Windows), else the system's; a move that stops stops no update (the Studio's start tries again)
+MPY=python3; for c in .venv/bin/python .venv/Scripts/python.exe; do [ -x "$c" ] && { MPY=$c; break; }; done
+"$MPY" lab/migrate_models.py --auto || echo "the models' move stopped (user/migration-2.0.7.log says where): the Studio's start goes on with it"
 bash fetch-models.sh --update; r=$?
 [ $r = 0 ] || [ $r = 5 ] || stop "a download did not complete (fetch-models.sh says which above): Update again goes on from there"
 # HERESY 1567: an older version's weights of models the Studio no longer reads (SDXL since 1405, Krea 2 since 1428, the sliders since

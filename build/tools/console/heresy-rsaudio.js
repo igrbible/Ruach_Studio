@@ -178,7 +178,7 @@
   // HERESY 2837: the lab's stream of the take raised by g, made on the fly from its own WAV by the same rule (lab/lift_stream.py); its gain read back
   // HERESY 3289: and the equalizer's curve, the preamp then the 30 gains (eq=PRE,G1,…,G30), made by the lab by the same arithmetic; codec "opus192": at 192 kbit/s
   function eqParam(eq) { return window.RuachEq ? window.RuachEq.param(eq.pre, eq.g) : ""; }
-  function streamUrl(name, g, codec, eq) { return "/lab/listen?lift=" + (+g) + (codec ? "&codec=" + codec : "") + (eq ? "&eq=" + eqParam(eq) : "") + "&name=" + encodeURIComponent(name); }   // codec "opus": in Opus, kept in RAM (2837b)
+  function streamUrl(name, g, codec, eq, path) { return "/lab/listen?lift=" + (+g) + (codec ? "&codec=" + codec : "") + (eq ? "&eq=" + eqParam(eq) : "") + "&name=" + encodeURIComponent(name) + (path ? "&path=" + encodeURIComponent(path) : ""); }   // HERESY 3476: path: an equalized version B; codec "opus": in Opus, kept in RAM (2837b)
   function streamGain(src) { var m = /^\/lab\/listen\?lift=([^&]+)&/.exec(src || ""); return m ? +m[1] || 0 : 0; }
   function streamEq(src) { var m = /^\/lab\/listen\?lift=[^&]+&(?:codec=[^&]+&)?eq=([^&]+)&/.exec(src || ""); return m ? decodeURIComponent(m[1]) : ""; }
   window.RuachStudioAudio = {

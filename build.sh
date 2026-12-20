@@ -366,8 +366,8 @@ sycl_build() {
             || { echo -e "${R}⛔ cmake did not configure for SYCL: build/build-sycl/CMakeFiles/CMakeError.log says why${X}"; exit 1; }
     fi
     TS1=$(date +%s)
-    nice -n 10 cmake --build build/build-sycl -j "$(nproc)" --target yue-server 2>&1 | grep -E "error|Linking CXX executable yue-server|no work" || true
-    [ "${PIPESTATUS[0]}" = 0 ] || { echo -e "${R}⛔ the SYCL build failed: cmake --build build/build-sycl says why${X}"; exit 1; }
+    bst=0; nice -n 10 cmake --build build/build-sycl -j "$(nproc)" --target yue-server 2>&1 | { grep -E "error|Linking CXX executable yue-server|no work" || true; } || bst=$?   # 3460: «|| true» had reset PIPESTATUS, a failed build said «built»
+    [ "$bst" = 0 ] || { echo -e "${R}⛔ the SYCL build failed: cmake --build build/build-sycl says why${X}"; exit 1; }
     echo -e "  built in $(( $(date +%s) - TS1 )) s: build/build-sycl/yue-server"
 }
 # the Studio runs the SYCL engine: start.sh would take it (YUE2_ENGINE=sycl in its unit, or no CUDA engine)
@@ -396,8 +396,8 @@ vulkan_build() {                  # $1 the step's mark, $2 «soft»: a failure i
         fi
     fi
     TS1=$(date +%s)
-    nice -n 10 cmake --build build/build-vulkan -j "$(nproc)" --target yue-server 2>&1 | grep -E "error|Linking CXX executable yue-server|no work" || true
-    if [ "${PIPESTATUS[0]}" != 0 ]; then
+    bst=0; nice -n 10 cmake --build build/build-vulkan -j "$(nproc)" --target yue-server 2>&1 | { grep -E "error|Linking CXX executable yue-server|no work" || true; } || bst=$?   # 3460: «|| true» had reset PIPESTATUS, a failed build said «built»
+    if [ "$bst" != 0 ]; then
         echo -e "${R}⛔ the Vulkan build failed: cmake --build build/build-vulkan says why${X}"; [ "${2:-}" = soft ] && return 1; exit 1
     fi
     echo -e "  built in $(( $(date +%s) - TS1 )) s: build/build-vulkan/yue-server"
@@ -439,8 +439,8 @@ if [ $SYCL = 0 ] && [ $VULKAN = 0 ]; then
               -DCMAKE_CUDA_COMPILER="$NVCC" -DCMAKE_CUDA_ARCHITECTURES=native >/dev/null || { echo -e "${R}⛔ cmake did not configure: it needs the CUDA toolkit 12.8 (nvcc); an Intel Arc card: ./build.sh --sycl; an AMD card: ./build.sh --vulkan (beta)${X}"; exit 1; }
     fi
     TS1=$(date +%s)
-    nice -n 10 cmake --build build/build -j "$(nproc)" 2>&1 | grep -E "error|Linking CXX executable yue-server|no work" || true
-    [ "${PIPESTATUS[0]}" = 0 ] || { echo -e "${R}⛔ the build failed: cmake --build build/build says why${X}"; exit 1; }
+    bst=0; nice -n 10 cmake --build build/build -j "$(nproc)" 2>&1 | { grep -E "error|Linking CXX executable yue-server|no work" || true; } || bst=$?   # 3460: «|| true» had reset PIPESTATUS, a failed build said «built»
+    [ "$bst" = 0 ] || { echo -e "${R}⛔ the build failed: cmake --build build/build says why${X}"; exit 1; }
     echo -e "  built in $(( $(date +%s) - TS1 )) s"
     # HERESY 1661: the Intel Arc engine beside it, on the same code
     if [ -f "$ROOT/build/build-sycl/CMakeCache.txt" ]; then sycl_build "③b"; fi

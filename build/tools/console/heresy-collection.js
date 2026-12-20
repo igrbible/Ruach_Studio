@@ -508,7 +508,8 @@
       state.loadError = String((e && e.message) || e || "?");   // HERESY 2169: kept for F5's toast, which said «read again» over it
       // HERESY 3417: the art's trash is the Artist's, not the Librarian's: a Library read that fails while it is open (or comes back late, after
       // Trash (Art) was opened) leaves it standing instead of writing the Librarian's trouble over its cards (loadError keeps it for F5, as before)
-      if (state.place !== "__trash_art") $("collGrid").innerHTML = '<p class="row-hint">The Librarian lives in Forge\'s lab, which does not answer: ' + esc(e.message) + "</p>";
+      // HERESY 3473: the takes' trash the same, once its own read (GET /trash) has answered: its cards stand
+      if (state.place !== "__trash_art" && !(state.place === "__trash" && state.trashRead)) $("collGrid").innerHTML = '<p class="row-hint">The Librarian lives in Forge\'s lab, which does not answer: ' + esc(e.message) + "</p>";
     });
   }
 
@@ -1046,6 +1047,7 @@
       // HERESY 1167 (Viktor: «У Творца во фрейме Takes… И нет звёздочки»): the favourite beside them, as on the Librarian's cards
       '<button type="button" class="coll-act fav" data-lfav="1" data-name="' + esc(name) + '" aria-pressed="' + favOf(name, r) + '" aria-label="Favourite" data-tip="Favourite">' + ico("star") + "</button>" +
       protBtn(r, 'data-lprot="1" data-name="' + esc(name) + '"', true) +
+      (window.HeresyAutoEq && !r.blind ? window.HeresyAutoEq.cardBtn(r) : "") +   // HERESY 3476
       noteBtn(r, 'data-lnote="' + esc(name) + '"') + "</span></div>";   // HERESY 1825: on every card, grey without a note
   }
   function favOf(name, r) { var t = state.hooks && state.hooks.findTake ? state.hooks.findTake(name) : null; return t ? !!t.favorite : !!r.favorite; }
@@ -1237,6 +1239,10 @@
     });
   }
   function paint() {
+    // HERESY 3457b (the audit of 16.12.2026): a card's title being typed in (renameIn) is not painted away by a repaint (a take landing, another
+    // window's change): the repaint waits for the field's Enter, Esc or blur, then comes
+    var ed = document.activeElement;
+    if (ed && ed.classList && ed.classList.contains("coll-title-edit") && $("collGrid") && $("collGrid").contains(ed)) { state.paintHeld = true; return; }
     paintSide();
     colHeadSoon();                                         // HERESY 3273: the columns' heads, once the rows are laid out
     if (state.place !== "__trash" && $("collTriage")) $("collTriage").hidden = true;
@@ -1392,6 +1398,7 @@
         '<button type="button" class="coll-act coll-dis" data-crate="-1" aria-pressed="' + (r.rating < 0) + '" aria-label="Dislike" data-tip="' + DIS_TIP + '">' + ico("dislike") + '</button>' +
         // HERESY 1058: a note is a mark at the row's end (its words on hover, the sheet to edit), so cards keep one height; 1825: on every card, a click writes it
         (family(r) ? '<button type="button" class="coll-act coll-tree" data-ctree="1" aria-label="Family tree" data-tip="Its family tree: where it came from and what came of it">' + TREE_ICO + "</button>" : "") +   // HERESY 1988
+        (window.HeresyAutoEq && !blindRow ? window.HeresyAutoEq.cardBtn(r) : "") +   // HERESY 3476: its equalized versions B
         wsBtn(r) +                                     // HERESY 2872: its workspaces, 10 px before the note
         noteBtn(r, 'data-cnote="' + esc(r.name) + '"') +
         // HERESY 1900 («уведи вправо троеточие… иконку заметки поставь перед троеточием с небольшим отступом»): ⋯ last, at the strip's right end
@@ -2154,8 +2161,8 @@
   }
 
   function loadTrash() {
-    return api("/trash").then(function (d) { state.trash = d.items || []; state.trashErr = ""; state.tsel = {}; paint(); },
-      function (e) { state.trashErr = (e && e.message) || String(e); paint(); });   // HERESY 2130: said, never «The trash is empty.»
+    return api("/trash").then(function (d) { state.trash = d.items || []; state.trashErr = ""; state.trashRead = true; state.tsel = {}; paint(); },
+      function (e) { state.trashErr = (e && e.message) || String(e); state.trashRead = false; paint(); });   // HERESY 2130: said, never «The trash is empty.»
   }
 
   // HERESY 1337 (Viktor 10.10.2026: «картинки у нас куда удаляются с обложек треков и остального? Может отдельный Trash сделать в колонке
@@ -4250,9 +4257,10 @@
           .then(function (job) {
             tick = setInterval(function () { said("the transcriber is writing it… " + Math.round((Date.now() - t0) / 1000) + " s"); }, 1000);
             var ask = function () {
-              return fetch("/job?id=" + encodeURIComponent(job.id)).then(function (r) { return r.json(); }).then(function (st) {
+              return fetch("/job?id=" + encodeURIComponent(job.id)).then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || r.status); return b; }); }).then(function (st) {   // 3457b: a job the engine forgot (404) ends the wait
                 if (st.status === "done") return fetch("/job?id=" + encodeURIComponent(job.id) + "&result=1").then(function (r) { return r.json(); });
                 if (st.status === "failed" || st.status === "cancelled") throw new Error(st.error || st.status);
+                if (["queued", "running", "pending", "waiting"].indexOf(st.status) < 0) throw new Error("the engine no longer knows this job (" + (st.status || "no status") + ")");   // 3457b
                 return new Promise(function (ok) { setTimeout(ok, 2000); }).then(ask);
               });
             };
@@ -4261,7 +4269,7 @@
             var abc = res && res.abc;
             if (!abc) throw new Error("the transcriber wrote nothing");
             return fetch("/lab/score?name=" + encodeURIComponent(name), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ abc: abc, transcriber: res.transcriber || "" }) })
-              .then(function () { showScore(abc, "written from its sound by the transcriber (" + (window.RuachTranscriber ? window.RuachTranscriber.name(res.transcriber || "") : "SheetSage2") + "), now"); });
+              .then(function (r) { if (!r.ok) throw new Error("the lab did not keep it (" + r.status + ")"); showScore(abc, "written from its sound by the transcriber (" + (window.RuachTranscriber ? window.RuachTranscriber.name(res.transcriber || "") : "SheetSage2") + "), now"); });
           }).catch(function (e) { said("not written: " + (e.message || e)); btn.disabled = false; })
           .then(function () { clearInterval(tick); });
       }
@@ -4491,9 +4499,10 @@
       var text = input.value;
       if (card) card.draggable = true;
       input.remove(); span.hidden = false;
-      if (!save || text.trim() === old) return;
-      state.hooks.rename(name, text).then(function (ok) { if (ok) return load().then(function () { if (after) after(); }); })
-        .catch(function (e) { toast(e.message, true); });
+      var held = state.paintHeld; state.paintHeld = false;   // HERESY 3457b: the repaint it held back
+      if (!save || text.trim() === old) { if (held) paint(); return; }
+      state.hooks.rename(name, text).then(function (ok) { if (ok) return load().then(function () { if (after) after(); }); if (held) paint(); })
+        .catch(function (e) { toast(e.message, true); if (held) paint(); });
     }
     input.addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); finish(true); }

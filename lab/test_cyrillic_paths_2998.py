@@ -45,7 +45,7 @@ try:
     music = tmp / "Музыка 2026" / "Мои треки"
     for d in (kit / "lab" / "cache", kit / "launcher", kit / "outputs" / "Мой трек 1", music):
         d.mkdir(parents=True)
-    for f in ("winx.py", "paths.py", "no_train.py", "inspect_job.py"):
+    for f in ("winx.py", "paths.py", "no_train.py", "inspect_job.py", "framebuzz.py", "lowhum.py"):   # 3456: inspect_job imports framebuzz (3448) and lowhum
         shutil.copy2(LAB / f, kit / "lab" / f)
     shutil.copy2(LAUNCHER / "start.py", kit / "launcher" / "start.py")
 

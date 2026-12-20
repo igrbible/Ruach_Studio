@@ -210,6 +210,7 @@ static bool pipeline_parse_tokens(const std::string & csv, std::vector<int> * ou
         long   value = strtol(p, &end, 10);
         if (end == p || value < 0 || value >= YUE2_CODEC_SIZE) {
             fprintf(stderr, "[Pipeline] FATAL: semantic token outside [0, %d)\n", YUE2_CODEC_SIZE);
+            g_qw3lm_error = "a music token is outside [0, " + std::to_string(YUE2_CODEC_SIZE) + ")";   // HERESY 3474: LmErrorScope hands it to the job
             return false;
         }
         out->push_back((int) value);
@@ -486,17 +487,23 @@ static void pipeline_free(Yue2Pipeline * p) {
     p->configured = false;
 }
 
+// HERESY 3474 (after ServeurpersoCom/yue2.cpp 343c292, MIT): a refusal the request causes, printed under its tag and kept in last_error for the job
+static bool pipeline_refuse(Yue2Pipeline * p, const char * tag, const std::string & why) {
+    fprintf(stderr, "%s FATAL: %s\n", tag, why.c_str());
+    p->last_error = why;
+    return false;
+}
+
 // The adapters of a request resolved to their files, split by the half each
 // changes. A zero strength leaves the halves as they are.
-static bool pipeline_adapters(const Yue2Pipeline *      p,
+static bool pipeline_adapters(Yue2Pipeline *            p,
                               const Yue2Request &       r,
                               std::vector<AdapterUse> * ar,
                               std::vector<AdapterUse> * nar) {
     for (const Yue2Adapter & a : r.adapters) {
         const AdapterEntry * e = adapter_find(p->adapters, a.name);
         if (!e) {
-            fprintf(stderr, "[Pipeline] FATAL: adapter %s not found\n", a.name.c_str());
-            return false;
+            return pipeline_refuse(p, "[Pipeline]", "adapter " + a.name + " not found");
         }
         if (a.scale == 0.0f) {
             continue;
@@ -938,9 +945,10 @@ static bool pipeline_continue_codes(Yue2Pipeline *           p,
     const int a     = std::clamp((int) lroundf(r.source_start * YUE2_FRAME_RATE), 0, T_src);
     const int b     = r.source_end < 0.0f ? T_src : std::clamp((int) lroundf(r.source_end * YUE2_FRAME_RATE), 0, T_src);
     if (b <= a) {
-        fprintf(stderr, "[Continue] FATAL: empty source section %.2f s .. %.2f s\n", (double) r.source_start,
-                (double) r.source_end);
-        return false;
+        char why[160];
+        snprintf(why, sizeof why, "the source section is empty: it starts at %.1f s and ends at %.1f s of the source's %.1f s", (double) r.source_start,
+                 (double) b / YUE2_FRAME_RATE, (double) T_src / YUE2_FRAME_RATE);
+        return pipeline_refuse(p, "[Continue]", why);
     }
 
     // The requested length counts the section, the stage keeps its own cap
@@ -967,8 +975,7 @@ static bool pipeline_continue_codes(Yue2Pipeline *           p,
                 (double) whole_cap / YUE2_FRAME_RATE);
     }
     if (budget < 1) {
-        fprintf(stderr, "[Continue] FATAL: nothing left to write after the %d frames of the section\n", b - a);
-        return false;
+        return pipeline_refuse(p, "[Continue]", "nothing left to write after the " + std::to_string(b - a) + " frames of the section: the length asked is already there");
     }
     sampling.max_tokens = budget;
     if (sampling.min_tokens >= budget) {   // HERESY 2831: said, never silent
@@ -1193,31 +1200,29 @@ static bool pipeline_generate(Yue2Pipeline *          p,
                               bool (*cancelled)(void *) = nullptr,
                               void * cancel_data        = nullptr) {
     Timer   total_timer;
+    p->last_error.clear();   // HERESY 3474: before the first refusal, so no refused request can answer with the reason of the job before it
+    g_nar_error.clear();     // HERESY 1169
+    g_vae_error.clear();
+    g_qw3lm_error.clear();   // HERESY 2090
     Yue2Cot cot;
     if (!yue2_cot_parse(r.cot, &cot)) {
-        fprintf(stderr, "[Pipeline] FATAL: cot must be full, melody or off\n");
-        return false;
+        return pipeline_refuse(p, "[Pipeline]", "cot must be full, melody or off");
     }
     if (r.steps < 1 || r.lm_batch_size < 1 || r.synth_batch_size < 1) {
-        fprintf(stderr, "[Pipeline] FATAL: steps and batch sizes must be positive\n");
-        return false;
+        return pipeline_refuse(p, "[Pipeline]", "steps and batch sizes must be positive");
     }
     if (!yue2_sampling_valid(r.abc_sampling, "abc") || !yue2_sampling_valid(r.semantic_sampling, "semantic")) {
-        return false;
+        return pipeline_refuse(p, "[Sampling]", "a sampling setting is outside the protocol's bounds");
     }
     std::string vae_path;
     if (!pipeline_vae_path(p, r.vae, &vae_path)) {
-        fprintf(stderr, "[Pipeline] FATAL: unknown decoder '%s'\n", r.vae.c_str());
-        return false;
+        return pipeline_refuse(p, "[Pipeline]", "unknown decoder '" + r.vae + "'");
     }
     if (r.abc_continue && (r.abc.empty() || cot == YUE2_COT_OFF)) {   // HERESY 1608
-        fprintf(stderr, "[Pipeline] FATAL: abc_continue takes the opening of a score in melody or full mode\n");
-        p->last_error = "abc_continue takes the opening of a score in melody or full mode";
-        return false;
+        return pipeline_refuse(p, "[Pipeline]", "abc_continue takes the opening of a score in melody or full mode");
     }
     if (r.plan_only && (cot == YUE2_COT_OFF || (!r.abc.empty() && !r.abc_continue))) {
-        fprintf(stderr, "[Pipeline] FATAL: plan_only needs full or melody mode and no supplied score\n");
-        return false;
+        return pipeline_refuse(p, "[Pipeline]", "plan_only needs full or melody mode and no supplied score");
     }
     std::vector<AdapterUse> ar_adapters, nar_adapters;
     if (!pipeline_adapters(p, r, &ar_adapters, &nar_adapters)) {
@@ -1241,10 +1246,6 @@ static bool pipeline_generate(Yue2Pipeline *          p,
             }
         }
     } lora_scope = { p };
-    p->last_error.clear();
-    g_nar_error.clear();   // HERESY 1169
-    g_vae_error.clear();
-    g_qw3lm_error.clear();   // HERESY 2090
     // HERESY 2090: a forward the music half refused (a cache of another backbone's shape) says why in the job, unless a nearer
     // reason already did, whichever way the run ends
     struct LmErrorScope {
@@ -1304,8 +1305,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
     bool replay    = !r.semantic_tokens.empty();
     bool continued = !r.source_tokens.empty();
     if (replay && continued) {
-        fprintf(stderr, "[Pipeline] FATAL: semantic_tokens and source_tokens are exclusive\n");
-        return false;
+        return pipeline_refuse(p, "[Pipeline]", "semantic_tokens and source_tokens are exclusive");
     }
     if ((replay || continued) && r.lm_batch_size > 1) {
         fprintf(stderr, "[Pipeline] Supplied stream: lm_batch_size ignored\n");
@@ -1578,8 +1578,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
         for (const Yue2SliderChoice & c : r.sliders) {
             std::string path = pipeline_slider_path(p, c.id);
             if (path.empty()) {
-                fprintf(stderr, "[Sliders] FATAL: unknown slider '%s'\n", c.id.c_str());
-                return false;
+                return pipeline_refuse(p, "[Sliders]", "unknown slider '" + c.id + "'");
             }
             chosen.push_back({ path, c.strength });
             curves.push_back(c.curve);
@@ -1609,8 +1608,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
                 window_bound        = false;
             }
             if ((int) keep.size() + 1 >= semantic.max_tokens) {
-                fprintf(stderr, "[AR] FATAL: %zu kept frames leave no budget of %d\n", keep.size(), semantic.max_tokens);
-                return false;
+                return pipeline_refuse(p, "[AR]", "the " + std::to_string(keep.size()) + " kept frames leave nothing of the budget of " + std::to_string(semantic.max_tokens));
             }
             for (int i = 0; i < B; i++) {
                 gen_prefixes[i].insert(gen_prefixes[i].end(), keep.begin(), keep.end());
@@ -1681,8 +1679,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
     for (int i = 0; i < B; i++) {
         int T_lat = (int) codes[i].tokens.size();
         if (T_lat < 1) {
-            fprintf(stderr, "[Pipeline] FATAL: empty semantic stream\n");
-            return false;
+            return pipeline_refuse(p, "[Pipeline]", "the music came out empty");
         }
         chunk_sizes[i] = nar_window(context, prefixes[i].size());   // HERESY 2509: said once, the budget reads it too
         if (r.nar_ladder) {                           // HERESY 1768: even pieces of about 20 s, room for their windows' 2 s either side
@@ -1703,9 +1700,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
             }
         }
         if (chunk_sizes[i] < 1) {
-            fprintf(stderr, "[Pipeline] FATAL: prefix %zu leaves no acoustic context in %d\n", prefixes[i].size(),
-                    context);
-            return false;
+            return pipeline_refuse(p, "[Pipeline]", "the prompt and score take " + std::to_string(prefixes[i].size()) + " tokens and leave the sound no room in the context of " + std::to_string(context));
         }
         for (int j = 0; j < M; j++) {
             Yue2Song & song = (*songs)[(size_t) i * M + j];
@@ -1777,7 +1772,8 @@ static bool pipeline_generate(Yue2Pipeline *          p,
         sound_rows = std::max(sound_rows, std::min((long long) prefixes[i].size() + (long long) codes[i].tokens.size() + 1, (long long) context));
     }
     if (!qw3lm_kv_keep(&p->kv, B, sound_rows)) {
-        p->last_error = "the music's cache could not be kept for the sound half";
+        p->last_error = "the music's cache could not be kept for the sound half" +
+                        (g_qw3lm_kv_error.empty() ? std::string() : ": " + g_qw3lm_kv_error);   // HERESY 3467
         return false;
     }
     Timer sound_timer;                               // HERESY 1399

@@ -21,6 +21,7 @@ Packed as derived/reaper/TITLE.zip in the take (the engine hands it over): TITLE
 REAPER reads plain-text projects; the format here was checked by REAPER itself (7.81), not only written."""
 import base64, json, re, subprocess, time, uuid, zipfile
 from pathlib import Path
+import lineage                                     # HERESY 3456: bad_take
 
 PPQ = 960                                               # REAPER's ticks a quarter note in a MIDI item
 COLORS = {"mix": (217, 157, 16), "vocals": (224, 93, 93), "instrumental": (93, 141, 224), "drums": (224, 168, 93),
@@ -269,8 +270,10 @@ def derived_of(d):
     """The take's branch manifests, as daw_job.py reads them."""
     out = []
     for m in sorted((Path(d) / "derived").glob("*/manifest.json")):
+        if m.parent.name.startswith("eqb-"):             # HERESY 3476: a version B is no lane's
+            continue
         try:
-            out.append(json.load(open(m, encoding="utf-8")))
+            out.append(json.loads(Path(m).read_text(encoding="utf-8")))
         except ValueError:
             pass
     return out
@@ -321,10 +324,10 @@ def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Sco
     of the stems; None, the take's stems as ever."""
     from dawproject import tempo_meter                   # the score's Q: and M: (or the style's bpm), as there
     d = outputs / name
-    if "/" in name or name.startswith(".") or not (d / "meta.json").is_file():
+    if lineage.bad_take(name) or not (d / "meta.json").is_file():
         raise FileNotFoundError(f"no take {name}")
-    meta = json.load(open(d / "meta.json", encoding="utf-8"))
-    req = json.load(open(d / "request.json", encoding="utf-8")) if (d / "request.json").is_file() else {}
+    meta = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
+    req = json.loads(Path(d / "request.json").read_text(encoding="utf-8")) if (d / "request.json").is_file() else {}
     title = meta.get("title") or name
     bpm, num, den = tempo_meter(req)
     # the take's own audio, whatever the engine wrote (WAV from the page, MP3 by the engine's default): HERESY 1116
@@ -333,7 +336,7 @@ def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Sco
     # the newest of each kind goes in, the others would only double its tracks
     newest = {}
     for man in sorted(d.glob("derived/stems-*/manifest.json")):
-        m = json.load(open(man, encoding="utf-8"))
+        m = json.loads(Path(man).read_text(encoding="utf-8"))
         kind = m.get("mode") or "vocals"
         if kind not in newest or str(m.get("created") or "") >= str(newest[kind].get("created") or ""):
             newest[kind] = m
@@ -350,7 +353,7 @@ def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Sco
     rows = None
     tpath = Path(cache) / f"{name}.timing.json" if cache else None
     if tpath and tpath.is_file() and tpath.stat().st_mtime >= sources[0][2].stat().st_mtime:
-        t = json.load(open(tpath, encoding="utf-8"))
+        t = json.loads(Path(tpath).read_text(encoding="utf-8"))
         rows = t.get("rows") if isinstance(t, dict) else t
     safe = re.sub(r"[^\w.-]+", "_", title, flags=re.UNICODE).strip("_") or name
     out_dir = d / "derived" / "reaper"

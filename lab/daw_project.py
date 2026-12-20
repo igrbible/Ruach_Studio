@@ -104,9 +104,8 @@ def _silence(path, frames, rate=RATE):
 def _meta(d, title, seconds, realm="creator"):
     """A take's meta.json as the Library reads it (lab.py import_track's fields), made by the DAW, the Musician's written on it (HERESY 3161: a mix of
     a take of another realm, that realm's)."""
-    json.dump({"title": title, "created": int(time.time()), "seconds": round(seconds, 4), "format": "wav24", "favorite": False, "truncated": False,
-               "render_seconds": 0, "song": 0, "variation": 0, "provided_score": False, "model": "daw", "realm": realm},
-              open(Path(d) / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+    Path(Path(d) / "meta.json").write_text(json.dumps({"title": title, "created": int(time.time()), "seconds": round(seconds, 4), "format": "wav24", "favorite": False, "truncated": False,
+               "render_seconds": 0, "song": 0, "variation": 0, "provided_score": False, "model": "daw", "realm": realm}, ensure_ascii=False, indent=4), encoding="utf-8")
 
 
 def _folder(outputs, kind, title):
@@ -135,13 +134,11 @@ def new(outputs, title, spec, check_name=None):
         frames = int(round(p["seconds"] * RATE))
         _silence(d / "audio.wav", frames)
         _meta(d, title, frames / RATE)
-        json.dump({"title": title, "style": "DAW project", "lyrics": "", "instrumental": False, "project": p},
-                  open(d / "request.json", "w", encoding="utf-8"), ensure_ascii=False)
+        Path(d / "request.json").write_text(json.dumps({"title": title, "style": "DAW project", "lyrics": "", "instrumental": False, "project": p}, ensure_ascii=False), encoding="utf-8")
         sd = d / SET
         sd.mkdir(parents=True)
-        json.dump({"id": "stems-project", "kind": "stems", "parent": d.name, "mode": "project", "source": "the take", "label": "DAW project",
-                   "models": [], "files": [], "created": time.strftime("%Y-%m-%d %H:%M")},
-                  open(sd / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        Path(sd / "manifest.json").write_text(json.dumps({"id": "stems-project", "kind": "stems", "parent": d.name, "mode": "project", "source": "the take", "label": "DAW project",
+                   "models": [], "files": [], "created": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception:
         shutil.rmtree(d, ignore_errors=True)
         raise
@@ -151,7 +148,7 @@ def new(outputs, title, spec, check_name=None):
 def of(d):
     """The project's block of take folder d ({seconds, bpm, num, den, bars}), or None: a take that is no project."""
     try:
-        r = json.load(open(Path(d) / "request.json", encoding="utf-8"))
+        r = json.loads(Path(Path(d) / "request.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     p = r.get("project") if isinstance(r, dict) else None
@@ -210,14 +207,14 @@ def grow(d, seconds):
             _pad(f, fi, frames)
             n += 1
     try:
-        m = json.load(open(d / "meta.json", encoding="utf-8"))
+        m = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
         m["seconds"] = round(frames / rate, 4)
-        json.dump(m, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+        Path(d / "meta.json").write_text(json.dumps(m, ensure_ascii=False, indent=4), encoding="utf-8")
     except (OSError, ValueError):
         pass
-    r = json.load(open(d / "request.json", encoding="utf-8"))
+    r = json.loads(Path(d / "request.json").read_text(encoding="utf-8"))
     r["project"] = dict(p, seconds=round(frames / rate, 4), bars=bars if p.get("bars") else None)
-    json.dump(r, open(d / "request.json", "w", encoding="utf-8"), ensure_ascii=False)
+    Path(d / "request.json").write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
     (d / "peaks.json").unlink(missing_ok=True)          # drawn again from the new sound
     return {"grown": True, "from": round(old / rate, 3), "seconds": round(frames / rate, 3), "files": n}
 
@@ -233,7 +230,7 @@ def _track(d, base):
     taken = set()
     for mp in Path(d).glob("derived/*/manifest.json"):
         try:
-            man = json.load(open(mp, encoding="utf-8"))
+            man = json.loads(Path(mp).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         for f in man.get("files") or []:
@@ -300,7 +297,7 @@ def audio_lane(d, filename, body, grow=None):
                "files": [f], "created": time.strftime("%Y-%m-%d %H:%M")}
         if grown and grown.get("grown"):
             man["grown"] = grown
-        json.dump(man, open(tmpd / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        Path(tmpd / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
         tmpd.rename(d / "derived" / oid)
     except Exception:
         shutil.rmtree(tmpd, ignore_errors=True)
@@ -379,7 +376,7 @@ def mix_title(fmt, title, k):
 def _made_take(p):
     """Whether the DAW mix whose manifest.json is `p` became a take of its own."""
     try:
-        return bool(json.load(open(p, encoding="utf-8")).get("take"))
+        return bool(json.loads(Path(p).read_text(encoding="utf-8")).get("take"))
     except (OSError, ValueError, AttributeError):
         return False
 
@@ -394,7 +391,7 @@ def mix_take(outputs, d, mix_file, did, fmt=None, realm=None):
     d = Path(d)
     proj = of(d)
     try:
-        ptitle = json.load(open(d / "meta.json", encoding="utf-8")).get("title") or d.name
+        ptitle = json.loads(Path(d / "meta.json").read_text(encoding="utf-8")).get("title") or d.name
     except (OSError, ValueError):
         ptitle = d.name
     if proj:
@@ -403,7 +400,7 @@ def mix_take(outputs, d, mix_file, did, fmt=None, realm=None):
         k = 1 + sum(1 for p in d.glob("derived/daw-*/manifest.json") if _made_take(p))   # among the take's mixes that became takes
     title = mix_title(fmt, ptitle, k)
     try:
-        preq = {} if proj else json.load(open(d / "request.json", encoding="utf-8"))
+        preq = {} if proj else json.loads(Path(d / "request.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         preq = {}
     preq = preq if isinstance(preq, dict) else {}
@@ -424,7 +421,7 @@ def mix_take(outputs, d, mix_file, did, fmt=None, realm=None):
         else:
             req = {"title": title, "style": str(preq.get("style") or ""), "lyrics": str(preq.get("lyrics") or ""), "instrumental": bool(preq.get("instrumental")),
                    "parent": d.name, "what": "mix", "take_mix": {"take": d.name, "title": ptitle, "branch": did}}
-        json.dump(req, open(nd / "request.json", "w", encoding="utf-8"), ensure_ascii=False)
+        Path(nd / "request.json").write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
     except Exception:
         shutil.rmtree(nd, ignore_errors=True)
         raise

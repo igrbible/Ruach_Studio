@@ -271,16 +271,18 @@ NW.say = _nw_say
 
 def _json(p, default=None):
     try:
-        return json.load(open(p, encoding="utf-8"))
+        return json.loads(Path(p).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return default
 
 
-def _write(p, obj):
-    part = Path(str(p) + ".part")
+def _write(p, obj, indent=1):
+    part = Path(str(p) + f".{os.getpid()}-{threading.get_ident()}.part")   # HERESY 3456: a writer's own, fsynced, winx.replace (Windows)
     with open(part, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, indent=1)
-    part.replace(p)
+        json.dump(obj, f, ensure_ascii=False, indent=indent)
+        f.flush()
+        os.fsync(f.fileno())
+    winx.replace(part, p)
 
 
 # ---------------------------------------------------------------- engines
@@ -1429,11 +1431,13 @@ class Worker:
                 self.q.put(json.loads(line))
             except ValueError:
                 self.err.append(line.rstrip()[:400])
+        self.p.stdout.close()                            # HERESY 3469: its reader closes the pipe at its end, so a worker let go leaves none open
         self.q.put(None)
 
     def _errs(self):
         for line in self.p.stderr:
             self.err.append(line.rstrip()[:400])
+        self.p.stderr.close()                            # HERESY 3469
 
     def tail(self, n=6):
         return stderr_why(list(self.err), n)             # HERESY 2375: the cause first, then the last lines (four lines lost a Traceback's cause)
@@ -1476,6 +1480,7 @@ class Worker:
                 winx.kill_group(self.p.pid, 9)           # its own session: the worker and what it started, nothing else (2934: the tree on Windows)
             except OSError:
                 pass
+        _let_go(self.p)                                  # HERESY 3469
 
 
 W = {"w": None}
@@ -1815,6 +1820,7 @@ class Hearer:
     def _errs(self):
         for line in self.p.stderr:
             self.err.append(line.rstrip()[:300])
+        self.p.stderr.close()                            # HERESY 3469: its reader closes the pipe at its end
 
     def _line(self):
         line = self.p.stdout.readline()
@@ -1895,6 +1901,31 @@ class Hearer:
                     winx.kill_group(self.p.pid, 9)
                 except OSError:
                     pass
+        if self.p is not None:
+            _let_go(self.p, self.p.stdout)               # HERESY 3469: its stdout read by _run alone, which calls this at its end
+
+
+def _let_go(p, *more):
+    """HERESY 3469 (the audit of 17.12.2026): a worker let go: its stdin closed (its end of input), then waited for (killed when it still runs past
+    a little while; no zombie), and the pipes in more closed (those its own threads do not close at their end). Every Narrator's worker left three
+    pipes open before."""
+    def shut(f):
+        try:
+            if f is not None and hasattr(f, "close"):
+                f.close()
+        except (OSError, ValueError):
+            pass
+    shut(getattr(p, "stdin", None))
+    try:
+        p.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        try:
+            p.kill()
+            p.wait(timeout=10)
+        except (OSError, AttributeError, subprocess.TimeoutExpired):   # gone by now, or a stand-in of a test
+            pass
+    for f in more:
+        shut(f)
 
 
 def _take_t(p, t):
@@ -3140,7 +3171,8 @@ def _studio_on(card):
 def _studio_busy():
     import urllib.request
     try:
-        return bool(json.load(urllib.request.urlopen(H["engine_url"] + "/hardware", timeout=5)).get("busy"))
+        with urllib.request.urlopen(H["engine_url"] + "/hardware", timeout=5) as _resp:   # HERESY 3469: its socket closed on every path
+            return bool(json.load(_resp).get("busy"))
     except (OSError, ValueError):
         return False
 
@@ -3237,9 +3269,18 @@ def _arc_claim(rid, job, card):
     except OSError:
         fd.close()
         return "another job of the Studio is on it (its lock " + path + ")"
-    if _studio_on(card):
-        H["unload_engine"]("a reading of the Narrator")
-        hw = _studio_hw()
+    try:                                       # HERESY 3469: a throw below let go of the lock and its file, never left holding them
+        busy = _studio_on(card)
+        if busy:
+            H["unload_engine"]("a reading of the Narrator")
+            hw = _studio_hw()
+    except BaseException:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            fd.close()
+        raise
+    if busy:
         why = None if hw is None else "the Studio sings on it" if hw.get("busy") else \
             (f"the Studio's engine still holds {int(hw.get('loaded_bytes') or 0) / 2 ** 30:.1f} GB of it"
              if (hw.get("loaded_bytes") or 0) >= ARC_ENGINE_MB * 2 ** 20 else None)
@@ -3814,7 +3855,7 @@ def _land(d, run, eng):
         if rt:
             meta["rtf"] = rt
     no_train.mark(meta, by, why)
-    json.dump(meta, open(t / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+    Path(t / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=4), encoding="utf-8")
     voices_said = ", ".join(("\u00b6 " if s.startswith("\u00b6") else f"{s}: " if s else "") + run["voice_labels"].get(s, "") for s in run["voice_labels"]
                             if s or run["mode"] == "narration" or any(p["speaker"] == "" for p in run["pieces"]))
     settings = {k: run[k] for k in ("mode", "split", "tags", "engine", "engine_label", "voices", "voice_labels", "temperature", "top_k", "top_p", "seed",
@@ -3827,7 +3868,7 @@ def _land(d, run, eng):
         req.update(parent=run["parent_take"], what=run.get("parent_what") or "its pauses shaped")   # 2344: or the book's next part
     if run.get("book"):
         req["book"] = run["book"]
-    json.dump(req, open(t / "request.json", "w", encoding="utf-8"), ensure_ascii=False)
+    Path(t / "request.json").write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
     ui = run.get("ui") or "en"                           # HERESY 2860: the note in the page's language (UIX №91)
     where = str(run.get("where") or "")
     where = NW.w(ui, "cpu") if where == "the processor" else NW.w(ui, "xpu") if where == "the Intel card" else where
@@ -3926,9 +3967,9 @@ def _land_book(d, run, eng):
     for p in parts if rt else []:
         f = Path(H["outputs"]) / p["take"] / "meta.json"
         try:
-            m = json.load(open(f, encoding="utf-8"))
+            m = json.loads(Path(f).read_text(encoding="utf-8"))
             m["rtf"] = rt
-            json.dump(m, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+            _write(f, m, indent=4)                       # HERESY 3456: a take in the Library, never half-written in place
         except (OSError, ValueError) as e:
             _say(f"{run['id']} · part {p['k']}: its reading's speed not written: {e}")
     return {"name": parts[0]["take"], "seconds": round(total, 2), "parts": parts, "workspace": ws}
@@ -3946,9 +3987,10 @@ def _backend_of(dev, card):
 
 def _cpu_name():
     try:
-        for line in open("/proc/cpuinfo", encoding="utf-8", errors="replace"):
-            if line.startswith("model name"):
-                return " ".join(line.split(":", 1)[1].split())
+        with open("/proc/cpuinfo", encoding="utf-8", errors="replace") as f:   # HERESY 3469: closed, the answer found mid-file too
+            for line in f:
+                if line.startswith("model name"):
+                    return " ".join(line.split(":", 1)[1].split())
     except OSError:
         pass
     import platform
@@ -4500,9 +4542,9 @@ def _relanded(d, run, eng):
     if t.is_dir():
         _to_library(d, t, run, f"the Reader · {eng['id']}", "speech of an engine whose terms forbid training on what it makes")
         try:
-            meta = json.load(open(t / "meta.json", encoding="utf-8"))
+            meta = json.loads(Path(t / "meta.json").read_text(encoding="utf-8"))
             meta.update(seconds=secs, edited=int(time.time()))
-            json.dump(meta, open(t / "meta.json", "w", encoding="utf-8"), ensure_ascii=False, indent=4)
+            _write(t / "meta.json", meta, indent=4)       # HERESY 3456: never half-written in place
         except (OSError, ValueError) as x:
             _say(f"{run['id']} · the take's meta not updated: {x}")
     else:

@@ -17,7 +17,7 @@ Prints one line of JSON: the files, the loudness in and out, the log.
 import contextlib, io, json, os, shutil, sys, time
 from pathlib import Path
 
-take, outdir, cfg = Path(sys.argv[1]), Path(sys.argv[2]), json.load(open(sys.argv[3], encoding="utf-8"))
+take, outdir, cfg = Path(sys.argv[1]), Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import debunker as db  # noqa: E402
 import winx  # noqa: E402

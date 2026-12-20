@@ -17,6 +17,7 @@ import re
 import threading
 import time
 from pathlib import Path
+import backups                                     # HERESY 3456: read_or_empty
 
 KEEP = {"plays": (30 * 86400, 2000), "downloads": (90 * 86400, 1000)}
 _lock = threading.Lock()
@@ -24,10 +25,7 @@ _ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
 
 
 def _load(p):
-    try:
-        d = json.load(open(p, encoding="utf-8"))
-    except (OSError, ValueError):
-        d = {}
+    d = backups.read_or_empty(p, {})                    # HERESY 3456: a held file is not an empty one written back
     d = d if isinstance(d, dict) else {}
     return {k: [x for x in d.get(k) or [] if isinstance(x, dict) and _ID.fullmatch(str(x.get("id", "")))] for k in KEEP}
 

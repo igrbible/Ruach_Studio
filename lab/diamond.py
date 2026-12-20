@@ -253,7 +253,7 @@ def fetch(kit, outputs, config_dir, name, restore):
 
 def _write_json(path, value):
     tmp = Path(str(path) + ".part")
-    json.dump(value, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    Path(tmp).write_text(json.dumps(value, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmp, path)
 
 
@@ -298,7 +298,7 @@ def _run(kit, outputs, config_dir, src, m, restore):
             for t in takes:
                 if t["name"] in fresh or not t.get("title"):
                     continue
-                cur = json.load(open(outputs / t["name"] / "meta.json", encoding="utf-8")).get("title")
+                cur = json.loads(Path(outputs / t["name"] / "meta.json").read_text(encoding="utf-8")).get("title")
                 if cur != t["title"]:
                     api._engine("/library/update?name=" + urllib.parse.quote(t["name"]), {"title": t["title"]})
                     titles += 1

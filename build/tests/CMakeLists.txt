@@ -57,3 +57,13 @@ target_include_directories(test-score-guard PRIVATE ${CMAKE_SOURCE_DIR}/src)
 # Local addition: test-nar-ladder, the decode ladder (HERESY 1768) never past the window of the sound half (HERESY 2851), pure CPU, no model.
 add_executable(test-nar-ladder test-nar-ladder.cpp)
 target_include_directories(test-nar-ladder PRIVATE ${CMAKE_SOURCE_DIR}/src)
+
+# Local addition: test-kv-keep, the music cache kept as it grows (HERESY 3121), through the computer's memory or card to card when it is
+# short (HERESY 3467), CPU only, no model.
+add_executable(test-kv-keep test-kv-keep.cpp)
+link_ggml_backends(test-kv-keep)
+
+# Local addition: test-wav, a song's WAV names its sample format and holds the samples given (HERESY 3474), pure CPU, no model.
+add_executable(test-wav test-wav.cpp)
+target_include_directories(test-wav PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR})
+target_link_libraries(test-wav PRIVATE Threads::Threads)

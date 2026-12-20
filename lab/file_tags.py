@@ -15,7 +15,7 @@ def song_of(d):
     meta, req = {}, {}
     for name, into in (("meta.json", meta), ("request.json", req)):
         try:
-            into.update(json.load(open(d / name, encoding="utf-8")))
+            into.update(json.loads(Path(d / name).read_text(encoding="utf-8")))
         except (OSError, ValueError):
             pass
     cover = None

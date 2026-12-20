@@ -359,6 +359,7 @@ class _PlugHost:
 
     def _spawn(self):
         if self.p is None or self.p.poll() is not None:
+            winx.end_proc(self.p)                        # HERESY 3469: a host that ended: waited, its pipes closed before the next
             import vst_host
             env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
             env["OMP_NUM_THREADS"] = env.get("OMP_NUM_THREADS", "4")
@@ -371,6 +372,7 @@ class _PlugHost:
         with self.lock:
             self._spawn()
             p = self.p
+            ready = []                                   # HERESY 3456: a pipe broken before select said as the host's, not UnboundLocalError
             try:
                 p.stdin.write(json.dumps(dict(head, link=link, bytes=len(data))).encode() + b"\n")
                 if data:
@@ -383,11 +385,10 @@ class _PlugHost:
             who = link.get("label") or Path(link["bundle"]).stem
             if not line:
                 if not ready and p.poll() is None:
-                    p.kill()
-                    p.wait()
+                    winx.end_proc(p)                     # HERESY 3469: killed, waited, its pipes closed
                     self.p = None
                     raise RuntimeError(f"the plugin «{who}» did not finish a window in {HOST_WAIT} s and was stopped")
-                rc = p.wait()
+                rc = winx.end_proc(p)                    # HERESY 3469: waited, its pipes closed
                 self.p = None
                 if rc < 0:
                     sig = vst_host._signal_name(rc)
@@ -570,6 +571,7 @@ class _Worker:
 
     def spawn(self):
         if self.p is None or self.p.poll() is not None:
+            winx.end_proc(self.p)                        # HERESY 3469: a renderer that ended: waited, its pipes closed before the next
             self.p = subprocess.Popen(winx.nice(5) + [self.python, str(HERE / "daw_play.py"), "--worker"], stdin=subprocess.PIPE,
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=str(HERE),
                                       env=dict(os.environ, CUDA_VISIBLE_DEVICES="", OMP_NUM_THREADS="4"))
@@ -580,6 +582,7 @@ class _Worker:
         self.p.stdin.flush()
         head = self.p.stdout.readline()
         if not head:
+            winx.end_proc(self.p)                        # HERESY 3469
             self.p = None
             raise RuntimeError("the DAW's renderer ended")
         said = json.loads(head)

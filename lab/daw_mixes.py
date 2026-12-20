@@ -25,7 +25,7 @@ def load(set_dir):
     """What is kept; a file that cannot be read is said (broken), never taken for «nothing kept»: the next write sets it aside first."""
     p = _path(set_dir)
     try:
-        d = json.load(open(p, encoding="utf-8"))
+        d = json.loads(Path(p).read_text(encoding="utf-8"))
         if not isinstance(d, dict):
             raise ValueError("not an object")
     except FileNotFoundError:

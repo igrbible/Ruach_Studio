@@ -73,7 +73,7 @@ MAP = (
     (r"^models/RS-(FW|TW)-([^/]+)/(.+)$", r"models/engine/finetunes/RS-\1-\2/\3"),
     (r"^models/(YuE2-VAE-RS/.+)$", r"models/engine/vae/\1"),
     (r"^VAE-RS/(YuE2-VAE-RS[^/]*\.gguf)$", r"models/engine/vae/\1"),
-    (r"^VAE-RS/(YuE2-VAE-RS-(?:U1|D256)_[^/]*\.safetensors)$", r"models/engine/vae256/\1"),   # HERESY 3437, 3441: the 256 chain (U1, D256), the lab's (lab/vae256/)   # a repo path, not 2.0.6's: our decoders in goldhub/YuE2-RS-Finetunes (11.11)
+    (r"^VAE-RS/(YuE2-VAE-RS-(U1|D256)_[^/]*\.safetensors)$", r"models/engine/vae256/\1"),   # HERESY 3437, 3441: the 256 chain (U1, D256), the lab's (lab/vae256/)   # a repo path, not 2.0.6's: our decoders in goldhub/YuE2-RS-Finetunes (11.11)
     (r"^nam/(.+)$", r"models/refiner/nam/\1"),   # a repo path, not 2.0.6's: the Amp (NAM) captures in goldhub/Ruach_Studio_Models_v2 under nam/ (HERESY 2994)
     (r"^models/(eagle3/.+)$", r"models/engine/helpers/\1"),
     (r"^models/(muscriptor/.+)$", r"models/refiner/midi/\1"),
@@ -180,13 +180,20 @@ def shell():
     out += [
         "# rs_new_of OLD: where an old relative path lies now (lab/paths.py new_of); nothing printed and status 1: not the Studio's",
         "rs_new_of() {",
-        '  local old="$1" i k out rep',
+        '  local old="$1" i out res rest',
         '  for i in "${!RS_MAP_OLD[@]}"; do',
         '    if [[ $old =~ ${RS_MAP_OLD[$i]} ]]; then',
         '      out="${RS_MAP_NEW[$i]}"',
-        '      # the replacement quoted: bash 5.2 reads a bare & in it as the match (a file named «A & B» kept as it is)',
-        '      for k in 9 8 7 6 5 4 3 2 1; do rep="${BASH_REMATCH[$k]:-}"; out="${out//\\\\$k/"$rep"}"; done',
-        '      printf \'%s\\n\' "$out"; return 0',
+        # HERESY 3460 (the audit of 17.12.2026): \N put back by a walk, not by ${out//\N/"$rep"}: bash 3.2 (macOS's /bin/bash) and 4.2 keep
+        # those inner quotes in the path (models/engine/yue2/"YuE2-3B-Q8_0.gguf"); a bare & in a name stays as it is too, as 5.2 wanted
+        r'      res="" rest=$out',
+        r'      while :; do',
+        r'        case $rest in',
+        r'          *\\[1-9]*) res="$res${rest%%\\[1-9]*}"; rest="${rest#"${rest%%\\[1-9]*}"}"; res="$res${BASH_REMATCH[${rest:1:1}]:-}"; rest="${rest:2}" ;;',
+        r'          *) break ;;',
+        r'        esac',
+        r'      done',
+        r"      printf '%s\n' " + '"$res$rest"; return 0',
         "    fi",
         "  done",
         "  return 1",

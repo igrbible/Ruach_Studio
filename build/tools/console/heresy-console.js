@@ -655,7 +655,11 @@
   function insWatch(n, name, run) {
     fetch("/lab/derived?name=" + encodeURIComponent(name), { priority: "low" }).then(function (r) { return r.json(); }).then(function (d) {
       var job = (d.running || []).filter(function (j) { return j.id === run.id; })[0], man = (d.derived || []).filter(function (m) { return m.id === run.id; })[0];
-      if (job && job.status === "failed") { run.err = job.error || "failed"; run.done = true; paint(); return; }
+      if (job && (job.status === "failed" || job.status === "cancelled")) { run.err = job.error || job.status; run.done = true; paint(); return; }
+      // HERESY 3457b (the audit of 16.12.2026): neither its job nor its version (stopped, or the lab restarted and forgot it): said after a few looks,
+      // not waited on for ever with the strip's next run held
+      run.gone = !job && !man ? (run.gone || 0) + 1 : 0;
+      if (run.gone >= 3) { run.err = tr("its job is gone (the lab restarted or it was stopped): run it again"); run.done = true; paint(); return; }
       if (!man) { setTimeout(function () { insWatch(n, name, run); }, 2000); return; }
       var f = (man.files || []).filter(function (x) { return x.kind !== "text" && x.kind !== "image" && /\.(flac|wav)$/i.test(x.path || x.file || ""); })[0];
       var path = f ? f.path || "derived/" + man.id + "/" + f.file : "";
@@ -1046,6 +1050,13 @@
       if (!nm) return;
       (window.HeresyNames ? window.HeresyNames.ask(nm, { max: 60 }) : Promise.resolve(nm)).then(function (v) {
         if (!v) return;
+        // HERESY 3457b (the audit of 16.12.2026; the class of 2200): the kept profiles read now, not the list the Pipelines panel may never have
+        // loaded (null) or failed to (empty): else a profile of the Refiner's by that name was replaced without a word. Unread, the name is not saved over
+        fetch("/lab/refiner/profiles").then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error((b && b.error) || "HTTP " + r.status); return b; }); })
+          .then(function (d) { CH.pipes = { list: d.profiles || [] }; return true; },
+                function (e) { delete CH.run[key]; CH.note[key] = "✕ " + tr("The pipeline could not be kept: {0}").replace("{0}", e.message || String(e)); paint(); return false; })
+          .then(function (read) {
+        if (!read) return;
         var had = ((CH.pipes && CH.pipes.list) || []).some(function (p) { return p.name === v; });
         (had && HD.confirm ? HD.confirm(tr("A profile «{0}» is kept already: put this chain in its place?").replace("{0}", v), { ok: tr("Replace"), cancel: tr("Cancel") }) : Promise.resolve(true)).then(function (yes) {
           if (yes !== true) return;
@@ -1054,6 +1065,7 @@
             .then(function (d) { CH.pipes = { list: d.profiles || [] }; delete CH.run[key]; CH.note[key] = tr("Kept as the pipeline «{0}»: the Refiner's canvas opens it among its profiles").replace("{0}", v); paint(); if (P && P.loadProfiles) P.loadProfiles(); },
                   function (e) { delete CH.run[key]; CH.note[key] = "✕ " + tr("The pipeline could not be kept: {0}").replace("{0}", e.message || String(e)); paint(); });
         });
+          });
       });
     });
   }

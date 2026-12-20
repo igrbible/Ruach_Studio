@@ -70,7 +70,7 @@ ruach_tools() {
     local tb="$RUACH_ROOT/.venv/tools-bin"
     if ruach_cmake_ok && ninja --version >/dev/null 2>&1; then return 0; fi
     if [ ! -x "$tb/cmake" ] || [ ! -x "$tb/ninja" ]; then
-        "$RUACH_ROOT/.venv/bin/pip" install -q "cmake>=3.24,<4" ninja || return 1
+        "$RUACH_ROOT/.venv/bin/python" -m pip install -q "cmake>=3.24,<4" ninja || return 1   # HERESY 3472: pip by the venv's Python, not its launcher
         mkdir -p "$tb" && ln -sf ../bin/cmake "$tb/cmake" && ln -sf ../bin/ninja "$tb/ninja" || return 1
     fi
     export PATH="$tb:$PATH"

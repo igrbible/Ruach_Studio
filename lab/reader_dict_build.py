@@ -32,11 +32,12 @@ def norm_form(f):
 
 
 def from_list(path):
-    for line in open(path, encoding="utf-8-sig"):
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        parts = line.rstrip("\n").replace(",", "\t", 1).split("\t") if path.suffix == ".csv" else line.rstrip("\n").split("\t")
-        yield parts[0], len(parts) > 1 and parts[1].strip().lower() == "name"
+    with open(path, encoding="utf-8-sig") as f:   # HERESY 3469: closed when the list ends or its reader stops
+        for line in f:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            parts = line.rstrip("\n").replace(",", "\t", 1).split("\t") if path.suffix == ".csv" else line.rstrip("\n").split("\t")
+            yield parts[0], len(parts) > 1 and parts[1].strip().lower() == "name"
 
 
 def from_stardict(idx):

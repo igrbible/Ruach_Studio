@@ -4355,6 +4355,7 @@
         });
     }).then(function (data) {
       var job = registerJob(data.id, meta, body);
+      if (window.HeresyAutoEq && job.kind !== "transcribe" && !(job.request && job.request.plan)) window.HeresyAutoEq.sent(data.id);   // HERESY 3476: the wish for a version B, never in the request
       paintAllRuns();
       return job;
     });
@@ -4688,6 +4689,7 @@
       return refreshLibrary().catch(function () {}).then(function () { return nameVersions(job); });
     }).then(function () {
       paintAllRuns();
+      if (window.HeresyAutoEq) window.HeresyAutoEq.landed(job.id, job.takes);   // HERESY 3476
       if (job.also && job.also.length && job.kind === "song" && (!job.restored || job.seenRunning)) alsoRender(job);   // HERESY 1498
       if (job.kind === "replay") return replayLanded(job);
       var count = job.takes.length;
@@ -7490,6 +7492,7 @@
   // loseless flac»): the take's own address is its lossless FLAC (the spectrum, the edit dialogs' waves, the peaks); playerAudioUrl is what the
   // footer's player and the window comparing takes stream
   function playerAudioUrl(take) {
+    if (take.eqb) return takeAudioUrl(take);           // HERESY 3476: a version B is its own FLAC
     // HERESY 1851: Engine → Defaults → the player's stream: Opus 128 from the lab for a slow line, else the engine's FLAC; 3289: or Opus 192
     var codec = listenOpus();
     if (!take.session && codec) return "/lab/listen?codec=" + codec + "&name=" + encodeURIComponent(take.name);
@@ -7503,9 +7506,36 @@
   }
   function takeAudioUrl(take) {
     if (take.session) return take.url;
+    if (take.eqb) return eqbUrl(take.name, take.eqb);   // HERESY 3476
     if (!STATE.listenOff) return "/library/listen?name=" + encodeURIComponent(take.name);
     return "/library/audio?name=" + encodeURIComponent(take.name);
   }
+  // HERESY 3476: an equalized version B in the footer's player: the take itself with its version's file and its name after the title (heresy-autoeq.js)
+  function eqbUrl(name, v) { return "/library/file?name=" + encodeURIComponent(name) + "&path=" + encodeURIComponent(v.path); }
+  function eqbTake(take, eqb) { return Object.assign({}, take, { eqb: eqb, title: displayTitle(take) + " · B " + eqb.name }); }
+  window.ruachEqb = {
+    title: function (name) { var t = findTake(name); return t ? displayTitle(t) : name; },
+    play: function (name, v, quiet) {                  // v: a version's manifest, or null for A; from one to another of the same take: the same second
+      var take = findTake(name);
+      if (!take) return;
+      var now = STATE.playerTake, same = !!now && now.name === name, was = isPlaying();
+      var word = v && (v.preset.id.indexOf("u:") === 0 ? v.preset.name : tr(v.preset.name));
+      loadPlayer(v ? eqbTake(take, { id: v.id, path: v.files[0].path, name: word }) : take, same);
+      if (window.HeresyCollection) window.HeresyCollection.paintPlaying();
+      if (!quiet || was) audio.play().catch(playRefused);
+      paintPlayHere();
+    },
+    toggle: togglePlay,
+    playing: function () { var t = STATE.playerTake; return { name: t ? t.name : "", eqb: t && t.eqb ? t.eqb.id : "", on: isPlaying() }; },
+    download: function (name, v, word) {
+      var take = findTake(name), a = document.createElement("a"), p = v.files[0].path;
+      if (!take) return;
+      a.href = c2paUrl(eqbUrl(name, { path: p }), "flac", take, p);
+      a.download = fileTitle(take) + " - EQ " + word.replace(/[\\/:*?"<>|]+/g, " ") + ".flac";
+      document.body.appendChild(a); a.click(); a.remove();
+    },
+    repaint: function () { paintLibrary(); }
+  };
   function wavUrl(take) { return take.session ? take.url : "/library/audio?name=" + encodeURIComponent(take.name); }
 
   function formatExt(format) { return format === "mp3" ? "mp3" : "wav"; }
@@ -7662,7 +7692,7 @@
       loadPlayer(take, sameMusic);
       if (!sameMusic && wasPlaying) audio.play().catch(function () {});
     } else if (inPlayer) {
-      STATE.playerTake = take;
+      if (!STATE.playerTake.eqb) STATE.playerTake = take;   // HERESY 3476: its version B plays on
     } else if (!isPlaying()) {
       loadPlayer(take, false);
     }
@@ -8123,9 +8153,10 @@
       .then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || r.status); return b; }); })
       .then(function (job) {
         var ask = function () {
-          return fetch("/job?id=" + encodeURIComponent(job.id)).then(function (r) { return r.json(); }).then(function (st) {
+          return fetch("/job?id=" + encodeURIComponent(job.id)).then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || r.status); return b; }); }).then(function (st) {   // 3457b: a job the engine forgot (404) ends the wait
             if (st.status === "done") return fetch("/job?id=" + encodeURIComponent(job.id) + "&result=1").then(function (r) { return r.json(); });
             if (st.status === "failed" || st.status === "cancelled") throw new Error(st.error || st.status);
+            if (["queued", "running", "pending", "waiting"].indexOf(st.status) < 0) throw new Error("the engine no longer knows this job (" + (st.status || "no status") + ")");   // 3457b
             return new Promise(function (ok) { setTimeout(ok, 2000); }).then(ask);
           });
         };
@@ -8303,7 +8334,7 @@
 
 
   // HERESY 1037: keep the take up to a moment, write the music anew from there
-  function parseClock(text) {
+  function parseMoment(text) {                         // HERESY 3463: its own name (a second parseClock replaced the knobs' m:ss one, 1079)
     var m = String(text || "").trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);
     return m ? (m[1] ? parseInt(m[1], 10) * 60 : 0) + parseFloat(m[2]) : NaN;
   }
@@ -8349,7 +8380,7 @@
                                         here !== null ? (asked !== null ? tenth(here) : clock(here)) : s !== null ? tenth(s) : "", { ok: "Regenerate", placeholder: "1:30" });
     }).then(function (answer) {
       if (answer === null) throw null;
-      at = parseClock(answer);
+      at = parseMoment(answer);
       if (!isFinite(at) || at <= 1 || at >= (take.seconds || 0) - 1) throw new Error("A moment between 0:01 and " + clock((take.seconds || 0) - 1));
       button.disabled = true;
       return getRequest(take);
@@ -8382,7 +8413,7 @@
     window.HeresyDialog.prompt(tr("Extend {0}\n\nBy how much (m:ss), from 0:15 to 2:00? Everything it has stays as it is.").replace("{0}", displayTitle(take)),
                                "0:30", { ok: "Next", placeholder: "0:30" }).then(function (answer) {
       if (answer === null) throw null;
-      more = parseClock(answer);
+      more = parseMoment(answer);
       if (!isFinite(more) || more < 15 || more > 120) throw new Error(tr("Between 0:15 and 2:00"));
       return window.HeresyDialog.prompt(tr("New lines for what comes after (optional). Empty: it plays on without words."), "",
                                         { ok: "Extend", area: true, rows: 6, placeholder: "[Outro]\n…" });
@@ -8472,7 +8503,7 @@
                                         here !== null ? clock(here) : s !== null ? tenth(s) : "", { ok: "End it there", placeholder: "3:45" });
     }).then(function (answer) {
       if (answer === null) throw null;
-      at = parseClock(answer);
+      at = parseMoment(answer);
       if (!isFinite(at) || at <= fade + 1 || at >= (take.seconds || 0) - 0.5) throw new Error("A moment between " + clock(fade + 2) + " and " + clock((take.seconds || 0) - 1));
       button.disabled = true;
       return getRequest(take);
@@ -9176,8 +9207,8 @@
       paintTakeDownloads();   // named after the song: a rename renames them
     }
     if (STATE.playerTake && STATE.playerTake.name === entry.name) {
-      STATE.playerTake = entry;
-      $("playbarTitle").textContent = displayTitle(entry);
+      STATE.playerTake = STATE.playerTake.eqb ? eqbTake(entry, STATE.playerTake.eqb) : entry;   // HERESY 3476
+      $("playbarTitle").textContent = displayTitle(STATE.playerTake);
       $("playbarTitle").setAttribute("translate", "no");   // HERESY 1166: a title and its style are the user's
     }
     paintLibrary();
@@ -9749,7 +9780,8 @@
   // nothing fetched whole beside it and its source never changed while it plays (1803's start from what had come swapped sources at quiet moments
   // and 1820 covered each swap with a second AudioContext: each was a seam). Lifted, the element streams the lab's copy made on the fly by the
   // same rule as the page's (lab/lift_stream.py: a 24-bit WAV it can seek in, nothing kept on disk)
-  function liftStreamUrl(name, g) { return window.RuachStudioAudio ? window.RuachStudioAudio.streamUrl(name, g, listenOpus(), liftEq()) : ""; }   // Opus streamed, Opus lifted (2837b); 3289: Opus 192, and the curve
+  function liftStreamUrl(name, g) { return window.RuachStudioAudio ? window.RuachStudioAudio.streamUrl(name, g, listenOpus(), liftEq(), eqbPath(name)) : ""; }   // Opus streamed, Opus lifted (2837b); 3289: Opus 192, and the curve
+  function eqbPath(name) { var t = STATE.playerTake; return t && t.eqb && t.name === name ? t.eqb.path : ""; }   // HERESY 3476
   function liftStreamOf(src) { return window.RuachStudioAudio ? window.RuachStudioAudio.streamGain(src) : 0; }
   function streamTake(take, url) {
     HOLD.url = ""; HOLD.want = false; earlyReset(url, take);
@@ -9840,7 +9872,7 @@
     if (!t) return null;
     var url = takeAudioUrl(t), whole = liftWhole() || (/^blob:/.test(url) ? url : "");
     // HERESY 3219: coming, its whole on its way (the live spectrum asks nothing beside it); slow, the line measured slow (3222)
-    return { name: t.session ? "" : t.name, url: url, whole: whole, streamed: !t.session && streamMode(), coming: !!XFB.pending[audio.dataset.url || ""], slow: lineSlow() };
+    return { name: t.session || t.eqb ? "" : t.name, url: url, whole: whole, streamed: !t.session && streamMode(), coming: !!XFB.pending[audio.dataset.url || ""], slow: lineSlow() };
   };
   window.ruachVolumeBoost = function () { var c = liftOf(audio.getAttribute("src") || ""); return { want: VOL.v, made: false, gain: c ? c.g : 1, limiter: false, lifted: !!c }; };   // for the checks
   window.ruachLift = function () {                     // HERESY 2835: for the checks
@@ -11590,11 +11622,11 @@
           .then(function (d) { if (d && d.rows) { sectionsTimed[name] = d; return d; } return null; }).catch(function () { return null; });
     var got = take.has_score ? getRequest(take).then(function (req) { return (req && req.abc) || ""; })
       : sectionsNone[name] ? Promise.resolve("")
-      : fetch(soundScoreUrl(name)).then(function (r) { return r.status === 200 ? r.json() : null; })
-          .then(function (d) { if (!d || !d.abc) sectionsNone[name] = true; return (d && d.abc) || ""; });
+      : fetch(soundScoreUrl(name)).then(function (r) { return r.status === 200 ? r.json() : (r.status === 204 || r.status === 404 ? {} : null); })   // HERESY 3463: a lab
+          .then(function (d) { if (d && !d.abc) sectionsNone[name] = true; return (d && d.abc) || ""; });   // restarting (502) is not «no score» for the session
     var heardChanges = waveChanges[name] ? Promise.resolve(waveChanges[name])   // HERESY 1358: the music's own changes, asked once a take
       : fetch("/lab/changes?name=" + encodeURIComponent(name), { priority: "low" }).then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (d) { var c = (d && d.changes) || []; waveChanges[name] = c; return c; }).catch(function () { return []; });
+          .then(function (d) { var c = (d && d.changes) || []; if (d) waveChanges[name] = c; return c; }).catch(function () { return []; });   // HERESY 3463: kept only when answered
     return Promise.all([timed, got.catch(function () { return ""; }), heardChanges]).then(function (x) {
       var ear = x[0] ? earSections(take.lyrics, x[0].rows) : [];
       if (ear.length) ear = breakSections(ear, x[0].rows, typeof seconds === "function" ? seconds() : seconds);   // HERESY 1358: the length as it is once all is in
@@ -13258,9 +13290,10 @@
     }).then(function (job) {
       var wait = function () {
         return new Promise(function (r) { setTimeout(r, 2000); }).then(function () {
-          return fetch("/lab/timing/recording?id=" + encodeURIComponent(job.id)).then(function (r) { return r.json(); });
-        }).then(function (d) {
+          return fetch("/lab/timing/recording?id=" + encodeURIComponent(job.id)).then(function (r) { return r.json().then(function (b) { if (!r.ok && r.status !== 202) throw new Error(b.error || "HTTP " + r.status); return b; }); });
+        }).then(function (d) {                         // HERESY 3463 (the audit of 17.12.2026): a job the lab forgot (restarted) ends the wait, said
           if (d.status === "failed") throw new Error(d.error || "Whisper failed");
+          if (d.status !== "done" && d.status !== "queued" && d.status !== "running") throw new Error(tr("its job is gone (the lab restarted or it was stopped): run it again"));
           return d.status === "done" ? d : wait();
         });
       };
@@ -16067,6 +16100,10 @@
           timeSections(name, !!sectionsTimed[name]).then(function (d) { toast("The sections found by ear (" + Math.round((d.heard || 0) * 100) + " % of the lines heard)"); },
             function (e) { toast("The sections were not found: " + e.message, "bad"); });
         } } : null,
+      // HERESY 3476: the equalized versions B, heard before they are made; several only in a workspace of the user's own, never in the root
+      !take.session && window.HeresyAutoEq ? { icon: "\u2261", ui: "eq", label: bulk ? tr("EQ Transformation Preview: {0}").replace("{0}", bulk.length) : "EQ Transformation Preview…",
+        hint: bulk && !window.HeresyAutoEq.userWs() ? "Several takes at once only in a workspace of your own, never in All Workspaces: open one and select them there" : "hear the presets on this take and keep one as a version B",
+        disabled: !!bulk && !window.HeresyAutoEq.userWs(), action: function () { window.HeresyAutoEq.open(bulk || [name]); } } : null,
       // HERESY 2056 (Viktor 04.11.2026: «в контекстном меню трека выставь дефолт off с выбором, опция и иконка»): this take's end checked now (the tail guard,
       // and Sung to the end? when it has lyrics), and the option, off unless chosen, that checks every new take's as it lands
       !take.session && !RDT ? { icon: "\u223f", label: "Tail guards", items: [
@@ -17110,7 +17147,7 @@
     all(".topbar [data-tab]").forEach(function (b) { b.classList.toggle("is-active", b.dataset.tab === tab); b.setAttribute("aria-selected", b.dataset.tab === tab ? "true" : "false"); });
     store(TAB_KEY, tab === "create" ? null : tab);
     if (tab === "write") paintCurrentSong();
-    if (tab === "post") { paintPost(); refreshRefined(); restorePostTake(); }   // HERESY 1132
+    if (tab === "post") { paintPost(); refreshRefined(); restorePostTake(); if (window.HeresyAutoEq && STATE.take) window.HeresyAutoEq.remind(STATE.take.name); }   // HERESY 1132; 3476: the Refiner takes A
     paintLibrary();                                                          // the Refiner's column is its own
     if (tab === "create") drawWave();
     else frameOver(null);                            // HERESY 1168: a frame lifted in the Creator does not follow to another room
@@ -17172,20 +17209,27 @@
       var r = {};
       try { r = JSON.parse(xhr.responseText); } catch (error) { r = { error: xhr.statusText }; }
       if (xhr.status !== 200) { $("impState").textContent = "Could not import: " + (r.error || xhr.status); button.disabled = false; return; }
-      var done = function () {
+      var done = function (lyricsKept) {
         $("impState").textContent = "imported: " + r.title + " · " + Math.floor(r.seconds / 60) + ":" + ("0" + Math.floor(r.seconds % 60)).slice(-2);
         // HERESY 3186: the card another Studio put in the file, said: the take whole, or a plain import and why
         if (cards && r.card && r.card.studio) toast(tr("Its card came along: made in Ruach Studio {0}, its passport whole").replace("{0}", r.card.studio), "good");
         else if (cards && r.card && r.card.error) toast(tr("Its card did not read ({0}): brought in as a plain take").replace("{0}", r.card.error), "bad");
         button.disabled = false;
-        $("impFile").value = ""; $("impTitle").value = ""; $("impLyrics").value = "";
+        $("impFile").value = ""; $("impTitle").value = ""; if (lyricsKept !== false) $("impLyrics").value = "";   // 3457b: lyrics the lab refused stay in the form
         if (window.HeresyCollection) { if (r.workspace) window.HeresyCollection.reload(); else window.HeresyCollection.landed([r.name]); }   // HERESY 1434; 1481: the lab put it in 🚨 IMPORTED
         refreshLibrary().then(function () { openTake(r.name); setTab("post");
           try { window.dispatchEvent(new CustomEvent("heresy-imported", { detail: { name: r.name } })); } catch (e) { /* an old browser */ } }).catch(function () {});   // HERESY 1570
       };
       if (!lyrics) return done();
       fetch("/lab/lyrics?name=" + encodeURIComponent(r.name), { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: lyrics })
-        .then(done, done);
+        .then(function (lr) {                           // HERESY 3457b (the audit of 16.12.2026): a refusal said, never cleared away as kept
+          if (lr.ok) return done();
+          return lr.json().catch(function () { return {}; }).then(function (b) {
+            toast(tr("The take came in, but its lyrics were not kept ({0}): they are still in the form").replace("{0}", b.error || lr.status), "bad"); done(false);
+          });
+        }, function (e) {
+          toast(tr("The take came in, but its lyrics were not kept ({0}): they are still in the form").replace("{0}", e.message || e), "bad"); done(false);
+        });
     };
     xhr.send(file);
   }

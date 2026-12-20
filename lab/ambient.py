@@ -26,14 +26,14 @@ BANK = (paths.REFINER_AMBIENT,)
 def bank(kit, layer, public_only=False):
     """The bank's pieces of a layer: [{file, kind, source, title, licence, public, …}] (none when it has no bank)."""
     f = Path(kit).joinpath(*BANK, layer, "bank.json")
-    items = json.load(open(f, encoding="utf-8"))["items"] if f.is_file() else []
+    items = json.loads(Path(f).read_text(encoding="utf-8"))["items"] if f.is_file() else []
     return [i for i in items if (i.get("public") or not public_only) and not i.get("refused")]   # 1936: what his ear refused, never played
 
 
 def preferred(kit, layer, public_only=False):
     """HERESY 1934: a layer's sources in his order (bank.json's «prefer», first), then the rest by steadiness."""
     f = Path(kit).joinpath(*BANK, layer, "bank.json")
-    prefer = json.load(open(f, encoding="utf-8")).get("prefer", []) if f.is_file() else []
+    prefer = json.loads(Path(f).read_text(encoding="utf-8")).get("prefer", []) if f.is_file() else []
     items = bank(kit, layer, public_only)
     rest = sorted({i["source"] for i in items} - set(prefer), key=lambda s: min(i.get("steadiness_db", 0) for i in items if i["source"] == s))
     return [s for s in prefer if any(i["source"] == s for i in items)] + rest

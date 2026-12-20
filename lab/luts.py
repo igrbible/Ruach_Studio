@@ -15,6 +15,8 @@ import json
 import os
 import re
 import shutil
+
+import winx
 import subprocess
 import threading
 import time
@@ -375,9 +377,7 @@ def fetch(kit, url=FILM_URL):
                         shutil.copyfileobj(src, dst)
             (tmp / "SOURCE.json").write_text(json.dumps({"url": url, "licence": "CC BY-SA 4.0", "authors": PACKS["rawtherapee"]["author"],
                                                          "fetched": time.strftime("%Y-%m-%d %H:%M")}, indent=1), encoding="utf-8")
-            if dest.exists():
-                shutil.rmtree(dest)
-            tmp.rename(dest)
+            winx.replace_dir(tmp, dest)                   # HERESY 3462: the old aside first, deleted last (Windows held files)
             part.unlink(missing_ok=True)
             _fetch.update(state="done", done=_fetch.get("total", 0))
         except Exception as e:  # noqa: BLE001 — said on the window, not swallowed

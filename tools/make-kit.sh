@@ -276,9 +276,9 @@ probs=$(facts problems)
 [ -z "$probs" ] || { echo "$probs" | sed "s/^/${R}gap${X}   /"; fail "the kit could not rebuild everything above"; }
 
 # the converter's exact packages (the friend's convert-models.sh installs these)
-if [ -x "$ROOT/.venv/bin/pip" ]; then
+if [ -x "$ROOT/.venv/bin/python" ] && "$ROOT/.venv/bin/python" -m pip --version >/dev/null 2>&1; then   # HERESY 3472: pip by the venv's Python
   { echo "# the converter's packages on the kit owner's machine ($("$ROOT/.venv/bin/python" --version))"
-    "$ROOT/.venv/bin/pip" freeze 2>/dev/null | command grep -v -E '^(-e |pkg[-_]resources)'; } > "$STAGE/app/tools/converter-requirements.txt"
+    "$ROOT/.venv/bin/python" -m pip freeze 2>/dev/null | command grep -v -E '^(-e |pkg[-_]resources)'; } > "$STAGE/app/tools/converter-requirements.txt"
 else
   note "no .venv here: the kit carries no converter package pins"
 fi

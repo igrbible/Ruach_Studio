@@ -6,6 +6,7 @@ when needed and unload at once). Run by lab.py with the GPU already chosen.
     whisper_job.py AUDIO OUT.json LANGUAGE [MODEL] [words]
 "words" (HERESY 1056): each segment carries its words with their times, for karaoke timing.
 """
+from pathlib import Path
 import json, sys, time
 from faster_whisper import WhisperModel
 
@@ -46,6 +47,5 @@ for s in segments:
         seg["words"] = [{"w": w.word.strip(), "s": round(w.start, 2), "e": round(w.end, 2), "p": round(w.probability, 3)}
                         for w in (s.words or [])]
     segs.append(seg)
-json.dump({"segments": segs, "language": info.language, "duration": round(info.duration, 2),
-           "load_s": round(t1 - t0, 1), "listen_s": round(time.time() - t1, 1)},
-          open(out, "w", encoding="utf-8"), ensure_ascii=False)
+Path(out).write_text(json.dumps({"segments": segs, "language": info.language, "duration": round(info.duration, 2),
+           "load_s": round(t1 - t0, 1), "listen_s": round(time.time() - t1, 1)}, ensure_ascii=False), encoding="utf-8")

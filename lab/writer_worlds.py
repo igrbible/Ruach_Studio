@@ -202,7 +202,7 @@ def _tpl_path(wd, realm):
 
 def _user_templates(wd, realm):
     try:
-        v = json.load(open(_tpl_path(wd, realm), encoding="utf-8"))
+        v = json.loads(Path(_tpl_path(wd, realm)).read_text(encoding="utf-8"))
         return [t for t in v if isinstance(t, dict) and t.get("name")] if isinstance(v, list) else []
     except (OSError, ValueError):
         return []
@@ -244,7 +244,7 @@ def _engine_tags():
     out = {}
     for f in sorted((HERE / "reader_engines").glob("*/engine.json")):
         try:
-            e = json.load(open(f, encoding="utf-8"))
+            e = json.loads(Path(f).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         tg = e.get("tags") or {}
@@ -288,7 +288,7 @@ def _state_path(wd):
 
 def state(wd):
     try:
-        v = json.load(open(_state_path(wd), encoding="utf-8"))
+        v = json.loads(Path(_state_path(wd)).read_text(encoding="utf-8"))
         return v if isinstance(v, dict) else {}
     except (OSError, ValueError):
         return {}

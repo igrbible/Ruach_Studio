@@ -129,7 +129,7 @@ def stale():
     if not (CERT.is_file() and KEY.is_file()):
         return "none yet"
     try:
-        leaf = json.load(open(LEAF, encoding="utf-8"))
+        leaf = json.loads(Path(LEAF).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return "signed by itself (1805): now by the Studio's own authority"
     if not CA_CERT.is_file():
@@ -150,7 +150,7 @@ def access():
     try:
         m = ACCESS.stat().st_mtime
         if m != _seen["mtime"]:
-            d = json.load(open(ACCESS, encoding="utf-8"))
+            d = json.loads(Path(ACCESS).read_text(encoding="utf-8"))
             _seen.update(mtime=m, mode=d.get("mode") if d.get("mode") in ("local", "private", "list") else "private",
                          nets=[str(n).strip() for n in (d.get("nets") or []) if str(n).strip()])
     except FileNotFoundError:

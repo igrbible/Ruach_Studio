@@ -146,7 +146,7 @@ ASK_SCENE = ("You write the rest of a prompt for an image model that paints the 
 
 
 def take_words(d):
-    req = json.load(open(d / "request.json", encoding="utf-8")) if (d / "request.json").is_file() else {}
+    req = json.loads(Path(d / "request.json").read_text(encoding="utf-8")) if (d / "request.json").is_file() else {}
     style = " ".join(str(req.get("style") or "").split())[:1200]
     lyrics = "\n".join(l for l in str(req.get("lyrics") or "").splitlines()
                        if l.strip() and not re.match(r"^\s*\[.*\]\s*$", l))[:1500]
@@ -158,7 +158,7 @@ def subject_of(title):
     """The instrument a take is named for (probe120-duduk-a, ab-duduk-e080-a), from the cheat-sheet's list, the longest
     name first (crystal-singing-bowls before singing-bowls); None for a song."""
     try:
-        looks = json.load(open(LOOKS, encoding="utf-8"))
+        looks = json.loads(Path(LOOKS).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     t = "-" + re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") + "-"

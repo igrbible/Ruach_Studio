@@ -49,7 +49,7 @@ RS_MAP_OLD=(
   '^models/RS-(FW|TW)-([^/]+)/(.+)$'
   '^models/(YuE2-VAE-RS/.+)$'
   '^VAE-RS/(YuE2-VAE-RS[^/]*\.gguf)$'
-  '^VAE-RS/(YuE2-VAE-RS-(?:U1|D256)_[^/]*\.safetensors)$'
+  '^VAE-RS/(YuE2-VAE-RS-(U1|D256)_[^/]*\.safetensors)$'
   '^nam/(.+)$'
   '^models/(eagle3/.+)$'
   '^models/(muscriptor/.+)$'
@@ -115,13 +115,18 @@ RS_MAP_NEW=(
 )
 # rs_new_of OLD: where an old relative path lies now (lab/paths.py new_of); nothing printed and status 1: not the Studio's
 rs_new_of() {
-  local old="$1" i k out rep
+  local old="$1" i out res rest
   for i in "${!RS_MAP_OLD[@]}"; do
     if [[ $old =~ ${RS_MAP_OLD[$i]} ]]; then
       out="${RS_MAP_NEW[$i]}"
-      # the replacement quoted: bash 5.2 reads a bare & in it as the match (a file named «A & B» kept as it is)
-      for k in 9 8 7 6 5 4 3 2 1; do rep="${BASH_REMATCH[$k]:-}"; out="${out//\\$k/"$rep"}"; done
-      printf '%s\n' "$out"; return 0
+      res="" rest=$out
+      while :; do
+        case $rest in
+          *\\[1-9]*) res="$res${rest%%\\[1-9]*}"; rest="${rest#"${rest%%\\[1-9]*}"}"; res="$res${BASH_REMATCH[${rest:1:1}]:-}"; rest="${rest:2}" ;;
+          *) break ;;
+        esac
+      done
+      printf '%s\n' "$res$rest"; return 0
     fi
   done
   return 1

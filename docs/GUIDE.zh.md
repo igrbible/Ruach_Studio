@@ -247,6 +247,28 @@ YuE2 有 **两半**，你在工作室里设置的大多数东西都针对其中�
 
 **俄语的保守配方**（Viktor 凭耳朵定的）：乐谱规划器温度 0.85、top-p 0.92、top-k 40，音乐令牌 0.85、0.93、80，重复惩罚 1.005 和 1.3，窗口 100，引导 1.6，歌词引导 2.2；AB2 48 步去噪；最长 10:00。不加速，说唱用适中的速度。这就是内置预设 *Musical Heresy of Creator's Ear*，由维克多调整：💾 覆盖保存会把他的数值留在 Forge 上，🗑 则恢复这些数值。
 
+### 自动 EQ：版本 A 和 B <!-- #auto-eq-versions-a-and-b -->
+
+风格下面的**去噪时自动 EQ**默认关闭，由你打开。打开后，每个新录音照常解码，然后工作室用播放器均衡器的一个预设再做一份副本。照常的录音是版本 A，没有任何改动。经过均衡的副本是版本 B，放在同一张卡片下：卡片上的 EQ 按钮从同一秒播放 A 和各个 B，可以下载 B、删除它，也能恢复删除的。每个预设最多一个 B。卡片移到回收站时两者一起走，恢复时也一起回来。
+
+预设按风格里的词来选，从第一个标签依次读：表中的第一个流派决定；没有流派就看第一个乐器；两者都没有，就用*驯服沙粒感*。开关旁边的按钮显示预设和它的曲线；在那里也可以为所有歌曲选定一个预设。
+
+| 预设 | 流派 | 乐器 |
+| --- | --- | --- |
+| 语音清晰度 | `spoken word`, `audiobook`, `narration`, `podcast`, `poetry reading` | — |
+| 嘻哈与陷阱 | `hip-hop`, `hip hop`, `hiphop`, `rap`, `trap`, `drill`, `boom bap`, `phonk`, `grime`, `reggaeton`, `dancehall` | `808`, `808s`, `trap drums`, `turntables`, `scratches` |
+| 摇滚 | `rock`, `pop rock`, `metal`, `metalcore`, `punk`, `grunge`, `hardcore`, `shoegaze`, `blues rock`, `rock ballad`, `power ballad`, `rock opera`, `rock anthem` | `distorted guitar`, `distorted guitars`, `electric guitar`, `electric guitars`, `overdriven guitar`, `power chords`, `double kick` |
+| 电子 | `electronic`, `electronica`, `edm`, `house`, `techno`, `trance`, `dubstep`, `drum and bass`, `drum & bass`, `dnb`, `synthwave`, `synth-pop`, `synthpop`, `synth pop`, `electropop`, `eurodance`, `electro`, `breakbeat`, `idm`, `hardstyle`, `industrial`, `disco` | `synth`, `synths`, `synthesizer`, `synthesizers`, `drum machine`, `arpeggiator`, `four-on-the-floor` |
+| 爵士 | `jazz`, `swing`, `bebop`, `bossa nova`, `big band`, `ragtime`, `dixieland`, `smooth jazz` | `saxophone`, `sax`, `upright bass`, `double bass`, `brushed drums`, `muted trumpet`, `vibraphone` |
+| 古典 | `classical`, `orchestral`, `symphonic`, `symphony`, `baroque`, `opera`, `operatic`, `chamber`, `choral`, `a cappella`, `gregorian`, `cinematic`, `film score`, `soundtrack`, `romantic era`, `oratorio`, `requiem`, `neoclassical`, `ambient`, `new age` | `strings`, `string quartet`, `orchestra`, `choir`, `harpsichord`, `pipe organ`, `cello`, `violin`, `violins`, `french horn`, `timpani`, `grand piano` |
+| 原声 | `acoustic`, `folk`, `country`, `bluegrass`, `singer-songwriter`, `americana`, `bard song`, `klezmer`, `celtic`, `flamenco`, `fado`, `unplugged`, `campfire` | `acoustic guitar`, `acoustic guitars`, `nylon guitar`, `banjo`, `mandolin`, `ukulele`, `fiddle`, `harmonica`, `accordion`, `bandura`, `balalaika`, `bouzouki`, `harp` |
+| 更温暖 | `soul`, `r&b`, `rnb`, `funk`, `lo-fi`, `lofi`, `blues`, `gospel`, `reggae`, `dub`, `neo-soul`, `motown`, `chanson`, `lullaby` | `rhodes`, `hammond`, `hammond organ`, `electric piano`, `fretless bass` |
+| 流行 | `pop`, `worship`, `schlager`, `j-pop`, `k-pop`, `dance`, `indie`, `musical`, `christian`, `ballad`, `power pop`, `estrada` | `piano`, `handclaps`, `claps` |
+
+录音菜单里的**EQ 试听…**让你在已有的录音上试听预设，在同一秒切换 A 和 B，并把其中一个留作 B。在你自己的工作区里选中几个录音时，会应用到全部；在“全部工作区”里不行。
+
+B 的峰值保持在 A 的峰值：曲线抬高峰值时，整个副本用一次单纯的增益调低，数值显示在 EQ 按钮的菜单里。没有压缩器，也没有限幅器。B 不会再次经过均衡或其他处理：精修室接收的是 A，它的**均衡器**步骤可以套用同一个预设。在 API 中是 `POST /api/v1/songs` 的 `auto_eq`：`true`，或者一个预设，例如 `"rock"`。
+
 ### 创建 ABC 乐谱，然后生成 <!-- #create-abc-score-and-generate -->
 
 - **创建 ABC 乐谱**（设置 → 乐谱，在 *由模型来写* 下面，**多份乐谱** 旁边）写出乐谱后停下：阅读、编辑，然后 *生成* 会准确地渲染这份乐谱。字段里已有的乐谱会在询问后被覆盖。

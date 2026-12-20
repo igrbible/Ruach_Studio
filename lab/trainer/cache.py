@@ -8,6 +8,7 @@ HERESY 3328: the codes are the joint v9 head's, the dialect the engine speaks, a
 records another head (the old v4 one) or none is made again before a run reads it (stale(), stale_stems()).
 
     .venv/bin/python lab/trainer/cache.py SET_FOLDER [--only 001,002] [--device cuda] [--out DIR]"""
+from pathlib import Path
 import argparse, glob, math, os, subprocess, sys, time
 
 import torch
@@ -230,7 +231,7 @@ def _transcribe(exe, gguf, wav, target, cot, transcriber="sheetsage2", by_key=Fa
     spelled by the key before it is kept."""
     r = subprocess.run([exe, "--model", gguf, "--audio", wav, "--out", target + ".part"] + SHEET_FLAGS[cot], capture_output=True, text=True, timeout=900,
                        env=_angles_env(transcriber), encoding="utf-8", errors="replace")
-    text = open(target + ".part", encoding="utf-8").read() if os.path.isfile(target + ".part") else ""
+    text = Path(target + ".part").read_text(encoding="utf-8") if os.path.isfile(target + ".part") else ""
     if r.returncode != 0 or not text.strip():
         why = (r.stderr.strip().splitlines() or r.stdout.strip().splitlines() or ["no score written"])[-1]
         with open(target + ".fail", "w", encoding="utf-8") as f:
@@ -356,7 +357,7 @@ def read_stems(set_folder, stem):
 
 def read_stem_sheet(set_folder, stem, variant, cot, transcriber="sheetsage2"):
     p = stem_sheet_path(set_folder, stem, variant, cot, transcriber)
-    return open(p, encoding="utf-8").read() if os.path.isfile(p) else None
+    return Path(p).read_text(encoding="utf-8") if os.path.isfile(p) else None
 
 
 def sheets(set_folder, cot, kit, only=None, transcriber="sheetsage2"):
@@ -382,7 +383,7 @@ def sheets(set_folder, cot, kit, only=None, transcriber="sheetsage2"):
 def read_sheet(set_folder, stem, cot, transcriber="sheetsage2"):
     """A track's sheet, or None when it has none (refused, or never made)."""
     p = sheet_path(set_folder, stem, cot, transcriber)
-    return open(p, encoding="utf-8").read() if os.path.isfile(p) else None
+    return Path(p).read_text(encoding="utf-8") if os.path.isfile(p) else None
 
 
 def missing(set_folder):

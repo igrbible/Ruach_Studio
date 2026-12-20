@@ -1093,6 +1093,7 @@
       // HERESY 2274 (Viktor 09.11.2026): a 404 is an answer: a lab of an older Studio, without the Artist's room
       if (e.status === 404) { $("arRuns").innerHTML = '<p class="ar-empty">' + esc(tr("This lab has no Artist room (an older Studio): update it")) + "</p>"; return; }
       $("arRuns").innerHTML = '<p class="ar-empty">' + esc(tr("The lab does not answer:")) + " " + esc(e.message) + "</p>";
+      schedule(5000);                                    // HERESY 3463 (the audit of 17.12.2026): runs going are asked again after a lab's moment away
     });
   }
   function schedule(ms) {

@@ -10,6 +10,7 @@ character stay as they were.
     respell(text) -> (text, changed)      check(before, after) -> [] or what differs
     python3 chord_spelling.py IN.abc OUT.abc
 """
+from pathlib import Path
 import re
 import sys
 
@@ -116,7 +117,7 @@ def check(before, after):
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__.rsplit("\n\n", 1)[-1])
-    src = open(sys.argv[1], encoding="utf-8").read()
+    src = Path(sys.argv[1]).read_text(encoding="utf-8")
     out, n = respell(src)
     bad = check(src, out)
     if bad:

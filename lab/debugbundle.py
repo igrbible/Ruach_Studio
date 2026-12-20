@@ -262,7 +262,7 @@ def titles_of(outputs):
     for d in Path(outputs).iterdir() if Path(outputs).is_dir() else []:
         for f in ("meta.json", "request.json"):
             try:
-                t = json.load(open(d / f, encoding="utf-8")).get("title") or ""
+                t = json.loads(Path(d / f).read_text(encoding="utf-8")).get("title") or ""
             except (OSError, ValueError, AttributeError):
                 continue
             if t:
@@ -327,7 +327,8 @@ def send(kit, bid, note="", version=""):
         "Content-Type": "application/zip", "X-Ruach-Version": re.sub(r"[^\w.+-]", "", version)[:40],
         "X-Ruach-Note": urllib.parse.quote(str(note or "")[:500]), "User-Agent": "RuachStudio-lab"})
     try:
-        out = json.loads(urllib.request.urlopen(req, timeout=120).read())
+        with urllib.request.urlopen(req, timeout=120) as _resp:   # HERESY 3469: its socket closed on every path
+            out = json.loads(_resp.read())
     except urllib.error.HTTPError as e:
         try:
             msg = json.loads(e.read()).get("error") or str(e)

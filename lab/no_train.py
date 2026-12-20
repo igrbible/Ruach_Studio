@@ -32,7 +32,7 @@ def comment(by="", why=""):
 
 def _json(p):
     try:
-        return json.load(open(p, encoding="utf-8"))
+        return json.loads(Path(p).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 

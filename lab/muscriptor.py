@@ -15,6 +15,7 @@ import json
 import os
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import paths                       # HERESY 2330: where the weights live
@@ -24,6 +25,7 @@ SIZES = ("small", "medium", "large")
 BYTES = {"small": 209425152, "medium": 618442496, "large": 2739142176}
 _DEV = {}
 _ONE = threading.Lock()
+SILENT_S = int(os.environ.get("RUACH_MUSCRIPTOR_SILENT_S", "1200"))   # HERESY 3466: no line for 20 min = hung (a line comes every chunk)
 
 
 def binary(kit):
@@ -138,23 +140,41 @@ def run(kit, audio, out, size, only="", job=None):
         proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
                                 env=dict(os.environ, CUDA_VISIBLE_DEVICES=""),
                                 preexec_fn=(lambda: os.nice(19)) if behind and os.name == "posix" else None, encoding="utf-8")   # HERESY 2914
-        for line in proc.stdout:
-            parts = line.split()
-            if job is not None:
-                if parts[:1] == ["PROGRESS"] and len(parts) >= 4:
-                    job["progress"], job["notes"] = float(parts[1]), int(parts[3])
-                elif parts[:1] == ["LOAD"] and len(parts) >= 2:
-                    job["loading"] = float(parts[1])
-                elif parts[:1] == ["DEVICE"]:
-                    job["device"] = " ".join(parts[1:])
-                if job.get("cancel"):
+        last, silent, done = [time.monotonic()], [False], threading.Event()
+
+        def watch():                 # HERESY 3466: a stop, or a program silent too long, is killed without waiting for its next line
+            while not done.wait(2):
+                if job is not None and job.get("cancel") or time.monotonic() - last[0] > SILENT_S:
+                    silent[0] = not (job is not None and job.get("cancel"))
                     proc.kill()
-            if parts[:1] == ["ERROR"]:
-                err = line[6:].strip()
-        rc = proc.wait()
+                    return
+        threading.Thread(target=watch, daemon=True).start()
+        try:
+            for line in proc.stdout:
+                last[0] = time.monotonic()
+                parts = line.split()
+                if job is not None:
+                    if parts[:1] == ["PROGRESS"] and len(parts) >= 4:
+                        job["progress"], job["notes"] = float(parts[1]), int(parts[3])
+                    elif parts[:1] == ["LOAD"] and len(parts) >= 2:
+                        job["loading"] = float(parts[1])
+                    elif parts[:1] == ["DEVICE"]:
+                        job["device"] = " ".join(parts[1:])
+                    if job.get("cancel"):
+                        proc.kill()
+                if parts[:1] == ["ERROR"]:
+                    err = line[6:].strip()
+        finally:
+            done.set()
+            if proc.poll() is None:
+                proc.kill()
+            rc = proc.wait()
+            proc.stdout.close()
     raw.unlink(missing_ok=True)
     if job is not None and job.get("cancel"):
         raise RuntimeError("stopped")
+    if silent[0]:
+        raise RuntimeError(f"the transcriber said nothing for {SILENT_S // 60} min and was stopped")
     if rc != 0:
         raise RuntimeError(err or f"the transcriber stopped ({rc})")
-    return json.load(open(out / "notes.json", encoding="utf-8"))
+    return json.loads(Path(out / "notes.json").read_text(encoding="utf-8"))

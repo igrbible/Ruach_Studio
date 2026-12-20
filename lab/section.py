@@ -25,13 +25,21 @@ LIVE = {}
 LOCK = threading.Lock()
 
 
+def _scope(scope):
+    """HERESY 3456: the scope a section job writes its versions under, refused outside the settings' rule (lab.scoped), never cleaned into another."""
+    scope = str(scope or "").strip()
+    if scope and not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", scope):
+        raise ValueError("bad scope")
+    return scope.lower()
+
+
 def setup(**kw):
     P.update(kw)
 
 
 def mark(name):
     try:
-        return json.load(open(P["outputs"] / str(name) / "replaced.json", encoding="utf-8"))
+        return json.loads(Path(P["outputs"] / str(name) / "replaced.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -90,7 +98,7 @@ def _wait(jid, state):
 
 
 def _codes(name):
-    req = json.load(open(P["outputs"] / name / "request.json", encoding="utf-8"))
+    req = json.loads(Path(P["outputs"] / name / "request.json").read_text(encoding="utf-8"))
     req.pop("nar_ladder", None)                        # HERESY 1768: the ladder is the Creator's choice; a redo decodes the standard way
     return req, [int(x) for x in str(req.get("semantic_tokens") or "").split(",") if x.strip()]
 
@@ -163,9 +171,8 @@ def _run(jid, name, req, codes, parts, lyrics, state):
             rep.update(lyrics=lyrics, semantic_tokens=",".join(map(str, joined)), duration=round(len(joined) / FPS + 2, 1), parent=name,
                        title=title + " · " + section + " anew " + v)
             take = _wait(P["engine"]("/synth", rep).get("id"), ver)
-            json.dump({"from": name, "a": parts[0]["a"], "b": parts[0]["b"], "section": parts[0]["section"], "parts": parts, "version": v,
-                       "lm_seed": seed, "at": time.strftime("%Y-%m-%d %H:%M")},
-                      open(P["outputs"] / take / "replaced.json", "w", encoding="utf-8"), ensure_ascii=False)
+            Path(P["outputs"] / take / "replaced.json").write_text(json.dumps({"from": name, "a": parts[0]["a"], "b": parts[0]["b"], "section": parts[0]["section"], "parts": parts, "version": v,
+                       "lm_seed": seed, "at": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False), encoding="utf-8")
             _place(name, take, section, v, seed)
             ver.update(status="done", take=take)
             made.append(take)
@@ -418,10 +425,9 @@ def _repeat_run(jid, name, req, codes, a, b, section, lyrics, abc, state, gap=0.
             else:
                 rep["cot"] = "off"                     # no score that matches what it plays
             take = _wait(P["engine"]("/synth", rep).get("id"), ver)
-            json.dump({"from": name, "a": round(kb / FPS, 2), "b": round((kb + L) / FPS, 2), "section": said, "repeated": section,
+            Path(P["outputs"] / take / "replaced.json").write_text(json.dumps({"from": name, "a": round(kb / FPS, 2), "b": round((kb + L) / FPS, 2), "section": said, "repeated": section,
                        "parts": [{"a": round(kb / FPS, 2), "b": round((kb + L) / FPS, 2), "section": said}], "version": v, "lm_seed": seed,
-                       "kind": kind, "gap": gap, "bar": round(bar, 3) if bar else None, "how": how, "at": time.strftime("%Y-%m-%d %H:%M")},
-                      open(P["outputs"] / take / "replaced.json", "w", encoding="utf-8"), ensure_ascii=False)
+                       "kind": kind, "gap": gap, "bar": round(bar, 3) if bar else None, "how": how, "at": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False), encoding="utf-8")
             _place(name, take, said, v, seed, what=(f"Insert an interlude: written by the model after {section}, version {v}, music seed {seed} "
                                                     f"(the take's own + {1 + i}); {how}; the rest is {name}'s own") if kind == "interlude" else
                    (f"Sing it once more: {section} sung once more right after itself" + (f", after about {gap:g} s of music" if gap else "") +
@@ -583,9 +589,8 @@ def _window_run(jid, name, req, codes, own, win, a, b, A, B, lyrics, state):
             rep.update(lyrics=lyrics, semantic_tokens=",".join(map(str, joined)), duration=round(len(joined) / FPS + 2, 1), parent=name,
                        title=title + " · " + said + " anew " + v, loras=window_curves(own, win, A, a, b, B, len(joined) / FPS))
             take = _wait(P["engine"]("/synth", rep).get("id"), ver)
-            json.dump({"from": name, "a": A, "b": B, "section": said, "parts": [{"a": A, "b": B, "section": said}], "version": v, "lm_seed": seed,
-                       "at": time.strftime("%Y-%m-%d %H:%M"), "kind": "window", "window": state["window"]},
-                      open(P["outputs"] / take / "replaced.json", "w", encoding="utf-8"), ensure_ascii=False)
+            Path(P["outputs"] / take / "replaced.json").write_text(json.dumps({"from": name, "a": A, "b": B, "section": said, "parts": [{"a": A, "b": B, "section": said}], "version": v, "lm_seed": seed,
+                       "at": time.strftime("%Y-%m-%d %H:%M"), "kind": "window", "window": state["window"]}, ensure_ascii=False), encoding="utf-8")
             _place(name, take, said, v, seed, what=f"A window sung anew: {span(a, b)} with {_lnames(win)}, ramps of {state['window']['pre']:g} s and "
                    f"{state['window']['post']:g} s, version {v}, music seed {seed}; the rest is {name}'s own")
             ver.update(status="done", take=take)
@@ -630,6 +635,7 @@ def _window_run(jid, name, req, codes, own, win, a, b, A, B, lyrics, state):
 import math, os, re, shutil, signal, subprocess  # noqa: E402,E401
 import winx  # noqa: E402   HERESY 2934: nice where the system has it
 from pathlib import Path  # noqa: E402
+import lineage                                     # HERESY 3456: bad_take
 
 CHAIN = {"poll": 2.0, "full_every": 15.0, "full_for": 1800.0, "away_for": 180.0, "lost": 20}   # the waits, seconds (the test makes them short)
 A_OPS, B_OPS, ENDS, CUTS = ("replace", "line"), ("once", "interlude"), ("from", "extend"), ("copy", "remove", "insert")
@@ -678,7 +684,7 @@ def _seconds(name):
     """a take's length: its meta.json, else its audio.wav; 0 when neither says"""
     d = P["outputs"] / name
     try:
-        s = float(json.load(open(d / "meta.json", encoding="utf-8")).get("seconds") or 0)
+        s = float(json.loads(Path(d / "meta.json").read_text(encoding="utf-8")).get("seconds") or 0)
         if s > 0:
             return s
     except (OSError, ValueError, TypeError, AttributeError):
@@ -831,7 +837,7 @@ def _lsave(led):
     p = _ldir() / (led["id"] + ".json")
     tmp = p.with_name(p.name + ".part")
     tmp.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(p)
+    winx.replace(tmp, p)                                 # HERESY 3456: tried again on Windows while a read holds it
 
 
 def _lload(cid):
@@ -845,7 +851,7 @@ def _lload(cid):
 
 def _request(name):
     try:
-        req = json.load(open(P["outputs"] / name / "request.json", encoding="utf-8"))
+        req = json.loads(Path(P["outputs"] / name / "request.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if isinstance(req, dict):
@@ -869,7 +875,7 @@ def chain(body):
     if body.get("discard"):
         return discard(str(body["discard"]))
     name = str(body.get("name") or "")
-    if not name or "/" in name or name.startswith("."):
+    if lineage.bad_take(name):
         raise ValueError("bad take name")
     busy = _running(name)
     if busy:
@@ -944,7 +950,7 @@ def chain(body):
     title = str(body.get("title") or "").strip()[:200] or (str((req or {}).get("title") or name) + " · " + " · ".join(_said(o) for o in ops) + " " + v)
     led = {"id": cid, "name": name, "v": v, "vi": ord(v) - 65, "title": title, "src_title": str((req or {}).get("title") or name),
            "lyrics": lyrics, "lyrics_a": lyrics_a, "ws": str(body.get("ws") or "")[:200], "abc_render": body.get("abc_render"),
-           "abc_after": body.get("abc_after"), "lyrics_after": body.get("lyrics_after") or "", "scope": re.sub(r"[^a-z0-9_-]", "", str(body.get("scope") or "").lower())[:20],
+           "abc_after": body.get("abc_after"), "lyrics_after": body.get("lyrics_after") or "", "scope": _scope(body.get("scope")),
            "bar": bar, "window_held": bool(body.get("window_held")), "edited_src": edited, "ops": ops,
            "steps": steps, "next": 0, "joined": codes, "ins": [], "render": None, "take": None, "job": None, "job_k": None, "want": "",
            "sent_at": 0, "drafts": [], "status": "queued", "why": "", "at": time.time()}
@@ -1061,7 +1067,7 @@ def _landed(led):
         return None
     for n in names:
         try:
-            rq = json.load(open(P["outputs"] / n / "request.json", encoding="utf-8"))
+            rq = json.loads(Path(P["outputs"] / n / "request.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if not isinstance(rq, dict) or rq.get("title") != want or (led.get("want_seed") is not None and rq.get("lm_seed") != led["want_seed"]):
@@ -1177,6 +1183,7 @@ def _chain_voice(wav, a, b, run):
         return f"the voice could not be split ({type(e).__name__})"
     finally:
         run["pid"] = None
+        winx.end_proc(p)                         # HERESY 3469: waited (a killed one too) and its pipes closed
     _stopping(run)
     return j["voice"] if isinstance(j.get("voice"), list) else "the voice could not be split (" + str(j.get("error") or "no answer")[:120] + ")"
 
@@ -1202,7 +1209,7 @@ def _floor_sung(name):
     """HERESY 3041 (the review of 27.11.2026): the music's floor the take was sung with, in frames, where the engine lowered the one it asked to its
     plan's end (meta.json floor_lowered.to, 2830 and 2897; the floor at the plan's end asks its ceiling and is lowered so); None where it was not"""
     try:
-        fl = json.load(open(P["outputs"] / name / "meta.json", encoding="utf-8")).get("floor_lowered")
+        fl = json.loads(Path(P["outputs"] / name / "meta.json").read_text(encoding="utf-8")).get("floor_lowered")
     except (OSError, ValueError, AttributeError):
         return None
     to = fl.get("to") if isinstance(fl, dict) else None
@@ -1610,8 +1617,8 @@ def _record(led):
     except (OSError, ValueError) as e:
         P["say"](f"section editor · {take}: its record not written into meta.json: {e}")
     if parts:
-        json.dump({"from": name, "kind": "chain", "a": parts[0]["a"], "b": parts[0]["b"], "section": parts[0]["section"], "parts": parts,
-                   "version": led["v"], "at": time.strftime("%Y-%m-%d %H:%M")}, open(P["outputs"] / take / "replaced.json", "w", encoding="utf-8"), ensure_ascii=False)
+        Path(P["outputs"] / take / "replaced.json").write_text(json.dumps({"from": name, "kind": "chain", "a": parts[0]["a"], "b": parts[0]["b"], "section": parts[0]["section"], "parts": parts,
+                   "version": led["v"], "at": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False), encoding="utf-8")
     col, cfg = P["collection"], P["config_dir"]()
     d = col.load(cfg)
     ok = lambda w: not w.startswith("\U0001f48e") and not (d.get("locks") or {}).get(w) and not col.frozen_ws(d, w)   # noqa: E731

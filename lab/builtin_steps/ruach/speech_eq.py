@@ -13,7 +13,7 @@ import speech_core as sc  # noqa: E402
 
 def main():
     t0 = time.time()
-    audio, outdir, p = Path(sys.argv[1]), Path(sys.argv[2]), json.load(open(sys.argv[3], encoding="utf-8"))
+    audio, outdir, p = Path(sys.argv[1]), Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
     preset = str(p.get("preset", "clear")) if str(p.get("preset", "clear")) in sc.EQ_PRESETS else "clear"
     amount = max(0.0, min(1.5, float(p.get("amount", 1.0))))
     x, sr = sc.read(audio)

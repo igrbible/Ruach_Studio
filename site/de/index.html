@@ -665,6 +665,7 @@
   [dir="rtl"] .cmp-disclaimer { border-radius: 10px 0 0 10px; }
   /* 02.12.2026: the paper and the study, both on the model's page, under the 4.6B's numbers */
   .ftw-docs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+  .ftw-doc-wide { grid-column: 1 / -1; }
   .ftw-doc { border: 1px solid var(--rule); border-radius: 14px; background: var(--paper); box-shadow: var(--shadow); padding: 18px 20px; }
   .ftw-doc h3 { margin: 0 0 6px; font-size: 19px; color: var(--amber); }
   .ftw-doc p { margin: 0 0 8px; color: var(--soft); }
@@ -1011,8 +1012,13 @@
         <div><b>4.88 GB</b><span>Q8_0, die Datei, die wir empfehlen; Q6_K mit 3.77 GB für 8–12 GB Karten</span></div>
       </div>
       <div class="ftw-docs">   <!-- 02.12.2026 (Viktor: «исследование органичности; есть в визитках?»): the paper and the study, both read on the model's page -->
+        <div class="ftw-doc ftw-doc-wide">   <!-- 19.12.2026: the paper of v2 -->
+          <h3>Das Paper von v2: Heilung eines gewachsenen Modells</h3>
+          <p>Was Hörer in v1 Sand nannten, vier Kuren, die scheiterten, die eine, die wirkte, und der technische Pass von v2.</p>
+          <div class="ftw-doc-acts"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/de/#the-paper2" data-umami-event="card-ftw-paper2">Paper lesen</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/de/#the-paper2-pdf" data-umami-event="card-ftw-paper2-pdf">PDF lesen</a></div>
+        </div>
         <div class="ftw-doc">
-          <h3>Das Paper</h3>
+          <h3>Das Paper von v1</h3>
           <p>Ein Musikmodell in die Tiefe wachsen lassen: wie das 4.6B gewachsen ist und trainiert wurde, was unterwegs scheiterte, und sein technischer Pass.</p>
           <div class="ftw-doc-acts"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/de/#the-paper" data-umami-event="card-ftw-paper">Paper lesen</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/de/#the-paper-pdf" data-umami-event="card-ftw-paper-pdf">PDF lesen</a></div>
         </div>
@@ -2184,7 +2190,8 @@
     var big = document.getElementById("tz-big"), now = document.getElementById("tz-now"), time = document.getElementById("tz-time"), takes = document.getElementById("tz-takes");
     if (!deck || !list || !cv || !cv.getContext) return;
     var CARDS = [["01",[168.4,165.0]],["02",[156.0,191.6]],["03",[141.9,144.0]],["05",[131.5,124.7]],["07",[169.6,184.7]],["08",[182.1,127.8]],["09",[95.9,83.6]],["10",[154.9,210.6]],["11",[91.6,93.6]],["13",[212.8,138.2]],["15",[133.5,134.6]],["17",[117.3,134.2]],["18",[210.9,178.8]],["19",[148.9,100.8]],["20",[124.0,121.6]],["21",[114.6,95.5]],["22",[94.3,99.9]],["23",[91.2,151.7]],["24",[170.6,193.7]],["25",[179.2,187.8]]];   // 13.12.2026: v2's two takes a card (/ring/NN-v2-K.*)
-    var audio = new Audio(), EXT = audio.canPlayType('audio/ogg; codecs="opus"') ? ".opus" : ".mp3";
+    // 19.12.2026: BASE went with the v1 teaser's line on 13.12, and the v2 teaser stayed silent
+    var audio = new Audio(), EXT = audio.canPlayType('audio/ogg; codecs="opus"') ? ".opus" : ".mp3", BASE = "/ring/";
     var cur = CARDS[0][0], take = 1, started = false, peaks = {}, rows = [], raf = 0;
     audio.preload = "none";
     var key = function (n) { return n + "-v2-" + take; };   // 13.12.2026: v2

@@ -112,6 +112,8 @@ check(f"the shell's map is Python's ({len(CORPUS)} paths, engine_gguf, hf_place)
       "" if out is None else ([(a, b) for a, b in zip(out, py) if a != b][:4] or (len(out), len(py))))   # 2649: no shell twin on Windows
 
 print("the map")
+check("every map pattern is POSIX ERE, as bash on Windows reads it: no (?:…), no \\d \\w \\s, no lazy quantifier (HERESY 3459: glibc took «(?:» and Git Bash refused it, the 256 chain's fetch failed)",
+      not [o for o, _ in paths.MAP if re.search(r"\(\?|\\[dwsDWS]|[*+?}]\?", o)], [o for o, _ in paths.MAP if re.search(r"\(\?|\\[dwsDWS]|[*+?}]\?", o)])
 check("every place of the new tree is a fixed point", all(paths.new_of(v + "/x") is None for v in paths.PLACES.values()))
 check("every 2.0.6 weight has a place", all(paths.new_of(c) for c in CORPUS[:42]), [c for c in CORPUS[:42] if not paths.new_of(c)])
 check("what is not the Studio's (a private experiment, the user's own, loras/, outputs/) has none", all(paths.new_of(c) is None for c in CORPUS[42:]))
@@ -133,7 +135,8 @@ MARK = re.compile(r"paths: (repo|2\.0\.6)")
 CODE = re.compile(r"(?:(?<=^)|(?<=[\s=:,({\[\"'`])|(?<=\$ROOT/)|(?<=\{ROOT\}/)|(?<=KIT/)|(?<=\}/))(?:" + "|".join(TOPS) + r")/(?=[\w.$<{-])")
 # a path made of segments from the Studio's folder: KIT / "models", os.path.join(kit, "checkpoints", …), Path(kit).joinpath("artwork", …)
 SEG = re.compile(r"""(?:\b(?:KIT|kit|ROOT|root|STUDIO|K|kit\(\)|H\["kit"\]|Path\(kit\)|self\.kit|base|parent|parents\[\d\])\s*/\s*|(?:join|joinpath)\(\s*(?:a\.)?(?:KIT|kit|ROOT|root|STUDIO|kit\(\)|H\["kit"\])\s*,\s*|(?:Path\((?:KIT|kit|ROOT|root)\)|KIT|kit)\.joinpath\(\s*)["'](""" + "|".join(TOPS) + r""")["']""")
-OWN = {"lab/paths.py", "lab/migrate_models.py", "lab/test_migrate_models.py", "lab/test_paths.py"}
+OWN = {"lab/paths.py", "lab/migrate_models.py", "lab/test_migrate_models.py", "lab/test_paths.py",
+       "lab/test_migrate_journal_3470.py"}   # HERESY 3470: a fake 2.0.6 of its own, as test_migrate_models
 VENDORED = ("lab/h3rt/minimax_h3/", "lab/h3rt/quant/", "lab/seedvr2rt/")
 UPSTREAM = {"build/server.sh", "build/quantize.sh", "build/checkpoints.sh", "build/models.sh"}   # yue2.cpp's own standalone layout
 

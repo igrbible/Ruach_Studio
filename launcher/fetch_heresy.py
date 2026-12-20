@@ -752,6 +752,7 @@ class Fetch:
         except Exception:
             return []
         names = [p for p in remote if any(fnmatch.fnmatch(p, q) for q in inc) and os.path.basename(p) != ".gitattributes"]
+        strip = (strip or "").replace("\\", "/")         # HERESY 3471: a repo's prefix is always with /
         return [(Path(d) / (p[len(strip):] if strip and p.startswith(strip) else p), remote[p].get("size") or 0) for p in names]
 
     def guarded(self, args, part, size):
@@ -1067,7 +1068,7 @@ class Fetch:
             with zipfile.ZipFile(zf) as z:
                 for m in z.infolist():
                     t = (out / m.filename).resolve()
-                    if not str(t).startswith(str(out.resolve())):
+                    if not setup_win.under(t, out.resolve()):   # HERESY 3471: «out-x» is no folder inside «out», nor is \\?\ another place
                         return self.say("failed", s["what"], f"({at}: the archive names a path outside its folder: {m.filename}; nothing was put in place)")
                 z.extractall(out)
             top = [x for x in out.iterdir()]

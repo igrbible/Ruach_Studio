@@ -19,11 +19,11 @@ from plenio_core.audio.effects import effects_for
 from plenio_core.audio.loudness import measure
 
 t0 = time.time()
-d, spec, out = Path(sys.argv[1]), json.load(open(sys.argv[2], encoding="utf-8")), Path(sys.argv[3])
+d, spec, out = Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")), Path(sys.argv[3])
 derived = []
 for m in sorted((d / "derived").glob("*/manifest.json")):
     try:
-        derived.append(json.load(open(m, encoding="utf-8")))
+        derived.append(json.loads(Path(m).read_text(encoding="utf-8")))
     except ValueError:
         pass
 info = daw.set_info(d, spec["set"], derived)

@@ -25,6 +25,7 @@ is None, and why is said beside it; never a 0 that only means «not read».
     WIN_PS_LOOP · WIN_PS_ONCE · parse_ps_line(text) · parse_typeperf(text) · wddm(sample, reg, engine) · registry(reg)    Windows
     engine_devices(hw) · vendor_of(text) · match(cards, devices)    the engine's own report
 """
+from pathlib import Path
 import csv
 import glob
 import io
@@ -204,7 +205,7 @@ def drm_holders(bdfs, proc="/proc"):
             try:
                 if not os.readlink(os.path.join(pdir, "fd", fd)).startswith("/dev/dri/"):
                     continue
-                text = open(os.path.join(pdir, "fdinfo", fd), encoding="utf-8", errors="replace").read()
+                text = Path(os.path.join(pdir, "fdinfo", fd)).read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
             info = dict((k.strip(), v.strip()) for k, _, v in (ln.partition(":") for ln in text.splitlines()) if _)

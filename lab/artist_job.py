@@ -419,7 +419,7 @@ def serve():
 
 def main(run=None):
     run = Path(run or sys.argv[1])
-    ask = json.load(open(run / "ask.json", encoding="utf-8"))
+    ask = json.loads(Path(run / "ask.json").read_text(encoding="utf-8"))
     asked = (os.environ.get("ART_PAINTER") or "").strip().lower()
     if asked == "upscale":                           # HERESY 1322: a picture made larger by an upscaler (its ask has no prompt)
         import artist_upscale

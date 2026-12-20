@@ -313,6 +313,12 @@ class _Answer:
     def read(self, *a):
         return self.body
 
+    def __enter__(self):                       # HERESY 3469: the lab reads an answer in a with, as http.client's response is
+        return self
+
+    def __exit__(self, *a):
+        return False
+
 
 real_open = urllib.request.urlopen
 urllib.request.urlopen = lambda url, *a, **k: _Answer(ENGINE)
@@ -335,6 +341,19 @@ cards_busy.unit_of = lambda pid: "ruach-train-FTW-test"
 b = lab.video_busy("video-upscale", "t1", 21000, "no card free for SeedVR2 now: it needs about 21 GB of one card")
 check("SeedVR2 with no card: its words name the training, its offer a wait (no processor, no Arc)", "held by the training “FTW-test”" in b["error"] and
       b["busy"]["kind"] == "video-upscale" and [c["way"] for c in b["busy"]["choices"]] == ["wait"], b)
+# HERESY 3464 (the audit): nvidia-smi failing is no busy card: more_gpus gives none, and the refusal says why
+real_snap = lab.gpu_guard.snapshot
+def _no_smi():
+    raise RuntimeError("nvidia-smi failed: NVML driver/library version mismatch")
+lab.gpu_guard.snapshot = _no_smi
+none = lab.more_gpus(21000, most=3)
+b2 = lab.video_busy("video-upscale", "t1", 21000, "no card free for SeedVR2 now: it needs about 21 GB of one card")
+lab.gpu_guard.snapshot = real_snap
+check("  3464: the cards unread: none given, the refusal names nvidia-smi's words", none == [] and "the cards could not be read" in b2["error"] and
+      "version mismatch" in b2["error"], b2)
+lab.more_gpus(1, most=1)
+check("  3464: read again, the reason is gone", lab.CARDS_UNREAD == "", lab.CARDS_UNREAD)
+lab.CLAIMS.clear()
 started = []
 n0 = lab.ACT["seq"]
 w = lab.video_wait("t1", "SeedVR2", 21000, lambda: [0] if STATE["free"] else [], lambda cards: started.append(cards))

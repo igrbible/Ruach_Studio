@@ -32,7 +32,7 @@ def variant_of(layer, source):
 def main():
     t0 = time.time()
     sdir, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    p = json.load(open(pfile, encoding="utf-8"))
+    p = json.loads(Path(pfile).read_text(encoding="utf-8"))
     layer = str(p.get("layer") or "rain")
     if layer not in A.LAYERS:
         raise SystemExit(f"a layer is one of {', '.join(A.LAYERS)}")
@@ -41,7 +41,7 @@ def main():
     if variant == "bank" and not A.bank(KIT, layer, public_only=public):
         raise SystemExit(f"no {'shareable ' if public else ''}recording of {layer} in the bank: "
                          + ("switch «Shareable only» off to play a private one" if public and A.bank(KIT, layer) else "choose Synthesis"))
-    man = json.load(open(sdir / "manifest.json", encoding="utf-8"))
+    man = json.loads(Path(sdir / "manifest.json").read_text(encoding="utf-8"))
     rel = sdir.resolve()
     take = rel.parent.parent if rel.parent.name == "derived" else rel.parent
     src = man.get("source") or "the take"

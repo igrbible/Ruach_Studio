@@ -17,6 +17,9 @@ else
     INC+=(--include "data/*.parquet")
 fi
 echo -e "${G}$REPO → $DEST${X} (${#INC[@]} pattern(s))"
-HF_HOME=${HF_HOME:-$HOME/Documents/AI/HF_HOME} .venv/bin/hf download "$REPO" --repo-type dataset "${INC[@]}" --local-dir "$DEST" || { echo -e "${R}the download stopped${X}"; exit 1; }
-.venv/bin/python lab/trainer/tracks.py info "$DEST"
+# HERESY 3472: hf run as huggingface_hub's module by the venv's Python (Scripts\python.exe on Windows), never by its launcher: uv's hf.exe
+# trampoline (3429) and a bin/hf whose first line names the Python of a folder the install has left
+PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
+HF_HOME=${HF_HOME:-$HOME/Documents/AI/HF_HOME} "$PY" -m huggingface_hub.cli.hf download "$REPO" --repo-type dataset "${INC[@]}" --local-dir "$DEST" || { echo -e "${R}the download stopped${X}"; exit 1; }
+"$PY" lab/trainer/tracks.py info "$DEST"
 du -sh "$DEST"

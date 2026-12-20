@@ -20,7 +20,7 @@ from plenio_core.audio import loudness as ld  # noqa: E402
 def main():
     t0 = time.time()
     audio, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    p = json.load(open(pfile, encoding="utf-8"))
+    p = json.loads(Path(pfile).read_text(encoding="utf-8"))
     ceiling = max(-3.0, min(-0.1, float(p.get("ceiling", -0.5))))
     aim = str(p.get("loudness", "as"))
     x, sr = sf.read(str(audio), dtype="float64", always_2d=True)

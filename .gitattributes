@@ -1,0 +1,3 @@
+# the scripts keep LF on every machine (Git Bash and bash refuse CRLF)
+*.sh text eol=lf
+*.command text eol=lf

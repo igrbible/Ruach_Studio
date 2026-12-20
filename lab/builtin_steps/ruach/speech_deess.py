@@ -12,7 +12,7 @@ import speech_core as sc  # noqa: E402
 
 def main():
     t0 = time.time()
-    audio, outdir, p = Path(sys.argv[1]), Path(sys.argv[2]), json.load(open(sys.argv[3], encoding="utf-8"))
+    audio, outdir, p = Path(sys.argv[1]), Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
     thr = max(-12.0, min(12.0, float(p.get("threshold", 0))))
     depth = max(2.0, min(12.0, float(p.get("depth", 6))))
     lo = float(p.get("from", "5000")) if str(p.get("from", "5000")) in ("4000", "5000", "6000") else 5000.0

@@ -6,6 +6,7 @@ merge-loras writes the adapters it folded in, and at which strengths, into the G
 package, nothing but the key/value block is read), each adapter named as loras/sources.json names it, so a merge downloaded
 without its adapters is still told by name.
 """
+from pathlib import Path
 import json
 import struct
 from pathlib import PurePosixPath
@@ -59,7 +60,7 @@ def header_value(path, want):
 
 def _sources(kit):
     try:
-        return json.load(open(kit / "loras" / "sources.json", encoding="utf-8")).get("loras", {}) or {}
+        return json.loads(Path(kit / "loras" / "sources.json").read_text(encoding="utf-8")).get("loras", {}) or {}
     except (OSError, ValueError, AttributeError):
         return {}
 

@@ -21,7 +21,7 @@ def _manifests(d):
     out = {}
     for m in sorted(d.glob("*/manifest.json")) if d.is_dir() else []:
         try:
-            out[m.parent.name] = json.load(open(m, encoding="utf-8"))
+            out[m.parent.name] = json.loads(Path(m).read_text(encoding="utf-8"))
         except ValueError:
             continue
     return out
@@ -60,7 +60,7 @@ def delete(take, bid, with_children=False):
         if dest.exists():                                  # the same id deleted before and made again
             dest = t / f"{x}.{int(time.time() * 1000)}"
         shutil.move(str(d / x), str(dest))
-        json.dump({"at": time.time(), "with": bid if x != bid else ""}, open(dest / ".deleted.json", "w", encoding="utf-8"))
+        Path(dest / ".deleted.json").write_text(json.dumps({"at": time.time(), "with": bid if x != bid else ""}), encoding="utf-8")
         moved.append(dest.name)
     return moved
 
@@ -70,11 +70,11 @@ def listing(take):
     out = []
     for m in sorted(t.glob("*/manifest.json")) if t.is_dir() else []:
         try:
-            man = json.load(open(m, encoding="utf-8"))
+            man = json.loads(Path(m).read_text(encoding="utf-8"))
         except ValueError:
             continue
         try:
-            gone = json.load(open(m.parent / ".deleted.json", encoding="utf-8"))
+            gone = json.loads(Path(m.parent / ".deleted.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             gone = {}
         out.append({"trash_id": m.parent.name, "id": man.get("id") or m.parent.name, "kind": man.get("kind", ""), "created": man.get("created", ""),
@@ -89,7 +89,7 @@ def restore(take, tid):
     if not ID_RE.fullmatch(str(tid or "")) or not (src / "manifest.json").is_file():
         raise ValueError(f"no branch {tid} in this take's trash")
     try:
-        bid = json.load(open(src / "manifest.json", encoding="utf-8")).get("id") or src.name
+        bid = json.loads(Path(src / "manifest.json").read_text(encoding="utf-8")).get("id") or src.name
     except ValueError:
         bid = src.name
     if not ID_RE.fullmatch(str(bid)) or (d / bid).exists():

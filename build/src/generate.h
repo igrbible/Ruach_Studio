@@ -93,6 +93,7 @@ static bool yue2_generate(Qwen3LM *                             lm,
     bool      guided  = cfg_scale != 1.0f || split;
     if (guided && (int) negatives.size() != B) {
         fprintf(stderr, "[AR] FATAL: guidance %.3f needs an unconditional prefix per sequence\n", (double) cfg_scale);
+        g_qw3lm_error = "the guidance has no prompt to stand against";   // HERESY 3474
         return false;
     }
     // Every set holds its prefix, the budget and the end token.
@@ -111,6 +112,7 @@ static bool yue2_generate(Qwen3LM *                             lm,
         int    room    = context - (int) longest - 1;
         if (room < 1) {
             fprintf(stderr, "[AR] FATAL: prefix %zu leaves no room in context %d\n", longest, context);
+            g_qw3lm_error = "the prompt takes " + std::to_string(longest) + " tokens and leaves no room in the context of " + std::to_string(context);   // HERESY 3474
             return false;
         }
         if (s.max_tokens > room) {

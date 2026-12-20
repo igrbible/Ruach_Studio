@@ -247,6 +247,28 @@ Chaque force se trouve sur une **route** : le vert est sûr, le jaune est sa lim
 
 **Une recette conservatrice pour le russe** (celle de Viktor, à l'oreille) : le planificateur de partition à température 0.85, top-p 0.92, top-k 40, les jetons musicaux à 0.85, 0.93, 80, les pénalités de répétition 1.005 et 1.3 sur une fenêtre de 100, guidage 1.6 avec celui des paroles à 2.2 ; 48 pas de débruitage avec AB2 ; jusqu'à 10:00. Pas d'accélération, du rap à un rythme modéré. C'est le préréglage intégré *Musical Heresy of Creator's Ear*, que règle Viktor : 💾 par-dessus garde ses valeurs sur Forge, 🗑 ramène celles-ci.
 
+### Auto-EQ : versions A et B <!-- #auto-eq-versions-a-and-b -->
+
+**Auto-EQ au débruitage**, sous le style, est désactivé tant que tu ne l'actives pas. Avec lui, chaque nouvelle prise est décodée comme toujours, puis le Studio en fait une copie à travers un préréglage de l'égaliseur du lecteur. La prise de toujours est la version A, et rien n'y touche. La copie égalisée est la version B, sous la même carte : le bouton EQ de la carte joue A et chaque B à partir de la même seconde, télécharge une B, la supprime et ramène une B supprimée. Une B par préréglage au plus. Une carte mise à la corbeille emporte les deux, et les deux reviennent.
+
+Le préréglage est choisi d'après les mots du style, tag après tag depuis le premier : le premier genre du tableau décide ; sans genre, le premier instrument ; sans l'un ni l'autre, *Dompter le sable*. Le bouton à côté de l'interrupteur montre le préréglage et sa courbe ; tu peux aussi y choisir un seul préréglage pour toutes les chansons.
+
+| Préréglage | Genres | Instruments |
+| --- | --- | --- |
+| Clarté de la parole | `spoken word`, `audiobook`, `narration`, `podcast`, `poetry reading` | — |
+| Hip-hop et trap | `hip-hop`, `hip hop`, `hiphop`, `rap`, `trap`, `drill`, `boom bap`, `phonk`, `grime`, `reggaeton`, `dancehall` | `808`, `808s`, `trap drums`, `turntables`, `scratches` |
+| Rock | `rock`, `pop rock`, `metal`, `metalcore`, `punk`, `grunge`, `hardcore`, `shoegaze`, `blues rock`, `rock ballad`, `power ballad`, `rock opera`, `rock anthem` | `distorted guitar`, `distorted guitars`, `electric guitar`, `electric guitars`, `overdriven guitar`, `power chords`, `double kick` |
+| Électronique | `electronic`, `electronica`, `edm`, `house`, `techno`, `trance`, `dubstep`, `drum and bass`, `drum & bass`, `dnb`, `synthwave`, `synth-pop`, `synthpop`, `synth pop`, `electropop`, `eurodance`, `electro`, `breakbeat`, `idm`, `hardstyle`, `industrial`, `disco` | `synth`, `synths`, `synthesizer`, `synthesizers`, `drum machine`, `arpeggiator`, `four-on-the-floor` |
+| Jazz | `jazz`, `swing`, `bebop`, `bossa nova`, `big band`, `ragtime`, `dixieland`, `smooth jazz` | `saxophone`, `sax`, `upright bass`, `double bass`, `brushed drums`, `muted trumpet`, `vibraphone` |
+| Classique | `classical`, `orchestral`, `symphonic`, `symphony`, `baroque`, `opera`, `operatic`, `chamber`, `choral`, `a cappella`, `gregorian`, `cinematic`, `film score`, `soundtrack`, `romantic era`, `oratorio`, `requiem`, `neoclassical`, `ambient`, `new age` | `strings`, `string quartet`, `orchestra`, `choir`, `harpsichord`, `pipe organ`, `cello`, `violin`, `violins`, `french horn`, `timpani`, `grand piano` |
+| Acoustique | `acoustic`, `folk`, `country`, `bluegrass`, `singer-songwriter`, `americana`, `bard song`, `klezmer`, `celtic`, `flamenco`, `fado`, `unplugged`, `campfire` | `acoustic guitar`, `acoustic guitars`, `nylon guitar`, `banjo`, `mandolin`, `ukulele`, `fiddle`, `harmonica`, `accordion`, `bandura`, `balalaika`, `bouzouki`, `harp` |
+| Plus chaud | `soul`, `r&b`, `rnb`, `funk`, `lo-fi`, `lofi`, `blues`, `gospel`, `reggae`, `dub`, `neo-soul`, `motown`, `chanson`, `lullaby` | `rhodes`, `hammond`, `hammond organ`, `electric piano`, `fretless bass` |
+| Pop | `pop`, `worship`, `schlager`, `j-pop`, `k-pop`, `dance`, `indie`, `musical`, `christian`, `ballad`, `power pop`, `estrada` | `piano`, `handclaps`, `claps` |
+
+**Essai de l'EQ…**, dans le menu d'une prise, fait entendre les préréglages sur une prise déjà faite, en passant de A à B à la même seconde, et en garde un comme B. Avec plusieurs prises sélectionnées dans un espace à toi, il s'applique à toutes ; jamais dans Tous les espaces.
+
+Les crêtes de B restent à celles de A : là où la courbe les monte, toute la copie est baissée d'un simple gain, montré dans le menu du bouton EQ. Il n'y a ni compresseur ni limiteur. Une B n'est jamais égalisée ni traitée à nouveau : l'Affineur prend A, et son étape **Égaliseur** applique le même préréglage. Dans l'API, c'est `auto_eq` de `POST /api/v1/songs` : `true`, ou un préréglage comme `"rock"`.
+
 ### Créer une partition ABC, et Générer <!-- #create-abc-score-and-generate -->
 
 - **Créer une partition ABC** (Réglage → Partition, sous *Le modèle l'écrit*, à côté de **Plusieurs partitions**) écrit la partition et s'arrête : lis-la, modifie-la, puis *Générer* rend exactement cette partition. Une partition déjà dans le champ est écrasée, après une question.

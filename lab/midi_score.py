@@ -19,6 +19,7 @@ order, so a file gives here the score it gives in the Creator's MIDI import.
     written from: a score that does not is refused, never sent on
 
     python lab/midi_score.py SONG.mid [KEY]     the score and what it was made of, as JSON"""
+from pathlib import Path
 import json, math, re, sys
 from fractions import Fraction
 
@@ -302,7 +303,7 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     try:
-        r = from_midi(open(sys.argv[1], "rb").read(), key=sys.argv[2] if len(sys.argv) > 2 else None)
+        r = from_midi(Path(sys.argv[1]).read_bytes(), key=sys.argv[2] if len(sys.argv) > 2 else None)
     except A.AbcError as e:
         sys.exit(f"This MIDI could not become a score: {e}")
     print(json.dumps(r, ensure_ascii=False, indent=1))

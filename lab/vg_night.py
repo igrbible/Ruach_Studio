@@ -48,13 +48,17 @@ def _file(kit):
 
 
 def _read(kit):
-    try:
-        q = json.loads(_file(kit).read_text(encoding="utf-8"))
-        if isinstance(q.get("orders"), list) and isinstance(q.get("done"), list):
-            return q
-    except (OSError, ValueError, AttributeError):
-        pass
-    return {"orders": [], "done": []}
+    """HERESY 3461 (the audit of 17.12.2026): the queue as read; only a file not there reads as empty. A held file raises (the write after it
+    fails instead of an empty queue put over the orders); a broken one is put aside by backups.read_or_empty, never written over."""
+    import backups
+    q = backups.read_or_empty(_file(kit), None)
+    if q is None:
+        return {"orders": [], "done": []}
+    if not (isinstance(q, dict) and isinstance(q.get("orders"), list) and isinstance(q.get("done"), list)):
+        f = _file(kit)
+        f.replace(f.with_name(f"queue.json.broken-{time.strftime('%Y%m%d-%H%M%S')}"))
+        return {"orders": [], "done": []}
+    return q
 
 
 def _write(kit, q):

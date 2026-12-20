@@ -12,6 +12,7 @@
 // reference does, the global response norm of the frontend spans the whole
 // window and would move with the padding otherwise.
 
+#include "engine-fail.h"
 #include "backend.h"
 #include "debug.h"
 #include "gguf-weights.h"
@@ -94,7 +95,7 @@ static int ss2_json_int(yyjson_val * obj, const char * key) {
     yyjson_val * v = yyjson_obj_get(obj, key);
     if (!v || !yyjson_is_num(v)) {
         fprintf(stderr, "[SheetSage] FATAL: config key %s missing\n", key);
-        exit(1);
+        engine_fail(std::string("config key ") + key + " missing");
     }
     return (int) yyjson_get_num(v);
 }
@@ -103,7 +104,7 @@ static float ss2_json_float(yyjson_val * obj, const char * key) {
     yyjson_val * v = yyjson_obj_get(obj, key);
     if (!v || !yyjson_is_num(v)) {
         fprintf(stderr, "[SheetSage] FATAL: config key %s missing\n", key);
-        exit(1);
+        engine_fail(std::string("config key ") + key + " missing");
     }
     return (float) yyjson_get_num(v);
 }
@@ -112,7 +113,7 @@ static yyjson_val * ss2_json_arr(yyjson_val * obj, const char * key) {
     yyjson_val * v = yyjson_obj_get(obj, key);
     if (!v || !yyjson_is_arr(v)) {
         fprintf(stderr, "[SheetSage] FATAL: config key %s missing\n", key);
-        exit(1);
+        engine_fail(std::string("config key ") + key + " missing");
     }
     return v;
 }
@@ -131,7 +132,7 @@ static void ss2_load_config(SheetSage2 * m, const char * json, std::string * bas
     yyjson_doc * doc = yyjson_read(json, strlen(json), 0);
     if (!doc) {
         fprintf(stderr, "[SheetSage] FATAL: malformed config json\n");
-        exit(1);
+        engine_fail("malformed config json");
     }
     yyjson_val * root        = yyjson_doc_get_root(doc);
     SS2Config &  c           = m->cfg;
@@ -150,7 +151,7 @@ static void ss2_load_config(SheetSage2 * m, const char * json, std::string * bas
     yyjson_doc_free(doc);
     if (c.n_dec > SS2_MAX_DEC || sample_rate != MERT_SAMPLE_RATE || base_model->empty()) {
         fprintf(stderr, "[SheetSage] FATAL: unsupported config\n");
-        exit(1);
+        engine_fail("unsupported config");
     }
 }
 
@@ -158,7 +159,7 @@ static void ss2_load_tokenizer(SheetSage2 * m, const char * json) {
     yyjson_doc * doc = yyjson_read(json, strlen(json), 0);
     if (!doc) {
         fprintf(stderr, "[SheetSage] FATAL: malformed tokenizer json\n");
-        exit(1);
+        engine_fail("malformed tokenizer json");
     }
     yyjson_val *   root = yyjson_doc_get_root(doc);
     SS2Tokenizer & t    = m->tok;
@@ -374,7 +375,7 @@ static AdapterTerms ss2_lora_terms(const GGUFModel & gf, float scale) {
         const struct ggml_tensor * b      = ggml_get_tensor(gf.meta, b_name.c_str());
         if (!b) {
             fprintf(stderr, "[SheetSage] FATAL: %s missing\n", b_name.c_str());
-            exit(1);
+            engine_fail(b_name + " missing");
         }
         terms[module + ".weight"].push_back({
             ROLE_A,
@@ -457,7 +458,7 @@ static bool ss2_load(SheetSage2 * m, const char * gguf_path) {
         }
         if (m->embed->ne[1] != c.vocab || m->positions->ne[1] < c.max_out + 2) {
             fprintf(stderr, "[SheetSage] FATAL: the refined decoder's tables are not the size of its vocabulary\n");
-            exit(1);
+            engine_fail("the refined decoder's tables are not the size of its vocabulary");
         }
     } else {
         m->embed     = gf_load_tensor(&m->wctx, gf, "token_embedding.weight");
@@ -961,7 +962,7 @@ static bool ss2_grammar_update(const SS2Tokenizer & t, SS2Grammar & g, int token
             break;
         default:
             fprintf(stderr, "[SheetSage] FATAL: unexpected token %d in the event stream\n", token);
-            exit(1);
+            engine_fail(std::string("unexpected token ") + std::to_string(token) + " in the event stream");
     }
     return false;
 }

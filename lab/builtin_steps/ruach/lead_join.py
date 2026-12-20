@@ -75,8 +75,8 @@ def clock(s):
 def main():
     t0 = time.time()
     sdir, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    p = json.load(open(pfile, encoding="utf-8"))
-    man = json.load(open(sdir / "manifest.json", encoding="utf-8"))
+    p = json.loads(Path(pfile).read_text(encoding="utf-8"))
+    man = json.loads(Path(sdir / "manifest.json").read_text(encoding="utf-8"))
     files = {f["name"]: f for f in man.get("files", [])}
     if "lead_vocal" not in files or "backing_vocals" not in files:
         raise SystemExit("this set has no lead and backing apart: split the take into eight stems")

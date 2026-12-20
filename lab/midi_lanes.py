@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 import orchestra
+import winx
 
 FAMILIES = ((0, "piano"), (8, "keys"), (16, "organ"), (24, "guitar"), (32, "bass"), (40, "strings"), (48, "ensemble"), (56, "brass"),
             (64, "reed"), (72, "pipe"), (80, "lead"), (88, "pad"), (96, "fx"), (104, "ethnic"), (112, "percussive"), (120, "sfx"))
@@ -158,16 +159,15 @@ def _midi_set(d, lane_path, part, inst, stamp):
     tmp.mkdir(parents=True)
     orchestra.write_mid(part["notes"], part["velocities"], tmp / "song.mid")
     label = "drums" if part["drum"] else part["family"]
-    json.dump({"notes": part["notes"], "instruments": [{"program": -1 if part["drum"] else part["program"], "label": label}],
-               "velocities": part["velocities"]}, open(tmp / "notes.json", "w", encoding="utf-8"))
+    Path(tmp / "notes.json").write_text(json.dumps({"notes": part["notes"], "instruments": [{"program": -1 if part["drum"] else part["program"], "label": label}],
+               "velocities": part["velocities"]}), encoding="utf-8")
     man = {"id": did, "kind": "midi", "parent": Path(d).name, "source": lane_path, "size": "import", "only": orchestra.only_for(lane_path),
            "engine": "the file", "notes": len(part["notes"]), "instruments": [{"program": part["program"], "label": label}],
            "files": [{"file": "song.mid", "path": f"derived/{did}/song.mid", "kind": "midi", "title": "MIDI"},
                      {"file": "notes.json", "path": f"derived/{did}/notes.json", "kind": "text", "title": "the notes"}],
            "created": time.strftime("%Y-%m-%d %H:%M")}
-    json.dump(man, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-    shutil.rmtree(f, ignore_errors=True)
-    tmp.rename(f)
+    Path(tmp / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
+    winx.replace_dir(tmp, f)   # HERESY 3462: the old aside first, deleted last (Windows held files)
     return did
 
 
@@ -219,7 +219,7 @@ def into_take(kit, d, data, filename, job=None, oid=None):
         f.unlink()
     man = {"id": oid, "kind": "midi-lanes", "parent": d.name, "source": "import:" + Path(filename).name, "label": "MIDI · " + Path(filename).name,
            "parts": len(parts), "cut_notes": gone, "files": files, "created": time.strftime("%Y-%m-%d %H:%M")}
-    json.dump(man, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    Path(tmp / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.rename(d / "derived" / oid)
     man["midi_sets"] = [_midi_set(d, path, p, inst, stamp) for path, p, inst in sets]
     return man
@@ -264,7 +264,7 @@ def stems_of(d, data, filename, lanes, parts, lowered_db):
                       "notes": len(p["notes"]), "instrument": p.get("instrument")})
     man = {"id": did, "kind": "stems", "parent": d.name, "mode": "midi", "source": "the take", "models": ["the MIDI file " + Path(filename).name],
            "files": files, "midi": f"derived/{did}/song.mid", "lowered_db": lowered_db, "created": time.strftime("%Y-%m-%d %H:%M")}
-    json.dump(man, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    Path(tmp / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.rename(d / "derived" / did)
     man["midi_sets"] = [_midi_set(d, f"derived/{did}/{p['lane']}.flac", p, p.get("instrument"), stamp) for p in parts]
     return man

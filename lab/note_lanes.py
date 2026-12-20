@@ -165,7 +165,7 @@ def _nt(nt):
 
 def _catalog(kit):
     try:
-        return json.load(open(Path(kit) / "user" / "pianoteq-catalog.json", encoding="utf-8"))
+        return json.loads(Path(Path(kit) / "user" / "pianoteq-catalog.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -374,8 +374,7 @@ def _write_version(folder, n, audio, rate, lane, note):
         part.unlink()
         part = tagged
     os.replace(part, folder / (name + ".flac"))
-    json.dump(dict(lane, schema=SCHEMA, note=note, created=time.strftime("%Y-%m-%d %H:%M:%S")),
-              open(folder / (name + ".json"), "w", encoding="utf-8"), ensure_ascii=False)
+    Path(folder / (name + ".json")).write_text(json.dumps(dict(lane, schema=SCHEMA, note=note, created=time.strftime("%Y-%m-%d %H:%M:%S")), ensure_ascii=False), encoding="utf-8")
     return name + ".flac"
 
 
@@ -396,7 +395,7 @@ def _branch_of(d, path):
     folder = p.parent
     man_f = folder / "manifest.json"
     try:
-        man = json.load(open(man_f, encoding="utf-8"))
+        man = json.loads(Path(man_f).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise ValueError(f"{path} is not a version of a note lane")
     if man.get("kind") != KIND or not any(f.get("file") == p.name for f in man.get("files") or []):
@@ -409,7 +408,7 @@ def version(d, path):
     folder, man = _branch_of(d, path)
     j = daw._inside(d, path).with_suffix(".json")
     try:
-        v = json.load(open(j, encoding="utf-8"))
+        v = json.loads(Path(j).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise ValueError(f"{path} has no notes beside it")
     return {"path": path, "track": man["track"], "title": man.get("title", ""), "notes": v.get("notes") or [], "instrument": v.get("instrument"),
@@ -437,8 +436,8 @@ def notes_from(kit, d, source, given=None, grid_notes=None):
             raise ValueError("a MuScriptor set is derived/midi-…")
         folder = Path(d) / "derived" / what
         try:
-            nj = json.load(open(folder / "notes.json", encoding="utf-8"))
-            man = json.load(open(folder / "manifest.json", encoding="utf-8"))
+            nj = json.loads(Path(folder / "notes.json").read_text(encoding="utf-8"))
+            man = json.loads(Path(folder / "manifest.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             raise ValueError(f"no MIDI set {what} in this take")
         raw = [n for n in nj.get("notes") or [] if not (len(n) > 4 and n[4])]          # the drums stay out of a note lane
@@ -502,7 +501,7 @@ def create(kit, d, info, title, instrument, notes, source="notes", pedal=None, n
                           "name": f"{inst['label']} · 1"}]}
         if inst["kind"] == "pianoteq":
             man.update(no_train=True, licence="Pianoteq (Modartt): played by the copy installed here; by its licence its sound is not for training a neural network")
-        json.dump(man, open(tmpd / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        Path(tmpd / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(tmpd, folder)
     finally:
         shutil.rmtree(tmpd, ignore_errors=True)
@@ -571,7 +570,7 @@ def edit(kit, d, info, path, notes, instrument=None, pedal=None, nt=None):
             for ext in (".flac", ".json"):
                 (folder / Path(old["file"]).with_suffix(ext).name).unlink(missing_ok=True)
         tmp_man = folder / "manifest.json.part"
-        json.dump(man, open(tmp_man, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        Path(tmp_man).write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(tmp_man, folder / "manifest.json")
     _bump(d)
     over = _over(audio)

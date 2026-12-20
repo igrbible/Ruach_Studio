@@ -15,6 +15,8 @@ from pathlib import Path
 
 import name_rule                                    # HERESY 2462: one rule for every name
 import ws_emoji                                     # HERESY 2919: a workspace's emoji, its own field
+import lineage                                     # HERESY 3456: bad_take
+import winx                                        # HERESY 3456: replace
 
 LOCK = threading.Lock()
 
@@ -33,12 +35,12 @@ def pl_ws(n):
 def load(config_dir):
     p = _store(config_dir)
     try:
-        d = json.load(open(p, encoding="utf-8")) if p.is_file() else {}
+        d = json.loads(Path(p).read_text(encoding="utf-8")) if p.is_file() else {}
     except ValueError:                           # HERESY 2083: truly broken (read again first): put back from the newest snapshot that reads whole
         import backups                           # the lab's own (lab/backups.py)
         if not backups.recover(p, "the Librarian's read"):
             raise
-        d = json.load(open(p, encoding="utf-8"))
+        d = json.loads(Path(p).read_text(encoding="utf-8"))
     d.setdefault("hidden", [])
     d.setdefault("workspaces", {})
     d.setdefault("trash_days", 0)
@@ -329,7 +331,7 @@ def save(config_dir, d):
         json.dump(d, fh, ensure_ascii=False, indent=1)
         fh.flush()
         os.fsync(fh.fileno())
-    os.replace(tmp, p)
+    winx.replace(tmp, p)                         # HERESY 3456: tried again on Windows while a read holds it
 
 
 REALMS = ("creator", "reader")
@@ -373,18 +375,18 @@ def take_realms(outputs, names):
         while cur and cur not in seen and len(seen) < 64:
             seen.add(cur)
             try:
-                meta = json.load(open(outputs / cur / "meta.json", encoding="utf-8"))
+                meta = json.loads(Path(outputs / cur / "meta.json").read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 break
             try:
-                req = json.load(open(outputs / cur / "request.json", encoding="utf-8"))
+                req = json.loads(Path(outputs / cur / "request.json").read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 req = {}
             realm = own_realm(meta, req if isinstance(req, dict) else {})
             if meta.get("realm") in REALMS:            # HERESY 2298: written on the take, it anchors its line
                 break
             cur = (req.get("parent") if isinstance(req, dict) else "") or ""
-            if "/" in cur or cur.startswith("."):
+            if lineage.bad_take(cur):
                 break
         out[n] = realm
     return out
@@ -474,14 +476,18 @@ def _own_stamp(d):
 def _own_part(d):
     """HERESY 2729: a take's row as its own files say it (the Librarian's marks are laid on each time); None when its meta.json does not read"""
     try:
-        meta = json.load(open(d / "meta.json", encoding="utf-8"))
-    except ValueError:
+        meta = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):   # HERESY 3456 (the audit of 16.12.2026): a meta.json gone between the stamp and the read (a trash move racing
+        return None                  # the catalog) raised out of catalog(), failing GET /collection and the answer of a write already done
+    if not isinstance(meta, dict):   # a meta.json of [] or null: AttributeError further down, the same failure
         return None
     req = {}
     rp = d / "request.json"
     if rp.is_file():
         try:
-            r = json.load(open(rp, encoding="utf-8"))
+            r = json.loads(Path(rp).read_text(encoding="utf-8"))
+            if not isinstance(r, dict):              # HERESY 3456: a request.json of [] or null reads as none
+                raise ValueError("not an object")
             req = {k: r.get(k) for k in ("cot", "parent", "plan_only") if k in r}
             req["reader"] = bool(r.get("reader"))   # HERESY 2294: the Reader's speech (take_kind's «narrated» never came: the block was not read)
             req["semantic_keep"] = bool(r.get("semantic_keep"))
@@ -506,18 +512,22 @@ def _own_part(d):
             # 64-bit seeds are past what a page's numbers hold exact (2^53), and a seed rounded is another seed
             if r.get("lm_seed") is not None or r.get("seed") is not None:
                 req["seeds"] = [str(r.get("lm_seed", "")), str(r.get("seed", ""))]
-        except ValueError:
+        except (OSError, ValueError):
             pass
-    kinds = set()
+    kinds, eqb = set(), []
     der = d / "derived"
     if der.is_dir():
         for m in der.glob("*/manifest.json"):
             try:
-                kinds.add(json.load(open(m, encoding="utf-8")).get("kind"))
-            except ValueError:
+                man = json.loads(Path(m).read_text(encoding="utf-8"))
+                if man.get("kind") == "eqb":             # HERESY 3476: an equalized version B, under the card's own EQ button, no work of the Refiner's
+                    eqb.append({"id": man["id"], "name": man["preset"]["name"], "preset": man["preset"]["id"]})
+                    continue
+                kinds.add(man.get("kind"))
+            except (OSError, ValueError, AttributeError, KeyError, TypeError):   # HERESY 3456: a manifest gone or not an object leaves the row as it was
                 pass
     return {"name": d.name, "title": meta.get("title") or d.name, "created": meta.get("created"), "seconds": meta.get("seconds"),
-            "favorite": bool(meta.get("favorite")), "kind": take_kind(d.name, meta, req), "cot": req.get("cot"), "derived": sorted(k for k in kinds if k),
+            "favorite": bool(meta.get("favorite")), "kind": take_kind(d.name, meta, req), "cot": req.get("cot"), "derived": sorted(k for k in kinds if k), "eqb": sorted(eqb, key=lambda v: v["name"].lower()),
             "seeds": req.get("seeds"), "parent": req.get("parent") or "",           # HERESY 1988: what it was made from, for its card's family tree
             "no_train": bool(meta.get("no_train")),   # HERESY 2241: never for training (lab/no_train.py)
             "instrumental": bool(req.get("instrumental")),   # HERESY 2058
@@ -695,10 +705,21 @@ def _emoji_fits(ws, emo):
         raise ValueError(f"“{ws.split(SEP)[-1]}” keeps {e} in its emoji's place: take {e} out of its name first")
 
 
+# HERESY 3456 (the audit of 16.12.2026): a name deleted twice the same day lies as n~2, n~3… (3433) and is given back as n; every «is it in the trash?»
+# reads it as n, else emptying the first copy took the marks of a take still in the trash (gone_for_good, tidy_marks, forget_gone) and the
+# trash list showed the second copy bare
+TRASH_COPY = re.compile(r"~\d+$")
+
+
+def trash_take(folder):
+    """The take a trash folder holds: n for n, n~2, n~3…"""
+    return TRASH_COPY.sub("", folder)
+
+
 def trashed(outputs):
     """The names lying in the trash (KIT/trash/DATE/TAKE beside KIT/outputs, as lab.py has them): a take there comes back when given back."""
     base = trash_dir(outputs.parent)
-    return {t.name for day in base.iterdir() if day.is_dir() for t in day.iterdir()} if base.is_dir() else set()
+    return {trash_take(t.name) for day in base.iterdir() if day.is_dir() for t in day.iterdir()} if base.is_dir() else set()
 
 
 def in_order(old, new, here, keep):
@@ -1153,7 +1174,7 @@ def collection_post(config_dir, outputs, data):
                 al["items"] = add + al["items"] if data.get("where") == "first" else al["items"] + add
             elif op == "album-cover":                  # HERESY 2058 (Viktor: «1:1 обложку, которую подгружаем из обложек треков»): {take}, "" for Automatic
                 take = str(data.get("take") or "")
-                if take and (pl_ws(take) or "/" in take or take.startswith(".") or not (outputs / take / "meta.json").is_file()):
+                if take and (pl_ws(take) or lineage.bad_take(take) or not (outputs / take / "meta.json").is_file()):
                     raise ValueError("the cover of a take in the library, or none")
                 if take:
                     al["cover"] = take
@@ -1207,7 +1228,7 @@ def trash_list(kit, config_dir=None):
             if not mp.is_file():
                 continue
             try:
-                meta = json.load(open(mp, encoding="utf-8"))
+                meta = json.loads(Path(mp).read_text(encoding="utf-8"))
             except ValueError:
                 meta = {}
             size = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
@@ -1216,11 +1237,11 @@ def trash_list(kit, config_dir=None):
             # HERESY 3273 (the plan's Librarian item «разбор пространств для корзины»): the workspaces it stood in when it went (1996's .places.json,
             # the ones a restore puts it back in), so the trash is sorted out by them; [] for a take that stood in none or went before 1996
             try:
-                it["workspaces"] = [str(w) for w in json.load(open(d / ".places.json", encoding="utf-8")).get("workspaces") or [] if str(w).strip()]
+                it["workspaces"] = [str(w) for w in json.loads(Path(d / ".places.json").read_text(encoding="utf-8")).get("workspaces") or [] if str(w).strip()]
             except (OSError, ValueError, AttributeError):
                 it["workspaces"] = []
             if marks is not None:
-                n = d.name
+                n = trash_take(d.name)              # HERESY 3456: n~2 keeps n's marks
                 it.update(rating=marks["ratings"].get(n, 0), fire=n in fire, gem=n in gems, react=react_of(marks["reacts"].get(n, "")),
                           note=marks["notes"].get(n, ""))
             out.append(it)
@@ -1244,7 +1265,7 @@ def trash_move(kit, outputs, names, config_dir=None):
             kept.append(n)
             continue
         src = outputs / n
-        if "/" in n or n.startswith(".") or not (src / "meta.json").is_file():
+        if lineage.bad_take(n) or not (src / "meta.json").is_file():
             missing.append({"name": n, "why": "not in the library"})   # HERESY 2129: said, never left out silently
             continue
         dst = day / n
@@ -1271,7 +1292,7 @@ def trash_restore(kit, outputs, items, config_dir=None):
     back, stood, skipped = [], {}, []
     for it in items:
         day, n = str(it.get("day", "")), str(it.get("name", ""))
-        if "/" in day or "/" in n or day.startswith(".") or n.startswith("."):
+        if not DAY_RE.match(day) or lineage.bad_take(n, trash=True):   # HERESY 3456
             continue
         src = trash_dir(kit) / day / n
         n = re.sub(r"~\d+$", "", n)                   # HERESY 3433: a second of the same name (n~2) comes back as n
@@ -1283,7 +1304,7 @@ def trash_restore(kit, outputs, items, config_dir=None):
             pf = outputs / n / ".places.json"
             if pf.is_file():
                 try:
-                    stood[n] = [str(w) for w in json.load(open(pf, encoding="utf-8")).get("workspaces") or [] if str(w).strip()]
+                    stood[n] = [str(w) for w in json.loads(Path(pf).read_text(encoding="utf-8")).get("workspaces") or [] if str(w).strip()]
                 except (OSError, ValueError):
                     pass
                 pf.unlink(missing_ok=True)
@@ -1316,7 +1337,7 @@ def trash_names(kit):
     base, out = trash_dir(kit), set()
     for day in base.iterdir() if base.is_dir() else []:
         if day.is_dir() and DAY_RE.match(day.name):
-            out.update(p.name for p in day.iterdir() if p.is_dir())
+            out.update(trash_take(p.name) for p in day.iterdir() if p.is_dir())
     return out
 
 
@@ -1459,14 +1480,14 @@ def trash_empty(kit, items=None, older_than_days=None, config_dir=None):
             continue
         if older_than_days is not None and now - it["trashed"] < older_than_days * 86400:
             continue
-        if it["name"] in shield:
+        if trash_take(it["name"]) in shield:              # HERESY 3456: n~2 is n
             kept.append(it["name"])
             continue
         shutil.rmtree(trash_dir(kit) / it["day"] / it["name"], ignore_errors=True)
         if (trash_dir(kit) / it["day"] / it["name"]).exists():   # HERESY 2129: a deletion that failed is not counted as done
             failed.append({"day": it["day"], "name": it["name"], "why": "could not be deleted (its files are held or not ours to delete)"})
             continue
-        gone.append(it["name"])
+        gone.append(trash_take(it["name"]))              # HERESY 3456: its marks are n's, forgotten once no copy of n is left
     for day in trash_dir(kit).iterdir() if trash_dir(kit).is_dir() else []:
         if day.is_dir() and not any(day.iterdir()):
             day.rmdir()
@@ -1523,10 +1544,10 @@ def export_start(kit, outputs, names, fmt, derived, sign=None, room="", card=Non
             with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as z:
                 for n in names:
                     d = outputs / n
-                    if "/" in n or not (d / "meta.json").is_file():
+                    if lineage.bad_take(n) or not (d / "meta.json").is_file():
                         job["missing"] = job.get("missing", 0) + 1     # HERESY 1473: said, never a short ZIP called whole
                         continue
-                    meta = json.load(open(d / "meta.json", encoding="utf-8"))
+                    meta = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
                     title = meta.get("title") or n
                     def put(path, arc, kind, rel=""):          # HERESY 1489: signed on the way when the lab says so
                         carded = card is not None and kind in ("wav", "flac")   # HERESY 3186: the take's card inside, before the signature
@@ -1562,7 +1583,7 @@ def export_start(kit, outputs, names, fmt, derived, sign=None, room="", card=Non
                             tmp.unlink()
                     if derived and (d / "derived").is_dir():
                         for m in sorted((d / "derived").glob("*/manifest.json")):
-                            man = json.load(open(m, encoding="utf-8"))
+                            man = json.loads(Path(m).read_text(encoding="utf-8"))
                             for f in man.get("files", []):
                                 fp = d / f.get("path", "")
                                 if fp.is_file():

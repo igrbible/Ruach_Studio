@@ -168,6 +168,8 @@ export function findChrome() {
   return null;
 }
 
+// is the process there (another user's too)
+const running = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
 // A new, empty profile for this run (YUE2_CHROME_PROFILE picks it, so a wrapper can clean up after it).
 // A fresh profile has no stored data, so no storage reset is needed (on macOS
 // Storage.clearDataForOrigin with storageTypes "all" hung until the suite timed out).
@@ -178,6 +180,8 @@ export function freshProfile(home, name) {
   // older runs' profiles of the same test (not this one) are left-overs: remove them
   try {
     for (const d of readdirSync(home)) {
+      const of = d.startsWith(name + "-") && d.slice(name.length + 1).match(/^(\d+)-\d+$/);
+      if (of && Number(of[1]) !== process.pid && running(Number(of[1]))) continue;   // HERESY 3473: a run beside this one keeps its own (2868's class: its Chrome died with «no page to drive»)
       if (d.startsWith(name + "-") && join(home, d) !== dir) rmSync(join(home, d), { recursive: true, force: true });
     }
   } catch { /* no home yet */ }

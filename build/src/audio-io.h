@@ -487,6 +487,11 @@ static std::string audio_encode_wav(const float * audio, int T_audio, int sr, Wa
     return audio_encode_wav_s16(audio, T_audio, sr);
 }
 
+// HERESY 3474: a WAV's sample format in words, for the log
+static const char * wav_format_words(WavFormat fmt) {
+    return fmt == WAV_S24 ? "24-bit PCM" : fmt == WAV_F32 ? "32-bit float" : "16-bit PCM";
+}
+
 // Write planar stereo audio to WAV file. Thin wrapper around audio_encode_wav.
 static bool audio_write_wav(const char * path, const float * audio, int T_audio, int sr, WavFormat fmt = WAV_S16) {
     std::string wav = audio_encode_wav(audio, T_audio, sr, fmt);
@@ -499,7 +504,9 @@ static bool audio_write_wav(const char * path, const float * audio, int T_audio,
         return false;
     }
 
-    fprintf(stderr, "[WAV] Wrote %s: %d samples, %d Hz, stereo\n", path, T_audio, sr);
+    // HERESY 3474 (issue 41): the sample format named. yue-synth writes 24 bits by default (HERESY 1413); read as 16-bit samples they are
+    // white noise whatever the song (rms 0.33, two thirds of the energy above 8 kHz)
+    fprintf(stderr, "[WAV] Wrote %s: %d samples, %d Hz, stereo, %s\n", path, T_audio, sr, wav_format_words(fmt));
     return true;
 }
 

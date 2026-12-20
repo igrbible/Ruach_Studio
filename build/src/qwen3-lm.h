@@ -5,6 +5,7 @@
 // The AR half of the MoT backbone: the nar_* weight set is read by nar.h
 #pragma once
 
+#include "engine-fail.h"
 #include "sliders.h"
 #include "lora-rt.h"  // HERESY 1447
 #include "adapter.h"
@@ -15,7 +16,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 #include <cstring>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -335,14 +338,55 @@ static bool qw3lm_kv_reserve(Qw3lmKvCache * kv, int n_sets, long long need) {
     return qw3lm_kv_alloc(kv, n_sets, rows);
 }
 
+// HERESY 3467: the most bytes qw3lm_kv_keep takes whole in the computer's memory (a test lowers it); past it, or when the computer refuses
+// them, the rows go card to card through a bounce of g_qw3lm_kv_bounce bytes (64 MB; a test lowers it), the new cache allocated beside the
+// old one
+inline size_t g_qw3lm_kv_host_cap = (size_t) -1;
+inline size_t g_qw3lm_kv_bounce   = (size_t) 64 * 1024 * 1024;
+// HERESY 3467: why the last qw3lm_kv_keep refused (empty when it did not), for the job's error
+inline std::string g_qw3lm_kv_error;
+
+// HERESY 3467: each kept set's rows, head by head, from one cache's tensors to another's through `bounce` (at most cap bytes at a time):
+// never more of the computer's memory than the bounce, whatever the song's length
+static void qw3lm_kv_rows_copy(const Qw3lmKvCache * from, Qw3lmKvCache * to, const std::vector<int> & held, size_t row_b,
+                               std::vector<uint8_t> & bounce) {
+    const int L = from->cfg.n_layers, Nkv = from->cfg.n_kv_heads;
+    for (int l = 0; l < L; l++) {
+        for (int kv_i = 0; kv_i < 2; kv_i++) {
+            struct ggml_tensor * src = kv_i == 0 ? from->k4[l] : from->v4[l];
+            struct ggml_tensor * dst = kv_i == 0 ? to->k4[l] : to->v4[l];
+            for (size_t s = 0; s < held.size(); s++) {
+                for (int h = 0; held[s] > 0 && h < Nkv; h++) {
+                    const size_t n = (size_t) held[s] * row_b;
+                    for (size_t done = 0; done < n;) {
+                        const size_t part = std::min(n - done, bounce.size());
+                        ggml_backend_tensor_get(src, bounce.data(), s * src->nb[3] + (size_t) h * src->nb[2] + done, part);
+                        ggml_backend_tensor_set(dst, bounce.data(), s * dst->nb[3] + (size_t) h * dst->nb[2] + done, part);
+                        done += part;
+                    }
+                }
+            }
+        }
+    }
+}
+
 // HERESY 3121: the cache allocated anew as n_sets sets of the rows asked (rounded up), the first n_sets sets kept as they were: each set's
 // rows up to its position (within the new rows), its position with them; the sets past n_sets given back. The rows go through the
 // computer's memory, so the card never holds the old cache and the new one at once. Nothing held: a fresh cache. Byte for byte the rows the
-// readers read, so whatever reads them after reads what it read before
+// readers read, so whatever reads them after reads what it read before.
+// HERESY 3467: the computer's memory was taken whole (about 1.9 GB a set for 4.6B near 12000 rows) and a refusal threw std::bad_alloc
+// through the job, ending the server. Now asked without a throw: refused (or past g_qw3lm_kv_host_cap), the new cache is allocated beside
+// the old one and the rows copied through a bounce of 64 MB; when the card cannot hold both either, false with the reason in
+// g_qw3lm_kv_error and the old cache kept as it was
 static bool qw3lm_kv_keep(Qw3lmKvCache * kv, int n_sets, long long need) {
+    g_qw3lm_kv_error.clear();
     const int rows = qw3lm_kv_rows_for(kv, need);
     if (!kv->buf) {
-        return qw3lm_kv_alloc(kv, n_sets, rows);
+        if (!qw3lm_kv_alloc(kv, n_sets, rows)) {
+            g_qw3lm_kv_error = "the card could not hold a music cache of " + std::to_string(n_sets) + " sets of " + std::to_string(rows) + " rows";
+            return false;
+        }
+        return true;
     }
     if (n_sets == kv->n_sets && rows == kv->rows) {
         return true;
@@ -359,8 +403,47 @@ static bool qw3lm_kv_keep(Qw3lmKvCache * kv, int n_sets, long long need) {
         held[s]       = p > 0 ? p : 0;
         total += (size_t) L * 2 * Nkv * (size_t) held[s] * row_b;
     }
-    std::vector<uint8_t> host(total);
-    size_t               at = 0;
+    std::vector<uint8_t> host;
+    bool                 whole = total <= g_qw3lm_kv_host_cap;
+    if (whole) {
+        try {
+            host.resize(total);
+        } catch (const std::bad_alloc &) {
+            whole = false;
+            fprintf(stderr, "[LM-KV] The computer's memory refused %.1f MB for the cache's rows: they go card to card\n",
+                    (double) total / (1024 * 1024));
+        }
+    }
+    if (!whole) {
+        Qw3lmKvCache fresh;
+        qw3lm_kv_init(&fresh, kv->cfg, kv->backend);
+        fresh.type = kv->type;
+        std::vector<uint8_t> bounce;
+        try {
+            bounce.resize(std::max<size_t>(1, std::min(g_qw3lm_kv_bounce, std::max<size_t>(total, 1))));
+        } catch (const std::bad_alloc &) {
+            g_qw3lm_kv_error = "the computer's memory is too low even for the music cache's 64 MB copy";
+            fprintf(stderr, "[LM-KV] FATAL: %s\n", g_qw3lm_kv_error.c_str());
+            return false;
+        }
+        if (!qw3lm_kv_alloc(&fresh, n_sets, rows)) {
+            g_qw3lm_kv_error = "the music cache could not grow: the computer's memory refused " +
+                               std::to_string(total / (1024 * 1024)) + " MB for its rows and the card cannot hold the old cache and the new one at once";
+            fprintf(stderr, "[LM-KV] FATAL: %s\n", g_qw3lm_kv_error.c_str());
+            return false;   // the old cache kept as it was
+        }
+        qw3lm_kv_rows_copy(kv, &fresh, held, row_b, bounce);
+        qw3lm_kv_free(kv);
+        *kv = fresh;
+        for (int s = 0; s < keep; s++) {
+            kv->pos[s] = held[s];
+        }
+        fprintf(stderr, "[LM-KV] Kept %d of %d sets, %d rows of %d (%.1f MB card to card, %.1f MB at a time): %.1f MB now, %.1f MB before\n",
+                keep, sets_before, rows, rows_before, (double) total / (1024 * 1024), (double) bounce.size() / (1024 * 1024),
+                (double) qw3lm_kv_held(kv) / (1024 * 1024), (double) bytes_before / (1024 * 1024));
+        return true;
+    }
+    size_t at = 0;
     for (int l = 0; l < L; l++) {
         for (struct ggml_tensor * t : { kv->k4[l], kv->v4[l] }) {
             for (int s = 0; s < keep; s++) {
@@ -373,6 +456,7 @@ static bool qw3lm_kv_keep(Qw3lmKvCache * kv, int n_sets, long long need) {
         }
     }
     if (!qw3lm_kv_alloc(kv, n_sets, rows)) {
+        g_qw3lm_kv_error = "the card could not hold the music cache of " + std::to_string(n_sets) + " sets of " + std::to_string(rows) + " rows";
         return false;
     }
     at = 0;
@@ -479,8 +563,11 @@ static bool qw3lm_load(Qwen3LM * m, const char * gguf_path, const std::vector<Ad
         gf_close(&gf);
         return false;
     }
-    wctx_alloc(&m->wctx, m->backend);
+    const bool ok = wctx_alloc(&m->wctx, m->backend);   // HERESY 3477: its answer went unread, and the first graph read weights that were nowhere
     gf_close(&gf);
+    if (!ok) {
+        return false;
+    }
 
     // Persistent graph arenas
     if (!graph_arena_init(&m->arena_prefill, QW3LM_GRAPH_NODES) ||
@@ -691,7 +778,8 @@ static bool qw3lm_forward(Qwen3LM *      m,
     if (kv_len > kv->rows) {
         fprintf(stderr, "[LM-KV] WARNING: a forward needs %d rows of the %d allocated: the cache grows, its rows kept\n", kv_len, kv->rows);
         if (!qw3lm_kv_keep(kv, kv->n_sets, kv_len)) {
-            g_qw3lm_error = "the music cache could not grow to " + std::to_string(kv_len) + " rows";
+            g_qw3lm_error = "the music cache could not grow to " + std::to_string(kv_len) + " rows" +
+                            (g_qw3lm_kv_error.empty() ? std::string() : ": " + g_qw3lm_kv_error);   // HERESY 3467
             return false;
         }
     }
@@ -773,7 +861,7 @@ static bool qw3lm_forward(Qwen3LM *      m,
     ggml_backend_sched_reset(m->sched);
     if (!ggml_backend_sched_alloc_graph(m->sched, gf)) {
         fprintf(stderr, "[LM] FATAL: failed to allocate graph (prefill, %d tokens)\n", n_tokens);
-        exit(1);
+        engine_fail(engine_no_room_words(m->backend, "the music"));
     }
 
     // Set token IDs
@@ -853,7 +941,9 @@ static bool qw3lm_forward_batch(Qwen3LM *      m,
         }
         if (kl > kv->cfg.max_seq_len) {
             fprintf(stderr, "[LM-Batch] FATAL: kv_len %d > max_seq %d (set %d)\n", kl, kv->cfg.max_seq_len, kv_sets[i]);
-            exit(1);
+            // HERESY 3474 (upstream's 6a5a719 aborts here): the song refused with its reason, as the prefill does; exit took the server with it
+            g_qw3lm_error = "the music needs " + std::to_string(kl) + " rows of a cache of " + std::to_string(kv->cfg.max_seq_len);
+            return false;
         }
     }
     // HERESY 3121: sets the cache does not hold are refused; past the rows the run was sized for, the cache grows first, its rows kept
@@ -867,7 +957,8 @@ static bool qw3lm_forward_batch(Qwen3LM *      m,
         fprintf(stderr, "[LM-KV] WARNING: a decode step needs %d rows of the %d allocated: the cache grows, its rows kept\n", max_kv_len,
                 kv->rows);
         if (!qw3lm_kv_keep(kv, kv->n_sets, max_kv_len)) {
-            g_qw3lm_error = "the music cache could not grow to " + std::to_string(max_kv_len) + " rows";
+            g_qw3lm_error = "the music cache could not grow to " + std::to_string(max_kv_len) + " rows" +
+                            (g_qw3lm_kv_error.empty() ? std::string() : ": " + g_qw3lm_kv_error);   // HERESY 3467
             return false;
         }
         static_graph_release(&m->batch_graph.graph, m->sched);
@@ -1068,7 +1159,7 @@ static bool qw3lm_forward_batch(Qwen3LM *      m,
 
         if (!static_graph_alloc(&m->batch_graph.graph, m->backend, m->sched, gf)) {
             fprintf(stderr, "[LM] FATAL: failed to allocate graph (batch decode, N=%d)\n", N);
-            exit(1);
+            engine_fail(engine_no_room_words(m->backend, "the music"));
         }
 
         m->batch_graph.gf           = gf;

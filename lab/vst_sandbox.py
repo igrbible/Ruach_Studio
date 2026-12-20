@@ -141,10 +141,11 @@ def state():
     """{seccomp: 0|1|2, filters: n, no_new_privs: 0|1} of this process, from /proc/self/status."""
     out = {}
     try:
-        for line in open("/proc/self/status", encoding="utf-8"):
-            k, _, v = line.partition(":")
-            if k in ("Seccomp", "Seccomp_filters", "NoNewPrivs"):
-                out[{"Seccomp": "seccomp", "Seccomp_filters": "filters", "NoNewPrivs": "no_new_privs"}[k]] = int(v.strip() or 0)
+        with open("/proc/self/status", encoding="utf-8") as f:   # HERESY 3469
+            for line in f:
+                k, _, v = line.partition(":")
+                if k in ("Seccomp", "Seccomp_filters", "NoNewPrivs"):
+                    out[{"Seccomp": "seccomp", "Seccomp_filters": "filters", "NoNewPrivs": "no_new_privs"}[k]] = int(v.strip() or 0)
     except OSError:
         pass
     return out

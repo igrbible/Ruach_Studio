@@ -247,6 +247,28 @@
 
 **Консервативний рецепт для російської** (Віктора, на слух): планувальник партитури на температурі 0.85, top-p 0.92, top-k 40, музичні токени на 0.85, 0.93, 80, штрафи повтору 1.005 і 1.3 у вікні 100, ведення 1.6 і власне ведення лірики 2.2; 48 кроків розшумлення з AB2; до 10:00. Без пришвидшень, реп у помірному темпі. Це вбудований пресет *Musical Heresy of Creator's Ear*, його налаштовує Віктор: 💾 поверх нього тримає його значення на Кузні, 🗑 повертає ці.
 
+### Авто-EQ: версії A та B <!-- #auto-eq-versions-a-and-b -->
+
+**Авто-EQ при денойзі**, під стилем, вимкнено, доки ти його не ввімкнеш. З ним кожен новий семпл декодується як завжди, а потім Студія створює його копію через пресет еквалайзера плеєра. Семпл як завжди — версія A, її ніщо не чіпає. Копія з еквалайзером — версія B під тією самою карткою: кнопка EQ на картці грає A і кожну B з тієї ж секунди, завантажує B, видаляє її та повертає видалену. Не більше однієї B на пресет. Картка в кошику забирає обидві, і обидві повертаються.
+
+Пресет вибирається за словами стилю, тег за тегом від першого: вирішує перший жанр із таблиці; немає жанру — перший інструмент; немає ні того, ні іншого — *Приборкати пісок*. Кнопка поруч із перемикачем показує пресет і його криву; там само можна вибрати один пресет для всіх пісень.
+
+| Пресет | Жанри | Інструменти |
+| --- | --- | --- |
+| Розбірливість мовлення | `spoken word`, `audiobook`, `narration`, `podcast`, `poetry reading` | — |
+| Хіп-хоп і треп | `hip-hop`, `hip hop`, `hiphop`, `rap`, `trap`, `drill`, `boom bap`, `phonk`, `grime`, `reggaeton`, `dancehall` | `808`, `808s`, `trap drums`, `turntables`, `scratches` |
+| Рок | `rock`, `pop rock`, `metal`, `metalcore`, `punk`, `grunge`, `hardcore`, `shoegaze`, `blues rock`, `rock ballad`, `power ballad`, `rock opera`, `rock anthem` | `distorted guitar`, `distorted guitars`, `electric guitar`, `electric guitars`, `overdriven guitar`, `power chords`, `double kick` |
+| Електроніка | `electronic`, `electronica`, `edm`, `house`, `techno`, `trance`, `dubstep`, `drum and bass`, `drum & bass`, `dnb`, `synthwave`, `synth-pop`, `synthpop`, `synth pop`, `electropop`, `eurodance`, `electro`, `breakbeat`, `idm`, `hardstyle`, `industrial`, `disco` | `synth`, `synths`, `synthesizer`, `synthesizers`, `drum machine`, `arpeggiator`, `four-on-the-floor` |
+| Джаз | `jazz`, `swing`, `bebop`, `bossa nova`, `big band`, `ragtime`, `dixieland`, `smooth jazz` | `saxophone`, `sax`, `upright bass`, `double bass`, `brushed drums`, `muted trumpet`, `vibraphone` |
+| Класика | `classical`, `orchestral`, `symphonic`, `symphony`, `baroque`, `opera`, `operatic`, `chamber`, `choral`, `a cappella`, `gregorian`, `cinematic`, `film score`, `soundtrack`, `romantic era`, `oratorio`, `requiem`, `neoclassical`, `ambient`, `new age` | `strings`, `string quartet`, `orchestra`, `choir`, `harpsichord`, `pipe organ`, `cello`, `violin`, `violins`, `french horn`, `timpani`, `grand piano` |
+| Акустика | `acoustic`, `folk`, `country`, `bluegrass`, `singer-songwriter`, `americana`, `bard song`, `klezmer`, `celtic`, `flamenco`, `fado`, `unplugged`, `campfire` | `acoustic guitar`, `acoustic guitars`, `nylon guitar`, `banjo`, `mandolin`, `ukulele`, `fiddle`, `harmonica`, `accordion`, `bandura`, `balalaika`, `bouzouki`, `harp` |
+| Тепліше | `soul`, `r&b`, `rnb`, `funk`, `lo-fi`, `lofi`, `blues`, `gospel`, `reggae`, `dub`, `neo-soul`, `motown`, `chanson`, `lullaby` | `rhodes`, `hammond`, `hammond organ`, `electric piano`, `fretless bass` |
+| Поп | `pop`, `worship`, `schlager`, `j-pop`, `k-pop`, `dance`, `indie`, `musical`, `christian`, `ballad`, `power pop`, `estrada` | `piano`, `handclaps`, `claps` |
+
+**Приміряння EQ…** в меню семпла дає послухати пресети на вже готовому семплі, перемикаючи A та B на тій самій секунді, і зберегти один як B. Якщо у своєму просторі позначено кілька семплів, пресет застосується до всіх; в «Усіх просторах» — ніколи.
+
+Піки B лишаються на рівні A: де крива їх піднімає, уся копія опускається одним простим підсиленням, його видно в меню кнопки EQ. Ні компресора, ні лімітера немає. B більше ніколи не проходить ні еквалайзер, ні інші кроки: Огранювач бере A, а його крок **Еквалайзер** застосує той самий пресет. В API це `auto_eq` у `POST /api/v1/songs`: `true` або пресет, наприклад `"rock"`.
+
 ### «Створити партитуру ABC» і «Створити» <!-- #create-abc-score-and-generate -->
 
 - **Створити партитуру ABC** (Налаштування → Партитура, під *Пише модель*, поруч із **Кілька партитур**) пише партитуру й зупиняється: прочитай її, поправ, і тоді *Створити* озвучить саме цю партитуру. Партитура, що вже є в полі, замінюється після запитання.

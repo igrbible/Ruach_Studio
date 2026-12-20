@@ -19,7 +19,7 @@ def _path(config_dir):
 
 def _load(p):
     try:
-        d = json.load(open(p, encoding="utf-8"))
+        d = json.loads(Path(p).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return {n: v for n, v in d.items() if isinstance(v, dict) and isinstance(v.get("at"), (int, float))} if isinstance(d, dict) else {}

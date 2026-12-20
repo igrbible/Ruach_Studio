@@ -44,9 +44,9 @@ def run_spots(audio, n, sr):
     if take is None:
         return None
     try:
-        rid = (json.load(open(take / "request.json", encoding="utf-8")).get("reader") or {}).get("run")
+        rid = (json.loads(Path(take / "request.json").read_text(encoding="utf-8")).get("reader") or {}).get("run")
         rd = LAB.parent / "reader" / "runs" / str(rid)
-        run = json.load(open(rd / "run.json", encoding="utf-8"))
+        run = json.loads(Path(rd / "run.json").read_text(encoding="utf-8"))
         if abs(sf.info(str(take / "audio.wav")).frames - n) > 2 or sf.info(str(take / "audio.wav")).samplerate != sr:
             return None
     except (OSError, ValueError, TypeError):
@@ -76,7 +76,7 @@ def _mmss(t):
 
 def main():
     t0 = time.time()
-    audio, outdir, p = Path(sys.argv[1]), Path(sys.argv[2]), json.load(open(sys.argv[3], encoding="utf-8"))
+    audio, outdir, p = Path(sys.argv[1]), Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
     fade = max(20.0, min(80.0, float(p.get("fade", 45))))
     reel_on = p.get("reel", True) not in (False, "false", "off", 0)
     seam.FADE_S = fade / 1000.0

@@ -31,11 +31,14 @@ import datetime
 import io
 import json
 import os
+import threading
 from pathlib import Path
+import backups                                     # HERESY 3456: read_or_empty
+import winx                                        # HERESY 3465: replace (retried on Windows)
 
 MIME = {"wav": "audio/wav", "flac": "audio/flac", "mp3": "audio/mpeg"}
 DEFAULTS = {"on": True, "author": "", "contact": "", "cert": "", "key": ""}
-KIND = {"debuzz": "Debuzz", "upscale": "Upscale", "stems": "Stems", "remaster": "Remaster", "daw": "DAW mix", "plugin": ""}
+KIND = {"debuzz": "Debuzz", "upscale": "Upscale", "stems": "Stems", "remaster": "Remaster", "daw": "DAW mix", "eqb": "Equalizer", "plugin": ""}   # HERESY 3476: a version B
 
 
 def available():
@@ -48,11 +51,16 @@ def available():
         return False, f"{e.name} is not installed in the lab's .venv (pip install -r lab/requirements.txt)"
 
 
-def load(cfg):
-    try:
-        d = json.load(open(Path(cfg) / "c2pa.json", encoding="utf-8"))
-    except (OSError, ValueError):
-        d = {}
+def load(cfg, strict=False):
+    """strict (HERESY 3456): for a save, a file held or broken is not read as the defaults and written back over the author and certificate"""
+    if strict:
+        d = backups.read_or_empty(Path(cfg) / "c2pa.json", {})
+    else:
+        try:
+            d = json.loads(Path(Path(cfg) / "c2pa.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            d = {}
+    d = d if isinstance(d, dict) else {}
     return {k: d.get(k, v) for k, v in DEFAULTS.items()}
 
 
@@ -71,7 +79,7 @@ def _inside(cfg, p):
 
 
 def save(cfg, data):
-    s = load(cfg)
+    s = load(cfg, strict=True)
     if "on" in data:
         s["on"] = bool(data["on"])
     for k in ("author", "contact", "cert", "key"):
@@ -94,8 +102,18 @@ def save(cfg, data):
     return s
 
 
+_OWN_LOCK = threading.Lock()
+
+
 def _own(cfg):
-    """The install's own chain and key, made once (the key readable by its owner alone)."""
+    """The install's own chain and key, made once (the key readable by its owner alone). HERESY 3465: made under a lock, each file whole
+    (.part, then in place, the chain last): two exports at once made two pairs, and the key of one beside the chain of the other signed
+    nothing valid for good"""
+    with _OWN_LOCK:
+        return _own_locked(cfg)
+
+
+def _own_locked(cfg):
     d = Path(cfg) / "c2pa"
     chain, key = d / "own-chain.pem", d / "own-key.pem"
     if chain.is_file() and key.is_file():
@@ -130,10 +148,13 @@ def _own(cfg):
     d.mkdir(parents=True, exist_ok=True)
     chain_b = leaf.public_bytes(serialization.Encoding.PEM) + root.public_bytes(serialization.Encoding.PEM)
     key_b = lk.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
-    fd = os.open(str(key), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    kp, cp = key.with_name(key.name + ".part"), chain.with_name(chain.name + ".part")
+    fd = os.open(str(kp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as f:
         f.write(key_b)
-    chain.write_bytes(chain_b)
+    cp.write_bytes(chain_b)
+    winx.replace(kp, key)
+    winx.replace(cp, chain)
     return chain_b, key_b
 
 
@@ -236,7 +257,7 @@ def edits_of(take_dir, rel):
             break
         seen.add(bid)
         try:
-            m = json.load(open(Path(take_dir) / "derived" / bid / "manifest.json", encoding="utf-8"))
+            m = json.loads(Path(Path(take_dir) / "derived" / bid / "manifest.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             break
         out.append(m.get("label") if m.get("kind") == "plugin" else KIND.get(m.get("kind"), m.get("kind") or "a step"))

@@ -23,6 +23,7 @@ metadata's comment."""
 import json, re, subprocess, time, uuid, zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
+import lineage                                     # HERESY 3456: bad_take
 
 COLORS = {"mix": "#d99d10", "vocals": "#e05d5d", "instrumental": "#5d8de0", "drums": "#e0a85d", "bass": "#7d5de0",
           "other": "#5de09a", "piano": "#c0c0c0", "guitar": "#5dd0e0"}
@@ -172,10 +173,10 @@ def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Sco
     fails on files this big. Returns its path and what went in. DAW (Ф5 · 07): the DAW's mix ({set, mix, versions}, daw_out.plan): the lanes
     as they play in place of the stems; None, the take's stems as ever."""
     d = outputs / name
-    if "/" in name or name.startswith(".") or not (d / "meta.json").is_file():
+    if lineage.bad_take(name) or not (d / "meta.json").is_file():
         raise FileNotFoundError(f"no take {name}")
-    meta = json.load(open(d / "meta.json", encoding="utf-8"))
-    req = json.load(open(d / "request.json", encoding="utf-8")) if (d / "request.json").is_file() else {}
+    meta = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
+    req = json.loads(Path(d / "request.json").read_text(encoding="utf-8")) if (d / "request.json").is_file() else {}
     title = meta.get("title") or name
     bpm, num, den = tempo_meter(req)
     # the take's own audio, whatever the engine wrote (WAV from the page, MP3 by the engine's default): HERESY 1116
@@ -184,7 +185,7 @@ def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Sco
     # the newest of each kind goes in, the others would only double its tracks
     newest = {}
     for man in sorted(d.glob("derived/stems-*/manifest.json")):
-        m = json.load(open(man, encoding="utf-8"))
+        m = json.loads(Path(man).read_text(encoding="utf-8"))
         kind = m.get("mode") or "vocals"
         if kind not in newest or str(m.get("created") or "") >= str(newest[kind].get("created") or ""):
             newest[kind] = m
@@ -199,7 +200,7 @@ def build(kit, outputs, name, midi=None, cache=None, marks=None, midi_label="Sco
     rows = None                                          # the lyric lines on Whisper's times, as the REAPER project reads them
     tpath = Path(cache) / f"{name}.timing.json" if cache else None
     if tpath and tpath.is_file() and tpath.stat().st_mtime >= sources[0][2].stat().st_mtime:
-        t = json.load(open(tpath, encoding="utf-8"))
+        t = json.loads(Path(tpath).read_text(encoding="utf-8"))
         rows = t.get("rows") if isinstance(t, dict) else t
     out_dir = d / "derived" / "dawproject"
     out_dir.mkdir(parents=True, exist_ok=True)

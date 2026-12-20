@@ -1942,6 +1942,156 @@
    ]
   },
   {
+   "id": "eq30",
+   "label": "Equalizer",
+   "say": "a preset of the players' equalizer",
+   "tip": "The 30 bands and the presets of the player's equalizer written into a file: the same pass that makes a take's version B (EQ on its card). The peaks stay where they were, by one plain gain down when the curve raises them; no compressor, no limiter.",
+   "script": "eq30.py",
+   "input": "file",
+   "rate": 0.02,
+   "group": "finish",
+   "after": "remasterPanel",
+   "params": [
+    {
+     "key": "preset",
+     "label": "Preset",
+     "type": "select",
+     "default": "rock",
+     "options": [
+      [
+       "bass_boost",
+       "Bass boost"
+      ],
+      [
+       "bass_cut",
+       "Bass cut"
+      ],
+      [
+       "sub_boost",
+       "Sub boost"
+      ],
+      [
+       "sub_cut",
+       "Sub cut 30 Hz"
+      ],
+      [
+       "loudness",
+       "Loudness contour"
+      ],
+      [
+       "late_night",
+       "Late night"
+      ],
+      [
+       "warm",
+       "Warmer"
+      ],
+      [
+       "bright",
+       "Brighter"
+      ],
+      [
+       "air",
+       "Air"
+      ],
+      [
+       "dark",
+       "Darker"
+      ],
+      [
+       "v_shape",
+       "V-shape"
+      ],
+      [
+       "smile",
+       "Smile"
+      ],
+      [
+       "mid_forward",
+       "Mid-forward"
+      ],
+      [
+       "de_harsh",
+       "De-harsh 6–16 kHz"
+      ],
+      [
+       "tame_sand",
+       "Tame sand"
+      ],
+      [
+       "sibilance",
+       "Sibilance down"
+      ],
+      [
+       "less_shout",
+       "Less shout"
+      ],
+      [
+       "mud_cut",
+       "Mud cut"
+      ],
+      [
+       "boxy_cut",
+       "Boxiness cut"
+      ],
+      [
+       "nasal_cut",
+       "Nasal cut"
+      ],
+      [
+       "vocal_presence",
+       "Vocal presence"
+      ],
+      [
+       "speech",
+       "Speech clarity"
+      ],
+      [
+       "telephone",
+       "Telephone"
+      ],
+      [
+       "radio",
+       "Radio"
+      ],
+      [
+       "small_speakers",
+       "Small speakers"
+      ],
+      [
+       "pop",
+       "Pop"
+      ],
+      [
+       "rock",
+       "Rock"
+      ],
+      [
+       "jazz",
+       "Jazz"
+      ],
+      [
+       "classical",
+       "Classical"
+      ],
+      [
+       "hiphop",
+       "Hip-hop and trap"
+      ],
+      [
+       "electronic",
+       "Electronic"
+      ],
+      [
+       "acoustic",
+       "Acoustic"
+      ]
+     ],
+     "tip": "The same presets as the player's equalizer and the Musician's auto-EQ"
+    }
+   ]
+  },
+  {
    "id": "lift",
    "label": "Details up",
    "say": "the quiet details lifted, the loudness kept",

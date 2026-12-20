@@ -9297,6 +9297,11 @@ html.booting .boot-veil .boot-words { bottom: 202px; }
 .vdl-tile.is-on { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
 .vdl-tile img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(var(--r-md) - 2px); background: var(--ground); }
 .vdl-name { font-weight: 600; font-size: 13px; }
+.tlk-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }   /* HERESY 3475: the looks of the words, in the clip's own shape */
+.tlk-grid[data-shape="9:16"] { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.tlk-grid[data-shape="9:16"] :is(img, .tlk-plain) { aspect-ratio: 9 / 16; }
+.tlk-grid[data-shape="1:1"] :is(img, .tlk-plain) { aspect-ratio: 1; }
+.tlk-plain { display: grid; place-items: center; aspect-ratio: 16 / 9; padding: 0 12px; text-align: center; font-size: 13px; color: var(--muted); background: var(--ground); border-radius: calc(var(--r-md) - 2px); }
 .vdl-meta { font-size: 12px; color: var(--muted); }
 .vdl-wait { margin: 0; padding: 10px; color: var(--muted); grid-column: 1 / -1; }
 .vdl-wait.is-bad, .vdl-fetch .is-bad { color: var(--amber); }
@@ -11719,3 +11724,37 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 @media (max-height: 700px) { .ear-num { font-size: 40px; } .ear-phones svg { width: 120px; height: 74px; } .ear-mode { height: 60px; } .ear-amb { height: 48px; } .ear-box { gap: 8px; } }
 /* HERESY 3435b: a regen badge whose parent is in the trash */
 .coll-badge.rg.is-gone { opacity: 0.45; text-decoration: line-through; }
+
+/* HERESY 3476: the auto-EQ: the Composer's switch and preset, the card's EQ button, the picker and the EQ Transformation Preview (the equalizer's own popup, its faders to look at) */
+.aeq-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.aeq-row .btn { height: 32px; padding: 0 10px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.aeq-row .btn[hidden] { display: none; }
+.aeq-row .btn > span { font-size: 13px; }
+.aeq-ico, .aeq-ico .ui-ico { display: inline-flex; width: 16px; height: 16px; }
+.aeq-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); opacity: .5; }
+.aeq-sw[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
+.aeq-sw[aria-pressed="true"] .aeq-dot { background: var(--amber); opacity: 1; }
+.aeq-how { color: var(--muted); font-weight: 400; }
+.aeq-how:empty { display: none; }
+.aeq-what { font-weight: 600; }
+.aeq-chev { width: 0; height: 0; border: 4px solid transparent; border-top-color: currentColor; margin-top: 4px; opacity: .6; }
+.coll-eqb { position: relative; }
+.coll-acts > .coll-eqb { margin-inline-start: auto; }
+.coll-acts > .coll-eqb + .coll-wsbtn { margin-left: 4px; }
+.coll-eqb .ui-ico { width: 16px; height: 16px; }
+.coll-eqb .coll-ws-n { position: absolute; top: -2px; right: -3px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--sunk); color: var(--amber); font: 600 10px/14px var(--mono); text-align: center; }
+.hd-back.aeq-back { bottom: var(--playbar-h, 60px); z-index: 110; }   /* the player stays in reach */
+.hd-box.aeq-box { position: static; max-height: 100%; overflow: auto; width: min(1080px, calc(100vw - 32px)); max-width: none; text-align: start; }
+.aeq-takes { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.aeq-takes .eq-hbtn[hidden] { display: none; }
+.aeq-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aeq-count { color: var(--muted); }
+.aeq-ghost { opacity: .42; pointer-events: none; }
+.aeq-ghost .eq-f { cursor: default !important; }
+.aeq-has { margin-inline-start: 6px; padding: 0 4px; border-radius: 4px; background: var(--hover); color: var(--amber); font: 600 10px/14px var(--mono); }
+.aeq-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.aeq-acts .btn { display: inline-flex; align-items: center; gap: 6px; }
+.aeq-ab { display: inline-flex; gap: 2px; }
+.aeq-ab .eq-hbtn { min-width: var(--bar-ctl-h); font-weight: 600; }
+.aeq-ab .eq-hbtn[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
+.aeq-gain { color: var(--muted); font-size: 11.5px; }

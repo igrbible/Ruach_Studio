@@ -30,7 +30,7 @@ def read(p):
 def main():
     t0 = time.time()
     audio, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    p = json.load(open(pfile, encoding="utf-8"))
+    p = json.loads(Path(pfile).read_text(encoding="utf-8"))
     ref = Path(str(p.get("reference") or ""))
     if not ref.is_file():
         raise SystemExit("choose a reference: a file of this take's tree or another take")

@@ -623,7 +623,10 @@ COLOUR = {
 # 29.10.2026: ±0,115 % и ±0,078 % высоты; глубина vibrato не линейна, d подобраны замером), верх срезан на 12,5 кГц. Радио: моно, полоса
 # 300 Гц – 3,4 кГц, чуть сжато; его эфир тоже моно (один сид на оба канала)
 COLOUR_MUSIC = {
-    "cassette": "vibrato=f=0.55:d=0.015,vibrato=f=6.5:d=0.006,lowpass=f=12500",
+    # HERESY 3457c (the audit of 16.12.2026, test_videographer red): ffmpeg's vibrato gives NaN and inf for its first ~5 ms (its delay line not yet
+    # full), and the lowpass after it spread them over the whole song: the cassette's song came out silent (a channel or both), its hiss alone.
+    # A sample not finite is put to 0 before the lowpass (the comparison is false for NaN and inf alike): a few ms of quiet at the start
+    "cassette": "vibrato=f=0.55:d=0.015,vibrato=f=6.5:d=0.006,aeval=exprs='if(lt(abs(val(0)),8),val(0),0)|if(lt(abs(val(1)),8),val(1),0)',lowpass=f=12500",
     "radio": "pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1,highpass=f=300,lowpass=f=3400,acompressor=threshold=0.125:ratio=3:attack=5:release=120:makeup=2",
 }
 COLOUR_MONO = {"radio"}

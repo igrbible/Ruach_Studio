@@ -28,9 +28,12 @@ HERESY 2934 (the rest, after 2.1.0-rc1's Windows soak):
 HERESY 2989 (the programs the Windows package brings, launcher/win_tools.py):
     runtime_dirs(root) · runtime_path(root)   runtime/<name> of each, put first on PATH once on Windows (nothing elsewhere)
     no_program(name) · need(*names)           the plain words for a program that is not here and where it comes from; ProgramMissing
+HERESY 3469 (the audit of 17.12.2026):
+    end_proc(p, readers)   a Popen ended on every path: killed when it still runs (a throw while its lines were read), waited, its pipes closed
 """
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -157,6 +160,52 @@ NO_NVSMI = "no nvidia-smi here: no NVIDIA card, or its driver is not installed"
 _VENV_DIR = re.compile(r"^\.?v?env([-_.].*)?$", re.I)   # .venv, .venv-art, .venv-read, venv, .env
 
 
+def replace(src, dst, tries=20):
+    """HERESY 3456 (the audit of 16.12.2026): os.replace, and on Windows tried again for about two seconds while another thread or an antivirus
+    holds the file open for a read (WinError 5 or 32): a catalog poll that overlapped a rating or a note failed the user's change with a 500 and
+    left the .part behind. Elsewhere one try, as before."""
+    for k in range(tries if os.name == "nt" else 1):
+        try:
+            return os.replace(src, dst)
+        except PermissionError:
+            if os.name != "nt" or k == tries - 1:
+                raise
+            time.sleep(0.05 + 0.05 * k / 4)
+
+
+def replace_dir(src, dst, tries=20):
+    """HERESY 3462 (the audit of 17.12.2026): a folder made whole (src) put in the place of dst. The old one is moved aside first and deleted
+    last: «rmtree(dst, ignore_errors=True); src.rename(dst)» left a file Windows held open (a stem the page plays, an antivirus scan) and
+    the rename then failed with WinError 5, 32 or 183, the old folder half gone. On Windows each move is tried again for about two seconds;
+    when the new one cannot go in, the old one comes back."""
+    src, dst = Path(src), Path(dst)
+
+    def move(a, b):
+        for k in range(tries if NT else 1):
+            try:
+                return os.replace(a, b)
+            except PermissionError:
+                if not NT or k == tries - 1:
+                    raise
+                time.sleep(0.05 + 0.05 * k / 4)
+
+    old = None
+    if dst.exists():
+        old = dst.with_name(f".{dst.name}.old-{os.getpid()}-{int(time.time() * 1000)}")
+        move(dst, old)
+    try:
+        move(src, dst)
+    except BaseException:
+        if old is not None and not dst.exists():
+            try:
+                os.replace(old, dst)
+            except OSError:
+                pass
+        raise
+    if old is not None:
+        shutil.rmtree(old, ignore_errors=True)
+
+
 def native(p):
     """A program in a Python environment written the Linux way (ENV/bin/NAME, as the code and the manifests say it) as this machine keeps it:
     ENV\\Scripts\\NAME.exe on Windows (python, pip, hf, audio-separator), unchanged elsewhere and for any other path. A str comes back a str,
@@ -189,6 +238,29 @@ def kill0(pid):
     import psutil
     if pid <= 0 or not psutil.pid_exists(pid):
         raise ProcessLookupError(3, f"no process {pid}")
+
+
+def end_proc(p, readers=False):
+    """HERESY 3469: the end of a Popen whose lines were read, put in a finally: when it still runs (the reading threw, or stopped early) it is
+    killed; it is waited for (no zombie) and its pipes are closed (no file descriptor left to the collector, nor a handle on Windows). After the
+    normal path's own p.wait() nothing is killed. readers: its stdout and stderr are closed by the threads that read them, at their end; only its
+    stdin here. Returns its exit status; None for None."""
+    if p is None:
+        return None
+    try:
+        poll = getattr(p, "poll", None)                # a stand-in of a test may have wait() alone
+        if poll is not None and poll() is None:
+            p.kill()
+        rc = p.wait()
+    finally:
+        for name in ("stdin",) if readers else ("stdin", "stdout", "stderr"):
+            f = getattr(p, name, None)
+            if f is not None and hasattr(f, "close"):
+                try:
+                    f.close()
+                except (OSError, ValueError):
+                    pass
+    return rc
 
 
 def alive(pid):

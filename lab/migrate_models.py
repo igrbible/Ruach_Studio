@@ -30,7 +30,12 @@ How it moves:
 - the old folders left empty go; the user's places (outputs/, trash/, artist/, writer/: lab/places.py) and loras/, training/, datasets/
   are not the map's and are never walked.
 Every step goes into user/migration-2.0.7.log (tab-separated: when, run, verb, old, new, bytes, words), the last run's sums into
-user/migration-2.0.7.json; --undo reads the log. One run at a time (user/.migration-2.0.7.lock): the engine's start and the lab's wait
+user/migration-2.0.7.json; --undo reads the log. HERESY 3470: the log is a journal: each line on the disk as it is written (flushed; synced
+every 64 lines and at the end), a rename said «moving» before it is made, so a run cut short (a kill, a crash, the power) is undone whole: a
+«moving» with no end is read from the disk (the file at its new place and not at its old one: moved). The next run goes on from where it
+stopped (the plan is read from the disk again) and says the run cut short; an old folder's link half moved (the new link made, the old one
+not yet gone) reads as a bridge, and an undo takes the new link away. A step that fails (a rename, a link) is logged with its reason and
+counted, and the run goes on; a run that throws still closes its journal. One run at a time (user/.migration-2.0.7.lock): the engine's start and the lab's wait
 for each other.
 
 Held: user/migration-2.0.7.hold, or RUACH_MODELS_MIGRATION=hold in the environment, keeps --auto from moving anything (it says how much
@@ -110,6 +115,13 @@ class Log:
                 self.f.write("# Ruach Studio · the models' move into models/<room>/ (lab/migrate_models.py, HERESY 2330)\n"
                              "# when\trun\tverb\told\tnew\tbytes\twords\n")
         self.f.write("\t".join([time.strftime("%Y-%m-%d %H:%M:%S"), self.run, verb, old, new, str(size), words]) + "\n")
+        self.f.flush()                    # HERESY 3470: a journal: a kill loses no line; the disk itself every 64 lines and at the end
+        self.n = getattr(self, "n", 0) + 1
+        if self.n % 64 == 0 or verb == "moving":
+            try:
+                os.fsync(self.f.fileno())
+            except OSError:
+                pass
 
     def close(self):
         if self.f:
@@ -261,18 +273,41 @@ def _prune(root, log, dry):
     return gone
 
 
+def _relink(p, text):
+    """HERESY 3470: the link at p pointed at text in one step (a new link beside it, put in its place): a cut never leaves p without one"""
+    tmp = p.with_name(p.name + ".relink")
+    if os.path.lexists(tmp):
+        os.unlink(tmp)
+    os.symlink(text, tmp)
+    os.replace(tmp, p)
+
+
 def apply(root, dry=False, say=print):
-    """move what the plan says; returns the sums"""
+    """move what the plan says; returns the sums. HERESY 3470: the journal closed (on the disk) whatever happens, a throw said in it"""
     root = Path(root)
     run = time.strftime("%Y%m%d-%H%M%S") + ("-dry" if dry else "")
     log = Log(root, run, dry)
+    try:
+        return _apply(root, dry, say, run, log)
+    except BaseException as e:
+        log("error", "", "", 0, f"the run stopped: {type(e).__name__}: {e}")
+        raise
+    finally:
+        log.close()
+
+
+def _apply(root, dry, say, run, log):
+    was = None if dry else cut_short(root)
     steps = plan(root)
     sums = {"run": run, "dry": dry, "moved": 0, "bytes": 0, "same": 0, "same_bytes": 0, "refused": 0, "left": 0, "unknown": 0,
             "other_disk": 0, "links": 0, "linked": 0, "linked_list": [], "refused_list": [], "at": int(time.time())}
     if not any(v in ("move", "top") for v, *_ in steps):
         return dict(sums, nothing=True, unknown=sum(1 for v, *_ in steps if v == "unknown"),
                     left=sum(1 for v, *_ in steps if v == "left"))
-    log("#run", "", "", 0, ("a dry run: nothing moves" if dry else "the move") + f" · {len(steps)} entries")
+    log("#run", "", "", 0, ("a dry run: nothing moves" if dry else "the move") + f" · {len(steps)} entries"
+        + (f" · goes on from the run {was}, cut short" if was else ""))
+    if was:
+        say(f"[models] the move of {was} was cut short: it goes on from where it stopped ({LOG})")
     verb_w = "would" if dry else "moved"
     left_over = set()
     steps = [x for x in steps if x[3] != "link"] + [x for x in steps if x[3] == "link"]   # links last: their targets are in place by then
@@ -297,12 +332,20 @@ def apply(root, dry=False, say=print):
                 sums["refused_list"].append(old)
                 continue
             if not dry:
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                text = os.readlink(src)
-                if not os.path.isabs(text):
-                    text = os.path.relpath(os.path.normpath(os.path.join(src.parent, text)), dst.parent)
-                os.symlink(text, dst)
-                os.unlink(src)
+                try:
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    text = os.readlink(src)
+                    if not os.path.isabs(text):
+                        text = os.path.relpath(os.path.normpath(os.path.join(src.parent, text)), dst.parent)
+                    log("moving", old, new, 0, "")      # HERESY 3470: before the new link, so an undo after a cut finds it
+                    os.symlink(text, dst)
+                    os.unlink(src)
+                except OSError as e:                  # HERESY 3470: said and counted, the run goes on
+                    log("refused", old, new, 0, f"the link could not be moved: {e}")
+                    left_over.add(old)
+                    sums["refused"] += 1
+                    sums["refused_list"].append(old)
+                    continue
             log("top" if not dry else "would", old, new, 0, f"the link to {os.readlink(src) if dry else os.readlink(dst)} (your own place): moved as a link, its files stay on their disk")
             sums["links"] += 1
             continue
@@ -348,25 +391,29 @@ def apply(root, dry=False, say=print):
         if not dry:
             try:
                 dst.parent.mkdir(parents=True, exist_ok=True)
+                log("moving", old, new, size, "")          # HERESY 3470: before the rename, so an undo after a cut finds it
                 os.rename(src, dst)
             except OSError as e:
                 log("refused", old, new, size, f"the rename failed: {e}")
+                left_over.add(old)
                 sums["refused"] += 1
+                sums["refused_list"].append(old)
                 continue
             if kind == "link":
-                again = _repoint(root, old, new)
-                if again is not None:
-                    was = os.readlink(dst)
-                    os.unlink(dst)
-                    os.symlink(again, dst)
-                    log("link", old, new, 0, f"{was}\t{again}")
+                try:
+                    again = _repoint(root, old, new)
+                    if again is not None:
+                        was = os.readlink(dst)
+                        _relink(dst, again)
+                        log("link", old, new, 0, f"{was}\t{again}")
+                except OSError as e:                  # HERESY 3470: said, the link moved as it was
+                    log("error", old, new, 0, f"the moved link could not be pointed again: {e} (it points as it did)")
         log(verb_w, old, new, size, "a link, moved as a link" if kind == "link" else "")
         sums["moved"] += 1
         sums["bytes"] += size
     sums["rmdir"] = _prune(root, log, dry)
     sums["left_over"] = sorted(left_over)            # judged and left (refused, the same): --auto does not judge them again
     log("#sum", "", "", sums["bytes"], json.dumps(sums, ensure_ascii=False))
-    log.close()
     if not dry:
         p = root / SUMS
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -392,14 +439,51 @@ def _rows(root):
     return out
 
 
+def _settled(root, rows):
+    """HERESY 3470: the journal's «moving» rows read: one its run ended (moved, refused, top, linked in the same run) goes; one with no end (the
+    run was cut) is read from the disk: the file at its new place and not at its old one is «moved»; an old folder's link half moved (the new
+    link reaching what the old one reaches, both there) is «top-half», whose undo takes the new link away; else nothing happened and it goes"""
+    ended = {(r["run"], r["old"], r["new"]) for r in rows if r["verb"] in ("moved", "refused", "top", "linked", "error")}
+    out = []
+    for r in rows:
+        if r["verb"] != "moving":
+            out.append(r)
+            continue
+        if (r["run"], r["old"], r["new"]) in ended:
+            continue
+        old, new = Path(root) / r["old"], Path(root) / r["new"]
+        if os.path.lexists(new) and not os.path.lexists(old):
+            out.append(dict(r, verb="moved"))
+        elif os.path.islink(new) and os.path.islink(old) and os.path.realpath(new) == os.path.realpath(old):
+            out.append(dict(r, verb="top-half"))
+    return out
+
+
+def cut_short(root):
+    """HERESY 3470: the last move whose run began (#run) and never ended (#sum): its run's name, else None"""
+    try:
+        lines = (Path(root) / LOG).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    last = None
+    for line in lines:
+        c = line.split("\t")
+        if len(c) >= 3 and not c[1].endswith(("-dry", "-undo", "-bridge", "-bridge-dry", "-unbridge")):
+            if c[2] == "#run":
+                last = c[1]
+            elif c[2] == "#sum" and c[1] == last:
+                last = None
+    return last
+
+
 def undo(root, say=print):
     """every move of every run the log keeps (not a dry one), put back, the last first; what cannot go back is said and left"""
     root = Path(root)
-    rows = [r for r in _rows(root) if not r["run"].endswith("-dry")]
+    rows = _settled(root, [r for r in _rows(root) if not r["run"].endswith("-dry")])
     links = {(r["old"], r["new"]): r["words"].split("\t")[0] for r in rows if r["verb"] == "link"}
     pending = {}                      # (old, new) -> its moves not yet undone, in the log's order (a pair may move, come back, move again)
     for i, r in enumerate(rows):
-        if r["verb"] in ("moved", "top", "gitkeep", "bridge", "linked"):
+        if r["verb"] in ("moved", "top", "gitkeep", "bridge", "linked", "top-half"):
             pending.setdefault((r["old"], r["new"]), []).append(i)
         elif r["verb"] in ("undone", "unbridged") and pending.get((r["old"], r["new"])):
             pending[(r["old"], r["new"])].pop()
@@ -409,53 +493,23 @@ def undo(root, say=print):
     sums = {"run": run, "undone": 0, "cannot": 0}
     if not todo:
         return dict(sums, nothing=True)
+    try:                              # HERESY 3470: the journal closed whatever happens
+        return _undo(root, todo, links, log, sums)
+    except BaseException as e:
+        log("error", "", "", 0, f"the undo stopped: {type(e).__name__}: {e}")
+        raise
+    finally:
+        log.close()
+
+
+def _undo(root, todo, links, log, sums):
     log("#run", "", "", 0, f"the undo · {len(todo)} steps")
     for r in reversed(todo):
-        src, dst = root / r["new"], root / r["old"]
-        if r["verb"] == "bridge":     # made after the moves: taken away before them
-            if is_bridge(root, r["old"]):
-                os.unlink(dst)
-            log("unbridged", r["old"], r["new"], 0, "the bridge taken away by the undo")
-            continue
-        if r["verb"] == "linked":     # HERESY 2390: the file never moved; the link at its new place goes
-            if reaches(root, r["old"], r["new"]):
-                os.unlink(src)
-                log("undone", r["old"], r["new"], 0, "the link at the new place taken away; the file never left its disk")
-                sums["undone"] += 1
-            else:
-                log("cannot", r["old"], r["new"], 0, f"{r['new']} is no longer the link to {r['old']}: left as it is")
-                sums["cannot"] += 1
-            continue
-        if r["verb"] == "gitkeep":
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            if not dst.exists():
-                dst.touch()
-            log("undone", r["old"], r["new"], 0, "the empty marker again")
-            sums["undone"] += 1
-            continue
-        if not os.path.lexists(src):
-            log("cannot", r["old"], r["new"], 0, f"{r['new']} is not there any more")
+        try:                          # HERESY 3470: a step that fails is said with its reason, the undo goes on
+            _undo_one(root, r, links, log, sums)
+        except OSError as e:
+            log("cannot", r["old"], r["new"], 0, f"failed: {e}")
             sums["cannot"] += 1
-            continue
-        if os.path.lexists(dst):
-            log("cannot", r["old"], r["new"], 0, f"{r['old']} is taken again")
-            sums["cannot"] += 1
-            continue
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        if r["verb"] == "top":
-            text = os.readlink(src)
-            if not os.path.isabs(text):
-                text = os.path.relpath(os.path.normpath(os.path.join(src.parent, text)), dst.parent)
-            os.symlink(text, dst)
-            os.unlink(src)
-        else:
-            os.rename(src, dst)
-            was = links.get((r["old"], r["new"]))
-            if was is not None:
-                os.unlink(dst)
-                os.symlink(was, dst)
-        log("undone", r["old"], r["new"], _size(dst), "")
-        sums["undone"] += 1
     # the new folders the undo left empty go
     for d in sorted({(root / r["new"]).parent for r in todo}, key=lambda p: -len(p.parts)):
         while d != root / paths.MODELS and str(d).startswith(str(root / paths.MODELS)):
@@ -465,8 +519,64 @@ def undo(root, say=print):
                 break
             d = d.parent
     log("#sum", "", "", 0, json.dumps(sums, ensure_ascii=False))
-    log.close()
     return sums
+
+
+def _undo_one(root, r, links, log, sums):
+    """one step of the undo (HERESY 3470: an OSError of it said by _undo, the next one tried)"""
+    src, dst = root / r["new"], root / r["old"]
+    if r["verb"] == "bridge":     # made after the moves: taken away before them
+        if is_bridge(root, r["old"]):
+            os.unlink(dst)
+        log("unbridged", r["old"], r["new"], 0, "the bridge taken away by the undo")
+        return
+    if r["verb"] == "top-half":   # HERESY 3470: a link's move cut short: the old link still there, the new one goes
+        if os.path.islink(src) and os.path.islink(dst) and os.path.realpath(src) == os.path.realpath(dst):
+            os.unlink(src)
+            log("undone", r["old"], r["new"], 0, "the new link of a move cut short taken away; the old one was never removed")
+            sums["undone"] += 1
+        else:
+            log("cannot", r["old"], r["new"], 0, "a link's move cut short, changed since: left as it is")
+            sums["cannot"] += 1
+        return
+    if r["verb"] == "linked":     # HERESY 2390: the file never moved; the link at its new place goes
+        if reaches(root, r["old"], r["new"]):
+            os.unlink(src)
+            log("undone", r["old"], r["new"], 0, "the link at the new place taken away; the file never left its disk")
+            sums["undone"] += 1
+        else:
+            log("cannot", r["old"], r["new"], 0, f"{r['new']} is no longer the link to {r['old']}: left as it is")
+            sums["cannot"] += 1
+        return
+    if r["verb"] == "gitkeep":
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if not dst.exists():
+            dst.touch()
+        log("undone", r["old"], r["new"], 0, "the empty marker again")
+        sums["undone"] += 1
+        return
+    if not os.path.lexists(src):
+        log("cannot", r["old"], r["new"], 0, f"{r['new']} is not there any more")
+        sums["cannot"] += 1
+        return
+    if os.path.lexists(dst):
+        log("cannot", r["old"], r["new"], 0, f"{r['old']} is taken again")
+        sums["cannot"] += 1
+        return
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if r["verb"] == "top":
+        text = os.readlink(src)
+        if not os.path.isabs(text):
+            text = os.path.relpath(os.path.normpath(os.path.join(src.parent, text)), dst.parent)
+        os.symlink(text, dst)
+        os.unlink(src)
+    else:
+        os.rename(src, dst)
+        was = links.get((r["old"], r["new"]))
+        if was is not None:
+            _relink(dst, was)             # HERESY 3470: in one step
+    log("undone", r["old"], r["new"], _size(dst), "")
+    sums["undone"] += 1
 
 
 def _alive(rows, verbs, ends):
@@ -486,7 +596,7 @@ def bridge(root, dry=False):
     checkpoints/<one>/, models/<one>/), else each moved file of it; a file of models/ or checkpoints/ itself, alone. Never over
     something that is there. Returns the sums."""
     root = Path(root)
-    rows = [r for r in _rows(root) if not r["run"].endswith("-dry")]
+    rows = _settled(root, [r for r in _rows(root) if not r["run"].endswith("-dry")])   # HERESY 3470: a move cut short counted too
     moved = [r for r in _alive(rows, ("moved", "top"), ("undone",))]
     have = {r["old"] for r in _alive(rows, ("bridge",), ("unbridged", "undone"))}
     want = []

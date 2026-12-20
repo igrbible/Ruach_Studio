@@ -21,6 +21,36 @@ from pathlib import Path
 ROOT = Path(os.path.abspath(__file__)).parent.parent
 
 
+def plain(p, nt=None):
+    r"""HERESY 3471 (the audit of 17.12.2026; tools/hf_expect.py's twin): a path in the one form two of its spellings compare in: Windows'
+    long-path prefix taken off (\\?\D:\x is D:\x, \\?\UNC\srv\s is \\srv\s), and on Windows the slashes made forward ones, Git Bash's MSYS /d/x
+    made D:/x and the drive letter upper case. Elsewhere only the prefix (never there off Windows)."""
+    nt = os.name == "nt" if nt is None else nt
+    s = os.fspath(p)
+    if s.startswith(("\\\\?\\UNC\\", "//?/UNC/")):
+        s = "\\\\" + s[8:]
+    elif s.startswith(("\\\\?\\", "//?/")):
+        s = s[4:]
+    if nt:
+        s = s.replace("\\", "/")
+        if len(s) >= 2 and s[0] == "/" and s[1].isalpha() and (len(s) == 2 or s[2] == "/"):
+            s = s[1].upper() + ":" + (s[2:] or "/")
+        elif len(s) >= 2 and s[1] == ":" and s[0].isalpha():
+            s = s[0].upper() + s[1:]
+    return s
+
+
+def under(child, parent, nt=None):
+    """HERESY 3471: CHILD is PARENT or lies inside it, whatever the spelling of either (plain()), case-blind on Windows; never «/a/bc» inside
+    «/a/b» as a bare startswith said"""
+    import posixpath
+    nt = os.name == "nt" if nt is None else nt
+    c, q = (posixpath.normpath(plain(x, nt)) for x in (child, parent))
+    if nt:
+        c, q = c.lower(), q.lower()
+    return c == q or c.startswith(q.rstrip("/") + "/")
+
+
 def uv():
     for c in (ROOT / "tmp" / "uv" / "uv.exe", ROOT / "tmp" / "uv" / "uv"):
         if c.is_file():
@@ -112,7 +142,7 @@ def msvc_runtime():
     if os.name != "nt":
         return
     base = Path(sys.base_prefix)
-    if not str(base).lower().startswith(str(ROOT).lower() + os.sep):
+    if not under(base, ROOT) or plain(base).lower() == plain(ROOT).lower():   # HERESY 3471: any spelling of the Studio's folder
         print(f"the MSVC runtime: {base} is not the Studio's own Python; PyTorch needs Microsoft's Visual C++ Redistributable there", flush=True)
         return
     for d in (ROOT / "engine" / "cpu", ROOT / "engine" / "cuda", ROOT / "engine"):

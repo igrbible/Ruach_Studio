@@ -38,6 +38,7 @@ from pathlib import Path
 import soundfile as sf
 
 import stem_engines
+import winx                                        # HERESY 3456: replace
 
 P = {}                      # setup: outputs, section, stems, say, trash, derived_delete, cache, frozen
 LIVE, RUNS = {}, {}         # job id -> its ledger while a thread runs it; job id -> {cancel, chain}
@@ -73,7 +74,7 @@ def _save(led):
     p = _ldir() / (led["id"] + ".json")
     tmp = p.with_name(p.name + ".part")
     tmp.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(p)
+    winx.replace(tmp, p)                                 # HERESY 3456: tried again on Windows while a read holds it
     _index()[led["id"]] = led.get("name") or ""
 
 
@@ -172,7 +173,7 @@ def _set_of(d, rel):
     if not re.fullmatch(r"derived/stems-[A-Za-z0-9._-]+", rel):
         raise ValueError("set: a set of stems of the take (derived/stems-…)")
     try:
-        man = json.load(open(Path(d) / rel / "manifest.json", encoding="utf-8"))
+        man = json.loads(Path(Path(d) / rel / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise ValueError(f"{rel}: no such set of stems in this take") from None
     if man.get("kind") != "stems":
@@ -405,7 +406,7 @@ def _link(src, dst):
 def _branch(led, ver, take, man):
     """the child's stems as a branch beside the set: each file a version of the stem of its name"""
     d = Path(P["outputs"]) / led["name"]
-    own = json.load(open(d / led["set"] / "manifest.json", encoding="utf-8"))
+    own = json.loads(Path(d / led["set"] / "manifest.json").read_text(encoding="utf-8"))
     mine = {f["name"]: f for f in own.get("files", []) if f.get("name")}
     bid = f"resing-{led['id']}-{ver['v']}"
     label = f"re-sung {ver['v']} · {_mss(led['a'])}–{_mss(led['b'])}"
@@ -425,9 +426,8 @@ def _branch(led, ver, take, man):
     m = {"id": bid, "kind": "resing", "label": label, "parent": led["name"], "source": led["set"], "child": take, "v": ver["v"], "op": led["op"],
          "a": led["a"], "b": led["b"], "section": led["section"], "voice": [f["stem"] for f in files if f["stem"] in VOICE], "job": led["id"],
          "seed": ver.get("seed"), "files": files, "created": time.strftime("%Y-%m-%d %H:%M")}
-    json.dump(m, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-    shutil.rmtree(target, ignore_errors=True)
-    tmp.rename(target)
+    Path(tmp / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding="utf-8")
+    winx.replace_dir(tmp, target)   # HERESY 3462: the old aside first, deleted last (Windows held files)
     return bid, {f["stem"]: f["path"] for f in files}
 
 
@@ -514,7 +514,7 @@ def _heard(led, ver):
 
 def _seed(take):
     try:
-        ops = json.load(open(Path(P["outputs"]) / take / "meta.json", encoding="utf-8")).get("section_editor", {}).get("ops") or []
+        ops = json.loads(Path(Path(P["outputs"]) / take / "meta.json").read_text(encoding="utf-8")).get("section_editor", {}).get("ops") or []
         return ops[0].get("seed") if ops else None
     except (OSError, ValueError, AttributeError):
         return None

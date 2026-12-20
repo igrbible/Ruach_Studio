@@ -43,6 +43,7 @@ HERESY 1631 (Viktor 20.10.2026: «заменяй TP на DDP… сможем и 
 
     .venv/bin/python lab/trainer/train.py CONFIG.json
     .venv/bin/python -m torch.distributed.run --standalone --nproc_per_node=2 lab/trainer/train.py CONFIG.json"""
+from pathlib import Path
 import glob, json, math, os, random, sqlite3, sys, time
 
 import torch
@@ -254,9 +255,9 @@ def load_set(folder, lazy="auto"):
                 raise ValueError(f"{path} holds the codes of {meta.get('latent_space_version') or 'no head it names'}, not {latent_cache.VERSION}: "
                                  "the Trainer makes such a cache again before it trains (cache.stale)")
             if lazy:
-                items.append(LazyTrack(stem, open(cap, encoding="utf-8").read(), path))
+                items.append(LazyTrack(stem, Path(cap).read_text(encoding="utf-8"), path))
                 continue
-            items.append((stem, open(cap, encoding="utf-8").read(), f.get_tensor("latent"), f.get_tensor("dto.tokens")))
+            items.append((stem, Path(cap).read_text(encoding="utf-8"), f.get_tensor("latent"), f.get_tensor("dto.tokens")))
     if not items:
         raise ValueError(f"no captions in {folder}")
     return items
@@ -334,7 +335,7 @@ def going_on_from(out, run, cfg):
 
 
 def main():
-    cfg = dict(DEFAULTS, **json.load(open(sys.argv[1], encoding="utf-8")))
+    cfg = dict(DEFAULTS, **json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")))
     run, out = cfg["name"], os.path.join(cfg["out"], "output", cfg["name"])
     # HERESY 1631: the cards torchrun gives, a process a card; the first one builds the cache, speaks, writes and measures
     world, rank_id = int(os.environ.get("WORLD_SIZE", "1")), int(os.environ.get("RANK", "0"))
@@ -630,7 +631,7 @@ def main():
     # AR's CE from the song's start, when the AR trains), so two measures differ by the adapter alone; Direct's prompt
     T_GRID = (0.1, 0.3, 0.5, 0.7, 0.9)
     vpath = os.path.join(out, "val.json")
-    val = json.load(open(vpath, encoding="utf-8")) if os.path.isfile(vpath) else {"held_out": [items[i][0] for i in val_idx], "history": []}
+    val = json.loads(Path(vpath).read_text(encoding="utf-8")) if os.path.isfile(vpath) else {"held_out": [items[i][0] for i in val_idx], "history": []}
 
     def evaluate():
         g = torch.Generator().manual_seed(cfg["seed"] + 7)
@@ -704,7 +705,7 @@ def main():
         if why and not stop:
             stop = True
             val["stopped"] = {"step": at, "why": why, "take": take}
-        json.dump(val, open(vpath, "w", encoding="utf-8"), indent=1)
+        Path(vpath).write_text(json.dumps(val, indent=1), encoding="utf-8")
         print(f"held-out at step {at}: flow {f:.5f}" + (f" · ar_ce {c:.4f}" if c is not None else "") +
               f" · best {val['best']['flow']:.5f} at step {val['best']['step']}" + (f" · {val['since_best']} saves without one {cfg['min_delta'] * 100:g} % lower" if val["since_best"] else ""), flush=True)
         if per:
@@ -732,7 +733,7 @@ def main():
         val.pop("stopped", None)
         val["since_best"] = 0
         val["phase"] = ph
-        json.dump(val, open(vpath, "w", encoding="utf-8"), indent=1)
+        Path(vpath).write_text(json.dumps(val, indent=1), encoding="utf-8")
         print(f"the sound half goes on alone from step {at}: the AR of step {a['step']} (lowest held-out ar_ce {a['ar_ce']}) stands still, "
               f"the NAR from step {b['step']} (best held-out flow {b['flow']}); {cfg['nar_phase_patience']} saves at {cfg['nar_phase_min_delta'] * 100:g} %, "
               f"up to step {ph['until']}", flush=True)

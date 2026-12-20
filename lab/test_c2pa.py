@@ -105,4 +105,21 @@ assert "music" in song["made"] and song["training"] == {}, song
 assert C.made_of({"style": "rock"}, {})["speech"] is False and C.made_of({}, {"no_train": True})["no_train"] is True
 assert C.read(C.sign(cfg, enc("wav"), "wav", "t", "2"), "wav")["training"] == {}                        # an old caller: as before
 n += 1
+# HERESY 3465: eight first exports at once make one pair, the key beside its own chain, and no .part left
+import tempfile as _tf, threading as _th
+with _tf.TemporaryDirectory() as fresh:
+    got, errs = [], []
+
+    def first():
+        try:
+            got.append(C._own(fresh))
+        except Exception as e:
+            errs.append(e)
+    ts = [_th.Thread(target=first) for _ in range(8)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert not errs and len({g for g in got}) == 1, (errs, len(set(got)))
+    on_disk = (Path(fresh) / "c2pa" / "own-chain.pem").read_bytes(), (Path(fresh) / "c2pa" / "own-key.pem").read_bytes()
+    assert on_disk == got[0] and not list((Path(fresh) / "c2pa").glob("*.part")), "the pair on disk is not the one given"
+n += 1
 print(f"c2pa: {n} checks passed")

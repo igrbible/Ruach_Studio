@@ -147,7 +147,7 @@ def _run_base(kit, run):
     if not f.is_file():
         return None
     try:
-        m = json.load(open(f, encoding="utf-8"))
+        m = json.loads(Path(f).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     o = m.get("options") if isinstance(m.get("options"), dict) else {}

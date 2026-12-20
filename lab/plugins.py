@@ -192,7 +192,7 @@ def load(root, builtin=False):
     for spec in sorted(root.glob("*/plugin.json")):
         folder = spec.parent
         try:
-            raw = json.load(open(spec, encoding="utf-8"))
+            raw = json.loads(Path(spec).read_text(encoding="utf-8"))
             if not ID.match(str(raw.get("id", ""))):
                 raise ValueError("its id is missing or not a plain word")
             py = str(raw.get("python") or "")
@@ -295,7 +295,7 @@ def result(stdout):
     files = []
     for f in r.get("files") or []:
         name = str(f.get("file", ""))
-        if not name or "/" in name or name.startswith("."):
+        if not name or "/" in name or "\\" in name or name.startswith(".") or ".." in name:   # HERESY 3456
             raise RuntimeError(f"a file name it gave is not plain: {name!r}")
         files.append({"name": str(f.get("name") or name), "file": name, "seconds": f.get("seconds")})
         if Path(name).suffix.lower() in TEXT:     # HERESY 1484: read, not played

@@ -145,12 +145,12 @@ def clock(s):
 def main():
     t0 = time.time()
     sdir, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    p = json.load(open(pfile, encoding="utf-8"))
+    p = json.loads(Path(pfile).read_text(encoding="utf-8"))
     depth = max(1.0, min(9.0, float(p.get("depth", 4))))
     threshold = max(1.0, min(9.0, float(p.get("threshold", 2))))
     low = max(200.0, min(6000.0, float(p.get("low", 2500))))   # the vowels' formants live under it: never flattened
     high = max(low * 2, min(20000.0, float(p.get("high", 12000))))
-    man = json.load(open(sdir / "manifest.json", encoding="utf-8"))
+    man = json.loads(Path(sdir / "manifest.json").read_text(encoding="utf-8"))
     files = {f["name"]: f for f in man.get("files", [])}
     one = p.get("_lane") if isinstance(p.get("_lane"), dict) else None   # HERESY 3122: the DAW's insert: one lane's file alone, whatever its stem
     names = [str(one["name"])] if one else voices(files, p.get("voices", "all"))

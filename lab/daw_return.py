@@ -217,11 +217,11 @@ def remember(d, mix, project):
         return None
     p = Path(d) / str(mix["set"]) / PRINTS
     try:
-        old = json.load(open(p, encoding="utf-8")).get("exports") if p.is_file() else []
+        old = json.loads(Path(p).read_text(encoding="utf-8")).get("exports") if p.is_file() else []
     except (OSError, ValueError, AttributeError):
         old = []                                          # a record that does not read is replaced by this one
     try:
-        gone = int(json.load(open(p, encoding="utf-8")).get("dropped") or 0) if p.is_file() else 0
+        gone = int(json.loads(Path(p).read_text(encoding="utf-8")).get("dropped") or 0) if p.is_file() else 0
     except (OSError, ValueError, AttributeError, TypeError):
         gone = 0
     old = [r for r in old or [] if isinstance(r, dict)]
@@ -235,7 +235,7 @@ def remember(d, mix, project):
     try:
         part = p.with_name(p.name + ".part")
         kept = [rec] + old[:PRINTS_KEEP - 1]
-        json.dump({"exports": kept, "dropped": gone + max(0, len(old) - (PRINTS_KEEP - 1))}, open(part, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        Path(part).write_text(json.dumps({"exports": kept, "dropped": gone + max(0, len(old) - (PRINTS_KEEP - 1))}, ensure_ascii=False, indent=1), encoding="utf-8")
         part.replace(p)
     except OSError as e:
         return f"what each lane printed was not kept for «Bring a stem back…» ({e.strerror or e}): a stem sent back from the Studio's DAW will not know it"
@@ -246,7 +246,7 @@ def _records(d, info):
     """the records kept for set `info` (remember), the newest first, and how many older ones are gone"""
     p = Path(d) / str(info["set"]) / PRINTS
     try:
-        j = json.load(open(p, encoding="utf-8")) if p.is_file() else {}
+        j = json.loads(Path(p).read_text(encoding="utf-8")) if p.is_file() else {}
         recs, gone = j.get("exports") or [], int(j.get("dropped") or 0)
     except (OSError, ValueError, AttributeError, TypeError):
         recs, gone = [], 0
@@ -462,7 +462,7 @@ def version(d, info, lane, filename, body, origin="file", printed=None, from_exp
             man["printed_from"] = {"export": None}       # asked for the export's print, none on record: the page says so
         if said:
             man["said"] = said
-        json.dump(man, open(tmpd / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        Path(tmpd / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
         tmpd.rename(d / "derived" / oid)
     except Exception:
         shutil.rmtree(tmpd, ignore_errors=True)

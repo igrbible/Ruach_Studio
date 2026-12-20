@@ -16,6 +16,7 @@
 
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -254,7 +255,13 @@ template <typename T> static bool load_with_loras(const ModelKey & k, T * m, boo
     g_gf_lora = k.lora.get();
     g_gf_lora_error.clear();
     Timer t;
-    bool  ok = load(m, k.path.c_str(), k.adapters);   // upstream's adapters merge in the same load (1603)
+    bool  ok;
+    try {
+        ok = load(m, k.path.c_str(), k.adapters);   // upstream's adapters merge in the same load (1603)
+    } catch (...) {
+        g_gf_lora = nullptr;   // HERESY 3477: the next load is not merged with this one's LoRAs
+        throw;
+    }
     g_gf_lora = nullptr;
     if (ok && !g_gf_lora_error.empty()) {
         fprintf(stderr, "[LoRA] FATAL: %s\n", g_gf_lora_error.c_str());
@@ -271,6 +278,52 @@ static size_t bytes_of_atok(const AudioTokenizer * m) {
     return m && m->wctx.buffer ? ggml_backend_buffer_get_size(m->wctx.buffer) : 0;
 }
 
+// HERESY 3477: every module loads through here. What a failed load had taken (its scheduler, its share of the backend, the weights' own
+// context) goes back; when the weights found no room, the models idle on the device leave it and the load is tried once more (the
+// decoder came last, with the music half of the same song idle beside it); still no room, or a file that cannot be read: the job says so.
+// YUE2_TEST_NO_ROOM=LABEL:N makes the first N loads of that module find no room (tests/test-no-room.sh)
+template <typename T, typename Load> static T * load_module(ModelStore * s, const char * label, const char * what, void (*release)(T *), Load load) {
+    for (int attempt = 0;; attempt++) {
+        T * m            = new T();
+        g_engine_no_room = false;
+        auto drop        = [&] {
+            if (m->backend) {   // nothing of it was taken before the backend
+                release(m);
+            }
+            delete m;
+        };
+        bool ok;
+        try {
+            ok = load(m);
+        } catch (...) {
+            drop();
+            throw;
+        }
+        static const char * test = getenv("YUE2_TEST_NO_ROOM");
+        static int          left = test && strchr(test, ':') ? atoi(strchr(test, ':') + 1) : 0;
+        if (ok && left > 0 && strncmp(test, label, strlen(label)) == 0 && test[strlen(label)] == ':') {
+            left--;
+            ok               = false;
+            g_engine_no_room = true;
+        }
+        if (ok) {
+            return m;
+        }
+        const bool        no_room = g_engine_no_room;
+        const std::string words   = no_room ? engine_no_room_words(m->backend, what) : "";
+        drop();
+        if (!no_room) {
+            return nullptr;
+        }
+        if (attempt == 0 && store_unload_idle(s) > 0) {
+            fprintf(stderr, "[Store] No room for %s: the idle models left the device, once more\n", label);
+            continue;
+        }
+        fprintf(stderr, "[Store] %s\n", words.c_str());
+        engine_fail(words);
+    }
+}
+
 Qwen3LM * store_require_lm(ModelStore * s, const ModelKey & k) {
     if (auto * hit = cache_hit<Qwen3LM>(s, k)) {
         return hit;
@@ -281,9 +334,8 @@ Qwen3LM * store_require_lm(ModelStore * s, const ModelKey & k) {
         evict_same_kind_idle(s, k);
     }
     Timer     t;
-    Qwen3LM * m = new Qwen3LM();
-    if (!load_with_loras<Qwen3LM>(k, m, qw3lm_load, qw3lm_free)) {
-        delete m;
+    Qwen3LM * m = load_module<Qwen3LM>(s, "LM", "the music", qw3lm_free, [&](Qwen3LM * x) { return load_with_loras<Qwen3LM>(k, x, qw3lm_load, qw3lm_free); });
+    if (!m) {
         return nullptr;
     }
     install_entry(s, k, m, bytes_of_lm(m), "LM", del_lm);
@@ -301,9 +353,8 @@ Yue2NAR * store_require_nar(ModelStore * s, const ModelKey & k) {
         evict_same_kind_idle(s, k);
     }
     Timer     t;
-    Yue2NAR * m = new Yue2NAR();
-    if (!load_with_loras<Yue2NAR>(k, m, nar_load, nar_free)) {
-        delete m;
+    Yue2NAR * m = load_module<Yue2NAR>(s, "NAR", "the sound", nar_free, [&](Yue2NAR * x) { return load_with_loras<Yue2NAR>(k, x, nar_load, nar_free); });
+    if (!m) {
         return nullptr;
     }
     install_entry(s, k, m, bytes_of_nar(m), "NAR", del_nar);
@@ -323,8 +374,10 @@ VAEGGML * store_require_vae(ModelStore * s, const ModelKey & k) {
         evict_same_kind_idle(s, k);
     }
     Timer     t;
-    VAEGGML * m = new VAEGGML();
-    vae_ggml_load(m, k.path.c_str());
+    VAEGGML * m = load_module<VAEGGML>(s, "VAE", "the decoder", vae_ggml_free, [&](VAEGGML * x) { return vae_ggml_load(x, k.path.c_str()); });
+    if (!m) {
+        return nullptr;
+    }
     install_entry(s, k, m, bytes_of_vae(m), "VAE", del_vae);
     fprintf(stderr, "[Store] Load VAE: %.0f ms\n", t.ms());
     // HERESY 2304: a VAE-RS decoder (F32 weights, 0.8 GB, and a working buffer of about 4 GB for 512-frame tiles with
@@ -368,8 +421,10 @@ VAEEncoder * store_require_vae_enc(ModelStore * s, const ModelKey & k) {
         evict_conflicts(s, k);
     }
     Timer        t;
-    VAEEncoder * m = new VAEEncoder();
-    vae_enc_load(m, k.path.c_str());
+    VAEEncoder * m = load_module<VAEEncoder>(s, "VAE-ENC", "the encoder", vae_enc_free, [&](VAEEncoder * x) { return vae_enc_load(x, k.path.c_str()); });
+    if (!m) {
+        return nullptr;
+    }
     install_entry(s, k, m, bytes_of_vae_enc(m), "VAE-ENC", del_vae_enc);
     fprintf(stderr, "[Store] Load VAE-ENC: %.0f ms\n", t.ms());
     return m;
@@ -383,9 +438,8 @@ SheetSage2 * store_require_ss2(ModelStore * s, const ModelKey & k) {
         evict_conflicts(s, k);
     }
     Timer        t;
-    SheetSage2 * m = new SheetSage2();
-    if (!ss2_load(m, k.path.c_str())) {
-        delete m;
+    SheetSage2 * m = load_module<SheetSage2>(s, "SS2", "the transcriber", ss2_free, [&](SheetSage2 * x) { return ss2_load(x, k.path.c_str()); });
+    if (!m) {
         return nullptr;
     }
     install_entry(s, k, m, bytes_of_ss2(m), "SS2", del_ss2);
@@ -401,9 +455,8 @@ AudioTokenizer * store_require_atok(ModelStore * s, const ModelKey & k) {
         evict_conflicts(s, k);
     }
     Timer            t;
-    AudioTokenizer * m = new AudioTokenizer();
-    if (!atok_load(m, k.path.c_str())) {
-        delete m;
+    AudioTokenizer * m = load_module<AudioTokenizer>(s, "ATOK", "the tokenizer", atok_free, [&](AudioTokenizer * x) { return atok_load(x, k.path.c_str()); });
+    if (!m) {
         return nullptr;
     }
     install_entry(s, k, m, bytes_of_atok(m), "ATOK", del_atok);

@@ -73,7 +73,7 @@ if __name__ == "__main__":
     take, device = Path(sys.argv[1]), sys.argv[2]
     model = WhisperModel(str(paths.at(paths.WHISPER, K) / "whisper-large-v3-ct2-float16"), device=device,
                          compute_type="float16" if device == "cuda" else "int8", cpu_threads=10)
-    req = json.load(open(take / "request.json", encoding="utf-8"))
+    req = json.loads(Path(take / "request.json").read_text(encoding="utf-8"))
     toks = [t for t in (req.get("semantic_tokens") or "").split(",") if t.strip()]
     last, found, total, secs = end_of_text(model, take, req.get("lyrics") or "")
     out = {"seconds": round(secs, 2), "units": total, "heard": found, "frames_total": len(toks)}

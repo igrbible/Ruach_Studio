@@ -5,6 +5,7 @@
 // keep CPU as fallback. This avoids duplicating init logic across
 // qwen3-lm.h, nar.h and vae.h.
 
+#include "engine-fail.h"
 #include "ggml-alloc.h"
 #include "ggml-backend.h"
 #include <chrono>
@@ -229,14 +230,14 @@ static BackendPair backend_init(const char * label) {
                 fprintf(stderr, " %s", ggml_backend_dev_name(ggml_backend_dev_get(i)));
             }
             fprintf(stderr, "\n");
-            exit(1);
+            engine_fail(std::string("GGML_BACKEND=") + forced + " not found");
         }
         device = forced;
     }
     bp.backend = device ? ggml_backend_init_by_name(device, nullptr) : ggml_backend_init_best();
     if (!bp.backend) {
         fprintf(stderr, "[Load] FATAL: no backend available\n");
-        exit(1);
+        engine_fail("no backend available");
     }
     bool best_is_cpu = (strcmp(ggml_backend_name(bp.backend), "CPU") == 0);
     if (!best_is_cpu) {   // HERESY 2635: the device's first kernels, before any work
@@ -250,7 +251,7 @@ static BackendPair backend_init(const char * label) {
             best_is_cpu = true;
             if (!bp.backend) {
                 fprintf(stderr, "[Load] FATAL: no backend available\n");
-                exit(1);
+                engine_fail("no backend available");
             }
         }
     }
@@ -264,7 +265,7 @@ static BackendPair backend_init(const char * label) {
     }
     if (!bp.cpu_backend) {
         fprintf(stderr, "[Load] FATAL: failed to init CPU backend\n");
-        exit(1);
+        engine_fail("failed to init CPU backend");
     }
     bp.has_gpu = !best_is_cpu;
     fprintf(stderr, "[Load] %s backend: %s (CPU threads: %d)\n", label, ggml_backend_name(bp.backend), n_threads);
@@ -291,6 +292,19 @@ static void backend_release(ggml_backend_t backend, ggml_backend_t cpu_backend) 
     }
 }
 
+// HERESY 3477: the reason a job gives when the device has no room, its first words those of 1169 (the page translates the template and
+// offers the next smaller copy of the model)
+static std::string engine_no_room_words(ggml_backend_t backend, const char * what) {
+    size_t free_b = 0, total_b = 0;
+    if (ggml_backend_dev_t dev = backend ? ggml_backend_get_device(backend) : nullptr) {
+        ggml_backend_dev_memory(dev, &free_b, &total_b);
+    }
+    char buf[320];
+    snprintf(buf, sizeof(buf), "Out of GPU memory for %s: %.1f of %.1f GB free. A smaller copy of the model (Q8_0) or fewer probes at once "
+             "leaves it room.", what, free_b / 1073741824.0, total_b / 1073741824.0);
+    return buf;
+}
+
 // Create a scheduler from a backend pair.
 // max_nodes: graph size hint (4096 for small models, 8192 for large)
 // When a GPU is present, use its host buffer type for the CPU backend.
@@ -311,7 +325,7 @@ static ggml_backend_sched_t backend_sched_new(BackendPair bp, int max_nodes) {
     ggml_backend_sched_t sched = ggml_backend_sched_new(backends, bufts, n, max_nodes, false, true);
     if (!sched) {
         fprintf(stderr, "[Load] FATAL: failed to create scheduler\n");
-        exit(1);
+        engine_fail("failed to create scheduler");
     }
     return sched;
 }

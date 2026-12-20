@@ -13,6 +13,7 @@
 //   wctx_alloc(&wctx, backend);
 //   gf_close(&gf);   // safe after wctx_alloc copied data to GPU
 
+#include "engine-fail.h"
 #include "gguf.h"
 #include "weight-ctx.h"
 #include "lora.h"  // Local addition
@@ -339,14 +340,14 @@ static struct ggml_tensor * gf_load_tensor(WeightCtx *         wctx,
     int64_t idx = gguf_find_tensor(gf.gguf, name.c_str());
     if (idx < 0) {
         fprintf(stderr, "[GGUF] FATAL: tensor '%s' not found\n", name.c_str());
-        exit(1);
+        engine_fail(std::string("tensor '") + name + "' not found");
     }
 
     // Get metadata from the context populated by gguf_init_from_file
     struct ggml_tensor * src = ggml_get_tensor(gf.meta, name.c_str());
     if (!src) {
         fprintf(stderr, "[GGUF] FATAL: tensor '%s' not in meta context\n", name.c_str());
-        exit(1);
+        engine_fail(std::string("tensor '") + name + "' not in meta context");
     }
     int     n_dims;
     int64_t ne[4] = { 1, 1, 1, 1 };
@@ -395,7 +396,7 @@ static struct ggml_tensor * gf_load_tensor_f32(WeightCtx * wctx, const GGUFModel
     int64_t idx = gguf_find_tensor(gf.gguf, name.c_str());
     if (idx < 0) {
         fprintf(stderr, "[GGUF] FATAL: tensor '%s' not found\n", name.c_str());
-        exit(1);
+        engine_fail(std::string("tensor '") + name + "' not found");
     }
     struct ggml_tensor * src    = ggml_get_tensor(gf.meta, name.c_str());
     int                  n_dims = ggml_n_dims(src);
@@ -458,7 +459,7 @@ static struct ggml_tensor * gf_load_qkv_fused(WeightCtx *         wctx,
     if (!q_src || !k_src || !v_src) {
         fprintf(stderr, "[GGUF] FATAL: QKV tensor not found: %s / %s / %s\n", q_name.c_str(), k_name.c_str(),
                 v_name.c_str());
-        exit(1);
+        engine_fail(std::string("QKV tensor not found: ") + q_name + " / " + k_name + " / " + v_name);
     }
     // All must share ne[0] (input dim) and type - otherwise can't fuse
     GGML_ASSERT(q_src->ne[0] == k_src->ne[0] && k_src->ne[0] == v_src->ne[0]);

@@ -176,7 +176,7 @@ def edit(d, info, lane, version, box, op="attenuate", gain_db=-40.0):
             man["printed"] = ver["printed"]          # 3201: what a project printed into the version it was made from, set aside on it too
         if hot:
             man["said"] = [f"it peaks at {20 * math.log10(peak):+.1f} dBFS, over full scale: kept in floating point (32-bit WAV), nothing clipped"]
-        json.dump(man, open(tmpd / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        Path(tmpd / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
         tmpd.rename(d / "derived" / oid)
     except Exception:
         shutil.rmtree(tmpd, ignore_errors=True)

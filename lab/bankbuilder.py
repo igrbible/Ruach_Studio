@@ -84,6 +84,14 @@ def raw_dir(kit, folder):
     return d
 
 
+def write_whole(p, text):
+    """HERESY 3456 (the audit of 16.12.2026): a marker whose being there means «done» (seconds.json, rows.json, clean.json) written whole first:
+    one cut off by a stop was an empty file every later clean crashed on."""
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, p)
+
+
 def say_progress(w, **kv):
     """The step's state for the lab's job (progress.json in the bank's work folder)."""
     p = w / "progress.json"
@@ -92,7 +100,7 @@ def say_progress(w, **kv):
     except (OSError, ValueError):
         old = {}
     old.update(kv, at=time.time())
-    tmp = p.with_suffix(".tmp")
+    tmp = p.with_name(f"progress.json.{os.getpid()}.tmp")   # HERESY 3456: a worker's own; a shared one was moved under another worker
     tmp.write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, p)
 
@@ -332,7 +340,9 @@ class Listener:
         self.url = f"http://127.0.0.1:{port}"
         for _ in range(240):
             try:
-                if json.load(urllib.request.urlopen(self.url + "/health", timeout=3)).get("status") == "ok":
+                with urllib.request.urlopen(self.url + "/health", timeout=3) as _resp:   # HERESY 3469: its socket closed on every path
+                    up = json.load(_resp).get("status") == "ok"
+                if up:
                     return self
             except (OSError, ValueError):
                 pass
@@ -364,7 +374,8 @@ class Listener:
             {"type": "text", "text": QUESTION.format(instrument=self.instrument)}]}], "max_tokens": 80, "temperature": 0}
         req = urllib.request.Request(self.url + "/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
         try:
-            text = json.load(urllib.request.urlopen(req, timeout=120))["choices"][0]["message"]["content"]
+            with urllib.request.urlopen(req, timeout=120) as _resp:   # HERESY 3469: the answer's socket closed on every path
+                text = json.load(_resp)["choices"][0]["message"]["content"]
         except (OSError, ValueError, KeyError, IndexError):
             return None
         m = re.search(r"\{.*\}", text, re.S)
@@ -395,8 +406,10 @@ def claim(fd):
     p = fd / ".claim"
     try:
         h = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        os.write(h, f"{socket.gethostname()} {os.getpid()}".encode())
-        os.close(h)
+        try:
+            os.write(h, f"{socket.gethostname()} {os.getpid()}".encode())
+        finally:
+            os.close(h)                                 # HERESY 3469: a full disk no longer leaves it open
         return True
     except FileExistsError:
         try:
@@ -488,7 +501,7 @@ def clean(kit, bank, folder, instrument, mode, listen=True, voice=True, cap_min=
                         part = seconds_table(mix, winds, rest, seps.voice_of(wav, pd, cand, len(mix)))
                 for i, r in enumerate(part):
                     r["s"] = start + i
-                (pd / "seconds.json").write_text(json.dumps(part), encoding="utf-8")
+                write_whole(pd / "seconds.json", json.dumps(part))
                 wav.unlink()
                 if "rest" in got:                           # only the winds are cut from later; the rest was measured
                     got["rest"].unlink(missing_ok=True)
@@ -518,8 +531,8 @@ def clean(kit, bank, folder, instrument, mode, listen=True, voice=True, cap_min=
                    "kept": sum(1 for r in rows if r["kept"]), "listener": bool(lis), "voice_detector": voice, "windows": len(windows),
                    "refused_by_listener": sum(1 for r in rows if r["kind"] == "wind alone" and not r["kept"]),
                    "heard_minutes": round(sum(1 for r in rows if r["kind"] != "skipped") / 60, 1)}
-            (fd / "rows.json").write_text(json.dumps(rows), encoding="utf-8")
-            (fd / "clean.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+            write_whole(fd / "rows.json", json.dumps(rows))
+            write_whole(fd / "clean.json", json.dumps(out, ensure_ascii=False, indent=1))
             (fd / ".claim").unlink(missing_ok=True)
             held.remove(fd)
         if all((w / "files" / f["id"] / "clean.json").is_file() for f in files):
@@ -1110,11 +1123,14 @@ def start(kit, spec, gpu_picker):
         try:
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, env=env, cwd=str(kit), encoding="utf-8", errors="replace")
             job["proc"] = p
-            for line in p.stdout:
-                line = line.rstrip()
-                if line.strip() and "it/s]" not in line and "s/it]" not in line:
-                    job["tail"] = (job["tail"] + [line[-300:]])[-8:]
-            rc = p.wait()
+            try:                                    # HERESY 3469: a throw while reading ends it and closes its pipe
+                for line in p.stdout:
+                    line = line.rstrip()
+                    if line.strip() and "it/s]" not in line and "s/it]" not in line:
+                        job["tail"] = (job["tail"] + [line[-300:]])[-8:]
+                rc = p.wait()
+            finally:
+                winx.end_proc(p)
             job.update(status="done" if rc == 0 else "stopped" if job.get("stop") else "failed", ended=time.time())
             if rc != 0 and not job.get("stop"):
                 job["error"] = job["tail"][-1] if job["tail"] else f"the {step} step ended with {rc}"

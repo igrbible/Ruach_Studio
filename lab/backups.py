@@ -42,6 +42,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+import winx                                        # HERESY 3456: replace
 
 FORMAT = "ruach.backup/1"
 EVERY = ("user/settings.json", "user/presets.json", "user/collection.json", "user/playback.json", "user/refiner_profiles.json", "user/writer.json",
@@ -100,7 +101,7 @@ def write_text(path, text):
         f.write(text)
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, p)
+    winx.replace(tmp, p)                                  # HERESY 3456: tried again on Windows while a read holds it
     _sync_dir(p.parent)
 
 
@@ -389,6 +390,29 @@ def read_json(path):
             raise
         with open(path, encoding="utf-8") as f:
             return json.load(f)
+
+
+def read_or_empty(path, empty):
+    """HERESY 3456 (the audit of 16.12.2026): a small file of the user's read before it is written again. Only a file that is not there reads as
+    empty: a file held (a Windows sharing violation, an antivirus) raises, and the write after it fails instead of putting an empty file over the
+    user's; a broken one is put back from a snapshot when it is kept, else put aside as NAME.broken-STAMP (said in the log), never written over."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return empty
+    except ValueError:
+        if recover(path, "a read"):
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        p = Path(path)
+        aside = p.with_name(f"{p.name}.broken-{time.strftime('%Y%m%d-%H%M%S')}")
+        try:
+            os.replace(p, aside)
+            say(f"{p.name} did not parse: put aside as {aside.name}, begun again empty")
+        except OSError:
+            raise ValueError(f"{p.name} does not parse and could not be put aside") from None
+        return empty
 
 
 def check_all():

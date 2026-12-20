@@ -53,7 +53,9 @@ int main(int argc, char ** argv) {
     fclose(f);
 
     VAEGGML vae = {};
-    vae_ggml_load(&vae, gguf_path);
+    if (!vae_ggml_load(&vae, gguf_path)) {
+        return 1;
+    }
 
     int                max_T_audio = T * 1920;
     std::vector<float> audio((size_t) 2 * max_T_audio);

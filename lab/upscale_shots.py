@@ -140,9 +140,9 @@ def start(kit, name, shots, model="7b", res=1080, free_cards=()):
             job = {"name": name, "model": model, "res": int(res), "gpu": c, "items": its, "queued": time.time(), "pid": 0,
                    "batch": MODELS[model]["batch"], "swap": MODELS[model]["swap"]}   # HERESY 2356: its batches (45 overlapping by 4) and blocks in RAM
             (jd / "job.json").write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
-            log = open(jd / "log", "ab")
-            p = subprocess.Popen(winx.nice(5) + [str(_py(kit)), "-u", str(JOB), str(jd)], cwd=str(kit), stdout=log, stderr=subprocess.STDOUT,
-                                 **winx.group_kwargs())   # HERESY 2934: nice and a group of its own where the system has them
+            with open(jd / "log", "ab") as log:   # HERESY 3469: the lab's copy closed (one per card per run before), the job keeps its own
+                p = subprocess.Popen(winx.nice(5) + [str(_py(kit)), "-u", str(JOB), str(jd)], cwd=str(kit), stdout=log, stderr=subprocess.STDOUT,
+                                     **winx.group_kwargs())   # HERESY 2934: nice and a group of its own where the system has them
             job["pid"] = p.pid
             (jd / "job.json").write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
             jobs.append({"gpu": c, "shots": [x["i"] for x in its], "frames": sum(x["frames"] for x in its)})
@@ -193,6 +193,7 @@ def _collect(kit):
 
 def status(kit, name):
     """A take's upscales on their way: each job's card, its shots, how far it is (SeedVR2's batches) and how long it has run; what failed and why."""
+    vg._file(kit, name)                                  # HERESY 3461: a take's name only (a «*» in a glob reached every take's jobs)
     collect(kit)
     jobs = []
     for jd in sorted(_root(kit).glob(f"{name}--*")) if _root(kit).is_dir() else []:
@@ -216,6 +217,7 @@ def status(kit, name):
 
 def cancel(kit, name):
     """A take's running upscales stopped (their cards back); what was made stays out of the shots."""
+    vg._file(kit, name)                                  # HERESY 3461: a take's name only (a «*» in a glob reached every take's jobs)
     n = 0
     for jd in _root(kit).glob(f"{name}--*") if _root(kit).is_dir() else []:
         if _alive(jd):

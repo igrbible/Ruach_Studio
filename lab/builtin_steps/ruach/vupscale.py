@@ -74,7 +74,7 @@ def blend(orig, drawn, sr, cut, how, lift_db):
 def main():
     t0 = time.time()
     sdir, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    p = json.load(open(pfile, encoding="utf-8"))
+    p = json.loads(Path(pfile).read_text(encoding="utf-8"))
     mode = p.get("mode") if p.get("mode") in ("subtle", "normal", "high") else "subtle"
     how = p.get("blend") if p.get("blend") in ("avg", "max", "air") else "universr"   # HERESY 1583: UniverSR alone, as before, unless asked
     lift_db = TOPS.get(str(p.get("top", "0")), 0.0)   # not top_db: that one measures
@@ -83,7 +83,7 @@ def main():
         lname = re.sub(r"[^A-Za-z0-9_-]+", "_", str(one.get("name") or "lane"))[:40] or "lane"
         items = [(lname, str(one["file"]), str(one.get("source") or ""), str(one.get("title") or one.get("name") or lname))]
     else:
-        man = json.load(open(sdir / "manifest.json", encoding="utf-8"))
+        man = json.loads(Path(sdir / "manifest.json").read_text(encoding="utf-8"))
         files = {f["name"]: f for f in man.get("files", []) if (sdir / f["file"]).is_file()}
         names = [n for n in WHICH.get(p.get("which"), WHICH["voices"]) if n in files]
         if "lead_vocal" in names and "vocals" in names:          # the eight's parts, not their sum

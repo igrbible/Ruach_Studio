@@ -32,6 +32,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import lineage                                     # HERESY 3456: bad_take
 
 SR, NFFT, HOP, SECONDS = 48000, 4096, 2400, 240
 BANDS = {"low": (20, 200), "mid": (200, 2000), "high": (2000, 8000), "air": (8000, 20000)}
@@ -110,7 +111,7 @@ def audio_of(d):
 def take_numbers(outputs, cache, name):
     """a take's numbers, measured once and kept by its audio file's name, size and time"""
     d = Path(outputs) / name
-    if "/" in name or name.startswith(".") or not d.is_dir():
+    if lineage.bad_take(name) or not d.is_dir():
         return {"error": "no take " + name}
     a = audio_of(d)
     if not a:

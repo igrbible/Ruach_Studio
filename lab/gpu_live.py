@@ -7,6 +7,7 @@ used and total, temperature and power, the last two minutes kept. Without nvidia
 HERESY 1680: the Intel cards beside it, from the kernel itself. HERESY 3114: the cards neither sees (an AMD card on Linux, any card on Windows, a
 Vulkan GPU of the engine's), from gpu_other.py, where no NVIDIA card answers or the engine runs on Vulkan; others() lists them for the rest of the lab.
 """
+from pathlib import Path
 import collections
 import glob
 import json
@@ -66,6 +67,7 @@ def _run():
             p.wait(timeout=5)
         except (OSError, subprocess.SubprocessError):
             pass
+        winx.end_proc(p)                                # HERESY 3469: killed past its five seconds, its pipe closed
         STATE["running"] = False
 
 
@@ -89,7 +91,7 @@ def _xe_cards():
         dev = os.path.join(card, "device")
         try:
             drv = os.path.basename(os.path.realpath(os.path.join(dev, "driver")))
-            vendor = open(os.path.join(dev, "vendor"), encoding="utf-8").read().strip()
+            vendor = Path(os.path.join(dev, "vendor")).read_text(encoding="utf-8").strip()
         except OSError:
             continue
         hw = sorted(glob.glob(os.path.join(dev, "hwmon", "hwmon*")))
@@ -128,12 +130,12 @@ def _hwmon(hw, kind, label):
     files = sorted(glob.glob(os.path.join(hw, kind + "*_input")))
     for f in files:
         try:
-            if open(f.replace("_input", "_label"), encoding="utf-8").read().strip() == label:
-                return float(open(f, encoding="utf-8").read())
+            if Path(f.replace("_input", "_label")).read_text(encoding="utf-8").strip() == label:
+                return float(Path(f).read_text(encoding="utf-8"))
         except OSError:
             continue
     try:
-        return float(open(files[0], encoding="utf-8").read()) if files else None
+        return float(Path(files[0]).read_text(encoding="utf-8")) if files else None
     except (OSError, ValueError):
         return None
 
@@ -148,7 +150,7 @@ def _run_xe():
             now, busy, vram, seen = time.time(), {}, {}, {}
             for path in _drm_fds():
                 try:
-                    info = dict(line.split(":", 1) for line in open(path, encoding="utf-8").read().splitlines() if ":" in line)
+                    info = dict(line.split(":", 1) for line in Path(path).read_text(encoding="utf-8").splitlines() if ":" in line)
                 except OSError:
                     continue
                 bdf = info.get("drm-pdev", "").strip()
@@ -395,6 +397,7 @@ def _run_win():
                 p.wait(timeout=5)
             except (OSError, subprocess.SubprocessError):
                 pass
+            winx.end_proc(p)                             # HERESY 3469: killed past its five seconds, its pipe closed
     if lines:
         return
     while time.time() - STATE["asked"] <= IDLE:        # no PowerShell, or no line from it: typeperf's English paths

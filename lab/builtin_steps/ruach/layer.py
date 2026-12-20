@@ -177,11 +177,11 @@ def sat(x, song, level_db, fade_in, fade_out, rate):
 def main():
     t0 = time.time()
     sdir, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    p = json.load(open(pfile, encoding="utf-8"))
+    p = json.loads(Path(pfile).read_text(encoding="utf-8"))
     card = B.card(KIT, str(p.get("bank") or ""))
     how = str(p.get("how") or "bed")
     level, fin, fout = float(p.get("level", -18)), float(p.get("fade_in", 4)), float(p.get("fade_out", 6))
-    man = json.load(open(sdir / "manifest.json", encoding="utf-8"))
+    man = json.loads(Path(sdir / "manifest.json").read_text(encoding="utf-8"))
     rel = sdir.resolve()
     take = rel.parent.parent if rel.parent.name == "derived" else rel.parent
     src = man.get("source") or "the take"

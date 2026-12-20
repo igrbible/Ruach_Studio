@@ -53,7 +53,7 @@ _LIMITS = {}                                         # HERESY 1430: the last lim
 def _limits(root):
     """HERESY 1294: {index: MiB} from user/gpus.json; none when it has none. 1430: a file broken by hand keeps the limits read before."""
     try:
-        got = json.load(open(Path(root) / "user" / "gpus.json", encoding="utf-8")).get("limits") or {}
+        got = json.loads(Path(Path(root) / "user" / "gpus.json").read_text(encoding="utf-8")).get("limits") or {}
         out = {int(k): int(v) for k, v in got.items()}
     except FileNotFoundError:
         return {}

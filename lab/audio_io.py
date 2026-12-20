@@ -25,6 +25,8 @@ from pathlib import Path
 
 import numpy as np
 
+import winx                                               # HERESY 3469: a program ended and its pipes closed
+
 SOFT = ("null", "default", "dmix", "dsnoop", "pulse", "pipewire", "jack", "lavrate", "samplerate", "speexrate", "upmix", "vdownmix")
 HARDWARE_WRAPPERS = ("hw", "plughw", "sysdefault", "front", "rear", "center_lfe", "side", "surround21", "surround40", "surround41", "surround50",
                      "surround51", "surround71", "iec958", "hdmi", "usbstream")
@@ -413,10 +415,12 @@ def monitor_stop():
             p.terminate()
             p.wait(timeout=3)
         except (OSError, subprocess.SubprocessError):
-            try:
-                p.kill()
-            except OSError:
-                pass
+            pass
+    if p is not None:
+        try:
+            winx.end_proc(p)                              # HERESY 3469: killed if it still runs, waited, its feeding pipe closed
+        except (OSError, subprocess.SubprocessError):
+            pass
     return {"playing": False}
 
 
@@ -433,7 +437,7 @@ def monitor_play(user_dir, path, start=0.0, label=None, level_db=0.0):
     rate, ch = int(info.samplerate), 2
     dev = re.sub(r"^hw:", "plughw:", m["out"])
     proc = subprocess.Popen(_cmd(["aplay", "-q", "-D", dev, "-f", "S32_LE", "-r", str(rate), "-c", str(ch), "-t", "raw", "-"]),
-                            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)   # HERESY 3469: its errors never read: no pipe
     stop = threading.Event()
     g = 10 ** (float(level_db or 0) / 20)
 
@@ -617,17 +621,20 @@ def loop(out_dev, in_dev, rate=48000, level_db=-20.0):
         with wave.open(str(tone), "wb") as f:
             f.setnchannels(2); f.setsampwidth(4); f.setframerate(rate); f.writeframes(frames.tobytes())
         secs = int(np.ceil(len(frames) / rate + 0.5 + SETTLE))   # 1546: the input settled before the tone goes out
+        r = None
         try:
             r = subprocess.Popen(_cmd(["arecord", "-q", "-D", rec_dev, "-f", "S32_LE", "-r", str(rate), "-c", "2", "-d", str(secs), "-t", "wav", str(rec)]),
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
             import time as _t
             _t.sleep(SETTLE)
             pl = subprocess.run(_cmd(["aplay", "-q", "-D", play_dev, str(tone)]), capture_output=True, text=True, timeout=secs + 10, encoding="utf-8", errors="replace")
+            if pl.returncode != 0:                 # HERESY 3465: said at once, the recorder ended below (not its whole -d waited for)
+                raise ValueError("the output refused: " + (pl.stderr.strip().splitlines() or ["no answer"])[-1])
             _, rerr = r.communicate(timeout=secs + 15)
         except (OSError, subprocess.SubprocessError) as e:
             raise ValueError(f"the loop could not run: {e}")
-        if pl.returncode != 0:
-            raise ValueError("the output refused: " + (pl.stderr.strip().splitlines() or ["no answer"])[-1])
+        finally:                                   # HERESY 3465: aplay refused or hung: the recorder ended too, not left holding the input
+            winx.end_proc(r)                       # HERESY 3469: and its pipes closed
         if r.returncode != 0 or not rec.is_file():
             raise ValueError("the input refused: " + ((rerr or "").strip().splitlines() or ["no answer"])[-1])
         with wave.open(str(rec), "rb") as f:

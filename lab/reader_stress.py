@@ -216,7 +216,7 @@ ULOCK = threading.Lock()
 
 def user_dict(lang):
     try:
-        d = json.load(open(_dicts() / (_lang(lang) + ".json"), encoding="utf-8"))
+        d = json.loads(Path(_dicts() / (_lang(lang) + ".json")).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     w = d.get("words") if isinstance(d, dict) else None
@@ -253,7 +253,7 @@ def dict_set(body):
         else:
             words.pop(k, None)
         part = p.with_suffix(".json.part")
-        json.dump({"lang": lang, "words": words}, open(part, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        Path(part).write_text(json.dumps({"lang": lang, "words": words}, ensure_ascii=False, indent=1), encoding="utf-8")
         part.replace(p)
     return dict_get(lang)
 

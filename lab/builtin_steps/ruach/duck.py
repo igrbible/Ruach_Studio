@@ -54,11 +54,11 @@ def duck(bass, drums, sr, depth=3.0, freq=120.0, release_ms=80.0):
 def main():
     t0 = time.time()
     sdir, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    p = json.load(open(pfile, encoding="utf-8"))
+    p = json.loads(Path(pfile).read_text(encoding="utf-8"))
     depth = max(0.5, min(9.0, float(p.get("depth", 3))))
     freq = max(60.0, min(250.0, float(p.get("freq", 120))))
     release = max(30.0, min(300.0, float(p.get("release", 80))))
-    man = json.load(open(sdir / "manifest.json", encoding="utf-8"))
+    man = json.loads(Path(sdir / "manifest.json").read_text(encoding="utf-8"))
     files = {f["name"]: f for f in man.get("files", [])}
     if "bass" not in files or "drums" not in files:
         raise SystemExit("this set has no bass and drums apart: split the take into four stems or more")

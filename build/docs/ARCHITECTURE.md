@@ -740,7 +740,8 @@ Required:
 Optional:
   --device <name>        Compute device: CUDA0, Vulkan0, MTL0, CPU...
                          (default: best available)
-  --out <path>           Output audio (default: song.wav, 24-bit), a batch numbers it
+  --out <path>           Output audio (default: song.wav), a batch numbers it; a WAV is 24-bit PCM
+                         unless the request's "output_format" says wav16, wav32 or mp3
   --duration <s>         Target length in seconds
   --lm-seed <N>          Token sampling seed
   --seed <N>             Acoustic noise seed

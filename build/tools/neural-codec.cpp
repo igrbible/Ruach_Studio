@@ -416,7 +416,9 @@ int main(int argc, char ** argv) {
             return 1;
         }
         VAEEncoder enc = {};
-        vae_enc_load(&enc, vae_path);
+        if (!vae_enc_load(&enc, vae_path)) {   // HERESY 3477
+            return 1;
+        }
 
         int                max_T_latent = T_audio / HOP + 1;
         std::vector<float> latent((size_t) max_T_latent * LATENT_CH);
@@ -440,7 +442,9 @@ int main(int argc, char ** argv) {
     }
 
     VAEGGML vae = {};
-    vae_ggml_load(&vae, vae_path);
+    if (!vae_ggml_load(&vae, vae_path)) {   // HERESY 3477
+        return 1;
+    }
 
     int                max_T_audio = T_latent * HOP;
     std::vector<float> audio((size_t) 2 * max_T_audio);

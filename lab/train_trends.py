@@ -429,7 +429,7 @@ def rows_of(d, meta=None):
     vj = out / "val.json"
     if vj.is_file():
         try:
-            v = json.load(open(vj, encoding="utf-8"))
+            v = json.loads(Path(vj).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             v = {}
         for h in ([v["start"]] if isinstance(v.get("start"), dict) else []) + [h for h in v.get("history") or [] if isinstance(h, dict)]:
@@ -492,7 +492,7 @@ def of_run(d, job=None, now=None):
     """a run's trends as the page asks for them: run.json with what its watcher knows now (job: training.RUNS[name]), its rows, the numbers;
     the same answer again while its logs stand still"""
     d = Path(d)
-    meta = json.load(open(d / "run.json", encoding="utf-8"))
+    meta = json.loads(Path(d / "run.json").read_text(encoding="utf-8"))
     if job:
         meta.update({k: job[k] for k in ("status", "step") if job.get(k) is not None})
     name = meta.get("name") or d.name

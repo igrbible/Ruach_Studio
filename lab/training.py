@@ -89,7 +89,7 @@ def damaged_guard(kit, set_dir):
     (None). Otherwise the number of rows checked."""
     man = Path(set_dir) / "dataset.json"
     try:
-        D = json.load(open(man, encoding="utf-8"))
+        D = json.loads(Path(man).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None                                     # no manifest yet: train() says so in its own words
     tr = D.get("tracks", []) if isinstance(D, dict) else D
@@ -153,7 +153,7 @@ def _raw_count(d):
     sig, hit = _raw_sig(d), RAW_COUNTS.get(str(d))
     if sig is not None and hit and hit[0] == sig and time.time() - hit[1] < RAW_TTL:
         return hit[2]
-    files = [f for f in d.rglob("*") if f.suffix.lower() in AUDIO]
+    files = [f for f in d.rglob("*") if f.suffix.lower() in AUDIO and f.is_file()]   # HERESY 3477: not a link whose file has left: its stat() failed the whole list
     rows, rbytes = _trk().raw_count(str(d)) if any(d.rglob("*.parquet")) else (0, 0)   # HERESY 1626: a dataset's parquet shards, a row a track
     out = {"tracks": len(files) + rows, "bytes": sum(f.stat().st_size for f in files) + rbytes,
            "captions": sum(1 for f in files if f.with_suffix(".txt").is_file()), "parquet_rows": rows}
@@ -181,7 +181,7 @@ def datasets(kit, with_runs=True):
             if hit and hit[0] == (st.st_mtime_ns, st.st_size):
                 row = dict(hit[1])
             else:
-                m = json.load(open(man, encoding="utf-8"))
+                m = json.loads(Path(man).read_text(encoding="utf-8"))
                 row = {"name": d.name, "tracks": len(m.get("tracks", [])), "from": m.get("from"), "made": m.get("made"),
                        "seconds": round(sum(t.get("seconds") or 0 for t in m.get("tracks", [])))}
                 _MANIFEST_ROWS[str(man)] = ((st.st_mtime_ns, st.st_size), dict(row))
@@ -260,7 +260,7 @@ def plugin_trainers(kit):
     root = kit / "user" / "plugins"
     for spec in sorted(root.glob("*/plugin.json")) if root.is_dir() else []:
         try:
-            raw = json.load(open(spec, encoding="utf-8"))
+            raw = json.loads(Path(spec).read_text(encoding="utf-8"))
             folder = spec.parent.resolve()
             py = str(raw.get("python") or "")
             py = winx.native(folder / py) if py and not Path(py).is_absolute() else Path(py) if py else winx.venv_python(kit)   # HERESY 2934
@@ -482,8 +482,7 @@ def prepare(kit, spec):
                 rows.append({"stem": stem, "file": t["file"], "seconds": _seconds(tmp / (stem + ".wav")),
                              "lyrics": bool(str(t.get("lyrics") or "").strip())})
                 job["done"] = i + 1
-            json.dump({"from": src.name, "style": spec.get("style", ""), "tracks": rows, "made": time.strftime("%Y-%m-%d %H:%M")},
-                      open(tmp / "dataset.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            Path(tmp / "dataset.json").write_text(json.dumps({"from": src.name, "style": spec.get("style", ""), "tracks": rows, "made": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=1), encoding="utf-8")
             if out.exists():                              # a set made again: the old one steps aside, whole
                 shutil.move(str(out), str(P["prepared"] / f".{name}.{time.strftime('%Y%m%d-%H%M%S')}.old"))
             tmp.rename(out)
@@ -1043,7 +1042,7 @@ def checkpoints(kit, run, d=None):
     """The run's saved checkpoints, one per epoch (HERESY 1067), with the epoch each one closes."""
     P = paths(kit)
     d = d or _safe_dir(P["runs"], run)
-    meta = json.load(open(d / "run.json", encoding="utf-8")) if (d / "run.json").is_file() else {}
+    meta = json.loads(Path(d / "run.json").read_text(encoding="utf-8")) if (d / "run.json").is_file() else {}
     per = meta.get("tracks") or (meta.get("options") or {}).get("steps_per_epoch") or 0
     out = []
     files = sorted((d / "output").rglob("*.safetensors")) if (d / "output").is_dir() else []
@@ -1073,7 +1072,7 @@ def gone(kit, run, d=None, cks=None):
     P = paths(kit)
     d = d or _safe_dir(P["runs"], run)
     try:
-        meta = json.load(open(d / "run.json", encoding="utf-8")) if (d / "run.json").is_file() else {}
+        meta = json.loads(Path(d / "run.json").read_text(encoding="utf-8")) if (d / "run.json").is_file() else {}
     except (OSError, ValueError):
         meta = {}
     o = meta.get("options") or {}
@@ -1087,13 +1086,13 @@ def gone(kit, run, d=None, cks=None):
     if made:
         want = made
     try:   # HERESY 1973: a run that began from a save carried in (output/RUN/carried.json {"from", "step"}) made none before that step
-        start = int(json.load(open(d / "output" / run / "carried.json", encoding="utf-8")).get("step") or 0)
+        start = int(json.loads(Path(d / "output" / run / "carried.json").read_text(encoding="utf-8")).get("step") or 0)
         want = {s for s in want if s >= start}
     except (OSError, ValueError, AttributeError, TypeError):
         pass
     try:
         if not made and not meta.get("plugin"):   # the Studio's own trainer, whose held-out is measured at each save
-            v = json.load(open(d / "output" / run / "val.json", encoding="utf-8"))
+            v = json.loads(Path(d / "output" / run / "val.json").read_text(encoding="utf-8"))
             want |= {e["step"] for e in v.get("history") or [] if isinstance(e, dict) and isinstance(e.get("step"), int)}
     except (OSError, ValueError, AttributeError):
         pass
@@ -1132,7 +1131,7 @@ def publish_best(kit, run, d=None):
     d = d or _safe_dir(paths(kit)["runs"], run)
     for v in sorted((d / "output").rglob("val.json")) if (d / "output").is_dir() else []:
         try:
-            step = int((json.load(open(v, encoding="utf-8")).get("best") or {}).get("step") or 0)
+            step = int((json.loads(Path(v).read_text(encoding="utf-8")).get("best") or {}).get("step") or 0)
         except (OSError, ValueError, TypeError, AttributeError):
             continue
         hit = [c for c in checkpoints(kit, run, d) if c.get("epoch") and c["step"] == step]
@@ -1176,6 +1175,10 @@ def delete_run(kit, run, with_loras):
     if protected(d):                                       # HERESY 1817
         raise ValueError(f"{run} is protected: ⋯ → Unprotect first")
     dest = run_trash(kit) / f"{run}@{time.strftime('%Y%m%d-%H%M%S')}"
+    k = 2
+    while dest.exists():                                   # HERESY 3456: two of one name deleted within a second (FileExistsError before)
+        dest = dest.with_name(f"{run}@{time.strftime('%Y%m%d-%H%M%S')}-{k}")
+        k += 1
     dest.mkdir(parents=True)
     shutil.move(str(d), str(dest / "run"))
     moved = []
@@ -1254,7 +1257,7 @@ def trashed_runs(kit):
         f = t / "trashed.json"
         if not f.is_file():
             continue
-        info = json.load(open(f, encoding="utf-8"))
+        info = json.loads(Path(f).read_text(encoding="utf-8"))
         meta = _meta(t / "run") if (t / "run").is_dir() else {}
         size = _bytes(t)
         out.append({"id": t.name, "name": info.get("run"), "trashed": info.get("when"), "loras": info.get("loras") or [],
@@ -1268,16 +1271,34 @@ def restore_run(kit, tid):
     t = run_trash(kit) / Path(tid).name
     if not (t / "trashed.json").is_file():
         raise FileNotFoundError(f"nothing in the trash as {tid}")
-    run = json.load(open(t / "trashed.json", encoding="utf-8"))["run"]
+    run = json.loads(Path(t / "trashed.json").read_text(encoding="utf-8"))["run"]
     if (P["runs"] / run).exists():
         raise ValueError(f"a run named {run} is there again: rename or delete it first")
     shutil.move(str(t / "run"), str(P["runs"] / run))
-    back = []
-    if (t / "loras").is_dir() and not (P["loras"] / run).exists():
-        shutil.move(str(t / "loras"), str(P["loras"] / run))
-        back = sorted(f.name for f in (P["loras"] / run).glob("*.safetensors"))
-    shutil.rmtree(t, ignore_errors=True)
-    return {"name": run, "loras": back}
+    back, aside = [], ""
+    if (t / "loras").is_dir():
+        # HERESY 3456 (the audit of 16.12.2026): with loras/RUN there again (a new run of the name trained since), the old adapters were left in
+        # the trash entry and deleted with it: unpublish's «the only copy». They come back beside it as loras/RUN@STAMP, and the answer says so
+        dst = P["loras"] / run
+        if dst.exists():
+            dst = P["loras"] / Path(tid).name
+            k = 2
+            while dst.exists():
+                dst = P["loras"] / f"{Path(tid).name}-{k}"
+                k += 1
+            aside = dst.name
+        P["loras"].mkdir(parents=True, exist_ok=True)
+        shutil.move(str(t / "loras"), str(dst))
+        back = sorted(f.name for f in dst.glob("*.safetensors"))
+    (t / "trashed.json").unlink()
+    try:
+        t.rmdir()                                          # an entry still holding anything is kept, never deleted here
+    except OSError:
+        pass
+    out = {"name": run, "loras": back}
+    if aside:
+        out["loras_aside"] = aside
+    return out
 
 
 def purge_run(kit, tid):
@@ -1387,7 +1408,7 @@ def _cmdline(run):
         if not pid or pid == "0":
             return None
         if pid not in CMDLINES:
-            raw = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
+            raw = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
             CMDLINES.clear()
             CMDLINES[pid] = [a.decode("utf-8", "replace") for a in raw if a]
         return CMDLINES[pid]
@@ -1408,7 +1429,7 @@ def runs(kit, part="", start=0, count=0):
     for d in sorted(P["runs"].iterdir(), reverse=True) if P["runs"].is_dir() else []:
         f = d / "run.json"
         if f.is_file():
-            r = json.load(open(f, encoding="utf-8"))
+            r = json.loads(Path(f).read_text(encoding="utf-8"))
             live = RUNS.get(d.name)
             if live:
                 r.update({k: live.get(k) for k in ("status", "step", "steps", "loss", "ar_ce", "error", "lora", "vram_peak_mb")})
@@ -1426,7 +1447,7 @@ def runs(kit, part="", start=0, count=0):
         vj = d / "output" / d.name / "val.json"               # HERESY 1497: the held-out measures and the best of them
         if vj.is_file():
             try:
-                r["val"] = json.load(open(vj, encoding="utf-8"))
+                r["val"] = json.loads(Path(vj).read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 r["val"] = {"error": "val.json unreadable"}
         r["checkpoints"] = checkpoints(kit, d.name, d)
@@ -1501,12 +1522,12 @@ def _tail(d, n=12):
 
 
 def _meta(d):
-    return json.load(open(d / "run.json", encoding="utf-8"))
+    return json.loads(Path(d / "run.json").read_text(encoding="utf-8"))
 
 
 def _save_meta(d, meta):
     tmp = d / "run.json.part"
-    json.dump(meta, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    Path(tmp).write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(d / "run.json")
 
 
@@ -1737,7 +1758,7 @@ def train(kit, spec, gpu_picker, more_cards=None):
         if _unit_state(run) == "active":
             raise ValueError(f"{run} is already running")
     # HERESY 1662: an epoch counts each track as many times as its weight (dataset.json's "weight", 1 when absent)
-    listed = json.load(open(P["prepared"] / dataset / "dataset.json", encoding="utf-8")).get("tracks", [])
+    listed = json.loads(Path(P["prepared"] / dataset / "dataset.json").read_text(encoding="utf-8")).get("tracks", [])
     tracks = sum(max(1, int(t.get("weight") or 1)) for t in listed)
     if tracks < 1:
         raise ValueError(f"{dataset} has no tracks")
@@ -2067,7 +2088,7 @@ def run_status(kit, run):
         return out
     f = paths(kit)["runs"] / run / "run.json"
     if f.is_file():
-        return json.load(open(f, encoding="utf-8"))
+        return json.loads(Path(f).read_text(encoding="utf-8"))
     raise FileNotFoundError(f"no run {run}")
 
 
@@ -2159,7 +2180,7 @@ def listen(kit, spec, gpu_picker):
         if job and job["status"] == "running":
             return dict(job, name=name)
         gpu, free = gpu_picker(pick["needs_mb"])
-        job = {"status": "running", "done": 0, "total": len(json.load(open(d / "dataset.json", encoding="utf-8"))["tracks"]),
+        job = {"status": "running", "done": 0, "total": len(json.loads(Path(d / "dataset.json").read_text(encoding="utf-8"))["tracks"]),
                "model": pick["what"], "gpu": gpu, "started": time.time(), "tail": []}
         LISTEN[name] = job
 
@@ -2170,13 +2191,16 @@ def listen(kit, spec, gpu_picker):
             cmd += ["--mmproj", str(studio_paths.at(studio_paths.LISTENER, kit) / pick["mmproj"])]
         try:
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, encoding="utf-8", errors="replace")
-            for line in p.stdout:
-                line = line.rstrip()
-                if re.match(r"^\d+/\d+ ", line):
-                    job["done"] = int(line.split("/")[0])
-                if line.strip() and "System prompt modified" not in line:
-                    job["tail"] = (job["tail"] + [line[-300:]])[-8:]
-            rc = p.wait()
+            try:                                    # HERESY 3469: a throw while reading ends it and closes its pipe
+                for line in p.stdout:
+                    line = line.rstrip()
+                    if re.match(r"^\d+/\d+ ", line):
+                        job["done"] = int(line.split("/")[0])
+                    if line.strip() and "System prompt modified" not in line:
+                        job["tail"] = (job["tail"] + [line[-300:]])[-8:]
+                rc = p.wait()
+            finally:
+                winx.end_proc(p)
             job.update(status="done" if rc == 0 else "failed", ended=time.time())
             if rc != 0:
                 job["error"] = job["tail"][-1] if job["tail"] else f"listener.py ended with {rc}"
@@ -2231,8 +2255,8 @@ def listen_status(kit, name):
     P = paths(kit)
     d = _safe_dir(P["prepared"], name)
     job = LISTEN.get(name) or {"status": "none"}
-    s = json.load(open(d / "styles.json", encoding="utf-8")) if (d / "styles.json").is_file() else {}
-    man = json.load(open(d / "dataset.json", encoding="utf-8"))
+    s = json.loads(Path(d / "styles.json").read_text(encoding="utf-8")) if (d / "styles.json").is_file() else {}
+    man = json.loads(Path(d / "dataset.json").read_text(encoding="utf-8"))
     rows = []
     for t in man.get("tracks", []):
         cap = (d / (t["stem"] + ".txt")).read_text(encoding="utf-8").split("\n", 1)[0] if (d / (t["stem"] + ".txt")).is_file() else ""
@@ -2260,8 +2284,8 @@ def apply_styles(kit, spec):
         f.write_text(style + "\n" + rest, encoding="utf-8")
         n += 1
     sp = d / "styles.json"
-    s = json.load(open(sp, encoding="utf-8")) if sp.is_file() else {}
+    s = json.loads(Path(sp).read_text(encoding="utf-8")) if sp.is_file() else {}
     s.setdefault("tags", {}).update(tags)
     s.update(applied=time.strftime("%Y-%m-%d %H:%M"), applied_trigger=trigger, applied_shared=shared)
-    json.dump(s, open(sp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    Path(sp).write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
     return {"name": name, "captions": n}

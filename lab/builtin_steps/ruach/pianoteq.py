@@ -103,7 +103,7 @@ def main(set_dir, outdir, params_file):
     import orchestra
     import muscriptor
     t0 = time.time()
-    p = json.load(open(params_file, encoding="utf-8"))
+    p = json.loads(Path(params_file).read_text(encoding="utf-8"))
     set_dir, outdir = Path(set_dir), Path(outdir)
     take = set_dir.parent.parent                       # derived/stems-…/ of a take
     K = KINDS[PRODUCT]
@@ -131,7 +131,7 @@ def main(set_dir, outdir, params_file):
                "files": [{"file": "song.mid", "path": f"derived/{did}/song.mid", "kind": "midi", "title": "MIDI"},
                          {"file": "notes.json", "path": f"derived/{did}/notes.json", "kind": "text", "title": "the notes"}],
                "created": time.strftime("%Y-%m-%d %H:%M")}
-        json.dump(man, open(tmp / "manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        Path(tmp / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
         tmp.rename(folder)
     notes, _inst = orchestra.load_notes(folder)
     keys = str(p.get("parts") or "all") == "keys"

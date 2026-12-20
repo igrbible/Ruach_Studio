@@ -37,7 +37,7 @@ def stem_file(set_dir, want, kind, versions):
 def main(set_dir, outdir, params_file):
     import soundfile as sf
     t0 = time.time()
-    p = json.load(open(params_file, encoding="utf-8"))
+    p = json.loads(Path(params_file).read_text(encoding="utf-8"))
     set_dir, outdir = Path(set_dir), Path(outdir)
     cid = str(p.get("capture") or "")
     if not cid and not nam_amp.listing(KIT)["count"]:

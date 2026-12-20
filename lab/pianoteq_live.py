@@ -211,7 +211,8 @@ def _call(port, method, params=None, timeout=30):
             raise RuntimeError(f"{NAME} {method}: not asked off Linux, where its server is on the system's output and no note may reach it")
     body = json.dumps({"method": method, "params": params if params is not None else [], "jsonrpc": "2.0", "id": 1}).encode()
     req = urllib.request.Request(f"http://127.0.0.1:{port}/jsonrpc", body, {"Content-Type": "application/json"})
-    j = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+    with urllib.request.urlopen(req, timeout=timeout) as _resp:   # HERESY 3469: its socket closed on every path
+        j = json.loads(_resp.read())
     if j.get("error"):
         raise RuntimeError(f"{NAME} {method}: {j['error'].get('message', j['error'])}")
     return j.get("result")
@@ -417,7 +418,7 @@ def catalog(kit, refresh=False):
     cache = Path(kit) / "user" / f"{SLUG}-catalog.json"
     if not refresh and cache.is_file():
         try:
-            c = json.load(open(cache, encoding="utf-8"))
+            c = json.loads(Path(cache).read_text(encoding="utf-8"))
             if c.get("key") == key and not c.get("stale"):   # HERESY 1986: an activation since makes it stale (what plays in full changed)
                 return c
         except (OSError, ValueError):
@@ -526,7 +527,7 @@ def status(kit):
     out.update(version=str(info.get("version") or ""), build=str(info.get("build_date") or ""), product=str(info.get("product_name") or ""),
                activation=act, presets={"total": len(presets), "full": sum(r["full"] for r in inst)}, instruments=inst, editable=None)
     try:                                             # what this edition lets one set, if the step's window has read it once
-        c = json.load(open(Path(kit) / "user" / f"{SLUG}-catalog.json", encoding="utf-8"))
+        c = json.loads(Path(Path(kit) / "user" / f"{SLUG}-catalog.json").read_text(encoding="utf-8"))
         if c.get("key") == _key(kit):
             out["editable"] = {"free": c.get("free"), "locked": c.get("locked")}
     except (OSError, ValueError):
@@ -678,7 +679,7 @@ def activate(kit, serial):
         cache = Path(kit) / "user" / f"{SLUG}-catalog.json"
         if cache.is_file():                          # what plays in full may have changed: read again when the window next asks
             try:
-                c = json.load(open(cache, encoding="utf-8"))
+                c = json.loads(Path(cache).read_text(encoding="utf-8"))
                 c["stale"] = True
                 _save_catalog(kit, c)
             except (OSError, ValueError):
@@ -693,7 +694,7 @@ def _save_catalog(kit, c):
     cache = Path(kit) / "user" / f"{SLUG}-catalog.json"
     cache.parent.mkdir(parents=True, exist_ok=True)
     tmp = cache.with_suffix(".part")
-    json.dump(c, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+    Path(tmp).write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, cache)
     return c
 
@@ -701,7 +702,7 @@ def _save_catalog(kit, c):
 def licensed(kit, name, bank=""):
     """Whether a preset plays in full here, by the catalog already built (None: not known yet; nothing is asked of Pianoteq)."""
     try:
-        c = json.load(open(Path(kit) / "user" / f"{SLUG}-catalog.json", encoding="utf-8"))
+        c = json.loads(Path(Path(kit) / "user" / f"{SLUG}-catalog.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if c.get("key") != _key(kit):

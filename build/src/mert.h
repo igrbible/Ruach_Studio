@@ -8,6 +8,7 @@
 // the projections at load, and builds the encoder into its own graph: the
 // subsampled frames and the state after every layer are there to read.
 
+#include "engine-fail.h"
 #include "adapter.h"
 #include "audio-resample.h"
 #include "gguf-weights.h"
@@ -77,7 +78,7 @@ static double mert_json_num(yyjson_val * obj, const char * key) {
     yyjson_val * v = yyjson_obj_get(obj, key);
     if (!v || !yyjson_is_num(v)) {
         fprintf(stderr, "[MERT] FATAL: config key %s missing\n", key);
-        exit(1);
+        engine_fail(std::string("config key ") + key + " missing");
     }
     return yyjson_get_num(v);
 }
@@ -86,7 +87,7 @@ static int mert_json_list(yyjson_val * obj, const char * key, int i) {
     yyjson_val * v = yyjson_obj_get(obj, key);
     if (!v || !yyjson_is_arr(v) || (size_t) i >= yyjson_arr_size(v)) {
         fprintf(stderr, "[MERT] FATAL: config key %s missing\n", key);
-        exit(1);
+        engine_fail(std::string("config key ") + key + " missing");
     }
     return (int) yyjson_get_num(yyjson_arr_get(v, (size_t) i));
 }
@@ -95,7 +96,7 @@ static void mert_load_config(MertConfig * c, const char * json) {
     yyjson_doc * doc = yyjson_read(json, strlen(json), 0);
     if (!doc) {
         fprintf(stderr, "[MERT] FATAL: malformed config json\n");
-        exit(1);
+        engine_fail("malformed config json");
     }
     yyjson_val * root = yyjson_doc_get_root(doc);
     c->n_fft          = (int) mert_json_num(root, "n_fft");
@@ -119,7 +120,7 @@ static void mert_load_config(MertConfig * c, const char * json) {
     yyjson_doc_free(doc);
     if (c->n_layers > MERT_MAX_LAYERS || sample_rate != MERT_SAMPLE_RATE) {
         fprintf(stderr, "[MERT] FATAL: unsupported config\n");
-        exit(1);
+        engine_fail("unsupported config");
     }
 }
 
@@ -175,7 +176,7 @@ static void mert_host_table(const GGUFModel & gf, const char * name, std::vector
     const float * data = (const float *) gf_get_data(gf, name);
     if (!data) {
         fprintf(stderr, "[MERT] FATAL: tensor %s missing\n", name);
-        exit(1);
+        engine_fail(std::string("tensor ") + name + " missing");
     }
     out->assign(data, data + n);
 }

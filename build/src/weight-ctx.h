@@ -10,6 +10,7 @@
 //   ggml_tensor * w = <loader>_load_tensor(&wctx, source, "name");
 //   wctx_alloc(&wctx, backend);
 
+#include "engine-fail.h"
 #include "ggml-backend.h"
 #include "ggml.h"
 
@@ -54,6 +55,7 @@ static bool wctx_alloc(WeightCtx * wctx, ggml_backend_t backend) {
     wctx->buffer = ggml_backend_alloc_ctx_tensors(wctx->ctx, backend);
     if (!wctx->buffer) {
         fprintf(stderr, "[WeightCtx] FATAL: failed to allocate backend buffer\n");
+        g_engine_no_room = true;   // HERESY 3477
         return false;
     }
     // Mark as weight buffer so ggml_backend_sched assigns ops to the correct

@@ -53,10 +53,10 @@ def shape(x, sr, attack_db=2.0, body_db=1.5):
 def main():
     t0 = time.time()
     sdir, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    p = json.load(open(pfile, encoding="utf-8"))
+    p = json.loads(Path(pfile).read_text(encoding="utf-8"))
     attack = max(0.0, min(6.0, float(p.get("attack", 2))))
     body = max(0.0, min(6.0, float(p.get("body", 1.5))))
-    man = json.load(open(sdir / "manifest.json", encoding="utf-8"))
+    man = json.loads(Path(sdir / "manifest.json").read_text(encoding="utf-8"))
     files = {f["name"]: f for f in man.get("files", [])}
     parts = [n for n in ("lead_vocal", "backing_vocals") if n in files]   # as the DAW takes them: a set of eight's «vocals» (the voice whole) left
     names = parts or [n for n in ("vocals",) if n in files]

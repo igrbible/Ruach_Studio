@@ -168,7 +168,7 @@ def _read(d):
     meta, req = {}, {}
     for name, into in (("meta.json", meta), ("request.json", req)):
         try:
-            got = json.load(open(Path(d) / name, encoding="utf-8"))
+            got = json.loads(Path(Path(d) / name).read_text(encoding="utf-8"))
             if isinstance(got, dict):
                 into.update(got)
         except (OSError, ValueError):
@@ -185,7 +185,7 @@ def _file_of(d, rel):
     """a file of the take's tree: its branch's kind and label and the file's own name, as its manifest says them"""
     for m in sorted((Path(d) / "derived").glob("*/manifest.json")):
         try:
-            man = json.load(open(m, encoding="utf-8"))
+            man = json.loads(Path(m).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         for f in man.get("files") or []:

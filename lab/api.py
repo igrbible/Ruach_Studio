@@ -25,6 +25,8 @@ addresses only, HERESY 1114). One door for a script, a DAW, an agent: the engine
     POST /api/v1/takes/NAME/remaster      {source, preset, lufs, tp, hz432, deess, cleanup, fade, formats …}
     POST /api/v1/takes/NAME/upscale       {mode: subtle | normal | high | extreme, variants: 1 | 2, keep, source}
     POST /api/v1/takes/NAME/lyrics-check  {source, again}: Whisper against the lyrics
+    GET  /api/v1/takes/NAME/eq            the take's equalized versions B (HERESY 3476), and the preset its style asks for
+    POST /api/v1/takes/NAME/eq            {preset}: make one (no preset: the style's) · {delete: ID} · {restore: TRASH_ID}
     GET  /api/v1/workspaces
     POST /api/v1/workspaces/WS            {op: add | remove | move, names, from}
 
@@ -34,6 +36,8 @@ from pathlib import Path
 
 import midi_score                                       # HERESY 1145
 import intro_guard                                      # HERESY 3282
+import lineage                                     # HERESY 3456: bad_take
+import backups                                     # HERESY 3456: read_or_empty
 
 VERSION = "1"
 # HERESY 1136: the Studio's own version beside the API's
@@ -78,17 +82,15 @@ def _pending(ctx, add=None, done=None):
     """HERESY 1156: the filings owed, on disk (user/api-filing.json), so a lab restarted meanwhile still makes them."""
     with _PENDING_LOCK:
         p = ctx["config_dir"]() / "api-filing.json"
-        try:
-            rows = json.load(open(p, encoding="utf-8"))
-        except (OSError, ValueError):
-            rows = []
+        rows = backups.read_or_empty(p, [])             # HERESY 3456: the other filings owed are not lost to a held file
+        rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
         if add or done is not None:
             if add:
                 rows.append(add)
             if done is not None:
                 rows = [r for r in rows if str(r.get("job")) != str(done)]
             tmp = p.with_name(p.name + ".part")
-            json.dump(rows, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+            Path(tmp).write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, p)
         return rows
 
@@ -151,7 +153,8 @@ def openapi():
     s, i, b, a = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}, {"type": "array"}
     song = {"style": s, "lyrics": s, "title": s, "mode": {"type": "string", "enum": ["direct", "full", "melody"]},
             "instrumental": b, "duration": {"type": "number"}, "min_seconds": {"type": "number"}, "music_seed": i, "sound_seed": i, "score_seed": i, "abc": s, "loras": a,
-            "vae": s, "workspace": s, "cfg_scale": {"type": "number"}, "cfg_lyrics": {"type": "number"}, "midi_b64": s, "midi_key": s, "midi_ins": {"type": "string", "enum": ["auto", "keep", "none"]}, "intro_fill": b, "nar_pieces": b, "free_tempo": b}
+            "vae": s, "workspace": s, "cfg_scale": {"type": "number"}, "cfg_lyrics": {"type": "number"}, "midi_b64": s, "midi_key": s, "midi_ins": {"type": "string", "enum": ["auto", "keep", "none"]}, "intro_fill": b, "nar_pieces": b, "free_tempo": b,
+            "auto_eq": {"type": ["boolean", "string"], "description": "off by default. true: each take also gets an equalized version B, the preset picked by its style; a preset's id (rock, warm, …): that one. The take itself, A, is the same either way"}}
     return {"openapi": "3.1.0",
             "info": {"title": "Ruach Studio API", "version": VERSION,
                      "description": "Songs from words on this machine. Private networks only; a token when RUACH_API_TOKEN is set."},
@@ -187,6 +190,9 @@ def openapi():
                 "/takes/{name}/debuzz": {"post": op("The VAE's frame buzz out", {"strength": {"type": "number"}, "source": s}, [("name", "path", "string")])},
                 "/takes/{name}/remaster": {"post": op("The Debunker v6 remaster", {"source": s, "preset": s, "lufs": {"type": "number"}, "hz432": b}, [("name", "path", "string")])},
                 "/takes/{name}/upscale": {"post": op("UniverSR upscale", {"mode": {"type": "string", "enum": ["subtle", "normal", "high", "extreme"]}, "variants": i, "keep": b, "source": s}, [("name", "path", "string")])},
+                "/takes/{name}/eq": {"get": op("The take's equalized versions B, what is being made, the preset its style asks for", params=[("name", "path", "string")]),
+                                     "post": op("Make a version B through a preset (none: the style's), delete one, or restore one from the take's trash",
+                                                {"preset": s, "delete": s, "restore": s}, [("name", "path", "string")])},
                 "/takes/{name}/lyrics-check": {"post": op("Whisper against the lyrics", {"source": s, "again": b}, [("name", "path", "string")])},
                 "/takes/{name}/artwork": {"get": op("The take's artwork (a redirect to the JPEG)", params=[("name", "path", "string")]),
                                           "post": op("Draw the artwork: a prompt from the style and words, a Qwen-Image picture; ask again until it is done",
@@ -234,7 +240,7 @@ def _handle(method, path, query, body, headers, ctx):
         name, dr = mb.group(1), ctx["daw_return"]
         if dr.get("on") and not dr["on"]():              # 2.1.0's safety: only with Engine → Defaults → «DAW: next features» on
             return 403, {"error": dr.get("off") or "a stem back from another DAW answers only with Engine → Defaults → «DAW: next features» on"}
-        if "/" in name or name.startswith(".") or not (ctx["outputs"] / name / "meta.json").is_file():
+        if lineage.bad_take(name) or not (ctx["outputs"] / name / "meta.json").is_file():
             return 404, {"error": f"no take {name}"}
         if mb.group(2) == "lanes":
             return 200, dr["lanes"](name, str(query.get("set") or ""))
@@ -245,6 +251,8 @@ def _handle(method, path, query, body, headers, ctx):
         return 200, dr["version"](name, str(query.get("set") or ""), str(query.get("lane") or ""), str(query.get("file") or "stem.wav"), stem,
                                   str(query.get("from") or "file"), printed)
     data = json.loads(body.decode("utf-8")) if body else {}
+    if not isinstance(data, dict):                       # HERESY 3461: a body of [1] or "x" answered 400, not a dropped connection
+        raise ValueError("the body is a JSON object")
     col, outputs, cfg = ctx["collection"], ctx["outputs"], ctx["config_dir"]
 
     if method == "GET" and rest == "/":
@@ -342,11 +350,23 @@ def _handle(method, path, query, body, headers, ctx):
                 col.fresh_parts(col.load(ctx["config_dir"]()), ws)
             except ValueError as e:
                 return 400, {"error": f"workspace: {e}"}
+        wish = data.get("auto_eq")                       # HERESY 3476: checked before the job, never sent to the engine: the take is the same either way
+        if not (wish is None or isinstance(wish, (bool, str))):
+            return 400, {"error": "auto_eq is true, false or an equalizer preset's id"}
+        if isinstance(wish, str) and wish:
+            try:
+                ctx["eqb"]["check"](wish)
+            except ValueError as e:
+                return 400, {"error": f"auto_eq: {e}"}
         job = _engine("/synth", req)
         jid = job.get("id")
+        if wish and jid is not None:
+            ctx["eqb"]["wish"](jid, wish if isinstance(wish, str) else "")
         if data.get("workspace") and jid is not None:
             _file_in_workspace(jid, str(data["workspace"]), ctx)
         out = {"job": jid, "poll": f"/api/v1/jobs/{jid}", "mode": asked or "direct", "duration": float(duration)}
+        if wish:
+            out["auto_eq"] = wish
         if score:
             out["score"] = score                         # where its key came from, the notes kept and dropped
         if guard is not None:
@@ -388,15 +408,15 @@ def _handle(method, path, query, body, headers, ctx):
         off, lim = int(query.get("offset") or 0), min(500, int(query.get("limit") or 50))
         return 200, {"total": len(rows), "takes": [_row(r) for r in rows[off:off + lim]]}
 
-    m3 = re.match(r"^/takes/([^/]+)(?:/(audio|marks|reaper|artwork|derived|file|stems|debuzz|remaster|upscale|lyrics-check))?$", rest)
+    m3 = re.match(r"^/takes/([^/]+)(?:/(audio|marks|reaper|artwork|derived|file|stems|debuzz|remaster|upscale|lyrics-check|eq))?$", rest)
     if m3:
         name, what = m3.group(1), m3.group(2)
         d = outputs / name
-        if "/" in name or name.startswith(".") or not (d / "meta.json").is_file():
+        if lineage.bad_take(name) or not (d / "meta.json").is_file():
             return 404, {"error": f"no take {name}"}
         if method == "GET" and not what:
             row = next((r for r in col.catalog(outputs, cfg())["takes"] if r["name"] == name), {})
-            req = json.load(open(d / "request.json", encoding="utf-8")) if (d / "request.json").is_file() else {}
+            req = json.loads(Path(d / "request.json").read_text(encoding="utf-8")) if (d / "request.json").is_file() else {}
             made = {k: req.get(k) for k in ("style", "lyrics", "abc", "cot", "duration", "lm_seed", "seed", "loras", "vae", "steps", "solver")}
             for k in ("abc_seed", "preset"):                 # HERESY 3169: said only by a take that keeps them
                 if req.get(k) is not None:
@@ -429,6 +449,23 @@ def _handle(method, path, query, body, headers, ctx):
             return (202 if r.get("status") else 200), dict(r, artwork=f"/api/v1/takes/{name}/artwork")
         # HERESY 1144: the Refiner's steps; each answers 202 with its job while it runs (ask GET …/derived), or what it made
         rf = ctx.get("refine") or {}
+        if what == "eq" and ctx.get("eqb"):              # HERESY 3476
+            eqb = ctx["eqb"]
+            try:
+                if method == "GET":
+                    r = eqb["list"](name)
+                elif data.get("delete"):
+                    r = {"deleted": eqb["delete"](name, str(data["delete"]))}
+                elif data.get("restore"):
+                    r = {"restored": eqb["restore"](name, str(data["restore"]))}
+                else:
+                    return 202, eqb["many"]([name], str(data.get("preset") or ""))["jobs"][0]
+            except ValueError as e:
+                return 400, {"error": str(e)}
+            for v in r.get("versions", []):
+                for f in v.get("files", []):
+                    f["url"] = f"/api/v1/takes/{name}/file?path=" + urllib.parse.quote(f.get("path", ""))
+            return 200, r
         if method == "GET" and what == "derived":
             tree = rf["derived"](name)
             for m in tree.get("derived", []):

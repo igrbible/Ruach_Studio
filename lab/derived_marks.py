@@ -12,7 +12,7 @@ NAME = "marks.json"
 def read(d):
     d = Path(d)
     try:
-        m = json.load(open(d / "derived" / NAME, encoding="utf-8"))
+        m = json.loads(Path(d / "derived" / NAME).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     if not isinstance(m, dict):

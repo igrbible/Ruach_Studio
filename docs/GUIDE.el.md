@@ -247,6 +247,28 @@
 
 **Μια συντηρητική συνταγή για τα ρωσικά** (του Βίκτορ, στο αυτί): ο σχεδιαστής παρτιτούρας σε θερμοκρασία 0.85, top-p 0.92, top-k 40, τα μουσικά tokens σε 0.85, 0.93, 80, οι ποινές επανάληψης 1.005 και 1.3 σε παράθυρο 100, καθοδήγηση 1.6 με δική των στίχων 2.2· 48 βήματα αποθορυβοποίησης με AB2· έως 10:00. Χωρίς επιταχύνσεις, ραπ σε μέτριο ρυθμό. Είναι η ενσωματωμένη προρύθμιση *Musical Heresy of Creator's Ear*, που το ρυθμίζει ο Βίκτορ: το 💾 πάνω της κρατά τις τιμές του στο Forge, το 🗑 φέρνει πίσω αυτές.
 
+### Αυτόματο EQ: εκδόσεις A και B <!-- #auto-eq-versions-a-and-b -->
+
+Το **Αυτόματο EQ στην αποθορυβοποίηση**, κάτω από το ύφος, είναι κλειστό ώσπου να το ανοίξεις. Με αυτό κάθε νέα λήψη αποκωδικοποιείται όπως πάντα και μετά το Στούντιο φτιάχνει ένα αντίγραφό της με μια προεπιλογή του ισοσταθμιστή του αναπαραγωγέα. Η λήψη όπως πάντα είναι η έκδοση A και τίποτα δεν την αγγίζει. Το αντίγραφο είναι η έκδοση B, κάτω από την ίδια κάρτα: το κουμπί EQ της κάρτας παίζει την A και κάθε B από το ίδιο δευτερόλεπτο, κατεβάζει μια B, τη διαγράφει και φέρνει πίσω μια διαγραμμένη. Το πολύ μία B ανά προεπιλογή. Η κάρτα στον κάδο παίρνει και τις δύο, και οι δύο γυρίζουν.
+
+Η προεπιλογή επιλέγεται από τις λέξεις του ύφους, ετικέτα προς ετικέτα από την πρώτη: αποφασίζει το πρώτο είδος του πίνακα· χωρίς είδος, το πρώτο όργανο· χωρίς κανένα από τα δύο, *Δάμασε την άμμο*. Το κουμπί δίπλα στον διακόπτη δείχνει την προεπιλογή και την καμπύλη της· εκεί διαλέγεις και μία προεπιλογή για όλα τα τραγούδια.
+
+| Προεπιλογή | Είδη | Όργανα |
+| --- | --- | --- |
+| Καθαρότητα ομιλίας | `spoken word`, `audiobook`, `narration`, `podcast`, `poetry reading` | — |
+| Χιπ-χοπ και τραπ | `hip-hop`, `hip hop`, `hiphop`, `rap`, `trap`, `drill`, `boom bap`, `phonk`, `grime`, `reggaeton`, `dancehall` | `808`, `808s`, `trap drums`, `turntables`, `scratches` |
+| Ροκ | `rock`, `pop rock`, `metal`, `metalcore`, `punk`, `grunge`, `hardcore`, `shoegaze`, `blues rock`, `rock ballad`, `power ballad`, `rock opera`, `rock anthem` | `distorted guitar`, `distorted guitars`, `electric guitar`, `electric guitars`, `overdriven guitar`, `power chords`, `double kick` |
+| Ηλεκτρονική | `electronic`, `electronica`, `edm`, `house`, `techno`, `trance`, `dubstep`, `drum and bass`, `drum & bass`, `dnb`, `synthwave`, `synth-pop`, `synthpop`, `synth pop`, `electropop`, `eurodance`, `electro`, `breakbeat`, `idm`, `hardstyle`, `industrial`, `disco` | `synth`, `synths`, `synthesizer`, `synthesizers`, `drum machine`, `arpeggiator`, `four-on-the-floor` |
+| Τζαζ | `jazz`, `swing`, `bebop`, `bossa nova`, `big band`, `ragtime`, `dixieland`, `smooth jazz` | `saxophone`, `sax`, `upright bass`, `double bass`, `brushed drums`, `muted trumpet`, `vibraphone` |
+| Κλασική | `classical`, `orchestral`, `symphonic`, `symphony`, `baroque`, `opera`, `operatic`, `chamber`, `choral`, `a cappella`, `gregorian`, `cinematic`, `film score`, `soundtrack`, `romantic era`, `oratorio`, `requiem`, `neoclassical`, `ambient`, `new age` | `strings`, `string quartet`, `orchestra`, `choir`, `harpsichord`, `pipe organ`, `cello`, `violin`, `violins`, `french horn`, `timpani`, `grand piano` |
+| Ακουστική | `acoustic`, `folk`, `country`, `bluegrass`, `singer-songwriter`, `americana`, `bard song`, `klezmer`, `celtic`, `flamenco`, `fado`, `unplugged`, `campfire` | `acoustic guitar`, `acoustic guitars`, `nylon guitar`, `banjo`, `mandolin`, `ukulele`, `fiddle`, `harmonica`, `accordion`, `bandura`, `balalaika`, `bouzouki`, `harp` |
+| Πιο ζεστό | `soul`, `r&b`, `rnb`, `funk`, `lo-fi`, `lofi`, `blues`, `gospel`, `reggae`, `dub`, `neo-soul`, `motown`, `chanson`, `lullaby` | `rhodes`, `hammond`, `hammond organ`, `electric piano`, `fretless bass` |
+| Ποπ | `pop`, `worship`, `schlager`, `j-pop`, `k-pop`, `dance`, `indie`, `musical`, `christian`, `ballad`, `power pop`, `estrada` | `piano`, `handclaps`, `claps` |
+
+Η **Δοκιμή EQ…** στο μενού μιας λήψης σε αφήνει να ακούσεις τις προεπιλογές σε μια έτοιμη λήψη, με εναλλαγή A και B στο ίδιο δευτερόλεπτο, και να κρατήσεις μία ως B. Με πολλές λήψεις επιλεγμένες σε δικό σου χώρο εφαρμόζεται σε όλες· ποτέ στο «Όλοι οι χώροι».
+
+Οι κορυφές της B μένουν σε εκείνες της A: όπου τις ανεβάζει η καμπύλη, όλο το αντίγραφο χαμηλώνει με μία απλή απολαβή, που φαίνεται στο μενού του κουμπιού EQ. Δεν υπάρχει συμπιεστής ούτε περιοριστής. Μια B δεν ξαναπερνά ποτέ από ισοσταθμιστή ή άλλη επεξεργασία: ο Γυαλιστής παίρνει την A και το βήμα του **Ισοσταθμιστής** εφαρμόζει την ίδια προεπιλογή. Στο API είναι το `auto_eq` του `POST /api/v1/songs`: `true` ή μια προεπιλογή όπως `"rock"`.
+
 ### Δημιουργία παρτιτούρας ABC, και Παραγωγή <!-- #create-abc-score-and-generate -->
 
 - Η **Δημιουργία παρτιτούρας ABC** (Ρύθμιση → Παρτιτούρα, κάτω από το *Τη γράφει το μοντέλο*, δίπλα στις **Πολλές παρτιτούρες**) γράφει την παρτιτούρα και σταματά: διάβασέ την, διόρθωσέ την, και τότε η *Παραγωγή* αποδίδει ακριβώς αυτή την παρτιτούρα. Μια παρτιτούρα που υπάρχει ήδη στο πεδίο αντικαθίσταται, αφού ερωτηθείς.

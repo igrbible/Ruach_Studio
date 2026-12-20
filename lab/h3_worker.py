@@ -131,10 +131,14 @@ while True:
         part.replace(out)
         done = dict(spec, status="done", seconds_made=round((frames - 1) / FPS, 3), took_s=round(time.time() - t1, 1),
                     peak_gb=round(torch.cuda.max_memory_allocated(dev) / 2**30, 2), gpu=a.gpu)
-        run.with_suffix(".done").write_text(json.dumps(done, ensure_ascii=False), encoding="utf-8")
+        tmp = run.with_suffix(".done.part")                 # HERESY 3461: whole or not at all (the collector reads .done every 10 s)
+        tmp.write_text(json.dumps(done, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(run.with_suffix(".done"))
     except Exception as e:  # noqa: BLE001
-        run.with_suffix(".failed").write_text(json.dumps(dict(spec, status="failed", error=f"{type(e).__name__}: {e}"[:600],
-                                                               trace=traceback.format_exc()[-1500:]), ensure_ascii=False), encoding="utf-8")
+        tmp = run.with_suffix(".failed.part")               # HERESY 3461
+        tmp.write_text(json.dumps(dict(spec, status="failed", error=f"{type(e).__name__}: {e}"[:600],
+                                       trace=traceback.format_exc()[-1500:]), ensure_ascii=False), encoding="utf-8")
+        tmp.replace(run.with_suffix(".failed"))
         if isinstance(e, torch.OutOfMemoryError) or "CUDA" in str(e):   # a CUDA error spoils the process (an «unknown error» came after an OOM, 29.10):
             run.unlink(missing_ok=True)                            # it leaves, and the next shot starts a fresh worker
             say(status="gone", why="cuda: " + str(e)[:200])

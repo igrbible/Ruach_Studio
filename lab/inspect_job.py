@@ -20,6 +20,7 @@
 
     inspect_job.py AUDIO OUT.json
 """
+from pathlib import Path
 import json, subprocess, sys, time
 import numpy as np
 import soundfile as sf
@@ -227,5 +228,5 @@ for line in p.stderr.splitlines():
                 pass
 R["loudness"] = lo
 R["took"] = round(time.time() - t0, 1)
-json.dump(R, open(out, "w", encoding="utf-8"), ensure_ascii=False)
+Path(out).write_text(json.dumps(R, ensure_ascii=False), encoding="utf-8")
 print(json.dumps({"ok": True, "took": R["took"]}))

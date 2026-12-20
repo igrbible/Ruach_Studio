@@ -28,6 +28,7 @@ import artist_loras                                   # HERESY 1316: the adapter
 import paths                                          # HERESY 2330: where the weights live
 import artist_recipes                                 # HERESY 2332: his two ComfyUI workflows, the lab's side
 import seedvr2_grain                                  # HERESY 2276: SeedVR2 as a pass of the upscale
+import winx                                           # HERESY 3469: a painter ended and its pipes closed
 
 HERE = Path(__file__).resolve().parent
 H = {}                     # the lab's own parts (setup): kit, jobs, lock, wait_card, turn, free_gpu, say, take_dir, pair, copy, painter, py; 1337: outputs, frozen
@@ -93,7 +94,7 @@ def run_dir(rid):
 
 def read(d):
     try:
-        return json.load(open(d / "run.json", encoding="utf-8"))
+        return json.loads(Path(d / "run.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -1021,10 +1022,18 @@ def _part(d, run, job, gpu, only, lock, lives, out):
                     continue
                 with lock:
                     _row(d, run, gpu, only, lives, row)
-            p.wait(timeout=60)
+            try:
+                p.wait(timeout=60)
+            except subprocess.TimeoutExpired:            # HERESY 3456: a painter hung past its output is ended, never left holding its card
+                p.kill()
+                p.wait()
         finally:
             seen["over"] = True
-        t.join(timeout=5)
+            if p.poll() is None:                     # HERESY 3469: a throw while its pictures were read: the painter ended, not left on its card
+                p.kill()
+                p.wait()
+            t.join(timeout=5)
+            winx.end_proc(p)                         # HERESY 3469: its pipes closed
         out.update(code=p.returncode, why=seen.get("why"), errs=list(errs))
     except Exception as e:                           # said as the run's failure, never lost in a thread
         out.update(code=-1, why=f"the painter on GPU {gpu} could not run: {e}")
@@ -1108,6 +1117,7 @@ class Served:
                     self.ok = False
                 continue
             self.rows.put(row)
+        self.p.stdout.close()                                # HERESY 3469: its reader closes the pipe at its end
         self.ok = False
         self.rows.put(None)
         with SLOCK:
@@ -1120,6 +1130,7 @@ class Served:
             self.seen["t"] = time.time()
             if "it/s" in x or "s/it" in x:
                 self.seen["painting"] = True
+        self.p.stderr.close()                                # HERESY 3469
 
     def alive(self):
         return self.ok and self.p.poll() is None
@@ -1135,7 +1146,7 @@ class Served:
         self.ok = False
         if self.p.poll() is None:
             self.p.terminate()
-            threading.Timer(5, lambda p=self.p: p.poll() is None and p.kill()).start()
+        threading.Timer(5, lambda p=self.p: winx.end_proc(p, readers=True)).start()   # HERESY 3469: killed past 5 s, waited, its stdin closed
 
 
 def _served(gpu, ram_gb):
@@ -1965,14 +1976,14 @@ def covers_of(items):
     found, root = {}, H.get("outputs")
     for a in sorted(root.glob("*/artwork.json")) if root and root.is_dir() else []:
         try:
-            m = json.load(open(a, encoding="utf-8"))
+            m = json.loads(Path(a).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         k = (str(m.get("run") or ""), str(m.get("file") or ""))
         if k not in want or not (a.parent / "artwork.jpg").is_file():
             continue
         try:
-            title = json.load(open(a.parent / "meta.json", encoding="utf-8")).get("title") or a.parent.name
+            title = json.loads(Path(a.parent / "meta.json").read_text(encoding="utf-8")).get("title") or a.parent.name
         except (OSError, ValueError):
             title = a.parent.name
         found.setdefault(k, []).append({"name": a.parent.name, "title": title})
@@ -2042,7 +2053,7 @@ def cover_refs(roots):
     for root in roots:
         for a in list(root.glob("*/artwork.json")) + list(root.glob("*/artwork-removed/*.json")) if root.is_dir() else []:
             try:
-                rid = json.load(open(a, encoding="utf-8")).get("run")
+                rid = json.loads(Path(a).read_text(encoding="utf-8")).get("run")
             except (OSError, ValueError, AttributeError):
                 continue
             if rid:
@@ -2135,14 +2146,14 @@ def _covers(frozen):
         if not keep.is_dir():
             continue
         try:
-            title = json.load(open(d / "meta.json", encoding="utf-8")).get("title") or d.name
+            title = json.loads(Path(d / "meta.json").read_text(encoding="utf-8")).get("title") or d.name
         except (OSError, ValueError):
             title = d.name
         for f in keep.glob("*.jpg"):
             if not STAMP_RE.match(f.stem):
                 continue
             try:
-                meta = json.load(open(f.with_suffix(".json"), encoding="utf-8"))
+                meta = json.loads(Path(f.with_suffix(".json")).read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 meta = {}
             out.append({"take": d.name, "title": title, "stamp": f.stem, "when": int(f.stat().st_mtime), "bytes": _size(f, f.with_suffix(".json")),
@@ -2185,7 +2196,7 @@ def cover_versions(take):
             if not STAMP_RE.match(f.stem):
                 continue
             try:
-                meta = json.load(open(f.with_suffix(".json"), encoding="utf-8"))
+                meta = json.loads(Path(f.with_suffix(".json")).read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 meta = {}
             out.append({"stamp": f.stem, "when": int(f.stat().st_mtime), "painter": meta.get("painter") or "", "prompt": str(meta.get("prompt") or "")[:300],
@@ -2323,14 +2334,14 @@ def prompt_for(name):
     """A prompt to start from: the one the take's artwork was drawn from, else one from its title and style."""
     d = H["take_dir"](name)
     try:
-        meta = json.load(open(d / "artwork.json", encoding="utf-8"))
+        meta = json.loads(Path(d / "artwork.json").read_text(encoding="utf-8"))
         if str(meta.get("prompt") or "").strip():
             return {"prompt": meta["prompt"].strip(), "from": "artwork"}
     except (OSError, ValueError, AttributeError):
         pass
     req = {}
     try:
-        req = json.load(open(d / "request.json", encoding="utf-8"))
+        req = json.loads(Path(d / "request.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         pass
     title = str(req.get("title") or name).strip()

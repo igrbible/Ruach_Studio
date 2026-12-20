@@ -43,6 +43,7 @@
     return all.filter(function (t) { var r = Cn && Cn.row ? Cn.row(t.name) : null; return !!r && r.realm === "reader"; });
   }
   function voicePaint() {
+    tlkPaint();                                           // HERESY 3475: the look of the words is the plan's too
     var box = $("vdVoice"), p = state.plan;
     if (!box) return;
     var v = p && p.exists && p.voice && p.voice.take ? p.voice : null, took = v ? narratorTakes().filter(function (t) { return t.name === v.take; })[0] : null;
@@ -198,6 +199,8 @@
   function load() {
     var t = state.take;
     state.plan = null; state.dirty = false; state.cur = 0;   // HERESY 1940: a new take from its first shot
+    state.busy = false; state.h3 = null; state.sr = null; state.frames = null;   // HERESY 3463: the last take's wait and its jobs not carried over
+    clearTimeout(state.h3timer); clearTimeout(state.srtimer); clearTimeout(state.frtimer);
     state.readErr = "";                               // HERESY 2346: what of this take could not be read, kept over the shots' count
     TRK.rowsOf = "";                                  // HERESY 2432: its timing asked again (a take opened before Whisper timed it kept K1 empty after)
     lookPaint();                                      // HERESY 2010: the take's own look on its button
@@ -213,7 +216,7 @@
     state.busy = true; paint(); say(tr("hearing the take: its lines in time…"));
     (function ask(n) {
       api("/video/plan", { name: t.name }).then(function (p) {
-        if (state.take !== t) return;
+        if (state.take !== t) { state.busy = false; paint(); return; }   // HERESY 3463 (the audit of 17.12.2026): another take opened meanwhile: the room not held
         if (p.__status === 202) { if (n > 240) throw new Error(tr("the timing did not come")); return setTimeout(function () { ask(n + 1); }, 2500); }
         state.busy = false; state.plan = p; state.dirty = false; paint(); say(tr("{0} shots").replace("{0}", p.shots.length));
       }).catch(function (e) { state.busy = false; paint(); say(e.message, true); });
@@ -566,7 +569,7 @@
     api("/video/clip-view", { name: t.name, shape: clipShape() }).then(function poll() {
       return new Promise(function (ok) { setTimeout(ok, 2000); }).then(function () { return api("/video/clip-view?name=" + encodeURIComponent(t.name) + "&shape=" + encodeURIComponent(clipShape())); })
         .then(function (b) {
-          if (state.take !== t) return;
+          if (state.take !== t) { MON.making = false; srcPaint(); return; }   // HERESY 3463: another take opened: the button not left «making…» for good
           if (b.__status === 202) return poll();
           if (b.status === "failed") throw new Error(b.error || "failed");
           MON.making = false; MON.view = !!(b.view && b.view.exists);
@@ -739,7 +742,9 @@
       if (was === "running" && b.exists) {
         srcShow("clip");                                  // HERESY 2392: the clip just cut in sight
         var shots = (state.plan && state.plan.shots) || [];
-        say(tr("the clip: {0} of {1} shots with their own picture").replace("{0}", shots.filter(function (s) { return s.frame; }).length).replace("{1}", shots.length));
+        var made = b.settings || {}, whole = made.words && made.lines ? made.lines - (made.lines_by_word || 0) : 0;   // HERESY 3475: asked word by word, shown by the line: said
+        say(tr("the clip: {0} of {1} shots with their own picture").replace("{0}", shots.filter(function (s) { return s.frame; }).length).replace("{1}", shots.length) +
+          (whole > 0 ? " · " + (whole === made.lines ? tr("no word timings: the sung lines show whole") : tr("{0} of {1} sung lines have no word timings: shown whole").replace("{0}", whole).replace("{1}", made.lines)) : ""));
       }
     }).catch(function (e) {                            // said only when one was being cut: a lab without it (404) says nothing
       if (state.take !== t || clipShape() !== sh) return;
@@ -876,7 +881,7 @@
   }
   function getShelf(again) {
     if (LK.shelf && !again) return looksPaint();
-    fetch("/lab/luts").then(function (r) { return r.json(); }).then(function (d) { LK.shelf = d; looksPaint(); },
+    api("/luts").then(function (d) { LK.shelf = d; looksPaint(); },   // HERESY 3463: an error said, not painted as an empty shelf
       function (e) { var g = $("vdLooks") && $("vdLooks").querySelector(".vdl-grid"); if (g) g.innerHTML = '<p class="vdl-wait is-bad">' + esc(e.message) + "</p>"; });
   }
   function looksPaint() {
@@ -909,7 +914,91 @@
     } else fe.innerHTML = "";
   }
   function looksFetch() {
-    fetch("/lab/luts/fetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) { return r.json(); }).then(function () { getShelf(true); }, function (e) { say(e.message, true); });
+    api("/luts/fetch", {}).then(function () { getShelf(true); }, function (e) { say(e.message, true); getShelf(true); });   // HERESY 3463: a refusal said
+  }
+  // HERESY 3475 (Viktor 19.12.2026: a good, handsome video out of the box): the words' designed look, chosen per clip and kept in its plan: the title
+  // card, the sung line, the lower third, a section's marker and the end card drawn alike (lab/video_looks.py). The window: a still of each look over
+  // this clip's own picture, drawn by the renderer itself, any of the five parts in sight; which parts the titles show; whether the words can be lit
+  var TLK = { d: null, part: "card", n: 0 };
+  var TLK_NAME = { card: "Title card", line: "Sung line", lower: "Lower third", marker: "Section marker", end: "End card" };
+  function tlkOf() { return (state.plan && state.plan.titles_look) || ""; }
+  function tlkParts() { var p = state.plan; return (p && p.titles_parts) || ["card", "end"]; }
+  function tlkName(id) { var l = ((TLK.d && TLK.d.looks) || []).filter(function (x) { return x.id === id; })[0]; return l ? l.name : id.charAt(0).toUpperCase() + id.slice(1); }
+  function tlkPaint() {                                   // the button by the titles' template, which the plain titles alone use
+    var b = $("vdTitleLook"), s = $("vdClipTitleStyle"), id = tlkOf();
+    if (!b) return;
+    b.textContent = tr("Look of the words: {0}").replace("{0}", id ? tr(tlkName(id)) : tr("plain"));
+    b.setAttribute("aria-pressed", id ? "true" : "false");
+    b.disabled = !(state.plan && state.plan.exists);
+    if (s && s.disabled !== !!id) { s.disabled = !!id; if (window.HeresyChoices && window.HeresyChoices.refresh) window.HeresyChoices.refresh(s); }
+  }
+  function tlkClose() { var b = $("vdTitleLooks"); if (b) b.remove(); document.removeEventListener("keydown", tlkKey, true); }
+  function tlkKey(e) { if (e.key === "Escape" && $("vdTitleLooks")) { e.preventDefault(); e.stopPropagation(); tlkClose(); } }
+  function tlkTimed() {                                   // how many sung lines Whisper timed by the word
+    var rows = tlRows();
+    if (!rows && TRK.asked !== state.take.name) return "";
+    if (!rows) return tr("This take has no timing yet: make the plan or the lyrics' timing first, and the sung lines show");
+    var n = rows.filter(function (x) { return !x.guessed && (x.tt || []).some(function (y) { return !!y; }); }).length;
+    return n ? tr("Word by word: {0} of {1} sung lines have the words' own times; the others show whole").replace("{0}", n).replace("{1}", rows.length)
+      : tr("Whisper timed no word of this take: the sung lines show whole, not word by word");
+  }
+  function tlkSave(body) {
+    var t = state.take;
+    return settled().then(function () { return api("/video/save", Object.assign({ name: t.name }, body)); }).then(function (q) {
+      if (state.take !== t) return;
+      state.plan = q; paint(); tlkPaint(); tlkDraw();
+    }).catch(function (e) { say(e.message, true); });
+  }
+  function tlkOpen() {
+    if (!state.take || !state.plan || !state.plan.exists) return say(tr("No plan yet"), true);
+    tlkClose();
+    var back = document.createElement("div");
+    back.className = "vdl-back"; back.id = "vdTitleLooks";
+    back.innerHTML = '<div class="vdl-box" role="dialog" aria-modal="true" aria-label="' + esc(tr("The look of the words")) + '"><div class="vdl-head"><b class="vdl-title">' + esc(tr("The look of the words")) + "</b>" +
+      '<span class="vdl-packs" role="group" data-tlk="parts" aria-label="' + esc(tr("The part in sight")) + '"></span>' +
+      '<button type="button" class="btn ghost small vdl-x" data-tlkx aria-label="' + esc(tr("Close")) + '" data-tip="' + esc(tr("Close")) + '">×</button></div>' +
+      '<div class="vdl-grid tlk-grid" role="listbox"></div>' +
+      '<div class="vdl-foot"><span class="label">' + esc(tr("On the clip")) + '</span><span class="vdl-packs" role="group" data-tlk="shown"></span><span class="vdl-about row-hint"></span></div></div>';
+    document.body.appendChild(back);
+    back.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("button");
+      if (e.target === back || (b && b.hasAttribute("data-tlkx"))) return tlkClose();
+      if (!b) return;
+      if (b.dataset.tlkPart) { TLK.part = b.dataset.tlkPart; return tlkDraw(); }
+      if (b.dataset.tlkOn) {
+        var k = b.dataset.tlkOn;
+        if (k === "line") { $("vdClipLyrics").click(); return tlkDraw(); }
+        if (!state.clipTitles) $("vdClipTitles").click();
+        var now = tlkParts().slice(), at = now.indexOf(k);
+        if (at >= 0) now.splice(at, 1); else now.push(k);
+        return tlkSave({ titles_parts: now });
+      }
+      if (b.dataset.tlkId && !state.clipTitles && !state.clipLyrics) $("vdClipTitles").click();   // a look chosen is a look seen
+      if (b.dataset.tlkId != null) tlkSave({ titles_look: b.dataset.tlkId });
+    });
+    document.addEventListener("keydown", tlkKey, true);
+    tlkDraw();
+    settled().then(function () { return TLK.d || api("/video/title-looks"); }).then(function (d) { TLK.d = d; TLK.n++; tlkDraw(); tlkPaint(); },
+      function (e) { var g = back.querySelector(".tlk-grid"); if (g) g.innerHTML = '<p class="vdl-wait is-bad">' + esc(e.message) + "</p>"; });
+  }
+  function tlkDraw() {
+    var box = $("vdTitleLooks"), d = TLK.d, t = state.take;
+    if (!box || !t) return;
+    var tab = function (attr, k, on, off) { return '<button type="button" class="mx-ms vdl-pack' + (on ? " is-on" : "") + '" ' + attr + '="' + k + '" aria-pressed="' + on + '"' + (off ? " disabled" : "") + ">" + esc(tr(TLK_NAME[k])) + "</button>"; };
+    var cur = tlkOf(), shown = tlkParts(), all = ["card", "line", "lower", "marker", "end"];
+    box.querySelector('[data-tlk="parts"]').innerHTML = all.map(function (k) { return tab("data-tlk-part", k, TLK.part === k); }).join("");
+    box.querySelector('[data-tlk="shown"]').innerHTML = all.map(function (k) { return tab("data-tlk-on", k, k === "line" ? !!state.clipLyrics : !!state.clipTitles && shown.indexOf(k) >= 0, !cur && k !== "line"); }).join("");
+    box.querySelector(".vdl-about").textContent = tlkTimed();
+    var g = box.querySelector(".tlk-grid"), p = state.plan, sh = clipShape();
+    if (!d) { g.innerHTML = window.HeresyWait ? window.HeresyWait.panel(tr("Reading the looks…")) : ""; return; }
+    var key = [TLK.n, p.clip_title, p.author, p.verse, p.credits, p.font_titles, p.font_lyrics].join("|"), h = 0;
+    for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;   // what the stills say: another title, another address
+    g.dataset.shape = sh;
+    g.innerHTML = [{ id: "", name: "plain" }].concat(d.looks).map(function (x) {
+      var on = cur === x.id, pic = x.id ? '<img loading="lazy" alt="" src="/lab/video/title-look.jpg?name=' + encodeURIComponent(t.name) + "&id=" + x.id + "&part=" + TLK.part + "&shape=" + encodeURIComponent(sh) + "&k=" + h + '" />' :
+        '<span class="tlk-plain">' + esc(tr("White letters with a dark edge, as before")) + "</span>";
+      return '<button type="button" class="vdl-tile' + (on ? " is-on" : "") + '" role="option" aria-selected="' + on + '" data-tlk-id="' + x.id + '">' + pic + '<span class="vdl-name">' + esc(tr(x.name)) + "</span></button>";
+    }).join("");
   }
   function clipMake() {
     var t = state.take, labels = {};
@@ -937,6 +1026,7 @@
   function charLine(c) {
     var chars = String((c.look || {}).characters || "").trim(), words = String(c.hero_words || "").trim();
     if (!words || !(state.plan && state.plan.hero)) return chars;
+    if (chars.toLowerCase().indexOf(words.toLowerCase()) >= 0) return chars;   // HERESY 3458: his words already the look's characters (a first part past four words): once, not twice
     var first = words.split(",")[0].trim(), name = first.split(/\s+/).length <= 4 ? first.toLowerCase() : "";
     var parts = chars.split(";").map(function (x) { return x.trim(); }).filter(Boolean);
     for (var k = 0; name && k < parts.length; k++) if (parts[k].toLowerCase().indexOf(name) >= 0) { parts[k] = words; return parts.join("; "); }
@@ -1345,7 +1435,7 @@
           TRK.rows = d.rows.filter(function (r) { return r && r.start != null && r.end != null && String(r.text || "").trim(); })
             .sort(function (a, b) { return a.start - b.start; });
           tlPaint();
-        }).catch(function () { /* not timed: K1 shows the shots' words */ });
+        }).catch(function () { /* not timed: K1 shows the shots' words */ }).then(function () { if (TRK.rowsOf === take.name) { TRK.asked = take.name; tlkDraw(); } });
     }
     return TRK.rows;
   }
@@ -1356,6 +1446,15 @@
     var credits = String(fieldOr("vdCredits", p.credits || "")).split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
     var sub = [fieldOr("vdAuthor", p.author || ""), fieldOr("vdVerse", p.verse || "")].map(function (x) { return String(x || "").replace(/\s+/g, " ").trim(); }).filter(Boolean).join(" · ");
     var a = 0.4, te = Math.min(5, Math.max(1.5, end * 0.5));
+    if (p.titles_look) {                                  // HERESY 3475: a designed look's parts, where lab/video_looks.py spans() puts them
+      var on = function (k) { return tlkParts().indexOf(k) >= 0; }, e0 = Math.max(end - 7, (on("card") ? te : 0) + 0.3), last = on("end") && end - e0 >= 2;
+      if (!title) return out;
+      if (on("card")) out.push({ k: "title", t0: a, t1: te, text: title, sub: sub, style: "centre" });
+      if (on("lower") && !on("card")) out.push({ k: "title", t0: 1, t1: Math.min(8, Math.max(2, end * 0.6)), text: title, sub: sub, style: "lower" });
+      if (on("lower") && on("card")) { var lb = (last ? e0 : end) - 1; if (lb - 7 > te + 4) out.push({ k: "title", t0: lb - 7, t1: lb, text: title, sub: sub, style: "lower" }); }
+      if (last) out.push({ k: "credits", t0: e0, t1: end - 0.15, text: [title].concat(credits).join(" · "), lines: [title].concat(sub ? [sub] : [], credits) });
+      return out;
+    }
     if (style === "lower") { a = 1.0; te = Math.min(8, Math.max(2, end * 0.6)); } else if (style === "corner") te = Math.min(6, Math.max(1.5, end * 0.5));
     if (title) out.push({ k: "title", t0: a, t1: te, text: title, sub: sub, style: style });
     if (credits.length) { var c0 = Math.max(end - 7, title ? te + 0.2 : 0); out.push({ k: "credits", t0: c0, t1: Math.max(c0 + 1, end - 0.2), text: credits.join(" · "), lines: credits }); }
@@ -1574,6 +1673,7 @@
       var lit = clipVal("vdClipWords", "lines") === "words";
       html = line.words.map(function (w, k) {
         var at = line.tt ? line.tt[k] : null, done = lit && at ? t >= at[0] : !lit;
+        if (lit && state.plan && state.plan.titles_look && line.tt) { var nx = line.tt.slice(k + 1).filter(Boolean)[0]; done = !!at && t >= at[0] && t < (nx ? nx[0] : line.t1); }   // HERESY 3475: a look lights the word being sung alone
         return '<span class="' + (done ? "is-lit" : "") + '">' + esc(w) + "</span>";
       }).join(" ");
     } else if (!rows) html = esc(s ? s.words || "" : "");
@@ -2276,6 +2376,7 @@
       $("vdClipDraft").addEventListener("click", function () { state.clipDraft = !state.clipDraft; this.setAttribute("aria-pressed", state.clipDraft ? "true" : "false"); sideKeep("yue2.vdClipDraft", state.clipDraft ? "1" : ""); clipLoad(); });
     }
     if ($("vdClipLook")) $("vdClipLook").addEventListener("click", looksOpen);   // HERESY 2010
+    if ($("vdTitleLook")) $("vdTitleLook").addEventListener("click", tlkOpen);   // HERESY 3475
     lookPaint();
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && pickAt >= 0) pickClose(); });
     document.addEventListener("mousedown", function (e) { if (pickAt >= 0 && !e.target.closest("#vdPick, [data-vdpic], [data-vdheropick]")) pickClose(); });

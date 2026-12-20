@@ -31,6 +31,8 @@ The full description, for tools that read it: `GET /api/v1/openapi.json` (OpenAP
 | POST | `/api/v1/takes/NAME/debuzz` | `{strength: 0.1–1, source}` |
 | POST | `/api/v1/takes/NAME/remaster` | `{source, preset, lufs, tp, hz432, deess, cleanup, fade, formats}` (the Refiner's Remaster step) |
 | POST | `/api/v1/takes/NAME/upscale` | `{mode: subtle \| normal \| high \| extreme, variants: 1 \| 2, keep, source}` |
+| GET | `/api/v1/takes/NAME/eq` | the take's equalized versions B (the take itself is A), what is being made, the preset its style asks for, the deleted ones |
+| POST | `/api/v1/takes/NAME/eq` | `{preset}`: make a version B (no preset: the one its style asks for) · `{"delete": ID}` · `{"restore": TRASH_ID}` |
 | POST | `/api/v1/takes/NAME/lyrics-check` | `{source, again}`: Whisper against the lyrics, the result when ready |
 | GET | `/api/v1/workspaces` | the workspaces and how many takes each holds |
 | POST | `/api/v1/workspaces/WS` | `{op: "add" / "remove" / "move", names: [...], from: "…"}` |
@@ -54,6 +56,7 @@ POST /api/v1/songs
 - `music_seed`, `sound_seed`: to make a take again; left out, both are random.
 - `score_seed`: the score's own seed, the plan drawn on it while the music is drawn on `music_seed`; left out, the score is drawn on the music seed, as it always was (a take made before 2.1.0 is made again by its `music_seed` alone). A take keeps it as `abc_seed`.
 - `abc`: your own score, in YuE2's two-voice dialect (what the Creator's score drawer holds).
+- `auto_eq`: off by default. `true`: after the usual decode each take also gets an equalized version B, its preset picked by the style's words (the guide, *Auto-EQ: Versions A and B*, has the table); a preset's id (`rock`, `warm`, `tame_sand`…): that one. The take itself, A, is the same either way; the engine is never sent this field. B's peaks stay at A's by one plain gain, in its manifest as `measure.gain_db`.
 - `midi_b64`: a standard MIDI file, base64, as the song's melody (below). `midi_key`: the key to write it in when the file has none (`Em`, `Bb`, `F#m`…); `midi_ins`: `auto`, `keep` or `none` (below).
 - `duration`: seconds; left out, 180, or the MIDI file's own length.
 - Also passed on as they are: `loras`, `vae`, `steps`, `solver`, `cfg_scale`, `cfg_lyrics` (the lyrics' own guidance; left out, the engine's 1.6 for the guidance and the lyrics as it, where the Studio's page sends its own two, 2.4 and 1.6), `output_format` (WAV 24-bit unless asked otherwise). The engine checks them: one it refuses (a decoder not installed, steps past 160, a solver it does not know) comes back with the engine's own status, a 400, and its reason, as `{"error": "the engine refused: unknown decoder (see /props vaes)"}`; a 502 is an engine that failed or did not answer.

@@ -34,7 +34,7 @@ def shaved(x, sr, th, attack, release):
 def main():
     t0 = time.time()
     audio, outdir, pfile = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    p = json.load(open(pfile, encoding="utf-8"))
+    p = json.loads(Path(pfile).read_text(encoding="utf-8"))
     want = max(1.0, min(6.0, float(p.get("reduction", 3))))
     attack = max(1.0, min(50.0, float(p.get("attack", 10))))
     release = max(30.0, min(500.0, float(p.get("release", 120))))

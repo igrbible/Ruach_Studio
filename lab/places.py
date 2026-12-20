@@ -109,7 +109,7 @@ def _count_soon(name, real):
 def _settings():
     p = H["settings_file"]
     try:
-        return json.load(open(p, encoding="utf-8"))
+        return json.loads(Path(p).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {"saved_at": 0, "keys": {}}
 
@@ -171,7 +171,8 @@ def listing(refresh=False):
 
 def _studio_busy():
     try:
-        hw = json.load(urllib.request.urlopen(f"http://127.0.0.1:{H['studio_port']}/hardware", timeout=4))
+        with urllib.request.urlopen(f"http://127.0.0.1:{H['studio_port']}/hardware", timeout=4) as _resp:   # HERESY 3469: the answer's socket closed on every path
+            hw = json.load(_resp)
         return bool(hw.get("busy"))
     except urllib.error.URLError as e:
         if isinstance(getattr(e, "reason", None), ConnectionRefusedError):

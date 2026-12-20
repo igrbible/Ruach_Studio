@@ -342,15 +342,7 @@
       b.classList.toggle("is-in", !!v && !!f && v.indexOf(f) >= 0);
     });
   }
-  // and a name clicked goes onto the clipboard as well (its pointer always said copy), the page's own way, which works over
-  // plain http too (app.js ruachCopyText); the words say whether the clipboard took it
-  function said(words, text) {
-    if (!words) return;
-    var put = window.ruachCopyText || function (x) { return navigator.clipboard.writeText(x); };
-    Promise.resolve().then(function () { return put(text); })
-      .then(function () { return true; }, function () { return false; })
-      .then(function (ok) { state.hooks.toast(words + (ok ? " \u00b7 copied" : "")); });
-  }
+  // HERESY 3463: the clipboard's said(words, text) taken out: a second said() below had replaced it (toClip does that work)
   // HERESY 1169 (Viktor 08.10.2026: «нужен диалоговый попап, спрашивающий, что мы делаем. Переписываем или добавляем в конец
   // (новой строкой, и потом самостоятельный эджастмент)»): a name for the Style goes onto the clipboard at once (the click's own
   // gesture), then the question: at the end on a line of its own, or in place of the whole Style. Into an empty Style it goes

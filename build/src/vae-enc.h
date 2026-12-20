@@ -6,6 +6,7 @@
 // Downsample: 2x2x4x4x5x6 = 1920x (inverts the decoder upsample frame for frame)
 
 #pragma once
+#include "engine-fail.h"
 #include "vae.h"
 
 #include <string>
@@ -96,11 +97,11 @@ struct VAEEncoder {
 };
 
 // Load encoder weights from the same VAE GGUF (encoder.* tensors)
-static void vae_enc_load(VAEEncoder * m, const char * path) {
+static bool vae_enc_load(VAEEncoder * m, const char * path) {
     GGUFModel gf = {};
     if (!gf_load(&gf, path)) {
         fprintf(stderr, "[VAE-Enc] FATAL: cannot load %s\n", path);
-        exit(1);
+        engine_fail(std::string("cannot load ") + path);
     }
 
     // Encoder channel layout (mirror of decoder, bottom-up):
@@ -167,7 +168,9 @@ static void vae_enc_load(VAEEncoder * m, const char * path) {
     m->buf         = ggml_backend_alloc_ctx_tensors(ctx, m->backend);
     if (!m->buf) {
         fprintf(stderr, "[VAE-Enc] FATAL: failed to allocate weight buffer\n");
-        exit(1);
+        g_engine_no_room = true;   // HERESY 3477: said to the caller, who has models to let go of and the job to answer for
+        gf_close(&gf);
+        return false;
     }
     fprintf(stderr, "[VAE-Enc] Backend: %s, Weight buffer: %.1f MB\n", ggml_backend_name(m->backend),
             (float) ggml_backend_buffer_get_size(m->buf) / (1024 * 1024));
@@ -208,6 +211,7 @@ static void vae_enc_load(VAEEncoder * m, const char * path) {
 
     fprintf(stderr, "[VAE-Enc] Loaded: 6 blocks, downsample=1920x, F32 activations\n");
     gf_close(&gf);
+    return true;
 }
 
 // Build encoder graph: audio [T_audio, 2] -> [T_latent, 128]
@@ -246,6 +250,8 @@ static int vae_enc_compute(VAEEncoder *  m,
             ggml_backend_sched_reset(m->sched);
             ggml_free(m->graph_ctx);
             free(m->graph_buf);
+            m->graph_ctx = NULL;   // after ServeurpersoCom/yue2.cpp 9b79f1c (MIT): a failed malloc below left them freed twice
+            m->graph_buf = NULL;
         }
 
         size_t ctx_size = ggml_tensor_overhead() * 1024 + ggml_graph_overhead_custom(8192, false);

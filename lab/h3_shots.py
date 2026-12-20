@@ -111,8 +111,8 @@ def _spawn(kit, gpu, mode):
     cmd = winx.nice(5) + [str(_py(kit)), "-u", str(WORKER), "--gpu", str(gpu), "--spool", str(sp), "--idle", "600"]   # HERESY 2934
     if MODES[mode]["fast"]:
         cmd += ["--fast"]
-    log = open(sp / "worker.log", "ab")
-    subprocess.Popen(cmd, cwd=str(kit), stdout=log, stderr=subprocess.STDOUT, **winx.group_kwargs())   # HERESY 2934: its own group, on Windows too
+    with open(sp / "worker.log", "ab") as log:   # HERESY 3469: the lab's copy closed, the worker keeps its own
+        subprocess.Popen(cmd, cwd=str(kit), stdout=log, stderr=subprocess.STDOUT, **winx.group_kwargs())   # HERESY 2934: its own group, on Windows too
     (sp / "worker.json").write_text(json.dumps({"status": "loading", "pid": 0, "gpu": gpu, "at": time.time(), "spawned": True}), encoding="utf-8")
 
 
@@ -204,7 +204,12 @@ def _collect(kit):
     done = []
     for f in sorted(_root(kit).glob("gpu*-*/*.done")) if _root(kit).is_dir() else []:
         try:
-            job = json.loads(f.read_text(encoding="utf-8"))
+            try:
+                job = json.loads(f.read_text(encoding="utf-8"))
+            except ValueError:                              # HERESY 3461: a .done still being written (a worker before 3461) is read next time;
+                if time.time() - f.stat().st_mtime < 120:   # only one that stays unreadable is put aside as bad
+                    continue
+                raise
             vg.shot_video_set(kit, job["name"], job)
             f.replace(f.with_suffix(".set"))
             done.append(job["name"])
@@ -217,6 +222,7 @@ def _collect(kit):
 
 def status(kit, name):
     """A take's shots on their way: queued, running (with how long), failed (and why); and the workers."""
+    vg._file(kit, name)                                  # HERESY 3461: a take's name only (a «*» in a glob reached every take's jobs)
     collect(kit)
     jobs = []
     for sp in sorted(_root(kit).glob("gpu*-*")) if _root(kit).is_dir() else []:
@@ -251,6 +257,7 @@ def status(kit, name):
 
 def cancel(kit, name, i=None):
     """Queued shots of a take taken back (one, or all); a running one ends on its own."""
+    vg._file(kit, name)                                  # HERESY 3461: a take's name only (a «*» in a glob reached every take's jobs)
     n = 0
     for f in _root(kit).glob(f"gpu*-*/{name}--*.json") if _root(kit).is_dir() else []:
         if i is None or f.name.startswith(f"{name}--{int(i):03d}--"):

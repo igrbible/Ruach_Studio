@@ -106,7 +106,12 @@ BESIDE="(beside the engine, engine\\cuda and engine\\cpu)"
 NO_NATIVE="(the Windows package brings it beside the engine, engine\\cuda and engine\\cpu; one made without it does not carry it"
 native_here() { local n="$1" k; shift; for k in "$@"; do [ -f "$ROOT/engine/$k/$n.exe" ] && return 0; done; return 1; }
 ART_ENV_HOW="lab/install-venv.sh --art"; [ $ON_WIN = 1 ] && ART_ENV_HOW="which the Windows install does not make yet: the Artist paints on Linux for now"
-SEP="$(venv_exe .venv audio-separator)"
+# HERESY 3472 (kagefu, #42): audio-separator run by the venv's own Python, never by its launcher (.venv\Scripts\audio-separator.exe is uv's
+# trampoline, which keeps the path of the python.exe it was made beside: «uv trampoline failed to canonicalize script path» once the install
+# moved or was unpacked elsewhere; 3429's case of hf.exe). SEP_PY is that Python; SEP the module's entry, run by it
+SEP_PY="$(venv_exe .venv python)"
+SEP=(-c 'import sys; from audio_separator.utils.cli import main; sys.argv[0] = "audio-separator"; sys.exit(main())')
+sep_ready() { [ -x "$SEP_PY" ] && "$SEP_PY" -c 'import importlib.util, sys; sys.exit(importlib.util.find_spec("audio_separator") is None)' 2>/dev/null; }
 PINS="$ROOT/heresy/hf-revisions.txt"
 G=$'\e[1;32m' Y=$'\e[1;33m' R=$'\e[1;31m' D=$'\e[2m' X=$'\e[0m'
 if [ -n "${NO_COLOR:-}" ] || [ ! -t 1 ]; then G="" Y="" R="" D="" X=""; fi
@@ -246,7 +251,9 @@ settle() {     # settle INCLUDE…: every whole file models/.incoming/ holds tha
 hf_into() {
   local what=$1 repo=$2 rev out rc wrong place strip dir; shift 2; rev=$(pin "$repo")   # wrong, not odd: say_odd counts in the global odd
   local tag="($repo @ ${rev:0:7})"; [ "$rev" = main ] && tag="($repo @ main: not pinned)"
-  place=$(hf_place "$@" 2>&1) || { say_fail "$what" "$tag: lab/paths.py's map: ${place:-no place for $1}"; return; }
+  # HERESY 3460 (kagefu, #42): the map's words on stderr never into the data (they went into STRIP, and every file of a group was looked for
+  # under a doubled prefix: «N problem(s) in N expected file(s)»); asked again for them only when the map fails
+  place=$(hf_place "$@" 2>/dev/null) || { place=$(hf_place "$@" 2>&1 >/dev/null); say_fail "$what" "$tag: lab/paths.py's map: ${place:-no place for $1}"; return; }
   strip=${place%%$'\t'*}; dir="$ROOT/${place#*$'\t'}"
   out=$(hf_complete "$repo" "$rev" "$dir" --strip "$strip" --include "$@" 2>&1); rc=$?
   case $rc in
@@ -271,9 +278,9 @@ hf_into() {
   # (found by their content). A check that names more than it shows («… and N more») fetches the whole pattern, as before.
   # HERESY 2330: the check names them without the repo's prefix: it goes back on for the download
   local need inc=("$@")
-  need=$( { printf '%s\n' "$out" | sed -n 's/^[[:space:]]*\(.*\): missing$/\1/p'; printf '%s\n' "$wrong"; } | sed '/^$/d' | sed "s|^|$strip|")
+  need=$( { printf '%s\n' "$out" | sed -n 's/^[[:space:]]*\(.*\): missing$/\1/p'; printf '%s\n' "$wrong"; } | sed '/^$/d' | while IFS= read -r l; do printf '%s%s\n' "$strip" "$l"; done)   # 3460: the prefix as text, not as a sed program
   printf '%s\n' "$out" | grep -q '\.\.\. and [0-9]* more' && need=""
-  [ -n "$need" ] && mapfile -t inc <<< "$need"
+  if [ -n "$need" ]; then inc=(); while IFS= read -r l; do inc+=("$l"); done <<< "$need"; fi   # 3460: no mapfile in bash 3.2 (macOS)
   mkdir -p "$RS_INCOMING"
   # HERESY 2380 (Viktor 11.11.2026: «Тройного сторожа на выгрузках и скачиваниях моделей»): each file into .incoming only at the pin, of the pinned size
   # and with our manifest's SHA-256; settle moves what this call asked for, so nothing older lying in .incoming replaces a file of a room
@@ -320,9 +327,9 @@ sep_model() {
   if [ $MODE = check ]; then say_miss "$dir" "(audio-separator: $model)"; return; fi
   # 08.11.2026 (Viktor's AppImage ended «failed 2» for stems he never chose): no audio-separator is no failure but a step not taken:
   # the stems need the full lab (its torch), which an AppImage does not carry
-  [ -x "$SEP" ] || { say_miss "$dir" "(needs audio-separator, which comes with the full lab: bash lab/install-venv.sh)"; return; }
+  sep_ready || { say_miss "$dir" "(needs audio-separator, which comes with the full lab: bash lab/install-venv.sh)"; return; }   # 3472
   mkdir -p "$dir"
-  again "$SEP" --download_model_only -m "$model" --model_file_dir "$dir"
+  again "$SEP_PY" "${SEP[@]}" --download_model_only -m "$model" --model_file_dir "$dir"
   ok=1; for f in "$@"; do [ -s "$dir/$f" ] || ok=0; done
   if [ $ok = 1 ]; then say_got "$dir" "(audio-separator: $model)"; else say_fail "$model" "→ $dir: $(why)"; fi
 }
@@ -331,7 +338,12 @@ sep_model() {
 clone() {
   local url=$1 dir=$2
   if [ -d "$dir/.git" ]; then say_here "$dir" "(git $(git -C "$dir" log -1 --format=%h 2>/dev/null))"; return; fi
+  # HERESY 3472 (kagefu, #42: vendor/UniverSR «missing», then «failed» on every fetch): the Windows package and launcher/fetch_heresy.py bring the
+  # code from GitHub's archive at a pinned commit, no .git, its commit in .ruach-commit: here, as the twin says; a folder there that is neither
+  # is said, never a git clone into it that can only fail
+  if [ -s "$dir/.ruach-commit" ]; then say_here "$dir" "($(head -c 7 "$dir/.ruach-commit"): the code from GitHub's archive)"; return; fi
   if [ $MODE = check ]; then say_miss "$dir" "($url)"; return; fi
+  if [ -d "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then say_fail "$dir" "($url: the folder is there and is no git clone: set it aside, then fetch again)"; return; fi
   if git clone -q --depth 1 "$url" "$dir"; then say_got "$dir" "($url)"; else say_fail "$dir" "($url)"; fi
 }
 
@@ -436,7 +448,11 @@ if want stemmers; then
   part stemmers "Stemmer engines: six and eight stems (BS-Roformer-SW, becruily's karaoke, the winds) and the Refiner's other separators, BS-Roformer-Leap Xe, the aufr33 karaoke, MDX23C DrumSep and HTDemucs 6s (4.6 GB)"
   held() {   # held FILE SHA256: a file here that is not the copy the Studio was checked with is said, never used quietly
     [ $MODE = check ] || [ ! -s "$1" ] && return 0
-    [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || say_odd "${1#"$ROOT"/}" "(not the SHA-256 of the copy the Studio was checked with: --replace after deleting it fetches it again)"
+    [ "$("$HPY" -c 'import hashlib,sys
+h=hashlib.sha256()
+f=open(sys.argv[1],"rb")
+for b in iter(lambda: f.read(1<<20), b""): h.update(b)
+print(h.hexdigest())' "$1")" = "$2" ] || say_odd "${1#"$ROOT"/}" "(not the SHA-256 of the copy the Studio was checked with: --replace after deleting it fetches it again)"
   }
   # HERESY 3091: six and eight's own, which the Studio split with on the Forge alone; HERESY 3093: in this opt-in part, never at start: BS-Roformer-SW (its author's repo is gone: audio-separator's copy),
   # becruily's karaoke (the bytes of his own repo at 93a5634), UVR's 17_HP-Wind_Inst (UVR's release) with the VR models' data audio-separator reads
@@ -448,8 +464,8 @@ if want stemmers; then
   sep_model 17_HP-Wind_Inst-UVR.pth "$RS_REFINER_SEPARATION/vr" 17_HP-Wind_Inst-UVR.pth
   held "$RS_REFINER_SEPARATION/vr/17_HP-Wind_Inst-UVR.pth" acc6d472b4b478da9c9ab5af45b167749e05a7f65b30c7d5988b3700a513aeee
   # the VR models' data (no pin: its authors' list moves on), so the winds' first split needs no network; not a verdict, said when it does not come
-  if [ $MODE != check ] && [ -s "$RS_REFINER_SEPARATION/vr/17_HP-Wind_Inst-UVR.pth" ] && [ -x "$ROOT/.venv/bin/python" ]; then
-    "$ROOT/.venv/bin/python" -I - "$RS_REFINER_SEPARATION/vr" <<'PY' || echo "${D}          the VR models' data did not come: the winds' first split fetches it${X}"
+  if [ $MODE != check ] && [ -s "$RS_REFINER_SEPARATION/vr/17_HP-Wind_Inst-UVR.pth" ] && [ -x "$(venv_exe .venv python)" ]; then   # 3460: Scripts\python.exe on Windows
+    "$(venv_exe .venv python)" -I - "$RS_REFINER_SEPARATION/vr" <<'PY' || echo "${D}          the VR models' data did not come: the winds' first split fetches it${X}"
 import json, os, sys, urllib.request
 d = sys.argv[1]
 for name, url in (("vr_model_data.json", "https://raw.githubusercontent.com/TRvlvr/application_data/main/vr_model_data/model_data_new.json"),
@@ -871,7 +887,7 @@ if [ -n "$BACKBONE" ]; then
       read -r answer; case "$answer" in y|Y|yes|да|Да) ;; *) go=0; echo "${D}          not downloaded${X}" ;; esac
     fi
     if [ $go = 1 ]; then
-      if again "$ROOT/download-models.sh" --quant "$BACKBONE" && [ -s "$B_FILE" ]; then say_got "$B_FILE" "(download-models.sh, $B_SIZE)"
+      if again bash "$ROOT/download-models.sh" --quant "$BACKBONE" && [ -s "$B_FILE" ]; then say_got "$B_FILE" "(download-models.sh, $B_SIZE)"
       else say_fail "$B_FILE" "(download-models.sh: $(why))"; fi
     fi
   fi
@@ -1013,10 +1029,10 @@ fi
 if want loras; then
   part loras "LoRAs: the Kit's library and Ruach Studio's own"
   if [ $MODE = check ]; then
-    if "$ROOT/tools/download-loras.sh" --verify >"$LOG" 2>&1; then say_here "loras/ (the Kit's library)" "(tools/download-loras.sh)"
+    if bash "$ROOT/tools/download-loras.sh" --verify >"$LOG" 2>&1; then say_here "loras/ (the Kit's library)" "(tools/download-loras.sh)"
     else say_miss "loras/ (the Kit's library)" "(tools/download-loras.sh: $(why))"; fi
   else
-    if again "$ROOT/tools/download-loras.sh"; then
+    if again bash "$ROOT/tools/download-loras.sh"; then
       sum=$(grep -a "^loras" "$LOG" | tail -1 | sed 's/\x1b\[[0-9;]*m//g' | tr -s ' ' | cut -c7-120)
       case "$sum" in "downloaded 0 "*) say_here "loras/ (the Kit's library)" "($sum)" ;; *) say_got "loras/ (the Kit's library)" "($sum)" ;; esac
     else say_fail "loras/ (the Kit's library)" "(tools/download-loras.sh: $(why))"; fi

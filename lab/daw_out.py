@@ -24,6 +24,7 @@ trip of 02.12.2026). A lane that plays such a version is printed with only what 
     plan(d, spec, derived)   {rate, frames, seconds, lanes: [lane], master, untranslated: [words], said: [words]}
         lane: {name, title, version, audio [2, frames] float64, gain, pan, pans, vol, mute, solo, rest, source, printed}
 """
+from pathlib import Path
 import json
 import math
 
@@ -216,7 +217,7 @@ def note_lanes(d, info, versions=None):
     import note_lanes as nl
     from dawproject import tempo_meter
     try:
-        req = json.load(open(daw._inside(d, "request.json"), encoding="utf-8"))
+        req = json.loads(Path(daw._inside(d, "request.json")).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         req = {}
     bpm = tempo_meter(req)[0]

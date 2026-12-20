@@ -231,7 +231,7 @@
   function watchChain(name) {
     clearTimeout(chain.timer);
     chain.watching = name;
-    fetch("/lab/chain?name=" + encodeURIComponent(name), { priority: "low" }).then(function (r) { return r.json(); }).then(function (job) {
+    fetch("/lab/chain?name=" + encodeURIComponent(name), { priority: "low" }).then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || "HTTP " + r.status); return b; }); }).then(function (job) {   // HERESY 3463: an error body is no «no run»
       if (chain.watching !== name) return;
       if (state.take && state.take.name === name) paintChain(job);
       if (job.status === "running") { chain.timer = setTimeout(function () { watchChain(name); }, 2000); return; }
@@ -258,7 +258,9 @@
           window.HeresyDialog.cardsBusy(job.busy).then(function (hw) { if (hw && state.take && state.take.name === name) startChain(Object.assign({}, body, { hw: hw })); });
         }
       }
-    }).catch(function () { /* the lab will answer on the next take */ });
+    }).catch(function () {                         // HERESY 3463 (the audit of 17.12.2026): a lab away a moment while a run goes: asked again, not left frozen
+      if (chain.watching === name && chain.started === name) chain.timer = setTimeout(function () { watchChain(name); }, 5000);
+    });
   }
   function chainBody() {                             // HERESY 1508: the chain's request, for the whole chain and «up to here»
     var D = window.HeresyDerived, body = {
@@ -397,7 +399,7 @@
   }
   function watchBatch() {
     clearTimeout(BATCH.timer);
-    fetch("/lab/chain/batch", { priority: "low" }).then(function (r) { return r.json(); }).then(function (b) {
+    fetch("/lab/chain/batch", { priority: "low" }).then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || "HTTP " + r.status); return b; }); }).then(function (b) {   // HERESY 3463
       paintBatch(b);
       if (b.status === "running") { BATCH.was = b.id; BATCH.timer = setTimeout(watchBatch, 3000); return; }
       if (BATCH.was && BATCH.was === b.id) {           // the end of the one watched: said once
@@ -412,7 +414,7 @@
         if (window.RuachChime) window.RuachChime.ring(!bad);
         if (window.HeresyDerived) window.HeresyDerived.refresh();
       }
-    }).catch(function () { /* an older lab: no batches */ });
+    }).catch(function () { if (BATCH.was) BATCH.timer = setTimeout(watchBatch, 5000); });   // HERESY 3463: a batch going is asked again; an older lab: no batches
   }
   // HERESY 3074 (the batch passed no card choice to its ways, and a way refused by busy cards failed with no offer, the next takes failing the same way):
   // the batch stopped where a way was refused, its offer and what is left kept; asked once in the Studio's dialog, the choice (the processor, a wait
@@ -579,7 +581,7 @@
     $("pcRun").disabled = true;
     fetch("/lab/chain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || r.status); return b; }); })
-      .then(function (job) { chain.started = state.take.name; paintChain(job); watchChain(state.take.name); })
+      .then(function (job) { chain.started = body.name; if (state.take && state.take.name === body.name) paintChain(job); watchChain(body.name); })   // HERESY 3463: the take it was asked for
       .catch(function (e) { $("pcRun").disabled = false; chain.hooks && chain.hooks.toast && chain.hooks.toast("The chain did not start: " + e.message, "bad"); });
   }
 

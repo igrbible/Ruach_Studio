@@ -247,6 +247,28 @@ Cada força fica numa **estrada**: verde é seguro, amarelo é o limite, vermelh
 
 **Uma receita conservadora para o russo** (a do Viktor, de ouvido): o planejador de partitura com temperatura 0.85, top-p 0.92, top-k 40, os tokens musicais com 0.85, 0.93, 80, as penalidades de repetição 1.005 e 1.3 numa janela de 100, orientação 1.6 com a própria da letra 2.2; 48 passos de remoção de ruído com AB2; até 10:00. Sem aceleração, rap num ritmo moderado. É o preset embutido *Musical Heresy of Creator's Ear*, que o Viktor ajusta: 💾 por cima dele guarda os valores dele no Forge, 🗑 traz estes de volta.
 
+### Auto-EQ: versões A e B <!-- #auto-eq-versions-a-and-b -->
+
+**Auto-EQ na remoção de ruído**, sob o estilo, fica desligado até você ligar. Com ele, cada novo take é decodificado como sempre, e depois o Estúdio faz uma cópia dele por um preset do equalizador do player. O take de sempre é a versão A, e nada o toca. A cópia equalizada é a versão B, sob o mesmo cartão: o botão EQ do cartão toca A e cada B a partir do mesmo segundo, baixa uma B, exclui e traz de volta uma excluída. No máximo uma B por preset. Um cartão na lixeira leva as duas, e as duas voltam.
+
+O preset é escolhido pelas palavras do estilo, tag por tag desde a primeira: decide o primeiro gênero da tabela; sem gênero, o primeiro instrumento; sem nenhum dos dois, *Domar a areia*. O botão ao lado da chave mostra o preset e sua curva; ali você também pode escolher um preset para todas as músicas.
+
+| Preset | Gêneros | Instrumentos |
+| --- | --- | --- |
+| Clareza da fala | `spoken word`, `audiobook`, `narration`, `podcast`, `poetry reading` | — |
+| Hip-hop e trap | `hip-hop`, `hip hop`, `hiphop`, `rap`, `trap`, `drill`, `boom bap`, `phonk`, `grime`, `reggaeton`, `dancehall` | `808`, `808s`, `trap drums`, `turntables`, `scratches` |
+| Rock | `rock`, `pop rock`, `metal`, `metalcore`, `punk`, `grunge`, `hardcore`, `shoegaze`, `blues rock`, `rock ballad`, `power ballad`, `rock opera`, `rock anthem` | `distorted guitar`, `distorted guitars`, `electric guitar`, `electric guitars`, `overdriven guitar`, `power chords`, `double kick` |
+| Eletrônica | `electronic`, `electronica`, `edm`, `house`, `techno`, `trance`, `dubstep`, `drum and bass`, `drum & bass`, `dnb`, `synthwave`, `synth-pop`, `synthpop`, `synth pop`, `electropop`, `eurodance`, `electro`, `breakbeat`, `idm`, `hardstyle`, `industrial`, `disco` | `synth`, `synths`, `synthesizer`, `synthesizers`, `drum machine`, `arpeggiator`, `four-on-the-floor` |
+| Jazz | `jazz`, `swing`, `bebop`, `bossa nova`, `big band`, `ragtime`, `dixieland`, `smooth jazz` | `saxophone`, `sax`, `upright bass`, `double bass`, `brushed drums`, `muted trumpet`, `vibraphone` |
+| Clássica | `classical`, `orchestral`, `symphonic`, `symphony`, `baroque`, `opera`, `operatic`, `chamber`, `choral`, `a cappella`, `gregorian`, `cinematic`, `film score`, `soundtrack`, `romantic era`, `oratorio`, `requiem`, `neoclassical`, `ambient`, `new age` | `strings`, `string quartet`, `orchestra`, `choir`, `harpsichord`, `pipe organ`, `cello`, `violin`, `violins`, `french horn`, `timpani`, `grand piano` |
+| Acústica | `acoustic`, `folk`, `country`, `bluegrass`, `singer-songwriter`, `americana`, `bard song`, `klezmer`, `celtic`, `flamenco`, `fado`, `unplugged`, `campfire` | `acoustic guitar`, `acoustic guitars`, `nylon guitar`, `banjo`, `mandolin`, `ukulele`, `fiddle`, `harmonica`, `accordion`, `bandura`, `balalaika`, `bouzouki`, `harp` |
+| Mais quente | `soul`, `r&b`, `rnb`, `funk`, `lo-fi`, `lofi`, `blues`, `gospel`, `reggae`, `dub`, `neo-soul`, `motown`, `chanson`, `lullaby` | `rhodes`, `hammond`, `hammond organ`, `electric piano`, `fretless bass` |
+| Pop | `pop`, `worship`, `schlager`, `j-pop`, `k-pop`, `dance`, `indie`, `musical`, `christian`, `ballad`, `power pop`, `estrada` | `piano`, `handclaps`, `claps` |
+
+**Prova de EQ…**, no menu de um take, deixa ouvir os presets em um take que você já tem, alternando A e B no mesmo segundo, e guardar um como B. Com vários takes selecionados em um espaço seu, vale para todos; nunca em Todos os espaços.
+
+Os picos de B ficam nos de A: onde a curva os eleva, a cópia inteira desce com um ganho simples, mostrado no menu do botão EQ. Não há compressor nem limitador. Uma B nunca é equalizada nem processada de novo: o Lapidador recebe A, e o passo **Equalizador** dele aplica o mesmo preset. Na API é `auto_eq` de `POST /api/v1/songs`: `true` ou um preset como `"rock"`.
+
 ### Criar partitura ABC, e Gerar <!-- #create-abc-score-and-generate -->
 
 - **Criar partitura ABC** (Configuração → Partitura, sob *O modelo escreve-a*, ao lado de **Várias partituras**) escreve a partitura e para: leia, edite, depois *Gerar* renderiza exatamente essa partitura. Uma partitura que já está no campo é sobrescrita, depois de uma pergunta.

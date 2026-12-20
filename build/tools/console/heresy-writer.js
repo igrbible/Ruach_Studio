@@ -187,7 +187,7 @@
   }
   window.addEventListener("ruach-lang", function () { if (state.listOk && $("wrList")) paintList(); });   // HERESY 2532 (the UIX audit 13.11.2026, №11): the dates in the new language at once
   function loadTrash() {
-    return api({ op: "trash" }).then(function (d) { state.trash = d.trash || []; paintList(); }).catch(function (e) { toast(e.message, true); });
+    return api({ op: "trash" }).then(function (d) { state.trash = d.trash || []; paintList(); }).catch(function (e) { if (!e.said) toast(e.message, true); });
   }
   function paintTrash() {
     $("wrCount").textContent = state.trash.length ? String(state.trash.length) : "";
@@ -221,7 +221,7 @@
       state.doc = doc; state.dirty = false; state.view = null; state.cutHeld = false; state.cutOk = false; paintCut(null);
       paintDoc(); paintList();
       if (state.hooks.showWriter) state.hooks.showWriter();
-    }).catch(function (e) { toast(e.message, true); });
+    }).catch(function (e) { if (!e.said) toast(e.message, true); });
   }
   function paintDoc() {
     var doc = state.doc, v = state.view !== null && doc ? doc.versions[state.view] : null, src = v || doc;
@@ -298,7 +298,7 @@
       patchListRow(doc);
       if (!quiet) toast(r === "reader" ? "A reading for the Narrator now: its text has no limit" : "A song for the Musician now: its lyrics hold 10 000 characters; nothing already written is cut");
       return doc;
-    }).catch(function (e) { toast(e.message, true); });
+    }).catch(function (e) { if (!e.said) toast(e.message, true); });
   }
   function insertText(area, text) {                      // as typed: Ctrl+Z takes it back in one step
     area.focus();
@@ -377,7 +377,7 @@
       if (c) { paintCut(c); return; }
       state.cutHeld = false; paintCut(null);
     }
-    state.timer = setTimeout(flush, 1500);
+    state.timer = setTimeout(function () { flush().catch(function () {}); }, 1500);   // 3457b: said by flush itself
   }
   // HERESY 2492 (Viktor 12.11.2026: «Удалил текст из поля редактора, и он перезаписал мою текущую версию, что есть недочёт. Все изменения в редакторе
   // нужно либо сохранять подверсией, либо игнорить, с оверлей окном, что сделать и как поступить»): a big cut is never saved silently. A part of 40
@@ -456,7 +456,12 @@
       var keepView = state.view;
       state.doc = doc; state.view = keepView;
       paintState(); paintVersions(); patchListRow(doc);
-    }).catch(function (e) { state.saving = null; state.dirty = true; paintState(); toast("The notebook did not save: " + e.message, true); });
+    }).catch(function (e) {
+      state.saving = null; state.dirty = true; paintState(); toast("The notebook did not save: " + e.message, true);
+      // HERESY 3457b (the audit of 16.12.2026): a failed save rejects, so what waits on it (another document opened, a new one, Ctrl+S) stops
+      // there: resolved, open() painted the next document over the words not kept, and Ctrl+S said «Saved»
+      var err = new Error("The notebook did not save: " + e.message); err.said = true; throw err;
+    });
     paintState();
     return state.saving;
   }
@@ -485,7 +490,7 @@
       if (!quiet) toast((id ? "Saved to “" : "A new document in the Writer: “") + doc.title + "”" + (id ? " (the version before is kept)" : ""));
       if (state.doc && state.doc.id === doc.id) { state.doc = doc; state.dirty = false; paintDoc(); }
       return loadList().then(function () { return doc; });
-    }).catch(function (e) { toast(e.message, true); });
+    }).catch(function (e) { if (!e.said) toast(e.message, true); });
   }
   // HERESY 2863 (19.11.2026: a typo fixed in the Musician and kept with Ctrl+S reached only the Musician's versions; the Writer's document in hand
   // kept «Nb» though the Writer said «In hand in the Musician»): Ctrl+S in the Musician puts the song in its form into the document in hand, when
@@ -777,7 +782,7 @@
     $("wrNew").addEventListener("click", function () {
       flush().then(function () { return api({ op: "put", title: "Untitled", realm: state.filter === "reader" ? "reader" : undefined }); })   // HERESY 2480: in the readings' list, a reading
         .then(function (doc) { return loadList().then(function () { return open(doc.id); }); })
-        .then(function () { $("wrTitle").select(); }).catch(function (e) { toast(e.message, true); });
+        .then(function () { $("wrTitle").select(); }).catch(function (e) { if (!e.said) toast(e.message, true); });
     });
     $("wrFromCreate").addEventListener("click", function () { fromCreate(true).then(function (doc) { if (doc) open(doc.id); }); });
     // HERESY 1168 (Viktor 07.10.2026: «глобальный экспорт/импорт всех данных скопом для бекапа»): the whole notebook in one
@@ -808,7 +813,7 @@
           .replace("{1}", (b.trash || []).length).replace("{2}", cv.length).replace("{3}", name)
           : tr("Writer backup: {0} documents and {1} in the trash, into {2}").replace("{0}", (b.docs || []).length)
           .replace("{1}", (b.trash || []).length).replace("{2}", name));
-      }).catch(function (e) { toast(e.message, true); });
+      }).catch(function (e) { if (!e.said) toast(e.message, true); });
     });
     $("wrImport").addEventListener("click", function () { $("wrImportFile").click(); });
     $("wrImportFile").addEventListener("change", function () {
@@ -839,7 +844,7 @@
       if (!state.doc) return;
       var p = state.hooks.form().params;
       flush().then(function () { return api({ op: "put", id: state.doc.id, params: p }); })
-        .then(function (doc) { state.doc = doc; paintDoc(); toast("PARAMS taken from the Musician (the version before is kept)"); }).catch(function (e) { toast(e.message, true); });
+        .then(function (doc) { state.doc = doc; paintDoc(); toast("PARAMS taken from the Musician (the version before is kept)"); }).catch(function (e) { if (!e.said) toast(e.message, true); });
     });
     $("wrParamsShow").addEventListener("click", function () {
       var pre = $("wrParamsJson");
@@ -853,7 +858,7 @@
         if (label === null) return;
         return flush().then(function () { return api({ op: "snapshot", id: state.doc.id, label: label.trim() }); })
           .then(function (doc) { state.doc = doc; paintVersions(); patchListRow(doc); toast("Version kept"); });
-      }).catch(function (e) { toast(e.message, true); });
+      }).catch(function (e) { if (!e.said) toast(e.message, true); });
     });
     $("wrDelete").addEventListener("click", function () {
       if (!state.doc) return;
@@ -865,7 +870,7 @@
           if (recall(HAND_KEY) === id) store(HAND_KEY, null);
           state.doc = null; state.docs = d.docs || []; paintDoc(); paintList(); paintHand(); toast("Deleted: the list's Trash brings it back");   // HERESY 2479
         });
-      }).catch(function (e) { toast(e.message, true); });
+      }).catch(function (e) { if (!e.said) toast(e.message, true); });
     });
     // HERESY 2862: the version guarded as typed (digits and dots) and saved when it is left: another number keeps the one before, said aloud
     $("wrTitleVersion").addEventListener("input", function () {
@@ -900,13 +905,13 @@
       if (i === null) return;
       api({ op: "restore", id: state.doc.id, version: i }).then(function (doc) {
         state.doc = doc; state.view = null; paintDoc(); patchListRow(doc); toast("Version restored (the one before it is kept too)");
-      }).catch(function (e) { toast(e.message, true); });
+      }).catch(function (e) { if (!e.said) toast(e.message, true); });
     });
     $("wrVersionCopy").addEventListener("click", function () {
       var v = state.doc.versions[state.view];
       if (!v) return;
       api({ op: "put", title: (v.title || "Untitled") + " (copy)", style: v.style, lyrics: v.lyrics, notes: v.notes, params: v.params })
-        .then(function (doc) { return loadList().then(function () { return open(doc.id); }); }).catch(function (e) { toast(e.message, true); });
+        .then(function (doc) { return loadList().then(function () { return open(doc.id); }); }).catch(function (e) { if (!e.said) toast(e.message, true); });
     });
     $("wrTakes").addEventListener("click", function (e) {
       var row = e.target.closest("[data-take]");
@@ -929,7 +934,7 @@
     $("wrHandDrop").addEventListener("click", function () { store(HAND_KEY, null); paintHand(); paintList(); if (state.doc) paintDoc(); toast("Nothing in hand: new takes link to no document"); });
     $("wrHandPick").addEventListener("change", function () {
       var id = this.value; this.value = "";
-      if (id) api(undefined, id).then(intoCreate).catch(function (e) { toast(e.message, true); });
+      if (id) api(undefined, id).then(intoCreate).catch(function (e) { if (!e.said) toast(e.message, true); });
     });
     loadList();
   }

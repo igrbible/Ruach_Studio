@@ -149,10 +149,20 @@ def run(root, config_dir, tag, busy):
     log.parent.mkdir(parents=True, exist_ok=True)
     # HERESY 2320: the lab through its reload (it restarts when /health says it is empty, the Videographer's workers included: the build
     # took minutes, and a shot or an upscale may have begun meanwhile); started when it was not running
+    engine = "http://127.0.0.1:" + os.environ.get("YUE2CPP_PORT", "7777")
     restart = "systemctl --user restart ruach-studio; systemctl --user reload-or-restart heresy-lab"
     script = ("set -e; cd " + _q(root) + "; echo \"── $(date '+%F %T') · " + ref + "\"; git fetch --tags --force origin; "
-              "git checkout -q " + _q(ref) + "; NO_COLOR=1 ./build.sh --no-restart; "
-              "if systemctl --user is-enabled --quiet ruach-studio 2>/dev/null; then echo '── restarting the Studio'; " + restart + "; "
+              "prev=$(git rev-parse HEAD); git checkout -q " + _q(ref) + "; "
+              # HERESY 3464 (the audit, 17.12.2026): a build that fails put the tree back where it was and built it again, the Studio not
+              # restarted: before, the tree stayed on the new tag half built, and the version said was the new one
+              "if ! NO_COLOR=1 ./build.sh --no-restart; then echo \"── the build failed: back to $prev\"; git checkout -q \"$prev\"; "
+              "NO_COLOR=1 ./build.sh --no-restart || echo '── the old version did not build either: ./build.sh by hand'; "
+              "echo '── failed: the Studio runs as before'; exit 1; fi; "
+              "if systemctl --user is-enabled --quiet ruach-studio 2>/dev/null; then "
+              # HERESY 3464: the build takes minutes, and a song may have begun in the engine meanwhile: the restart waits for it (an hour at most)
+              "for i in $(seq 360); do curl -s --max-time 5 " + _q(engine + "/hardware") + " 2>/dev/null | grep -q '\"busy\": *true' || break; "
+              "[ $i = 1 ] && echo '── the Studio renders: the restart waits until it is done'; sleep 10; done; "
+              "echo '── restarting the Studio'; " + restart + "; "
               "else echo '── built: start the Studio again (./start.sh) to run " + ref + "'; fi; echo '── done'")
     subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--unit=" + UNIT, "--working-directory=" + str(root),
                     "/bin/bash", "-c", "(" + script + ") > " + _q(log) + " 2>&1"], check=True, timeout=30)

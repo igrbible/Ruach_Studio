@@ -25,6 +25,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import posixpath
 import re
 import sys
 import tempfile
@@ -35,6 +36,51 @@ COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 G, Y, R, D, X = ("\033[32m", "\033[33m", "\033[31m", "\033[2m", "\033[0m") if COLOR else ("",) * 5
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the install: this file is in tools/
 CACHE = os.path.join(ROOT, "tmp", "hf", "expect")
+
+
+
+def plain(p, nt=None):
+    r"""HERESY 3471 (the audit of 17.12.2026): a path in the one form two of its spellings compare in: Windows' long-path prefix taken off
+    (\\?\D:\x is D:\x, \\?\UNC\srv\s is \\srv\s), and on Windows the slashes made forward ones, Git Bash's MSYS /d/x made D:/x and the drive
+    letter upper case. Elsewhere only the prefix (never there off Windows)."""
+    nt = os.name == "nt" if nt is None else nt
+    s = os.fspath(p)
+    if s.startswith(("\\\\?\\UNC\\", "//?/UNC/")):
+        s = "\\\\" + s[8:]
+    elif s.startswith(("\\\\?\\", "//?/")):
+        s = s[4:]
+    if nt:
+        s = s.replace("\\", "/")
+        if len(s) >= 2 and s[0] == "/" and s[1].isalpha() and (len(s) == 2 or s[2] == "/"):
+            s = s[1].upper() + ":" + (s[2:] or "/")
+        elif len(s) >= 2 and s[1] == ":" and s[0].isalpha():
+            s = s[0].upper() + s[1:]
+    return s
+
+
+def under(child, parent, nt=None):
+    """HERESY 3471: CHILD is PARENT or lies inside it, whatever the spelling of either (plain()), case-blind on Windows; never «/a/bc» inside
+    «/a/b» as a bare startswith said"""
+    nt = os.name == "nt" if nt is None else nt
+    c, q = (posixpath.normpath(plain(x, nt).replace("\\", "/") if nt else plain(x, nt)) for x in (child, parent))
+    if nt:
+        c, q = c.lower(), q.lower()
+    return c == q or c.startswith(q.rstrip("/") + "/")
+
+
+def repo_prefix(strip):
+    """HERESY 3471: --strip, a prefix of the repo's paths (always with /): one given with Windows' backslashes or a leading ./ read the same"""
+    s = (strip or "").replace("\\", "/")
+    while s.startswith("./"):
+        s = s[2:]
+    return s
+
+
+def native_dir(p, nt=None):
+    """HERESY 3471: a folder given in Git Bash's MSYS form (/d/RuachStudio/...) to this Python on Windows, which cannot open it: D:/RuachStudio/...;
+    as it is when it is there as given, and off Windows"""
+    nt = os.name == "nt" if nt is None else nt
+    return p if not nt or os.path.exists(p) else plain(p, nt)
 
 
 def sha256(path):
@@ -250,6 +296,7 @@ def main():
     ap.add_argument("--by-content", action="store_true")
     ap.add_argument("--manifest", default="")
     a = ap.parse_args()
+    a.dir, a.strip = native_dir(a.dir), repo_prefix(a.strip)   # HERESY 3471
     ids, tens, known = (load_ids(), manifest_tensors(a.manifest), []) if a.by_content else ({}, {}, [])
 
     try:
@@ -278,7 +325,7 @@ def main():
             # HERESY 1441: there under another name, or its header rewritten: here all the same, nothing fetched again
             other = find_by_content(os.path.dirname(local) if os.path.isdir(os.path.dirname(local)) else a.dir, info["size"], info["sha256"],
                                     tens.get(info["sha256"] or ""), ids)
-            if not other and os.path.dirname(local) != a.dir:
+            if not other and not under(a.dir, os.path.dirname(local)):   # HERESY 3471: the same folder in any spelling
                 other = find_by_content(a.dir, info["size"], info["sha256"], tens.get(info["sha256"] or ""), ids)
             if other:
                 known.append(f"{rel} as {os.path.relpath(other, a.dir)}")

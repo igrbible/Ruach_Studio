@@ -64,7 +64,7 @@ def gguf(a, d, stems):
         sys.exit(winx.no_native("llama-mtmd-cli", "the style listener's GGUFs") + "; bf16 hears in .venv" if winx.NT and not cli.is_file()
                  else f"needs {cli} and an mmproj-*.gguf beside the model")   # HERESY 2992
     out_path = d / "styles.json"
-    out = json.load(open(out_path, encoding="utf-8")) if out_path.is_file() else {}
+    out = json.loads(Path(out_path).read_text(encoding="utf-8")) if out_path.is_file() else {}
     out.setdefault("tags", {})
     env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(a.gpu))
     t0 = time.time()
@@ -85,7 +85,7 @@ def gguf(a, d, stems):
             out["tags"][stem] = " ".join(lines[-1].split())
             print(f"{i + 1}/{len(stems)} {stem} [{start:.0f}s+{a.seconds:.0f}s] {out['tags'][stem]}", flush=True)
             out.update(model=model.name, mmproj=proj.name, seconds=a.seconds, made=time.strftime("%Y-%m-%d %H:%M"))
-            json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            Path(out_path).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"done: {len(stems)} in {time.time() - t0:.0f} s (llama.cpp, {model.name})", flush=True)
 
 
@@ -100,14 +100,14 @@ def main():
     a = ap.parse_args()
     if a.model.endswith(".gguf"):
         d = KIT / "datasets" / "prepared" / a.dataset
-        stems = [t["stem"] for t in json.load(open(d / "dataset.json", encoding="utf-8"))["tracks"]]
+        stems = [t["stem"] for t in json.loads(Path(d / "dataset.json").read_text(encoding="utf-8"))["tracks"]]
         return gguf(a, d, [s for s in stems if not a.only or s in a.only.split(",")])
     os.environ["CUDA_VISIBLE_DEVICES"] = str(a.gpu)
     import torch
     from transformers import Qwen2_5OmniProcessor, Qwen2_5OmniThinkerForConditionalGeneration
 
     d = KIT / "datasets" / "prepared" / a.dataset
-    man = json.load(open(d / "dataset.json", encoding="utf-8"))
+    man = json.loads(Path(d / "dataset.json").read_text(encoding="utf-8"))
     stems = [t["stem"] for t in man["tracks"]]
     if a.only:
         stems = [s for s in stems if s in a.only.split(",")]
@@ -117,7 +117,7 @@ def main():
     model.eval()
     loaded = time.time() - t0
     out_path = d / "styles.json"
-    out = json.load(open(out_path, encoding="utf-8")) if out_path.is_file() else {}
+    out = json.loads(Path(out_path).read_text(encoding="utf-8")) if out_path.is_file() else {}
     out.setdefault("tags", {})
     for i, stem in enumerate(stems):
         wav = d / (stem + ".wav")
@@ -137,7 +137,7 @@ def main():
         print(f"{i + 1}/{len(stems)} {stem} [{start:.0f}s+{a.seconds:.0f}s] {tags}", flush=True)
         out.update(model=Path(a.model).name, seconds=a.seconds, loaded_in=round(loaded, 1),
                    vram_peak_mb=round(torch.cuda.max_memory_allocated() / 2 ** 20), made=time.strftime("%Y-%m-%d %H:%M"))
-        json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        Path(out_path).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"done: {len(stems)} in {time.time() - t0:.0f} s · VRAM peak {out.get('vram_peak_mb')} MB (torch)", flush=True)
 
 
