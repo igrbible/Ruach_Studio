@@ -11758,3 +11758,9 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 .aeq-ab .eq-hbtn { min-width: var(--bar-ctl-h); font-weight: 600; }
 .aeq-ab .eq-hbtn[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
 .aeq-gain { color: var(--muted); font-size: 11.5px; }
+
+/* HERESY 3481 (the Windows soak of 2.2.1, a window under 1151 px): the Musician's divider was hidden outside their room only in wide windows; in a narrow
+   one it stayed a row of every other room's grid, and the room ended halfway down with the bare ground under it. The Videographer's pickers kept 10 px
+   on the right, where the drawn arrow lies, and the arrow stood on the last letters */
+body:not([data-tab="create"]) .k-split { display: none; }
+#view-video .vd-bar .hc-pick, #view-video .vd-panebar .hc-pick { padding-right: 26px; }

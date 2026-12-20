@@ -48,7 +48,7 @@
     "html[dir=rtl] :is(h1, h2, h3, h4)[translate=no] { text-align: match-parent; }",
     "html[dir=rtl] :is(textarea, input[type=text], input[type=search], input:not([type])) { text-align: start; }",
     // the dropdowns' drawn chevron (app.css, HERESY 1058) on the side the text ends, its room there (the padding is swapped with the rest)
-    "html[dir=rtl] select, html[dir=rtl] select:focus { background-position: 9px 52%, 14px 52%; }"
+    "html[dir=rtl] select, html[dir=rtl] select:focus, html[dir=rtl] select.hc-src[data-hc-pick=\"1\"] + .hc-box > .hc-pick { background-position: 9px 52%, 14px 52%; }"
   ].join("\n");
 
   // ---- the sides swapped in place, a rule's declarations as written (its cssText, in order): a property of one side renamed to the other's
