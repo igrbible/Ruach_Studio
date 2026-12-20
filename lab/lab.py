@@ -3389,7 +3389,7 @@ def import_track(filename, title, body, parent="", what="", realm="", workspace=
         except (OSError, ValueError, TypeError, KeyError) as e:
             card_why, found = f"its card could not be written: {type(e).__name__}: {e}", None
             print(f"[lab] {name}: imported as a plain take, {card_why}", file=sys.stderr, flush=True)
-    if parent and lineage.SAFE.match(parent) and (OUTPUTS / parent).is_dir():   # HERESY 1988: a version of a take here, said so in its family tree
+    if parent and not lineage.bad_take(parent) and (OUTPUTS / parent).is_dir():   # HERESY 1988: a version of a take here, said so in its family tree
         req["parent"] = parent
         try:                                             # HERESY 2298: a version of a take is of its realm, written on it when made
             m = json.loads(Path(d / "meta.json").read_text(encoding="utf-8"))
@@ -3692,7 +3692,7 @@ def vae256_version(name):
 
 
 def decode256_async(name, hw="", force=False):
-    if not lineage.SAFE.match(name or "") or not (OUTPUTS / name).is_dir():
+    if lineage.bad_take(name) or not (OUTPUTS / name).is_dir():
         raise FileNotFoundError(f"no take {name!r}")
     st = vae256_status()
     if not st["ok"]:

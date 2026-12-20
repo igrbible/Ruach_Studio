@@ -37,6 +37,7 @@ from pathlib import Path
 
 import soundfile as sf
 
+import lineage                                     # HERESY 3480: bad_take
 import stem_engines
 import winx                                        # HERESY 3456: replace
 
@@ -49,7 +50,6 @@ LONGER = ("once", "interlude", "copy", "remove", "insert", "from", "extend")
 VOICE = ("vocals", "lead_vocal", "backing_vocals")   # the lanes the page weaves: the whole voice, the lead, the backing
 MAX_VERSIONS = 3
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,200}")
 JOB_RE = re.compile(r"\d{8}-\d{6}-\d{4}")
 KEEP = 10                   # ledgers kept a take, as many as state() shows; older ones of jobs not running pruned when a new job starts
 INDEX = {"dir": None, "names": {}}   # the ledgers' folder and job id -> take name: read once a lab, then kept by _save and _prune
@@ -191,7 +191,7 @@ def _check(name, body):
     """the body checked as the chain will check it, nothing started: (led's fields). ValueError with the reason"""
     sec = P["section"]
     name = str(name or "")
-    if not SAFE.fullmatch(name) or ".." in name or not (Path(P["outputs"]) / name).is_dir():
+    if lineage.bad_take(name) or not (Path(P["outputs"]) / name).is_dir():
         raise ValueError("bad take name")
     op = str(body.get("op") or "")
     if op in LONGER:

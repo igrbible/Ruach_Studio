@@ -13,20 +13,30 @@ import json
 import os
 import re
 import threading
+import unicodedata
 import time
 from pathlib import Path
 
 LOCK = threading.Lock()
 _IDX = {"sig": None, "parent": {}, "kids": {}, "info": {}}
-SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$")
-TRASHED = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}(?:~\d{1,4})?$")
+COPY = re.compile(r"~\d{1,4}\Z")                    # a second copy in the trash's day folder: n~2 (3433)
 
 
 def bad_take(name, trash=False):
-    """HERESY 3456 (the audit of 16.12.2026): a take's name from a request that is not one: empty, or anything but letters, digits, «.», «_», «-»
-    (a «\\» on Windows, a «..», a leading dot). The checks before refused only «/», and on Windows x\\..\\..\\trash\\… passed and left
-    outputs/. trash: a second copy in the trash's day folder (n~2, 3433) is a name too."""
-    return not (TRASHED if trash else SAFE).match(str(name or ""))
+    """HERESY 3456 (the audit of 16.12.2026): a take's name from a request that is not one. The checks before refused only «/», and on Windows
+    x\\..\\..\\trash\\… passed and left outputs/. trash: a second copy in the trash's day folder (n~2) is a name too.
+    HERESY 3480: a folder may be named by a person («Мой трек 1»), so any letters and spaces are a name, as long as it is one folder's name and
+    no path on any system: no separator, nothing Windows forbids, no control or format character, no leading dot, dash, tilde or space, no dot
+    or space at the end. 3456 had let only Latin letters and digits through, and such a take was refused everywhere."""
+    n = str(name or "")
+    if COPY.search(n):
+        if not trash:
+            return True
+        n = COPY.sub("", n)
+    return (not 0 < len(n) <= 201 or n[0] in ".-~" or n[-1] == "." or n != n.strip() or any(c in '/\\:*?"<>|' for c in n)
+            or any(unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") for c in n))
+
+
 WHAT = {"trim": "trimmed to the text", "crop": "cropped", "cut": "a section removed", "repeat": "a section repeated", "insert": "a part inserted",
         "speed": "its speed changed", "extend": "extended", "end": "ended earlier", "fade": "faded in", "replay": "sung again", "resing": "a line sung again",
         "replace": "a section replaced", "once": "sung once more", "interlude": "an interlude inserted", "window": "a window sung anew", "vla": "through the analog loop"}
@@ -151,7 +161,7 @@ def _derived(kit, name, info=None):
 
 
 def tree(kit, name, regen=None):
-    if not SAFE.match(str(name or "")):
+    if bad_take(name):
         raise ValueError("no such take")
     idx = _index(kit)
     info, parent, kids = idx["info"], dict(idx["parent"]), {k: list(v) for k, v in idx["kids"].items()}
