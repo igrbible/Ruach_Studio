@@ -252,25 +252,25 @@ What it needs:
 
 One file and nothing to build: the Studio with its engine, its Python, ffmpeg and its own C library inside, for Linux on x86-64. Since 2.0.7 it runs whatever glibc the system has: it carries its own (measured on Debian 10 and CentOS 7, offline, as well as on Ubuntu 22.04 and 24.04, Debian 12 and Fedora 41). Since 2.0.9 it takes no library from the system but the NVIDIA driver, so a system whose libraries are built for a newer glibc (Arch, CachyOS, Fedora's newest) no longer stops it ([#10](https://github.com/igrbible/Ruach_Studio/issues/10)).
 
-Download `RuachStudio-2.2.0-core-x86_64.AppImage` (1.3 GB) and its `.sha256` from the [v2.2.0 release](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.0), then:
+Download `RuachStudio-2.2.1-core-x86_64.AppImage` (1.3 GB) and its `.sha256` from the [v2.2.1 release](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.1), then:
 
 ```bash
-sha256sum -c RuachStudio-2.2.0-core-x86_64.AppImage.sha256
-chmod +x RuachStudio-2.2.0-core-x86_64.AppImage
-./RuachStudio-2.2.0-core-x86_64.AppImage
+sha256sum -c RuachStudio-2.2.1-core-x86_64.AppImage.sha256
+chmod +x RuachStudio-2.2.1-core-x86_64.AppImage
+./RuachStudio-2.2.1-core-x86_64.AppImage
 ```
 
 **A window of its own comes up first**, offline too: it says what the Studio is doing, what is missing and whether there is a network, opens the page when the Studio answers (*Open the Studio*), and stops the Studio when you close it. Without a desktop, or with `RUACH_NO_WINDOW=1`, the AppImage speaks in the terminal as before.
 
 **The first start** names each model it needs with its size, the total and the free disk, and downloads nothing until you say so: *Fetch the models* in the window (it wakes only when there is a network), `[Y/n]` in a terminal. It brings only what a song needs: the Studio's default backbone, YuE2-RS-FTW-4.6B, at Q8_0 (Q6_K on a card under 7 GB), m-a-p's decoder (0.53 GB, which also encodes covers and uploads) and ours, YuE2-VAE-RS x3 v1 (0.8 GB). That is 6.2 GB on a card of 7 GB or more (Q8_0), 5.1 GB below (Q6_K), and 4.0 GB on the processor or a card under 4.5 GB (m-a-p's YuE2-3B Q5_K_M). Everything else comes from **Engine → Models** when you want it: Whisper for the lyrics check, the transcriber for covers from a recording, our second decoder, upscale, the LoRAs. The stems need the full Python with PyTorch (`lab/install-venv.sh`), which the AppImage does not carry. The page opens at http://127.0.0.1:7777; the Studio keeps its things in `~/.local/share/ruach-studio` (`RUACH_HOME=/another/disk` puts them elsewhere).
 
-**The GPU** is NVIDIA's, with the driver 570 or newer: the RTX 20xx, 30xx, 40xx and 50xx, the GTX 16xx, Quadro RTX and the RTX A and Ada cards, the A100 and the other Ampere cards, the H100 and H200, the B200 and B300. Pascal and Volta run as an experiment (the GTX 10xx, Quadro P, Tesla P4 and P40, Titan V, V100). On any other card, or with none, the Studio computes on the processor, slowly; `CUDA_VISIBLE_DEVICES= ./RuachStudio-2.2.0-core-x86_64.AppImage` makes it do so on any card.
+**The GPU** is NVIDIA's, with the driver 570 or newer: the RTX 20xx, 30xx, 40xx and 50xx, the GTX 16xx, Quadro RTX and the RTX A and Ada cards, the A100 and the other Ampere cards, the H100 and H200, the B200 and B300. Pascal and Volta run as an experiment (the GTX 10xx, Quadro P, Tesla P4 and P40, Titan V, V100). On any other card, or with none, the Studio computes on the processor, slowly; `CUDA_VISIBLE_DEVICES= ./RuachStudio-2.2.1-core-x86_64.AppImage` makes it do so on any card.
 
 **An update** is the next AppImage started in place of this one: your models, songs and settings stay where they are, and its first start asks only for what changed among the models you have. `--fetch-models --only whisper,transcriber` (or `--help` after `--fetch-models`) fetches the packs from a terminal.
 
 ## Windows and macOS: Native (Beta)
 
-Since 2.0.9 the Studio comes as one zip for **Windows 11** (x64) and one for a **Mac with Apple Silicon** (macOS 13.3 and later): Windows' from the [v2.2.0 release](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.0), the Mac's newest from 2.1.2 (2.2.0 came without one; see the [releases](https://github.com/igrbible/Ruach_Studio/releases)): no WSL2, no Docker, nothing to build. They are a beta: made and tried for the Musician and the Librarian, the other rooms following one by one, and not signed. A newer zip unpacked over the old folder updates it in place: the songs, the settings and the models stay, the new version's packages come at its first start, and a model its install set gained since (2.1.0-rc2: the transcriber) from Engine → Models.
+Since 2.0.9 the Studio comes as one zip for **Windows 11** (x64) and one for a **Mac with Apple Silicon** (macOS 13.3 and later): both from the [v2.2.1 release](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.1): no WSL2, no Docker, nothing to build. They are a beta: made and tried for the Musician and the Librarian, the other rooms following one by one, and not signed. A newer zip unpacked over the old folder updates it in place: the songs, the settings and the models stay, the new version's packages come at its first start, and a model its install set gained since (2.1.0-rc2: the transcriber) from Engine → Models.
 
 - **Windows 11**: unpack into a short folder (for example `C:\RuachStudio`: Windows' 260-character paths reach into the Studio's Python) and double-click `RuachStudio.exe` (since 2.1.0-rc1: the lab and the engine in the background, their logs in `logs\` for a tester's report; `RuachStudio.cmd` still starts them the old way, each in a console window, and keeps no logs). The first start brings Python 3.12, the lab's packages and the models a song needs into that folder only, then opens the Studio in your browser. The zip carries two engines, CUDA 12.8 for NVIDIA cards from Pascal (compute 6.1) to Blackwell and one for the processor (AVX2), and the start picks by what `nvidia-smi` sees; after 2.1.0-rc3 a third, `engine\vulkan`, is a beta for AMD and other Vulkan GPUs ([INSTALL_WINDOWS.md › AMD (beta, Vulkan)](INSTALL_WINDOWS.md#amd-beta-vulkan)). On a Pascal or Volta card the songs sing on the card while the lab's own work runs on the processor, as PyTorch's CUDA wheels start at compute 7.5. Unblock the zip before you unpack it (right-click it, *Properties*, *Unblock*): *Extract All…* passes Windows' download mark to every file, and then Windows asks «Open File – Security Warning» at every start; should SmartScreen ask, *More info → Run anyway*.
 - **A Mac with Apple Silicon**: unpack it and open `RuachStudio.command`; the engine runs on Metal, its quant chosen by the Mac's memory. Gatekeeper stops the first start: right-click → *Open*, or System Settings → Privacy & Security → *Open Anyway*.
@@ -365,8 +365,9 @@ Issues and pull requests are read and answered; the roadmap moves with them.
 
 ### Done
 
-Every release, from 2.0.0-rc2 in October to 2.2.0 on 14 December 2026, is told whole in [CHANGELOG.md](CHANGELOG.md): what it brought, what it fixed, and the HERESY numbers of each change. One line each, the latest first:
+Every release, from 2.0.0-rc2 in October to 2.2.1 on 20 December 2026, is told whole in [CHANGELOG.md](CHANGELOG.md): what it brought, what it fixed, and the HERESY numbers of each change. One line each, the latest first:
 
+- **2.2.1** (December 2026): Auto-EQ's version B of every take, five designed looks of the words on the film, and a full card that fails a song, not the Studio.
 - **2.2.0** (December 2026): YuE2-RS-FTW-4.6B v2 the default model, and the 256 chain the decoder on an NVIDIA card.
 - **2.1.2** (December 2026): Your own LoRA on YuE2-RS-FTW-4.6B.
 - **2.1.1** (December 2026): The score right again on RTX 50 cards.

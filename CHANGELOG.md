@@ -2,9 +2,13 @@
 
 Ruach Studio is a music studio on [YuE2](https://huggingface.co/m-a-p/YuE2-3B): one machine with an NVIDIA card, your own songs, nothing in a cloud. It grew over [YuE2 Kit](https://github.com/IronWolve/yue2-kit) v12 by IronWolve, which runs [yue2.cpp](https://github.com/ServeurpersoCom/yue2.cpp) by ServeurpersoCom. Every change has a number (HERESY 1001 and up); `heresy/docs/HERESY.md` tells each one with what was measured, and `heresy/engine/` keeps each change to the engine and the page as a patch of its own.
 
-## 2.2.1 · In the Making
+## 2.2.2 · In the Making
 
-After 2.2.0.
+After 2.2.1.
+
+## 2.2.1 · 2026-12-20
+
+**An equalized version of every take, designed words on the film, and a Studio that stays up.** Auto-EQ makes a version B beside each new take, its preset picked by the style and confirmed by ear on seven styles of eight; the Videographer sets the words in five designed looks, the sung word lit; and a full graphics card, or a song too long for the engine's cache, fails that one song with its reason instead of ending the Studio.
 
 - The README measures YuE2-RS-FTW-4.6B v1 and v2 in the Ring beside SUNO v6, Musicful V3, the stock YuE2-3B and our fine-tunes of it: ten sides, all 359 takes measured again with one yardstick (the 2.2.0 lab’s meters, Whisper large-v3 on the same card, on the mix and on the separated voice); its comparison with SUNO goes room by room on the 4.6B v2, the Writer, the Refiner, the DAW, the Narrator, the Artist, the Videographer, the Trainer and the Librarian among them; the release history is one line a release, CHANGELOG telling it whole (HERESY 3450).
 - A tip no longer stays on describing a button the page has just repainted under a still mouse (the VAE row after + Standard, for one): once what stands under the pointer is no longer its button, the tip goes within half a second (HERESY 3451).
@@ -18,6 +22,7 @@ After 2.2.0.
 - The Videographer: five designed looks of the words, Poster first on a new plan (the title card, the sung line, the lower third, the section’s marker, the end card), chosen over the clip’s own picture; the word being sung lights up by its own time, and a line whose words were not timed is shown whole; a plan cut again keeps its title, author, verse, credits and fonts; Hebrew lines run right to left (3475, 3478).
 - The engine: a song longer than the music cache, or a refused request, fails its own job with the reason said and the server goes on; a WAV’s sample format is named in the log, since a 24-bit file read as 16-bit sounds and measures as white noise (#41, 3474).
 - A full graphics card no longer ends the Studio: the models that stand idle leave it and the load is tried again; with still no room the song fails with the reason and the queue goes on (3477).
+- In a narrow window (under 1151 px) every room fills its height again: the Videographer without a plan no longer ends halfway down; the Videographer’s pickers keep their arrow clear of the words, and in Hebrew it stands on the left as the other pickers’ does (3481).
 
 ## 2.2.0 · 2026-12-14
 
