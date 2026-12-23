@@ -10,6 +10,31 @@
 
 > Ruach Studio is open music generation that runs on your own hardware: the model, the score, the adapters and every take stay yours, and nothing is rented by the token. Open models are now good enough to stand on their own, and what was missing is the Studio around them: that is what we build, in the open. Music should be free to make and to share: whoever has no voice, no instrument and no studio still has the right to lay their thoughts and feelings onto sound.
 
+## INSTRU PRO V9.0.1 (this branch)
+
+**Reference base: Ruach Studio v2.2.0** (tag `v2.2.0`, commit `339c85ec`).
+This branch carries the INSTRU PRO V9.0.1 work built on that exact version; no
+migration toward 2.2.1 has been performed.
+
+What it adds (all on top of v2.2.0):
+
+- **Instru panel** — dedicated instrumental tab (instrument palette, chords/progressions,
+  arrangement controls, live ABC-error diagnostics), files `heresy-instru-pro.js` and
+  `heresy-instru-draft.js`.
+- **Hybrid merge & reprise** — instrumental/vocal hybrid flow wired through the lab pipeline
+  (`lab/lab.py`: `/instru-*` endpoints, stem read/publish, VDJ hand-off) and `balance78`
+  (`lab/ruach_balance78.py`).
+- **Backend lock-down** — `build/src/pipeline.h`, `build/tools/yue-server.cpp`,
+  `launcher/paths.sh` changes keeping the instrumental dependencies pinned.
+
+Known limits: balance78 end-to-end, presence/intensity effect and the full hybrid reprise
+flow still await audio testing; the VDJ hand-off requires VirtualDJ reachable on the LAN
+(placeholders `<VDJ-HOST>`, `<VDJ-ROOT>`, `<BROADCAST>` mark per-site values). A merge with
+the official `v2.2.1-beta` branch is expected to conflict in `build/tools/console/app.js`
+(tooltip-delay change); this is flagged here, not resolved.
+
+Based on Ruach Studio by Viktor Zhuromskyy · https://github.com/igrbible/Ruach_Studio · GNU AGPL v3 or later
+
 > **⚠ Not on free cloud GPUs.** Ruach Studio does not run on Google Colab, Kaggle or any free notebook GPU, so don't spend an evening on it there: it is a whole studio, not a notebook. It builds its C++/CUDA engine on the machine it lives on, keeps a server and a lab of Python services running beside it, and takes about 23–26 GB of disk (62–69 GB with the Artist). A free session's card, memory, wiped disk and hours-long limit cannot hold that. It wants your own Linux computer, or a server you rent and keep, with an NVIDIA card: 24 GB for everything, 16 GB with the smaller model copies.
 
 > **⚠ The screen.** The Studio's design adapts to the window, but everything has its limit. It is made for a browser window of **1920×1080 at 100 % zoom**; the ideal monitor is **2K (2560×1440), 22″ or larger, 16:9 or wider**.

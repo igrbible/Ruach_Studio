@@ -1,3 +1,0 @@
-1. Ne lis jamais l'intégralité de gros fichiers comme app.js ou les fichiers de plus de 500 lignes : utilise uniquement des recherches ciblées et lis seulement les petites portions autour de la fonction concernée.
-2. Ne lis jamais les dossiers models/, loras/, training/, outputs/, runtime/ ni vendor/.
-3. Fais des modifications chirurgicales et concises pour limiter le nombre de tokens utilisés par requête.

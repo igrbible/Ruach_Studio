@@ -3242,6 +3242,198 @@ def _import_no_train(original, body, found):
     return None
 
 
+
+
+
+
+def analyse_vocal_dj(path):
+    import array, math, sys
+    try:
+        if not path.is_file():return None
+        raw=subprocess.run(['ffmpeg','-nostdin','-v','error','-i',str(path),'-t','3600','-ac','1','-ar','8000','-f','s16le','-'],capture_output=True,check=True,timeout=60).stdout
+        samples=array.array('h',raw)
+        if sys.byteorder!='little':samples.byteswap()
+        rms=[math.sqrt(sum(v*v for v in samples[i:i+800])/800) for i in range(0,len(samples)-799,800)]
+        if len(rms)<10:return None
+        levels=sorted(rms)
+        ref=levels[int(.98*len(levels))]
+        if ref<35:return None
+        gate=max(24,ref*.09,min(ref*.35,levels[len(levels)//10]*2.5))
+        active=[x>=gate for x in rms]
+        flags=[int(any(active[max(0,i-3):i+2])) for i in range(len(active))]
+        return flags if any(flags) else None
+    except Exception:
+        return None
+
+def instru_stem_read(body, filename, transcriber):
+    import tempfile
+    import uuid
+
+    ident = uuid.uuid4().hex
+    key = "instru-stem-read:" + ident
+    job = {"status": "queued", "started": time.time(),
+           "kind": "instru-stem-read"}
+
+    with jobs_lock:
+        jobs[key] = job
+
+    def work():
+        try:
+            with tempfile.TemporaryDirectory(prefix="ruach-instru-abc-") as directory:
+                root = Path(directory)
+                suffix = ".mp3" if filename.lower().endswith(".mp3") else ".wav"
+                source = root / ("source" + suffix)
+                source.write_bytes(body)
+                stems = root / "stems"
+                stems.mkdir()
+
+                with card_turn(job, 8000, "stems", filename, "INSTRU",
+                               cpu=False, mode="vocals") as gpu:
+                    job["status"] = "running"
+                    env = dict(os.environ,
+                               CUDA_VISIBLE_DEVICES="0" if gpu is None else str(gpu),
+                               CUDA_DEVICE_ORDER="PCI_BUS_ID")
+                    need_stems("vocals")
+                    subprocess.run([
+                        str(LAB_PY), str(HERE / "stems_job.py"),
+                        str(source), str(stems), "vocals", "voice=leapxe"
+                    ], env=env, check=True, timeout=3600)
+
+                wav = root / "instrumental.wav"
+                subprocess.run([
+                    "ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                    "-i", str(stems / "instrumental.flac"),
+                    "-c:a", "pcm_s16le", str(wav)
+                ], check=True, timeout=120)
+
+                response = subprocess.run([
+                    "curl", "-fSs", "--max-time", "120",
+                    "-F", "audio=@" + str(wav),
+                    "--form-string", "transcriber=" + transcriber,
+                    ENGINE_URL + "/transcribe"
+                ], capture_output=True, text=True, check=True)
+
+                engine_id = json.loads(response.stdout)["id"]
+                dj_activity = analyse_vocal_dj(stems / "vocals.flac")
+
+            with jobs_lock:
+                job.update(status="done", id=engine_id, djActivity=dj_activity, ended=time.time())
+        except Exception as error:
+            with jobs_lock:
+                job.update(status="failed", error=str(error), ended=time.time())
+
+    _spawn(work)
+    return {"id": ident}
+
+
+def publish_instru(engine_id, title, workspace, scope, balance78=None, recipe80=None):
+    """Split an unpublished INSTRU render with BS-Roformer SOTA, master cleanly, and import accompaniment."""
+    import tempfile
+    import urllib.request
+
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", engine_id):
+        raise ValueError("Identifiant de génération INSTRU invalide.")
+    key = "instru-publish:" + engine_id
+    with jobs_lock:
+        if key in jobs:
+            return dict(jobs[key])
+        for old_key, old in list(jobs.items()):
+            if old_key.startswith("instru-publish:") and old.get("ended", time.time()) < time.time() - 86400:
+                del jobs[old_key]
+        job = {"status": "queued", "started": time.time(), "kind": "instru-publish"}
+        jobs[key] = job
+
+    def work():
+        try:
+            query = urllib.parse.urlencode({"id": engine_id, "result": "1"})
+            with tempfile.TemporaryDirectory(prefix="ruach-instru-") as directory:
+                root = Path(directory)
+                source = root / "render.wav"
+                with urllib.request.urlopen(ENGINE_URL + "/job?" + query, timeout=120) as response:
+                    if response.headers.get_content_type() != "audio/wav":
+                        raise ValueError("Le moteur n’a pas fourni le rendu WAV temporaire.")
+                    with source.open("wb") as target:
+                        shutil.copyfileobj(response, target)
+                with card_turn(job, 8000, "stems", title, "INSTRU", cpu=False, mode="vocals") as gpu:
+                    job["stage"] = "stems"
+                    stems_dir = root / "stems"
+                    stems_dir.mkdir(exist_ok=True)
+                    env = dict(os.environ, CUDA_VISIBLE_DEVICES="0" if gpu is None else str(gpu),
+                               CUDA_DEVICE_ORDER="PCI_BUS_ID")
+                    need_stems("vocals")
+                    subprocess.run([str(LAB_PY), str(HERE / "stems_job.py"), str(source), str(stems_dir), "vocals", "voice=leapxe"],
+                                   env=env, check=True, timeout=3600)
+                    raw_inst = next((p for p in stems_dir.glob("instrumental*")), stems_dir / "instrumental.flac")
+                    instrumental = root / "instrumental_hq.flac"
+                    subprocess.run([
+                        "ffmpeg", "-y", "-i", str(raw_inst),
+                        "-af", "highpass=f=30,adeclick=w=55:o=75,equalizer=f=95:t=q:w=1.2:g=1.5,equalizer=f=320:t=q:w=1.4:g=-1.5,equalizer=f=2800:t=q:w=1.3:g=1.4,equalizer=f=10500:t=q:w=1.2:g=1.3,acompressor=threshold=-16dB:ratio=2.2:attack=12:release=120:makeup=1.5,alimiter=limit=0.96:attack=4:release=45",
+                        "-c:a", "flac", "-compression_level", "5", "-ar", "48000", str(instrumental)
+                    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    # Optional post-master processing, isolated from the normal export.
+                    balance_note = ""
+                    try:
+                        cfg = balance78 if isinstance(balance78, dict) else {}
+                        mask = cfg.get("voice", "")
+                        inst = cfg.get("instrument")
+                        if (inst in ("guitar", "piano") and isinstance(mask, str) and 80 <= len(mask) <= 12005
+                                and re.fullmatch("[01]+", mask) and "1" in mask and "0"*38 in mask):
+                            job["stage"] = "balance78"
+                            folder78 = root / "balance78"
+                            folder78.mkdir()
+                            shutil.copyfile(instrumental, folder78 / "instrumental.flac")
+                            (folder78 / "plan.json").write_text(json.dumps({"instrument": inst, "voice": mask}))
+                            subprocess.run([str(LAB_PY), str(HERE / "ruach_balance78.py"), str(instrumental),
+                                            str(folder78), "six", "voice=leapxe,band=sw"],
+                                           check=True, env=env, timeout=3600, stdout=subprocess.DEVNULL)
+                            done78 = json.loads((folder78 / "result.json").read_text())
+                            if done78:
+                                new78 = folder78 / "balanced.flac"
+                                if not new78.is_file() or new78.stat().st_size < 128:
+                                    raise ValueError("FLAC incomplet")
+                                store78 = HERE.parent / "originaux-instru-78"
+                                store78.mkdir(mode=0o700, exist_ok=True)
+                                save78 = Path(tempfile.mkdtemp(prefix="instru-", dir=store78))
+                                shutil.copyfile(instrumental, save78 / "original.flac")
+                                (save78 / "corrections.json").write_text(json.dumps(
+                                    dict(id=engine_id, title=title, instrument=inst, regions=done78),ensure_ascii=False),encoding="utf-8")
+                                balance_note = " · " + ("Guitare" if inst=="guitar" else "Piano") + " · " + str(len(done78)) + " passage(s) · " + save78.name
+                                instrumental = new78
+                            else:
+                                balance_note = " · Équilibre conservé"
+                    except Exception as exc78:
+                        print("Rééquilibrage INSTRU ignoré", repr(exc78), flush=True)
+                        balance_note = " · Rééquilibrage indisponible, mix conservé"
+
+                if not instrumental.is_file() or instrumental.stat().st_size == 0:
+                    raise RuntimeError("La séparation n’a pas fourni d’instrumental.")
+                take = import_track("instrumental.flac", title, instrumental.read_bytes(), scope=scope)
+                try:
+                    if not isinstance(recipe80,dict) or recipe80.get("version")!=1:raise ValueError("Format")
+                    payload=json.dumps(recipe80,ensure_ascii=False,allow_nan=False).encode()
+                    if len(payload)>4000000:raise ValueError("Taille")
+                    with (take_dir(take["name"])/"instru-reprise.json").open("xb") as dest80:
+                        dest80.write(payload)
+                except Exception as error80:
+                    print("INSTRU recette",repr(error80),flush=True)
+                    balance_note+=" · Recette non sauvegardée"
+
+                if workspace and workspace != take.get("workspace"):
+                    try:
+                        collection.collection_post(config_dir(), OUTPUTS, {
+                            "op": "ws-add", "workspace": workspace, "names": [take["name"]]
+                        })
+                    except (OSError, ValueError) as error:
+                        take["workspace_warning"] = str(error)
+            with jobs_lock:
+                job.update(status="done", take=take, balance78=balance_note, ended=time.time())
+        except Exception as error:
+            with jobs_lock:
+                job.update(status="failed", error=str(error), ended=time.time())
+
+    _spawn(work)
+    return dict(job)
+
 def import_track(filename, title, body, parent="", what="", realm="", workspace="", scope="", card=False):   # HERESY 1988: and what it is a version of, for the take's family tree
     # HERESY 2437 (Viktor 12.11.2026: «Эти пространства TTS ты по ошибке импортнул в мир Музыканта»): realm=reader for speech brought in (a TTS
     # file, a probe's take): its realm written on it when made (the root rule sees it as the Narrator's, as 2298 marked the first 117), and it lands
@@ -6386,6 +6578,15 @@ class Handler(BaseHTTPRequestHandler):
                             if isinstance(pj.get("progress"), (int, float)):
                                 s["progress"] = float(pj["progress"])
                 return self.send(200, dict(job, name=q.get("name", "")) if job else {"status": "none", "name": q.get("name", "")})
+            if url.path == "/instru-stem-read":
+                with jobs_lock:
+                    status = dict(jobs.get("instru-stem-read:" + q.get("id", ""), {"status": "missing"}))
+                return self.send(200, status)
+
+            if url.path == "/instru-publish":
+                with jobs_lock:
+                    status = dict(jobs.get("instru-publish:" + q.get("id", ""), {"status": "missing"}))
+                return self.send(200, status)
             if url.path == "/derived":
                 with access_log.took("derived", q.get("name", "")):   # HERESY 2103
                     got = derived_list(q.get("name", ""))
@@ -6653,6 +6854,416 @@ class Handler(BaseHTTPRequestHandler):
             no = lease.refusal(url.path, q)
             if no:
                 return self.send(409, no)
+            if url.path == "/instru-stem-read":
+                with jobs_lock:
+                    status = dict(jobs.get("instru-stem-read:" + q.get("id", ""), {"status": "missing"}))
+                return self.send(200, status)
+
+            if url.path == "/instru-publish":
+                with jobs_lock:
+                    status = dict(jobs.get("instru-publish:" + q.get("id", ""), {"status": "missing"}))
+                return self.send(200, status)
+            if url.path == "/derived":
+                with access_log.took("derived", q.get("name", "")):   # HERESY 2103
+                    got = derived_list(q.get("name", ""))
+                return self.send(200, got)
+            if url.path == "/daw/set":                      # HERESY 1470: the Refiner's DAW
+                return self.send(200, daw_info(q.get("name", ""), q.get("set", ""))[1])
+            if url.path == "/daw/insert":                   # HERESY 3122: the take's insert render, its steps
+                return self.send(200, daw_insert_state(q.get("name", "")))
+            if url.path == "/daw/exports":                  # G1-1: the projects exported from a set with the DAW's mix, for «Bring a stem back…»
+                if not daw_next(q.get("scope", "")):         # 2.1.0's safety: only with Engine → Defaults → «DAW: next features» on
+                    return self.send(403, {"error": daw_return.OFF})
+                return self.send(200, daw_return.exports(*daw_info(q.get("name", ""), q.get("set", ""))))
+            if url.path == "/daw/resing":                   # HERESY 3171: the take's re-sings from the DAW, newest first
+                return self.send(200, daw_resing.state(q.get("name", ""), q.get("id") or None))
+            if url.path == "/refiner/profiles":         # HERESY 1515: the Refiner's setups by name
+                plugs = plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)[0]
+                return self.send(200, dict(refiner_profiles.load(config_dir()), pipelines=refiner_profiles.pipelines(HERE, plugs)))   # HERESY 1553
+            if url.path == "/audio/devices":            # HERESY 1512: the machine's audio interfaces and the gateway's choice
+                return self.send(200, audio_io.devices(user_dir=config_dir()))
+            if url.path == "/models/merges":           # HERESY 1494: what each merged backbone carries, from its file
+                return self.send(200, merges.merges(KIT))
+            if url.path == "/models/migration":        # HERESY 2330: the move of 2.0.6's folders into models/<room>/, its last sums
+                return self.send(200, migrate_models.state(KIT))
+            if url.path == "/take/peaks":               # HERESY 2997
+                return self.send(200, take_peaks(q.get("name", "")))
+            if url.path == "/take/wave":                # HERESY 2022
+                return self.send(200, take_wave(q.get("name", ""), int(q.get("n", "1200"))))
+            if url.path == "/take/bands":               # HERESY 2044
+                return self.send(200, take_bands(q.get("name", ""), int(q.get("n", "600"))))
+            if url.path == "/peaks":                    # HERESY 1487
+                return self.send(200, file_peaks(q.get("name", ""), q.get("path", ""), int(q.get("n", "400"))))
+            if url.path == "/daw/peaks":
+                d, info = daw_info(q.get("name", ""), q.get("set", ""))
+                k = (q.get("name", ""), info["set"], q.get("strip", ""), q.get("path", ""), int(q.get("n", "1200")))
+                if k not in DAW_PEAKS:
+                    DAW_PEAKS[k] = daw_kit.peaks(d, info, q.get("strip", ""), q.get("path", ""), int(q.get("n", "1200")))
+                    while len(DAW_PEAKS) > 400:
+                        DAW_PEAKS.pop(next(iter(DAW_PEAKS)))
+                return self.send(200, {"peaks": DAW_PEAKS[k], "seconds": info["seconds"]})
+            if url.path == "/c2pa":                     # HERESY 1489
+                return self.send(200, c2pa_sign.status(config_dir()))
+            if url.path == "/c2pa/file":
+                data, head, said = c2pa_file(q)
+                self.send_response(200)
+                for k, v in head.items():
+                    self.send_header(k, v)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-C2PA", said)
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if url.path == "/daw/mixes":                    # HERESY 1533: the working mix and the named ones of a set
+                d, info = daw_info(q.get("name", ""), q.get("set", ""))
+                return self.send(200, daw_mixes.load(daw_kit._inside(d, info["set"])))
+            if url.path == "/daw/ir":                       # HERESY 1531: the room's impulse, as the render convolves with it
+                key = (q.get("preset", "room"), int(q.get("rate", "48000")))
+                if key[1] not in (32000, 44100, 48000, 88200, 96000):
+                    raise ValueError("rate is 32000, 44100, 48000, 88200 or 96000")
+                if key not in DAW_IR:
+                    DAW_IR[key] = daw_mix.ir_wav(key[1], key[0])
+                # HERESY 2139: by preset and rate, not its bytes: asked again each time (was a day) with its ETag, a 304 when unchanged, so an impulse
+                # a newer lab makes is never heard old
+                return byte_ranges.send_bytes(self, DAW_IR[key], "audio/wav")
+            if url.path == "/daw/loudness":                 # HERESY 1755: the reference's loudness, block by block
+                d, info = daw_info(q.get("name", ""), q.get("set", ""))
+                src = daw_kit._inside(d, info["source"])
+                key = (str(src), src.stat().st_mtime_ns)
+                if key not in DAW_LOUD:
+                    DAW_LOUD[key] = daw_kit.source_loudness(d, info)
+                    while len(DAW_LOUD) > 16:
+                        DAW_LOUD.pop(next(iter(DAW_LOUD)))
+                return self.send(200, DAW_LOUD[key])
+            if url.path == "/daw/grid":                     # HERESY 2313: the take's bar grid, heard once and kept beside it; its chords and keys
+                return self.send(200, take_grid(q.get("name", "")))
+            if url.path == "/daw/notes":                    # DAW Ф1 · 01's tail: the take's MuScriptor notes beside the score's (nothing transcribed here)
+                return self.send(200, daw_notes(q.get("name", "")))
+            if url.path == "/daw/notelane/instruments":     # DAW Ф3 · 08: the chips a note lane offers here, each that cannot play saying why
+                return self.send(200, {"instruments": note_lanes.instruments(KIT), "windows": os.name == "nt"})
+            if url.path == "/daw/notelane":                 # DAW Ф3 · 08: a note lane's version: its notes, instrument and pedal
+                return self.send(200, note_lanes.version(take_dir(q.get("name", "")), q.get("path", "")))
+            if url.path == "/daw/refs":                     # HERESY 2315: what may be the DAW's reference: this take's sounds, yours
+                d = take_dir(q.get("name", ""))
+                return self.send(200, {"take": daw_kit.take_sounds(q.get("name", ""), d, derived_list(q.get("name", ""))["derived"]),
+                                       "own": daw_kit.refs_list(config_dir() / "references")})
+            if url.path == "/daw/ref/loudness":             # HERESY 2315: a reference's loudness, block by block, as the source's
+                src = daw_kit.ref_path(OUTPUTS, config_dir() / "references", q.get("spec", ""))
+                key = (str(src), src.stat().st_mtime_ns)
+                if key not in DAW_LOUD:
+                    DAW_LOUD[key] = daw_kit.file_loudness(src)
+                    while len(DAW_LOUD) > 16:
+                        DAW_LOUD.pop(next(iter(DAW_LOUD)))
+                return self.send(200, DAW_LOUD[key])
+            if url.path == "/daw/ref/chunk":                # HERESY 2315: a stretch of a reference
+                src = daw_kit.ref_path(OUTPUTS, config_dir() / "references", q.get("spec", ""))
+                data = daw_kit.file_chunk(src, float(q.get("start", "0")), float(q.get("seconds", "10")))
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/flac")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if url.path == "/daw/play.wav":                 # HERESY 2865: the DAW's Forge way, the mix rendered in pieces
+                try:
+                    return daw_play.send_wav(self, q.get("id", ""), q.get("rev", ""), byte_ranges.span)
+                except TimeoutError as e:
+                    return self.send(503, {"error": str(e)})
+            if url.path == "/daw/play/meters":              # HERESY 2865: the meters of the pieces made
+                return self.send(200, daw_play.meters(q.get("id", ""), q.get("rev", ""), q.get("from", "0"), q.get("to", "0")))
+            if url.path == "/daw/chunk":
+                d, info = daw_info(q.get("name", ""), q.get("set", ""))
+                data = daw_kit.chunk(d, info, q.get("strip", ""), q.get("path", ""), float(q.get("start", "0")), float(q.get("seconds", "10")))
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/flac")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if url.path == "/plugins/midi":                 # HERESY 1589: a plugin's MIDI script, its text (the page runs it in a worker)
+                plugs, _ = plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)
+                hit = [m for p in plugs if p["id"] == q.get("plugin", "") for m in p.get("midi") or [] if m["id"] == q.get("id", "")]
+                if not hit:
+                    return self.send(404, {"error": "no such MIDI script"})
+                data = Path(hit[0]["script"]).read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if url.path == "/plugins/page":                 # HERESY 2261: a plugin's own panel, its text (the page runs it while own plugins are on)
+                plugs, _ = plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)
+                hit = [p for p in plugs if p["id"] == q.get("plugin", "") and p.get("page")]
+                if not hit:
+                    return self.send(404, {"error": "no such page module"})
+                data = Path(hit[0]["page"]).read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if url.path == "/plugins/call":                 # HERESY 2261: a plugin's panel asks the plugin's own script
+                return self.plugin_call("GET", q, b"", "")
+            if url.path == "/plugins":                      # HERESY 1460: the Refiner's steps of one's own
+                plugs, broken = plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)
+                return self.send(200, {"plugins": plugin_kit.public(plugs, q.get("next") == "1"), "errors": broken})   # 3176: next=1, the steps of 2.2.0 too
+            if url.path == "/settings":
+                if not q.get("scope", ""):                  # HERESY 3140: the Studio's own file only, never a test page's scope
+                    notices_deliver()
+                return self.send(200, settings_get(q.get("scope", "")))
+            if url.path == "/presets":
+                return self.send(200, presets_get(q.get("scope", "")))
+            if url.path == "/catalog":                      # HERESY 1041: the Collection
+                cat = collection.catalog(OUTPUTS, config_dir())
+                try:                                        # HERESY 2327: and each take's finished clips, a card beside its song
+                    cat["clips"] = videographer.clips_index(KIT)
+                except (OSError, ValueError):
+                    cat["clips"] = {}
+                # HERESY 2729: with the validator of its bytes: a page that has this very catalog gets a 304 of a few bytes, not 4 MB again
+                return byte_ranges.send_bytes(self, json.dumps(cat, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+            if url.path == "/catalog/sizes":                # HERESY 3341: each take's room on disk, never counted in the request (take_sizes.py)
+                return byte_ranges.send_bytes(self, json.dumps(take_sizes.answer(OUTPUTS, collection.trash_dir(KIT)), ensure_ascii=False,
+                                                               separators=(",", ":")).encode(), "application/json; charset=utf-8")
+            if url.path == "/trash":
+                return self.send(200, collection.trash_list(KIT, config_dir()))   # HERESY 3107: with each take's marks and note
+            if url.path == "/section/live":              # HERESY 1414: the sections being replaced
+                return self.send(200, {"live": section.live()})
+            if url.path == "/section/job":               # HERESY 1425: one job as it stands, for the page to follow it to its takes
+                st = section.job(q.get("id", ""))
+                return self.send(200, st) if st else self.send(404, {"error": "no such job (ended more than ten minutes ago, or the lab restarted)"})
+            if url.path == "/section/mark":              # HERESY 1414: what of a take was sung anew, for the player's mark
+                return self.send(200, section.mark(q.get("name", "")) or {})
+            if url.path == "/section/chains":            # HERESY 2812: a take's Section editor chains (failed, stopped, cut, done 7 days)
+                return self.send(200, section.chains(q.get("name", "")))
+            if url.path == "/collection/diamonds":       # HERESY 1166: the 💎 workspaces on Hugging Face
+                return self.send(200, diamond.listing(KIT, OUTPUTS, config_dir(), refresh=q.get("refresh") == "1", quick=q.get("quick") == "1"))
+            if url.path == "/update":                     # HERESY 1169: this version, the last look at GitHub's releases
+                return self.send(200, updates.status(KIT, config_dir()))
+            if url.path == "/update/log":
+                return self.send(200, updates.log_tail(KIT))
+            if url.path == "/writer/versions":              # HERESY 1519: the titles, or one title's versions (?id= or ?title=)
+                if q.get("id") or q.get("title"):
+                    return self.send(200, creator_versions.get(KIT, q.get("id", ""), q.get("title", ""), q.get("scope", "")))
+                return self.send(200, creator_versions.listing(KIT, q.get("scope", "")))
+            if url.path == "/writer":                       # HERESY 1047
+                if q.get("id"):
+                    return self.send(200, writer.get(KIT, q["id"], q.get("scope", "")))
+                return self.send(200, writer.listing(KIT, q.get("scope", "")))
+            if url.path == "/export":
+                return self.send(200, collection.export_status(q.get("id", "")))
+            if url.path == "/dawproject":                   # HERESY 1074; 2338 (the audit of 06.11.2026, 2.4): it writes the take's derived/, so a POST under the lease (below)
+                return self.send(405, {"error": "a DAWproject is made by a POST /dawproject {name}: a GET changes nothing"})
+            if url.path == "/exportfile":
+                return self.send_file(collection.export_path(KIT, q.get("id", "")), "application/zip")
+            if url.path == "/file":
+                p, _ = source_of(q.get("name", ""), q.get("path", ""))
+                return self.send_file(p, AUDIO_TYPES.get(p.suffix.lower(), "application/octet-stream"))
+            if url.path == "/spectrum":
+                r = spectrum_async(q.get("name", ""), q.get("source", ""), q.get("mode", "mono"), spec_shape(q))   # HERESY 1740: &mode=; 3289: &lift=&eq=
+                if isinstance(r, Path):
+                    # HERESY 3219 (Viktor 02.12.2026 on his mobile line): its validator (a spectrum asked again is a 304), and &z=1 gzipped
+                    if q.get("z") == "1":
+                        return self.send_file(spectrum_gz(r), "application/gzip", keyed="")
+                    return self.send_file(r, keyed="")
+                return self.send(500 if r.get("status") == "failed" else 202, r)
+            self.send(404, {"error": "unknown path"})
+        except NotYet as e:                  # HERESY 2103: not made yet, said as such
+            self.not_yet(e)
+        except FileNotFoundError as e:
+            self.send(404, {"error": winx.said(e)})   # HERESY 2934: no «[Errno 2]» nor «[WinError 2]» in an answer
+        except ValueError as e:
+            self.send(400, {"error": str(e)})
+        except Exception as e:           # the page shows it; the lab keeps running
+            self.send(500, {"error": winx.said(e)})   # HERESY 2934
+
+    # HERESY 2099: a quick write the page sends again with the same ?wid= (no answer came in its time: the line, not the lab) is answered with the
+    # first one's answer, byte for byte, and done once (lab/write_once.py); one still at work is waited for, up to a minute
+    def do_POST(self):
+        w = write_once.wid(urllib.parse.urlparse(self.path).query)
+        if not w:
+            return self.post()
+        again = write_once.begin(w)
+        if again is None:
+            self.wfile.record()
+            try:
+                return self.post()
+            finally:
+                write_once.end(w, self.wfile.recorded())
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+            if 0 < size <= 1024 ** 3:
+                self.rfile.read(size)
+        except (ValueError, OSError):
+            pass
+        if not again:
+            access_log.trace(f"{self.command} {urllib.parse.urlparse(self.path).path}: sent again while the first is still at work (a minute)")
+            return self.send(503, {"error": "the same write is still at work in the lab: its answer goes to the first sending"})
+        access_log.trace(f"{self.command} {urllib.parse.urlparse(self.path).path}: sent again, answered as the first time ({write_once.code_of(again)})")
+        self.wfile.write(again)
+        self._code = write_once.code_of(again)
+
+    def post(self):
+        if self.refused():
+            return
+        url = urllib.parse.urlparse(self.path)
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+        if url.path.startswith("/api/"):
+            size = int(self.headers.get("Content-Length") or 0)
+            if re.match(r"^/api/v\d+/takes/[^/]+/version$", url.path):   # DAW Ф5 · 07: a stem is no small JSON
+                return self.api_stem(url, q, size)
+            return self.api("POST", url, q, self.rfile.read(size) if 0 < size <= 64 * 1024 * 1024 else None)
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+            if size <= 0 or size > 1024 ** 3:
+                raise ValueError("send the file as the body, up to 1 GB")
+            body = self.rfile.read(size)
+            # HERESY 2081 (Viktor 05.11.2026: «впиши в код Сторожа… глобально, как для браузера, так и для PWA… Нам хаос не нужен, и потенциальная порча json файлов пользователя.»): a POST that names
+            # a page instance (?inst=) not holding its scope's lease writes nothing (lab/lease.py); the reads and the listening sent as POSTs pass, and
+            # a request that names no page (an API client, a page from before) is untouched
+            no = lease.refusal(url.path, q)
+            if no:
+                return self.send(409, no)
+            if url.path == "/instru-vdj":
+                import base64
+                import hashlib
+                import shutil
+
+                if not q.get("inst"):
+                    return self.send(403, {"error": "Utilise le bouton Envoyer à VirtualDJ dans un onglet Ruach actif."})
+                orig_name = q.get("file", "")
+                suffix = Path(orig_name).suffix.lower()
+                if suffix not in {".wav", ".flac", ".ogg", ".opus", ".mp3", ".m4a", ".aac"}:
+                    raise ValueError("Format du morceau original non reconnu.")
+                upload_guard.inspect(body)
+                source, _ = source_of(q.get("name", ""), "original.flac")
+                root = Path("<VDJ-ROOT>")
+                if not root.is_dir():
+                    return self.send(409, {"error": "Dossier D:\\Ruach-VirtualDJ introuvable."})
+
+                digest = hashlib.sha256(body).hexdigest()[:16]
+                marker_name = ".ruach-original-" + digest
+                slug = re.sub(r"[^A-Za-z0-9]+", "-", Path(orig_name).stem).strip("-") or "morceau"
+
+                destination = None
+                for folder in root.iterdir():
+                    if folder.is_dir() and (folder / marker_name).exists():
+                        destination = folder
+                        break
+                if destination is None:
+                    destination = root / slug
+                    n = 2
+                    while destination.exists():
+                        destination = root / f"{slug}-{n}"
+                        n += 1
+                    destination.mkdir()
+                    (destination / marker_name).write_bytes(b"")
+
+                orig_dest = destination / ("original" + suffix)
+                if not orig_dest.exists():
+                    orig_dest.write_bytes(body)
+
+                folder_slug = destination.name
+                existing = sorted(destination.glob(f"{folder_slug}-Instru-*.flac"))
+                next_num = 1
+                for f in existing:
+                    m = re.search(r"-Instru-(\d+)\.flac$", f.name)
+                    if m:
+                        next_num = max(next_num, int(m.group(1)) + 1)
+                instru_filename = f"{folder_slug}-Instru-{next_num:02d}.flac"
+                try:
+                    probe = subprocess.run([
+                        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                        "-of", "default=noprint_wrappers=1:nokey=1", str(orig_dest)
+                    ], capture_output=True, text=True, timeout=15)
+                    orig_dur = float(probe.stdout.strip())
+                    probe_src = subprocess.run([
+                        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                        "-of", "default=noprint_wrappers=1:nokey=1", str(source)
+                    ], capture_output=True, text=True, timeout=15)
+                    src_dur = float(probe_src.stdout.strip()) if probe_src.stdout.strip() else orig_dur
+                    # Calage automatique INSTRU pour VirtualDJ uniquement
+                    vdj_align_ms = 0
+                    align_filter = ""
+                    try:
+                        from statistics import median
+
+                        a = bargrid.hear(str(orig_dest), 120)["beats"][:16]
+                        if len(a) >= 12:
+                            period = median(y-x for x,y in zip(a,a[1:]))
+                            bpm = 60.0 / period
+                            b = bargrid.hear(str(source), bpm)["beats"][:16]
+
+                            if len(b) >= 12:
+                                offsets = [x-y for x,y in zip(a,b)]
+                                delta = median(offsets)
+                                error = max(abs(x-delta) for x in offsets)
+
+                                if error <= 0.045 and 0.030 <= abs(delta) <= min(0.5, period*0.85):
+                                    vdj_align_ms = round(delta*1000)
+
+                                if vdj_align_ms > 0:
+                                    align_filter = f"adelay={vdj_align_ms}:all=1,"
+                                elif vdj_align_ms < 0:
+                                    align_filter = f"atrim=start={-vdj_align_ms/1000:.4f},asetpts=PTS-STARTPTS,"
+
+                        print(f"[INSTRU-VDJ] Calage: {vdj_align_ms:+d} ms", flush=True)
+                    except Exception as exc:
+                        print(f"[INSTRU-VDJ] Calage ignoré: {exc}", flush=True)
+
+                    if orig_dur > 1.0:
+                        effective_dur = src_dur + vdj_align_ms / 1000.0
+                        end_audio = max(0.0, min(orig_dur, effective_dur))
+                        fade_dur = min(4.0, end_audio)
+                        fade_start = end_audio - fade_dur
+
+                        af = (
+                            align_filter
+                            + f"atrim=duration={end_audio:.4f},"
+                            + f"afade=t=out:st={fade_start:.4f}:d={fade_dur:.4f},"
+                            + f"apad=whole_dur={orig_dur:.4f}"
+                        )
+
+                        subprocess.run([
+                            "ffmpeg", "-y", "-i", str(source),
+                            "-af", af,
+                            "-t", f"{orig_dur:.4f}",
+                            "-c:a", "flac", "-compression_level", "5", "-ar", "48000",
+                            str(destination / instru_filename)
+                        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+                    else:
+                        shutil.copyfile(source, destination / instru_filename)
+                except Exception:
+                    shutil.copyfile(source, destination / instru_filename)
+
+                ps_cmds = []
+                for deck, filename in ((1, instru_filename), (2, "original" + suffix)):
+                    path = rf"\\<VDJ-HOST>\Ruach-VirtualDJ\{folder_slug}\{filename}"
+                    address = f'/vdj/deck/{deck}/load/"{path}"'.encode("ascii")
+                    packet = address + bytes(4 - len(address) % 4) + b",\0\0\0"
+                    b64 = base64.b64encode(packet).decode("ascii")
+                    ps_cmds.append(f"$b=[Convert]::FromBase64String('{b64}');$u.Send($b,$b.Length,'<VDJ-HOST>',19090)|Out-Null;$u.Send($b,$b.Length,'<BROADCAST>',19090)|Out-Null;")
+                ps = "$u=New-Object System.Net.Sockets.UdpClient;$u.EnableBroadcast=$true;" + "".join(ps_cmds) + "$u.Close()"
+                subprocess.run(["/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe", "-NoProfile", "-Command", ps], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+                return self.send(200, {"sent": True, "export": folder_slug, "file": instru_filename})
+            if url.path == "/instru-stem-read":
+                upload_guard.inspect(body)
+                return self.send(202, instru_stem_read(
+                    body, q.get("file", "source.wav"),
+                    q.get("transcriber", "sheetsage2-refined")))
+
+            if url.path == "/instru-publish":
+                data = json.loads(body)
+                if not isinstance(data, dict):
+                    raise ValueError("Réglages de publication invalides.")
+                return self.send(202, publish_instru(str(data.get("id", "")), str(data.get("title", "")),
+                                                     str(data.get("workspace", "")), q.get("scope", ""), balance78=data.get("balance78"), recipe80=data.get("recipe")))
             if url.path == "/lease":                     # HERESY 2081: the page's claim, beat, take and release
                 return self.send(200, lease.post(q, body))
             if url.path == "/plugins/call":                 # HERESY 2261: a plugin's panel asks the plugin's own script

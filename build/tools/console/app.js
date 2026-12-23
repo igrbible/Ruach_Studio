@@ -4317,6 +4317,7 @@
   }
   window.ruachFloorsUnderCeilings = floorsUnderCeilings;   // for the checks
   function submitJob(body, meta) {
+    let sent80;
     // HERESY 2799: every way that sings a style (Sing, a section again, Extend, a plan, a vocal over a backing) stops past 800 characters without
     // spaces, before anything is asked or sent; the form's own words when they are the source (the adapters' words added to the request are not the field)
     var styleNow = meta && meta.words && meta.words.style != null ? meta.words.style : body.style;
@@ -4356,13 +4357,14 @@
             if (!props || props.instru_deferred_library !== true) {
               throw new Error("Redémarre Ruach avec le moteur recompilé pour publier uniquement l’instru nettoyée.");
             }
+            sent80=JSON.parse(JSON.stringify(sent));
             return post("/synth?defer_library=1" + (meta.instruRS256 ? "&instru_rs256=1" : ""), sent);
           });
         });
     }).then(function (data) {
       var job = registerJob(data.id, meta, body);
       if (meta.task === "instru-render") {
-        job.instruRS256 = meta.instruRS256 === true;
+        job.sent80=sent80; job.instruRS256 = meta.instruRS256 === true;
         if (job.instruRS256) stageOf(job, "decode").note = "VAE: RS256";
         job.stages.push({ key: "instru-stems", label: "Séparation des voix",
                           note: "", state: "waiting", done: 0, total: 0, skipNote: "" });
@@ -13423,13 +13425,133 @@
 
   function finishTranscription(job) {
     if (job.task === "instru") {
-      api("/job?id=" + encodeURIComponent(job.id) + "&result=1").then(function (data) {
-        if (!data || !data.abc) throw new Error("Le transcripteur n’a pas renvoyé de partition.");
-        $("instruAbc").value = instruTrimSilence(data.abc);
-        instruStatus.textContent = "Partition prête. Vérifie la piste Ins, puis lance la génération.";
-      }).catch(function (error) {
-        instruStatus.textContent = error.message;
-      }).finally(function () { instruBusy(false); });
+      let nextJob = false;
+
+      api("/job?id=" + encodeURIComponent(job.id) + "&result=1")
+        .then(async function (data) {
+          if (!data || !data.abc) {
+            throw new Error("Partition non reçue.");
+          }
+
+          if (job.instruOriginalABC) {
+            
+            let result;
+            try {
+              document.getElementById("djRawReport")?.remove();
+              result = djValidateBacking(job.instruOriginalABC, data.abc);
+            } catch (failure) {
+              try {
+                const raw=String(data.abc), original=String(job.instruOriginalABC);
+                const m=/bar (\d+)/.exec(failure.message), n=m?Number(m[1]):19;
+                const report=['Diagnostic du second relevé', failure.message];
+                for(const [name,text] of [['Original',original],['Instrumental',raw]]){
+                  const lines=text.split(/\r?\n/);
+                  report.push(name+' · '+lines.filter(x=>/^[MLQ]:/.test(x)).slice(0,3).join(' '));
+                  let count=0,g=0;
+                  for(let i=0;i<lines.length;i++){
+                    if(lines[i].trim()!=='V: Ins')continue;
+                    g++;
+                    let j=i+1;
+                    while(/^[MK]:/.test(lines[j]||''))j++;
+                    const line=lines[j]||'', start=count+1;
+                    for(const b of line.split('|').filter(x=>x.trim())){
+                      const rest=/^Z([2-4])?$/.exec(b.trim());
+                      count+=rest?Number(rest[1]||1):1;
+                    }
+                    if(start<=n+1&&count>=n-1)report.push('Groupe '+g+' · mes. '+start+'–'+count+' · '+line);
+                  }
+                  report.push('Total Ins : '+count+' mesures');
+                }
+                const box=document.createElement('div');
+                box.id='djRawReport';
+                const pre=document.createElement('pre');
+                pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-size:13px';
+                pre.textContent=report.join('\n');
+                const btn=document.createElement('button');
+                btn.type='button';btn.className='btn';btn.textContent='Enregistrer le second ABC brut';
+                btn.onclick=()=>{
+                  const link=document.createElement('a');
+                  link.href=URL.createObjectURL(new Blob([raw],{type:'text/plain;charset=utf-8'}));
+                  link.download='second-releve-ruach.txt';link.click();
+                  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+                };
+                box.append(pre,btn);
+                $("instruAbc").insertAdjacentElement('afterend',box);
+                $("instruAudio").addEventListener('change',()=>box.remove(),{once:true});
+              }catch(diagError){console.warn(diagError)}
+              throw failure;
+            }
+
+            $("instruAbc").value = instruTrimSilence(result.abc);
+            window.ruachVoiceDJ = job.djFile && job.djFile === $("instruAudio").files[0] && Array.isArray(job.djActivity)
+              ? {file:job.djFile, abc:$("instruAbc").value.trim(), frames:job.djActivity} : null;
+            instruStatus.textContent =
+              "Partition hybride prête : " + result.filled +
+              " mesures instrumentales complétées." +
+              (result.djRestBars.length ? " Silences ajoutés en fin de mesure du second relevé : " + result.djRestBars.join(", ") + "." : "") +
+              (result.missingTail ?
+                " Fin non relevée : " + result.missingTail + " mesures." : "");
+            return;
+          }
+
+          $("instruAbc").value = instruTrimSilence(data.abc);
+
+          if (!job.instruStemBlob) {
+            instruStatus.textContent = "Partition originale prête.";
+            return;
+          }
+
+          instruStatus.textContent = "Séparation Leap Xe de l’accompagnement…";
+          $("instruCancel").hidden = true;
+
+          const started = await api(
+            "/lab/instru-stem-read?file=" +
+            encodeURIComponent(job.instruStemName) +
+            "&transcriber=" +
+            encodeURIComponent(job.transcriber || selectedTranscriber()),
+            {method: "POST", body: job.instruStemBlob}
+          );
+
+          for (let attempt = 0; attempt < 3600; attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 1000));
+
+            const status = await api(
+              "/lab/instru-stem-read?id=" + encodeURIComponent(started.id)
+            );
+
+            if (status.status === "failed" || status.status === "missing") {
+              throw new Error(status.error || "Séparation indisponible.");
+            }
+
+            if (status.status === "done") {
+              instruJob = registerJob(status.id, {
+                kind: "transcribe",
+                task: "instru",
+                title: job.title,
+                transcriber: job.transcriber
+              }, {});
+
+              instruJob.instruOriginalABC = data.abc;
+              instruJob.djFile = job.djFile;
+              instruJob.djActivity = status.djActivity;
+              instruStatus.textContent = "Relevé de l’accompagnement…";
+              $("instruCancel").hidden = false;
+              nextJob = true;
+              return;
+            }
+          }
+
+          throw new Error("Délai de séparation dépassé.");
+        })
+        .catch(function (error) {
+          instruStatus.textContent =
+            "Relevé hybride : " + error.message +
+            " — partition originale conservée si disponible.";
+        })
+        .finally(function () {
+          if (!nextJob) instruBusy(false);
+        });
+
       return;
     }
     api("/job?id=" + encodeURIComponent(job.id) + "&result=1").then(function (data) {
@@ -13505,6 +13627,7 @@
   instruVdjButton.addEventListener("click", async function () {
     const pair = instruVdjPair;
     if (!pair || instruVdjButton.disabled) return;
+    if (!pair.original) return sendLibraryInstruToVdj(pair.take);
     instruVdjButton.disabled = true;
     instruStatus.textContent = "Export de l’instru et de l’original…";
     try {
@@ -13527,13 +13650,15 @@
     try {
       let result = await post(route + "?" + new URLSearchParams({ scope: scope }), {
         id: job.id, title: job.title, workspace: job.ws, rs256: job.instruRS256 === true,
-        recipe: job.instruRecipe
+        balance78: job.balance78, recipe: job.instruRecipe
       });
       while (result.status === "queued" || result.status === "running") {
         let stage = "Préparation du rendu";
         if (result.stage === "rs256") {
           runStage(job, "decode");
           stage = "Décodage RS256";
+        } else if (result.stage === "balance78") {
+          stage = "Équilibre instrumental";
         } else if (result.stage === "stems") {
           completeStage(job, "decode");
           runStage(job, "instru-stems");
@@ -13558,11 +13683,20 @@
       download.download = job.title.replace(/[\\/:*?"<>|]/g, "_") + ".flac";
       download.hidden = false;
 
-      if (job.vdjOriginal) {
-        instruVdjPair = { take: result.take.name, original: job.vdjOriginal };
+      const resumed91 = job.instruRecipe?.mode === "reprise";
+      if (job.vdjOriginal || resumed91) {
+        instruVdjPair = { take: result.take.name, original: job.vdjOriginal || null };
         instruVdjButton.hidden = false;
+        instruVdjButton.disabled = false;
       }
-      instruStatus.textContent = "Instru nettoyée disponible dans le Bibliothécaire.";
+      if (resumed91) {
+        try {
+          globalThis.instruSync91.restore(job.instruRecipe,result.take.name);
+        } catch (syncError) {
+          toast("Prise publiée, synchronisation INSTRU incomplète : "+syncError.message,"bad");
+        }
+      }
+      instruStatus.textContent = "Instru nettoyée disponible dans le Bibliothécaire." + (result.balance78 || "");
       if (result.take.workspace_warning) instruStatus.textContent += " Espace de travail : " + result.take.workspace_warning;
       if (window.HeresyCollection) window.HeresyCollection.reload();
       refreshLibrary().catch(function () {});
@@ -13686,6 +13820,10 @@
       form.append("transcriber", transcriber);
       const data = await api("/transcribe", { method: "POST", body: form });
       instruJob = registerJob(data.id, { kind: "transcribe", title: file.name, task: "instru", fileName: file.name, transcriber: transcriber }, {});
+      window.ruachVoiceDJ = null;
+      instruJob.djFile = file;
+      instruJob.instruStemBlob = blob;
+      instruJob.instruStemName = blob === file ? file.name : "source.wav";
       instruStatus.textContent = "Transcription en cours…";
       $("instruCancel").hidden = false;
     } catch (error) {
@@ -13693,6 +13831,118 @@
       instruBusy(false);
     }
   });
+
+
+
+  function djMatchUnits(original,backing) {
+    const p=YueInstrumental.parse(original),q=YueInstrumental.parse(backing);
+    if(p.unit===q.unit)return backing;
+    const lines=q.lines.slice();
+    lines[3]='L:1/'+(1/p.unit);
+    for(const i of Object.keys(q.musicLines)){
+      lines[i]=lines[i].replace(/"[^"]*"|\[K:[^\]]+\]|([A-Ga-gz][,']*)(\d*)/g,(all,note,len)=>{
+        if(!note)return all;
+        const units=Number(len||1)*q.unit/p.unit;
+        if(!Number.isInteger(units)||units<1)throw Error('Conversion ABC inexacte, fusion annulée.');
+        return note+(units===1?'':units);
+      });
+    }
+    const converted=lines.join('\n')+'\n';
+    const check=YueInstrumental.parse(converted);
+    if(check.bpm!==q.bpm||JSON.stringify(check.voices)!==JSON.stringify(q.voices))
+      throw Error('Conversion ABC non fidèle, fusion annulée.');
+    return converted;
+  }
+  function djValidateBacking(original,backing) {
+    const converted=djMatchUnits(original,backing);
+    const result=instruHybridABC(original,converted);
+    result.djRestBars=[];
+    return result;
+  }
+
+  function instruHybridABC(original, backing) {
+    const lib = YueInstrumental;
+    const p = lib.parse(original);
+    const q = lib.parse(backing);
+    const pb = p.voices.Ins.bars;
+    const qb = q.voices.Ins.bars;
+    const common = Math.min(pb.length, qb.length);
+
+    if (p.free || q.free || p.bpm !== q.bpm ||
+        common < pb.length * 0.85 ||
+        JSON.stringify(pb.slice(0, common)) !==
+        JSON.stringify(qb.slice(0, common))) {
+      throw new Error("Les grilles des deux relevés ne correspondent pas.");
+    }
+
+    if (JSON.stringify(p.voices.Ins.keys) !==
+        JSON.stringify(q.voices.Ins.keys)) {
+      throw new Error("Tonalités différentes entre les deux relevés.");
+    }
+
+    function measures(line) {
+      return line.split("|").map(x => x.trim()).filter(Boolean)
+        .flatMap(x => {
+          const m = /^Z(\d*)$/.exec(x);
+          return m ? Array(Number(m[1] || 1)).fill("Z") : [x];
+        });
+    }
+
+    const pattern = /(^V: Vocal[ \t]*\r?\n[^\r\n]+\r?\nV: Ins[ \t]*\r?\n)([^\r\n]+)/gm;
+    const backingBars = [];
+
+    backing.replace(pattern, (_, prefix, line) => {
+      backingBars.push(...measures(line));
+      return _;
+    });
+
+    if (backingBars.length !== qb.length) {
+      throw new Error("Grille instrumentale non reconnue.");
+    }
+
+    let pos = 0, filled = 0;
+
+    const merged = original.replace(pattern, (_, prefix, line) => {
+      const current = measures(line);
+      let changed = false;
+
+      const result = current.map(bar => {
+        const index = pos++;
+        const other = backingBars[index];
+
+        if (/^(Z|z\d*)$/.test(bar) && other &&
+            !/^(Z|z\d*)$/.test(other) &&
+            !other.includes("[K:")) {
+          changed = true;
+          filled++;
+          return other;
+        }
+        return bar;
+      });
+
+      return prefix + (changed ? result.join("|") + "|" : line);
+    });
+
+    if (pos !== pb.length) {
+      throw new Error("Structure originale non reconnue.");
+    }
+
+    const check = lib.parse(merged);
+    const notes = new Set(check.voices.Ins.notes.map(n => JSON.stringify(n)));
+
+    if (check.bpm !== p.bpm ||
+        JSON.stringify(check.voices.Vocal) !== JSON.stringify(p.voices.Vocal) ||
+        JSON.stringify(check.voices.Ins.bars) !== JSON.stringify(pb) ||
+        p.voices.Ins.notes.some(n => !notes.has(JSON.stringify(n)))) {
+      throw new Error("La fusion modifierait la structure originale.");
+    }
+
+    return {
+      abc: merged,
+      filled: filled,
+      missingTail: pb.length - common
+    };
+  }
 
   function instruTrimSilence(abc) {
     const lines = abc.trim().split(/\r?\n/);
@@ -13763,25 +14013,151 @@
     instruStatus.textContent = "Sections récupérées. Personnalise les consignes dans les crochets.";
   });
 
+  $("instruAudio").addEventListener("change", function () {
+    $("instruArrangement").value = "";
+  });
+
+  $("instruAbc").addEventListener("input", function () {
+    $("instruArrangement").value = "";
+  });
+
   $("instruGenerate").addEventListener("click", function () { generateInstru("normal"); });
   $("instruTestNormal").addEventListener("click", function () { generateInstru("A"); });
   $("instruTestArrangement").addEventListener("click", function () { generateInstru("B"); });
 
-  async function generateInstru(testMode) {
-    const style = styleOneLine($("instruStyle").value);
-    const original = instruNormalizeFinalRests(instruTrimSilence($("instruAbc").value.trim()));
+  // Recipes live with the take. A successful replay restores its own INSTRU controls.
+  function recipeFor80(sent,source,slots,balance,rs256,mode,parent){
+    return {version:1,request:sent,source,slots,balance,rs256,mode,parent,
+      defaults:{steps:engineSteps(),cfg_scale:defaultCfg(sent.cot)}};
+  }
+  function prepareReplay80(recipe,style,slots,parent){
+    const src=recipe.request;
+    if(recipe.version!==1||!src||![src.seed,src.lm_seed].every(v=>/^\d+$/.test(String(v)))||
+      !src.abc||!src.style||typeof src.lyrics!=='string')throw Error('Recette incomplète. Reprise impossible.');
+    const body={};
+    for(const k of ['style','abc','cot','lyrics','seed','lm_seed','abc_seed','steps','cfg_scale','cfg_lyrics','backbone','vae','solver','semantic_sampling','output_format']){
+      if(Object.hasOwn(src,k))body[k]=src[k];
+    }
+    const clean=style.trim();
+    if(!clean||clean.replace(/\s/g,'').length>800)throw Error('Vérifie le style avant la reprise.');
+    body.style=clean===src.style?src.style:YueInstrumental.style(clean);
+    const suffix=' · Reprise';
+    body.title=cleanTitle(String(src.title||'Instru').replace(/ · Reprise$/,'').slice(0,TITLE_MAX-suffix.length)+suffix).text;
+    if(body.steps==null&&Number.isInteger(recipe.defaults?.steps)&&recipe.defaults.steps!==engineSteps())body.steps=recipe.defaults.steps;
+    if(body.cfg_scale==null&&Number.isFinite(recipe.defaults?.cfg_scale)&&recipe.defaults.cfg_scale!==defaultCfg(body.cot))body.cfg_scale=recipe.defaults.cfg_scale;
+    const lead=slots.find(x=>x.lead);
+    let balance=recipe.balance;
+    if(balance&&lead){
+      const t=lead.tag.toLowerCase();
+      const instrument=/guitar/.test(t)&&!/bass/.test(t)?'guitar':/piano/.test(t)?'piano':/saxophone|flute/.test(t)?'winds':null;
+      balance=instrument&&body.style.toLowerCase().includes(t)&&!(instrument==='winds'&&/flute/i.test(body.style)&&/saxophone/i.test(body.style))?{...balance,instrument}:null;
+    }else if(clean!==src.style)balance=null;
+    return {body,source:recipe.source,slots,balance,rs256:!!recipe.rs256,parent};
+  }
+  function slots80(style,slots){
+    const text=style.toLowerCase(),used=[];
+    for(const item of [...slots].sort((a,b)=>b.tag.length-a.tag.length)){
+      const term=item.tag.toLowerCase();
+      if(!term)continue;
+      let start=-1;
+      while((start=text.indexOf(term,start+1))>=0){
+        const end=start+term.length;
+        if(/[a-z0-9]/.test(text[start-1]||'')||/[a-z0-9]/.test(text[end]||''))continue;
+        if(used.some(s=>s.start<end&&s.end>start))continue;
+        used.push({...item,start,end});break;
+      }
+    }
+    return used.sort((a,b)=>b.start-a.start);
+  }
+  async function resumeInstru80(name){
+    if($('instruGenerate').disabled)return toast('Une opération INSTRU est déjà en cours.');
+    let recipe;
+    try{
+      const response=await fetch('/lab/file?'+new URLSearchParams({name,path:'instru-reprise.json'}),{cache:'no-store'});
+      if(!response.ok)throw Error();
+      recipe=await response.json();
+      if(recipe.version!==1||typeof recipe.request?.style!=='string')throw Error();
+    }catch{return toast('Recette indisponible. Les anciennes prises sans graines ne peuvent pas être reprises.')}
+    const orig=recipe.request.style;
+    const matches=slots80(orig,recipe.slots||[]);
+    const dl=document.createElement('dialog');
+    dl.style.cssText='width:min(510px,90vw);max-height:85vh;overflow:auto;box-sizing:border-box;padding:22px;border:1px solid #8886;border-radius:12px;background:var(--bg,Canvas);color:inherit';
+    function add(tag,text){
+      const el=document.createElement(tag);el.textContent=text;dl.append(el);return el;
+    }
+    add('h3','Reprendre cette instru');
+    add('p',recipe.request.title||name).style.fontWeight='600';
+    add('p','Même partition, mêmes graines. Le changement de timbre peut aussi modifier le jeu de YuE.').style.fontSize='13px';
+    const options=globalThis.instruPalette80.options();
+    const selects=[];
+    for(const m of [...matches].reverse()){
+      const label=add('label',m.tag+(m.lead?' · mélodie principale':''));
+      label.style.cssText='display:block;margin:10px 0;font-size:13px';
+      const menu=document.createElement('select');menu.style.cssText='display:block;width:100%;margin-top:4px;padding:7px';
+      menu.add(new Option('Conserver',m.tag));
+      for(const group of options){
+        const opt=document.createElement('optgroup');opt.label=group.name;
+        for(const tag of group.tags)if(tag!==m.tag)opt.append(new Option(tag,tag));
+        menu.append(opt);
+      }
+      label.append(menu);selects.push({m,menu});
+    }
+    const preview=add('textarea','');preview.value=orig;preview.rows=4;
+    preview.style.cssText='box-sizing:border-box;width:100%;margin:12px 0;padding:8px';
+    preview.setAttribute('aria-label','Style de la nouvelle prise');
+    preview.readOnly=!!matches.length;
+    const refresh=()=>{
+      let text=orig;
+      for(const {m,menu} of [...selects].reverse())if(menu.value!==m.tag)text=text.slice(0,m.start)+menu.value+text.slice(m.end);
+      preview.value=text;
+    };
+    for(const {menu} of selects)menu.onchange=refresh;
+    const warning=add('div','');warning.setAttribute('role','alert');
+    const cancel=add('button','Annuler');cancel.className='btn';cancel.onclick=()=>dl.close();
+    const go=add('button','Générer une nouvelle version');go.className='btn';go.style.marginLeft='8px';
+    go.onclick=async()=>{
+      try{
+        if($('instruGenerate').disabled)throw Error('INSTRU est occupé.');
+        const slots=selects.map(({m,menu})=>({tag:menu.value,lead:m.lead}));
+        if(new Set(slots.map(x=>x.tag)).size!==slots.length)throw Error('Choisis des timbres distincts.');
+        const replay=prepareReplay80(recipe,preview.value,slots,name);
+        // Retain instrument-family identity even for identical tags in two menus.
+        const groups91={};
+        for(const {menu,m} of selects){
+          const group=menu.selectedOptions[0]?.parentElement;
+          const index=group?.tagName==='OPTGROUP'?options.findIndex(o=>o.name===group.label):recipe.panel91?.groups?.[m.tag];
+          if(Number.isInteger(index)&&index>=0)groups91[menu.value]=index;
+        }
+        replay.panel91={...recipe.panel91,groups:groups91};
+        dl.close();
+        document.querySelector('.topbar [data-tab="instru"]')?.click();
+        toast('Reprise envoyée à INSTRU');
+        await generateInstru('reprise',replay);
+      }catch(e){if(dl.open)warning.textContent=e.message;else toast(e.message)}
+    };
+    dl.onclose=()=>dl.remove();document.body.append(dl);dl.showModal();
+  }
+
+  async function generateInstru(testMode,replay=null) {
+    const style = replay?replay.body.style:styleOneLine($("instruStyle").value);
+    const original = replay?replay.source:instruTrimSilence($("instruAbc").value.trim());
     if (!style || !original) {
       instruStatus.textContent = "Renseigne le style et relève ou colle la partition.";
       return;
     }
-    const file = $("instruAudio").files[0];
-    const title = cleanTitle(((file ? file.name.replace(/\.[^.]+$/, "") : "Partition") + " · Instru").slice(0, TITLE_MAX)).text;
+    const file = replay?null:$("instruAudio").files[0];
+    const title = replay?replay.body.title:cleanTitle(((file ? file.name.replace(/\.[^.]+$/, "") : "Partition") + " · Instru").slice(0, TITLE_MAX)).text;
     instruBusy(true);
     $("instruDownload").hidden = true;
 
     instruVdjPair = null;
     instruVdjButton.hidden = true;
     try {
+      let render,useRS256,balance78,slots80saved;
+      const panel91=replay?replay.panel91:globalThis.instruSync91?.snapshot();
+      if(replay){
+        render=replay.body; useRS256=replay.rs256; balance78=replay.balance; slots80saved=replay.slots;
+      }else{
       const library = YueInstrumental;
       const before = library.parse(original);
       const score = library.convert(library.rests(original)).abc;
@@ -13792,8 +14168,9 @@
         throw new Error("La préparation a changé l’accompagnement. Génération interrompue.");
       }
       instruStatus.textContent = "Partition préparée. Envoi au moteur de Musicien…";
-      const backbone = (STATE.settings && STATE.settings.model) || "";
-      const useRS256 = chainHere() && vaePickValue() === STATE.vae256.name;
+      const backbone = $("ipBackbone")?.value || "RS-FTW-4.6B-Q8_0";
+      const instruVae = $("ipVae") ? $("ipVae").value : "rs-x3-v3.2";
+      useRS256 = !instruVae && chainHere() && vaePickValue() === STATE.vae256.name;
       const nativeTags = library.lyricTags(score);
       let lyrics = nativeTags;
       const testSeeds = {};
@@ -13807,8 +14184,10 @@
         testSeeds.seed = String(seed);
       }
 
-      if (testMode === "B") {
-        lyrics = $("instruArrangement").value.trim();
+      const customArrangement = $("instruArrangement").value.trim();
+
+      if (testMode === "B" || (testMode === "normal" && customArrangement)) {
+        lyrics = customArrangement;
         const lines = lyrics.split(/\r?\n/).filter(line => line.trim());
         const tags = nativeTags.split(/\r?\n/).filter(line => line.trim());
 
@@ -13824,17 +14203,41 @@
         }
       }
 
-      const render = {
-        ...(testMode === "normal" ? {} : { ...testSeeds, backbone: backbone }),
+      const instruGuidance = {};
+      for (const [id, key] of [
+        ["ipCfgMusic", "cfg_scale"],
+        ["ipCfgLyrics", "cfg_lyrics"]
+      ]) {
+        const field = $(id);
+        if (field && field.value.trim() !== "") {
+          if (!field.checkValidity() || !Number.isFinite(field.valueAsNumber)) {
+            throw new Error("Guidage INSTRU invalide.");
+          }
+          instruGuidance[key] = field.valueAsNumber;
+        }
+      }
+
+      render = {
+        ...(PLAN_END_TEMPO.test(score) ? {
+          semantic_sampling: {
+            min_tokens: Math.round(samplingDefault("semantic", "max_tokens"))
+          }
+        } : {}),
+        ...instruGuidance,
+        ...testSeeds, backbone: backbone,
         title: title, style: library.style(style), lyrics: lyrics,
         abc: score, cot: library.mode(score), output_format: "wav24",
-        vae: selectedVae(), solver: solverOf($("odeSolver").value)
+        vae: instruVae || selectedVae(), solver: solverOf($("odeSolver").value)
       };
-      instruJob = await submitJob(render, { kind: "song", task: "instru-render", instruRS256: useRS256, title: title, words: { title: title, style: style, lyrics: lyrics, abc: score } });
-      instruJob.instruRS256 = useRS256;
-      instruJob.instruRecipe = { backbone: backbone, vae: render.vae, solver: render.solver, style: render.style,
-        arrangement_test: testMode, lyrics: lyrics, ...testSeeds };
-      instruJob.vdjOriginal = file;
+      slots80saved=globalThis.instruPalette80?.capture()||[];
+      balance78=testMode==="normal"?await globalThis.prepareBalance78?.(file,$("instruAbc").value.trim(),style):null;
+      }
+      instruJob = await submitJob(render,{kind:"song",task:"instru-render",instruRS256:useRS256,title,words:{title,style,lyrics:render.lyrics,abc:render.abc}});
+      instruJob.balance78=balance78;
+      instruJob.instruRS256=useRS256;
+      instruJob.instruRecipe=recipeFor80(instruJob.sent80,original,slots80saved,balance78,useRS256,testMode,replay?.parent||null);
+      if(panel91)instruJob.instruRecipe.panel91=panel91;
+      instruJob.vdjOriginal=file;
       $("instruCancel").hidden = false;
       const job = instruJob;
       const timer = setInterval(function () {
@@ -16462,6 +16865,9 @@
     // (Refine, the sections by ear, the tail guards, Edit, the music's Regenerate, the score, the MIDI)
     var RDT = !take.session && !!row && row.realm === "reader" && !!row.no_train, RD = RDT && !bulk && window.RuachReaderMirror ? window.RuachReaderMirror.menu(name) : null;
     var items = [
+      !take.session && !bulk && !RDT && /instru/i.test(displayTitle(take)+" "+name)
+        ? {icon:"↻",label:"Reprendre cette instru",action:function(){resumeInstru80(name);}} : null,
+
       bulk ? { head: bulk.length + " checked: a line with a number acts on all of them" } : null,
       // HERESY 2020 (Viktor 02.11.2026: «Уведи Лист и Паспорт в корень вверху как Листовка и Паспорт»): the take's two readings head its menu
       HC && HC.openSheet && here === "collection" ? { icon: "\u25a4", label: "Sheet", action: function () { HC.openSheet(name); } } : null,
