@@ -284,6 +284,8 @@ def _path(take, back, sr, a, b, Y, hop):
     if X.shape[1] > 2 * Y.shape[1]:
         raise ValueError("the take's voiced part is more than twice the backing's length: they cannot be laid on each other")
     D, wp = librosa.sequence.dtw(X=X, Y=Y, metric="cosine", subseq=True, weights_add=np.array([0.0, 0.08, 0.08]))
+    if X.shape[1] > Y.shape[1]:                    # HERESY 3486: librosa turns the longer side over and leaves D so (the path it turns back): a take longer than its backing raised here
+        D = D.T
     wp = np.asarray(wp)[::-1]
     hs = hop / sr
     ys, inv = np.unique(wp[:, 1], return_inverse=True)
@@ -452,11 +454,37 @@ def beat_check(back, take, sr, lo, hi, beat_s):
             "within": round(float(np.mean(d <= 0.2 * beat_s)), 3), "worst_beats": round(float(d.max() / beat_s), 2)}
 
 
+def levelled(back, v, tv, tb, outdir):
+    """HERESY 3486: the laid voice v set against the backing back as it stood against its own band (tv against tb), the two mixed and written: vocals.flac,
+    instrumental.flac, audio.wav in outdir. → {loudness, peak_db} for the report"""
+    import soundfile as sf
+    import daw_mix
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    lb, ltv, ltb, lv = loud(back, RATE), loud(tv, RATE), loud(tb, RATE), loud(v, RATE)
+    if lv["lufs"] is None:
+        raise ValueError("the voice is silent after the stretch")
+    rel = (ltv["lufs"] - ltb["lufs"]) if ltv["lufs"] is not None and ltb["lufs"] is not None else -2.0
+    rel_used = min(LEVEL_HIGH, max(LEVEL_LOW, rel))
+    gain = ((lb["lufs"] if lb["lufs"] is not None else lv["lufs"]) + rel_used) - lv["lufs"]
+    v = v * (10 ** (gain / 20))
+    mix, rep, _p = daw_mix.render(RATE, [("vocals", v.T.astype(np.float64)), ("instrumental", back.T.astype(np.float64))], {"schema": daw_mix.SCHEMA})
+    lowered = float(rep.get("lowered_db") or 0.0)
+    if lowered > 0:                                 # the stems at the mix's level: their sum is the take, to the bit
+        k = 10 ** (-lowered / 20)
+        v, back = v * k, back * k
+    mix = (v + back).astype(np.float32)
+    sf.write(str(outdir / "vocals.flac"), v, RATE, subtype="PCM_24")
+    sf.write(str(outdir / "instrumental.flac"), back, RATE, subtype="PCM_24")
+    sf.write(str(outdir / "audio.wav"), mix, RATE, subtype="PCM_24")
+    return {"loudness": {"backing": lb["lufs"], "take_voice": ltv["lufs"], "take_band": ltb["lufs"], "voice_vs_band": round(rel, 2),
+                         "voice_vs_band_used": round(rel_used, 2), "gain_db": round(gain, 2), "lowered_db": round(lowered, 2)}, "peak_db": rep.get("peak_db")}
+
+
 def voice(spec, outdir):
     """The voice laid on the backing: spec {backing, take_vocals, take_band, bars, bpm, num, den, limit}; writes vocals.flac (the voice,
     stretched and levelled), instrumental.flac (the backing) and audio.wav (their mix) at RATE into outdir. → the report"""
     import soundfile as sf
-    import daw_mix
     t_start = time.time()
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -490,22 +518,7 @@ def voice(spec, outdir):
         band_now, _ = load(wb)
     lo_s, hi_s = al["covered"]
     check = beat_check(b_m, librosa.resample(band_now.mean(axis=1), orig_sr=RATE, target_sr=SR), SR, lo_s, hi_s, beat_s)
-    lb, ltv, ltb, lv = loud(back, RATE), loud(tv, RATE), loud(tb, RATE), loud(v, RATE)
-    if lv["lufs"] is None:
-        raise ValueError("the voice is silent after the stretch")
-    rel = (ltv["lufs"] - ltb["lufs"]) if ltv["lufs"] is not None and ltb["lufs"] is not None else -2.0
-    rel_used = min(LEVEL_HIGH, max(LEVEL_LOW, rel))
-    gain = ((lb["lufs"] if lb["lufs"] is not None else lv["lufs"]) + rel_used) - lv["lufs"]
-    v = v * (10 ** (gain / 20))
-    mix, rep, _p = daw_mix.render(RATE, [("vocals", v.T.astype(np.float64)), ("instrumental", back.T.astype(np.float64))], {"schema": daw_mix.SCHEMA})
-    lowered = float(rep.get("lowered_db") or 0.0)
-    if lowered > 0:                                 # the stems at the mix's level: their sum is the take, to the bit
-        k = 10 ** (-lowered / 20)
-        v, back = v * k, back * k
-    mix = (v + back).astype(np.float32)
-    sf.write(str(outdir / "vocals.flac"), v, RATE, subtype="PCM_24")
-    sf.write(str(outdir / "instrumental.flac"), back, RATE, subtype="PCM_24")
-    sf.write(str(outdir / "audio.wav"), mix, RATE, subtype="PCM_24")
+    lv = levelled(back, v, tv, tb, outdir)
     res = np.abs(np.array(pl["residual"]))
     return {"seconds": round(frames / RATE, 3), "voice": [round(where[0], 2), round(where[1], 2)], "knots": len(al["knots"]),
             "bars": [al["bars"][0] + 1, al["bars"][-1] + 1], "covered": al["covered"], "cost": al["cost"], "shift_s": pl["shift"],
@@ -515,9 +528,7 @@ def voice(spec, outdir):
             "residual": {"median_s": round(float(np.median(res)), 3), "max_s": round(float(res.max()), 3),
                          "max_beats": round(float(res.max() / beat_s), 2), "max_bars": round(float(res.max() / bar_len), 3)},
             "beat_check": check, "bar_s": round(bar_len, 3), "stretcher": stretcher(),
-            "loudness": {"backing": lb["lufs"], "take_voice": ltv["lufs"], "take_band": ltb["lufs"], "voice_vs_band": round(rel, 2),
-                         "voice_vs_band_used": round(rel_used, 2), "gain_db": round(gain, 2), "lowered_db": round(lowered, 2)},
-            "peak_db": rep.get("peak_db"), "took": round(time.time() - t_start, 1)}
+            "loudness": lv["loudness"], "peak_db": lv["peak_db"], "took": round(time.time() - t_start, 1)}
 
 
 def grid(audio, abc_text):

@@ -575,7 +575,7 @@ def make_version(kit, d, source, inst=None, mode="instead", shift=12, size="", j
         f.unlink()
     shown = {"instead": "instead", "over": "over", "octave": f"octave {'+' if shift >= 0 else ''}{shift}"}[mode]
     man = {"id": oid, "kind": "orchestra", "parent": d.name, "source": source, "label": f"MIDI · {label} · {shown}", "mode": mode,
-           "shift": shift if mode == "octave" else 0, "instrument": inst, "midi": str(folder.relative_to(d)), "notes": len(notes),
+           "shift": shift if mode == "octave" else 0, "instrument": inst, "midi": folder.relative_to(d).as_posix(), "notes": len(notes),
            "lowered_db": round(20 * np.log10(0.98 / peak), 2) if peak > 0.98 else 0.0,
            "files": [{"file": name, "name": f"MIDI · {label} · {shown}", "path": f"derived/{oid}/{name}", "source": source, "kind": "audio"}],
            "created": _t.strftime("%Y-%m-%d %H:%M")}

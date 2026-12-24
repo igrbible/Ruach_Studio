@@ -34,6 +34,17 @@ def language(lyrics):
     return code if n / total >= 0.6 else None   # HERESY 1391: the main language (0.85 before)
 
 
+# HERESY 3487: Chinese and Japanese are written without spaces, so a whole line was one word, and Whisper's signs never matched it: such a song was
+# «heard» at 0 %, its karaoke all guessed. The line's words stay as they are (split at the spaces: every reader of "tt" counts on it); inside the
+# alignment a word of such signs is compared sign by sign, and takes the time from its first heard sign to its last
+CJK = re.compile(r"([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f])")
+
+
+def signs(word):
+    """a word as the alignment compares it: itself, or its Chinese and Japanese signs one by one (a Latin run between them stays whole)"""
+    return [x for x in CJK.split(word) if x] if CJK.search(word) else [word]
+
+
 def rows_of(lyrics):
     rows = []
     for raw in lyrics.splitlines():
@@ -50,12 +61,12 @@ def align(whisper, lyrics):
     heard = []                                           # (token, start, end), a word may give two tokens
     for seg in whisper.get("segments", []):
         for w in seg.get("words") or []:
-            for t in norm(w["w"]).split():
-                heard.append((t, w["s"], w["e"]))
+            for word in norm(w["w"]).split():
+                for t in signs(word):
+                    heard.append((t, w["s"], w["e"]))
     rows = rows_of(lyrics)
-    flat = [(i, t) for i, r in enumerate(rows) for t in r["toks"]]
-    A, B = [t for _, t in flat], [h[0] for h in heard]
-    when = [None] * len(flat)
+    A, B = [t for r in rows for w in r["toks"] for t in signs(w)], [h[0] for h in heard]
+    when = [None] * len(A)
     sm = difflib.SequenceMatcher(None, A, B, autojunk=False)
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == "equal":
@@ -67,14 +78,18 @@ def align(whisper, lyrics):
                     when[i1 + k] = heard[j1 + k][1:]
     out, at = [], 0
     for r in rows:
-        ts = [when[at + k] for k in range(len(r["toks"])) if when[at + k]]
-        share = len(ts) / len(r["toks"])
-        if share < (0.5 if len(r["toks"]) <= 3 else 0.3):   # a word or two of a long line: chance, not an anchor
+        parts = [len(signs(w)) for w in r["toks"]]       # HERESY 3487: how many signs each word has (1, but in Chinese and Japanese)
+        n, mine = sum(parts), []
+        for k in parts:
+            mine.append([x for x in when[at:at + k] if x])
+            at += k
+        ts = [x for m in mine for x in m]
+        share = len(ts) / n
+        if share < (0.5 if n <= 3 else 0.3):             # a word or two of a long line: chance, not an anchor
             ts = []
         out.append({"text": r["text"], "start": ts[0][0] if ts else None, "end": ts[-1][1] if ts else None,
-                    "heard": round(share, 2), "guessed": not ts, "n": len(r["toks"]),
-                    "tt": [[round(w[0], 2), round(w[1], 2)] if w else None for w in when[at:at + len(r["toks"])]]})   # HERESY 1646: each word's time
-        at += len(r["toks"])
+                    "heard": round(share, 2), "guessed": not ts, "n": n,
+                    "tt": [[round(m[0][0], 2), round(m[-1][1], 2)] if m else None for m in mine]})   # HERESY 1646: each word's time
     last = -1.0                                          # a line earlier than the one before is a false match
     for r in out:
         if r["start"] is not None and r["start"] < last:
@@ -104,6 +119,17 @@ def align(whisper, lyrics):
             r["end"] = out[k + 1]["start"]
         r.pop("n", None)
     return out
+
+
+# HERESY 3487 («sing again when words are lost»): when a take's words are lost. Measured 23.12.2026 on 42 songs sung by the model with their lyrics known
+# (Whisper on the mix, then with the lyrics as hints, as the lab times a take): 29 had one line unheard at most and two had four or five of some
+# fifty; the other eleven, all of 34 lines and more, lost eight lines or more
+LOST_LINES, LOST_SHARE = 2, 0.9
+
+
+def lost(rows):
+    """the lines of a timing that no pass heard"""
+    return [r["text"] for r in rows if r.get("guessed")]
 
 
 def merge(base, more):

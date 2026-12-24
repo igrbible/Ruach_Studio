@@ -32,6 +32,14 @@ def test_guessed_and_old_timings_share_the_span():
     assert [t for _, t in timing._word_times(r)] == [3.0, 4.0]
 
 
+def test_chinese_and_japanese_sign_by_sign():
+    """HERESY 3487: a line without spaces is compared sign by sign, and its words keep the times of their first and last heard signs"""
+    rows = timing.align(whisper([("千", 1.0, 1.2), ("山", 1.2, 1.5), ("万水", 1.5, 2.0), ("走", 3.4, 3.6), ("过", 3.6, 4.0)]), "千山万水 一路走过\n明月照我\n")
+    assert rows[0]["tt"] == [[1.0, 2.0], [3.4, 4.0]] and not rows[0]["guessed"] and rows[0]["heard"] == 0.75
+    assert rows[1]["guessed"]
+    assert timing.signs("春の海") == ["春", "の", "海"] and timing.signs("слово") == ["слово"]
+
+
 if __name__ == "__main__":                            # python3 test_timing_words.py, as the lab's other tests
     import sys
     bad = []

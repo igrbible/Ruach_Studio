@@ -2087,6 +2087,7 @@
   function newSong() {
     ["title", "titleVersion", "style", "lyrics", "abc", "abcSeed", "lmSeed", "soundSeed", "cfg", "cfgLyrics"].forEach(function (id) { if ($(id)) $(id).value = ""; });   // HERESY 1614: the version too   // HERESY 1397
     $("cfgLyrics").value = LYRICS_CFG;                   // HERESY 1400: a new song starts with the two apart
+    dropWantedKey();                                  // HERESY 3482
     setCot("full");                                   // HERESY 1169 · 1253 (Viktor 08.10.2026: «Full as the default»; 1167 had Direct)
     $("instrumental").checked = false;
     setPlanEnd(false);                                // HERESY 3041: the floor at the plan's end goes with the sampling, back to off
@@ -2128,6 +2129,7 @@
   function clearWords() {
     ["title", "titleVersion", "style", "lyrics", "abc", "abcSeed", "lmSeed", "soundSeed"].forEach(function (id) { if ($(id)) $(id).value = ""; });   // HERESY 1614: the version too
     setCodes(null);
+    dropWantedKey();                                  // HERESY 3482: the key goes with the score it was chosen for
     ["style", "lyrics", "abc"].forEach(function (id) { $(id).dispatchEvent(new Event("input", { bubbles: true })); });
     $("scoreDrawer").open = false;
     growLyrics();
@@ -4233,6 +4235,7 @@
       variations: meta.variations || body.synth_batch_size || 1, parent: meta.parent || null, what: meta.what || "",
       task: meta.task || null, fileName: meta.fileName || null, also: meta.also || null,   // HERESY 1498: the solvers each take goes through after
       words: meta.words || null,   // HERESY 1519: the form's words the run went with, kept as the Creator's version when it lands
+      again: meta.again || "",     // HERESY 3487: the take whose lost words this run sings again (never a third time)
       ws: meta.ws || "",           // HERESY 2135: the workspace it was sent into (wsGuard's answer), for a landing after an F5
       request: summarize(body), status: "queued", submitted: Date.now(), started: 0, finished: 0,
       takes: [], saved: [], error: "", resolved: {}, notes: {}
@@ -4246,7 +4249,7 @@
   function registerJob(id, meta, body) {
     var job = jobById(id), fresh = makeJob(id, meta, body);
     if (job) {
-      ["kind", "title", "group", "index", "count", "versioned", "baseTitle", "variations", "parent", "what", "task", "fileName", "also", "words", "ws"]
+      ["kind", "title", "group", "index", "count", "versioned", "baseTitle", "variations", "parent", "what", "task", "fileName", "also", "words", "again", "ws"]
         .forEach(function (key) { job[key] = fresh[key]; });
       job.request = fresh.request;
       job.submitted = fresh.submitted;
@@ -4371,7 +4374,7 @@
     var keep = STATE.jobs.filter(function (j) { return isLive(j) && !j.provisional && j.kind !== "external"; }).map(function (j) {
       return { id: j.id, kind: j.kind, title: j.title, group: j.group, index: j.index, count: j.count, versioned: j.versioned,
                baseTitle: j.baseTitle, variations: j.variations, parent: j.parent, what: j.what, task: j.task,
-               fileName: j.fileName, words: j.words || null, request: j.request, submitted: j.submitted, started: j.started || 0, approx: !!j.approx,   // 1168: its clock; 1519: its words
+               fileName: j.fileName, words: j.words || null, again: j.again || "", request: j.request, submitted: j.submitted, started: j.started || 0, approx: !!j.approx,   // 1168: its clock; 1519: its words
                plan: STATE.plans[j.id] || null, ws: j.ws || "" };   // HERESY 2135: the plan it is to be sung by, the workspace it lands in
     });
     store(JOB_KEY, keep.length ? JSON.stringify(keep) : null);
@@ -4386,7 +4389,7 @@
       var job = {
         id: s.id, kind: s.kind, title: s.title, group: s.group, index: s.index || 0, count: s.count || 1,
         versioned: !!s.versioned, baseTitle: s.baseTitle, variations: s.variations || 1, parent: s.parent, what: s.what || "",
-        task: s.task, fileName: s.fileName, words: s.words || null, ws: s.ws || "", request: s.request, status: s.started ? "running" : "queued", submitted: s.submitted || Date.now(),
+        task: s.task, fileName: s.fileName, words: s.words || null, again: s.again || "", ws: s.ws || "", request: s.request, status: s.started ? "running" : "queued", submitted: s.submitted || Date.now(),
         // HERESY 1168 (Viktor: «Когда идёт генерация, счётчик тикает, но стоит во время генерации нажать F5, счётчик времени
         // обнуляется»): the run's start as this page saw it comes back with it; one it never saw start is marked approximate
         started: s.started || 0, approx: !!s.approx, finished: 0, takes: [], saved: [], error: "", resolved: {}, notes: {}, restored: true
@@ -4734,6 +4737,7 @@
       if (!plays && !job.lost) chimeFor(job, true);   // HERESY 1275: the end heard, unless the new song itself is; 2132: no chime over a loss
       var guarded = job.takes.filter(function (n) { return !/^session-/.test(n); });
       if (job.kind !== "external" && tailGuard() && guarded.length) guardTails(guarded, false);   // HERESY 2056: the tail guards, when chosen
+      if (job.kind === "song" && !job.lost && (singAgainOn() || job.again) && guarded.length) hearWords(job, guarded);   // HERESY 3487
       if (job.kind !== "external" && chainAuto()) guarded.forEach(function (n) { var t = findTake(n); if (t && !/-rs256$/.test(n) && t.vae !== "rs-256") decode256(t, true); });   // HERESY 3437
     }).catch(function (error) {
       job.error = error.message;
@@ -5962,11 +5966,16 @@
         d.dispatchEvent(new Event("toggle"));   // what listened for it opening hears it (the chord bed reads the style's key and tempo)
       } });
     });
-    if ($("backMode")) $("backMode").addEventListener("click", function () {
-      var on = this.getAttribute("aria-pressed") !== "true";
-      this.setAttribute("aria-pressed", on ? "true" : "false");
-      $("backCard").classList.toggle("is-on", on);
-      cvLabels();
+    ["back", "arr"].forEach(function (id, i, both) {     // HERESY 3486: the two cards beside the modes, one open at a time
+      if (!$(id + "Mode")) return;
+      $(id + "Mode").addEventListener("click", function () {
+        var on = this.getAttribute("aria-pressed") !== "true";
+        both.forEach(function (x) {
+          $(x + "Mode").setAttribute("aria-pressed", on && x === id ? "true" : "false");
+          $(x + "Card").classList.toggle("is-on", on && x === id);
+        });
+        cvLabels();
+      });
     });
     cvSrc(CV.src);
     var due = false, soon = function () { if (!due) { due = true; requestAnimationFrame(function () { due = false; cvLabels(); }); } };
@@ -6031,6 +6040,7 @@
     if ($("cvsPlan").textContent !== plan) $("cvsPlan").textContent = plan;
     var SRC = { model: ["the model writes it", "planned ✓"], rec: ["from a recording", "from a recording ✓"], take: ["from your take", "from your take ✓"], own: ["your own", "your own ✓"] };   // HERESY 3128
     var score = STATE.codes ? tr("codes loaded") : $("backCard") && $("backCard").classList.contains("is-on") ? tr("by the backing") :
+      $("arrCard") && $("arrCard").classList.contains("is-on") ? tr("by the song") :   // HERESY 3486
       tr(SRC[CV.src || "model"][$("abc") && $("abc").value.trim() ? 1 : 0]);
     if ($("cvsScore").textContent !== score) $("cvsScore").textContent = score;
     var pn = $("presetName") ? $("presetName").textContent.trim() : "", smp = pn + ($("presetMod") && !$("presetMod").hidden ? " · " + tr("changed") : "");
@@ -8256,14 +8266,16 @@
       .catch(function () { toast("The browser refused clipboard access", "bad"); });
   });
 
-  $("reuseScore").addEventListener("click", function () {
+  // HERESY 3490: a function of its own, its promise the form filled: the score window puts a take's changed score there the same way
+  $("reuseScore").addEventListener("click", function () { scoreToForm(); });
+  function scoreToForm() {
     var take = STATE.take;
-    if (!take) return;
+    if (!take) return Promise.resolve(false);
     // HERESY 1168: a Direct take's score written from its sound (with its chords: the Full plan) goes into the form the same
     // way; the pencil shows only with a score now, so it never stands there doing nothing
     var fromSound = !take.has_score && !take.session && STATE.abcRendered;
-    if (!take.has_score && !fromSound) return;
-    (fromSound ? Promise.resolve({ abc: STATE.abcRendered }) : getRequest(take)).then(function (req) {
+    if (!take.has_score && !fromSound) return Promise.resolve(false);
+    return (fromSound ? Promise.resolve({ abc: STATE.abcRendered }) : getRequest(take)).then(function (req) {
       var cot = fromSound ? "full" : take.cot;
       $("abc").value = req.abc || "";
       if (!fromSound && req.abc && !scoreFrom()) scoreWrittenBy(req.loras || [], "its take");   // HERESY 1327
@@ -8278,8 +8290,9 @@
       show("compose");
       $("abc").focus();
       toast("Score copied into the form — edit it, then generate");
-    }).catch(function (error) { toast(error.message, "bad"); });
-  });
+      return true;
+    }).catch(function (error) { toast(error.message, "bad"); return false; });
+  }
 
   // Retake: this exact take again (score, seeds and music codes); Reuse: the same prompt,
   // lyrics and settings for a new song (no score, no seeds, no codes)
@@ -8339,11 +8352,11 @@
     return m ? (m[1] ? parseInt(m[1], 10) * 60 : 0) + parseFloat(m[2]) : NaN;
   }
   // HERESY 1842: a moment asked for from elsewhere (the datasheet's «Regenerate from»), once its take is the one open
-  var regenFromAt = null, regenFromNote = "";
-  window.ruachRegenFrom = function (at, name, note) {   // HERESY 2690: a note for its dialog, why this moment
+  var regenFromAt = null, regenFromNote = "", regenFromScore = null;   // HERESY 3490: { abc, lyrics }, the score to go on from when it is not the take's own
+  window.ruachRegenFrom = function (at, name, note, score) {   // HERESY 2690: a note for its dialog, why this moment
     var n = 0;
     (function go() {
-      if (STATE.take && STATE.take.name === name) { regenFromAt = at; regenFromNote = note || ""; $("regenFrom").click(); return; }
+      if (STATE.take && STATE.take.name === name) { regenFromAt = at; regenFromNote = note || ""; regenFromScore = score || null; $("regenFrom").click(); return; }
       if (++n > 30) { toast(tr("The take did not open: Regenerate from… is in its card"), "bad"); return; }
       setTimeout(go, 100);
     })();
@@ -8362,8 +8375,8 @@
     });
   };
   $("regenFrom").addEventListener("click", function () {
-    var take = STATE.take, button = this, asked = regenFromAt, note = regenFromNote;
-    regenFromAt = null; regenFromNote = "";
+    var take = STATE.take, button = this, asked = regenFromAt, note = regenFromNote, score = regenFromScore;
+    regenFromAt = null; regenFromNote = ""; regenFromScore = null;
     if (!take || take.session) return;
     var here = asked !== null ? asked : STATE.playerTake && STATE.playerTake.name === take.name && audio.currentTime > 0 ? audio.currentTime : null;
     var at;
@@ -8393,6 +8406,7 @@
       delete body.semantic_tokens;
       delete body.nar_ladder;                          // HERESY 1768: written anew from a moment on the standard decode
       body.semantic_keep = toks.slice(0, keep).join(",");
+      if (score) { body.abc = score.abc; delete body.abc_continue; if (score.lyrics) body.lyrics = score.lyrics; }   // HERESY 3490
       body.lm_seed = randomSeed63();
       body.lm_batch_size = 1;
       body.synth_batch_size = 1;
@@ -8462,7 +8476,7 @@
       return fetch("/lab/textend?name=" + encodeURIComponent(take.name)).then(function (r) {
         return r.json().then(function (b) {
           if (r.status === 202) {
-            button.textContent = "Listening\u2026 " + Math.round((Date.now() - started) / 1000) + " s";
+            button.querySelector(".tl-name").textContent = "Listening\u2026 " + Math.round((Date.now() - started) / 1000) + " s";
             return new Promise(function (res) { setTimeout(res, 2500); }).then(ask);
           }
           if (!r.ok) throw new Error(b.error || r.status);
@@ -8484,7 +8498,7 @@
         }).then(function () { toast("Rendering " + displayTitle(take) + " cut at " + clock(r.keep_seconds) + "\u2026"); });
       });
     }).catch(function (error) { toast(error.message, "bad"); })
-      .then(function () { button.disabled = false; button.textContent = "Trim to the text"; });
+      .then(function () { button.disabled = false; button.querySelector(".tl-name").textContent = "Trim to the text"; });   // HERESY 3485: its drawing stays
   });
 
   // HERESY 1169 · 1233 (Viktor 08.10.2026: «после последнего правильного затухания какая-то… хуета выскакивает на 10-15 секунд»): the same take ending at a chosen moment, its last 2 s faded out; from its kept latents in seconds (the very sound, decoded again only so far), else its music codes cut there and rendered again
@@ -10998,6 +11012,51 @@
     });
   }
   window.ruachGuardTails = guardTails;                  // the suite's handle
+  // HERESY 3487 (the idea from leeQzz's fork; Viktor 22.12.2026: «Перепеть дубль — да, можно эту идею в 2.2.2»): a new take whose words are lost is sung
+  // once more by itself, off unless chosen (Engine → Defaults). Heard as Sung to the end? hears it (the lab's timing: Whisper on the take, then with the
+  // lyrics as hints); words are lost when two lines or more were heard by neither and under nine lines in ten were (timing.py says how it was measured);
+  // a take Whisper caught too little of says nothing, and nothing is sung for it. The second singing keeps the score, the style and every setting,
+  // with a new music seed and a new sound seed; both takes stay, and the page says which of the two holds more of the words
+  function singAgainOn() { return recall("yue2.singAgain") === "on"; }
+  function wordsOf(name) {                               // the lab's word on a take's lines: {lines, heard, lost, again, done}, or null when there is none
+    return new Promise(function (tell) {
+      (function ask(run, n, whole) {
+        fetch("/lab/sung?name=" + encodeURIComponent(name) + (run ? "&run=1" + (whole ? "" : "&auto=1") : "")).then(function (r) {
+          return r.json().then(function (b) { return { ok: r.ok || r.status === 202, b: b }; });
+        }).then(function (x) {
+          if (!x.ok) return tell(null);
+          if (x.b.skipped) return whole || STATE.jobs.some(function (j) { return isLive(j); }) ? tell(null) : ask(true, 0, true);   // no card with room beside the resting engine: as its button does, when nothing waits to be sung
+          if (x.b.timed === false) return n < 400 ? void setTimeout(function () { ask(false, n + 1, whole); }, 2500) : tell(null);
+          tell(x.b);
+        }).catch(function () { tell(null); });
+      })(true, 0, false);
+    });
+  }
+  function hearWords(job, names) {
+    names.forEach(function (name) {
+      var take = findTake(name);
+      if (!take || take.session || !String(take.lyrics || "").trim()) return;
+      wordsOf(name).then(function (w) {
+        if (!w || w.done === null) return;
+        var HC = window.HeresyCollection;
+        if (HC && HC.sungMark) { HC.sungMark(name, w.done); if (HC.repaint) HC.repaint(); }
+        if (job.again) return wordsOf(job.again).then(function (was) {   // the second singing beside the first
+          if (!was || was.done === null) return;
+          toast(tr("Sung again: {0} of {1} lines heard, {2} the first time. Both takes are kept.").replace("{0}", w.lines - w.lost).replace("{1}", w.lines).replace("{2}", was.lines - was.lost), w.lost < was.lost ? "good" : "warn");
+        });
+        if (!w.again || !singAgainOn()) return;
+        return getRequest(take).then(function (req) {
+          var body = Object.assign({}, req, { semantic_tokens: "", lm_seed: shortSeed(), seed: shortSeed(), lm_batch_size: 1, synth_batch_size: 1, parent: name, title: displayTitle(take) });
+          ["plan_only", "edited", "semantic_keep"].forEach(function (k) { delete body[k]; });
+          if (String(body.abc || "").trim()) { delete body.abc_continue; if (!take.provided_score) body.score_planned = true; }   // the first take's own score, called planned where the engine wrote it
+          return submitJob(body, { kind: "song", title: body.title, parent: name, again: name }).then(function () {
+            toast(tr("{0} of {1} lines were not heard in «{2}», the first: {3}. It is sung once more; both takes stay.").replace("{0}", w.lost).replace("{1}", w.lines).replace("{2}", displayTitle(take)).replace("{3}", (w.lost_lines || [""])[0]), "warn");
+          });
+        });
+      }).catch(function (e) { toast(e.message, "bad"); });
+    });
+  }
+  window.ruachHearWords = hearWords;                    // the suite's handle
   // HERESY 1804 (Viktor 28.10.2026: «Дать юзеру максимальную свободу изменять дефолты в Engine настройках… Дефолты выставляем как у нас сейчас в Студии»):
   // Engine → Defaults, each field a yue2.* key (user/settings.json keeps it as every key), empty = the Studio's own; the player's and the lists' own
   // switches set the same keys, and the card reads them again whenever Engine opens
@@ -11051,7 +11110,7 @@
       if (r) { store(r.dataset.def, r.value === r.dataset.defIs ? null : r.value); applyLookDefaults(); }
     });
     $("defaultsReset").addEventListener("click", function () {
-      ["yue2.seekBtn", "yue2.seekKey", "yue2.seekKeyShift", "yue2.holdStart", "yue2.clickPlay", "yue2.playNew", "yue2.tailGuard", "yue2.dblPlay", "yue2.samplingExpert", "yue2.showDisliked", "yue2.pbRest", "yue2.tips", "yue2.hintLines", "yue2.infoDots", "yue2.sysbar", "yue2.keyHints", "yue2.vaesActive", "yue2.waitAsk", "yue2.liveSpectrum", "yue2.daw.next", "yue2.takeCards", "yue2.cmpOne", "yue2.trBaseRemember"].forEach(function (k) { store(k, null); });   // HERESY 3172: the DAW's next features off again; 3186: the take cards
+      ["yue2.seekBtn", "yue2.seekKey", "yue2.seekKeyShift", "yue2.holdStart", "yue2.clickPlay", "yue2.playNew", "yue2.tailGuard", "yue2.singAgain", "yue2.dblPlay", "yue2.samplingExpert", "yue2.showDisliked", "yue2.pbRest", "yue2.tips", "yue2.hintLines", "yue2.infoDots", "yue2.sysbar", "yue2.keyHints", "yue2.vaesActive", "yue2.waitAsk", "yue2.liveSpectrum", "yue2.daw.next", "yue2.takeCards", "yue2.cmpOne", "yue2.trBaseRemember"].forEach(function (k) { store(k, null); });   // HERESY 3172: the DAW's next features off again; 3186: the take cards
       defaultsChanged();
       refreshVaeChoices();                          // HERESY 2307
       if (window.HeresySysBar) window.HeresySysBar.apply();   // HERESY 2299
@@ -13498,8 +13557,9 @@
         return out;
       });
   }
-  function paintBackTakes() {
-    var sel = $("backTake");
+  function paintBackTakes(id) {
+    if (!id) paintBackTakes("arrTake");                 // HERESY 3486: and the song of a new arrangement
+    var sel = $(id || "backTake");
     if (!sel) return;
     var now = sel.value, takes = STATE.takes.filter(function (t) { return !t.session; });
     sel.innerHTML = '<option value="">—</option>' + takes.map(function (t) {
@@ -13534,15 +13594,18 @@
       if (!name) return Promise.reject(new Error(tr("Choose a backing: a file, or a take of the Library")));
       return Promise.resolve({ name: name, path: $("backPick").value || "" });
     }
+    return backBring(file, BACK, $("backStatus"));
+  }
+  function backBring(file, hold, el) {                  // HERESY 3486: shared with the song of a new arrangement: its hold, its status line
     var id = file.name + "|" + file.size + "|" + file.lastModified;
-    if (BACK.imported && BACK.imported.id === id) return Promise.resolve({ name: BACK.imported.name, path: "" });
+    if (hold.imported && hold.imported.id === id) return Promise.resolve({ name: hold.imported.name, path: "" });
     var scope = (function () { try { return new URLSearchParams(location.search).get("scope") || ""; } catch (e) { return ""; } })();   // HERESY 2661
-    backSay(tr("Bringing {0} in…").replace("{0}", file.name)); if (window.HeresyWait) window.HeresyWait.lead($("backStatus"));   // HERESY 2892
+    el.textContent = tr("Bringing {0} in…").replace("{0}", file.name); if (window.HeresyWait) window.HeresyWait.lead(el);   // HERESY 2892
     return wsGuard().then(function () {
       return api("/lab/import?file=" + encodeURIComponent(file.name) + (scope ? "&scope=" + encodeURIComponent(scope) : ""),
                  { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
     }).then(function (r) {
-      BACK.imported = { id: id, name: r.name };
+      hold.imported = { id: id, name: r.name };
       refreshLibrary().catch(function () {});
       return { name: r.name, path: "" };
     });
@@ -13721,6 +13784,153 @@
       toast(e.message, "bad");
     }).then(function () { backBusy(false); });
   });
+
+  /* --------------------------------------------- a new arrangement of a song */
+  // HERESY 3486 (the idea is Fixou's, fixou5576, «INSTRU PRO», discussion 49; Viktor 23.12.2026: «Если считаешь, что всем будет польза … то внедряй в Студию»): a take
+  // of the Library or a recording of one's own, its score (the take's own, else SheetSage2's through the lab's read), the voice's notes made rests
+  // (YueInstrumental.rests, All modes' Minus), sung in a style of this card's own as a new instrumental; then, when asked, the lab splits the song's voice off and
+  // lays it over the new take: followed bar by bar, never as it is, since the model keeps the chords and not the clock (lab/arrangement.py has the numbers)
+  var ARR = { imported: null, busy: false };
+  // the names of the training vocabulary (docs/fw-vocabulary/tw-vocabulary.json) by family; the menu puts the most frequent first, with its count
+  var ARR_NAMES = {
+    guitar: "guitar|electric guitar|acoustic guitar|classical guitar|ukulele|banjo|mandolin|spanish guitar|portuguese guitar|steel guitar",
+    keys: "piano|keyboard|electric piano|accordion|rhodes|organ|pipe organ|harpsichord|celesta|melodica|mellotron|Hammond organ|bandoneon",
+    bass: "bass|double bass|acoustic bass guitar|deep bass|bass guitar|sliding 808 bass",
+    drums: "drums|percussion|drum machine|bongo|timpani|cajon|djembe|brushed drums|castanets|tambourine|taiko|bodhran",
+    synth: "synthesizer|sampler|pad|theremin",
+    strings: "violin|strings|cello|orchestra|harp|viola|Celtic harp|fiddle",
+    winds: "flute|brass|saxophone|trumpet|horn|clarinet|harmonica|oboe|trombone|bassoon|tuba|piccolo|bagpipes",
+    world: "Laouto|Klarino|Oud|Santouri|Bouzouki|Lyra|ney|tabla|Baglamas|Cimbalom|balalaika|sitar|didgeridoo|kalimba|erhu|gusli|koto|guzheng|duduk|charango|mbira",
+    bells: "bell|glockenspiel|xylophone|vibraphone|marimba",
+    genre: "Electronic|pop|soundtrack|ambient|rock|Folk|classical|Hip-Hop|jazz|dance|techno|house|orchestral|Lo-Fi|lounge|blues|funk|Punk|Trip-Hop|cinematic|Dubstep|Industrial|" +
+      "Country|Synth Pop|reggae|metal|trance|Americana|disco|R&B|Balkan|drum and bass|soul|New Wave|hard rock|celtic|Bossa Nova|flamenco|tango|gospel|bluegrass|synthwave"
+  };
+  var ARR_MOST = 4;                                      // instruments a style names at most: past it the model forgets some
+  function arrParts() { return $("arrStyle").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean); }
+  function arrIs(kind) {                                 // the parts of the style that are of a family (every instrument when kind is "")
+    var fams = kind ? [kind] : Object.keys(ARR_NAMES).filter(function (f) { return f !== "genre"; }), set = {};
+    fams.forEach(function (f) { ARR_NAMES[f].split("|").forEach(function (n) { set[n.toLowerCase()] = 1; }); });
+    return arrParts().filter(function (p) { return set[p.toLowerCase()]; });
+  }
+  function arrPick(kind, name) {                         // a name in or out of the style: one genre, at its head; at most four instruments, after it
+    var parts = arrParts(), low = name.toLowerCase(), at = parts.map(function (p) { return p.toLowerCase(); }).indexOf(low);
+    if (at >= 0) parts.splice(at, 1);
+    else if (kind === "genre") { var old = arrIs("genre"); parts = [name].concat(parts.filter(function (p) { return old.indexOf(p) < 0; })); }
+    else {
+      if (arrIs("").length >= ARR_MOST) return toast(tr("Four instruments at most: past that the model forgets some. Take one out first."), "warn");
+      parts.push(name);
+    }
+    $("arrStyle").value = parts.join(", ");
+    $("arrStyle").dispatchEvent(new Event("input", { bubbles: true }));   // the chips under it, with their counts
+  }
+  function arrMenu(btn) {
+    var kind = btn.dataset.arr, H = window.HeresyInstruments;
+    return (H && H.vocabs ? Promise.resolve(H.vocabs()) : Promise.resolve(null)).catch(function () { return null; }).then(function (all) {
+      var tw = (all || []).filter(function (v) { return v.key === "tw" && !v.failed; })[0], on = arrParts().map(function (p) { return p.toLowerCase(); });
+      var rows = ARR_NAMES[kind].split("|").map(function (n, i) { var t = tw && tw.idx[n.toLowerCase()]; return { n: n, i: i, c: t ? t.tracks : 0 }; })
+        .filter(function (r) { return !tw || r.c; }).sort(function (a, b) { return b.c - a.c || a.i - b.i; });
+      var r = btn.getBoundingClientRect(), fmt = function (n) { return Number(n).toLocaleString(document.documentElement.lang || "en"); };
+      window.HeresyMenu.open(r.left, r.bottom + 4, rows.map(function (x) {
+        return { label: x.n + (x.c ? " \u00b7 " + fmt(x.c) : ""), raw: true, checked: on.indexOf(x.n.toLowerCase()) >= 0, action: function () { arrPick(kind, x.n); } };
+      }));
+    });
+  }
+  function arrSay(text) { $("arrStatus").textContent = text; }
+  function arrBusy(on) { ARR.busy = on; $("arrSing").disabled = on; }
+  function arrRead(src, split, say) {                    // the lab's read of a sound (kept beside it): its score by SheetSage2; split: with its voice taken off first
+    return backWait("/lab/backing/read?name=" + encodeURIComponent(src.name) + "&path=&split=" + (split ? 1 : 0) + "&transcriber=" + encodeURIComponent(selectedTranscriber()), function (r, secs) {
+      if (r && r.status === "failed") throw new Error(r.error || tr("The song's score could not be written"));
+      if (r && r.status) { arrSay(tr(say).replace("{0}", stageSaid(r)) + " · " + backClock(secs)); return false; }
+      return true;
+    }).then(function (read) { return read.score; });
+  }
+  function arrScore(src, voiced) {                       // the song's score with its voice at rest and its empty bars filled: {abc, check}; voiced: its voice is split off anyway
+    var own = findTake(src.name), rests = function (abc) { var a = YueInstrumental.rests(abc); YueInstrumental.parse(a); return a; };
+    if (window.HeresyWait) { arrSay(tr("Reading the song's score…")); window.HeresyWait.lead($("arrStatus")); }
+    return (own && own.has_score ? getRequest(own).then(function (r) { return rests(r.abc); }).catch(function () { return ""; }) : Promise.resolve("")).then(function (mine) {
+      if (mine) return mine;                             // the take's own, when it reads
+      if (!STATE.transcriber) throw new Error(tr("This song has no score of its own, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet"));
+      return arrRead(src, false, "Writing the song's score from its sound: {0}").then(rests);
+    }).then(function (score) {
+      // where the voice sang, the score has nothing left to play, and the model may lose count there: what the band itself plays in those bars is heard from
+      // the song without its voice (minutes, so only where the voice is to be laid after and the split is needed all the same); else, or where that finds
+      // nothing, the roots of the bar's own chords
+      var fill = voiced && STATE.transcriber ? arrRead(src, true, "Hearing what the band plays under the voice: {0}").then(function (heard) { return YueInstrumental.band(score, heard); }) : Promise.resolve(score);
+      return fill.catch(function (e) { console.warn("HERESY 3486: the band under the voice was not heard, its chords' roots instead: " + e.message); return score; })
+        .then(function (abc) { return YueInstrumental.convert(YueInstrumental.roots(abc)); });
+    });
+  }
+  function arrBody(made, style, src, title) {            // the request: this form's engine settings, the card's style, the sections as the only lyrics
+    var body = buildRequest(false, true, true, true);
+    ["abc_continue", "harmony", "vocal_octave", "semantic_tokens", "semantic_keep", "plan_only", "free_tempo", "score_planned", "plan_retries", "synth_batch_size", "lm_batch_size",
+     "mp3_bitrate", "abc_seed"].forEach(function (k) { delete body[k]; });
+    var trig = window.YueLoras && YueLoras.triggersFor ? YueLoras.triggersFor(style) : [];
+    body.title = title;
+    body.style = YueInstrumental.style([style].concat(trig).join(", "));
+    body.abc = made.abc;
+    body.lyrics = YueInstrumental.lyricTags(made.abc);
+    body.cot = YueInstrumental.mode(made.abc);
+    body.instrumental = true;
+    body.output_format = "wav24";                       // lossless, for the voice laid over it
+    body.parent = src.name;
+    return body;
+  }
+  window.ruachArrBody = arrBody;                         // for the checks
+  function arrBars(rep) {                                // what the voice could not keep, in words ("" when the arrangement kept every bar)
+    return (rep.changed || []).filter(function (c) { return c.bars; }).map(function (c) {
+      return tr(c.bars > 0 ? "bars added at {1}: {0}; the voice waits there"
+        : c.voiced < 0.1 ? "bars left out at {1} of the song: {0}, where nobody sings" : "bars left out at {1} of the song: {0}, with the words sung there")
+        .replace("{0}", Math.abs(c.bars)).replace("{1}", backClock(c.bars > 0 ? c.new_s : c.at));
+    }).join("; ");
+  }
+  function arrFollowed(rep) {                            // how well the voice could follow, in words
+    var in100 = Math.round(100 * ((rep.check || {}).within || 0)), bars = arrBars(rep);
+    return tr(rep.sure ? "The beats of the two agree within 50 ms in {0} % of the song" : "The arrangement strays from the song: listen before you use it, or play it again")
+      .replace("{0}", in100) + (bars ? "; " + bars : "");
+  }
+  window.ruachFollowSaid = arrFollowed;                  // for the Refiner's DAW
+  window.ruachTakeRequest = function (name) { var t = findTake(name); return t ? getRequest(t) : Promise.resolve(null); };
+  if ($("arrCard")) {
+    all("#arrCard [data-arr]").forEach(function (b) { b.addEventListener("click", function () { arrMenu(b); }); });
+    $("arrTake").addEventListener("change", function () { if (this.value) $("arrFile").value = ""; });
+    $("arrFile").addEventListener("change", function () { if (this.files[0]) $("arrTake").value = ""; });
+    if (window.HeresyInstruments && window.HeresyInstruments.attachStyle) setTimeout(function () { window.HeresyInstruments.attachStyle("arrStyle", "arrHiChips", null, null); }, 0);
+    $("arrSing").addEventListener("click", function () {
+      var style = styleOneLine($("arrStyle").value).trim(), file = $("arrFile").files[0], lay = $("arrVoice").checked, src, title;
+      if (!file && !$("arrTake").value) return toast(tr("Choose the song: a file, or a take of the Library"), "bad");
+      if (!style) return toast(tr("Name the new style first: a genre and up to four instruments"), "bad");
+      arrBusy(true);
+      (file ? backBring(file, ARR, $("arrStatus")) : Promise.resolve({ name: $("arrTake").value, path: "" })).then(function (s) {
+        src = s;
+        return arrScore(src, lay);
+      }).then(function (made) {
+        var own = findTake(src.name), base = own ? displayTitle(own) : (file ? file.name.replace(/\.[^.]+$/, "") : src.name);
+        title = base + " \u00b7 " + arrParts()[0];
+        if (window.HeresyNames && window.HeresyNames.cleaned) title = window.HeresyNames.cleaned(title, { max: 160 }) || title;
+        arrSay(tr("Singing the new arrangement…"));
+        return submitJob(arrBody(made, style, src, title), { kind: "song", title: title, what: "new arrangement", words: { style: style } });
+      }).then(function (job) {
+        if (!lay) { arrSay(tr("The new arrangement is in the queue; it lands in the Library")); return null; }
+        return post("/lab/arrangement/voice", { of: src.name, job: job.id, ws: job.ws || "", title: title + " \u00b7 " + tr("the song's own voice") }).then(function () {
+          return backWait("/lab/arrangement/voice?of=" + encodeURIComponent(src.name) + "&job=" + encodeURIComponent(job.id), function (r, secs) {
+            if (r.status === "failed") throw new Error(r.error || tr("The voice could not be laid over the arrangement"));
+            if (r.status !== "done") { arrSay(tr("The new arrangement: {0}").replace("{0}", stageSaid(r)) + " · " + backClock(secs)); return false; }
+            return true;
+          }, 4000);
+        }).then(function (r) {
+          var rep = r.report || {};
+          var said = tr("Done: «{0}», the song's own voice over the new arrangement; both open in the Refiner's DAW").replace("{0}", r.title) + ". " + arrFollowed(rep);
+          arrSay(said);
+          toast(said, rep.sure && !arrBars(rep) ? "good" : "");
+          return refreshLibrary().then(function () { openTake(r.name); });
+        });
+      }).catch(function (e) {
+        if (e && e.cancelled) { arrSay(""); return; }
+        arrSay(e.message);
+        toast(e.message, "bad");
+      }).then(function () { arrBusy(false); });
+    });
+  }
 
   /* ----------------------------------------------------------------- writer */
   // Any local chat server with a /v1 endpoint writes the brief. It is used as it
@@ -14184,6 +14394,11 @@
     return { configured: on.length > 0, available: !!s.available, use: null, conn: why, base: why === "openrouter" ? "openrouter.ai" : (why ? hostBase(why) : ""),
              error: s.error, nokey: !!s.nokey, none: true };
   }
+  // HERESY 3490: for a few bars of a score DeepSeek V4 Pro, the default on OpenRouter, thinks for minutes and often past its room (the bench of 23.12.2026);
+  // V4.1 Flash wrote 240 of 240 there. It stands in for that one model, said in the window; any other model picked is used as it is
+  function scoreWriter(st) {
+    return st.conn === "openrouter" && st.use === LLM_MODEL ? Object.assign({}, st, { use: "deepseek/deepseek-v4.1-flash", instead: st.use }) : st;
+  }
   function writerWhy(st) {
     if (!st.configured) return "No writer is ticked under Engine → Writer and Artwork";
     if (st.nokey) return st.error;
@@ -14362,13 +14577,14 @@
   // HERESY 1010: temperature is optional — left out it stays 0.9 (the idea writer), null lets
   // the server choose, as Studio's "Automatic"; top_p goes with the page's own temperature only.
   // HERESY 2097: on the host given, else the Writer's pick; OpenRouter through the lab, which adds the key: one shape, as 1012 asked it
-  function chatComplete(messages, model, maxTokens, schema, temperature, conn, stop) {
+  function chatComplete(messages, model, maxTokens, schema, temperature, conn, stop, effort) {   // HERESY 3490: effort: how long a thinking model thinks, OpenRouter's own word
     conn = conn || LLM.pick || writerPick();
     if (!conn) return Promise.reject(new Error(writerWhy(writerState())));
     var payload = { model: model, messages: messages, max_tokens: maxTokens, stream: false };
     if (temperature === undefined) { payload.temperature = 0.9; payload.top_p = 0.95; }
     else if (temperature !== null) payload.temperature = temperature;
     if (conn === "openrouter") {
+      if (effort) payload.reasoning = { effort: effort };   // HERESY 3490
       if (LLM.key.session) payload = Object.assign({}, payload, { ruach_key: sessionKey() });   // HERESY 2473: the lab adds it, and never keeps it
       return chatCall(llmUrl("openrouter/chat/completions"), payload, null, stop).catch(function (error) {
         if (error.stopped || error.timeout) throw error;   // HERESY 2469
@@ -14404,7 +14620,17 @@
   }
 
   window.ruachChat = { refresh: function () { return refreshWriter(false); },   // HERESY 1824: the Videographer writes with the Writer's pick (2097)
-                       complete: function (messages, model, max, schema, temperature) { return chatComplete(messages, model, max, schema, temperature, LLM.pick); } };
+                       complete: function (messages, model, max, schema, temperature) { return chatComplete(messages, model, max, schema, temperature, LLM.pick); },
+                       // HERESY 3490: who writes now, and a question with a stop: the Studio's own writer keeps a grammar, another host a schema where it can
+                       who: function () { return refreshWriter(false).then(function (s) { return Object.assign({ many: s.conn === "openrouter" || s.conn === "vllm" }, scoreWriter(s)); }); },
+                       ask: function (o) {
+                         var st = scoreWriter(writerState());
+                         if (!st.use) return Promise.reject(new Error(writerWhy(st)));
+                         var plain = function () { return chatComplete(o.messages, st.use, st.conn === "openrouter" ? o.max : 8000, o.schema, o.temperature, st.conn, o.stop, "low"); };   // eight bars need no long thinking: as good, in half the time (the bench of 23.12)
+                         if (st.conn !== "own" || !o.grammar) return plain();
+                         return chatCall(hostBase("own") + "/chat/completions", { model: st.use, messages: o.messages, max_tokens: 6000, stream: false, temperature: o.temperature, top_p: 0.95, grammar: o.grammar }, null, o.stop)
+                           .catch(function (e) { if (e.status === 400 && /grammar/i.test(e.text || "")) return plain(); throw e; });
+                       } };
   // HERESY 2097: the checks' hand on the hosts: one ticked (its address, when given) and made the Writer's pick; a patch; what the page knows
   window.HeresyLLM = {
     use: function (id, url) {
@@ -15705,6 +15931,58 @@
                              set: function (abc) { var was = $("abc").value; keepForm("before"); $("abc").value = abc; $("abc").dispatchEvent(new Event("input", { bubbles: true })); keepForm("roll"); editNoted(was, abc, "roll"); } });   // 1596: kept before and after; 3031: an edit the guard reads
     $("rollOpen").addEventListener("click", function () { window.HeresyRoll.open(); });
   }
+  // HERESY 3490: a language model writes a chosen part of the score (heresy-scorewin.js, heresy-scoreai.js). The form's score or the open take's goes in;
+  // what is taken comes back here, the form kept before it, and put() answers with the way back. Loaded codes are one take's sound: they leave, said
+  if (window.HeresyScoreWin) {
+    var wordsPut = function (o) {
+      var was = { abc: $("abc").value, lyrics: $("lyrics").value, style: $("style").value, cot: currentCot(), codes: STATE.codes, title: songTitle() };
+      keepForm("before");
+      return (o.from === "take" ? scoreToForm() : Promise.resolve(true)).then(function (ok) {
+        if (!ok) throw new Error(tr("The take's song did not open in the form: nothing was changed"));
+        $("abc").value = o.abc;
+        $("abc").dispatchEvent(new Event("input", { bubbles: true }));
+        if (o.lyrics) { setField("lyrics", o.lyrics); growLyrics(); }
+        if (STATE.codes) { setCodes(null); toast(tr("The loaded codes of a take were taken out: they would sing its old score"), "warn"); }
+        if (currentCot() === "off") {                  // Direct would sing past the score
+          var full = window.HeresyAbc.grid(window.HeresyAbc.mend(o.abc).abc).chords.length > 0;
+          setCot(full ? "full" : "melody"); toast(tr("Direct sings without a score, so the mode is {0} now").replace("{0}", tr(full ? "Full plan" : "Melody only")), "warn");
+        }
+        editSettled();                                 // the window's own guard has read it (exact, outside the new bars)
+        keepForm("words");
+        return function () {
+          keepForm("before");
+          $("abc").value = was.abc; $("abc").dispatchEvent(new Event("input", { bubbles: true }));
+          setField("lyrics", was.lyrics); growLyrics();
+          if (o.from === "take") { setField("style", was.style); setTitle(was.title); }
+          if (currentCot() !== was.cot) setCot(was.cot);
+          if (was.codes) setCodes(was.codes);
+          editSettled();
+        };
+      });
+    };
+    window.HeresyScoreWin.init({ toast: toast, who: window.ruachChat.who, ask: function (o) { return window.ruachChat.ask(o).then(function (d) { return (((d.choices || [])[0] || {}).message || {}).content || ""; }); },
+      form: function () { var a = $("abc"); return { abc: a.value, style: $("style").value, lyrics: $("lyrics").value, title: songTitle(), sel: a.selectionEnd > a.selectionStart ? [a.selectionStart, a.selectionEnd] : null }; },
+      take: function () {
+        var t = STATE.take, sound = t && !t.has_score && STATE.abcRendered;
+        if (!t || (!t.has_score && !sound)) return null;
+        return (sound ? Promise.resolve({ abc: STATE.abcRendered }) : getRequest(t)).then(function (r) { return { abc: r.abc, style: t.style, lyrics: t.lyrics, title: displayTitle(t), take: t.session ? "" : t.name, scored: !!t.has_score, seconds: t.seconds || 0 }; });
+      },
+      put: wordsPut, engine: function () { openEngineAt("rooms"); },
+      show: function () { setTab("create"); show("compose"); },
+      regen: function (L) { window.ruachRegenFrom(L.at, L.take, tr("From there it is sung by the changed score."), { abc: L.abc, lyrics: L.lyrics }); } });
+    [["scoreWords", "form"], ["curWords", "form"], ["takeWords", "take"]].forEach(function (p) {
+      if ($(p[0])) $(p[0]).addEventListener("click", function () { window.HeresyScoreWin.open({ from: p[1] }); });
+    });
+    if ($("scoreWordsUndo")) $("scoreWordsUndo").addEventListener("click", function () { window.HeresyScoreWin.undo(); });
+    $("abc").addEventListener("input", function () { window.HeresyScoreWin.paintUndo(); });
+  }
+  // the same door in the notation read full screen: the form's and a take's
+  function wordsTool(from) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn ghost small"; b.dataset.words = from; b.textContent = tr("Change by words…");
+    b.addEventListener("click", function () { window.HeresyZoom.close(); window.HeresyScoreWin.open({ from: from }); });
+    return b;
+  }
   if (window.HeresyVersions) window.HeresyVersions.init({
     toast: toast, findTake: findTake, title: songTitle,
     openTake: function (name) { openTake(name); setTab("create"); },
@@ -15883,6 +16161,7 @@
     dawproject: function () { var t = dawTake(); return t ? dawProject(t).catch(function (e) { toast("No DAWproject: " + e.message, "bad"); throw e; }) : Promise.reject(new Error("no take in hand")); } });
   // HERESY 1169: new releases on GitHub (Engine → Updates) and the 💎 sets offered on a new studio and after an update
   if (window.HeresyPlaces) window.HeresyPlaces.init({ toast: toast });   // HERESY 1283: Engine → Folders
+  if (window.HeresyRestore) window.HeresyRestore.init({ toast: toast, reload: function () { refreshLibrary(); if (window.HeresyCollection) window.HeresyCollection.reload(); } });   // HERESY 3485: bring songs back from a folder
   if (window.HeresyBackups) window.HeresyBackups.init({ toast: toast });   // HERESY 2083: Engine → Folders and Security → Backups of your data
   // HERESY 1289: Engine → Models and LoRAs; after a fetch the engine's lists are asked again (LoRAs it reads each time)
   if (window.HeresyWeights) window.HeresyWeights.init({ toast: toast, props: pollProps });
@@ -16355,7 +16634,7 @@
       take.session || bulk ? null : { icon: "\u2697", label: "Refiner", items: [
         cardItem(name, '[data-post-open="spectrumPanel"]', "Spectrum"), cardItem(name, '[data-post-open="glossPanel"]', "Lyrics check"),
         { label: "Into the Refiner's bucket", hint: "ten takes at most", disabled: !(window.HeresyPost && window.HeresyPost.bucketAdd), action: function () { window.HeresyPost.bucketAdd([name]); } },   // HERESY 1955
-        RDT ? null : cardItem(name, "#transcribeTake", "Write it from the sound", "create")   // HERESY 1727: «Transcribe this take», the datasheet's name
+        RDT ? null : Object.assign(cardItem(name, "#transcribeTake", "Transcribe this take", "create"), { hint: "its score goes into the form, for a cover" })   // HERESY 3485: the frame's button by the frame's name; the datasheet's «Write it from the sound» (1727's name here) is another act: that score stays with the take
       ].filter(Boolean) },
       HW ? { icon: "✒", label: "Writer", items: [
         RD ? RD.writer : { label: "New document from this take", action: function () {   // HERESY 2513: a reading's text, as the Narrator brings it
@@ -16416,6 +16695,7 @@
         } };
         return { icon: "🎚", label: "Export to DAW", items: mine === "reaper" ? [reaper, dawp] : [dawp, reaper] };   // HERESY 1478: Bitwig's first
       })(),
+      !take.session && window.HeresyVirtualDJ ? window.HeresyVirtualDJ.item(bulk || [name]) : null,   // HERESY 3483: none while its switch is off, or past two checked
       HC && HC.trash ? { sep: true } : null,
       // HERESY 1151 (Viktor): on a checked card in the Librarian, every checked take goes, as with Move
       HC && HC.trash ? (function () {
@@ -16438,7 +16718,7 @@
       } };
       })() : null
     ].filter(Boolean);
-    // HERESY 1488 (Viktor 16.10.2026: «"Перегенерировать с новым зерном" в "Сделать ещё раз ›"»): the regeneration leads Make again;
+    // HERESY 1488 (Viktor 16.10.2026: «"Перегенерировать с новым зерном" в "Сделать ещё раз ›"»): the regeneration leads that group (Regenerate since 1727);
     // on several checked takes it is that group's one row
     var regen = items.filter(function (it) { return it && it.icon === "\u27f3" && /^Regenerate /.test(it.label || ""); })[0];
     if (regen) {
@@ -16683,10 +16963,24 @@
       $("keyToStyle").textContent = "Write " + TR.keyLabel(sk) + " in the style";
     }
   }
-  function moveScore(target, way, respell) {
+  // HERESY 3482 (SanFranRan, Discussions #53, 22.12.2026: «It reverts back to what was previously there»; Viktor: «Дофикси наш
+  // транспозер ключей»): the Key list offers all 24 keys, but a move keeps minor minor and major major, so C major picked over a
+  // score in A minor gave C minor without a word; and New song kept the key of the song before, so the next plan moved there. Now
+  // a key of the other mode is refused in words with the score untouched, and New song and Clear let the wanted key go.
+  // A score in another mode (Dorian…) moves as it did.
+  function modeRefused(target) {
+    var sk = TR.scoreKey($("abc").value), k = typeof target === "string" ? TR.parseKey(target) : target;
+    if (!sk || !k || (sk.mode !== 0 && sk.mode !== -3) || (k.mode !== 0 && k.mode !== -3) || sk.mode === k.mode) return false;
+    toast(sk.mode === -3 ? "The score stays in " + TR.keyLabel(sk) + ": a move never makes major of minor. For " + TR.keyLabel(k) + " clear the score, name the key in the Style and plan again"
+                         : "The score stays in " + TR.keyLabel(sk) + ": a move never makes minor of major. For " + TR.keyLabel(k) + " clear the score, name the key in the Style and plan again", "warn");
+    return true;
+  }
+  function dropWantedKey() { store("yue2.wantKey", null); if (TR) paintSongKey(); }
+  function moveScore(target, way, respell, arrived) {
+    if (!arrived && !respell && modeRefused(target)) return;
     try {
       var r = TR.transpose($("abc").value, target, way);
-      if (!respell) store(WANT_KEY, TR.keyName({ letter: r.to.letter, acc: r.to.acc, mode: r.to.mode === -3 ? -3 : 0 }));   // HERESY 1028: the key chosen last is the one wanted (1479b: a respelling chooses none)
+      if (!respell && !arrived) store(WANT_KEY, TR.keyName({ letter: r.to.letter, acc: r.to.acc, mode: r.to.mode === -3 ? -3 : 0 }));   // HERESY 1028: the key chosen last is the one wanted (1479b: a respelling chooses none)
       setField("abc", r.abc);
       if (STATE.abcRendered !== undefined && $("abc").value) { /* the staff in the take card is the take's own score */ }
       $("transposeNote").textContent = TR.keyLabel(r.from) + " \u2192 " + TR.keyLabel(r.to) + ", " + (r.semis > 0 ? "+" : "") + r.semis +
@@ -16724,6 +17018,7 @@
   if (TR) {
     $("songKey").addEventListener("change", function () {
       var key = this.value, sk = TR.scoreKey($("abc").value);
+      if (sk && key && modeRefused(key)) { paintSongKey(); return; }   // HERESY 3482: the list goes back to the score's own key
       store(WANT_KEY, key || null);
       if (sk && key) moveScore(key, "near");
       else if (key) toast("The next score will move to " + TR.keyLabel(TR.parseKey(key)));
@@ -16746,9 +17041,12 @@
       var want = recall(WANT_KEY), sk = TR.scoreKey(abc), wk = want ? TR.usual(TR.parseKey(want)) : null;
       var plain = sk ? { letter: sk.letter, acc: sk.acc, mode: sk.mode === -3 ? -3 : 0 } : null;
       if (fresh && sk && wk && !(TR.sameKey(plain, wk) && TR.keyName(plain) === TR.keyName(wk))) {
-        moveScore(TR.keyName(wk), "near");              // HERESY 1479: to the wanted key, spelled as the engine sings it
+        moveScore(TR.keyName(wk), "near", false, true);  // HERESY 1479: to the wanted key, spelled as the engine sings it
         lastAbc = $("abc").value;
-        toast("The new score moved to " + TR.keyLabel(wk) + ", as wanted");
+        var now = TR.scoreKey(lastAbc);                 // HERESY 3482: the key it is in now, said as it is
+        if (now && plain.mode !== wk.mode) toast(wk.mode === 0 ? "The new score came in minor and stays so: it is in " + TR.keyLabel(now) + ", not in " + TR.keyLabel(wk) + ". Plan again for a major one"
+                                                               : "The new score came in major and stays so: it is in " + TR.keyLabel(now) + ", not in " + TR.keyLabel(wk) + ". Plan again for a minor one", "warn");
+        else toast("The new score moved to " + TR.keyLabel(wk) + ", as wanted");
       } else if (fresh && sk && !wk && (sk.mode === 0 || sk.mode === -3) && TR.keyName(TR.usual(sk)) !== TR.keyName(sk)) {
         // HERESY 1479: a score spelled in a key the engine sings badly (a transcription in A♯m) is written as it sings it, every note kept
         moveScore(TR.keyName(TR.usual(sk)), "near", true);
@@ -18225,7 +18523,7 @@
   var ZOOM_PRINT = null;
   function openStaff() {
     ZOOM_PRINT = { abc: STATE.abcRendered, title: $("takeTitle").textContent || "Score" };   // HERESY 3032: as printStaff prints it
-    zoomStaff($("scoreStaff").querySelector("svg"), ($("takeTitle").textContent || "Score") + " — staff");
+    zoomStaff($("scoreStaff").querySelector("svg"), ($("takeTitle").textContent || "Score") + " — staff", window.HeresyScoreWin ? [wordsTool("take")] : null);   // HERESY 3490
   }
   // HERESY 3032: the viewer of the passport's staff for any engraved staff: the take's (openStaff) and the form's score (openSheet),
   // with the tools a caller brings into its bar
@@ -18418,7 +18716,7 @@
     SHEET.abc = got.abc || "";
     SHEET.tools = sheetTools(!!got.svg);
     ZOOM_PRINT = got.svg ? { abc: got.abc, title: fullTitle() || tr("Score") } : { words: sheetWords(got) };   // HERESY 3032: as printSheet prints it
-    if (got.svg) return zoomStaff(got.svg, title, [SHEET.tools]);
+    if (got.svg) return zoomStaff(got.svg, title, window.HeresyScoreWin ? [wordsTool("form"), SHEET.tools] : [SHEET.tools]);   // HERESY 3490
     var words = sheetWords(got);
     window.HeresyZoom.open({ title: title, tools: [SHEET.tools], aspect: 0.22, render: function () {
       var p = document.createElement("div");

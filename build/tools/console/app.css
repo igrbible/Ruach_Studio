@@ -653,6 +653,29 @@ body:has(#view-engine:not(.is-hidden)) #engineToggle { background: var(--amber);
    new» showed with nothing new, getComputedStyle 10.10.2026), as the GPU card's rule of its own already says for its button */
 .engine-grid .btn[hidden] { display: none; }
 @media (max-width: 760px) { .wt-extra { grid-template-columns: minmax(0, 1fr); } .wt-head .btn { margin-left: 0; } }
+/* HERESY 3485: bring songs back from a folder: what was found, a line each; the ticks; the copy's bar */
+.rst-back .hd-box { width: min(640px, 100%); max-height: calc(100vh - 32px); }
+.rst-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+.rst-body p { margin: 0; }
+.rst-body .hd-input { font-family: var(--mono); font-size: 14px; }
+.rst-near, .rst-also { display: flex; flex-direction: column; gap: 4px; }
+.rst-near .hd-item { font-size: 14px; }
+.rst-near .hd-item-label { font-family: var(--mono); text-align: start; }
+.rst-path { font: 13px var(--mono); color: var(--muted); overflow-wrap: anywhere; text-align: start; }
+.rst-rows { display: flex; flex-direction: column; }
+.rst-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 16px; padding: 5px 0; border-top: 1px solid var(--line-soft); font-size: 15px; }
+.rst-row:first-child { border-top: 0; }
+.rst-row b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rst-more > summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.rst-more .rst-rows { margin: 6px 0; }
+.rst-also .check { font-size: 15px; }
+.rst-n { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rst-now { font-size: 15px; font-variant-numeric: tabular-nums; }
+.rst-song { min-height: 1.4em; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rst-bar { flex: none; height: 6px; overflow: hidden; border-radius: 3px; background: var(--line); }
+.rst-bar i { display: block; height: 100%; background: var(--amber); transition: width .3s ease; }
+.rst-bad { color: var(--bad); font-size: 14px; overflow-wrap: anywhere; }
+.rst-good { color: var(--good); font-size: 15px; }
 /* HERESY 1283: the Folders card, a folder a row: its name and what it holds | where it lives | its size | its buttons */
 .pl-rows { display: flex; flex-direction: column; }
 .pl-row { display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(0, 3fr) minmax(120px, auto) auto; gap: 6px 16px; align-items: center;
@@ -2261,6 +2284,7 @@ body[data-tab="read"] .col-grip.left { display: none; }
 .transpose-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .transpose-row select { width: auto; padding: 4px 8px; }
 .transpose-row .row-hint { margin: 0; }
+.words-row .btn[hidden] { display: none; } .write-cur #curWords { justify-self: start; align-self: flex-start; margin-top: 4px; }   /* HERESY 3490 */
 .key-check { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--amber); }
 
 /* HERESY 1018: the adapter row — the trigger word under the name, the halves stacked */
@@ -5399,7 +5423,7 @@ body[data-frame] :is(#view-compose, #view-take) { scrollbar-gutter: stable; }
 .take-tools .tool-group.tg-dl { order: 1; }
 .take-tools .tool-group.tg-refine { order: 2; }
 .take-tools .tool-group.tg-files { order: 3; }
-.take-tools .tool-group.tg-edit { order: 4; }   /* HERESY 1356: Crop, Remove a section, Speed */
+.take-tools .tool-group.tg-edit { order: 4; flex-basis: 100%; }   /* HERESY 1356: Crop, Remove a section, Speed; 3485: nine now, a row of its own */
 .take-tools .tool-group.tg-again { order: 5; flex-basis: 100%; }
 .take-tools .tool-cap { display: block; margin: 0; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .take-tools .tool-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -6585,12 +6609,15 @@ body:has(#view-engine:not(.is-hidden)) :is(.topbar, #playbar) { z-index: 37; }
 .take-tools .tl-cap-ico .ui-ico { width: 14px; height: 14px; }
 .take-tools .tool-group:not(.tg-again) > .tool-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
 .take-tools .tool-group:not(.tg-again) > .tool-row > .btn { width: 100%; justify-content: flex-start; }
+.take-tools .tool-group.tg-edit > .tool-row { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }   /* HERESY 3485: as many columns as the frame holds */
 .take-tools .tg-dl .split-btn { display: flex; width: 100%; min-width: 0; }
 .take-tools .tg-dl .split-btn > .btn { flex: 1; min-width: 0; justify-content: flex-start; }
 .take-tools .tl-ico { display: inline-flex; flex: none; color: var(--muted); }
 .take-tools .tl-ico .ui-ico { width: 15px; height: 15px; }
 .take-tools .btn:hover .tl-ico, .take-tools .btn:focus-visible .tl-ico { color: var(--amber); }
-.take-tools .tl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.take-tools .tl-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: start; }   /* HERESY 3485: a long name takes a second line, never cut */
+.take-tools .btn.small { height: auto; min-height: 28px; }
+.take-tools .tg-again .btn { white-space: normal; text-align: start; }
 
 /* HERESY 1460: a plugin's step in the Refiner's row, marked apart by a dotted edge; its panel like the studio's own */
 .post-steps .ps-step.is-plugin { border-style: dashed; }
@@ -10821,6 +10848,14 @@ html body :is(.pl-play, .coll-play, .ln-play, .cmp-play):hover, html body .art-c
 .hm-two .hm-ico { display: inline-flex; }
 .hm-two .hm-ico svg { width: 14px; height: 14px; }
 .hm-kbd, .hist-kbd { flex: none; font: 500 10.5px/1 var(--mono); color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+/* HERESY 3483: Send to VirtualDJ's fields under its switch */
+.vdj-set { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 9em); align-items: end; gap: 10px 16px; max-width: 34em; }
+.vdj-set[hidden] { display: none; }
+.vdj-set .field { margin: 0; min-width: 0; }
+.vdj-wide { grid-column: 1 / -1; }
+.vdj-say { margin: 0; font-size: 11.5px; color: var(--dim); overflow-wrap: anywhere; }
+.vdj-say[hidden] { display: none; }
+.vdj-say.is-bad { color: var(--amber); }
 .hist-defs-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .hist-defs-row .btn { gap: 6px; }
 /* the window: 95 % of the height with air above and below (HERESY 3070, Viktor 26.11.2026: «оверлей истории/скачиваний по высоте уменьши до 95%, чтобы был воздух сверху и снизу»), 800 px wide, over everything but the dialogs, the reaction palette and the toasts */
@@ -11263,8 +11298,10 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 .back-card small { color: var(--dim); font-size: 11.5px; }
 .back-card[aria-pressed="true"] { border-color: var(--amber-dim); background: color-mix(in srgb, var(--amber) 9%, var(--field)); }
 .back-card[aria-pressed="true"] .bk-ico { color: var(--amber); }
-#backCard:not(.is-on) > #backPart { display: none; }
-#backCard > #backPart { margin: 0; }
+#backCard:not(.is-on) > #backPart, #arrCard:not(.is-on) > #arrPart { display: none; }
+#backCard > #backPart, #arrCard > #arrPart { margin: 0; }
+.arr-names { display: flex; flex-wrap: wrap; gap: 6px; }   /* HERESY 3486 */
+#arrCard .cover-act .btn { width: auto; max-width: 100%; }   /* one button, as wide as its words in every language */
 /* HERESY 3166 · 3167: Engine → Disk space: the outputs' watchdog beside the folder's sunburst; the watchdog's mark in the player's bar */
 #view-engine .engine-grid > .card.eg-storage { flex: 1 1 420px; max-width: 760px; }
 #view-engine .engine-grid > .card.eg-sunburst { flex: 2 1 620px; }

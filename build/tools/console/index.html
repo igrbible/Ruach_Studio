@@ -612,6 +612,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <label class="check"><input type="checkbox" data-def-check="yue2.playNew" data-def-off="off" /> <span>New takes play when they are done</span></label>
           <label class="check"><input type="checkbox" data-def-check="yue2.dblPlay" data-def-off="off" /> <span>A double-click on a card plays or stops it</span></label>
           <label class="check"><input type="checkbox" data-def-check="yue2.tailGuard" data-def-on="on" /> <span>New takes have their end checked (tail guards)</span></label>   <!-- HERESY 2056 -->
+          <label class="check" data-tip="Whisper listens to each new song with lyrics. When it does not hear two lines or more, the song is sung once more with the same score and settings and new seeds. Both takes stay; a second singing takes as long as the first. Whisper mishears dense rap, so such songs may be sung again for nothing"><input type="checkbox" data-def-check="yue2.singAgain" data-def-on="on" /> <span>Sing a new song once more when its words are lost</span></label>   <!-- HERESY 3487 -->
           <label class="check" data-tip="A live spectrum of what plays, faint behind the player's buttons: the lows on the left (25 Hz), the highs on the right (20 kHz), rising from the player's foot; drawn from the take's own spectrum in step with the playhead, it never touches the sound; it rests when nothing plays"><input type="checkbox" data-def-check="yue2.liveSpectrum" data-def-off="off" /> <span>Live spectrum behind the player</span></label>   <!-- HERESY 2354 -->
         </div>
       </section>
@@ -629,6 +630,20 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <label class="check def-x" data-tip="Expert: the DAW's features made after 2.1.0 and still being tried, before they come for everyone: Re-sing a stretch, a stem back from your DAW, note lanes and plugins in a lane's chain, each as it lands. Off, the DAW is as 2.1.0 has it"><input type="checkbox" data-def-check="yue2.daw.next" data-def-on="1" /> <span>DAW: next features (2.2.0, experimental)</span></label>   <!-- HERESY 3172; shown with Expert sampling on (the 2.1.0 cut, 02.12.2026); 3214: its tip names what it holds now -->
           <label class="check def-x" data-tip="Expert: a WAV or FLAC you download or export carries its take's card inside (the passport and the recipe: title, style, lyrics, the score, the seeds, the model, the decoder, the sampling, the preset, the adapters by name), and a WAV or FLAC with such a card, imported, becomes a take with its card whole, ready to be sung again. Nothing of your folders goes in, and an unpublished voice goes by a neutral name. Off, downloads, exports and imports are as 2.1.0 has them"><input type="checkbox" data-def-check="yue2.takeCards" data-def-on="1" /> <span>Take cards in WAV and FLAC (2.2.0, experimental)</span></label>
           <label class="check def-x" data-tip="Experimental: the compare window opens on one checked take too, what compares versions put away. Off, the compare window wants two takes as before. Its spectrum and harmonics stand in every compare window, one take or many"><input type="checkbox" data-def-check="yue2.cmpOne" data-def-on="1" /> <span>Compare window with one take (2.2.0, experimental)</span></label>   <!-- HERESY 3313: shown with Expert sampling on, beside 3172's and 3186's -->   <!-- HERESY 3186 (2.2.0): shown with Expert sampling on, beside 3172's -->
+          <label class="check def-x" data-tip="Experimental: adds «Send to VirtualDJ» to a take's menu, and a button while two takes are checked. The Studio copies the take and the one it was made from into the export folder, then asks VirtualDJ to load them on deck A and deck B. It never starts playback. VirtualDJ's own OSC receiver must be on, on the same port"><input type="checkbox" id="vdjOn" disabled /> <span>Send to VirtualDJ (experimental)</span></label>   <!-- HERESY 3483 -->
+        </div>
+        <!-- HERESY 3483: the switch above and these fields are kept by the lab (user/virtualdj.json), heresy-virtualdj.js; shown while it is on -->
+        <div class="vdj-set def-x" id="vdjSet" hidden>
+          <label class="field"><span class="label">VirtualDJ's address</span>
+            <input type="text" id="vdjHost" placeholder="127.0.0.1" autocomplete="off" spellcheck="false" data-tip="The name or the IP address of the computer VirtualDJ runs on; 127.0.0.1 is this one, where the Studio runs" /></label>
+          <label class="field"><span class="label">Its OSC port (UDP)</span>
+            <input type="text" id="vdjPort" inputmode="numeric" placeholder="19090" autocomplete="off" spellcheck="false" data-tip="The port VirtualDJ's OSC receiver listens on, the same number as in VirtualDJ" /></label>
+          <label class="field vdj-wide"><span class="label">Export folder on this computer</span>
+            <input type="text" id="vdjFolder" autocomplete="off" spellcheck="false" data-tip="A folder that is there already, outside the Studio's own, written as a full path. Each song gets a folder of its own in it: the original once, the takes made from it numbered. Plain English letters in its path are the safest" /></label>
+          <label class="field vdj-wide"><span class="label">The same folder as VirtualDJ sees it</span>
+            <input type="text" id="vdjSeen" placeholder="empty: the same path" autocomplete="off" spellcheck="false" data-tip="Only when VirtualDJ opens the export folder by another path, for example a shared folder of this computer seen from another one: \\STUDIO\VirtualDJ. Empty: the same path as above" /></label>
+          <p class="vdj-say vdj-wide" id="vdjSay" role="status"></p>
+          <p class="vdj-say vdj-wide is-bad" id="vdjNote" hidden></p>
         </div>
         <!-- HERESY 3168's recipe (the Studio's address on Chrome's or Edge's «Always keep these sites active») taken out by HERESY 3291 (Viktor 07.12.2026: «как только
              в Хром добавил по рецепту из Движка айпи адрес, у меня Хром начал тормозить… к хуям вырежь тот рецепт»): the pulse above keeps the installed app awake,
@@ -950,7 +965,8 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       <h3>Folders <span class="info" tabindex="-1" role="img" aria-label="About folders" data-tip="Where your work lives: the songs (with the workspaces fetched from Hugging Face), the trash, the Artist's pictures and the Writer's documents. Each may live on any disk: the Studio's folder then holds a link to it, and everything reads it there as before. The models, the LoRAs and the training sets keep their places."></span></h3>
       <div class="pl-rows" id="plRows"><p class="hint">Asking the lab…</p></div>
       <p class="hint pl-job" id="plJob" hidden></p>
-      <div class="card-actions"><button type="button" class="btn ghost small" id="plRefresh" data-tip="Count the folders' files and sizes again">Count again</button></div>
+      <div class="card-actions"><button type="button" class="btn ghost small" id="plRefresh" data-tip="Count the folders' files and sizes again">Count again</button>
+        <button type="button" class="btn ghost small" data-restore-open="1" data-tip="The songs of an old Studio's folder copied here, with their workspaces, ratings, notes and playlist; the old folder stays as it is">Bring songs back from a folder…</button></div>   <!-- HERESY 3485 -->
     </div>
 
     <!-- HERESY 2083 (Viktor 05.11.2026: «в Движок умолчанием пропиши ежесуточный/ежечасовой бекап json данных пользователя, с предвыбранной ротацией gz бекапов…»): snapshots of the user's data
@@ -1439,6 +1455,40 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             <p class="row-hint" id="backFound" hidden></p>
           </section>
         </section>
+        <!-- HERESY 3486 (after Fixou's INSTRU PRO, discussion 49): a new arrangement of a song, its own voice laid over it -->
+        <section class="k-card k-back" id="arrCard">
+          <button type="button" class="back-card" id="arrMode" aria-pressed="false"><span class="bk-ico" data-ui="music-4" aria-hidden="true"></span><span class="bk-body"><strong>New arrangement</strong><small>your song's chords and bars, another style, its own voice over it</small></span></button>
+          <section class="cover-part" id="arrPart">
+            <h4 class="mini">A New Arrangement of a Song <span class="info" tabindex="-1" role="img" aria-label="About a new arrangement"
+                data-tip="Take a song of the Library or a recording of your own and hear it played in another style. The score is the take's own, or SheetSage2 writes it from the sound; the sung line falls silent, and the model plays a new instrumental over the same chords and sections, in the style you name here. Then, if you ask for it, the song's own voice is split off and laid over the new music as a new take, both stems kept for the Refiner's DAW. The song itself is never changed. The sampling, the seeds, the model and the VAE are this form's." data-tip-head="same chords, another band"></span></h4>
+            <label class="field"><span class="label">Song</span>
+              <input type="file" id="arrFile" data-tip="The song to play anew, as a file of yours; it goes into the Library first" accept=".wav,.flac,.ogg,.opus,.mp3,.m4a,.aac" /></label>
+            <label class="field"><span class="label">or from the Library</span>
+              <select data-hc-pick="1" id="arrTake" data-tip="A song of the Library; its own score is used when it has one"></select></label>
+            <div class="field"><label class="label" for="arrStyle">Its new style</label>
+              <textarea id="arrStyle" data-tip="What the new music is made of: a genre first, then the instruments. This card alone uses it; the form's Style stays as it is" rows="2" spellcheck="false" translate="no" placeholder="rock, electric guitar, bass, drums"></textarea></div>
+            <div class="arr-names" role="group" aria-label="Names the model knows">
+              <button type="button" class="btn ghost small" data-arr="genre">Genre</button>
+              <button type="button" class="btn ghost small" data-arr="guitar">Guitars</button>
+              <button type="button" class="btn ghost small" data-arr="keys">Keyboards</button>
+              <button type="button" class="btn ghost small" data-arr="bass">Basses</button>
+              <button type="button" class="btn ghost small" data-arr="drums">Drums and percussion</button>
+              <button type="button" class="btn ghost small" data-arr="synth">Synthesizers</button>
+              <button type="button" class="btn ghost small" data-arr="strings">Strings and harp</button>
+              <button type="button" class="btn ghost small" data-arr="winds">Wind instruments</button>
+              <button type="button" class="btn ghost small" data-arr="bells">Bells and mallets</button>
+              <button type="button" class="btn ghost small" data-arr="world">World instruments</button>
+            </div>
+            <p class="row-hint">One genre and three or four instruments. Each list begins with the name the model met most often in its training, with the number of tracks; the rarer ones are below.</p>
+            <label class="check"><input type="checkbox" id="arrVoice" data-tip="Unticked: the instrumental alone, and nothing is split off" checked />
+              <span>Then lay the song's own voice over it</span></label>
+            <p class="row-hint">The chords hold, but the model keeps time in its own way: it drifts by up to a few seconds, and now and then it drops or adds a few bars. The voice follows the new music beat by beat, and the bars that did not match are named at the end.</p>
+            <div class="cover-act">
+              <button type="button" class="btn ghost" id="arrSing"><span class="cl-ico" data-ui="music-4" aria-hidden="true"></span><span>Play the new arrangement</span></button>
+              <p class="cover-status" id="arrStatus"></p>
+            </div>
+          </section>
+        </section>
         <button type="button" class="btn ghost small cv-next" data-cvs-go="score">Next: Score →</button>
       </div>
       <div class="cv-sub" data-cvs="score">
@@ -1515,6 +1565,12 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
                 <span class="label" data-head="ABC notation, followed in Full plan and Melody only">Score</span>
                 <textarea id="abc" rows="8" spellcheck="false" class="mono" placeholder="X:1&#10;L:1/8&#10;M:4/4&#10;K:C"></textarea>
               </label>
+              <!-- HERESY 3490 (Viktor 23.12.2026: «Имплементируем дописывание и переписывание партитуры LLM моделью»): heresy-scorewin.js -->
+              <div class="transpose-row words-row" id="wordsRow">
+                <span class="label">By words</span>
+                <button type="button" class="btn ghost small" id="scoreWords" data-tip="Choose some bars and say in your own words what should happen there: an instrumental break, a prelude, a run, other chords. The Writer's model writes only those bars, the Studio checks them, and you hear the versions before you choose one">Change by words…</button>
+                <button type="button" class="btn ghost small" id="scoreWordsUndo" hidden>Put the old score back</button>
+              </div>
               <!-- HERESY 3032 (Viktor 26.11.2026: «…чтобы можно было сразу прочитать, сохранить в PDF или отправить на принтер»): the score in the box as notation, the passport's own -->
               <div class="transpose-row sheet-row" id="sheetRow">
                 <span class="label">Notation</span>
@@ -1801,16 +1857,11 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <option value="192">192k</option><option value="128">128k</option>
         </select></span>
         </div></div>
-        <div class="tool-group tg-again"><span class="tool-cap"><span class="tl-cap-ico" data-ui="refresh" aria-hidden="true"></span>Make again</span><div class="tool-row">
+        <div class="tool-group tg-again"><span class="tool-cap"><span class="tl-cap-ico" data-ui="refresh" aria-hidden="true"></span>Regenerate</span><div class="tool-row">
           <button type="button" class="btn ghost small" id="retakeTake" data-tip="Retake: this exact take into the form, with its score, both seeds and its music codes. Generate renders the same music again: try another VAE, sound seed or sound variations">Retake</button>
           <button type="button" class="btn ghost small" id="reuseTake" data-tip="Reuse: the prompt, lyrics and every setting (mode, sampling, guidance, VAE, LoRAs, output) for a new song: no score, no seeds, no music codes, so Generate writes new music">Reuse</button>
           <button type="button" class="btn ghost small" id="rerenderSound" title="Same music, a new sound seed (seconds)">Re-render sound</button>
           <button type="button" class="btn ghost small" id="regenFrom" data-tip="Regenerate from here: everything before the chosen moment stays exactly as it is (its music codes are kept), and the music is written anew from there with a new music seed. The moment is where the player stands when this take plays; otherwise you are asked. For a song or reading that breaks down after a point.">Regenerate from…</button>
-          <button type="button" class="btn ghost small" id="extendTake" data-tip="Extend: the take goes on past its end, every bit of it kept as it is (its music codes), 15 seconds to 2 minutes more, with new lines if you give them. A take planned with a score goes on without one (Direct): its score ends where the take ends.">Extend…</button>   <!-- HERESY 1651 -->
-          <button type="button" class="btn ghost small" id="transcribeTake" data-tip="SheetSage2 writes this take's own sound down as a score (the server reads the take itself; nothing is uploaded), into the form for a cover: with chords, or the melody only, as chosen under Cover a recording. Good for a reading made in Direct mode, which has no score.">Transcribe this take</button>
-          <button type="button" class="btn ghost small" id="trimToText" data-tip="For readings and songs that go on past their text: Whisper finds where the text ends, and the same take is rendered again from its own music codes cut there (+1.5 s). The same performance, without the returns and babble after the last line; only the sound stage runs.">Trim to the text</button>
-          <button type="button" class="btn ghost small" id="endAt" data-tip="End the take at a moment: its last 2 s fade out, and nothing after it is kept. For a song that runs on past its proper end (in Full, the score's leftover bars after the last words). The moment is where the player stands when this take plays; otherwise you are asked. From the take's kept latents in seconds (the very sound), else its music codes rendered again. A new take; this one stays.">End at…</button>
-          <button type="button" class="btn ghost small" id="fadeIn" data-tip="Fade the take in: its first seconds rise from silence (2 s unless you say otherwise), for a song that starts too abruptly. From the take's kept latents in seconds (the very sound), else its music codes rendered again. A new take; this one stays.">Fade in…</button>
         </div></div>
         <!-- HERESY 1356 (from SUNO v6): the take's own sound cut on its score's sections or stretched; a new take each time -->
         <div class="tool-group tg-edit"><span class="tool-cap"><span class="tl-cap-ico" data-ui="pencil" aria-hidden="true"></span>Edit</span><div class="tool-row">
@@ -1820,10 +1871,16 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <button type="button" class="btn ghost small" id="repeatSection" data-tip="Repeat a section: the sections ticked play twice, the copy right after them (the last chorus once more), each join cut on its score's bar lines and healed by a short crossfade, the score joined along. A new take; this one stays."><span class="tl-ico" data-ui="repeat" aria-hidden="true"></span><span class="tl-name">Repeat a section…</span></button>
           <button type="button" class="btn ghost small" id="insertPart" data-tip="Insert a part: a copy of one section after another (an intro or a break as an interlude), each join cut on its score's bar lines and healed by a short crossfade, the score joined along. A new take; this one stays."><span class="tl-ico" data-ui="layers" aria-hidden="true"></span><span class="tl-name">Insert a part…</span></button>
           <button type="button" class="btn ghost small" id="speedTake" data-tip="Speed: this take faster or slower, its pitch kept (Rubber Band), its score's tempo written anew. A new take; this one stays."><span class="tl-ico" data-ui="gauge" aria-hidden="true"></span><span class="tl-name">Speed…</span></button>
+          <!-- HERESY 3485: these four change the take rather than sing it anew (1727, the menu's order): they stood under Make again, now Regenerate -->
+          <button type="button" class="btn ghost small" id="extendTake" data-tip="Extend: the take goes on past its end, every bit of it kept as it is (its music codes), 15 seconds to 2 minutes more, with new lines if you give them. A take planned with a score goes on without one (Direct): its score ends where the take ends."><span class="tl-ico" data-ui="chevrons-right" aria-hidden="true"></span><span class="tl-name">Extend…</span></button>
+          <button type="button" class="btn ghost small" id="endAt" data-tip="End the take at a moment: its last 2 s fade out, and nothing after it is kept. For a song that runs on past its proper end (in Full, the score's leftover bars after the last words). The moment is where the player stands when this take plays; otherwise you are asked. From the take's kept latents in seconds (the very sound), else its music codes rendered again. A new take; this one stays."><span class="tl-ico" data-ui="flag" aria-hidden="true"></span><span class="tl-name">End at…</span></button>
+          <button type="button" class="btn ghost small" id="fadeIn" data-tip="Fade the take in: its first seconds rise from silence (2 s unless you say otherwise), for a song that starts too abruptly. From the take's kept latents in seconds (the very sound), else its music codes rendered again. A new take; this one stays."><span class="tl-ico" data-ui="vol-lo" aria-hidden="true"></span><span class="tl-name">Fade in…</span></button>
+          <button type="button" class="btn ghost small" id="trimToText" data-tip="For readings and songs that go on past their text: Whisper finds where the text ends, and the same take is rendered again from its own music codes cut there (+1.5 s). The same performance, without the returns and babble after the last line; only the sound stage runs."><span class="tl-ico" data-ui="type" aria-hidden="true"></span><span class="tl-name">Trim to the text</span></button>
         </div></div>
         <div class="tool-group tg-refine"><span class="tool-cap"><span class="tl-cap-ico" data-ui="sparkles" aria-hidden="true"></span>Refiner</span><div class="tool-row">
           <button type="button" class="btn ghost small" data-post-open="spectrumPanel" data-tip="This take in the Refiner: its spectrum"><span class="tl-ico" data-ui="spectrum" aria-hidden="true"></span><span class="tl-name">Spectrum</span></button>
           <button type="button" class="btn ghost small" data-post-open="glossPanel" data-tip="This take in the Refiner: Whisper against the lyrics"><span class="tl-ico" data-ui="spell-check" aria-hidden="true"></span><span class="tl-name">Lyrics check</span></button>
+          <button type="button" class="btn ghost small" id="transcribeTake" data-tip="SheetSage2 writes this take's own sound down as a score (the server reads the take itself; nothing is uploaded), into the form for a cover: with chords, or the melody only, as chosen under Cover a recording. Good for a reading made in Direct mode, which has no score."><span class="tl-ico" data-ui="file-music" aria-hidden="true"></span><span class="tl-name">Transcribe this take</span></button>
         </div></div>
         <div class="tool-group tg-files"><span class="tool-cap"><span class="tl-cap-ico" data-ui="folder" aria-hidden="true"></span>Files</span><div class="tool-row">
           <button type="button" class="btn ghost small" id="dlRequest" title="The replay request (.json): prompt, score, codes and both seeds"><span class="tl-ico" data-ui="braces" aria-hidden="true"></span><span class="tl-name">Request</span></button>
@@ -1882,12 +1939,13 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             </span>
             <button type="button" class="btn ghost small icon-btn" id="takeMidi" data-ui="file-music" aria-label="MIDI" data-tip="MIDI: the score's (its melody and its instrument line), or MuScriptor's transcription of the mix or of each stem, on the take's own beats"></button>
             <button type="button" class="btn ghost small icon-btn" id="takeMarkers" aria-label="Markers" data-tip="The sections (% verse …) as a marker list in seconds (CSV, as Reaper imports it)"></button>
+            <button type="button" class="btn ghost small icon-btn" id="takeWords" data-ui="wand-sparkles" aria-label="Change by words…" data-tip="Change by words…: choose some bars of this score and say what should happen there; the changed score goes into the form, to be sung"></button>   <!-- HERESY 3490 -->
             <button class="btn ghost small icon-btn" id="reuseScore" aria-label="Edit and re-render" data-tip="Edit and re-render: the score into the form, to change it and render it again"></button>
             <button type="button" class="btn ghost small icon-btn" id="staffFull" aria-label="Full screen" data-tip="The staff over the whole screen: zoom and scroll (or double-click the staff)"></button>
           </div>
           <!-- HERESY 1167 (Viktor: «для карт с Direct режимом добавить возможность генерации ABC из самого трека, чтобы не прогонять
                его через Cover ради этого»): a Direct take's score, written from its sound and kept by the lab -->
-          <div class="score-from-sound row-hint" id="scoreFromSound" hidden>A Direct take writes no score. <button type="button" class="btn ghost small" id="scoreFromSoundBtn">Write it from the sound</button> <span class="mono" id="scoreFromSoundRun"></span></div>
+          <div class="score-from-sound row-hint" id="scoreFromSound" hidden>A Direct take writes no score. <button type="button" class="btn ghost small" id="scoreFromSoundBtn" data-tip="SheetSage2 writes the score from this take's own sound, and it is kept with the take. Nothing goes into the form.">Write it from the sound</button> <span class="mono" id="scoreFromSoundRun"></span></div>
           <!-- HERESY 1028: the score checked as YuE2's own dialect, with its numbers (heresy-score.js) -->
           <div class="score-check" id="takeScoreCheck" hidden></div>
           <div class="paper" id="scoreStaff"></div>
@@ -2036,7 +2094,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
                 <button type="button" class="btn ghost small" data-goto-tab="create">Edit in the Musician</button></div>
               <div class="write-cur"><span class="label">Title</span><p id="curTitle"></p></div>
               <div class="write-cur"><span class="label">Style <em id="curStyleSize"></em></span><pre id="curStyle"></pre></div>
-              <div class="write-cur"><span class="label">Score <em>the key, meter and tempo the style must agree with</em></span><p class="mono" id="curScore"></p></div>
+              <div class="write-cur"><span class="label">Score <em>the key, meter and tempo the style must agree with</em></span><p class="mono" id="curScore"></p><button type="button" class="btn ghost small" id="curWords" data-tip="Choose some bars and say in your own words what should happen there: an instrumental break, a prelude, a run, other chords. The Writer's model writes only those bars, the Studio checks them, and you hear the versions before you choose one">Change by words…</button></div>   <!-- HERESY 3490 -->
               <div class="write-cur"><span class="label">Lyrics <em id="curLyricsSize"></em></span><pre id="curLyrics"></pre></div>
             </section>
 
@@ -3033,7 +3091,8 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             <button type="button" class="btn ghost small icon-btn" id="collPlBtn" data-ui="playlist" aria-haspopup="dialog" aria-expanded="false" aria-label="Add to playlist" data-tip="Add the checked to the playlist: first, last or anywhere in it, or into an album"></button>
             <span class="coll-pl-pop" id="collPlPop" role="dialog" aria-label="Add to playlist" hidden></span></span>
           <span class="coll-group" role="group" aria-label="Compare">   <!-- HERESY 1415 -->
-            <button type="button" class="btn ghost small icon-btn" id="collCompare" data-ui="cols-2" aria-label="Compare" data-tip="Compare the checked ones, two to twelve, in one player from the same second"></button></span>
+            <button type="button" class="btn ghost small icon-btn" id="collCompare" data-ui="cols-2" aria-label="Compare" data-tip="Compare the checked ones, two to twelve, in one player from the same second"></button>
+            <button type="button" class="btn ghost small icon-btn" id="collVdj" data-ui="disc" aria-label="Send to VirtualDJ" data-tip="Send the two checked takes to VirtualDJ: the first one checked on deck A, the second on deck B" hidden></button></span>   <!-- HERESY 3483 -->
           <span class="coll-group" role="group" aria-label="Checks">   <!-- HERESY 1843 -->
             <button type="button" class="btn ghost small icon-btn" id="collSung" data-ui="spell-check" aria-label="Sung to the end?" data-tip="Sung to the end? Whisper times the checked takes' lyrics one after another (on the processor, a minute or two each) and says, for each, whether its last lines were heard"></button></span>
           <span class="spacer"></span>
@@ -3407,6 +3466,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-seedmode.js"></script>
 <script src="heresy-updates.js"></script>
 <script src="heresy-places.js"></script>
+<script src="heresy-restore.js"></script>   <!-- HERESY 3485: bring songs back from an old Studio's folder -->
 <script src="heresy-backups.js"></script>   <!-- HERESY 2083: Engine → Folders and Security → Backups of your data -->
 <script src="heresy-storage.js"></script>   <!-- HERESY 3166 · 3167: Engine → Disk space (the outputs' watchdog, the folder's sunburst) -->
 <script src="heresy-weights.js"></script>
@@ -3431,6 +3491,8 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="examples.js"></script>
 <script src="instrumental.js"></script>
 <script src="heresy-invariants.js"></script>   <!-- HERESY 3031: the edit guard (EXACT / PITCH / FREE) -->
+<script src="heresy-scoreai.js"></script>   <!-- HERESY 3490: a part of the score written by a language model: the question, the checks -->
+<script src="heresy-scorewin.js"></script>   <!-- HERESY 3490: its window -->
 <script src="help.js"></script>
 <script src="loras.js"></script>
 <script src="vaes.js"></script>
@@ -3441,6 +3503,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-score.js"></script>
 <script src="heresy-presets.js"></script>
 <script src="heresy-collection.js"></script>
+<script src="heresy-virtualdj.js"></script>   <!-- HERESY 3483: a take and its original onto VirtualDJ's decks -->
 <script src="heresy-textprep.js"></script>
 <script src="heresy-lyrics.js"></script>
 <script src="heresy-density.js"></script>   <!-- HERESY 2693: the lyrics' density against their genre (Valkyrie's gauges, D21) -->

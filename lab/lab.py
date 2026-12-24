@@ -162,6 +162,11 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   POST /daw/audio?name=&file=     HERESY 3123: a sound file of one's own as a lane (the file as the body); a project grows to hold it
   POST /daw/resing {name, set, op, a, b, section, lines, lyrics | row+words, versions, hw} · {more|resume|stop|keep|discard: id} · GET /daw/resing?name=
                                   HERESY 3171: a stretch sung anew from the DAW, its versions' stems versions of the set's lanes (daw_resing.py)
+  GET /restore, GET /restore/find    HERESY 3485: songs brought back from an old Studio's folder (restore.py): how far it is; the ones found nearby
+  POST /restore/look {from}, /restore/start {id, also}, /restore/stop   the folder looked at; the yes to what was found; stop (what came stays whole)
+  GET /virtualdj, POST /virtualdj {enabled, host, port, folder, seen_as}   HERESY 3483: Send to VirtualDJ's settings (virtualdj.py), off by default
+  POST /virtualdj/send {a[, b]}    the take a (deck A) and its original (deck B: b, else the take it was made from) copied into the export
+                                   folder, then VirtualDJ asked over OSC to load them; it gives no answer, and playback is never started
   POST /daw/spectral {name, set, lane, version, box: {t0, t1, f0, f1}, op: attenuate | heal, gain_db, scope}   G1-4 (2.2.0, DAW: next features): a box
                                   on a lane's spectrogram attenuated or healed into a new version of the lane (spectral_edit.py)
   GET /plugins · POST /plugin/run {name, source, plugin, step, params}   HERESY 1460: the Refiner's steps of one's own from
@@ -304,6 +309,7 @@ import upload_guard  # noqa: E402   HERESY 2659: the gate every sound brought in
 import daw_mix  # noqa: E402   HERESY 1531: the Refiner's mixer, its render (ruach.mix/1)
 import bargrid  # noqa: E402   HERESY 2313: a take's bar grid, the DAW's and the Videographer's
 import backing  # noqa: E402   HERESY 2677: a voice over the user's own backing
+import arrangement  # noqa: E402   HERESY 3486: a song's own voice over its new arrangement
 import daw_mixes  # noqa: E402   HERESY 1533: the DAW's mixes kept beside their set
 import merges  # noqa: E402   HERESY 1494: what a merged backbone carries, read from its file
 import derived_marks  # noqa: E402   HERESY 1504: likes, dislikes and stars on the files made from a take
@@ -352,6 +358,8 @@ import vst_host  # noqa: E402   DAW Ф4 · 06: plugins of others (VST3, LV2), au
 import weights  # noqa: E402   HERESY 1289: the Engine's Models card over heresy/fetch-heresy.sh
 import weights_sums  # noqa: E402   HERESY 3096: the installed weights against the registry of our SHA-256 sums
 import lineage  # noqa: E402   HERESY 1988: a take's family tree
+import virtualdj  # noqa: E402   HERESY 3483: a take and its original onto VirtualDJ's decks
+import restore  # noqa: E402   HERESY 3485: songs brought back from an old Studio's folder
 import https_door  # noqa: E402   HERESY 1985: the Studio over https: its door, its authority, the settings handed over
 import writer_llm  # noqa: E402   HERESY 1811: the Studio's own writer, llama.cpp's llama-server behind /llm/v1
 import llm_hosts  # noqa: E402   HERESY 2097: the Writer's five hosts, their Active switches, the OpenRouter key kept here
@@ -1166,6 +1174,29 @@ def source_of(name, source):
     return p, "." + source.replace("/", "_")
 
 
+def virtualdj_send(data, scope=""):
+    """HERESY 3483: take a for deck A; for deck B the take b, else the one a was made from by its family tree (with its audio here), else none."""
+    if not isinstance(data, dict):
+        raise ValueError("send {a[, b]}: the takes' names")
+
+    def side(name):
+        audio = source_of(name, "")[0]
+        if not audio:
+            raise FileNotFoundError(f"This take has no audio file: {name}")
+        info = lineage._index(KIT)["info"].get(name) or {}
+        return {"take": name, "title": info.get("title") or name, "audio": audio}
+    a, b = side(str(data.get("a") or "")), None
+    if data.get("b"):
+        b = side(str(data["b"]))
+    else:
+        up = lineage.tree(KIT, a["take"], collection.load(config_dir()).get("regen_of") or {})["ancestors"]
+        try:
+            b = side(up[-1]) if up else None
+        except FileNotFoundError:
+            pass                                         # it kept no audio: deck A alone
+    return virtualdj.deliver(config_dir(), scope, a, b, (KIT, OUTPUTS))
+
+
 class NotYet(FileNotFoundError):
     """HERESY 2103: a measurement asked from the cache (cached=1) that is not made yet: 204, not the 404 of a take that is not there"""
 
@@ -1277,7 +1308,8 @@ def timing_async(name, force=False, cached_only=False, auto=False):
             return dict(job, name=name)
         if out.is_file() and not force and out.stat().st_mtime >= newest and (res := _cache_get(out)) is not None:
             # HERESY 1646: a timing made before each word kept its time is aligned again from Whisper's words already heard (no new pass)
-            if res.get("rows") and "tt" not in res["rows"][0] and words.is_file():
+            # HERESY 3487: so is one of a song in Chinese or Japanese made before its signs were compared one by one (all its lines were guessed)
+            if res.get("rows") and words.is_file() and ("tt" not in res["rows"][0] or not res.get("signs") and timing.CJK.search(timing.sung(lyrics))):
                 try:
                     rows = timing.align(json.loads(Path(words).read_text(encoding="utf-8")), lyrics)
                     hint = CACHE / f"{name}.words-hint.json"
@@ -1285,6 +1317,7 @@ def timing_async(name, force=False, cached_only=False, auto=False):
                         rows = timing.merge(rows, timing.align(json.loads(Path(hint).read_text(encoding="utf-8")), lyrics))
                     if len(rows) == len(res["rows"]):
                         res["rows"] = rows
+                        res.update(signs=True, heard=round(sum(not x["guessed"] for x in rows) / len(rows), 3))
                         _cache_put(out, res)
                 except (OSError, ValueError, KeyError):
                     pass                                 # the timing as it was: its words share their lines evenly
@@ -1339,7 +1372,7 @@ def timing_async(name, force=False, cached_only=False, auto=False):
                 except Exception as e:                   # the second pass is a help, never a failure of the timing
                     act_say(f"lyrics timing · {name} · the second pass failed: {e}")
             res = {"name": name, "language": lang or "auto", "rows": rows, "hinted": hinted, "second_pass": by,
-                   "heard": round(sum(not r["guessed"] for r in rows) / len(rows), 3), "at": time.strftime("%Y-%m-%d %H:%M")}
+                   "heard": round(sum(not r["guessed"] for r in rows) / len(rows), 3), "signs": True, "at": time.strftime("%Y-%m-%d %H:%M")}
             _cache_put(out, res)
             with jobs_lock:
                 jobs.pop(key, None)
@@ -2134,12 +2167,12 @@ def _backing_split(name, source, job, what):
     return target / "vocals.flac", target / "instrumental.flac", f"split now {where}, {round(time.time() - t0)} s"
 
 
-def _backing_run(args, timeout=1800):
-    """backing.py in the Studio's environment, behind everything else; its one line of JSON."""
-    p = subprocess.run([str(LAB_PY), str(HERE / "backing.py")] + [str(a) for a in args], capture_output=True, text=True, timeout=timeout, cwd=str(HERE),
+def _backing_run(args, timeout=1800, script="backing.py"):
+    """backing.py (or arrangement.py, HERESY 3486) in the Studio's environment, behind everything else; its one line of JSON."""
+    p = subprocess.run([str(LAB_PY), str(HERE / script)] + [str(a) for a in args], capture_output=True, text=True, timeout=timeout, cwd=str(HERE),
                        preexec_fn=(lambda: os.nice(10)) if os.name == "posix" else None, encoding="utf-8", errors="replace")
     if p.returncode != 0:
-        raise RuntimeError((p.stderr.strip().splitlines() or ["backing.py said nothing"])[-1][-300:])
+        raise RuntimeError((p.stderr.strip().splitlines() or [script + " said nothing"])[-1][-300:])
     return json.loads(p.stdout.strip().splitlines()[-1])
 
 
@@ -2180,6 +2213,20 @@ def _engine_wait(jid, job, every=2.0):
         time.sleep(every)
 
 
+def _wav_whole(audio):
+    """HERESY 3486: a sound as a mono WAV at 24 kHz, (its bytes, "") or (b"", why not). By a file, never a pipe: into a pipe ffmpeg cannot go back and write how long
+    the WAV is, and the engine's upload gate refuses such a one as cut off, so no stem and no backing with its guide vocal split off could be read"""
+    import tempfile
+    (KIT / "tmp").mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="backing-wav-", dir=str(KIT / "tmp")) as tmp:
+        out = Path(tmp) / "backing.wav"
+        p = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(audio), "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(out)],
+                           capture_output=True, timeout=600)
+        if p.returncode != 0:
+            return b"", (p.stderr.decode("utf-8", "replace").strip().splitlines() or ["?"])[-1]
+        return out.read_bytes(), ""
+
+
 def _backing_transcribe(name, path, audio, transcriber, job):
     """The backing's score by SheetSage2 (the engine's /transcribe, its queue like a song's): melody and chords. The take's own sound goes by
     its name; anything else as a mono WAV at 24 kHz, the rate the transcriber hears (a few MB for minutes)."""
@@ -2187,13 +2234,12 @@ def _backing_transcribe(name, path, audio, transcriber, job):
     if not path and audio.name == "audio.wav" and audio.parent == take_dir(name):
         r = _engine_ask("/transcribe?take=" + urllib.parse.quote(name) + "&transcriber=" + urllib.parse.quote(transcriber), b"", "application/octet-stream")
     else:
-        p = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(audio), "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", "-f", "wav", "-"],
-                           capture_output=True, timeout=600)
-        if p.returncode != 0:
-            raise RuntimeError("the backing could not be read for its score: " + (p.stderr.decode("utf-8", "replace").strip().splitlines() or ["?"])[-1])
+        sound, why = _wav_whole(audio)
+        if why:
+            raise RuntimeError("the backing could not be read for its score: " + why)
         b = "----ruach-backing-" + os.urandom(12).hex()
         parts = [f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in form.items()]
-        parts += [f'--{b}\r\nContent-Disposition: form-data; name="audio"; filename="backing.wav"\r\nContent-Type: audio/wav\r\n\r\n'.encode(), p.stdout, b"\r\n",
+        parts += [f'--{b}\r\nContent-Disposition: form-data; name="audio"; filename="backing.wav"\r\nContent-Type: audio/wav\r\n\r\n'.encode(), sound, b"\r\n",
                   f"--{b}--\r\n".encode()]
         r = _engine_ask("/transcribe", b"".join(parts), "multipart/form-data; boundary=" + b, timeout=300)
     if not r.get("id"):
@@ -2304,9 +2350,10 @@ def backing_read_async(name, path="", transcriber="heretical", split=True):
     return dict(job, name=name)
 
 
-def _backing_take(sung, read, rep, made, title, ws):
+def _backing_take(sung, read, rep, made, title, ws, more=None):
     """The new take: the mix as its audio.wav, its two stems as a set the DAW opens (written at the mix's level, their sum the take), the
-    song's request with what was done, its family tree under the song, its realm the song's; filed in ws when one is given."""
+    song's request with what was done, its family tree under the song, its realm the song's; filed in ws when one is given. more (HERESY 3486): what the
+    request says instead of the backing (read is None then): a song's own voice over its new arrangement."""
     sd = take_dir(sung)
     req = json.loads(Path(sd / "request.json").read_text(encoding="utf-8"))
     try:
@@ -2347,9 +2394,9 @@ def _backing_take(sung, read, rep, made, title, ws):
         except (OSError, ValueError, KeyError) as e:
             print(f"[lab] {name}: its realm not written, it follows its song's: {e}", file=sys.stderr, flush=True)
         Path(d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=4), encoding="utf-8")
-        req = dict(req, title=title, parent=sung, what="voice over the backing",
-                   backing={"take": read["name"], "path": read["path"], "clean": read["clean"], "transcriber": read["transcriber"], "split": read["split"],
-                            "key": read["key"], "meter": read["meter"], "bpm": read["bpm"], "bars": read["bars"]}, alignment=rep)
+        req = dict(req, title=title, parent=sung, alignment=rep, **(more or {"what": "voice over the backing",
+                   "backing": {"take": read["name"], "path": read["path"], "clean": read["clean"], "transcriber": read["transcriber"], "split": read["split"],
+                               "key": read["key"], "meter": read["meter"], "bpm": read["bpm"], "bars": read["bars"]}}))
         Path(d / "request.json").write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
     except Exception:
         shutil.rmtree(d, ignore_errors=True)
@@ -2430,6 +2477,105 @@ def backing_finish_of(name, engine_job="", sung=""):
     if key in BACKING_DONE:
         return BACKING_DONE[key]
     raise FileNotFoundError("no such voice over a backing here (the lab was restarted since?)")
+
+
+# HERESY 3486 (the idea is Fixou's, «INSTRU PRO», discussion 49; Viktor 23.12.2026: «Если считаешь, что всем будет польза от идеи INSTRU PRO V8, то внедряй
+# в Студию»): a song's own voice laid over its new arrangement: the song's voice split off, the song followed through the arrangement (arrangement.py), the
+# voice stretched along, levelled as it stood against its own band, and kept as a new take with both stems for the Refiner's DAW; or, asked from the
+# DAW itself (lane), laid as one more lane of the take that is open there, whatever stems it is split into
+ARRANGED = {}                                        # the finished ones by their key, until a restart
+
+
+def _arrangement_clock(new, of):
+    """(a beat, a bar) in seconds: by the arrangement's own score, else the one written from its sound, else the song's; (0, 0) when none reads:
+    arrangement.py takes the beat it hears then"""
+    for name, f in ((new, "request.json"), (new, "score-from-sound.abc"), (of, "request.json")):
+        try:
+            text = Path(take_dir(name) / f).read_text(encoding="utf-8")
+            return arrangement.clock_of(str(json.loads(text).get("abc") or "") if f.endswith(".json") else text)
+        except (OSError, ValueError):
+            continue
+    return 0.0, 0.0
+
+
+def arrangement_voice_async(of, engine_job="", take="", ws="", title="", lane=False):
+    """The voice of the take `of` over its new arrangement: an engine job (waited for) or a take already sung."""
+    if not engine_job and not take:
+        raise ValueError("over which arrangement: an engine job (job) or a take (take)")
+    if not source_of(of, "")[0]:
+        raise FileNotFoundError(f"no audio in {of}")
+    if take:
+        take_dir(take)
+        if take == of:
+            raise ValueError("a song's voice goes over another take, not over itself")
+    key = f"arrangement:{of}:{engine_job or take}" + (":lane" if lane else "")
+    with jobs_lock:
+        job = jobs.get(key)
+        if job and job["status"] in ("queued", "running"):
+            return dict(job, name=of)
+        job = {"status": "queued", "started": time.time(), "kind": "backing", "label": "The song's voice over its new arrangement", "stage": "the arrangement sung",
+               "engine_job": engine_job, "sung": take}
+        jobs[key] = job
+    ARRANGED.pop(key, None)
+
+    def work():
+        made = None
+        try:
+            job["status"] = "running"
+            new = take
+            if engine_job:
+                st = _engine_wait(engine_job, job)
+                if not st.get("takes"):
+                    raise RuntimeError("the song made no take")
+                new = st["takes"][0]
+                job["sung"] = new
+            req = json.loads(Path(take_dir(new) / "request.json").read_text(encoding="utf-8"))
+            beat, bar = _arrangement_clock(new, of)
+            voc, band, how = _backing_split(of, "", job, "the song's voice split off")
+            job["stage"] = "the song followed through the arrangement, its voice laid on it"
+            import tempfile
+            made = Path(tempfile.mkdtemp(prefix=".backing-", dir=str(OUTPUTS)))
+            spec = {"arrangement": str(source_of(new, "")[0]), "song": str(source_of(of, "")[0]), "song_vocals": str(voc), "song_band": str(band), "beat_s": beat, "bar_s": bar, "lane": lane}
+            Path(made / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+            with cpu:
+                rep = _backing_run(["voice", made / "spec.json", made], timeout=3600, script="arrangement.py")
+            rep["split"] = how
+            if lane:
+                job["stage"] = "laid as a lane"
+                man = daw_audio_lane(new, (title or of) + ".flac", (made / "voice.flac").read_bytes(), voice=dict({"of": of}, **{k: rep.get(k) for k in ("check", "changed", "offset_s", "sure")}))
+                ARRANGED[key] = {"name": new, "lane": man["files"][0]["track"], "title": title, "sung": new, "report": rep, "status": "done"}
+                with jobs_lock:
+                    jobs.pop(key, None)
+                return
+            job["stage"] = "kept as a new take"
+            try:
+                words = json.loads(Path(take_dir(of) / "request.json").read_text(encoding="utf-8")).get("lyrics") or ""
+            except (OSError, ValueError):
+                words = ""
+            out = _backing_take(new, None, rep, made, title, ws, {"what": "the song's voice over its new arrangement", "voice_of": of, "instrumental": False,
+                                                                 "lyrics": words or req.get("lyrics") or ""})
+            out.update(sung=new, report=rep, status="done")
+            ARRANGED[key] = out
+            with jobs_lock:
+                jobs.pop(key, None)
+        except Exception as e:
+            job.update(status="failed", error=str(e) or e.__class__.__name__)
+        finally:
+            if made is not None:
+                shutil.rmtree(made, ignore_errors=True)
+    _spawn(work)
+    return dict(job, name=of)
+
+
+def arrangement_voice_of(of, engine_job="", take="", lane=False):
+    key = f"arrangement:{of}:{engine_job or take}" + (":lane" if lane else "")
+    with jobs_lock:
+        job = jobs.get(key)
+        if job:
+            return dict(job, name=of)
+    if key in ARRANGED:
+        return ARRANGED[key]
+    raise FileNotFoundError("no such voice over an arrangement here (the lab was restarted since?)")
 
 
 # HERESY 1834 (Viktor 28.10.2026: «вживляй MuScriptor в Студию — в паспорт треков и в самого Огранщика»): the take, or a file of its tree (a
@@ -2882,6 +3028,8 @@ def sung_of(name, r):
     out = {"name": name, "timed": True, "lines": len(rows), "heard": round(share, 3)}
     if not heard or share < 0.4:                         # too little heard: Whisper did not catch this voice, the end says nothing
         return dict(out, done=None, why="the timing heard too little of this take to say")
+    gone = timing.lost(rows)                             # HERESY 3487: the lines neither pass heard, wherever they stand
+    out.update(lost=len(gone), lost_lines=gone[:4], again=len(gone) >= timing.LOST_LINES and share < timing.LOST_SHARE)
     last, tail = heard[-1], rows[heard[-1] + 1:]
     end = round(float(rows[last]["end"] or 0), 1)
     if not tail:
@@ -3080,10 +3228,10 @@ def project_grow(name, seconds):
     return r
 
 
-def daw_audio_lane(name, filename, body):
+def daw_audio_lane(name, filename, body, voice=None):
     """HERESY 3123: a sound file of one's own as a lane of the take (daw_project.audio_lane); a project grows to hold it, any other take cuts it at
     its end and says so."""
-    return daw_project.audio_lane(take_dir(name), filename, body, grow=lambda s: project_grow(name, s))
+    return daw_project.audio_lane(take_dir(name), filename, body, grow=lambda s: project_grow(name, s), voice=voice)
 
 
 def daw_sets(name):
@@ -5863,6 +6011,8 @@ def lab_busy():
     with jobs_lock:
         if heavy.locked() or any(v.get("status") in ("queued", "running") for v in jobs.values()):
             return True
+    if restore.busy():                       # HERESY 3485: songs on their way back from a folder
+        return True
     return any(v in ("queued", "running") for v in waitguard.health_jobs().values())
 
 
@@ -5870,6 +6020,7 @@ def lab_busy():
 places.setup(KIT, busy=lab_busy, settings_lock=SETTINGS_LOCK, settings_file=config_dir() / "settings.json",
              studio_port=os.environ.get("YUE2CPP_PORT", "7777"), say=lambda s: print(s, file=sys.stderr, flush=True))
 storage.setup(KIT, config_dir(), places=places, say=lambda s: print(s, file=sys.stderr, flush=True))   # HERESY 3166 · 3167
+restore.setup(KIT, OUTPUTS, config_dir, say=lambda s: print(s, file=sys.stderr, flush=True))   # HERESY 3485
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -6188,6 +6339,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, places.listing(q.get("refresh") == "1"))
             if url.path == "/places/plan":
                 return self.send(200, places.plan(q.get("name", ""), q.get("to", "")))
+            if url.path in ("/restore", "/restore/find"):   # HERESY 3485: bringing songs back from a folder: how far it is; the old Studios found nearby
+                return self.send(200, restore.status() if url.path == "/restore" else restore.find())
             if url.path == "/banks":                        # HERESY 2006: the shelf of banks
                 return self.send(200, {"banks": bank_shelf.shelf(KIT, q.get("fresh") == "1")})
             if url.path.startswith("/banks/builder"):       # HERESY 2031: the Bank Builder's work, a file's strip, a key's notes, a snippet
@@ -6246,6 +6399,8 @@ class Handler(BaseHTTPRequestHandler):
                     active = {k: v["status"] for k, v in jobs.items()}
                 if weights.running():                       # HERESY 1289: a download under way is a job too (a restart cuts it)
                     active["weights"] = "running"
+                if restore.busy():                          # HERESY 3485: and songs coming back from a folder
+                    active["restore"] = "running"
                 for x in section.live():                    # HERESY 1790: a section, a line or a window sung anew (its own thread) too
                     active["section " + x["id"]] = x["status"]
                 for x in daw_resing.live():                 # HERESY 3171: a stretch sung anew from the DAW, between its chains too
@@ -6393,6 +6548,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(500 if r.get("status") == "failed" else 202 if r.get("status") else 200, r)
             if url.path == "/backing/finish":                # HERESY 2677: how far the voice over a backing is, or the take it made
                 return self.send(200, backing_finish_of(q.get("name", ""), q.get("job", ""), q.get("take", "")))
+            if url.path == "/arrangement/voice":             # HERESY 3486: how far the song's voice over its new arrangement is, or the take it made
+                return self.send(200, arrangement_voice_of(q.get("of", ""), q.get("job", ""), q.get("take", ""), q.get("lane") == "1"))
             if url.path == "/stems/engines":                # HERESY 3085: the stemmer's engines and which are here, for its node
                 return self.send(200, {"engines": {k: list(v) for k, v in stem_engines.ENGINES.items()}, "modes": {k: list(v) for k, v in stem_engines.MODES.items()},
                                        "here": stem_engines.here(STEMS_SPLIT), "kit": list(stem_engines.KIT_PIECES)})
@@ -6505,6 +6662,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, https_door.handoff_take(q.get("token", ""), self.headers.get("X-Remote-Addr", "")))   # 2177: by its peer
             if url.path == "/lineage":                      # HERESY 1988: a take's family: its parents, what came of it, what the Refiner made in each
                 return self.send(200, lineage.tree(KIT, q.get("name", ""), collection.load(config_dir()).get("regen_of") or {}))
+            if url.path == "/virtualdj":                    # HERESY 3483: Send to VirtualDJ: its settings, and what is missing
+                return self.send(200, virtualdj.state(config_dir(), q.get("scope", "")))
             if url.path == "/nam/captures":                 # HERESY 2987: the Amp (NAM) step's captures, the Studio's by kind and the user's own (user/nam/), read anew
                 return self.send(200, nam_amp.listing(KIT))
             if url.path == "/vst/plugins":                  # DAW Ф4 · 06 (2.2.0): the plugins of others here, each with its audit, read anew
@@ -7013,6 +7172,11 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(body.decode("utf-8"))
                 fn = places.move if url.path == "/places/move" else places.relink
                 return self.send(202 if url.path == "/places/move" else 200, fn(data, q.get("scope", "")))
+            if url.path in ("/restore/look", "/restore/start", "/restore/stop"):   # HERESY 3485: {from} looked at · {id, also} the yes · stop
+                data = json.loads(body.decode("utf-8") or "{}")
+                if url.path == "/restore/stop":
+                    return self.send(200, restore.stop(q.get("scope", "")))
+                return self.send(202, (restore.look if url.path == "/restore/look" else restore.start)(data, q.get("scope", "")))
             if reader and url.path == "/reader/transcribe":   # HERESY 2269: a recording as the body, its name and language in the query
                 return self.send(202, reader.transcribe(body, q))
             if reader and url.path.startswith("/reader/"):   # HERESY 2241: the Reader room, each write under the lease as every other
@@ -7236,7 +7400,7 @@ class Handler(BaseHTTPRequestHandler):
                 kept = daw_return.remember(OUTPUTS / name, info.get("mix"), path.name)   # what it printed, for «Bring a stem back…» (only with the mix)
                 if kept:
                     info = dict(info, said=list(info.get("said") or []) + [kept])
-                return self.send(200, dict(info, path=str(path.relative_to(OUTPUTS / name)), bytes=path.stat().st_size))
+                return self.send(200, dict(info, path=path.relative_to(OUTPUTS / name).as_posix(), bytes=path.stat().st_size))
             if url.path == "/daw/reaper":                 # HERESY 1104: the take as a REAPER project
                 data = json.loads(body.decode("utf-8"))
                 name = str(data.get("name", ""))
@@ -7247,7 +7411,7 @@ class Handler(BaseHTTPRequestHandler):
                 kept = daw_return.remember(OUTPUTS / name, info.get("mix"), path.name)   # what it printed, for «Bring a stem back…» (only with the mix)
                 if kept:
                     info = dict(info, said=list(info.get("said") or []) + [kept])
-                return self.send(200, dict(info, path=str(path.relative_to(OUTPUTS / name)), bytes=path.stat().st_size))
+                return self.send(200, dict(info, path=path.relative_to(OUTPUTS / name).as_posix(), bytes=path.stat().st_size))
             if url.path == "/lora/delete":                  # HERESY 1496: adapter files out of loras/ for good, a dry run first
                 data = json.loads(body.decode("utf-8"))
                 return self.send(200, training.delete_loras(KIT, [str(x) for x in (data.get("ids") or [])], data.get("dry", True) is not False))
@@ -7596,6 +7760,10 @@ class Handler(BaseHTTPRequestHandler):
                 if "delete" in data:
                     return self.send(200, daw_mixes.delete(sd, data["delete"]))
                 return self.send(400, {"error": "working, save_as or delete"})
+            if url.path == "/arrangement/voice":             # HERESY 3486: {of, job | take, ws, title, lane}
+                data = json.loads(body.decode("utf-8") or "{}")
+                return self.send(202, arrangement_voice_async(str(data.get("of", "")), str(data.get("job", "")), str(data.get("take", "")),
+                                                              str(data.get("ws") or ""), str(data.get("title") or ""), data.get("lane") is True))
             if url.path == "/backing/finish":                # HERESY 2677: {name, path, transcriber, split, job | take, ws, title}
                 data = json.loads(body.decode("utf-8") or "{}")
                 return self.send(202, backing_finish_async(str(data.get("name", "")), str(data.get("path", "")), str(data.get("transcriber") or "heretical"),
@@ -7677,6 +7845,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(400, {"error": str(e)})
                 except RuntimeError as e:
                     return self.send(502, {"error": str(e)})
+            if url.path == "/virtualdj":                     # HERESY 3483: {enabled, host, port, folder, seen_as}, any of them; nothing kept when refused
+                try:
+                    return self.send(200, virtualdj.put(config_dir(), q.get("scope", ""), json.loads(body.decode("utf-8") or "{}"), (KIT, OUTPUTS)))
+                except virtualdj.Refused as e:
+                    return self.send(409, {"error": str(e)})
+            if url.path == "/virtualdj/send":                # HERESY 3483: {a[, b]}: exported, then the commands sent; no word comes back of a deck loaded
+                try:
+                    return self.send(200, virtualdj_send(json.loads(body.decode("utf-8") or "{}"), q.get("scope", "")))
+                except virtualdj.Refused as e:
+                    return self.send(409, {"error": str(e)})
             if url.path == "/debug/clear":                   # HERESY 2054: the kept ZIP gone (the page clears its own journal itself)
                 return self.send(200, debugbundle.clear(KIT))
             if url.path == "/writer":
@@ -7838,6 +8016,7 @@ if __name__ == "__main__":
     threading.Thread(target=venv_look, daemon=True).start()     # HERESY 3021
     perf.start(KIT, OUTPUTS)         # HERESY 1821: the machine once a minute, the folders every six hours
     places.boot()                    # HERESY 1261: a folder linked back from the record, a missing one made, a dangling one said
+    restore.sweep()                  # HERESY 3485: a bringing back cut short leaves no half song
     backups.start(KIT, OUTPUTS)      # HERESY 2083: the user's files checked (a broken one put back), then a snapshot every hour and every day
     collection.SAY = lambda s: print("[lab] " + s, file=sys.stderr, flush=True)
     try:                             # HERESY 2919c: the workspaces' emoji into their own field, once, before the first catalog

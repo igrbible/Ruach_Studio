@@ -291,16 +291,18 @@ def no_ar_stems(folder):
 
 def ar_losses(model, embeds, ids, chunk, kl_on, loras):
     """Next-token CE over `ids` (the positions after the prefix head), and KL(base ‖ adapted) when asked;
-    logits recomputed per chunk under checkpointing, so [n, vocab] in float32 never exists at once."""
+    logits recomputed per chunk under checkpointing, so [n, vocab] in float32 never exists at once. HERESY 3491: neither pass keeps its keys and
+    values (nobody reads them here): both passes' were held over the whole song (v a view that kept its layer's whole q·k·v row alive), 6 GB on a song
+    of seven minutes on the 4.6B."""
     n = ids.shape[0]
-    _, hidden = model.ar.prefill(embeds, return_hidden=True)
+    _, hidden = model.ar.prefill(embeds, return_hidden=True, keep_kv=False)
     hidden = hidden[0, -n - 1: -1]
     base = None
     if kl_on:
         set_enabled(loras, False)
         try:
             with torch.no_grad():
-                _, base = model.ar.prefill(embeds, return_hidden=True)
+                _, base = model.ar.prefill(embeds, return_hidden=True, keep_kv=False)
                 base = base[0, -n - 1: -1]
         finally:
             set_enabled(loras, True)
@@ -322,6 +324,26 @@ def ar_losses(model, embeds, ids, chunk, kl_on, loras):
                                                    None if base is None else base[s: s + chunk], use_reentrant=False)
         ce_sum, kl_sum = ce_sum + ce, kl_sum + kl
     return ce_sum / n, (kl_sum / n if kl_on else None)
+
+
+def clock(frames):
+    """10 499 frames (25 a second) → 7:00"""
+    s = int(round(frames / 25))
+    return f"{s // 60}:{s % 60:02d}"
+
+
+AR_LEAST = 1500                                          # HERESY 3491: the music half's lesson is never cut under a minute of song
+
+
+def shorter(lengths, cut):
+    """HERESY 3491: a step that does not fit the card even with gradient checkpointing: (track, frames) its music half hears from now on, a quarter less
+    of the one it hears most of; None when no lesson is longer than AR_LEAST (then the tracks are left out of the step, HERESY 1812). lengths: {track:
+    its whole length, or the most of it the run takes}; cut: what was cut before."""
+    now = {n: min(t, cut.get(n, t)) for n, t in lengths.items()}
+    if not now:
+        return None
+    name = max(now, key=now.get)
+    return (name, max(AR_LEAST, now[name] * 3 // 4)) if now[name] > AR_LEAST else None
 
 
 def going_on_from(out, run, cfg):
@@ -815,6 +837,7 @@ def main():
                 s_head = model.ar.embed((stem_heads_cot[v] if s_sheet is not None else stem_heads[v])[name].to(dev))
                 s_song = stem_tok[name][v].to(dev).long()
                 s_lim = s_song.shape[0] if cfg["ar_max_tokens"] <= 0 else min(s_song.shape[0], cfg["ar_max_tokens"])
+                s_lim = min(s_lim, ar_cut.get(name, s_lim))   # HERESY 3491: a song heard in part is heard so in its stems too
                 s_embeds, s_ids = inputs(s_song[:s_lim], s_lim == s_song.shape[0], head=s_head, sheet=s_sheet)
                 s_ce, s_kl = ar_losses(model, s_embeds, s_ids, cfg["chunk"], kl_on, loras)
                 part = cfg["ar_loss_weight"] * share * SEP_W[v] * s_ce
@@ -855,6 +878,16 @@ def main():
                         oom = True
                     else:
                         short = True
+                if oom and train_ar:                          # HERESY 3491: the music half hears less of its longest song, the step again (it was left out, every epoch)
+                    most = int(cfg["ar_max_tokens"])
+                    less = shorter({items[i][0]: min(len(items[i][3]), most) if most > 0 else len(items[i][3]) for i in mine if items[i][0] not in no_ar}, ar_cut)
+                    if less:
+                        ar_cut[less[0]] = less[1]
+                        opt.zero_grad(set_to_none=True)
+                        torch.cuda.empty_cache()
+                        print(f"[card {rank_id}] step {step} does not fit the card: from now on the music half hears the first {clock(less[1])} of {less[0]} "
+                              f"({clock(len(next(items[i][3] for i in mine if items[i][0] == less[0])))}); the sound half learns from all of it as before", flush=True)
+                        continue
                 if oom:                                       # out of the except, whose traceback held the step's tensors
                     got = []                                  # this card's tracks left out of the step; zeros from it, so every card sends the same
                     opt.zero_grad(set_to_none=True)

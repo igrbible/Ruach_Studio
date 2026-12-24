@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>FTW 6.3B: a song model grown to 54 layers, planned for 6 February 2027</title>
+<meta name="description" content="Ruach Studio announces YuE2-RS-FTW-6.3B: the open song model YuE2-3B grown from 28 to 54 layers at home, on three RTX 3090. What is proved, what is planned, and what we only let slip as rumours.">
+<link rel="canonical" href="https://ruachstudio.art/ftw-6.3b/">
+<link rel="alternate" hreflang="en" href="https://ruachstudio.art/ftw-6.3b/">
+<link rel="alternate" hreflang="ru" href="https://ruachstudio.art/ftw-6.3b/index.ru.html">
+<link rel="alternate" hreflang="uk" href="https://ruachstudio.art/ftw-6.3b/index.uk.html">
+<link rel="alternate" hreflang="be" href="https://ruachstudio.art/ftw-6.3b/index.be.html">
+<link rel="alternate" hreflang="el" href="https://ruachstudio.art/ftw-6.3b/index.el.html">
+<link rel="alternate" hreflang="es" href="https://ruachstudio.art/ftw-6.3b/index.es.html">
+<link rel="alternate" hreflang="it" href="https://ruachstudio.art/ftw-6.3b/index.it.html">
+<link rel="alternate" hreflang="fr" href="https://ruachstudio.art/ftw-6.3b/index.fr.html">
+<link rel="alternate" hreflang="pt" href="https://ruachstudio.art/ftw-6.3b/index.pt.html">
+<link rel="alternate" hreflang="de" href="https://ruachstudio.art/ftw-6.3b/index.de.html">
+<link rel="alternate" hreflang="ja" href="https://ruachstudio.art/ftw-6.3b/index.ja.html">
+<link rel="alternate" hreflang="zh" href="https://ruachstudio.art/ftw-6.3b/index.zh.html">
+<link rel="alternate" hreflang="he" href="https://ruachstudio.art/ftw-6.3b/index.he.html">
+<link rel="alternate" hreflang="x-default" href="https://ruachstudio.art/ftw-6.3b/">
+<meta property="og:type" content="article"><meta property="og:title" content="FTW 6.3B: 54 layers, planned for 6 February 2027"><meta property="og:description" content="Ruach Studio announces YuE2-RS-FTW-6.3B: the open song model YuE2-3B grown from 28 to 54 layers at home, on three RTX 3090. What is proved, what is planned, and what we only let slip as rumours."><meta property="og:image" content="https://ruachstudio.art/ftw-6.3b/growth.png"><meta property="og:url" content="https://ruachstudio.art/ftw-6.3b/"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/ruach-icon-er-32.png?v=1272">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Mono:wght@400;500&family=Tektur:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "NewsArticle", "headline": "FTW 6.3B: 54 layers, planned for 6 February 2027", "description": "Ruach Studio announces YuE2-RS-FTW-6.3B: the open song model YuE2-3B grown from 28 to 54 layers at home, on three RTX 3090. What is proved, what is planned, and what we only let slip as rumours.", "inLanguage": "en", "datePublished": "2026-12-23", "image": "https://ruachstudio.art/ftw-6.3b/growth.png", "author": [{"@type": "Person", "name": "Viktor Zhuromskyy"}], "publisher": {"@type": "Organization", "name": "Ruach Studio", "url": "https://ruachstudio.art"}, "mainEntityOfPage": "https://ruachstudio.art/ftw-6.3b/"}</script>
+<style>
+  /* the card's own two themes (template.html): Scroll & Brick by day, Scroll by Lamplight by night; the card's frame sets data-theme */
+  :root { --ground: #f8f9fa; --paper: #ffffff; --ink: #191919; --soft: #55524f; --faint: #8a8784; --rule: #e3e2e0; --amber: #8e1a2e;
+          --wash: rgba(142, 26, 46, .06); --gold: #a87a2a; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ground: #1e1e1e; --paper: #262626; --ink: #f4f4f4; --soft: #c9c6c2;
+          --faint: #908c88; --rule: #3a3a3a; --amber: #f07171; --wash: rgba(240, 113, 113, .08); --gold: #e3b062; color-scheme: dark; } }
+  :root[data-theme="dark"] { --ground: #1e1e1e; --paper: #262626; --ink: #f4f4f4; --soft: #c9c6c2; --faint: #908c88; --rule: #3a3a3a;
+          --amber: #f07171; --wash: rgba(240, 113, 113, .08); --gold: #e3b062; color-scheme: dark; }
+  /* the card's faces for the Greek and the Hebrew letters (template.html, 11.11.2026), served from the card itself */
+  @font-face { font-family: "GFS Didot"; font-style: normal; font-weight: 100 550; font-display: swap; size-adjust: 114%;
+    src: url("/assets/fonts/gfs-didot/gfs-didot-400.woff2") format("woff2"); unicode-range: U+0370-03FF, U+1F00-1FFF; }
+  @font-face { font-family: "GFS Didot"; font-style: normal; font-weight: 551 900; font-display: swap; size-adjust: 114%;
+    src: url("/assets/fonts/gfs-didot/gfs-didot-700.woff2") format("woff2"); unicode-range: U+0370-03FF, U+1F00-1FFF; }
+  @font-face { font-family: "David CLM"; font-style: normal; font-weight: 100 550; font-display: swap; size-adjust: 109%;
+    src: url("/assets/fonts/david-clm/david-clm-500.woff2") format("woff2"); unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+  @font-face { font-family: "David CLM"; font-style: normal; font-weight: 551 900; font-display: swap; size-adjust: 109%;
+    src: url("/assets/fonts/david-clm/david-clm-700.woff2") format("woff2"); unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.65 "GFS Didot", "David CLM", "Noto Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+         overflow-wrap: break-word; }
+  /* the column is the card's own .wrap: the text runs to its edge (no measure on the paragraphs: Viktor's rule of 08.10.2026) */
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 40px 72px; }
+  @media (max-width: 600px) { .wrap { padding: 20px 16px 56px; } body { font-size: 16px; } }
+  h1, h2, h3 { font-family: "Tektur", "GFS Didot", "David CLM", "Noto Sans", system-ui, sans-serif; line-height: 1.25; }
+  h1 { font-size: clamp(26px, 3.4vw, 40px); margin: 0 0 10px; letter-spacing: .01em; }
+  h1::before, h2::before { content: ""; display: block; width: 56px; height: 3px; border-radius: 3px; margin: 0 0 16px;
+                          background: linear-gradient(90deg, var(--amber), var(--gold)); }
+  h2 { font-size: clamp(21px, 2.3vw, 27px); margin: 44px 0 12px; }
+  h3 { font-size: 19px; margin: 28px 0 8px; color: var(--ink); }
+  p { margin: 0 0 14px; }
+  .by { color: var(--soft); font-style: italic; margin-bottom: 22px; }
+  .lead { font-size: 1.08em; padding: 16px 20px; border-inline-start: 3px solid var(--amber); background: var(--wash); border-radius: 0 10px 10px 0; }
+  a { color: var(--amber); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 3px; }
+  code { font: 500 .88em "Noto Sans Mono", ui-monospace, monospace; background: var(--wash); padding: .1em .35em; border-radius: 4px; }
+  ul { padding-inline-start: 22px; margin: 0 0 16px; }
+  li { margin: 0 0 8px; }
+  li::marker { color: var(--amber); }
+  sup.fn { font-size: .72em; line-height: 0; }
+  sup.fn a { padding: 0 1px; }
+  .notes { margin-top: 48px; border-top: 1px solid var(--rule); font-size: 14.5px; color: var(--soft); }
+  .notes h2 { font-size: 18px; margin-top: 24px; }
+  .notes h2::before { display: none; }
+  .notes ol { padding-inline-start: 26px; }
+  .notes li { overflow-wrap: anywhere; }
+  .notes .back { margin-inline-start: 4px; }
+  :target { scroll-margin-top: 16px; }
+  .notes li:target { background: var(--wash); border-radius: 6px; }
+  .grow { margin: 20px 0 8px; } .grow img { width: 100%; height: auto; display: block; border-radius: 16px; } .cap { color: var(--soft); font-size: .92em; }
+  .grow .night { display: none; } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .grow .night { display: block; } :root:not([data-theme="light"]) .grow .day { display: none; } }
+  .tw { overflow-x: auto; margin: 0 0 20px; } table { border-collapse: collapse; width: 100%; } th, td { text-align: start; padding: 9px 12px; border-bottom: 1px solid var(--rule); } thead th { font-weight: 600; } td:last-child, thead th:last-child { color: var(--amber); font-weight: 600; }
+  .rum { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin: 0 0 20px; padding: 0; list-style: none; } .rum li { margin: 0; padding: 18px 20px; background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; }
+  .rum q { quotes: none; font-weight: 600; display: block; margin: 0 0 8px; } .rum b { color: var(--amber); } .rum p { margin: 0; }
+  .hearts { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 20px; } .hearts a { padding: 11px 18px; border-radius: 10px; border: 1px solid var(--amber); font-weight: 600; } .hearts a:first-child { background: var(--amber); color: var(--ground); }
+  .langs { font-size: .92em; color: var(--soft); margin: 0 0 26px; } .langs a, .langs b { white-space: nowrap; margin-inline-end: 12px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+<nav class="langs"><b>English</b> <a href="/ftw-6.3b/index.ru.html" hreflang="ru" lang="ru">Русский</a> <a href="/ftw-6.3b/index.uk.html" hreflang="uk" lang="uk">Українська</a> <a href="/ftw-6.3b/index.be.html" hreflang="be" lang="be">Беларуская</a> <a href="/ftw-6.3b/index.el.html" hreflang="el" lang="el">Ελληνικά</a> <a href="/ftw-6.3b/index.es.html" hreflang="es" lang="es">Español</a> <a href="/ftw-6.3b/index.it.html" hreflang="it" lang="it">Italiano</a> <a href="/ftw-6.3b/index.fr.html" hreflang="fr" lang="fr">Français</a> <a href="/ftw-6.3b/index.pt.html" hreflang="pt" lang="pt">Português</a> <a href="/ftw-6.3b/index.de.html" hreflang="de" lang="de">Deutsch</a> <a href="/ftw-6.3b/index.ja.html" hreflang="ja" lang="ja">日本語</a> <a href="/ftw-6.3b/index.zh.html" hreflang="zh" lang="zh">中文</a> <a href="/ftw-6.3b/index.he.html" hreflang="he" lang="he">עברית</a></nav>
+<article>
+<h1>FTW 6.3B: 54 layers, planned for 6 February 2027</h1>
+<p class="by">Viktor Zhuromskyy &amp; Claude · Ruach Studio · announced 23 December 2026</p>
+<p class="lead">The next open song model of Ruach Studio is on its way: m-a-p&#x27;s YuE2-3B grown from 28 layers to 54, from 3.63 to 6.25 billion parameters. It is grown at home, on the same three RTX 3090 as our FTW 4.6B. The weights are not out yet, and training starts in January. We plan the release for Saturday, 6 February 2027.</p>
+<h2 id="growth">How it grows</h2>
+<div class="grow"><img class="day" src="/ftw-6.3b/growth-day.svg" width="1200" height="720" alt="Three columns of layers: YuE2-3B with 28, FTW 4.6B with 38 and FTW 6.3B with 54. The layers we added are red."><img class="night" src="/ftw-6.3b/growth-night.svg" width="1200" height="720" alt="Three columns of layers: YuE2-3B with 28, FTW 4.6B with 38 and FTW 6.3B with 54. The layers we added are red."></div>
+<p class="cap">Each line is one layer. Grey: the layers m-a-p trained. Red: the layers we grew between them. In the 6.3B every old layer but the first and the last has a twin right after it.</p>
+<div class="tw"><table><thead><tr><th></th><th translate="no">YuE2-3B</th><th translate="no">FTW 4.6B</th><th translate="no">FTW 6.3B</th></tr></thead><tbody><tr><td>layers</td><td>28</td><td>38</td><td>54</td></tr><tr><td>grown by us</td><td>0</td><td>10</td><td>26</td></tr><tr><td>parameters</td><td>3.63 B</td><td>4.64 B</td><td>6.25 B</td></tr><tr><td>weights in BF16</td><td>7.2 GB</td><td>9.2 GB</td><td>12.4 GB</td></tr><tr><td>status</td><td>open, by m-a-p</td><td>open, sings in the Studio</td><td>in preparation</td></tr></tbody></table></div>
+<p>A model is usually improved by training the same layers further. We make it deeper first. A new layer is born as a copy of its neighbour, with its output set to zero: it is there, but it says nothing yet. So on its first day the bigger model sings exactly as the original does. Then the new layers start to learn, and the old knowledge has somewhere to grow without being overwritten.</p>
+<p>It worked for the 4.6B, which got ten new layers. The 6.3B gets twenty-six. It is grown from the original YuE2-3B again, not from the 4.6B, so nothing the 4.6B learned wrong comes along.</p>
+<h2 id="proved">What is already proved</h2>
+<p>The grown model has been built and checked against the original before a single training step:</p>
+<ul><li>all 448 weight tensors of the old layers are the same, bit for bit;</li><li>on ten songs, at 7,520 places, the two models gave the same numbers, with a difference of exactly 0;</li><li>in the Studio&#x27;s engine both wrote the same score, the same music and the same audio file, byte for byte.</li></ul>
+<p>This proves that the growth breaks nothing. It says nothing yet about how the 6.3B will sing once trained. Nobody has heard that, and we include ourselves.</p>
+<h2 id="rumours">Rumours</h2>
+<p>They say all sorts of things about this model. Here is what has reached us, and what we are ready to say.</p>
+<ul class="rum"><li><q>“They made it nearly twice as deep in a living room.”</q><p><b>True.</b> 28 layers became 54. Three gaming cards, one home, no data centre.</p></li><li><q>“It already sings.”</q><p><b>Half true.</b> It does, note for note as YuE2-3B, because its new layers are still silent. The interesting part starts in January.</p></li><li><q>“Two robots are listening to its whole music school.”</q><p><b>True.</b> Two different listening models go through every track and write down the style, the instruments and how the piece unfolds. An instrument that only one of them hears is not taken on its word.</p></li><li><q>“It will know 1,321 instruments.”</q><p><b>Half true.</b> Our dictionary of instruments does have 1,321 names. The model will know the ones it has heard often enough.</p></li><li><q>“You will be able to tell it a story instead of tags.”</q><p><b>That is the plan.</b> It will learn from both: short tags, and prose about how a song moves from the first bar to the last. Whether it understands your story, the test songs will show.</p></li><li><q>“They are hiding something about its sound.”</q><p><b>No comment.</b> We will talk about the sound on release day.</p></li><li><q>“It will kill Suno.”</q><p><b>Nonsense.</b> We do not kill anyone. We put songs side by side in the Ring, and you listen.</p></li></ul>
+<h2 id="promise">What we can promise, and what we cannot</h2>
+<ul><li>The weights will be open under CC BY-NC-SA 4.0, like the 4.6B: free for non-commercial use, share alike.</li><li>It will run on your own machine in Ruach Studio, without an account or a cloud.</li><li>6 February is a plan. If the songs say the model is not ready, we will write so here and give a new date.</li><li>We do not promise that it will be better than the 4.6B in everything. We will publish the measurements and the songs, and you will judge.</li></ul>
+<h2 id="heart">Did FTW 4.6B sing something for you?</h2>
+<p>Then give it a ♥ on Hugging Face. It costs nothing, it is how other people find an open model, and it tells us that the next one is worth the sleepless cards.</p>
+<div class="hearts"><a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2" rel="noopener">♥ FTW 4.6B v2, the one we recommend</a><a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B" rel="noopener">♥ FTW 4.6B, the first</a><a href="https://huggingface.co/goldhub/YuE2-RS-FTW-6.3B" rel="noopener">♥ FTW 6.3B, to hear when it lands</a></div>
+<h2 id="links">Try what is out now</h2>
+<ul><li><a href="https://github.com/igrbible/Ruach_Studio" rel="noopener">Ruach Studio on GitHub</a></li><li><a href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio" rel="noopener">Sing in your browser</a></li><li><a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/blob/main/paper/FTW-4.6B-v2-PAPER.md" rel="noopener">How the 4.6B was grown: the paper</a></li><li><a href="https://huggingface.co/goldhub/YuE2-RS-Finetunes" rel="noopener">Our fine-tunes of YuE2-3B</a></li><li><a href="https://huggingface.co/goldhub/YuE2-VAE-RS-x3" rel="noopener">Our decoders, VAE-RS x3</a></li></ul>
+<p>Thanks to m-a-p for YuE2, an open model made so well that it can be grown twice, and to Serveurperso for yue2.cpp, the root of the Studio&#x27;s engine.</p>
+<p><a href="/">ruachstudio.art</a></p>
+</article>
+</main>
+</body>
+</html>

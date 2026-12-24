@@ -910,6 +910,48 @@
       .catch(function (e) { said = [tr("The sound file could not be laid: {0}").replace("{0}", (e && e.message) || String(e)), true]; })
       .then(function () { clearInterval(tick); S.audioBusy = false; if (mine()) { paintHead(); if (said) say(said[0], said[1]); } });
   }
+  // HERESY 3486 (after Fixou's INSTRU PRO; Viktor 23.12.2026: «интегрируй в Музыканта и DAW, филигранно»): the voice of another song of the Library over the
+  // music open here, as one more lane: the lab splits it off, follows that song through this one beat by beat (lab arrangement.py) and lays the voice stretched
+  // along, as loud as it stood against its own band. The song this take was made from stands first in the list
+  function voicePick() {
+    var name = S.take && S.take.name;
+    if (!name || S.voiceBusy) return;
+    var from = window.ruachTakeRequest ? window.ruachTakeRequest(name) : Promise.resolve(null);
+    from.catch(function () { return null; }).then(function (r) {
+      if (S.take && S.take.name === name) refPicker(tr("Whose voice to lay over this music"), voiceIn, r && r.parent || "");
+    });
+  }
+  function voiceIn(of, title) {
+    var take = S.take;
+    if (!take || S.voiceBusy) return;
+    var t0 = Date.now(), stage = "", said = null, mine = function () { return S.take && S.take.name === take.name; };
+    S.voiceBusy = true; paintHead();
+    var tick = setInterval(function () {
+      if (mine()) say(tr("The voice of “{0}”: {1}").replace("{0}", title).replace("{1}", tr(stage || "queued")) + " \u00b7 " + Math.round((Date.now() - t0) / 1000) + " s");
+    }, 1000);
+    var read = function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || "heresy-lab answered " + r.status); return b; }); };
+    var ask = function () {
+      return fetch("/lab/arrangement/voice?" + q({ of: of, take: take.name, lane: 1 })).then(read).then(function (b) {
+        if (b.status === "failed") throw new Error(b.error || tr("The voice could not be laid over the arrangement"));
+        if (b.status === "done") return b;
+        stage = b.stage || "";
+        return new Promise(function (res) { setTimeout(res, 2500); }).then(ask);
+      });
+    };
+    fetch("/lab/arrangement/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ of: of, take: take.name, lane: true, title: title }) }).then(read).then(ask)
+      .then(function (b) {
+        if (!mine()) return null;
+        var D = window.HeresyDerived;
+        if (D && D.refresh) D.refresh();
+        return reread().then(function () { said = [tr("The voice of “{0}” is laid as a lane").replace("{0}", title) + (window.ruachFollowSaid ? ". " + window.ruachFollowSaid(b.report || {}) : ""), !(b.report || {}).sure]; });
+      })
+      .catch(function (e) { said = [tr("The voice could not be laid over the arrangement") + ": " + ((e && e.message) || String(e)), true]; })
+      .then(function () {
+        clearInterval(tick); S.voiceBusy = false;
+        if (mine()) { paintHead(); if (said) say(said[0], said[1]); }
+        if (said && window.HeresyToast) window.HeresyToast(said[0], said[1] ? "" : "good");   // whole: the head's line may be cut, and the bars left out are named at its end
+      });
+  }
   // DAW Ф5 · 07, the bridge's way back (the DAW vision of 28.11.2026: «стем, сведённый в REAPER или Bitwig, той же длины — версия дорожки в Студии»):
   // a stem worked on in another DAW back as a version of lane n (lab daw_return.version: the lane's length within 0.05 s, at its rate, else refused in
   // words); the set read again, the version played on the lane and its chip saying so. Dark until 2.2.0 (Engine → Defaults → DAW: next features).
@@ -1170,6 +1212,8 @@
       // HERESY 3123: a sound file of one's own as a lane; a project of one's own from nothing; a project's badge
       '<label class="btn ghost small file-btn mx-audio' + (S.take && !S.audioBusy ? "" : " is-disabled") + '" id="mxAudioBtn" data-tip="' + esc(tr("A sound file of your own as a lane (WAV, FLAC, MP3, OGG, M4A…): at the take's sample rate, from its start; a project grows to hold a longer one, any other take cuts it at its end")) + '">' +
         esc(tr("Audio\u2026")) + '<input type="file" id="mxAudioIn" accept="audio/*,.wav,.flac,.mp3,.ogg,.m4a,.aac" hidden' + (S.take && !S.audioBusy ? "" : " disabled") + " /></label>" +
+      // HERESY 3486: another song's voice over this music, as a lane
+      (proj ? "" : '<button type="button" class="btn ghost small" id="mxVoiceOf"' + (S.take && !S.voiceBusy ? "" : " disabled") + ' data-tip="' + esc(tr("The voice of another song of the Library over this music, as a lane: for a new arrangement of that song, or any version with the same chords. The song is followed beat by beat and its voice stretched along; bars that do not match are named")) + '">' + esc(tr("Voice of a song\u2026")) + "</button>") +
       '<button type="button" class="btn ghost small" id="mxProjNew" aria-pressed="' + !!S.projOpen + '" data-tip="' + esc(tr("A project of your own from nothing: a name, a tempo, a meter and a length; its base is silence, its lanes come from files. It is a take of the Library in the Musician's world")) + '">' + esc(tr("New project\u2026")) + "</button>" +
       (proj ? '<span class="beta-badge mx-proj-badge" data-tip="' + esc(tr("A project of its own ({0} bpm, {1}): no stems and no Rest, its lanes come from files; Mix gives a take of the Library").replace("{0}", proj.bpm).replace("{1}", proj.num + "/" + proj.den)) + '">' + esc(tr("DAW project")) + "</span>" : "") +
       '<span class="beta-badge mx-mixed" id="mxMixed"' + (mixedNow() ? "" : " hidden") + ' data-tip="' + esc(tr("The lanes play stems of more than one split, and the rest is this one's ({0}): it answers only this split's misses, so a neutral mix is no longer the source exactly. Listen at the seams").replace("{0}", (S.info && S.info.rest_of) || "")) + '">' + esc(tr("two splits")) + "</span>" +
@@ -2516,6 +2560,7 @@
     if (el.id === "mxLayerBtn") { layerOpen(); return; }   // HERESY 2006
     if (el.id === "mxNoteLaneBtn") { if (window.HeresyNoteLane) window.HeresyNoteLane.create(); return; }   // DAW Ф3 · 08
     if (el.id === "mxSplitAgain") { S.splitOpen = !S.splitOpen; if (S.splitOpen) { S.splitPick = splitStart(false); S.splitMsg = null; } el.setAttribute("aria-pressed", S.splitOpen); splitPaint(); return; }   // HERESY 3116
+    if (el.id === "mxVoiceOf") { voicePick(); return; }   // HERESY 3486
     if (el.id === "mxSplitX") { S.splitOpen = false; var sab = $("mxSplitAgain"); if (sab) sab.setAttribute("aria-pressed", "false"); splitPaint(); return; }
     if (el.id === "mxSplitGo") { splitGo(""); return; }
     if (el.id === "mxProjNew") { S.projOpen = !S.projOpen; S.projMsg = null; projPaint(); return; }   // HERESY 3123
@@ -4403,11 +4448,13 @@
     });
     inp.click();
   }
-  function refPicker() {                              // another take of the Library, found by its title
+  function refPicker(what, chosen, first) {           // another take of the Library, found by its title; HERESY 3486: what for, what a choice does, the take that stands first
     var all = typeof window.ruachTakes === "function" ? window.ruachTakes() : [], back = document.createElement("div");
+    what = what || tr("Another take as the reference"); chosen = chosen || function (name, title) { refChoose("take:" + name, title); };
+    if (first) all = all.filter(function (t) { return t.name === first; }).concat(all.filter(function (t) { return t.name !== first; }));
     back.className = "mxl-back mx-refpick"; back.id = "mxRefPick";
-    back.innerHTML = '<div class="mxl-box mx-refpick-box" role="dialog" aria-modal="true" aria-label="' + esc(tr("Another take as the reference")) + '">' +
-      '<div class="mxl-head"><b class="mxl-title">' + esc(tr("Another take as the reference")) + '</b><input type="search" class="mxl-q" placeholder="' + esc(tr("Search the Library")) + '" autocomplete="off" />' +
+    back.innerHTML = '<div class="mxl-box mx-refpick-box" role="dialog" aria-modal="true" aria-label="' + esc(what) + '">' +
+      '<div class="mxl-head"><b class="mxl-title">' + esc(what) + '</b><input type="search" class="mxl-q" placeholder="' + esc(tr("Search the Library")) + '" autocomplete="off" />' +
       '<button type="button" class="btn ghost small mxl-x" data-x="1" aria-label="' + esc(tr("Close")) + '">×</button></div><ul class="mxl-list mx-refpick-list" role="listbox"></ul></div>';
     document.body.appendChild(back);
     var list = back.querySelector("ul"), inp = back.querySelector("input");
@@ -4423,7 +4470,7 @@
       var b = e.target.closest && e.target.closest("[data-take]");
       if (!b) return;
       var t = all.filter(function (x) { return x.name === b.dataset.take; })[0];
-      shut(); refChoose("take:" + b.dataset.take, t ? t.title : b.dataset.take);
+      shut(); chosen(b.dataset.take, t ? t.title : b.dataset.take);
     });
     inp.addEventListener("input", show);
     document.addEventListener("keydown", key, true);

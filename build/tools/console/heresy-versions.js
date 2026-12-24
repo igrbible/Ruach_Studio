@@ -22,7 +22,7 @@
   function answer(r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); }
   function api(body) { return fetch(url(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(answer); }
   function when(t) { return t ? new Date(t * 1000).toLocaleString(document.documentElement.lang || undefined, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""; }
-  var WHY = { generate: "Generate", save: "Ctrl+S", roll: "the piano roll", before: "before a change", section: "the Section editor" };   // HERESY 1596; 2945
+  var WHY = { generate: "Generate", save: "Ctrl+S", roll: "the piano roll", words: "the score by words", before: "before a change", section: "the Section editor" };   // HERESY 1596; 2945
   function lines(s) { return String(s || "").split(/\r?\n/).filter(function (l) { return l.trim(); }).length; }
   // HERESY 1614: a version's branch, as its title carries it («v4.2.3»), «no version» for none
   function branchName(v) { return v && v.version ? "v" + v.version : tr("no version"); }

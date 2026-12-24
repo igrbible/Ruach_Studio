@@ -32,6 +32,7 @@ from pathlib import Path
 
 import hf_access                   # the one-time token and the gates (night 11→12.11.2026)
 import paths                       # HERESY 2330: where the weights live
+import trainer_bases               # HERESY 3491: the Trainer's default base and its row here
 import winx                        # HERESY 3469: a run ended and its pipe closed on every path
 
 # what the install brings, part by part (fetch-heresy.sh --only NAME): what a fetch of the whole part takes, measured on the
@@ -304,7 +305,7 @@ EXTRAS = [
          {"id": "int8", "size": "6.7 GB", "note": "for a smaller card; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here",
           "files": [paths.COMFY + "/checkpoints/yue2_3b_int8_convrot.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors", TRAINER_HEAD]},
          # HERESY 3277 (the night's leftover of 04.12.2026: «Строка скачки файла тренера 4.6B. В скачке Студии её нет»): the 4.6B's own trainer
-         # file, where lab/training.py reads it for a run on YuE2-RS-FTW-4.6B (FTW_CKPT bf16), from its own repo at its pin
+         # file, where lab/training.py reads it for a run on YuE2-RS-FTW-4.6B (trainer_bases.py), from its own repo at its pin
          {"id": "ftw-bf16", "label": "YuE2-RS-FTW-4.6B bf16", "size": "12.5 GB",
           "note": "the Studio's default model's own trainer file, from goldhub/YuE2-RS-FTW-4.6B_v2 (CC BY-NC-SA 4.0): the Trainer's Base offers YuE2-RS-FTW-4.6B with it; MERT-v2-FullSong's 2.5 GB and the tokenizer head's 0.2 GB among them, less when they are here",
           "files": [paths.COMFY + "/checkpoints/yue2_rs_ftw_4.6b_bf16.safetensors", paths.MISC + "/MERT-v2-FullSong/model.safetensors", TRAINER_HEAD]}]},
@@ -569,8 +570,8 @@ def _picks(kit, tid):
         return ([("h3", "int8"), ("upscaler", "7b")], "") if v >= 23000 else ([], "a card of 24 GB and 64 GB of RAM")
     if tid == "trainer":
         # HERESY 3281 (Viktor 04.12.2026: «База у Тренера по умолчанию - 4.6B»): on a card of 24 GB the 4.6B's own trainer file (3277), the Trainer's
-        # default base; a smaller card the 3B's int8, as before (the 3B's bf16 stays a variant of its own)
-        return [("trainer", "ftw-bf16" if v >= 23000 else "int8"), ("listener", "Q8_0" if v >= 12000 else "Q4_K_M")], ""
+        # default base; a smaller card the 3B's int8, as before (the 3B's bf16 stays a variant of its own). HERESY 3491: the default by trainer_bases.py
+        return [("trainer", trainer_bases.BASES[trainer_bases.DEFAULT]["pack"] if v >= 23000 else "int8"), ("listener", "Q8_0" if v >= 12000 else "Q4_K_M")], ""
     if tid == "narrator":                            # HERESY 2374: the quickest quant on any card (more of it in RAM where the card is smaller)
         # HERESY 2441 (Viktor 12.11.2026: «Да, Драму по умолчанию Q8_0 скачиваем, если тем более 24GB VRAM есть на машине»): Q8_0, the room's default
         # (2435), on a card of 24 GB (a 3090 says 24576 MiB, so 23000 as the other tiers judge it); a smaller card, an Intel card (its tier reads

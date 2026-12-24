@@ -79,7 +79,9 @@ def depth_of(sd) -> int:
 
 def load_model(path: str, device="cuda", dtype=torch.bfloat16, overlay: str = None) -> YuE2Model:
     """HERESY 2321: `overlay`, a file of some of the same weights (a save that holds a few layers alone) laid over the checkpoint's before it loads;
-    a key the checkpoint lacks is an error. The network takes the checkpoint's own depth."""
+    a key the checkpoint lacks is an error. The network takes the checkpoint's own depth. HERESY 3491: it is made without weights of its own (the meta
+    device) and takes the checkpoint's as they are: made in float32 at random first, the 4.6B held 27 GB of the machine's memory while it loaded. The
+    processor's random numbers stand where they stood; a card's, which the adapter's start and the noise are drawn from, were never touched here."""
     sd, unpacked = read_checkpoint(path, "cpu", dtype)
     if overlay:
         top, _ = read_checkpoint(overlay, "cpu", dtype)
@@ -91,11 +93,12 @@ def load_model(path: str, device="cuda", dtype=torch.bfloat16, overlay: str = No
     cfg = YuE2Config()
     if depth_of(sd):
         cfg.num_hidden_layers = depth_of(sd)
-    model = YuE2Model(cfg)
+    with torch.device("meta"):
+        model = YuE2Model(cfg)
     nar = {k[len("model.diffusion_model."):]: v for k, v in sd.items() if k.startswith("model.diffusion_model.")}
     ar = {k[len("text_encoders."):]: v for k, v in sd.items() if k.startswith("text_encoders.")}
     for name, module, part in (("NAR", model.nar, nar), ("AR", model.ar, ar)):
-        missing, unexpected = module.load_state_dict(part, strict=False)
+        missing, unexpected = module.load_state_dict(part, strict=False, assign=True)
         if missing or unexpected:
             raise ValueError(f"YuE2 {name}: missing {missing[:5]} (+{max(0, len(missing) - 5)}), unexpected {unexpected[:5]} (+{max(0, len(unexpected) - 5)})")
     model.ruach_unpacked = unpacked

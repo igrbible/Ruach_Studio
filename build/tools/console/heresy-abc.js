@@ -591,7 +591,7 @@
     var lines = String(text).replace(/\r/g, "").split("\n"), said = [], was = {};
     var mm = /^M:(\d+)\/(\d+)$/.exec(lines[2] || ""), um = /^L:1\/(\d+)$/.exec(lines[3] || ""), none = { abc: String(text), said: said, was: was };
     if (!mm || !um) return none;
-    var full = (+mm[1]) * (+um[1]) / (+mm[2]), count = { Vocal: 0, Ins: 0 };
+    var full = (+mm[1]) * (+um[1]) / (+mm[2]), count = { Vocal: 0, Ins: 0 }, fulls = { Vocal: full, Ins: full };   // HERESY 3490: by the voice's own metre: a song that goes to 2/4 and back is measured there by 2/4
     if (full !== Math.round(full) || full < 1) return none;
     var ofLen = function (u, head, rest, tieEnd) {    // a note or rest of u units as supported lengths, tied between
       return pieces(u).map(function (q, k, all) { return head + (q === 1 ? "" : q) + (rest ? "" : k < all.length - 1 ? "-" : tieEnd); }).join("");
@@ -600,7 +600,12 @@
       var vm = /^V: (Vocal|Ins)$/.exec(lines[i]);
       if (!vm) continue;
       var j = i + 1;
-      while (j < lines.length && /^(M|K):/.test(lines[j])) j++;
+      while (j < lines.length && /^(M|K):/.test(lines[j])) {
+        var mf = /^M:(\d+)\/(\d+)$/.exec(lines[j]), f = mf ? +mf[1] * +um[1] / +mf[2] : 0;
+        if (f >= 1 && f === Math.round(f)) fulls[vm[1]] = f;
+        j++;
+      }
+      full = fulls[vm[1]];
       var line = lines[j];
       if (!line || line.charAt(line.length - 1) !== "|") continue;
       var touched = false, bars = line.slice(0, -1).split("|").map(function (body) {
@@ -931,5 +936,6 @@
                        shiftVoice: shiftVoice, noteName: noteName, grid: grid, rewrite: rewrite, groups: groupsOf,   // HERESY 1578: grid, rewrite; 1587: groups
                        mend: mend, withWords: withWords,   // HERESY 1600
                        inferKey: inferKey, insertKey: insertKey, keyEvidence: keyEvidence,   // HERESY 2444
-                       introGuard: introGuard, introFill: introFill };   // HERESY 3282
+                       introGuard: introGuard, introFill: introFill,   // HERESY 3282
+                       signature: keyAccidentals };   // HERESY 3490: a key's own sharps and flats, by letter
 })();

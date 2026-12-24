@@ -1153,7 +1153,7 @@
   function ctx() { if (!AC) { var A = window.AudioContext || window.webkitAudioContext; AC = A ? new A() : null; } if (AC && AC.state === "suspended") AC.resume(); return AC; }
   var SOLF = ["Do", "Do", "Re", "Re", "Mi", "Fa", "Fa", "Sol", "Sol", "La", "La", "Si"], SOLF_FLAT = ["Do", "Re", "Re", "Mi", "Mi", "Fa", "Sol", "Sol", "La", "La", "Si", "Si"];
   var VOWEL = { o: [450, 800, 2830], e: [400, 2000, 2550], i: [290, 2250, 2890], a: [730, 1090, 2440], u: [325, 700, 2530] };
-  function solf(p) { var flat = /b|m$/.test(R.G.key) && !/#/.test(R.G.key); return (flat ? SOLF_FLAT : SOLF)[((p % 12) + 12) % 12]; }
+  function solf(p) { var k = R ? R.G.key : HEAR ? HEAR.key : "C", flat = /b|m$/.test(k) && !/#/.test(k); return (flat ? SOLF_FLAT : SOLF)[((p % 12) + 12) % 12]; }
   var NOISE = null;
   function noise(a) {
     if (NOISE && NOISE.sampleRate === a.sampleRate) return NOISE;
@@ -1318,7 +1318,7 @@
   var CONS = { "д": "d", "т": "d", "к": "d", "п": "d", "б": "d", "г": "d", "ф": "f", "в": "f", "х": "f", "с": "s", "з": "s", "ш": "s", "щ": "s", "ж": "s", "ц": "s", "ч": "s",
                "р": "r", "м": "m", "н": "m", "л": "l", "t": "d", "k": "d", "p": "d", "b": "d", "g": "d", "c": "s", "z": "s", "v": "f", "h": "f", "n": "m", "j": "l", "y": "l" };
   function syllableOf(n) {
-    var t = R.sing === "lyrics" && R.lyr[n[0]] ? String(R.lyr[n[0]]).toLowerCase() : solf(n[1]).toLowerCase(), vw = "a", c0 = "";
+    var t = R && R.sing === "lyrics" && R.lyr[n[0]] ? String(R.lyr[n[0]]).toLowerCase() : solf(n[1]).toLowerCase(), vw = "a", c0 = "";
     for (var i = 0; i < t.length; i++) { var ch = t.charAt(i), v2 = CYR[ch] || ("aeiou".indexOf(ch) >= 0 ? ch : ""); if (v2) { vw = v2; break; } if (!c0 && (CONS[ch] || "dfsrml".indexOf(ch) >= 0)) c0 = CONS[ch] || ch; }
     return { v: vw, c: c0 };
   }
@@ -1477,6 +1477,61 @@
     paint();
   }
 
+  // HERESY 3490: a stretch of any score heard without the roll on the screen, on the roll's own instruments: Ins on the piano, Vocal sung on the notes'
+  // names, the chord symbols as soft low chords under them (new chords under an old melody are heard only so). hear(abc, from, to, { at, end }) in the
+  // grid's units; at(u) says where it is, end() that it is over; hearStop() ends it
+  var HEAR = null;
+  function hearStop() {
+    var P = HEAR;
+    HEAR = null;
+    if (!P) return;
+    clearTimeout(P.feed);
+    try { P.master.gain.value = 0; P.master.disconnect(); } catch (e) { /* not begun */ }
+    P.oscs.forEach(function (o) { try { o.stop(); } catch (e) { /* gone */ } });
+    if (P.end) P.end();
+  }
+  function hear(abc, u0, u1, o) {
+    hearStop();
+    var a = ctx(), G = window.HeresyAbc.grid(abc), spu = 60 / (G.free ? keptFreeBpm() : G.bpm || 120) / (G.unit / 4), queue = [], P;
+    if (!a) return false;
+    if (R) stop();                                     // the roll's own play gives way
+    o = o || {};
+    u0 = Math.max(0, u0 || 0); u1 = Math.min(G.end, u1 || G.end);
+    P = HEAR = { key: G.key || "C", oscs: [], master: a.createGain(), end: o.end, feed: 0 };
+    var cut = function (list) { return list.filter(function (n) { return n[0] < u1 && n[0] + n[2] > u0; }).map(function (n) { var s = Math.max(n[0], u0); return [s, n[1], Math.min(n[0] + n[2], u1) - s]; }); };
+    phrasesOf(cut(G.voices.Vocal), u0).forEach(function (ph) { queue.push([ph[0][0], "phrase", ph]); });
+    cut(G.voices.Ins).forEach(function (n) { queue.push([n[0], "Ins", n]); });
+    var tones = window.HeresyRecite && window.HeresyRecite.chordTones, strikes = G.chords.map(function (c) { return c[0]; }).concat(G.bars.map(function (b) { return b[0]; }))
+      .filter(function (u, i, all) { return u >= u0 && u < u1 && all.indexOf(u) === i; }).sort(function (x, y) { return x - y; });
+    strikes.forEach(function (u, i) {                  // a chord is struck where it is written and at each bar it goes on through
+      var c = G.chords.filter(function (x) { return x[0] <= u; }).pop(), pcs = c && tones ? tones(c[1]) : null, till = strikes[i + 1] || u1;
+      if (!pcs) return;
+      var bass = /\/([A-G])(#|b)?$/.exec(c[1]), low = bass ? (NAT[bass[1]] + (bass[2] === "#" ? 1 : bass[2] === "b" ? -1 : 0) + 12) % 12 : pcs[0];
+      [36 + low].concat(pcs.map(function (p) { return 48 + p; })).forEach(function (p) { queue.push([u, "chord", [u, p, till - u]]); });
+    });
+    queue.sort(function (x, y) { return x[0] - y[0]; });
+    Promise.all([soundsLoad(a), vowelsLoad(a)]).then(function () {
+      if (HEAR !== P) return;
+      var t0 = a.currentTime + 0.12, room = a.createGain(), soft = a.createGain(), i = 0;
+      P.master.gain.value = 0.9; P.master.connect(a.destination); room.connect(P.master); soft.gain.value = 0.3; soft.connect(P.master);
+      (function feed() {
+        if (HEAR !== P) return;
+        var when;
+        while (i < queue.length && (when = t0 + (queue[i][0] - u0) * spu) < a.currentTime + 0.6) {
+          var q = queue[i++], n = q[2];
+          if (q[1] === "phrase") P.oscs = P.oscs.concat(sungPhrase(a, room, n.map(function (m) { return [Math.max(t0 + (m[0] - u0) * spu, a.currentTime + 0.02), m[1], Math.max(0.05, m[2] * spu), m]; })));
+          else P.oscs = P.oscs.concat(pianoTone(a, q[1] === "chord" ? soft : room, Math.max(when, a.currentTime), n[1], n[2] * spu, 0));
+        }
+        if (P.oscs.length > 500) P.oscs = P.oscs.slice(-250);
+        var u = u0 + (a.currentTime - t0) / spu;
+        if (u >= u1 + 0.25 / spu) return hearStop();
+        if (o.at) o.at(Math.max(u0, Math.min(u1, u)));
+        P.feed = setTimeout(feed, 80);
+      })();
+    });
+    return true;
+  }
+
   // ---- the line under the roll
   function say(text, bad) {
     var el = $("rollSay");
@@ -1495,7 +1550,7 @@
   }
   function lenName(u) { var whole = R.G.unit, g = function (a, b) { while (b) { var t = a % b; a = b; b = t; } return a; }, k = g(u, whole); return (u / k) + "/" + (whole / k); }
 
-  window.HeresyRoll = { init: function (hooks) { H = hooks || {}; }, open: open, close: close,
+  window.HeresyRoll = { init: function (hooks) { H = hooks || {}; }, open: open, close: close, hear: hear, hearStop: hearStop, hearing: function () { return !!HEAR; },   // HERESY 3490
                         state: function () { return R ? { active: R.active, voices: clone(R.voices), chords: clone(R.chords), sel: R.sel.slice(), snap: R.snap, len: R.len, dirty: R.dirty, end: R.G.end, unit: R.G.unit, part: R.part, from: R.from, lyr: Object.keys(R.lyr).length, top: R.top, cursor: R.cursor, lo: R.lo, hi: R.hi, profile: R.profile, ctrl: R.ctrl, qbase: R.qbase, down: Object.keys(R.down), keyW: keyX(R.lo)[1],
                                                insH: INS_H, bpm: R.bpm, free: !!R.G.free, papersH: $("rollPapers").getBoundingClientRect().height } : null; },
                         edit: function (v, notes) { if (!R) return; keepUndo(); R.voices[v] = clone(notes); R.sel = []; changed(); paint(); say(); },   // for the checks

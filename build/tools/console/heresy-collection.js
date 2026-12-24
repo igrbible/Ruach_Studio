@@ -923,6 +923,7 @@
       }).join("") +
       '<button type="button" class="coll-place coll-new" data-ws-new="1">+ New workspace</button>' +
       '<button type="button" class="coll-place coll-new coll-hub" data-ws-hub="1">\ud83d\udc8e From Hugging Face\u2026</button>' +   // HERESY 1166
+      '<button type="button" class="coll-place coll-new has-ico" data-restore-open="1" data-tip="The songs of an old Studio\'s folder copied here, with their workspaces, ratings, notes and playlist; the old folder stays as it is">' + UIc("folder-input") + '<span class="coll-pname">Bring songs back from a folder\u2026</span></button>' +   // HERESY 3485
       '<div class="coll-cap">Out of sight</div>' + archivedHtml + item("__hidden", "Hidden", counts.__hidden, false, "eye-off").replace('<span class="coll-n">', sysMore("__hidden", counts.__hidden)) +
       (state.trashErr ? item("__trash", "Trash", "?", false, "trash").replace('<button type="button" ', '<button type="button" data-tip="' + esc("The trash could not be read: " + state.trashErr) + '" ')   // HERESY 2130
         : item("__trash", "Trash", state.trash.length || undefined, false, "trash")) +
@@ -1467,7 +1468,8 @@
     var why = q && on ? tr("No take matches “{0}” with the filters on.").replace("{0}", q) : q ? tr("No take matches “{0}”.").replace("{0}", q)
       : on ? tr("No take passes the filters.") : tr("This place has no takes to show.");
     return '<div class="coll-empty coll-none"><p class="coll-none-1">' + esc(tr("Nothing here")) + '</p><p class="coll-none-2">' + esc(why) + "</p>" +
-      (q || on ? '<p class="coll-none-3"><button type="button" class="btn ghost small" data-coll-reset="1">' + esc(tr("Clear the search and the filters")) + "</button></p>" : "") + "</div>";
+      (q || on ? '<p class="coll-none-3"><button type="button" class="btn ghost small" data-coll-reset="1">' + esc(tr("Clear the search and the filters")) + "</button></p>"
+        : !state.rows.length ? '<p class="coll-none-3"><button type="button" class="btn ghost small" data-restore-open="1">' + esc(tr("Bring songs back from a folder…")) + "</button></p>" : "") + "</div>";   // HERESY 3485: a library with no song at all
   }
   // HERESY 3341 (Viktor 08.12.2026 ~13:54: «было бы хорошо, если бы при наведении на пространство, архив или мусорку., тултипом, помимо заметки
   // пространства, показывалось занимаемое на диске место. И это же добавить в (i) статистики пространства, что висит в баре с кнопками и поиском.»):
@@ -1912,6 +1914,7 @@
     cb.disabled = n < (one ? 1 : 2);
     cb.classList.toggle("is-over", over);
     cb.setAttribute("aria-disabled", String(over));
+    if (window.HeresyVirtualDJ) window.HeresyVirtualDJ.bar(names());   // HERESY 3483: two checked, deck A and deck B
     cb.dataset.tip = over ? tr("24 at most to compare: uncheck {0}").replace("{0}", n - 24) : one && n === 1 ? "Open this one in the compare window: its full spectrum as it plays and its harmonics" : "Compare the checked ones, 2 to 24, in one player from the same second";
   }
 
@@ -4179,7 +4182,7 @@
         // a Direct take writes none: the one written from its sound, or the way to write it
         '<div class="peek-cap">Score <em class="ds-score-say"></em></div><div class="ds-staff"></div>' +
         '<pre class="sheet-text mono ds-abc"' + (q.abc ? "" : " hidden") + ">" + esc(q.abc || "") + "</pre>" +
-        (q.abc ? "" : '<div class="ds-noscore row-hint">A Direct take writes no score. <button type="button" class="btn ghost small" data-ds="score">Write it from the sound</button> <span class="ds-score-run mono"></span></div>') +
+        (q.abc ? "" : '<div class="ds-noscore row-hint">A Direct take writes no score. <button type="button" class="btn ghost small" data-ds="score" data-tip="SheetSage2 writes the score from this take\'s own sound, and it is kept with the take. Nothing goes into the form.">Write it from the sound</button> <span class="ds-score-run mono"></span></div>') +
         '<div class="peek-cap">MIDI <em class="ds-midi-say"></em></div><div class="ds-midi"></div>' +   // HERESY 1834
         '<div class="ds-covers-wrap" hidden><div class="peek-cap">Covers <em class="ds-cov-say"></em></div><div class="ds-covers"></div></div>' +   // HERESY 1848
         "</div>" +

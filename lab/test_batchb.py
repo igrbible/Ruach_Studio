@@ -93,7 +93,8 @@ n, heard = V.lyrics_ass(rows, w / "k.ass", 10, 1920, 1080, True)
 t = (w / "k.ass").read_text(encoding="utf-8")
 check("2248 · karaoke: each word lit at its own time, the lead-in first, the gold lit and white to sing", n == 2 and heard == 3
       and "{\\fad(180,220)}{\\k10}{\\k100}Неотразимый {\\k50}чудный {\\k50}свет." in t and ",&H0066D9FF,&H00FFFFFF," in t and "SecondaryColour" in t, t[-500:])
-check("  a line with no word heard: its words share it", "{\\k10}{\\k100}Ангел {\\k100}мой" in t, t[-200:])
+# HERESY 3475: a line whose words Whisper did not time is shown whole: its words were lit by times shared out evenly, a guess
+check("  a line with no word heard: shown whole, no word of it lit by a guess", "Ангел мой" in t and "{\\k100}Ангел" not in t, t[-200:])
 check("  the plain lines as they were", V.lyrics_ass(rows, w / "p.ass", 10) == 2 and "\\k" not in (w / "p.ass").read_text(encoding="utf-8"))
 
 # ---- 2249: the colour match

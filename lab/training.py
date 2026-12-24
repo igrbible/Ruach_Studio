@@ -24,6 +24,8 @@ import winx                        # HERESY 2934: the environment's Python, nvid
 import paths as studio_paths       # HERESY 2330: where the weights live (not «paths»: paths(kit) below is this file's own)
 from trainer import lr_curve       # G9-2: the LR curve by points, a tower each (the trainer's own module)
 from trainer import head_v9        # HERESY 3328: the Trainer's one dialect of codes (the v9 head), read without torch
+import lora_bases                  # HERESY 3491: a save's depth
+import trainer_bases               # HERESY 3491: the grown models an adapter may be trained on, one table, the default among them
 import save_preview                # G9-4: a short song sung with each save, through the Studio's queue (off by default)
 
 AUDIO = {".wav", ".flac", ".mp3", ".ogg", ".m4a"}
@@ -183,6 +185,7 @@ def datasets(kit, with_runs=True):
             else:
                 m = json.loads(Path(man).read_text(encoding="utf-8"))
                 row = {"name": d.name, "tracks": len(m.get("tracks", [])), "from": m.get("from"), "made": m.get("made"),
+                       "longest": round(max((t.get("seconds") or 0 for t in m.get("tracks", [])), default=0)),   # HERESY 3491: against what the card takes in whole
                        "seconds": round(sum(t.get("seconds") or 0 for t in m.get("tracks", [])))}
                 _MANIFEST_ROWS[str(man)] = ((st.st_mtime_ns, st.st_size), dict(row))
             row["sheets_by"] = set_transcriber(d)          # HERESY 2359: the transcriber whose sheets the set holds, "" for none yet
@@ -193,10 +196,13 @@ def datasets(kit, with_runs=True):
                head=(P["head"] / head_v9.HEAD).is_file())   # HERESY 3328: the head the cache reads with (tokenizer_head_joint_v9.safetensors)
     out = {"raw": raw, "prepared": prepared, "own": own, "head": P["head"].is_dir(), "gpus": gpus(), "engines": plugin_engines(kit),   # HERESY 2321
            "no_runs": no_runs(),                    # HERESY 2932: no systemd here, the room says so
-           # G9-5: the Studio's own bases besides YuE2 3B, each with whether its trainer file is here (bf16)
-           "bases": [{"id": FTW_BASE, "label": FTW_BASE, "here": (P["models"] / "checkpoints" / FTW_CKPT["bf16"]).is_file(), "file": FTW_CKPT["bf16"], "default": True},
+           # G9-5: the Studio's own bases besides YuE2 3B, each with whether its trainer file is here (bf16); HERESY 3491: and what a song's length
+           # costs a run on each (MiB at the start, MiB a minute), for the page's word before a run
+           "bases": [dict({"id": n, "label": n, "here": (P["models"] / "checkpoints" / g["ckpt"]["bf16"]).is_file(), "file": g["ckpt"]["bf16"],
+                           "layers": g["layers"], "song": g["song"]}, **({"default": True} if n == DEFAULT_BASE else {}))
+                     for n, g in sorted(trainer_bases.BASES.items(), key=lambda x: x[0] != DEFAULT_BASE)] + [
                      # HERESY 3281: the 3B by its name too (a run of the Studio's own trainer names one of the two), here when a file of its quants is
-                     {"id": OWN_BASE, "label": OWN_BASE, "here": any(own[q] for q in OWN_CKPT), "file": OWN_CKPT["bf16"]}],
+                     {"id": OWN_BASE, "label": OWN_BASE, "here": any(own[q] for q in OWN_CKPT), "file": OWN_CKPT["bf16"], "layers": 28, "song": trainer_bases.SONG_3B}],
            "default_base": DEFAULT_BASE}
     if with_runs:
         out["runs"] = runs(kit)["runs"]
@@ -541,17 +547,14 @@ DEFAULTS = {"steps": 1500, "rank": 32, "rank_ar": 0, "rank_nar": 0, "lr": 1e-4, 
 # parity: lab/trainer/PARITY.md), bf16 weights (Viktor: "не квантуй ничего"), Direct, score mode (1420), separated (1422).
 # HERESY 1422: the only one: AI-Toolkit, kept as the reference till then, left the Studio.
 OWN_CKPT = {"bf16": "yue2_3b_bf16.safetensors", "int8": "yue2_3b_int8_convrot.safetensors"}
-# G9-5 (the PLAN's order of 16.11.2026: «обучение своих LoRA на 4.6B переходит из приватного плагина в публичный Тренер»): the Studio's default
-# model a run's base by its name; its trainer files are the published comfy ones (goldhub/YuE2-RS-FTW-4.6B_v2, comfyui/…), 38 layers, which
-# trainer/load.py takes at their own depth (HERESY 2321); its adapters say base_model «YuE2-RS-FTW-4.6B» (lora_bases: the 4.6B's line, 3243)
-FTW_BASE = "YuE2-RS-FTW-4.6B"
-FTW_CKPT = {"bf16": "yue2_rs_ftw_4.6b_bf16.safetensors", "int8": "yue2_rs_ftw_4.6b_int8_convrot.safetensors"}
+# G9-5 (the PLAN's order of 16.11.2026: «обучение своих LoRA на 4.6B переходит из приватного плагина в публичный Тренер»): the Studio's grown
+# models are a run's base by their names; their trainer files are the published comfy ones, which trainer/load.py takes at their own depth (HERESY
+# 2321); an adapter says base_model by the model's name (lora_bases: its line, 3243). HERESY 3491: which they are, trainer_bases.py says
 # HERESY 3281 (Viktor 04.12.2026: «База у Тренера по умолчанию - 4.6B. Но лучше прикрутить диалоговое окно.»): a new run that names no base trains on
-# the 4.6B; «YuE2-3B» names the 3B (the Studio's own trainer files, OWN_CKPT, by the quant asked). A run that goes on keeps its own base, and a run
+# the default (the 4.6B); «YuE2-3B» names the 3B (the Studio's own trainer files, OWN_CKPT, by the quant asked). A run that goes on keeps its own base, and a run
 # whose options name none trained on the 3B (every run of the Studio's own trainer before 3281)
 OWN_BASE = "YuE2-3B"
-DEFAULT_BASE = FTW_BASE
-FTW_FETCH = "Engine → Models → LoRA trainer's base → YuE2-RS-FTW-4.6B bf16 fetches it (heresy/fetch-heresy.sh --trainer ftw-bf16), or choose the base YuE2-3B"
+DEFAULT_BASE = trainer_bases.DEFAULT                       # HERESY 3491: one line, there
 BASE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,160}\.safetensors$")
 # HERESY 2112 (Viktor 27.10.2026: «адаптеры голосовые нужно тюнить/тренировать на тех весах YuE2, на которых собираешься их использовать»): the Studio's
 # default since 2.0.6, RS-TW 2.0x0.75, a run's base too. A merge named by itself (RS-TW-2.0x0.75) is its trainer file, yue2_3b_<merge>_bf16.safetensors,
@@ -574,11 +577,9 @@ VRAM_MARGIN = 0.05
 VRAM_3B = (12612, 8, 16)
 # a rank of one tower (music or sound): 917 504 adapter weights a rank on the 3B (read from its files' headers, checked on a real rank-16 save) at the
 # guide's 16 bytes each (the weight, its gradient, its optimizer): 14 MiB; 16 MiB measured (HERESY 1669 on one 3090: r128/r256 18.1 GB and r192/r384
-# 21.1 GB in torch, 3.0 GB for 192 ranks). The 4.6B's 38 layers hold 1 245 184 a rank a tower: 38/28 of it.
+# 21.1 GB in torch, 3.0 GB for 192 ranks). A grown model's rank costs by its layers: the 4.6B's 38 hold 1 245 184 a rank a tower, 38/28 of it.
 VRAM_RANK_MB = 3072 / 192
-# the 4.6B: the safe value the Trainer always asked, kept at ranks up to 16 · 32 (G9-3 measured 13 240 MiB on the card there on three 20 s pieces,
-# 1.218 times the 3B's 10 868 on the same; no 4.6B run on whole songs measured yet), the ranks above it at 16 × 38/28 MiB a rank
-VRAM_46 = (20000, 16, 32)
+# HERESY 3491: a grown model's own floor up to its ranks, and where the number is from: trainer_bases.py; the ranks above at 16 × layers/28 MiB a rank
 VRAM_SAFE = 20000          # a base not measured (a plugin's, a file of another layout) and a run on several cards (DDP's buffers on each, measured on 24 GB alone)
 # HERESY 3354: songs of minutes. The music half reads the whole song (ar_max_tokens 0), so a set's longest song sets a step's peak, by several GB: on a
 # 3090 the 3B at rank 16 · 16 (03.10.2026, the trainer of then) peaked at 15.2 GB in torch on songs up to 7.0 min (duduk-yt-r16, 19 185 MiB on a
@@ -587,19 +588,27 @@ VRAM_SAFE = 20000          # a base not measured (a plugin's, a file of another 
 # some 1.7 GB above October's line on 20 s pieces. A length in the ask would be a guess, and a guess too high refuses the run fixou5576's card ran. So no
 # length enters the ask: a card that holds VRAM_SONGS in all (under its VRAM limit) is asked at least that, as every card was before 3353, so a set of
 # whole songs does not start on a 24 GB card beside another job's models where its long steps would not fit; a smaller card is asked the run's floor,
-# its log saying at the start what the card holds and how long the set's longest track is, and a step that does not fit leaves its track out (HERESY
-# 1812), said there too.
+# its log saying at the start what the card holds and how long the set's longest track is. HERESY 3491: a step that does not fit has the music half hear
+# less of its longest song (trainer/train.py shorter), said there too; what a song's length costs is counted now (trainer_bases.py «song»).
 VRAM_SONGS = 20000
+SONG_MAX_MIN = 16                                       # HERESY 3491: the model's own reach, 24 576 tokens at 25 a second
 
 
 def base_size(base):
-    """HERESY 3353: «3B», «4.6B», or "" for a base whose run was never measured"""
+    """HERESY 3353: «3B», «4.6B» (a grown model's, by trainer_bases.py), or "" for a base whose run was never measured"""
     b = str(base or "").strip()
-    if b == FTW_BASE or b in FTW_CKPT.values():
-        return "4.6B"
+    grown = trainer_bases.of(b)                        # HERESY 3491
+    if grown:
+        return grown["size"]
     if b in ("", OWN_BASE) or MERGE_RE.match(b) or (b.startswith("yue2_3b_") and BASE_RE.match(b)):
         return "3B"
     return ""
+
+
+def base_layers(base):
+    """HERESY 3491: a base's depth, where it is known by name (28, 38), else 0"""
+    grown = trainer_bases.of(base)
+    return grown["layers"] if grown else 28 if base_size(base) == "3B" else 0
 
 
 def train_floor(base, rank_ar, rank_nar, cards=1):
@@ -614,12 +623,13 @@ def train_floor(base, rank_ar, rank_nar, cards=1):
         why = (f"{on} takes {need} MiB of one card at the least: the run's own {mb} MiB measured at the peak at rank {at_ar} · {at_nar} (fixou5576's voice set"
                f" on a 16 GB card, 09.12.2026, his desktop's share not counted)" + (f", {VRAM_RANK_MB:g} MiB a rank above it ({more})" if more else "")
                + f", and {round(VRAM_MARGIN * 100)} % over it")
-    elif size == "4.6B":
-        mb, at_ar, at_nar = VRAM_46
+    elif size:                                         # HERESY 3491: a grown model, by its row of trainer_bases.py
+        g = trainer_bases.of(base)
+        (mb, at_ar, at_nar), a_rank = g["vram"], VRAM_RANK_MB * g["layers"] / 28
         more = max(0, ar + nar - at_ar - at_nar)
-        need = mb + math.ceil(VRAM_RANK_MB * 38 / 28 * more * (1 + VRAM_MARGIN))
-        why = (f"{on} takes {need} MiB of one card at the least: the 4.6B's {mb} MiB up to rank {at_ar} · {at_nar} (no run of it on whole songs measured yet)"
-               + (f", {VRAM_RANK_MB * 38 / 28:.1f} MiB a rank above it ({more}) and {round(VRAM_MARGIN * 100)} % over them" if more else ""))
+        need = mb + math.ceil(a_rank * more * (1 + VRAM_MARGIN))
+        why = (f"{on} takes {need} MiB of one card at the least: the {size}'s {mb} MiB up to rank {at_ar} · {at_nar} ({g['vram_why']})"
+               + (f", {a_rank:.1f} MiB a rank above it ({more}) and {round(VRAM_MARGIN * 100)} % over them" if more else ""))
     else:
         need = VRAM_SAFE
         why = f"{on} takes {need} MiB of one card, as every run asked before 3353: no run of this base measured"
@@ -639,6 +649,20 @@ def train_need(base, rank_ar, rank_nar, cards=1, room=None):
         why += (f"; a card that holds {VRAM_SONGS} MiB in all is asked that much, the room songs of minutes need (the music half reads the whole song:"
                 " the 3B at rank 16 · 16 peaked at 17.2 GB on songs of 8.8 min)")
     return need, why
+
+
+def song_said(base, rank_ar, rank_nar, tracks, card_mb):
+    """HERESY 3491: the plain sentence of a run's log before its first step: the longest song a card with so many MiB free takes in whole on this base, and
+    what becomes of a longer one; "" when the card or the base is not known"""
+    layers = base_layers(base)
+    extra = VRAM_RANK_MB * layers / 28 * max(0, int(rank_ar) + int(rank_nar) - 48)
+    mins = trainer_bases.song_minutes(base, card_mb, extra) if card_mb else None
+    longest = max((float(t.get("seconds") or 0) for t in tracks), default=0.0) / 60
+    if mins is None or not longest:
+        return ""
+    said = f"This card takes in whole a song of about {math.floor(min(mins, SONG_MAX_MIN))} min on {base or OWN_BASE}; the longest of the set is {longest:.1f} min. "
+    return said + ("Every song is heard whole." if longest <= mins else
+                   "Of a longer one the music half hears the first part, as much as fits, said below with its name; the sound half learns from all of it.")
 
 
 def card_room(kit, only=None):
@@ -668,7 +692,7 @@ def too_small(floor, why, rooms, base, rank_ar, rank_nar, cards=1, named=False):
     one, _w = train_floor(base, rank_ar, rank_nar)
     if cards > 1 and one <= big:
         words += f" On one card the same run takes {one} MiB."
-    elif base_size(base) == "4.6B":
+    elif base_size(base) not in ("", "3B"):
         n3, _w = train_floor(OWN_BASE, rank_ar, rank_nar)
         if n3 <= big:
             words += f" On the base {OWN_BASE} the same ranks take {n3} MiB."
@@ -681,7 +705,7 @@ def too_small(floor, why, rooms, base, rank_ar, rank_nar, cards=1, named=False):
 
 def run_base(P, spec, run):
     """HERESY 3281: the base a run of the Studio's own trainer trains on: the one its spec names; none named, a run that goes on (Go on, Resume, a run
-    of this name) its own, the 3B where its options name none; a new run the Studio's default, YuE2-RS-FTW-4.6B (base_checkpoint says in words, with
+    of this name) its own, the 3B where its options name none; a new run the Studio's default, DEFAULT_BASE (base_checkpoint says in words, with
     where to fetch it, when its trainer file is not here: never the 3B in its place)"""
     base = str(spec.get("base") or "").strip()
     if base:
@@ -700,14 +724,15 @@ def base_checkpoint(P, spec):
     folded into the trainer's own layout: heresy/MISC/claude-tc/finetune/fold_base.py), bf16; else the Studio's own by its quant, as before.
     HERESY 2112: or a merge by its name (RS-TW-2.0x0.75), or its trainer file where the fold left it, models/<merge>/; the base said is the file's name"""
     base = str(spec.get("base") or "").strip()
-    if base == FTW_BASE:                               # G9-5: the 4.6B by its name, its trainer file by the quant asked
+    if base in trainer_bases.BASES:                    # G9-5: a grown model by its name, its trainer file by the quant asked; HERESY 3491: any of them
+        g = trainer_bases.BASES[base]
         quant = str(spec.get("quant") or "bf16")
-        quant = quant if quant in FTW_CKPT else "bf16"
-        ckpt = P["models"] / "checkpoints" / FTW_CKPT[quant]
+        quant = quant if quant in g["ckpt"] else "bf16"
+        ckpt = P["models"] / "checkpoints" / g["ckpt"][quant]
         if not ckpt.is_file():
-            raise FileNotFoundError(f"the 4.6B's trainer weights, {ckpt.name}, are not in {studio_paths.COMFY}/checkpoints/ "
-                                    f"(they are comfyui/{ckpt.name} of goldhub/YuE2-RS-FTW-4.6B_v2): " + FTW_FETCH)   # HERESY 3281: and where to fetch it
-        return ckpt, quant, FTW_BASE
+            raise FileNotFoundError(f"the {g['size']}'s trainer weights, {ckpt.name}, are not in {studio_paths.COMFY}/checkpoints/ "
+                                    f"(they are comfyui/{ckpt.name} of {g['repo']}): " + trainer_bases.fetch_words(base))   # HERESY 3281: and where to fetch it
+        return ckpt, quant, base
     if base == OWN_BASE:                               # HERESY 3281: the 3B by its name, its own files by the quant asked, as when none was named before
         base = ""
     if base.startswith("plugin:"):                     # HERESY 2321: a base a plugin's trainer offers (its file; train() lays its overlay over it)
@@ -1789,6 +1814,7 @@ def train(kit, spec, gpu_picker, more_cards=None):
     if named:                                          # a card named: the Studio's own is never taken by chance
         gpu = int(spec["gpu"])
         import gpu_guard                               # HERESY 1112: a named card passes the guard too
+        free = next((c.get("room_mb") for c in gpu_guard.snapshot(kit) if c["index"] == gpu), None)   # HERESY 3491: for the longest song it takes in
         try:
             gpu_guard.check(gpu, need, kit)
         except ValueError as e:                        # HERESY 3353: what it needs and why
@@ -1813,8 +1839,10 @@ def train(kit, spec, gpu_picker, more_cards=None):
         longest = max((float(t.get("seconds") or 0) for t in listed), default=0.0)
         note = (f"[lab] GPU{gpu} holds {rooms.get(gpu, (0, False))[0]} MiB in all, under the {VRAM_SONGS} MiB a larger card is asked for songs of minutes:"
                 f" this run asked its floor, {need} MiB ({ask}). " + (f"The set's longest track: {longest / 60:.1f} min. " if longest else "")
-                + "A step that does not fit the card leaves its track out, said below (HERESY 1812); «AR cap, tokens» shortens what the music half reads of a"
-                " long song.")
+                + "«AR cap, tokens» shortens what the music half reads of a long song.")
+    # HERESY 3491: how long a song this card takes in whole on this base, said before the run's first step
+    whole = song_said(on_base, r_ar, r_nar, listed, free) if o["ar_loss_weight"] > 0 else ""
+    note = "\n".join(x for x in (note, whole and f"[lab] {whole}") if x)
     # runs side by side on different cards (02.10: two cards idle at night is waste); never two on one card
     for r, j in RUNS.items():
         if j["status"] == "running" and r != run:
@@ -1843,6 +1871,11 @@ def train(kit, spec, gpu_picker, more_cards=None):
         why = head_v9.going_on(str(last), run) if last else ""
         if why:
             raise ValueError(why)
+        # HERESY 3491: and only on a base as deep as the one it learned on: a 38-layer save taken into a 28-layer network lost ten layers without a word
+        held, deep = lora_bases.adapter_layers(last) if last else 0, base_layers(on_base)
+        if held and deep and held != deep:
+            raise ValueError(f"{run} does not go on: its save {last.name} holds {held} layers, and the base {on_base} has {deep}: another model. "
+                             "Start it under another name (its earlier saves stay as they are), or name the base it learned on")
         # HERESY 3328: a set whose codes are still to be made (none yet, or the v4 head's from before 2.2.0) needs the v9 head and MERT-v2-FullSong;
         # an install from before 2.2.0 holds the v4 head alone: said now, not as a traceback after the VAE has loaded
         lack = [w for w, f in ((f"the tokenizer's v9 head ({studio_paths.ENGINE_TOKENIZERS}/{head_v9.TOKENIZER_DIR}/{head_v9.HEAD})", P["head"] / head_v9.HEAD),
@@ -1854,9 +1887,10 @@ def train(kit, spec, gpu_picker, more_cards=None):
             if todo:
                 raise FileNotFoundError(head_v9.lack_words(lack, todo))
         named = str(spec.get("base") or "").strip()
-        spec = dict(spec, base=run_base(P, spec, run))   # HERESY 3281: none named, the 4.6B for a new run, its own for a run that goes on
-        if not named and spec["base"] == FTW_BASE and not (P["models"] / "checkpoints" / FTW_CKPT.get(str(spec.get("quant") or "bf16"), "-")).is_file():
-            spec["quant"] = "bf16"                     # the quant asked was the 3B's (int8): the 4.6B in bf16, the file Engine → Models fetches
+        spec = dict(spec, base=run_base(P, spec, run))   # HERESY 3281: none named, the default for a new run, its own for a run that goes on
+        grown = trainer_bases.BASES.get(spec["base"])   # HERESY 3491
+        if not named and grown and not (P["models"] / "checkpoints" / grown["ckpt"].get(str(spec.get("quant") or "bf16"), "-")).is_file():
+            spec["quant"] = "bf16"                     # the quant asked was the 3B's (int8): a grown model in bf16, the file Engine → Models fetches
         ckpt, o["quant"], base = base_checkpoint(P, spec)   # HERESY 1792: a base the run names (a merge), else the Studio's own
         if base:
             o["base"] = base
@@ -1871,8 +1905,8 @@ def train(kit, spec, gpu_picker, more_cards=None):
                                     "val_groups", "stop_ce_groups", "stop_ce_rises", "stop_kl_max")}}   # HERESY 1944   # HERESY 1497, 1622, 1662, 1752, 1832
         if o.get("overlay"):
             cfg["overlay"] = o["overlay"]               # HERESY 2321: load.py lays it over the checkpoint
-        if base == FTW_BASE:
-            cfg["base_name"] = FTW_BASE                 # G9-5: the saves' base_model, the model's name rather than its trainer file's
+        if base in trainer_bases.BASES:
+            cfg["base_name"] = base                     # G9-5: the saves' base_model, the model's name rather than its trainer file's
         if o["lr_curve"]:
             cfg["lr_curve"] = o["lr_curve"]             # G9-2: the trainer's rate a step, each tower with points on its own
         if o["cot"] != "off":                         # HERESY 1420: score mode, AI-Toolkit's abc_dropout

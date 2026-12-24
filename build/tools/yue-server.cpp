@@ -4069,7 +4069,8 @@ int main(int argc, char ** argv) {
             std::error_code ec;
             auto dir  = std::filesystem::weakly_canonical(g_outputs_dir + "/" + name + "/derived", ec);
             auto file = std::filesystem::weakly_canonical(g_outputs_dir + "/" + name + "/" + rel, ec);
-            auto d = dir.string(), f = file.string();
+            // HERESY 3484 (FartyPants, #54): generic_string, for Windows writes the path with backslashes and «d + "/"» was never found in it
+            auto d = dir.generic_string(), f = file.generic_string();
             if (ec || f.rfind(d + "/", 0) != 0 || !std::filesystem::is_regular_file(file)) {
                 res.status = 404;
                 res.set_content(json_string("error", "no such file"), "application/json");
@@ -4078,7 +4079,7 @@ int main(int argc, char ** argv) {
             std::string ext = file.extension().string();
             const char * type = ext == ".flac" ? "audio/flac" : ext == ".wav" ? "audio/wav" : ext == ".mp3" ? "audio/mpeg"
                               : ext == ".json" ? "application/json" : "application/octet-stream";
-            res.set_file_content(f, type);
+            res.set_file_content(file.string(), type);
         });
         // HERESY 1053: what the player plays: listen.flac when the take is a WAV (made now if it is missing
         // or older than the WAV), the take's own file otherwise. A file response, so seeking is native.

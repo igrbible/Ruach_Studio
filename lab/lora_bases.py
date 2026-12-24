@@ -42,9 +42,10 @@ from pathlib import Path
 
 import merges
 import paths                       # HERESY 2330: where the weights live
+import trainer_bases               # HERESY 3491: the grown models and their depths
 
 FTW_RE = re.compile(r"RS[-_]FTW[-_](\d+(?:\.\d+)?)B", re.I)         # G9-1: YuE2-RS-FTW-4.6B-Q8_0.gguf, goldhub/YuE2-RS-FTW-4.6B; G9-5: yue2_rs_ftw_4.6b_bf16.safetensors
-FTW_LAYERS = {38: "4.6"}                                         # G9-1: the grown model's layer count, its line by that alone
+GROWN_RE = re.compile(r"(?:^|[/_\-])yue2[-_](\d+\.\d+)B(?:[_\-.]|$)", re.I)   # HERESY 3491: a grown model by its size alone, YuE2-4.6B-…, yue2-4.6b-…
 LAYER_RE = re.compile(r"(?:^|\.)layers\.(\d+)\.")                 # model.layers.N. in an adapter's tensor names (peft's, kohya's, ours)
 TW_RE = re.compile(r"RS-TW-e?0*(\d+(?:\.\d+)?)", re.I)          # HERESY 2111: YuE2-RS-TW-e002.0.safetensors, RS-TW-2.0x0.75, yue2_3b_RS-TW-2.0x0.75_bf16
 FW_RE = re.compile(r"RS-FW-e?0*(\d+(?:\.\d+)?)", re.I)          # YuE2-RS-FW-e002.4.safetensors, RS-FW-2.4x0.75, RS-FW-e003.4-m0.75
@@ -66,6 +67,9 @@ def line_of(text):
     s = str(text or "").strip()
     m = FTW_RE.search(s)                              # G9-1: the 4.6B first: «YuE2-RS-FTW-4.6B» read as YuE2 before
     if m:
+        return "ftw", _version(m.group(1))
+    m = GROWN_RE.search(s)                            # HERESY 3491: read as YuE2 before
+    if m and trainer_bases.name_of(_version(m.group(1)) + "B"):
         return "ftw", _version(m.group(1))
     m = TW_RE.search(s)
     if m:
@@ -166,9 +170,9 @@ def file_line(kit, p, run=""):
         got = line_of(meta.get(k))
         if got:
             return got, "file"
-    n = adapter_layers(p) if p.is_file() else 0          # G9-1: layers past 27 and no base said: the 4.6B's, by its layers
-    if n in FTW_LAYERS:
-        return ("ftw", FTW_LAYERS[n]), "layers"
+    deep = trainer_bases.by_layers(adapter_layers(p)) if p.is_file() else ""   # G9-1: layers past 27 and no base said: the 4.6B's, by its layers
+    if deep:
+        return ("ftw", deep), "layers"
     base = _run_base(kit, run) if run else None
     if base is not None:
         return (line_of(base) if base else ("yue2", "")) or ("yue2", ""), "run"
@@ -204,8 +208,8 @@ def model_line(kit, name):
     named = line_of(name)
     if named and named[0] == "ftw":                   # G9-1: the 4.6B by its name, whatever is folded into it
         line = named
-    elif layers in FTW_LAYERS and (not line or line[0] == "yue2"):   # a 38-layer YuE2 its name does not tell
-        line = ("ftw", FTW_LAYERS[layers])
+    elif trainer_bases.by_layers(layers) and (not line or line[0] == "yue2"):   # a 38-layer YuE2 its name does not tell
+        line = ("ftw", trainer_bases.by_layers(layers))
     return {"line": line, "label": label(line), "inside": inside, "under": fw, "gone": gone, "layers": layers}
 
 
@@ -246,7 +250,7 @@ def report(kit, model, ids):
     m = model_line(kit, str(model or ""))
     root = kit / "loras"
     if not ids:
-        ids = sorted(str(f.relative_to(root)) for f in root.rglob("*.safetensors")) if root.is_dir() else []
+        ids = sorted(f.relative_to(root).as_posix() for f in root.rglob("*.safetensors")) if root.is_dir() else []
     step = merge_step(kit, str(model)) if any(g and g[0] == "tw" for g in m["gone"]) else ""   # HERESY 2216
     out = {}
     for rel in ids:

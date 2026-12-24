@@ -16,6 +16,8 @@
      style(text)            -> "Instrumental, ..."   (HERESY 2845: nothing appended, no «no vocals…» words)
      mode(abc)              -> "full" when the score carries chords, else "melody"
      rests(text)            -> the score with its Vocal notes made rests of their length (HERESY 3030: All modes' minus)
+     band(text, heard)      -> such a score with each bar both voices rest given the band's own line from a second score, heard without the voice (HERESY 3486)
+     roots(text)            -> such a score with each bar both voices rest given its chords' roots (HERESY 3486: something to count by)
      planningLyrics         -> section skeleton used when the form has no lyrics */
 (function (root) {
   "use strict";
@@ -414,6 +416,24 @@
     return result;
   }
 
+  function barList(source) {                          // the bars as compileEvents takes them: meter, key, the section each begins
+    var sections = sectionStarts(source), vocal = source.voices.Vocal, starts = {};
+    vocal.bars.forEach(function (b) { starts[b[0]] = true; });
+    // HERESY 3486 (found by Fixou in his INSTRU PRO): a key written inside a bar after the last note and the last chord says nothing of the music: passed over
+    var over = function (t) {
+      return vocal.notes.concat(source.voices.Ins.notes).every(function (n) { return n[0] + n[2] <= t; }) && vocal.chords.every(function (c) { return c[0] < t; });
+    };
+    fail(vocal.keys.some(function (k) { return !starts[k[0]] && !over(k[0]); }),
+      "An inline key change occurs inside a bar; normalize its spelling without changing pitches first");
+    return vocal.bars.map(function (b) {
+      var start = b[0], key = null;
+      vocal.keys.forEach(function (k) { if (k[0] <= start) key = k[1]; });
+      var bar = { meter: b[2][0] + "/" + b[2][1], key: key };
+      if (Object.prototype.hasOwnProperty.call(sections, start)) bar.section = sections[start];
+      return bar;
+    });
+  }
+
   function convert(text, opts) {
     opts = opts || {};
     var keepChords = opts.keepChords !== false, overlap = opts.overlap || "vocal";
@@ -433,17 +453,7 @@
       pieces.forEach(function (p) { merged.push([p[0], n[1], p[1] - p[0]]); });
     });
     merged.sort(compareTuples);
-    var sections = sectionStarts(source), starts = {};
-    vocal.bars.forEach(function (b) { starts[b[0]] = true; });
-    fail(vocal.keys.some(function (k) { return !starts[k[0]]; }),
-      "An inline key change occurs inside a bar; normalize its spelling without changing pitches first");
-    var bars = vocal.bars.map(function (b) {
-      var start = b[0], key = null;
-      vocal.keys.forEach(function (k) { if (k[0] <= start) key = k[1]; });
-      var bar = { meter: b[2][0] + "/" + b[2][1], key: key };
-      if (Object.prototype.hasOwnProperty.call(sections, start)) bar.section = sections[start];
-      return bar;
-    });
+    var bars = barList(source);
     var chords = [];
     if (keepChords) {
       vocal.chords.forEach(function (ch) {
@@ -510,8 +520,83 @@
     }).join("\n");
   }
 
+  // HERESY 3486: something to count by. With the voice at rest (rests above) whole runs of bars stand empty in both voices, and where the score repeats
+  // them the model may lose its place: ten pairs on the same seeds (23.12.2026), at rest four left out bars, filled by band() two went wrong. Two ways to
+  // fill such a bar, the bars that hold a note never touched:
+  //   band()   what the band itself plays there, from a second score, heard from the song without its voice (the idea is Fixou's, «INSTRU PRO»)
+  //   roots()  the roots of its own chords, one held note a chord, in the octave under middle C
+  function sounds(score, from, to) {
+    return score.voices.Ins.notes.concat(score.voices.Vocal.notes).some(function (n) { return n[0] < to && n[0] + n[2] > from; });
+  }
+  function withNotes(source, added, text) {            // the score with these notes [start, pitch, length] more in the instruments' voice
+    if (!added.length) return text;
+    var vocal = source.voices.Vocal, ins = source.voices.Ins, chords = [], notes = ins.notes.concat(added).sort(compareTuples);
+    fail(vocal.notes.length > 0, "The voice is not at rest: make its notes rests first");
+    vocal.chords.forEach(function (c) { if (!chords.length || chords[chords.length - 1][0] !== c[0]) chords.push([c[0], c[1]]); });
+    var made = compileEvents({ bpm: source.bpm, key: vocal.keys[0][1], bars: barList(source), notes: notes.map(function (n) { return [n[0], n[2], n[1]]; }), chords: chords });
+    var back = parse(made);
+    fail(JSON.stringify(back.voices.Ins.notes) !== JSON.stringify(notes) || JSON.stringify(back.voices.Ins.bars) !== JSON.stringify(ins.bars) ||
+      JSON.stringify(dedupHarmony(back.voices.Vocal.chords)) !== JSON.stringify(dedupHarmony(vocal.chords)), "Filling the empty bars changed the score's notes, bars or harmony");
+    return made;
+  }
+  function chordRoot(symbol) {
+    var m = /^([A-G])(bb|##|b|#)?/.exec(symbol);
+    return ((NATURAL[m[1]] + ({ bb: -2, b: -1, "#": 1, "##": 2 }[m[2]] || 0)) % 12 + 12) % 12;
+  }
+  function roots(text) {                               // a bar before the first chord stays a rest
+    var source = parse(text), chords = source.voices.Vocal.chords, added = [];
+    source.voices.Ins.bars.forEach(function (b) {
+      if (sounds(source, b[0], b[0] + b[1])) return;
+      chords.forEach(function (c, i) {
+        var a = Math.max(b[0], c[0]), z = Math.min(b[0] + b[1], i + 1 < chords.length ? chords[i + 1][0] : Infinity);
+        if (z > a) added.push([a, 48 + chordRoot(c[1]), z - a]);
+      });
+    });
+    return withNotes(source, added, text);
+  }
+  // the bars of two scores of one song laid on each other: [the other's bar of each bar, or -1]. The roots of each half bar decide (Needleman and Wunsch: a
+  // bar one of them has and the other lacks is passed over, not a shift of everything after it)
+  function sameBars(p, q) {
+    var cells = function (score) {
+      var ch = score.voices.Vocal.chords, k = -1;
+      return score.voices.Vocal.bars.map(function (b) {
+        return [0, 0.5].map(function (h) {
+          while (k + 1 < ch.length && ch[k + 1][0] <= b[0] + b[1] * h) k++;
+          return k < 0 ? -1 : chordRoot(ch[k][1]);
+        });
+      });
+    };
+    var A = cells(p), B = cells(q), pb = p.voices.Vocal.bars, qb = q.voices.Vocal.bars, GAP = 1.1, D = [], i, j, out = A.map(function () { return -1; });
+    var far = function (x, y) { return pb[x][1] !== qb[y][1] ? 3 : (A[x][0] !== B[y][0]) + (A[x][1] !== B[y][1]); };
+    for (i = 0; i <= A.length; i++) {
+      D.push([]);
+      for (j = 0; j <= B.length; j++) D[i].push(!i ? j * GAP : !j ? i * GAP : Math.min(D[i - 1][j - 1] + far(i - 1, j - 1), D[i - 1][j] + GAP, D[i][j - 1] + GAP));
+    }
+    for (i = A.length, j = B.length; i && j;) {
+      if (Math.abs(D[i][j] - D[i - 1][j - 1] - far(i - 1, j - 1)) < 1e-9) { i--; j--; if (far(i, j) <= 1) out[i] = j; }
+      else if (Math.abs(D[i][j] - D[i - 1][j] - GAP) < 1e-9) i--;
+      else j--;
+    }
+    return out;
+  }
+  function band(text, heard) {                         // → the score's text; as it was where the second score has nothing for its empty bars
+    var source = parse(text), other = parse(heard), at = sameBars(source, other), pb = source.voices.Ins.bars, qb = other.voices.Ins.bars, added = [], open = {};
+    at.forEach(function (j, i) {
+      if (j < 0 || sounds(source, pb[i][0], pb[i][0] + pb[i][1])) return;
+      var from = qb[j][0], to = from + qb[j][1], shift = pb[i][0] - from;
+      var inBar = function (v) { return other.voices[v].notes.filter(function (n) { return n[0] < to && n[0] + n[2] > from; }); };
+      var line = inBar("Ins").length ? "Ins" : "Vocal";   // a lead without words may be written as the voice's
+      inBar(line).forEach(function (n) {
+        var a = Math.max(n[0], from) + shift, z = Math.min(n[0] + n[2], to) + shift, id = line + n[0], was = open[id];
+        if (was && was[0] + was[2] === a) was[2] += z - a;   // held over the barline: one note
+        else { open[id] = [a, n[1], z - a]; added.push(open[id]); }
+      });
+    });
+    return withNotes(source, added, text);
+  }
+
   root.YueInstrumental = {
-    parse: parse, convert: convert, compileEvents: compileEvents, lyricTags: lyricTags, style: style, mode: mode, rests: rests,
+    parse: parse, convert: convert, compileEvents: compileEvents, lyricTags: lyricTags, style: style, mode: mode, rests: rests, roots: roots, band: band,
     planningLyrics: "[Intro]\n\n[Verse]\n\n[Chorus]\n\n[Outro]\n", AbcError: AbcError
   };
 })(typeof window !== "undefined" ? window : globalThis);

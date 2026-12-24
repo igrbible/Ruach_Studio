@@ -243,11 +243,12 @@ def _track(d, base):
     return name
 
 
-def audio_lane(d, filename, body, grow=None):
+def audio_lane(d, filename, body, grow=None, voice=None):
     """A sound file of one's own as a lane of take folder d: a branch derived/audiolane-<stamp>/ whose one file says its "track" (daw.added_strips),
     at the take's rate and on two sides, from its start, padded with silence to its length. Longer than a project, the project grows first
     (`grow(seconds)`, lab.py's, which checks that nothing runs on it); longer than any other take, it is cut at the take's end and the manifest says
-    by how much. Refused aloud for what upload_guard or ffmpeg cannot read."""
+    by how much. Refused aloud for what upload_guard or ffmpeg cannot read. voice (HERESY 3486): the lane is the voice of another song, {of: its take,
+    …how it followed this one}: named so, and the manifest keeps it."""
     import upload_guard
     d = Path(d)
     src = next((d / f for f in ("audio.wav", "audio.flac") if (d / f).is_file()), None)
@@ -279,7 +280,8 @@ def audio_lane(d, filename, body, grow=None):
     cut = max(0.0, (len(x) - frames) / rate)
     x = np.pad(x, ((0, max(0, frames - len(x))), (0, 0)))[:frames]
     stem = Path(str(filename or "audio")).stem.strip()[:80] or "audio"
-    track = _track(d, "audio_" + (_slug(stem, 24).replace("-", "_") or "lane"))
+    word = "Voice" if voice else "Audio"
+    track = _track(d, word.lower() + "_" + (_slug(stem, 24).replace("-", "_") or "lane"))
     oid, k = "audiolane-" + time.strftime("%Y%m%d-%H%M%S"), 2
     while (d / "derived" / oid).exists() or (d / "derived" / (oid + ".part")).exists():
         oid, k = oid.split("~")[0] + f"~{k}", k + 1
@@ -288,15 +290,17 @@ def audio_lane(d, filename, body, grow=None):
     try:
         fname = track + ".flac"
         sf.write(str(tmpd / fname), np.clip(x, -1.0, 1.0), rate, subtype="PCM_24")
-        f = {"file": fname, "path": f"derived/{oid}/{fname}", "kind": "audio", "track": track, "title": "Audio · " + stem, "name": "Audio · " + stem,
+        f = {"file": fname, "path": f"derived/{oid}/{fname}", "kind": "audio", "track": track, "title": f"{word} · {stem}", "name": f"{word} · {stem}",
              "seconds": round(frames / rate, 2)}
-        if family_of(stem):
+        if family_of(stem) and not voice:
             f["family"] = family_of(stem)
-        man = {"id": oid, "kind": "audio-lane", "parent": d.name, "source": "import:" + Path(str(filename or "audio")).name[:200],
-               "label": "Audio · " + Path(str(filename or "audio")).name[:200], "file_seconds": round(secs, 3), "cut_seconds": round(cut, 3),
+        man = {"id": oid, "kind": "audio-lane", "parent": d.name, "source": f"voice of {voice.get('of')}" if voice else "import:" + Path(str(filename or "audio")).name[:200],
+               "label": f"{word} · " + (stem if voice else Path(str(filename or "audio")).name[:200]), "file_seconds": round(secs, 3), "cut_seconds": round(cut, 3),
                "files": [f], "created": time.strftime("%Y-%m-%d %H:%M")}
         if grown and grown.get("grown"):
             man["grown"] = grown
+        if voice:
+            man["voice"] = voice
         Path(tmpd / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
         tmpd.rename(d / "derived" / oid)
     except Exception:

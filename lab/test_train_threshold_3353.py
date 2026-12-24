@@ -186,9 +186,9 @@ check("3354: his card by the picker: the 3B at rank 32 starts on GPU0, and nothi
 check("3354: run.json keeps what the start asked and why (fixou5576's point 2: the estimate in the telemetry)",
       bool(m6) and m6.get("vram_ask_mb") == 13646 and "12612 MiB measured" in str(m6.get("vram_ask")), m6 and {k: m6.get(k) for k in ("vram_ask_mb", "vram_ask")})
 lg = log_of("fixou-r32-picked")
-check("3354: the run's own log says it first: the card's 16 303 MiB under the songs' 20 000, the floor asked, the set's longest track, what a step too long"
-      " does (1812) and the AR cap", lg.startswith("[lab] GPU0 holds 16303 MiB in all, under the 20000 MiB") and "asked its floor, 13646 MiB" in lg
-      and "The set's longest track: 7.0 min." in lg and "HERESY 1812" in lg and "AR cap, tokens" in lg, lg[:400])
+check("3354: the run's own log says it first: the card's 16 303 MiB under the songs' 20 000, the floor asked, the set's longest track, how long a song fits"
+      " (3491) and the AR cap", lg.startswith("[lab] GPU0 holds 16303 MiB in all, under the 20000 MiB") and "asked its floor, 13646 MiB" in lg
+      and "The set's longest track: 7.0 min." in lg and "takes in whole a song of about 14 min on YuE2-3B; the longest of the set is 7.0 min. Every song is heard whole." in lg and "AR cap, tokens" in lg, lg[:400])
 
 # ---- 5. the 4.6B on his card: refused by both, as a card too small in all, never as busy, and before the picker unloads anything (the verifier of 3353)
 UNLOADS.clear()
@@ -214,7 +214,7 @@ check("3354: the same card by the picker: a CardsBusy (the 409 and its dialog), 
 CARDS["now"] = BIG
 e9, m9 = run({"name": "free24-r32", "base": "YuE2-3B", "rank": 32}, picker)
 check("3354: a free 24 GB card starts it, asked 20 000, and its log carries no note of a small card", e9 is None and m9 and m9.get("vram_ask_mb") == 20000
-      and "[lab]" not in log_of("free24-r32"), (repr(e9), m9 and m9.get("vram_ask_mb"), log_of("free24-r32")[:200]))
+      and "MiB in all, under" not in log_of("free24-r32") and "Every song is heard whole." in log_of("free24-r32"), (repr(e9), m9 and m9.get("vram_ask_mb"), log_of("free24-r32")[:200]))
 
 # ---- 7. a card with a VRAM limit: its limit is what it holds in all
 CARDS["now"] = [card(0, 24576, 24000, limit=14336)]

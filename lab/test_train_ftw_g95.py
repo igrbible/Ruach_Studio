@@ -34,7 +34,8 @@ except FileNotFoundError as e:
     check("the 4.6B's trainer file not here: refused in words, naming the file, the folder and where it is published", "yue2_rs_ftw_4.6b_bf16.safetensors" in str(e)
           and training.studio_paths.COMFY + "/checkpoints/" in str(e) and "goldhub/YuE2-RS-FTW-4.6B" in str(e), e)
 L = training.datasets(kit, with_runs=False)
-check("the listing says the 4.6B's base, not here yet", (L.get("bases") or [{}])[0] == {"id": "YuE2-RS-FTW-4.6B", "label": "YuE2-RS-FTW-4.6B", "here": False, "file": "yue2_rs_ftw_4.6b_bf16.safetensors", "default": True}, L.get("bases"))   # 3281: the default, and the 3B after it
+check("the listing says the 4.6B's base, not here yet", (L.get("bases") or [{}])[0] == {"id": "YuE2-RS-FTW-4.6B", "label": "YuE2-RS-FTW-4.6B", "here": False, "file": "yue2_rs_ftw_4.6b_bf16.safetensors", "layers": 38,
+      "song": training.trainer_bases.BASES["YuE2-RS-FTW-4.6B"]["song"], "default": True}, L.get("bases"))   # 3281: the default, and the 3B after it
 (ck / "yue2_rs_ftw_4.6b_bf16.safetensors").write_bytes(b"x")
 (ck / "yue2_rs_ftw_4.6b_int8_convrot.safetensors").write_bytes(b"x")
 c, q, b = training.base_checkpoint(P, {"base": "YuE2-RS-FTW-4.6B"})

@@ -1,7 +1,7 @@
 """Ruach Studio's own trainer (HERESY 1083): LoRA on both experts of YuE2.
 
-The layers AI-Toolkit trains (counted in its LoRAs: 448 tensors) — in every one of the 28 layers of the
-AR and of the NAR: self_attn.qkv_proj, self_attn.o_proj, mlp.gate_up_proj, mlp.down_proj. Saved under
+The layers AI-Toolkit trains (counted in its LoRAs: 448 tensors) — in every one of the 28 layers (38 on
+the 4.6B: the network takes its checkpoint's depth, load.py) of the AR and of the NAR: self_attn.qkv_proj, self_attn.o_proj, mlp.gate_up_proj, mlp.down_proj. Saved under
 its key names, so the engine loads ours as it loads its:
     text_encoders.model.layers.N.<module>.lora_A.weight / lora_B.weight      (the AR)
     diffusion_model.model.layers.N.<module>.lora_A.weight / lora_B.weight    (the NAR)
@@ -70,7 +70,11 @@ def state_dict(loras: Dict[str, List[LoRALinear]], dtype=torch.bfloat16) -> Dict
 
 
 def load_into(loras: Dict[str, List[LoRALinear]], sd: Dict[str, torch.Tensor]):
-    """Back from a saved file (to go on from a checkpoint): A as saved, B unscaled."""
+    """Back from a saved file (to go on from a checkpoint): A as saved, B unscaled. HERESY 3491: a file of another depth is refused, not taken in part."""
+    mine = {m.ruach_key + ab for group in loras.values() for m in group for ab in (".lora_A.weight", ".lora_B.weight")}
+    if mine != set(sd):
+        raise ValueError(f"the save is another network's: {len(set(sd) - mine)} of its tensors have no place here and {len(mine - set(sd))} of ours are not in it "
+                         f"(e.g. {sorted(set(sd) ^ mine)[0]})")
     for group in loras.values():
         for m in group:
             m.lora_A.data.copy_(sd[m.ruach_key + ".lora_A.weight"].float())

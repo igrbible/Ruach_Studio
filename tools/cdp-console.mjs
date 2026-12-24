@@ -1626,7 +1626,7 @@ const mcCompact = await ev(`(() => { const g = [...document.querySelectorAll("#t
     instr: !!document.getElementById("instrumental").closest(".plan-head") && !/no vocals/.test(document.querySelector(".plan-head").textContent),
     loraHint: cs(document.querySelector("#loraPicker .lora-hint")).display, loraNotes: !!document.querySelector('[data-fold="loras"] > .label .lora-notes'),
     takesHead: cs(document.querySelector("#library .lib-head")).paddingTop }; })()`);
-check("the take's tools in framed groups (Make again a row of its own), the card's Style (once Prompt) and Lyrics folded on a new take; the seeds in Sampling and Denoising; Instrumental in the planning head, its words in its tip; the LoRA notes in a tip; the Takes head 7 px nearer the top",
+check("the take's tools in framed groups (Regenerate, once Make again, a row of its own; 3485), the card's Style (once Prompt) and Lyrics folded on a new take; the seeds in Sampling and Denoising; Instrumental in the planning head, its words in its tip; the LoRA notes in a tip; the Takes head 7 px nearer the top",
   mcCompact.framed && mcCompact.againRow && /^Style/.test(mcCompact.style) && mcCompact.folded && mcCompact.seeds && mcCompact.instr && mcCompact.loraHint === "none" && mcCompact.loraNotes &&
   mcCompact.takesHead === "11px", JSON.stringify(mcCompact));
 // HERESY 1169 (Viktor 08.10.2026: «Сделай растяжку трёх блоков кнопок на всю ширину колонки»): every row of the take's tools reaches the column's right edge
@@ -13274,20 +13274,21 @@ check("The LoRAs over the page: the button beside their name lifts the picker (n
 
 // HERESY 1169 · 1459 (Viktor 15.10.2026: «реструктурировать эти четыре блока и сделать более восприимчивым для глаза? Где возможно, SVG иконки»; «правой кнопкой мыши снятие точки с кривой»)
 section("A take's four blocks as lists with drawings; a right-click takes a wave's point out");
-const tt59 = await ev(`(() => { const o = {}, groups = ["tg-dl", "tg-refine", "tg-files", "tg-edit"], cvWas = window.ruachCv().tab;
+const tt59 = await ev(`(() => { const o = {}, groups = ["tg-dl", "tg-refine", "tg-files"], cvWas = window.ruachCv().tab;
   window.ruachCv("pass"); document.getElementById("cvFull").click();   /* HERESY 3127: every block is the full passport's */
-  o.rows = groups.map((g) => { const box = document.querySelector("#takeTools ." + g), row = box.querySelector(":scope > .tool-row");
+  const listOf = (g) => { const box = document.querySelector("#takeTools ." + g), row = box.querySelector(":scope > .tool-row");
     const btns = [...row.querySelectorAll(".btn")];
     return g + ":" + getComputedStyle(row).display + ":" + getComputedStyle(row).gridTemplateColumns.split(" ").length + ":" + btns.length + ":" +
-      btns.filter((b) => b.querySelector(".tl-ico svg.ui-ico") && b.querySelector(".tl-name")).length; }).join("|");
+      btns.filter((b) => b.querySelector(".tl-ico svg.ui-ico") && b.querySelector(".tl-name")).length; };
+  o.rows = groups.map(listOf).join("|"); o.edit = listOf("tg-edit");   // 3485: nine in Edit, as many columns as the frame holds
   o.caps = [...document.querySelectorAll("#takeTools .tool-cap")].map((c) => (c.querySelector(".tl-cap-ico svg") ? "svg:" : "none:") + c.textContent.trim()).join("|");
   o.wav = document.getElementById("dlTakeAudio").textContent.trim();
   o.icons = ["crop", "scissors", "gauge", "braces", "music", "spectrum", "folder"].every((n) => HeresyIcons.ui(n).indexOf("<svg") === 0);
   if (document.body.dataset.frame === "take") document.querySelector('.frame-big[data-frame="take"]').click();
   window.ruachCv(cvWas);
   return o; })()`);
-check("Download, Refiner, Files and Edit each a column of whole-width rows, every row a drawing and its name; each block's name with its own drawing; the WAV button still says its format",
-  tt59.rows === "tg-dl:grid:1:3:3|tg-refine:grid:1:2:2|tg-files:grid:1:3:3|tg-edit:grid:1:5:5" && /^svg:Download\|svg:Make again\|svg:Edit\|svg:Refiner\|svg:Files$/.test(tt59.caps) &&
+check("Download, Refiner and Files each a column of whole-width rows, Edit a row of its own in as many columns as fit (3485), every row a drawing and its name; each block's name with its own drawing; the WAV button still says its format",
+  tt59.rows === "tg-dl:grid:1:3:3|tg-refine:grid:1:3:3|tg-files:grid:1:3:3" && /^tg-edit:grid:[1-9]\d*:9:9$/.test(tt59.edit) && /^svg:Download\|svg:Regenerate\|svg:Edit\|svg:Refiner\|svg:Files$/.test(tt59.caps) &&
   /^[A-Z0-9]+$/.test(tt59.wav) && tt59.icons, JSON.stringify(tt59));
 const rc59 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, A = "test-1459/a/lora.safetensors", before = YueLoras.kept();
@@ -14634,6 +14635,31 @@ const ky79 = await ev(`(async () => {
 check("the selector: D♯m (E♭m) and F♯ (G♭) where a tie of six accidentals is, no E♭m of its own; a score in A♯m comes in written in B♭m, the same notes; «E♭ minor» in the style agrees with a score in D♯m",
   /^D#m=D♯m \(E♭m\)$/.test(ky79.dsharp) && /^F#=F♯ \(G♭\)$/.test(ky79.fsharp) && ky79.noEbm && /^Bbm\|B2 c2 d2 e2 \| f2 g2 a2 b2 \|/.test(ky79.respelled) && ky79.noClash, JSON.stringify(ky79));
 
+// HERESY 3482 (Discussions #53, SanFranRan 22.12.2026)
+section("The Key list: a key of the other mode is refused in words, the score untouched; New song lets the last song's key go; a new score in the other mode is said as it is");
+const ky3482 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {};
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+  const ids = ["title", "titleVersion", "style", "lyrics", "abc", "abcSeed", "lmSeed", "soundSeed"], was = Object.fromEntries(ids.map((i) => [i, $(i) ? $(i).value : ""])), wantWas = localStorage.getItem("yue2.wantKey"), cot = document.querySelector('input[name="cot"]:checked').value;
+  localStorage.removeItem("yue2.wantKey");
+  const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
+  const said = () => [...document.querySelectorAll(".toast")].map((t) => t.textContent).join(" | "), quiet = () => document.querySelectorAll(".toast").forEach((t) => t.remove());
+  const pick = (k) => { $("songKey").value = k; $("songKey").dispatchEvent(new Event("change", { bubbles: true })); }, keyOf = () => ($("abc").value.match(/^K:(.*)$/m) || [])[1];
+  const am = "X:1\\nT:t\\nM:4/4\\nL:1/8\\nK:Am\\nV: Vocal\\nA2 B2 c2 d2 | e2 f2 g2 a2 |\\n";
+  set("abc", ""); await wait(1500); set("abc", am); await wait(1500); quiet();
+  pick("D"); o.refused = said(); o.kept = $("abc").value === am && keyOf(); o.shown = $("songKey").value; o.want = localStorage.getItem("yue2.wantKey"); quiet();
+  pick("Dm"); o.moved = keyOf(); o.wantDm = localStorage.getItem("yue2.wantKey"); quiet();
+  $("newSong").click(); await wait(400); const yes = document.querySelector(".hd-back.is-on .btn.danger, .hd-back.is-on [data-ok], .hd-back.is-on button:last-of-type"); if (yes) yes.click(); await wait(500);
+  o.cleared = $("abc").value === ""; o.wantAfter = localStorage.getItem("yue2.wantKey"); o.listAfter = $("songKey").value; await wait(1400); quiet();
+  pick("D"); quiet(); set("abc", am); await wait(1700); o.arrived = keyOf(); o.arrivedSaid = said(); quiet();
+  ids.forEach((i) => { if ($(i)) set(i, was[i]); }); const c = document.querySelector('input[name="cot"][value="' + cot + '"]'); if (c) c.click();
+  await wait(1400); quiet(); if (wantWas === null) localStorage.removeItem("yue2.wantKey"); else localStorage.setItem("yue2.wantKey", wantWas);
+  return o; })()`);
+check("D major over a score in A minor: the score and the list stay in A minor, the reason said, nothing remembered; D minor moves it",
+  /stays in A minor/.test(ky3482.refused) && /D major/.test(ky3482.refused) && ky3482.kept === "Am" && ky3482.shown === "Am" && !ky3482.want && ky3482.moved === "Dm" && ky3482.wantDm === "Dm", JSON.stringify(ky3482));
+check("New song lets the key go: the list on «as written»; a minor plan wanted in D major goes to D minor and says so",
+  ky3482.cleared && !ky3482.wantAfter && ky3482.listAfter === "" && ky3482.arrived === "Dm" && /it is in D minor, not in D major/.test(ky3482.arrivedSaid) && !/as wanted/.test(ky3482.arrivedSaid), JSON.stringify(ky3482));
+
 // HERESY 1169 · 1480 (Viktor 16.10.2026: «сделай в Full полный проход при выбранном ключе… Каждый раз вручную генерить партитуру — гемор»)
 section("Full with a key chosen and no score: one Generate plans the score, moves it to the key and sings it");
 await mockClear();
@@ -14749,10 +14775,10 @@ const mn83 = await ev(`(async () => {
   cardOf(firstName).click(); await wait(300);
   o.back = idNow() === o.first;
   return o; })()`);
-check("the take's menu (1727): Edit (2810: Section editor…; Crop…, Remove a section…, Repeat a section…, Insert a part…, Speed…, Extend…, End at…, Fade in…, Trim to the text; 2692: Re-denoise…, Re-decode…), Regenerate under it (Regenerate with a new seed, Retake, Reuse, Re-render sound, Regenerate from…, Edit and re-render), both before the Library's Marks; Refiner (Spectrum, Lyrics check, Into the Refiner's bucket (1955), Write it from the sound)",
+check("the take's menu (1727): Edit (2810: Section editor…; Crop…, Remove a section…, Repeat a section…, Insert a part…, Speed…, Extend…, End at…, Fade in…, Trim to the text; 2692: Re-denoise…, Re-decode…), Regenerate under it (Regenerate with a new seed, Retake, Reuse, Re-render sound, Regenerate from…, Edit and re-render), both before the Library's Marks; Refiner (Spectrum, Lyrics check, Into the Refiner's bucket (1955), Transcribe this take: 3485, the frame's own name)",
   mn83.n >= 2 && /\|Edit\|Regenerate\|/.test(mn83.top) && /\|Refiner\|/.test(mn83.top) && mn83.top.indexOf("|Regenerate|") < mn83.top.indexOf("|Library|") && mn83.top.indexOf("|Marks|") < 0 &&   /* 1727; 2001: no Marks */
   mn83.again === "Regenerate with a new seed|Retake|Reuse|Re-render sound|Regenerate from…|Edit and re-render" &&   /* 1488: the regeneration first */
-  mn83.edit === "Section editor…|Crop…|Remove a section…|Repeat a section…|Insert a part…|Speed…|Extend…|End at…|Fade in…|Trim to the text|Re-denoise…|Re-decode…" &&   /* 2692: the sound's two, a section of their own */ mn83.refiner === "Spectrum|Lyrics check|Into the Refiner's bucket|Write it from the sound", JSON.stringify(mn83));
+  mn83.edit === "Section editor…|Crop…|Remove a section…|Repeat a section…|Insert a part…|Speed…|Extend…|End at…|Fade in…|Trim to the text|Re-denoise…|Re-decode…" &&   /* 2692: the sound's two, a section of their own */ mn83.refiner === "Spectrum|Lyrics check|Into the Refiner's bucket|Transcribe this take", JSON.stringify(mn83));
 check("  Download holds the card's files too: FLAC, the request, the score, MIDI, the markers, a loop",
   /\|FLAC\|/.test("|" + mn83.download + "|") && /Request\|Score\|MIDI\|Markers\|Loop…$/.test(mn83.download), mn83.download);
 check("  Make again › Retake on a take not in hand opens it into the card, in the Musician, and presses the card's own Retake once; Download › Request presses the card's Request",
@@ -27449,7 +27475,7 @@ const layout = await ev(`(() => { const h = document.getElementById("takeActions
     copies: document.querySelectorAll("#metaGrid .seed-copy").length, oldDelete: document.querySelectorAll("#deleteTake").length }; })()`);
 check("header: Favourite, Rename and Delete (red) as icons on the title line", layout.icons === "true,true,true" && layout.danger && layout.oldDelete === 1, JSON.stringify(layout));
 check("  the line under the title says age, length and render time, no seed", /long/.test(layout.eyebrow) && /made in/.test(layout.eyebrow) && !/seed/i.test(layout.eyebrow), layout.eyebrow);
-check("  the buttons sit in Download, Make again, Edit, Refiner and Files", layout.groups === "Download,Make again,Edit,Refiner,Files", layout.groups);   // HERESY 1356: Edit   // the Refiner room's door
+check("  the buttons sit in Download, Regenerate, Edit, Refiner and Files", layout.groups === "Download,Regenerate,Edit,Refiner,Files", layout.groups);   // HERESY 1356: Edit   // the Refiner room's door
 check("  the details are one compact card: Song | Sound | Preset (3124, the Shape band's place), LoRAs, the Licence (2658), then the seeds with copy buttons, then the medcard (HERESY 1399: Score Planner | Music Tokens | The run)",
   layout.sections === "Song,Sound,Preset,LoRAs,Licence,Score Planner,Music Tokens,The run" && layout.copies === 3, layout.sections);
 check("song info: model from the library entry, no precision row on a new song", meta?.Model === "BF16" && !("Precision" in meta) && !("Score" in meta));
@@ -41796,7 +41822,7 @@ const sh01 = await ev(`(async () => {
     o.ref = { bars: ref.querySelectorAll(".abcjs-bar").length, notes: ref.querySelectorAll(".abcjs-note").length }; ref.remove();
     const row = $("sheetRow");
     o.row = row ? { label: row.querySelector(".label").textContent, buttons: [...row.querySelectorAll("button")].map((b) => b.textContent).join(","),
-      under: !!(field.closest("label").nextElementSibling === row), tips: [...row.querySelectorAll("button")].every((b) => (b.dataset.tip || "").length > 40) } : null;
+      under: !!(field.closest("label").nextElementSibling === document.getElementById("wordsRow") && document.getElementById("wordsRow").nextElementSibling === row), tips: [...row.querySelectorAll("button")].every((b) => (b.dataset.tip || "").length > 40) } : null;
     title.value = "Sheet 3032"; field.value = ABC;
     $("sheetRead").click();
     await until(() => opened() && view().querySelector(".hz-stage svg"));
@@ -41854,14 +41880,14 @@ const sh01 = await ev(`(async () => {
     $("scoreDrawer").open = false;
   }
   return o; })()`);
-check("Supply Your Own Score has a row right under the box: Notation · Read as notation, Save as PDF, Print, each with its tip",
+check("Supply Your Own Score has a row under the box, right after By words (3490): Notation · Read as notation, Save as PDF, Print, each with its tip",
   !sh01.err && sh01.row && sh01.row.label === "Notation" && sh01.row.buttons === "Read as notation,Save as PDF,Print" && sh01.row.under && sh01.row.tips, JSON.stringify(sh01.row || sh01.err));
 check("  Read as notation: the viewer over the window, titled from the form, the passport's paper; every bar and note of the score as the passport engraves them, the key (one sharp), the meter, the tempo, Vocal and Ins by name, the chords, the words dressed",
   !sh01.err && sh01.view.open && sh01.view.title === "Sheet 3032 — your score" && sh01.view.paper && sh01.view.width > sh01.view.win * 0.8 &&
   sh01.ref.bars > 0 && sh01.view.bars === sh01.ref.bars && sh01.ref.notes > 0 && sh01.view.notes === sh01.ref.notes && /Vocal Melody/.test(sh01.view.names) && /Ins Melody/.test(sh01.view.names) &&
   sh01.view.chords === "C,D,Em,G" && sh01.view.key >= 1 && sh01.view.meter >= 1 && sh01.view.tempo >= 1 && sh01.view.dressed, JSON.stringify({ ref: sh01.ref, view: sh01.view }));
 check("  its bar: the paper, upright and on its side, Save as PDF and Print, all on, the paper the passport's own choice",
-  !sh01.err && sh01.view.toolsShown && sh01.view.tools === "Portrait,Landscape,Save as PDF,Print" && sh01.view.paperSel && sh01.view.enabled, JSON.stringify(sh01.view));
+  !sh01.err && sh01.view.toolsShown && sh01.view.tools === "Change by words\u2026,Portrait,Landscape,Save as PDF,Print" && sh01.view.paperSel && sh01.view.enabled, JSON.stringify(sh01.view));
 check("  the paper chosen there is the passport's too (its select and side, kept by the browser)",
   !sh01.err && sh01.paperShared.staffPaper === "a4" && sh01.paperShared.side === "true" && sh01.paperShared.stored === "a4/landscape" && sh01.paperShared.own === "true", JSON.stringify(sh01.paperShared));
 check("  Print: the passport's hidden print frame holds the title and the score's systems alone (no part of the Studio), every bar of the score, on A4 landscape, and calls print",
@@ -46619,12 +46645,12 @@ const dfs = await ev(`(() => {
 const dfu = (k) => (dfs.under && dfs.under[k]) || [];
 check("Defaults in mini sections: Player, Playback · Decoders, Expert settings, Experimental (2.2.0) (that one only beside Expert sampling) · Library, System, Hints (3333: System in the Library's part)",
   !dfs.none && JSON.stringify(dfs.heads) === JSON.stringify([["Player", "Playback"], ["Decoders", "Expert settings", "Experimental (2.2.0)"], ["Library", "System", "Hints"]]) && dfs.hidOff && dfs.shownOn, JSON.stringify(dfs.heads) + " " + dfs.hidOff + " " + dfs.shownOn);
-check("  the decoders apart, alone under their heading; each row under its own: playback's five, the system's three, Expert sampling, the three experiments; a take's reaction in the Library's part",
-  JSON.stringify(dfu("Decoders")) === JSON.stringify(["vaeActive"]) && ["yue2.clickPlay", "yue2.playNew", "yue2.dblPlay", "yue2.tailGuard", "yue2.liveSpectrum"].every((k) => dfu("Playback").indexOf(k) >= 0) && dfu("Playback").length === 5
+check("  the decoders apart, alone under their heading; each row under its own: playback's six (3487's among them), the system's three, Expert sampling, the three experiments; a take's reaction in the Library's part",
+  JSON.stringify(dfu("Decoders")) === JSON.stringify(["vaeActive"]) && ["yue2.clickPlay", "yue2.playNew", "yue2.dblPlay", "yue2.tailGuard", "yue2.singAgain", "yue2.liveSpectrum"].every((k) => dfu("Playback").indexOf(k) >= 0) && dfu("Playback").length === 6
     && ["yue2.sysbar", "yue2.waitAsk", "yue2.pwaPulse"].every((k) => dfu("System").indexOf(k) >= 0) && dfu("System").length === 3 && JSON.stringify(dfu("Expert settings")) === JSON.stringify(["yue2.samplingExpert"])
     && JSON.stringify(dfu("Experimental (2.2.0)")) === JSON.stringify(["yue2.daw.next", "yue2.takeCards", "yue2.cmpOne"]) && dfs.react, JSON.stringify(dfs.under));
-check("  nothing lost: the 18 switches and 9 choices of Defaults still there, each once; a decoder the engine labels by its folder shown by its family's name (RS x3 v3, RS x3 v3s), a label of its own kept",
-  dfs.n === 18 && dfs.defs === 9 && dfs.dup.length === 0 && JSON.stringify(dfs.fam) === JSON.stringify(["RS x3 v3", "RS x3 v3s", "RS x3 v1", "Standard"]), JSON.stringify({ n: dfs.n, defs: dfs.defs, dup: dfs.dup, fam: dfs.fam }));
+check("  nothing lost: the 19 switches (Sing again, 3487) and 9 choices of Defaults still there, each once; a decoder the engine labels by its folder shown by its family's name (RS x3 v3, RS x3 v3s), a label of its own kept",
+  dfs.n === 19 && dfs.defs === 9 && dfs.dup.length === 0 && JSON.stringify(dfs.fam) === JSON.stringify(["RS x3 v3", "RS x3 v3s", "RS x3 v1", "Standard"]), JSON.stringify({ n: dfs.n, defs: dfs.defs, dup: dfs.dup, fam: dfs.fam }));
 
 // HERESY 3333 (Viktor 08.12.2026 ~12:20: «В движке в умолчаниях перенеси в правую колонку перед подсказками блок СИСТЕМА. По вертикали нужно сбалансировать
 // правую и левую колонки. Или вообще даже три колонки сделать, потому как есть много места для этого, и тогда всё будет без прокрутки здесь.»): Engine → Defaults
@@ -46683,8 +46709,8 @@ check("  1920 × 1080 too: three columns, nothing to scroll with Expert's rows o
   check("  under 1200 px (1400 × 900) two columns: the player's part over the engine's on the left, the Library's with System and Hints on the right from the top; in a narrow card (800 × 900) one column, the three one under another",
     !!c && m2.card < 1200 && a.x === b.x && b.y >= a.y + a.h && c.x >= a.x + a.w && Math.abs(c.y - a.y) <= 1 && m1.parts.length === 3 && m1.parts.every((p) => p.x === m1.parts[0].x)
       && m1.parts[1].y >= m1.parts[0].y + m1.parts[0].h && m1.parts[2].y >= m1.parts[1].y + m1.parts[1].h, "1400: " + dflCols(m2) + " · 800: " + dflCols(m1)); }
-check("  nothing past the card's edge nor scrolled sideways at any of the four sizes; the 18 switches and 9 choices each once, #defTrashDays, #vaeActive, #pbRestSay and #defaultsReset once in the card",
-  Object.values(dfl).every((m) => m && m.spill.length === 0 && m.scrollX <= 0) && dflOrder.defs === 27 && dflOrder.dup.length === 0 && dflOrder.ids.every(Boolean),
+check("  nothing past the card's edge nor scrolled sideways at any of the four sizes; the 19 switches and 9 choices each once, #defTrashDays, #vaeActive, #pbRestSay and #defaultsReset once in the card",
+  Object.values(dfl).every((m) => m && m.spill.length === 0 && m.scrollX <= 0) && dflOrder.defs === 28 && dflOrder.dup.length === 0 && dflOrder.ids.every(Boolean),
   JSON.stringify({ spill: Object.fromEntries(Object.entries(dfl).map(([k, m]) => [k, m && m.spill])), defs: dflOrder.defs, dup: dflOrder.dup, ids: dflOrder.ids }));
 
 // HERESY 3334 (the verifier of 3333, 09.12.2026: a card of 1200 to about 1520 px in three columns cut the longest choices mid-word, «sofort, gestreamt mit
@@ -46820,6 +46846,104 @@ check("  the text at +4 pt (the ☰'s largest), set at 1280 × 800 with no resiz
     && dfg["1280+4"].en.box[1].x === dfg["1280+4"].en.box[0].x && dfg["1280+4"].en.box[2].x === dfg["1280+4"].en.box[0].x
     && dfgWhole(dfg["1280+0"], ["en"]) && dfg["1280+0"].en.cols === 2 && !dfg["1280+0"].en.one && !!dfg["1280+0"].en.give && dfg["1280+0"].en.font === dfg["1280"].en.font,
   "+4: " + dfgSay(dfg["1280+4"]) + " · 0: " + dfgSay(dfg["1280+0"]));
+
+// HERESY 3483 (after Fixou's prototype, PR #44): Send to VirtualDJ. The lab's own virtualdj.py behind the mock; a UDP socket of the suite's own stands for
+// VirtualDJ. Off (as it comes): no row in a take's menu, no button in the checked takes' bar, its fields not shown. On: the row sends the take to deck A and
+// the take it was made from to deck B; two checked go in the order they were checked; the page says «commands sent», never that a deck loaded
+section("Send to VirtualDJ (3483): off as it comes, no menu row, no button, its fields hidden; on, the take to deck A and the one it was made from to deck B, two checked in the order they were checked, two OSC messages by UDP and files in the export folder; the words in twelve languages");
+{
+  const { createSocket: udp83 } = await import("node:dgram");
+  const { readdirSync: ls83, copyFileSync: cp83, writeFileSync: wf83, mkdirSync: md83, existsSync: ex83, rmSync: rm83 } = await import("node:fs");
+  const A83 = "20261222-120002-vdj-minus-3483", B83 = "20261222-120001-vdj-full-3483", dir83 = TMP + "/vdj-" + process.pid;
+  const src83 = ls83(mockOutputs).find((n) => ex83(mockOutputs + "/" + n + "/meta.json") && ex83(mockOutputs + "/" + n + "/audio.wav"));
+  md83(dir83, { recursive: true });
+  [[B83, "Vdj Song 3483", ""], [A83, "Vdj Song 3483 \u00b7 minus", B83]].forEach(([n, title, parent], i) => {
+    const d = mockOutputs + "/" + n, sm = JSON.parse(readFileSync(mockOutputs + "/" + src83 + "/meta.json", "utf8"));
+    md83(d, { recursive: true });
+    cp83(mockOutputs + "/" + src83 + "/audio.wav", d + "/audio.wav");
+    wf83(d + "/meta.json", JSON.stringify(Object.assign(sm, { title, created: Math.floor(Date.now() / 1000) - 60 + i, favorite: false })));
+    wf83(d + "/request.json", JSON.stringify(Object.assign({ title, style: "rock", lyrics: "[Verse]\nla", instrumental: !!parent }, parent ? { parent } : {})));
+  });
+  const deck83 = udp83("udp4"), got83 = [];
+  deck83.on("message", (m) => got83.push(m));
+  await new Promise((r) => deck83.bind(0, "127.0.0.1", r));
+  const osc83 = () => got83.splice(0).map((m) => { const end = m.indexOf(0), at = end + 4 - (end % 4);
+    return m.length % 4 === 0 && m.subarray(at).equals(Buffer.from(",\0\0\0")) && m.subarray(end, at).every((b) => b === 0) ? m.subarray(0, end).toString() : "not OSC: " + m.toString("hex"); });
+  const vdj83 = (part) => ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), HC = window.HeresyCollection, $ = (id) => document.getElementById(id), o = {};
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+    const menu = async (name) => { window.ruachTakeMenu(name, 300, 200); await wait(200); return [...document.querySelectorAll(".hm-menu .hm-item")].find((b) => /VirtualDJ/.test(b.querySelector(".hm-label").textContent)) || null; };
+    const shut = async () => { document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); await wait(150); };
+    const type = async (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("change", { bubbles: true })); await wait(300); };
+    const toasts = () => [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent).filter((t) => /VirtualDJ/.test(t));
+    const tick = async (v) => { $("vdjOn").checked = v; $("vdjOn").dispatchEvent(new Event("change", { bubbles: true })); await wait(400); };
+    try { ${part} } catch (e) { o.err = String(e && e.stack || e); }
+    return o; })()`);
+  const was83 = await ev(`(() => ({ expert: localStorage.getItem("yue2.samplingExpert"), tab: document.body.dataset.tab || "create" }))()`);
+  const off83 = await vdj83(`
+    await window.ruachRefreshLibrary(); await wait(300);
+    o.ready = !!(await until(() => !$("vdjOn").disabled));
+    o.on = $("vdjOn").checked; o.set = $("vdjSet").hidden; o.bar = $("collVdj").hidden;
+    o.row = !!(await menu(${JSON.stringify(A83)})); o.menu = document.querySelectorAll(".hm-menu .hm-item").length; await shut();`);
+  const on83 = await vdj83(`
+    localStorage.setItem("yue2.samplingExpert", "1"); if (window.ruachPaintDefaults) window.ruachPaintDefaults();
+    await tick(true);
+    o.set = !$("vdjSet").hidden; o.why = $("vdjSay").textContent; o.port = $("vdjPort").value; o.host = $("vdjHost").value;
+    await type("vdjFolder", ${JSON.stringify(dir83 + "/none")}); o.none = $("vdjSay").textContent;
+    await type("vdjFolder", ${JSON.stringify(dir83)}); await type("vdjPort", ${JSON.stringify(String(deck83.address().port))}); o.say = $("vdjSay").textContent;
+    const it = await menu(${JSON.stringify(A83)}); o.label = it && it.querySelector(".hm-label").textContent;
+    if (it) it.click();
+    o.toast = await until(() => toasts().find((t) => /^Commands sent/.test(t))); await wait(200);`);
+  const one83 = osc83();
+  const two83 = await vdj83(`
+    [...document.querySelectorAll("#toasts .toast")].forEach((t) => t.remove());
+    const real = window.fetch, json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const row = (n, i) => ({ name: n, title: "Vdj Song " + i, created: Math.floor(Date.now() / 1000) - 60 + i, seconds: 60, favorite: false, kind: "generated", cot: "off", derived: [], hidden: false, workspaces: [],
+      rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false });
+    window.fetch = function (u) { return String((u && u.url) || u).startsWith("/lab/catalog") ? json({ takes: [${JSON.stringify(A83)}, ${JSON.stringify(B83)}].map(row), workspaces: [], trash_days: 0, locks: {}, pins: {}, frozen: [] }) : real.apply(this, arguments); };
+    try {
+      document.querySelector('.topbar [data-tab="collection"]').click(); await wait(300);
+      const all = document.querySelector('#collSide [data-place=""]'); if (all) all.click();
+      HC.reload(); await wait(500);
+      const box = (n) => document.querySelector('#collGrid .coll-card[data-name="' + n + '"] input[data-sel]');
+      await until(() => box(${JSON.stringify(A83)}) && box(${JSON.stringify(B83)}));
+      box(${JSON.stringify(B83)}).click(); await wait(150); o.at1 = $("collVdj").hidden;
+      box(${JSON.stringify(A83)}).click(); await wait(150); o.at2 = $("collVdj").checkVisibility(); o.drawn = !!$("collVdj").querySelector("svg");
+      const it = await menu(${JSON.stringify(A83)}); o.label = it && it.querySelector(".hm-label").textContent; await shut();
+      $("collVdj").click();
+      o.toast = await until(() => toasts().find((t) => /^Commands sent/.test(t))); await wait(200);
+      $("collSelNone").click(); await wait(100); o.at0 = $("collVdj").hidden;
+    } finally { window.fetch = real; HC.reload(); }`);
+  const pair83 = osc83(), files83 = ls83(dir83).flatMap((d) => ls83(dir83 + "/" + d).map((f) => d + "/" + f)).sort();
+  const words83 = await vdj83(`
+    const say = ["Send to VirtualDJ (experimental)", $("vdjOn").closest("label").dataset.tip, "VirtualDJ's address", $("vdjHost").dataset.tip, "Its OSC port (UDP)", $("vdjPort").dataset.tip, "Export folder on this computer",
+      $("vdjFolder").dataset.tip, "The same folder as VirtualDJ sees it", "empty: the same path", $("vdjSeen").dataset.tip, "Send to VirtualDJ", "Send 2 to VirtualDJ", $("collVdj").dataset.tip,
+      "deck A: this take \u00b7 deck B: the one it was made from", "Copying the audio for VirtualDJ\u2026", "Send to VirtualDJ is off: turn it on in Engine \u2192 Defaults", "Deck A and deck B are the same take",
+      "Not sent to VirtualDJ: The export folder is not there: /x", "Not saved: The export folder is not there: /x", "Not saved: The port is a number from 1 to 65535"];
+    o.missing = window.RuachI18n.langs.filter((l) => l.code !== "en").flatMap((l) => say.filter((s) => window.RuachI18n.look(s, l.code) === null).map((s) => l.code + ": " + s.slice(0, 40)));
+    o.n = window.RuachI18n.langs.length - 1;
+    o.ru = window.RuachI18n.look("Not saved: The export folder is not there: /x", "ru");
+    const lang = window.RuachI18n.lang(); window.RuachI18n.set("de"); await wait(200); o.de = $("vdjSay").textContent; window.RuachI18n.set(lang); await wait(200); o.back = $("vdjSay").textContent;`);
+  const end83 = await vdj83(`
+    await tick(false); o.on = $("vdjOn").checked; o.set = $("vdjSet").hidden; o.row = !!(await menu(${JSON.stringify(A83)})); await shut();
+    const e = ${JSON.stringify(was83.expert)}; if (e === null) localStorage.removeItem("yue2.samplingExpert"); else localStorage.setItem("yue2.samplingExpert", e);
+    if (window.ruachPaintDefaults) window.ruachPaintDefaults();
+    document.querySelector('.topbar [data-tab="${was83.tab}"]').click(); await wait(300);`);
+  deck83.close();
+  for (const d of [dir83, mockOutputs + "/" + A83, mockOutputs + "/" + B83]) rm83(d, { recursive: true, force: true });
+  await ev(`window.ruachRefreshLibrary().then(() => true, () => true)`);
+  const at83 = (deck, f) => `/vdj/deck/${deck}/load/"${dir83}/${f}"`, orig83 = "Vdj-Song-3483/Vdj-Song-3483-original.wav", take83 = "Vdj-Song-3483/Vdj-Song-3483-take-01.wav";
+  check("off as it comes, and off again at the end: no «Send to VirtualDJ» in a take's menu, no button in the bar, its fields hidden",
+    !off83.err && !end83.err && off83.ready && !off83.on && off83.set && off83.bar && !off83.row && off83.menu > 5 && !end83.on && end83.set && !end83.row, JSON.stringify({ off: off83, end: end83 }));
+  check("on: the fields with the defaults, what is missing said, a folder not there refused in words; the menu's row sends the take to deck A and the one it was made from to deck B, said as «commands sent»",
+    !on83.err && on83.set && on83.port === "19090" && on83.host === "127.0.0.1" && /^Choose the export folder/.test(on83.why) && /^Not saved: The export folder is not there/.test(on83.none) && /^Commands go to 127/.test(on83.say) &&
+    on83.label === "Send to VirtualDJ" && /deck A and deck B\. It sends no answer/.test(on83.toast || "") && JSON.stringify(one83) === JSON.stringify([at83(1, take83), at83(2, orig83)]), JSON.stringify({ one: one83, on: on83 }));
+  check("  two checked: the button only then; the first checked on deck A, the second on deck B; the files numbered, the originals once",
+    !two83.err && two83.at1 && two83.at2 && two83.drawn && two83.at0 && two83.label === "Send 2 to VirtualDJ" && !!two83.toast && pair83.length === 2 && /^\/vdj\/deck\/1\/load\/.*minus-take-01\.wav"$/.test(pair83[0]) &&
+    /^\/vdj\/deck\/2\/load\/.*minus-original\.wav"$/.test(pair83[1]) && files83.filter((f) => /-original\./.test(f)).length === 2, JSON.stringify({ pair: pair83.map((x) => x.split("/").pop()), files: files83, two: two83 }));
+  check("  its words in all twelve catalogs, a refusal inside «Not saved» too; the status line follows the page's language",
+    !words83.err && words83.n === 12 && words83.missing.length === 0 && /^Не сохранено: Папки экспорта/.test(words83.ru || "") && /^Befehle gehen an/.test(words83.de || "") && /^Commands go to/.test(words83.back || ""), JSON.stringify(words83));
+}
 
 section("page health");
 check("no script errors during the whole run", errors.length === 0, errors.slice(0, 3).join(" | ") || "none");

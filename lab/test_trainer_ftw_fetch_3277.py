@@ -34,7 +34,9 @@ def load(name, path):
     return m
 
 
-FILE = training.FTW_CKPT["bf16"]
+import trainer_bases  # noqa: E402   HERESY 3491
+CKPT = trainer_bases.BASES["YuE2-RS-FTW-4.6B"]["ckpt"]
+FILE = CKPT["bf16"]
 INC = "comfyui/" + FILE                                   # paths: repo
 REPO = "goldhub/YuE2-RS-FTW-4.6B_v2"
 V2 = "goldhub/Ruach_Studio_Models_v2"
@@ -45,7 +47,7 @@ ids = [v["id"] for v in e["variants"]]
 check(ids == ["bf16", "int8", "ftw-bf16"], "the Trainer's base offers bf16, int8 and ftw-bf16, in that order", ids)
 v = e["variants"][2]
 check(v["files"] == [paths.COMFY + "/checkpoints/" + FILE, paths.MISC + "/MERT-v2-FullSong/model.safetensors", weights.TRAINER_HEAD],
-      "ftw-bf16 is here when the trainer file lab/training.py reads for the 4.6B (FTW_CKPT bf16), MERT-v2-FullSong and the v9 head are (HERESY 3328)", v["files"])
+      "ftw-bf16 is here when the trainer file lab/training.py reads for the 4.6B (trainer_bases.py), MERT-v2-FullSong and the v9 head are (HERESY 3328)", v["files"])
 check(v.get("label") == "YuE2-RS-FTW-4.6B bf16" and v["size"] == "12.5 GB" and "goldhub/YuE2-RS-FTW-4.6B_v2" in v["note"] and "CC BY-NC-SA 4.0" in v["note"],
       "its row names the model, 12.5 GB with MERT and the tokenizer head, its repo and licence", v)
 check([x["files"][0] for x in e["variants"][:2]] == [paths.COMFY + "/checkpoints/yue2_3b_bf16.safetensors", paths.COMFY + "/checkpoints/yue2_3b_int8_convrot.safetensors"],
@@ -67,7 +69,7 @@ check(weights._picks(KIT, "trainer")[0][0] == ("trainer", "ftw-bf16" if weights.
 
 # ── where it lands: the map knows the 4.6B repo's comfyui/ for the trainer files only ──────────────────────────────────
 check(paths.hf_place(INC) == ("comfyui/", paths.COMFY + "/checkpoints"), f"comfyui/<trainer file> lands in {paths.COMFY}/checkpoints/", paths.hf_place(INC))
-check(paths.new_of("comfyui/" + training.FTW_CKPT["int8"]) == paths.COMFY + "/checkpoints/" + training.FTW_CKPT["int8"], "its int8 twin would too")
+check(paths.new_of("comfyui/" + CKPT["int8"]) == paths.COMFY + "/checkpoints/" + CKPT["int8"], "its int8 twin would too")
 check(paths.new_of("comfyui/comfyui-yue2-depth-from-checkpoint.patch") is None and "comfyui" not in paths.OLD_TOPS,
       "nothing else of comfyui/ has a place, and no 2.0.6 folder is moved by it")
 sh = (KIT / "launcher" / "paths.sh").read_text(encoding="utf-8")

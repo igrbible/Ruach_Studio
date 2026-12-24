@@ -1614,6 +1614,19 @@
     return (need ? tr("{0}: {1} at the peak on this machine (measured)").replace("{0}", q).replace("{1}", gbm(need)) : tr("{0}: not measured on this machine yet, the first run measures its peak").replace("{0}", q)) +
       (big ? "; " + tr("the largest card here has {0}").replace("{0}", gbm(big)) : "") + ".";
   }
+  // HERESY 3491: said before a run starts: whether the set's longest song fits the largest card given to training whole (the lab's count, bases[].song:
+  // MiB at the start, MiB a minute), or how much of one does; "" when the lab does not say, for a plugin's base, and for a run whose music half learns nothing
+  function songSaid(spec, set, roles) {
+    var row = baseRow(spec.base), p = ((state.data && state.data.prepared) || []).filter(function (x) { return x.name === set; })[0];
+    if (!row || !row.song || !p || !p.longest || !(spec.ar_loss_weight > 0)) return "";
+    var given = (Array.isArray(state.data.gpus) ? state.data.gpus : []).filter(function (c) { return !roles || !roles.train || roles.train.indexOf(c.index) >= 0; });
+    var big = given.reduce(function (m, c) { return Math.max(m, c.total_mb || 0); }, 0), nar = spec.rank || 32, ar = Math.max(4, Math.floor(nar / 2));
+    if (!big) return "";
+    var mins = (big - 600 - Math.max(0, ar + nar - 48) * 16 * (row.layers || 28) / 28 - row.song[0]) / row.song[1];   // 600: what a card never gives; 16 min: the model's own reach
+    var clock = Math.floor(p.longest / 60) + ":" + ("0" + Math.round(p.longest % 60)).slice(-2);
+    if (p.longest / 60 <= mins) return tr("The longest song of the set, {0}, fits the card whole.").replace("{0}", clock);
+    return tr("The largest card takes in a song of about {0} min whole on this base; of the set's longest, {1}, the music half hears the first part, as much as fits.").replace("{0}", Math.max(0, Math.min(16, Math.floor(mins)))).replace("{1}", clock);
+  }
   function askBase() {
     var cur = $("tr_base").value, keepIt = false;
     var items = [[B46, tr("The Studio's default model (38 layers): an adapter learnt on it sings on the model the Studio sings with.")],
@@ -1750,7 +1763,7 @@
         (arStill ? "\n\n" + tr("The AR's LR curve is not used: at AR speed 0 the AR does not learn.") : "") +
         (guard ? "\n\n" + tr("The meter and the guard: {0}.").replace("{0}", guard) : "") +
         (spec.preview_saves ? "\n\n" + tr("Each save sings a 20 s preview through the Studio's queue.") : "") +   // G9-4
-        (baseSaid ? "\n\n" + tr("On the base {0}.").replace("{0}", baseSaid) : ""), { ok: "Start training" });   // HERESY 2321   // HERESY 1752   // HERESY 1631   // 1166: "Train" is the step's name
+        (baseSaid ? "\n\n" + tr("On the base {0}.").replace("{0}", baseSaid) + " " + songSaid(spec, set, g && g.roles) : ""), { ok: "Start training" });   // HERESY 2321   // HERESY 1752   // HERESY 1631   // 1166: "Train" is the step's name
     }).then(function (ok) {
       if (!ok) return;
       return api("/train/run", spec).then(function () { toast("Training " + spec.name); state.sel = spec.name; keep("yue2.trRun", spec.name); state.newRun = false; return load().then(function () { showPane("run"); }); });

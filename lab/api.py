@@ -495,7 +495,7 @@ def _handle(method, path, query, body, headers, ctx):
         if method == "POST" and what == "reaper":
             midi = base64.b64decode(data["midi_b64"]) if data.get("midi_b64") else None
             z, info = ctx["rpp"].build(ctx["kit"], outputs, name, midi=midi, cache=ctx["cache"])
-            rel = str(z.relative_to(outputs / name))
+            rel = z.relative_to(outputs / name).as_posix()   # HERESY 3484: «derived\\…» is no path the engine serves
             return 200, dict(info, path=rel, url="/library/file?name=" + urllib.parse.quote(name) + "&path=" + urllib.parse.quote(rel),
                              bytes=z.stat().st_size)
 

@@ -17,7 +17,7 @@ def read(d):
         return {}
     if not isinstance(m, dict):
         return {}
-    return {k: v for k, v in m.items() if isinstance(v, dict) and (d / k).is_file()}
+    return {k.replace("\\", "/") if os.name == "nt" else k: v for k, v in m.items() if isinstance(v, dict) and (d / k).is_file()}   # HERESY 3484: marks kept on Windows with backslashes read as the page asks
 
 
 def mark(d, rel, rating=None, fav=None):
@@ -27,7 +27,7 @@ def mark(d, rel, rating=None, fav=None):
     p = (d / str(rel)).resolve()
     if base not in p.parents or not p.is_file() or p.name in (NAME, NAME + ".tmp"):
         raise ValueError(f"{rel} is no file made from this take")
-    rel = str(p.relative_to(d.resolve()))
+    rel = p.relative_to(d.resolve()).as_posix()   # HERESY 3484: the page asks by «derived/…» on Windows too
     marks = read(d)
     e = dict(marks.get(rel) or {})
     if rating is not None:

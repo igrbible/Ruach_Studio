@@ -200,17 +200,19 @@ class YuE2AR(YuE2Expert):
         # never touch embed_tokens.weight: the int8 checkpoint's table dequantizes the whole vocab on that property
         return self.model.embed_tokens(ids.to(self.device))
 
-    def prefill(self, inputs_embeds: torch.Tensor, return_hidden: bool = False):
+    def prefill(self, inputs_embeds: torch.Tensor, return_hidden: bool = False, keep_kv: bool = True):
         """Causal pass over [B, L, H]. Returns per-layer post-rope (k, v) as
-        [B, kv_heads, L, head_dim] plus (optionally) the final normed hidden."""
+        [B, kv_heads, L, head_dim] plus (optionally) the final normed hidden.
+        HERESY 3491: keep_kv False for a pass whose hidden alone is wanted: the cache comes back empty."""
         b, l, _ = inputs_embeds.shape
         positions = torch.arange(l, device=inputs_embeds.device)[None].expand(b, -1)
         cos, sin = rope_cos_sin(positions, self.cfg.head_dim, self.cfg.rope_theta)
         x = inputs_embeds
         cache: List[Tuple[torch.Tensor, torch.Tensor]] = []
         for layer in self.model.layers:
-            x, kv = self._run_layer(layer, x, cos, sin, None, True, True)
-            cache.append(kv)
+            x, kv = self._run_layer(layer, x, cos, sin, None, True, keep_kv)
+            if keep_kv:
+                cache.append(kv)
         hidden = self.model.norm(x) if return_hidden else None
         return cache, hidden
 

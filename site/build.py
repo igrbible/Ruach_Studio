@@ -157,6 +157,7 @@ def page_for(code, template, units, catalog):
             .replace("{{LANG}}", code.upper()).replace("{{LANGS}}", links).replace("{{ALTERNATES}}", alternates)
             .replace("{{VAE_STUDY}}", "/vae/study.%s.html" % code if code != "en" and (here / "vae" / ("study.%s.html" % code)).is_file() else "/vae/study.html")   # 11.11.2026: the study in the page's language once translated
             .replace("{{WHY_ARTICLE}}", "/article/why-own-studio.%s.html" % code if code != "en" and (here / "article" / ("why-own-studio.%s.html" % code)).is_file() else "/article/why-own-studio.html")   # 12–13.11.2026: the article «Why our own Studio…» in the page's language, the English where none is
+            .replace("{{FTW63}}", "/ftw-6.3b/index.%s.html" % code if code != "en" and (here / "ftw-6.3b" / ("index.%s.html" % code)).is_file() else "/ftw-6.3b/")   # 23.12.2026: the announcement of FTW 6.3B in the page's language
             .replace("{{FIRST_VISIT}}", FIRST_VISIT.replace("{{HAVE}}", json.dumps([c for c, _ in LANGS])) if code == "en" else ""))
     page = page.replace('content="assets/og.jpg"', 'content="%s/assets/og.jpg"' % SITE)
     # 03.12.2026 (Viktor: «Наше исследование по органике переведи ещё на русский и украинский… На сайте прикрути к этим языкам»): the paper
@@ -393,6 +394,11 @@ if __name__ == "__main__":
         vs_alt = "".join('\n    <xhtml:link rel="alternate" hreflang="%s" href="%s"/>' % (c, u) for c, u in vss)
         vs_alt += '\n    <xhtml:link rel="alternate" hreflang="x-default" href="%s/vae/%s"/>' % (SITE, vs("en"))
         urls += ["  <url>\n    <loc>%s</loc>%s\n  </url>\n" % (u, vs_alt) for c, u in vss]
+    f63 = [(c, SITE + "/ftw-6.3b/" + ("" if c == "en" else "index.%s.html" % c)) for c, _ in built if (here / "ftw-6.3b" / ("index.html" if c == "en" else "index.%s.html" % c)).is_file()]   # 23.12.2026: the announcement of FTW 6.3B
+    if f63:
+        f63_alt = "".join('\n    <xhtml:link rel="alternate" hreflang="%s" href="%s"/>' % (c, u) for c, u in f63)
+        f63_alt += '\n    <xhtml:link rel="alternate" hreflang="x-default" href="%s/ftw-6.3b/"/>' % SITE
+        urls += ["  <url>\n    <loc>%s</loc>%s\n  </url>\n" % (u, f63_alt) for c, u in f63]
     for land in ("open-source-suno-alternative", "yue2-comfyui-gguf"):
         if (here / land / "index.html").is_file():
             urls.append("  <url>\n    <loc>%s/%s/</loc>\n  </url>\n" % (SITE, land))

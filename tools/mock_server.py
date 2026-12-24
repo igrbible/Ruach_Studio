@@ -1131,7 +1131,11 @@ def make_handler(mock):
                 if found is not None:
                     spec = importlib.util.spec_from_file_location("lab_" + name, found)
                     m = importlib.util.module_from_spec(spec)
+                    if name == "virtualdj" and str(found.parent) not in sys.path:   # HERESY 3483: it reads places.py and winx.py beside it
+                        sys.path.append(str(found.parent))
                     spec.loader.exec_module(m)
+                    if name == "virtualdj":
+                        m.USER = tempfile.mkdtemp(prefix="ruach-mock-vdj-")
                     if name == "backups":
                         m.setup(tempfile.mkdtemp(prefix="ruach-mock-kit-"), mock.outputs)
                     if name == "llm_hosts":   # HERESY 2097: the Writer's hosts in a folder of the mock's, OpenRouter its stand-in
@@ -1142,6 +1146,20 @@ def make_handler(mock):
                 m = None
             LABMODS[name] = m
             return m
+
+        def virtualdj(self, fn):
+            """HERESY 3483: the lab's own lab/virtualdj.py on a settings folder of the mock's; its refusals as the lab sends them"""
+            m = self.labmod("virtualdj")
+            if m is None:
+                return self.error(404, "no lab/virtualdj.py beside the mock")
+            try:
+                return self.send(200, fn(m))
+            except m.Refused as e:
+                return self.error(409, str(e))
+            except FileNotFoundError as e:
+                return self.error(404, str(e))
+            except ValueError as e:
+                return self.error(400, str(e))
 
         def writer(self, fn):
             """the lab's own lab/writer.py answers, on the mock's folder; its refusals as the lab sends them"""
@@ -1207,6 +1225,8 @@ def make_handler(mock):
             if path == "/lab/lease":   # HERESY 2081: who holds the lease, as the lab says it
                 m = self.labmod("lease")
                 return self.send(200, m.state(q.get("scope", ""), q.get("id", ""))) if m else self.error(404, "no lab/lease.py beside the mock")
+            if path == "/lab/virtualdj":   # HERESY 3483
+                return self.virtualdj(lambda m: m.state(m.USER, q.get("scope", "")))
             if path == "/lab/backups":   # HERESY 2083: the lab's own backups.py on a folder of the mock's
                 m = self.labmod("backups")
                 return self.send(200, m.status()) if m else self.error(404, "no lab/backups.py beside the mock")
@@ -1581,6 +1601,22 @@ def make_handler(mock):
                     self.body()
                     mock.requests.append({"path": path, "refused": True, "inst": q.get("inst", "")})
                     return self.send(409, no)
+            if path in ("/lab/virtualdj", "/lab/virtualdj/send"):   # HERESY 3483: the settings; a sending, deck B the take's «parent» when none is named
+                raw = json.loads(self.body() or b"{}")
+                mock.requests.append({"path": path, "query": q, "body": raw})
+
+                def side(name):
+                    d = mock.outputs / name
+                    if not name or "/" in name or not (d / "audio.wav").is_file():
+                        raise FileNotFoundError("This take has no audio file: " + name)
+                    r = json.loads((d / "request.json").read_text(encoding="utf-8"))
+                    return {"take": name, "title": r.get("title") or name, "audio": d / "audio.wav"}, str(r.get("parent") or "")
+
+                def sent(m):
+                    a, up = side(str(raw.get("a") or ""))
+                    b = raw.get("b") or up
+                    return m.deliver(m.USER, q.get("scope", ""), a, side(b)[0] if b else None)
+                return self.virtualdj(sent if path.endswith("/send") else lambda m: m.put(m.USER, q.get("scope", ""), raw))
             if path == "/lab/art/remove":   # HERESY 2175: a cover taken off, a POST under the lease as the lab takes it; a name with «noart» answered as a take
                 import json as _json      # without one (409, the lab's words), each sending kept with the page it names
                 name = str(_json.loads(self.body() or b"{}").get("name") or "")
