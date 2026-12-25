@@ -11744,7 +11744,7 @@ RuachI18n.add("he", {
 "To bring back": "יוחזרו",
 "Free on the disk": "מקום פנוי בדיסק",
 "Under a new name": "בשם חדש",
-"Another song here has the same folder name: this one gets a number after its name, and its children, workspaces and marks follow it": "לשיר אחר כאן יש אותו שם תיקייה: השיר הזה יקבל מספר אחרי שמו, והצאצאים, המרחבים והסימונים שלו ילכו אחריו",
+"Another song here has the same folder name, or the name has letters the player does not take (not Latin): the song's folder is named anew, its title stays, and its children, workspaces and marks follow it": "לשיר אחר כאן יש אותו שם תיקייה, או שבשם יש אותיות שהנגן אינו מקבל (לא לטיניות): תיקיית השיר מקבלת שם חדש, הכותרת נשארת, והצאצאים, המרחבים והסימונים שלו הולכים אחריו",
 "Workspaces the songs go into": "מרחבים שהשירים ייכנסו אליהם",
 "Songs with ratings and marks": "שירים עם דירוגים וסימונים",
 "Notes of yours on songs": "ההערות שלך על שירים",

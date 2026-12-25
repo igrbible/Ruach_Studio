@@ -11841,7 +11841,7 @@ RuachI18n.add("ja", {
 "To bring back": "戻す曲",
 "Free on the disk": "ディスクの空き",
 "Under a new name": "新しい名前で",
-"Another song here has the same folder name: this one gets a number after its name, and its children, workspaces and marks follow it": "ここの別の曲が同じフォルダー名を使っています。この曲は名前の後に番号が付き、派生した曲、ワークスペース、マークもそれに従います",
+"Another song here has the same folder name, or the name has letters the player does not take (not Latin): the song's folder is named anew, its title stays, and its children, workspaces and marks follow it": "ここの別の曲が同じフォルダー名を使っているか、名前にプレーヤーが受け付けない文字（ラテン文字以外）があります。曲のフォルダーには新しい名前が付き、タイトルはそのまま残り、派生した曲、ワークスペース、マークもそれに従います",
 "Workspaces the songs go into": "曲が入るワークスペース",
 "Songs with ratings and marks": "評価やマークのある曲",
 "Notes of yours on songs": "曲に付けたメモ",

@@ -11841,7 +11841,7 @@ RuachI18n.add("zh", {
 "To bring back": "将找回",
 "Free on the disk": "磁盘剩余空间",
 "Under a new name": "使用新名称",
-"Another song here has the same folder name: this one gets a number after its name, and its children, workspaces and marks follow it": "这里另一首歌曲用了同样的文件夹名：这一首会在名称后加编号，它的衍生歌曲、工作区和标记都会跟随",
+"Another song here has the same folder name, or the name has letters the player does not take (not Latin): the song's folder is named anew, its title stays, and its children, workspaces and marks follow it": "这里另一首歌曲用了同样的文件夹名，或名称中有播放器不接受的字母（非拉丁字母）：歌曲的文件夹会得到新名称，标题保持不变，它的衍生歌曲、工作区和标记都会跟随",
 "Workspaces the songs go into": "歌曲将进入的工作区",
 "Songs with ratings and marks": "带评价和标记的歌曲",
 "Notes of yours on songs": "你给歌曲写的笔记",

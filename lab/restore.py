@@ -20,6 +20,7 @@ Standard library and the lab's own modules only."""
 import contextlib
 import copy
 import gzip
+import hashlib
 import json
 import ntpath
 import os
@@ -28,6 +29,7 @@ import shutil
 import tempfile
 import threading
 import time
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -43,7 +45,8 @@ MARGIN = places.MARGIN                  # a copy wants this much more free room 
 BIG = 64 * 1024 * 1024                  # a JSON larger than this is not read
 CHUNK = 4 * 1024 * 1024
 SAMPLES, PIECE = 16, 64 * 1024          # two sounds of one size are the same when these many pieces of them are
-NAME_BYTES = 240                        # a folder's name in bytes: Linux takes 255, a Cyrillic letter is two
+NAME_BYTES = 200                        # the longest folder name the engine plays (library_name_ok)
+PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,199}")
 AGE = 3600                              # a look older than this is taken again
 TAKE_KEYS = {"parent", "copied_from", "from", "take", "child"}   # where a song's own files name another song
 WRITER_RE = re.compile(r"^[0-9a-f]{12}\.json$")
@@ -312,14 +315,14 @@ def same(a, b):
 
 
 def _fit(name):
-    """a folder's name the Studio takes on every system (lineage.bad_take), short enough for this disk; the same name when it is one already"""
-    n = name
-    if lineage.bad_take(n):
-        n = name_rule.cleaned(n, 180, file=True).lstrip("-~. ") or "song"
-        n = "song" if lineage.bad_take(n) else n
-    if len(n.encode("utf-8", "replace")) > NAME_BYTES:
-        n = n.encode("utf-8", "replace")[:NAME_BYTES].decode("utf-8", "ignore").rstrip(". ")
-    return n
+    """the folder's name a song comes under: its own where the player takes it. HERESY 3498 (the Windows soak of 2.2.2, the same on Linux): the engine
+    lists a folder of any name and plays only one of Latin letters, digits, «-», «_» and «.» (library_name_ok), so «Мой трек 1» came whole and stood
+    silent in the Library. Such a song gets a plain name with a mark of its own one at the end, the same at every run; its title is not touched."""
+    if PLAIN.fullmatch(name) and ".." not in name and not lineage.bad_take(name):
+        return name
+    n = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    n = re.sub(r"[^A-Za-z0-9_]+", "-", n).strip("-_")[:60].rstrip("-_") or "song"
+    return n + "-" + hashlib.sha1(name.encode("utf-8", "surrogatepass")).hexdigest()[:8]
 
 
 def _numbered(name, k):
@@ -471,6 +474,9 @@ def _look(src, jid):
                 broken.append(n)
                 continue
             new, k = _fit(n), 1
+            if new != n and _json(out / n / "meta.json") is not None and same(d, str(out / n)):   # copied here by hand under its own name before
+                here[n] = to[n] = n
+                continue
             tried = {n, _numbered(new, 2)}                 # HERESY 3497: the names it may have come under before; one of them may lie in the Trash
             while True:                                    # its own name, or the first NAME-2, -3… that is free here or is this song brought before
                 at = out / new
@@ -801,6 +807,10 @@ def _run(plan, also):
                 _copy_tree(b["src"], tmp, tick)
                 if b["mend"]:
                     _write_json(os.path.join(tmp, "meta.json"), b["mend"], 4)
+                if _fit(b["from"]) != b["from"]:         # HERESY 3498: with no title of its own the folder's old name is all it was known by
+                    card = _json(os.path.join(tmp, "meta.json"))
+                    if isinstance(card, dict) and not str(card.get("title") or "").strip():
+                        _write_json(os.path.join(tmp, "meta.json"), dict(card, title=b["from"].encode("utf-8", "replace").decode()), 4)
                 for p in Path(_long(tmp)).glob("*.json"):
                     _follow(p, to)
                 for p in Path(_long(tmp)).glob("derived/*/*.json"):

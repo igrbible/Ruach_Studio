@@ -11962,7 +11962,7 @@ RuachI18n.add("el", {
 "To bring back": "Θα επιστρέψουν",
 "Free on the disk": "Ελεύθερα στον δίσκο",
 "Under a new name": "Με νέο όνομα",
-"Another song here has the same folder name: this one gets a number after its name, and its children, workspaces and marks follow it": "Ένα άλλο τραγούδι εδώ έχει το ίδιο όνομα φακέλου: αυτό παίρνει έναν αριθμό μετά το όνομά του, και οι απόγονοι, οι χώροι και τα σημάδια του το ακολουθούν",
+"Another song here has the same folder name, or the name has letters the player does not take (not Latin): the song's folder is named anew, its title stays, and its children, workspaces and marks follow it": "Ένα άλλο τραγούδι εδώ έχει το ίδιο όνομα φακέλου, ή το όνομα έχει γράμματα που το πρόγραμμα αναπαραγωγής δεν δέχεται (όχι λατινικά): ο φάκελος παίρνει νέο όνομα, ο τίτλος μένει, και οι απόγονοι, οι χώροι και τα σημάδια του το ακολουθούν",
 "Workspaces the songs go into": "Χώροι όπου μπαίνουν τα τραγούδια",
 "Songs with ratings and marks": "Τραγούδια με βαθμολογίες και σημάδια",
 "Notes of yours on songs": "Σημειώσεις σου για τραγούδια",

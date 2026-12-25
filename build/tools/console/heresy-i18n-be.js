@@ -11958,7 +11958,7 @@ RuachI18n.add("be", {
 "To bring back": "Вернуцца",
 "Free on the disk": "Вольна на дыску",
 "Under a new name": "Пад новай назвай",
-"Another song here has the same folder name: this one gets a number after its name, and its children, workspaces and marks follow it": "Папку з такой назвай тут ужо займае іншая песня: гэтая атрымае нумар пасля назвы, а яе нашчадкі, прасторы і адзнакі пойдуць за ёй",
+"Another song here has the same folder name, or the name has letters the player does not take (not Latin): the song's folder is named anew, its title stays, and its children, workspaces and marks follow it": "Папку з такой назвай тут ужо займае іншая песня, або ў назве ёсць літары, якіх плэер не прымае (не лацінскія): папка песні атрымае новую назву, загаловак застанецца, а нашчадкі, прасторы і адзнакі пойдуць за ёй",
 "Workspaces the songs go into": "Прастор, куды яны стануць",
 "Songs with ratings and marks": "Песень з адзнакамі і пазнакамі",
 "Notes of yours on songs": "Тваіх нататак да песень",

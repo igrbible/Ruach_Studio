@@ -11846,7 +11846,7 @@ RuachI18n.add("fr", {
 "To bring back": "À ramener",
 "Free on the disk": "Libre sur le disque",
 "Under a new name": "Sous un nouveau nom",
-"Another song here has the same folder name: this one gets a number after its name, and its children, workspaces and marks follow it": "Une autre chanson ici porte le même nom de dossier : celle-ci reçoit un numéro après son nom, et ses descendantes, ses espaces et ses marques la suivent",
+"Another song here has the same folder name, or the name has letters the player does not take (not Latin): the song's folder is named anew, its title stays, and its children, workspaces and marks follow it": "Une autre chanson ici porte le même nom de dossier, ou le nom a des lettres que le lecteur n'accepte pas (non latines) : le dossier de la chanson est renommé, son titre reste, et ses descendantes, ses espaces et ses marques la suivent",
 "Workspaces the songs go into": "Espaces où vont les chansons",
 "Songs with ratings and marks": "Chansons avec notations et marques",
 "Notes of yours on songs": "Tes notes sur des chansons",

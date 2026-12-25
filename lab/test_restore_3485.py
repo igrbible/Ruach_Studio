@@ -120,6 +120,8 @@ def marks(kit):
 base = Path(tempfile.mkdtemp(prefix="claude-restore-"))
 S1, S2, S3, BIG1 = os.urandom(200_000), os.urandom(150_000), os.urandom(90_000), os.urandom(3_000_000)
 A, B, C, H1, E1 = "20260901-101010-first-a", "20260901-101011-first-b", "20260902-090000-child", "שיר ראשון", "Мой трек 1"
+HN, EN = restore._fit(H1), restore._fit(E1)                # HERESY 3498: the names they come under
+WAS = {H1: HN, E1: EN}
 try:
     print("an old Studio brought into a new one")
     old, new = studio(base, "Старая Студия"), studio(base, "new")
@@ -163,7 +165,7 @@ try:
     j = look(old)
     f = j.get("found") or {}
     check("the look: six songs, one here, one in the Trash, four to bring", (f.get("songs"), f.get("here"), f.get("trash"), f.get("bring")) == (6, 1, 1, 4), str(f))
-    check("  the one of the same name with another sound comes under a new name", f.get("renamed") == [[B, B + "-2"]], str(f.get("renamed")))
+    check("  the one of the same name with another sound comes under a new name", sorted(f.get("renamed")) == sorted([[B, B + "-2"], [H1, HN], [E1, EN]]), str(f.get("renamed")))
     check("  its size and the room said", f.get("bytes", 0) > 3_200_000 and f.get("free", 0) > 0 and f["margin"] == 1 << 30)
     m = f.get("marks") or {}
     check("  the workspaces, the ratings, the playlist and the albums counted", m.get("workspaces") == 4 and m.get("ratings") == 3 and m.get("playlist") == 2 and m.get("albums") == 1 and m.get("notes") == 3, str(m))
@@ -175,7 +177,7 @@ try:
     B2 = B + "-2"
     check("the copy: done, four songs", j["phase"] == "done" and j["made"]["songs"] == 4 and j["done"] == j["total"], str(j))
     check("  the source is byte for byte as it was, its times too", tree(old) == before)
-    check("  every file whole", all((nouts / (B2 if n == B else n) / "audio.wav").read_bytes() == (outs / n / "audio.wav").read_bytes() for n in (B, C, H1, E1)))
+    check("  every file whole", all((nouts / (B2 if n == B else WAS.get(n, n)) / "audio.wav").read_bytes() == (outs / n / "audio.wav").read_bytes() for n in (B, C, H1, E1)))
     check("  what was here is untouched", {k: v for k, v in tree(nouts).items() if k in mine} == mine)
     check("  the files made from a song and their marks came", (nouts / C / "derived/stems-1/voice.flac").is_file() and (nouts / C / "derived/stems-1/marks.json").is_file())
     req, man = json.loads((nouts / C / "request.json").read_text()), json.loads((nouts / C / "derived/stems-1/manifest.json").read_text())
@@ -190,8 +192,8 @@ try:
     check("  sections with their parents, no empty workspace, no name of a song that is not here",
           d["workspaces"]["Album / Drafts"] == [C] and "Album" in d["workspaces"] and "Empty one" not in d["workspaces"] and "gone" not in json.dumps(d))
     check("  the rating here wins, the missing ones come under the new name", d["ratings"] == {A: -1, B2: -1, C: 1}, str(d["ratings"]))
-    check("  the notes: mine kept, theirs added", d["notes"] == {B: "mine", A: "old note", C: "keep the bridge", H1: "שלום"}, str(d["notes"]))
-    check("  🔥, a reaction, the protection, hidden, played", d["fire"] == [C] and d["reacts"] == {H1: "love"} and d["protected"] == [C] and d["hidden"] == [B2] and C in d["played"])
+    check("  the notes: mine kept, theirs added", d["notes"] == {B: "mine", A: "old note", C: "keep the bridge", HN: "שלום"}, str(d["notes"]))
+    check("  🔥, a reaction, the protection, hidden, played", d["fire"] == [C] and d["reacts"] == {HN: "love"} and d["protected"] == [C] and d["hidden"] == [B2] and C in d["played"])
     check("  made again from: both names followed", d["regen_of"] == {B2: A}, str(d["regen_of"]))
     check("  the emoji, the note, the lock, the ice and the world of a workspace", d["ws_emoji"].get("Album") == "🎻" and d["ws_notes"]["My songs"] == "all of them" and d["locks"] == {"Album": {"tracks": True}} and d["frozen"] == ["Ледник"] and d["ws_realm"] == {"Чтец": "reader"})
     check("  the playlist: mine first, then theirs, a whole workspace too", d["playlist"] == [B, C, "@ws:My songs"], str(d["playlist"]))
@@ -199,7 +201,7 @@ try:
     check("  the pins", d["pins"].get("My songs") == [B2] and d["pins"].get("") == [A], str(d["pins"]))
     check("  the marks as they stood before are kept beside", len(list((new / "user").glob("collection.before-restore-*.json"))) == 1)
     cat = collection.catalog(nouts, new / "user")
-    check("  the Librarian reads it all", sorted(r["name"] for r in cat["takes"]) == sorted([A, B, B2, C, H1, E1]) and [r["title"] for r in cat["takes"] if r["name"] == A] == ["Renamed since"])
+    check("  the Librarian reads it all", sorted(r["name"] for r in cat["takes"]) == sorted([A, B, B2, C, HN, EN]) and [r["title"] for r in cat["takes"] if r["name"] == A] == ["Renamed since"])
 
     print("a second run")
     now, dd = tree(nouts), marks(new)
@@ -294,7 +296,7 @@ try:
     restore._copy_file = held
     j = bring(old)
     restore._copy_file = real
-    check("a held file: its song is named, the others come", j["phase"] == "done" and [x["name"] for x in j["made"]["failed"]] == [E1] and not (k4 / "outputs" / E1).exists() and (k4 / "outputs" / H1).is_dir(), str(j["made"]))
+    check("a held file: its song is named, the others come", j["phase"] == "done" and [x["name"] for x in j["made"]["failed"]] == [E1] and not (k4 / "outputs" / EN).exists() and (k4 / "outputs" / HN).is_dir(), str(j["made"]))
     (k4 / "outputs" / restore.HOLD / "s0").mkdir(parents=True)
     restore.sweep()
     check("the lab's start clears a hold left by a crash", not (k4 / "outputs" / restore.HOLD).exists())
@@ -335,7 +337,7 @@ try:
     j = bring(old)
     d = marks(k6)
     check("a frozen workspace is left as it stands, and said", d["workspaces"]["My songs"] == [] and j["made"]["marks"]["frozen"] == ["My songs"], str(j))
-    check("a workspace of the same name in the other world is another workspace", d["workspaces"]["Чтец"] == [C] and d["workspaces"]["Чтец 2"] == [H1] and d["ws_realm"] == {"Чтец 2": "reader"}, str(d["workspaces"]))
+    check("a workspace of the same name in the other world is another workspace", d["workspaces"]["Чтец"] == [C] and d["workspaces"]["Чтец 2"] == [HN] and d["ws_realm"] == {"Чтец 2": "reader"}, str(d["workspaces"]))
     check("a song with a mark of its own keeps its own", d["gems"] == [C] and C not in d["ratings"] and d["fire"] == [])
     check("an album of the same name is joined", d["albums"][0]["items"] == [C, A], str(d["albums"]))
 
@@ -425,7 +427,7 @@ try:
     j = bring(old)
     restore._copy_file = real
     check("a second lab's start leaves the hold of a running copy alone: every song whole", codes == [0, 0, 0] and j["phase"] == "done" and j["made"]["songs"] == 6 and not j["made"]["failed"]
-          and all((k8 / "outputs" / n / "audio.wav").read_bytes() == (outs / n / "audio.wav").read_bytes() for n in (A, B, C, H1, E1)), str((codes, j)))
+          and all((k8 / "outputs" / WAS.get(n, n) / "audio.wav").read_bytes() == (outs / n / "audio.wav").read_bytes() for n in (A, B, C, H1, E1)), str((codes, j)))
     (k8 / "outputs" / restore.HOLD / "s0").mkdir(parents=True)
     fd = restore._lock()
     j = look(nm)
@@ -505,13 +507,13 @@ try:
         here(k11)
         sent = lambda x: json.dumps(x, ensure_ascii=False).encode()   # noqa: E731  (as lab.py's send does)
         j = look(rw)
-        check("a name that is no UTF-8 can be sent to the page, a damaged one too", sent(restore.status()) and j["found"]["renamed"] == [["?????", "song"]] and j["found"]["broken"] == ["??"], ascii(j))
+        check("a name that is no UTF-8 can be sent to the page, a damaged one too", sent(restore.status()) and j["found"]["renamed"][0][0] == "?????" and restore.PLAIN.fullmatch(j["found"]["renamed"][0][1]) and j["found"]["broken"] == ["??"], ascii(j))
         restore._copy_file = lambda *a: (_ for _ in ()).throw(OSError(5, "Input/output error"))
         restore.start({"id": j["found"]["id"]})
         j = wait(*ENDS)
         restore._copy_file = real
         check("  and one that did not copy", sent(restore.status()) and j["made"]["failed"][0]["name"] == "?????", ascii(j))
-        check("  and it comes whole", bring(rw)["made"]["songs"] == 1 and (k11 / "outputs/song/audio.wav").read_bytes() == S1)
+        check("  and it comes whole", bring(rw)["made"]["songs"] == 1 and next((k11 / "outputs").glob("song-????????")).joinpath("audio.wav").read_bytes() == S1)
         check("  the old Studios nearby can be sent", sent(restore.find()))
 
     fam, k12 = studio(base, "family"), studio(base, "k12")
@@ -579,6 +581,26 @@ wait(() => console.log(JSON.stringify([window.HeresyRestore.state().view, box.qu
         j["found"]["owed"] = 1
         w = window(j)
         check("  marks owed from a run cut short: the button is there", w[:5] == ("found", False, False, False, True), w)
+
+    print("HERESY 3498: a song under a name the player does not take comes under a plain one")
+    ok = lambda n: 0 < len(n) <= 200 and all(c.isascii() and (c.isalnum() or c in "-_.") for c in n) and n[0] != "." and ".." not in n   # noqa: E731  (library_name_ok, yue-server.cpp)
+    odd = ["Мой трек 1", "Мой трек 2", "שיר ראשון", "Été à Paris", "a b", "x" * 260, "я" * 100, "-dash", "two..dots", "曲", "plain", "20260901-101010-first-a", "v1.2_final"]
+    fit = [restore._fit(n) for n in odd]
+    check("every such name is one the engine plays, each its own, the same at every run; a plain one stays", all(map(ok, fit)) and len(set(fit)) == len(odd) and fit == [restore._fit(n) for n in odd] and fit[-3:] == odd[-3:], fit)
+    check("  a number after the longest one still fits", ok(restore._numbered("x" * 200, 12)) and restore._numbered("x" * 200, 12).endswith("-12"))
+    cy, k14 = studio(base, "cy"), studio(base, "new-3498")
+    song(cy / "outputs", E1, S1, " ")
+    (cy / "outputs" / E1 / "meta.json").write_text('{"created": 5}')
+    song(cy / "outputs", "20260904-000000-kid", S2, "Kid", parent=E1)
+    song(cy / "outputs", H1, S3, "שיר שלי")
+    song(k14 / "outputs", H1, S3, "copied by hand")
+    here(k14)
+    j = bring(cy)
+    o = k14 / "outputs"
+    read = lambda n, f="meta.json": json.loads((o / n / f).read_text(encoding="utf-8"))   # noqa: E731
+    check("the song without a title keeps the folder's old name as its title; its child points at the new one", j["made"]["songs"] == 2 and read(EN).get("title") == E1 and read("20260904-000000-kid", "request.json")["parent"] == EN, str(j["made"]))
+    check("  one copied here by hand before is here already, not brought twice", (o / H1).is_dir() and not (o / HN).exists() and read(H1)["title"] == "copied by hand")
+    check("  a second run brings nothing", look(cy)["found"]["bring"] == 0)
 finally:
     shutil.rmtree(base, ignore_errors=True)
 print(f"\n{passed} passed, {failed} failed")

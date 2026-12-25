@@ -147,7 +147,7 @@
         // the rest under a fold: the window stays short for the one who only wants the songs back
         '<details class="rst-more"' + (W.more ? " open" : "") + "><summary>" + esc(tr("More")) + '</summary><div class="rst-rows">' + row("Free on the disk", size(f.free)) +
         (f.trash ? row("In the Trash here, left there", num(f.trash)) : "") +
-        (f.renamed.length ? row("Under a new name", num(f.renamed.length), tr("Another song here has the same folder name: this one gets a number after its name, and its children, workspaces and marks follow it")) : "") +
+        (f.renamed.length ? row("Under a new name", num(f.renamed.length), tr("Another song here has the same folder name, or the name has letters the player does not take (not Latin): the song's folder is named anew, its title stays, and its children, workspaces and marks follow it")) : "") +
         (m.notes ? row("Notes of yours on songs", num(m.notes)) : "") + (m.playlist ? row("Added to the playlist", num(m.playlist)) : "") + (m.albums ? row("Albums", num(m.albums)) : "") +
         '</div><p class="row-hint">' + esc(tr("Not brought: the settings, the saved styles, the Videographer's plans, the models and the training sets.")) + "</p></details>" +
         (f.songs && !f.has_marks ? '<p class="row-hint">' + esc(tr("No workspaces or ratings were found with these songs: they will stand under “Not in a workspace”.")) + "</p>" : "") +

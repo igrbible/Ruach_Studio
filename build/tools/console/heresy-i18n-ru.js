@@ -11963,7 +11963,7 @@ RuachI18n.add("ru", {
 "To bring back": "Вернутся",
 "Free on the disk": "Свободно на диске",
 "Under a new name": "Под новым именем",
-"Another song here has the same folder name: this one gets a number after its name, and its children, workspaces and marks follow it": "Папка с таким именем здесь уже занята другой песней: эта получит номер после имени, а её потомки, пространства и отметки пойдут за ней",
+"Another song here has the same folder name, or the name has letters the player does not take (not Latin): the song's folder is named anew, its title stays, and its children, workspaces and marks follow it": "Папка с таким именем здесь уже занята другой песней, или в имени есть буквы, которых плеер не принимает (не латинские): папка песни получит новое имя, название останется, а потомки, пространства и отметки пойдут за ней",
 "Workspaces the songs go into": "Пространств, куда они встанут",
 "Songs with ratings and marks": "Песен с оценками и отметками",
 "Notes of yours on songs": "Твоих заметок к песням",
