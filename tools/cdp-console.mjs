@@ -10891,7 +10891,7 @@ const ar49 = await ev(`(async () => {
   const wsMenu = async (w) => { const b = document.querySelector('#collSide [data-ws-menu="' + CSS.escape(w) + '"]'); if (!b) return false; b.click(); await wait(300); return true; };
   try {
     document.querySelector('.topbar [data-tab="collection"]').click(); window.HeresyCollection.reload(); await wait(500);
-    await until(() => document.querySelector('#collSide [data-place="Old"]'), 3000);
+    for (let i = 0; i < 4 && !(await until(() => document.querySelector('#collSide [data-place="Old"]'), 3000)); i++) { await window.HeresyCollection.reload(); await wait(300); }   /* 25.12.2026: a list asked for before the mock's is shared for 3 s, so it is asked for again */
     o.allBefore = (document.querySelector('#collSide [data-place=""] .coll-n') || {}).textContent;
     o.menu = await wsMenu("Old") && await pick(/Archive/);
     o.asked = await yes();
@@ -11339,7 +11339,8 @@ const lb46 = await ev(`(async () => {
   const disKey = Object.keys(localStorage).filter((k) => /disliked/i.test(k));
   try {
     document.querySelector('.topbar [data-tab="collection"]').click(); window.HeresyCollection.reload(); await wait(500);
-    const side = await until(() => document.querySelector('#collSide [data-place="W2046"]'), 3000);
+    for (let i = 0; i < 4 && !(await until(() => document.querySelector('#collSide [data-place="W2046"]'), 3000)); i++) { await window.HeresyCollection.reload(); await wait(300); }   /* 25.12.2026: a list asked for before the mock's is shared for 3 s, so it is asked for again */
+    const side = document.querySelector('#collSide [data-place="W2046"]');
     if (!side) return { noside: true };
     const cn = side.querySelector(".coll-n");   /* HERESY 2089: «/» and the whole, the counts in its tip */
     o.count = cn ? cn.textContent : undefined; o.countTip = cn ? cn.getAttribute("data-tip") : null;
@@ -11448,7 +11449,8 @@ const bb18 = await ev(`(async () => {
     if (u.startsWith("/lab/collection") && opt && opt.body) return json({ ok: true });
     return real(u, opt); };
   document.querySelector('.topbar [data-tab="collection"]').click(); window.dispatchEvent(new Event("ruach-catalog")); window.HeresyCollection.reload(); await wait(500);   // HERESY 3473: the lab changed, said as the lab says it: a read of the two takes' landing still on its way is not shared (2219)
-  const side = await until(() => document.querySelector('#collSide [data-place="W2218"]'), 3000);
+  for (let i = 0; i < 4 && !(await until(() => document.querySelector('#collSide [data-place="W2218"]'), 3000)); i++) { await window.HeresyCollection.reload(); await wait(300); }   /* 25.12.2026: a list asked for before the mock's is shared for 3 s, so it is asked for again */
+  const side = document.querySelector('#collSide [data-place="W2218"]');
   if (!side) return { noside: true };
   side.click(); await wait(400);
   const slot = document.getElementById("collSlot"), bar = document.getElementById("collBulk");
@@ -11511,7 +11513,8 @@ const bm59 = await ev(`(async () => {
   const dialog = () => document.querySelector(".hd-back.is-on:not(.is-leaving)");
   try {
     document.querySelector('.topbar [data-tab="collection"]').click(); HC.reload(); await wait(500);
-    const side = await until(() => document.querySelector('#collSide [data-place="W2059"]'), 3000);
+    for (let i = 0; i < 4 && !(await until(() => document.querySelector('#collSide [data-place="W2059"]'), 3000)); i++) { await window.HeresyCollection.reload(); await wait(300); }   /* 25.12.2026: a list asked for before the mock's is shared for 3 s, so it is asked for again */
+    const side = document.querySelector('#collSide [data-place="W2059"]');
     if (!side) return { noside: true };
     side.click(); await wait(400);
     o.place = HC.place();
@@ -11632,7 +11635,7 @@ const lb58 = await ev(`(async () => {
   const idOf = (x) => { const m = /\\d{8}-(\\d{6})/.exec(x) || /(\\d{6})/.exec(x); return m ? m[1] : x; }, placeWas = HC.place();
   try {
     document.querySelector('.topbar [data-tab="collection"]').click(); HC.reload(); await wait(500);
-    await until(() => document.querySelector('#collSide [data-place="A58"]'), 3000);
+    for (let i = 0; i < 4 && !(await until(() => document.querySelector('#collSide [data-place="A58"]'), 3000)); i++) { await window.HeresyCollection.reload(); await wait(300); }   /* 25.12.2026: a list asked for before the mock's is shared for 3 s, so it is asked for again */
     if (eye.getAttribute("aria-pressed") === "true") { eye.click(); await wait(150); }
     o.ids = ["1e53bb", "180155", "20261104-180155", "rock", "facade", "милости * 0.6"].map((q) => !!HC.idQuery(q)).join(",");
     /* the strip: none without pins or the checked; ☰ into the playlist from the bar */
@@ -11820,7 +11823,8 @@ const bm59b = await ev(`(async () => {
   const removed = (w) => posts.filter((p) => p.op === "ws-remove" && p.workspace === w);
   try {
     document.querySelector('.topbar [data-tab="collection"]').click(); HC.reload(); await wait(500);
-    const side = await until(() => document.querySelector('#collSide [data-place="' + CSS.escape(W) + '"]'), 3000);
+    for (let i = 0; i < 4 && !(await until(() => document.querySelector('#collSide [data-place="' + CSS.escape(W) + '"]'), 3000)); i++) { await window.HeresyCollection.reload(); await wait(300); }   /* 25.12.2026: a list asked for before the mock's is shared for 3 s, so it is asked for again */
+    const side = document.querySelector('#collSide [data-place="' + CSS.escape(W) + '"]');
     if (!side) return { noside: true };
     side.click(); await wait(400);
     o.place = HC.place();
@@ -11950,7 +11954,7 @@ const lb58b = await ev(`(async () => {
   const label = (x) => { const i = names.indexOf(x); return i < 0 ? x : "n" + i; };
   const eye = document.getElementById("collReveal");
   document.querySelector('.topbar [data-tab="collection"]').click(); HC.reload(); await wait(500);
-  await until(() => document.querySelector('#collSide [data-place="W58b"]'), 3000);
+  for (let i = 0; i < 4 && !(await until(() => document.querySelector('#collSide [data-place="W58b"]'), 3000)); i++) { await window.HeresyCollection.reload(); await wait(300); }   /* 25.12.2026: a list asked for before the mock's is shared for 3 s, so it is asked for again */
   if (eye.getAttribute("aria-pressed") === "true") { eye.click(); await wait(150); }
   /* the tree against ⓘ, the disliked kept out; then shown */
   o.off = counts();
@@ -32612,7 +32616,7 @@ const v13 = await ev(`(async () => {
     shots: [{ t0: 0, t1: 6, words: "one", section: "verse", sung: true, scene: scene("he sings on a small stage") },
             { t0: 6, t1: 12, words: "", section: "outro", sung: false, scene: scene("embers in a fireplace") }] };
   let frames = { state: "", total: 0, done: 0, drawing: [], errors: [] }, asked = [];
-  window.HeresyDialog.confirm = (t, opt) => { asked.push(String(t)); return Promise.resolve(true); };
+  let yes = false; window.HeresyDialog.confirm = (t, opt) => { asked.push(String(t)); return Promise.resolve(yes); };
   const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
   window.fetch = (u, opt) => { u = String(u);
     if (u.indexOf("/lab/video/plan") >= 0 && !(opt && opt.method === "POST")) return json(plan);
@@ -32630,8 +32634,11 @@ const v13 = await ev(`(async () => {
     o.brief = (document.getElementById("vdBrief") || {}).value || "";
     o.toggles = [...document.querySelectorAll("#vdShots [data-vdherotg]")].map((b) => b.getAttribute("aria-pressed")).join();
     o.noHero = !!document.querySelector("#vdHero .vd-none");
+    document.getElementById("vdDrawAll").click(); await wait(300);   // HERESY 3493: no hero, none of the shots his: asked, all from their words («No» here)
+    o.words = asked.length === 1 && /2 shots/.test(asked[0]) && /0 of them with the hero/.test(asked[0]) && !posts.some((p) => p[0] === "frames");
+    document.querySelector('#vdShots [data-vdherotg="0"]').click(); await wait(50); yes = true;
     document.getElementById("vdDrawAll").click(); await wait(300);
-    o.blocked = !posts.some((p) => p[0] === "frames") && /hero/i.test(document.getElementById("vdStatus").textContent);
+    o.blocked = asked.length === 1 && !posts.some((p) => p[0] === "frames") && /hero/i.test(document.getElementById("vdStatus").textContent);
     document.querySelector("#vdHero [data-vdheropick]").click(); await wait(400);
     o.pickHead = (document.querySelector("#vdPick .vd-pick-head b") || {}).textContent || ""; o.noDisk = !document.querySelector("#vdPick [data-vdpickdisk]");
     const it = document.querySelector("#vdPick [data-vdrun]"); if (it) it.click(); await wait(400);
@@ -32644,8 +32651,7 @@ const v13 = await ev(`(async () => {
     document.getElementById("vdDrawAll").click(); await wait(600);
     const fp = (posts.find((p) => p[0] === "frames") || [0, null])[1];
     o.frames = fp ? JSON.stringify({ shots: fp.shots, heroes: fp.heroes, p0: /small stage/.test(fp.prompts["0"]) && /bearded singer/.test(fp.prompts["0"]) }) : "";
-    o.saved = JSON.stringify(((posts.find((p) => p[0] === "save") || [0, {}])[1]).heroes || null);
-    const sb = (posts.find((p) => p[0] === "save") || [0, {}])[1]; o.saveHero = "hero_human" in sb; o.saveLast = "hero_last" in sb;   // 2995
+    const sb = (posts.filter((p) => p[0] === "save").pop() || [0, {}])[1]; o.saved = JSON.stringify(sb.heroes || null);   /* the last: 👤 by hand before the hero saved the plan once */ o.saveHero = "hero_human" in sb; o.saveLast = "hero_last" in sb;   // 2995
     o.asked = asked.length && /2 shots/.test(asked[asked.length - 1]) && /2 of them with the hero/.test(asked[asked.length - 1]);
     o.going = (document.getElementById("vdDrawAll") || { getAttribute: () => "" }).getAttribute("aria-label") || ""; o.chip = (document.getElementById("vdFrames") || {}).textContent || "";
   } finally {
@@ -32654,8 +32660,8 @@ const v13 = await ev(`(async () => {
     document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
   }
   return o; })()`);
-check("«🎨 Draw the shots» in the bar; the clip's idea in its field; 👤 pressed on the sung shot, not on the bare one; no hero yet, and drawing a hero's shot without one says so and sends nothing",
-  /Draw the shots/.test(v13.btn) && v13.brief === "a quiet evening" && v13.toggles === "true,false" && v13.noHero && v13.blocked, JSON.stringify(v13));
+check("«🎨 Draw the shots» in the bar; the clip's idea in its field; no hero yet: 👤 pressed on no shot, and «Draw» offers them all from their words (3493); a shot marked as the hero's by hand asks for his picture and sends nothing",
+  /Draw the shots/.test(v13.btn) && v13.brief === "a quiet evening" && v13.toggles === "false,false" && v13.noHero && v13.words && v13.blocked, JSON.stringify(v13));
 check("  the hero picked from the Artist's pictures (no «From disk» there) is the plan's; 👤 flipped on the bare shot; «Draw» asks, then sends both shots with their picture prompts and both as the hero's; the button stops it while it draws",
   /hero/i.test(v13.pickHead) && v13.noDisk && v13.heroPost === true && v13.heroPic && v13.flipped === "true" &&
   v13.frames === JSON.stringify({ shots: [0, 1], heroes: [0, 1], p0: true }) && v13.saved === "[null,true]" && v13.asked && /Stop drawing/.test(v13.going) && /0 of 2/.test(v13.chip), JSON.stringify(v13));
@@ -34646,7 +34652,7 @@ const lb74 = await ev(`(async () => {
     return r; };
   try {
     document.querySelector('.topbar [data-tab="collection"]').click(); await HC.reload(); await wait(500);
-    await until(() => document.querySelector('#collSide [data-place="W74"]'), 3000);
+    for (let i = 0; i < 4 && !(await until(() => document.querySelector('#collSide [data-place="W74"]'), 3000)); i++) { await window.HeresyCollection.reload(); await wait(300); }   /* 25.12.2026: a list asked for before the mock's is shared for 3 s, so it is asked for again */
     if (eye.getAttribute("aria-pressed") === "true") { eye.click(); await wait(150); }
     o.off = await look();
     eye.click(); await wait(200);
@@ -36232,7 +36238,7 @@ const lp1 = await ev(`(async () => {
     await HC.reload(); await wait(300);
     o.gone = { place: HC.place(), said: toasts().some((t) => /Gone58/.test(t) && /is not here any more/.test(t)) };
     /* from A58's view: n1 lives in its section B; Take out and Move send tree */
-    await until(() => document.querySelector('#collSide [data-place="A58"]'), 3000);
+    for (let i = 0; i < 4 && !(await until(() => document.querySelector('#collSide [data-place="A58"]'), 3000)); i++) { await window.HeresyCollection.reload(); await wait(300); }   /* 25.12.2026: a list asked for before the mock's is shared for 3 s, so it is asked for again */
     await place("A58");
     const card = document.querySelector('#collGrid .coll-card[data-name="' + CSS.escape(n1) + '"] input[data-sel]');
     if (card) { card.click(); await wait(150); }
@@ -45436,7 +45442,8 @@ const fs40 = JSON.parse(await ev(`(async () => {
   };
   try {
     document.querySelector('.topbar [data-tab="collection"]').click(); HC.reload(); await wait(500);
-    const place = await until(() => document.querySelector('#collSide [data-place="' + W + '"]'), 4000);
+    for (let i = 0; i < 4 && !(await until(() => document.querySelector('#collSide [data-place="' + W + '"]'), 4000)); i++) { await window.HeresyCollection.reload(); await wait(300); }   /* 25.12.2026: a list asked for before the mock's is shared for 3 s, so it is asked for again */
+    const place = document.querySelector('#collSide [data-place="' + W + '"]');
     if (!place) return JSON.stringify(Object.assign(o, { noside: true }));
     place.click(); await wait(400);
     for (const n of names) { const c = card(n) && card(n).querySelector("input[data-sel]"); if (c) c.click(); await wait(80); }

@@ -1,14 +1,14 @@
 ## Vorleser <!-- #reader -->
 
-Der Vorleser, der Raum nach dem Videografen, macht aus einem Text eine Stimme: ein Kapitel, ein Buch, ein Hörspiel, einen Podcast, eine Stimme über einem Clip. Er liest mit einer gleichmäßigen Stimme oder als Dialog mehrerer, hört jedes gelesene Stück ab und legt die Aufnahme in die Bibliothek, wie er einen Song hineinlegt.
+Der Vorleser, der zweite Raum in der Leiste, gleich nach dem Musiker, macht aus einem Text eine Stimme: ein Kapitel, ein Buch, ein Hörspiel, einen Podcast, eine Stimme über einem Clip. Er liest mit einer gleichmäßigen Stimme oder als Dialog mehrerer, hört jedes gelesene Stück ab und legt die Aufnahme in die Bibliothek, wie er einen Song hineinlegt.
 
 ![Der Vorleser bei Tag: der Text und seine Stimme links, die Lesungen rechts](guide/reader.png "Der Vorleser: der Text, die Stimme, die Engine, die Lesungen")
 
 ### Was er tut <!-- #what-it-does -->
 
-**Modus** gibt zwei Arten zu lesen. **Erzählung**: eine Stimme liest den ganzen Text, geschnitten nach **Sätzen** (Stücke von etwa zweihundert Zeichen, eine Leerzeile eine längere Pause) oder nach **Versen** (eine Zeile ein Stück, ihre Versnummer und die Strong-Nummern nicht gelesen); das erste Stück, das 2.5 s dauert, wird die Referenz aller folgenden, so hält die Stimme durch das ganze Kapitel. **Dialog**: eine Zeile je Wortwechsel, geschrieben `Name: words`, eine Stimme für jeden Sprecher; eine Zeile ohne Namen setzt den Wortwechsel davor fort.
+**Modus** gibt zwei Arten zu lesen. **Erzählung**: eine Stimme liest den ganzen Text, geschnitten nach **Sätzen** (Stücke von etwa zweihundert Zeichen, eine Leerzeile eine längere Pause) oder nach **Versen** (eine Zeile ein Stück, ihre Versnummer und die Strong-Nummern nicht gelesen); mit der eigenen Stimme der Engine wird das erste Stück, das 2.5 s dauert, die Referenz aller folgenden, so hält die Stimme durch das ganze Kapitel; eine Stimme, die du wählst, liest jedes Stück nach ihrem eigenen Clip. **Dialog**: eine Zeile je Wortwechsel, geschrieben `Name: words`, eine Stimme für jeden Sprecher; eine Zeile ohne Namen setzt den Wortwechsel davor fort.
 
-**Lesen** startet die Lesung. Sie wartet in der Warteschlange wie die anderen schweren Jobs des Labors, ihr Balken über dem Player und ihre Zeilen im Log. Ihre Karte nennt die Quantisierung und die verbleibende Zeit, während sie liest; danach die Länge, ihr Tempo, was Whisper hörte, und die Lautheit.
+**Lesen** startet die Lesung. Daneben liest **Länge** nur die ersten 2, 3 oder 5 Minuten, damit du die Stimme vor dem ganzen Text hörst, und **Versionen** gibt mit einem Druck bis zu vier Lesungen, jede mit ihrem eigenen Seed. Die Lesung wartet in der Warteschlange wie die anderen schweren Jobs des Labors, ihr Balken über dem Player und ihre Zeilen im Log. Ihre Karte nennt die Quantisierung und die verbleibende Zeit, während sie liest; danach die Länge, ihr Tempo, was Whisper hörte, und die Lautheit.
 
 ### Die Engine: Drama 3 <!-- #the-engine-drama-3 -->
 
@@ -68,11 +68,11 @@ Die Liste »Quantisierung« färbt jede Quantisierung nach dem Rohtest vom 09.11
 | Q4_K | 20 · mittleren | 0 / 10 | grün |
 | Q4_K | 20 · obersten | 0 / 10 | grün |
 | Q4_K | 40 · temperature 1.0 | 0 / 10 | grün |
-| Q4_K · Q6_K · Q8_0 | nur der Prozessor | wird gemessen | wird gemessen |
+| Q4_K | nur der Prozessor | 0 / 10 | grün |
 
 ### Text, Stimmen und Gefühle <!-- #text-voices-and-emotions -->
 
-**Stimme des Vorlesers**: die Stimme der Engine selbst, gehalten ab dem ersten Stück; oder **Eigene Stimme…**, ein kurzer Clip einer Stimme, der die Engine folgt, angenommen nur unter der roten Warnung und mit angehakter Einwilligung (eine Stimme ohne Einwilligung ihres Besitzers zu klonen ist in vielen Ländern eine Straftat, und die Verantwortung liegt bei dir). Fertige Stimmen bringt das Studio nicht mit. Die Tonhöhe jedes Stücks wird beim Lesen gemessen; ein Stück, dessen Stimme ins andere Geschlecht kippte, wird mit einem anderen Seed neu gelesen.
+**Stimme des Vorlesers**: die Stimme der Engine selbst, gehalten ab dem ersten Stück; eine der zwölf Standardstimmen des Studios, die zuerst in der Liste stehen, geordnet nach Männer- und Frauenstimmen, tief, mittel und hoch; eine Stimme, die du im **Stimmenbauer…** aus einer Beschreibung in Worten baust (er macht zwei bis vier Kandidatinnen, du behältst die, die dir gefällt); oder **Eigene Stimme…**, ein kurzer Clip einer Stimme, der die Engine folgt, angenommen nur unter der roten Warnung und mit angehakter Einwilligung (eine Stimme ohne Einwilligung ihres Besitzers zu klonen ist in vielen Ländern eine Straftat, und die Verantwortung liegt bei dir). Die Standardstimmen hat Drama 3 selbst gemacht, eine für jede seiner Sprachen. Die Tonhöhe jedes Stücks wird beim Lesen gemessen; ein Stück, dessen Stimme ins andere Geschlecht kippte, wird mit einem anderen Seed neu gelesen.
 
 **Eine Stimme für jeden Absatz.** In einer Erzählung steht am Rand neben der ersten Zeile jedes Absatzes ein kleiner Chip ↳: ein Klick wählt die Stimme, mit der dieser Absatz gelesen wird (eine deiner Stimmen, eine Gruppe oder wieder die Stimme über dem Text), und die Absätze danach behalten sie, bis einer von ihnen eine andere bekommt; ein dünnes Band in der Farbe dieser Stimme läuft an ihnen entlang. Der Text selbst bleibt sauber, und die Stimmen folgen ihren Absätzen, während du ihn bearbeitest; ein Dialog hat stattdessen eine Stimme je Sprecher, und ein Lesen nach Versen keine.
 
@@ -82,13 +82,13 @@ Gefühle und Geräusche stehen in eckigen Klammern, wie Drama 3 sie liest: `[cal
 
 ### Betonungen und der Akut <!-- #stresses-and-the-acute -->
 
-**Betonungen setzen** markiert die betonten Vokale, bevor die Engine liest: deine eigenen Zeichen bleiben wie geschrieben (der Akut, U+0301, wie in `звени́т`), dann dein **Betonungswörterbuch**, dann das große Wörterbuch der Sprache, wo es eines gibt: das ukrainische und das russische kommen mit dem Studio (das ukrainische von lang-uk, aus den „Словники України“ des ULIF; das russische, A. A. Zaliznyaks Grammatisches Wörterbuch, aus den Daten von gramdict entfaltet, CC BY-NC 4.0: frei für nichtkommerzielle Nutzung), und für jede andere Sprache schließt du dein eigenes an (`docs/NARRATOR-DICTIONARIES.md`); ein Wort mit zwei Betonungen bleibt seinem Kontext überlassen. **Betonungen prüfen** zeigt den Text, wie die Engine ihn lesen wird. Ein Wort in einer Aufnahme falsch gelesen: **Korrigieren** an seiner Lesung, sein Stück wählen, die Betonung setzen, **Betonung im Wörterbuch merken** und **Stück neu lesen**.
+**Betonungen setzen** markiert die betonten Vokale, bevor die Engine liest: deine eigenen Zeichen bleiben wie geschrieben (der Akut, U+0301, wie in `звени́т`), dann dein **Betonungswörterbuch**, dann das große Wörterbuch der Sprache, wo es eines gibt: das ukrainische, das russische und das belarussische kommen mit dem Studio (das ukrainische von lang-uk, aus den „Словники України“ des ULIF; das russische, A. A. Zaliznyaks Grammatisches Wörterbuch, aus den Daten von gramdict entfaltet, CC BY-NC 4.0: frei für nichtkommerzielle Nutzung; das belarussische aus GrammarDB, CC BY-SA 4.0), und für jede andere Sprache schließt du dein eigenes an (`docs/NARRATOR-DICTIONARIES.md`); ein Wort mit zwei Betonungen bleibt seinem Kontext überlassen. **Betonungen prüfen** zeigt den Text, wie die Engine ihn lesen wird. Ein Wort in einer Aufnahme falsch gelesen: **Korrigieren** an seiner Lesung, sein Stück wählen, die Betonung setzen, **Betonung im Wörterbuch merken** und **Stück neu lesen**.
 
 **Drama 3 folgt einem Betonungszeichen nicht immer.** In den Blindtests vom 13.11 las es die Homographen auf seine Art, gleich in welcher Schreibung (за́мок/замо́к, мука́/му́ка auf Russisch: ohne Zeichen, mit Großbuchstaben, Großbuchstabe mit Akut, nur der Akut, Großbuchstabe auf dem anderen Vokal), und sagte «втОрая» und «руАх», obwohl «втора́я» und «Ру́ах» vor ihm standen. Wo die Betonung zählt, sag das Wort anders; **Betonungen prüfen** sagt es über den Homographen, wenn Drama 3 liest.
 
 ### Die LCV-Glyphenkarte <!-- #the-lcv-glyph-map -->
 
-**LCV-Buchstaben nach der Glyphenkarte lesen** macht aus den eigenen Buchstaben der LCV (Ѓ, Ђ, Љ, ѵ, Ѳ und den übrigen), was die Engine liest, nach der Tabelle des Autors: `Авраѓа́ма` wird als `Авраהа́ма` gelesen. **LCV-Glyphenkarte** unter dem Wörterbuch zeigt die Tabelle; **Als meine Kopie speichern** legt deine Kopie in `user/reader/glyphs.map.tsv`, und von da an gilt sie; **Zurück zur Tabelle des Autors** lässt sie los. Der Schalter ist voreingestellt aus.
+**LCV-Buchstaben nach der Glyphenkarte lesen** macht aus den eigenen Buchstaben der LCV (Ѓ, Ђ, Љ, ѵ, Ѳ und den übrigen), was die Engine liest, nach den Regeln der Glyphenkarte: mit einer Regel für ѓ wird `Авраѓа́ма` als `Авраהа́ма` gelesen. **LCV-Glyphenkarte** unter dem Wörterbuch öffnet die Karte. Das Studio bringt keine Regeln mit: schreib deine eigenen, eine Regel je Zeile (ihre Art, was ersetzt wird, was daraus wird, eine Notiz), und **Speichern** behält sie in `user/reader/glyphs.map.tsv`, von da an gelten sie; solange es keine Karte gibt, wird eine Lesung mit eingeschaltetem Schalter abgelehnt. Der Schalter ist voreingestellt aus.
 
 ### Das Ohr und die Lautheit <!-- #the-ear-and-the-loudness -->
 
@@ -96,7 +96,7 @@ Gefühle und Geräusche stehen in eckigen Klammern, wie Drama 3 sie liest: `[cal
 
 ### Aus einer Aufnahme <!-- #from-a-recording -->
 
-**Aus einer Aufnahme** nimmt einen Vortrag oder einen Stream (jedes Audio, oder den Ton eines Videos), und **Transkribieren** hört ihn mit Whisper: die Wörter mit ihren Zeiten und einen Text in Absätzen an seinen Pausen. **Mit dem Modell des Schreibers bereinigen** korrigiert, was Whisper falsch hörte, die Zeichensetzung und die Großschreibung, und behält jedes Wort und seine Reihenfolge; **In den Text** legt es in den Text des Vorlesers, als Dialog, wenn seine Zeilen `Name: words` sind.
+**Aus einer Aufnahme** nimmt einen Vortrag oder einen Stream (WAV, FLAC, OGG, MP3 oder die Sprachnotiz eines Handys: M4A, AAC, 3GP, AMR; bis 200 MB; den Ton eines Videos speicherst du vorher in einem dieser Formate), und **Transkribieren** hört ihn mit Whisper: die Wörter mit ihren Zeiten und einen Text in Absätzen an seinen Pausen. **Mit dem Modell des Schreibers bereinigen** korrigiert, was Whisper falsch hörte, die Zeichensetzung und die Großschreibung, und behält jedes Wort und seine Reihenfolge; **In den Text** legt es in den Text des Vorlesers, als Dialog, wenn seine Zeilen `Name: words` sind.
 
 ### Lizenzen <!-- #licences -->
 

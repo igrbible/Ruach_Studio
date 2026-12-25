@@ -1,14 +1,14 @@
 ## Leitor <!-- #reader -->
 
-O Leitor, a sala depois do Videógrafo, faz de um texto uma voz: um capítulo, um livro, uma radionovela, um podcast, uma voz sobre um clipe. Lê com uma voz constante ou como um diálogo de várias, ouve cada pedaço que leu e põe a gravação na Biblioteca como põe uma canção.
+O Leitor, a segunda sala da barra, logo depois do Músico, faz de um texto uma voz: um capítulo, um livro, uma radionovela, um podcast, uma voz sobre um clipe. Lê com uma voz constante ou como um diálogo de várias, ouve cada pedaço que leu e põe a gravação na Biblioteca como põe uma canção.
 
 ![O Leitor de dia: o texto e a sua voz à esquerda, as leituras à direita](guide/reader.png "O Leitor: o texto, a voz, o motor, as leituras")
 
 ### O que faz <!-- #what-it-does -->
 
-**Modo** dá duas maneiras de ler. **Narração**: uma voz lê o texto inteiro, cortado por **frases** (pedaços de cerca de duzentos caracteres, uma linha em branco uma pausa maior) ou por **versículos** (uma linha por pedaço, sem ler o número do versículo nem os números de Strong); o primeiro pedaço que dura 2.5 s torna-se a referência de todos os seguintes, e a voz mantém-se ao longo do capítulo. **Diálogo**: uma linha por fala, escrita `Name: words`, uma voz para cada falante; uma linha sem nome continua a fala anterior.
+**Modo** dá duas maneiras de ler. **Narração**: uma voz lê o texto inteiro, cortado por **frases** (pedaços de cerca de duzentos caracteres, uma linha em branco uma pausa maior) ou por **versículos** (uma linha por pedaço, sem ler o número do versículo nem os números de Strong); com a voz do próprio motor, o primeiro pedaço que dura 2.5 s torna-se a referência de todos os seguintes, e a voz mantém-se ao longo do capítulo; uma voz que você escolhe lê cada pedaço a partir do seu próprio clip. **Diálogo**: uma linha por fala, escrita `Name: words`, uma voz para cada falante; uma linha sem nome continua a fala anterior.
 
-**Ler** inicia a leitura. Espera na fila como os outros trabalhos pesados do laboratório, com a sua barra acima do player e as suas linhas no log. O seu cartão diz a quantização e o tempo que falta enquanto lê; no fim, a duração, a velocidade, o que o Whisper ouviu e a loudness.
+**Ler** inicia a leitura. Ao lado, **Duração** lê só os primeiros 2, 3 ou 5 minutos, para ouvir a voz antes do texto inteiro, e **Versões** dá até quatro leituras num só clique, cada uma com a sua semente. A leitura espera na fila como os outros trabalhos pesados do laboratório, com a sua barra acima do player e as suas linhas no log. O seu cartão diz a quantização e o tempo que falta enquanto lê; no fim, a duração, a velocidade, o que o Whisper ouviu e a loudness.
 
 ### O motor: Drama 3 <!-- #the-engine-drama-3 -->
 
@@ -68,11 +68,11 @@ A lista «Quantização» pinta cada quantização pelo teste bruto de 09.11.202
 | Q4_K | 20 · centrais | 0 / 10 | verde |
 | Q4_K | 20 · superiores | 0 / 10 | verde |
 | Q4_K | 40 · temperature 1.0 | 0 / 10 | verde |
-| Q4_K · Q6_K · Q8_0 | só o processador | em medição | em medição |
+| Q4_K | só o processador | 0 / 10 | verde |
 
 ### Texto, vozes e emoções <!-- #text-voices-and-emotions -->
 
-**Voz do leitor**: a voz do próprio motor, mantida desde o primeiro pedaço; ou **A sua própria voz…**, um clip curto de uma voz que o motor segue, aceite só sob o aviso vermelho e com o consentimento marcado (clonar uma voz sem o consentimento do seu dono é crime em muitos países, e a responsabilidade é sua). Nenhuma voz pronta vem com o Studio. A altura de cada pedaço é medida ao ser lido; um pedaço cuja voz passou para o outro género é lido de novo com outra semente.
+**Voz do leitor**: a voz do próprio motor, mantida desde o primeiro pedaço; uma das doze vozes de série do Studio, as primeiras da lista, agrupadas em masculinas e femininas, graves, médias e agudas; uma voz que você cria no **Construtor de vozes…** a partir de uma descrição em palavras (ele faz de duas a quatro candidatas e você guarda a de que gostar); ou **A sua própria voz…**, um clip curto de uma voz que o motor segue, aceite só sob o aviso vermelho e com o consentimento marcado (clonar uma voz sem o consentimento do seu dono é crime em muitos países, e a responsabilidade é sua). As vozes de série foram feitas pelo próprio Drama 3, uma para cada uma das suas línguas. A altura de cada pedaço é medida ao ser lido; um pedaço cuja voz passou para o outro género é lido de novo com outra semente.
 
 **Uma voz para cada parágrafo.** Numa narração, um pequeno chip ↳ fica na margem junto à primeira linha de cada parágrafo: um clique escolhe a voz com que esse parágrafo é lido (uma voz sua, um grupo, ou de novo a voz acima do texto), e os parágrafos seguintes mantêm-na até que a um deles se dê outra; uma faixa fina da cor dessa voz acompanha-os. O texto em si fica limpo, e as vozes seguem os seus parágrafos enquanto você o edita; um diálogo tem antes uma voz para cada falante, e uma leitura por versículos nenhuma.
 
@@ -82,13 +82,13 @@ As emoções e os sons vão entre parênteses retos, como o Drama 3 os lê: `[ca
 
 ### Tónicas e o agudo <!-- #stresses-and-the-acute -->
 
-**Pôr as tónicas** marca as vogais tónicas antes de o motor ler: as suas próprias marcas ficam como escritas (o agudo, U+0301, como em `звени́т`), depois o seu **Dicionário de tónicas**, depois o grande dicionário da língua, onde existe: os do ucraniano e do russo vêm com o Studio (o do ucraniano, de lang-uk, dos «Словники України» do ULIF; o do russo, o Dicionário gramatical de A. A. Zaliznyak, desdobrado a partir dos dados do gramdict, CC BY-NC 4.0: livre para uso não comercial), e para qualquer outra língua pode ligar o seu (`docs/NARRATOR-DICTIONARIES.md`); uma palavra com duas tónicas fica entregue ao contexto. **Verificar tónicas** mostra o texto como o motor o vai ler. Uma palavra mal lida numa gravação: **Corrigir** na sua leitura, escolha o pedaço, ponha a tónica, **Lembrar a tónica no dicionário** e **Ler o pedaço de novo**.
+**Pôr as tónicas** marca as vogais tónicas antes de o motor ler: as suas próprias marcas ficam como escritas (o agudo, U+0301, como em `звени́т`), depois o seu **Dicionário de tónicas**, depois o grande dicionário da língua, onde existe: os do ucraniano, do russo e do bielorrusso vêm com o Studio (o do ucraniano, de lang-uk, dos «Словники України» do ULIF; o do russo, o Dicionário gramatical de A. A. Zaliznyak, desdobrado a partir dos dados do gramdict, CC BY-NC 4.0: livre para uso não comercial; o do bielorrusso, do GrammarDB, CC BY-SA 4.0), e para qualquer outra língua pode ligar o seu (`docs/NARRATOR-DICTIONARIES.md`); uma palavra com duas tónicas fica entregue ao contexto. **Verificar tónicas** mostra o texto como o motor o vai ler. Uma palavra mal lida numa gravação: **Corrigir** na sua leitura, escolha o pedaço, ponha a tónica, **Lembrar a tónica no dicionário** e **Ler o pedaço de novo**.
 
 **O Drama 3 nem sempre segue uma marca de tónica.** Nos testes às cegas de 13.11 leu os homógrafos à sua maneira fosse qual fosse a notação (за́мок/замо́к, мука́/му́ка em russo: sem marcas, com maiúscula, maiúscula com agudo, só o agudo, maiúscula na outra vogal), e disse «втОрая» e «руАх» tendo à frente «втора́я» e «Ру́ах». Onde a tónica importa, diz a palavra de outra forma; **Verificar tónicas** diz isso acima dos homógrafos quando lê o Drama 3.
 
 ### O mapa de glifos do LCV <!-- #the-lcv-glyph-map -->
 
-**Ler as letras LCV pelo mapa de glifos** transforma as letras próprias do LCV (Ѓ, Ђ, Љ, ѵ, Ѳ e as restantes) naquilo que o motor lê, pela tabela do autor: `Авраѓа́ма` lê-se `Авраהа́ма`. **Mapa de glifos do LCV** sob o dicionário mostra a tabela; **Salvar como minha cópia** guarda a sua cópia em `user/reader/glyphs.map.tsv`, e a partir daí é ela que se aplica; **Voltar à tabela do autor** larga-a. O interruptor vem desligado.
+**Ler as letras LCV pelo mapa de glifos** transforma as letras próprias do LCV (Ѓ, Ђ, Љ, ѵ, Ѳ e as restantes) naquilo que o motor lê, pelas regras do mapa de glifos: com uma regra para ѓ, `Авраѓа́ма` lê-se `Авраהа́ма`. **Mapa de glifos do LCV** sob o dicionário abre o mapa. O Studio não traz regras próprias: escreva as suas, uma por linha (o tipo, o que se substitui, no que se torna, uma nota), e **Salvar** guarda-as em `user/reader/glyphs.map.tsv`, aplicadas a partir daí; enquanto não há mapa, uma leitura com o interruptor ligado é recusada. O interruptor vem desligado.
 
 ### O ouvido e a loudness <!-- #the-ear-and-the-loudness -->
 
@@ -96,7 +96,7 @@ As emoções e os sons vão entre parênteses retos, como o Drama 3 os lê: `[ca
 
 ### De uma gravação <!-- #from-a-recording -->
 
-**De uma gravação** recebe uma palestra ou um stream (qualquer áudio, ou o som de um vídeo), e **Transcrever** ouve-o com o Whisper: as palavras com os seus tempos e um texto em parágrafos nas suas pausas. **Limpar com o modelo do Escritor** corrige o que o Whisper ouviu mal, a pontuação e as maiúsculas, mantendo cada palavra e a sua ordem; **Para o texto** põe-no no texto do Leitor, como diálogo quando as linhas são `Name: words`.
+**De uma gravação** recebe uma palestra ou um stream (WAV, FLAC, OGG, MP3 ou uma nota de voz do telefone: M4A, AAC, 3GP, AMR; até 200 MB; o som de um vídeo, salve-o antes num destes), e **Transcrever** ouve-o com o Whisper: as palavras com os seus tempos e um texto em parágrafos nas suas pausas. **Limpar com o modelo do Escritor** corrige o que o Whisper ouviu mal, a pontuação e as maiúsculas, mantendo cada palavra e a sua ordem; **Para o texto** põe-no no texto do Leitor, como diálogo quando as linhas são `Name: words`.
 
 ### Licenças <!-- #licences -->
 

@@ -419,9 +419,9 @@ RuachI18n.add("pt", {
 // HERESY 2340: the Trainer stereo guard
 "The stereo of a workspace's probes against the base model on the same cards: a fine-tune, an adapter or a merge that narrows the bass, the air or the panorama shows here.": "O estéreo das provas de um espaço contra o modelo base nos mesmos cartões: aqui aparece se um fine-tune, um adaptador ou um merge estreita os graves, o ar ou o panorama.",
 "Its sections too: the probes, sung by each model on the same cards (the Ring's twenty, a probe set)": "Suas seções também: as provas cantadas por cada modelo nos mesmos cartões (os vinte do Ring, um conjunto de provas)",
-"What the others are held against: a stock YuE2 on the same cards, in this workspace or anywhere in the library, the same seed first": "Contra o que os outros são medidos: um YuE2 de fábrica nos mesmos cartões, neste espaço ou em qualquer lugar da biblioteca, primeiro com a mesma semente",
+"What the others are held against: a stock YuE2 or FTW 4.6B on the same cards, in this workspace or anywhere in the library, the same seed first": "Contra o que os outros são medidos: um YuE2 de fábrica ou o FTW 4.6B nos mesmos cartões, neste espaço ou em qualquer lugar da biblioteca, primeiro com a mesma semente",
 "Base": "Base",
-"auto: a stock YuE2": "auto: um YuE2 de fábrica",
+"auto: a stock YuE2, else FTW 4.6B": "auto: um YuE2 de fábrica, senão FTW 4.6B",
 "Each take measured once (its numbers kept), the takes that came since measured too": "Cada take medido uma vez (seus números guardados); os que chegaram desde então também",
 "Measure": "Medir",
 "The Librarian is not here": "O Bibliotecário não está aqui",
@@ -447,7 +447,7 @@ RuachI18n.add("pt", {
 "{0} takes could not be measured: {1}": "{0} takes não puderam ser medidos: {1}",
 "The side against the middle, each take against the base on its card (the same seed first); the panorama in % of the base's spread. Below zero is narrower.": "O lado contra o centro, cada take contra a base no seu cartão (primeiro com a mesma semente); o panorama em % da amplitude da base. Abaixo de zero é mais estreito.",
 "Narrower past {0}; too narrow past {1}. user/stereo-guard.json moves the lines.": "Mais estreito além de {0}; estreito demais além de {1}. user/stereo-guard.json move os limites.",
-"no base on these cards: sing the same cards with the base model (a stock YuE2), or name the base": "não há base nestes cartões: cante os mesmos cartões com o modelo base (um YuE2 de fábrica) ou indique a base",
+"no base on these cards: sing the same cards with the base model (a stock YuE2 or FTW 4.6B), or name the base": "não há base nestes cartões: cante os mesmos cartões com o modelo base (um YuE2 de fábrica ou o FTW 4.6B) ou indique a base",
 "probes against the base": "provas contra a base",
 // HERESY 2339: the neutral-value pass: what could not be read, said
 "The plugins' steps did not load: {0}; F5 asks again": "Os passos dos plugins não carregaram: {0}; F5 pergunta de novo",

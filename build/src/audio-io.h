@@ -365,8 +365,9 @@ static void wav_write_header_basic(char *& p, int T_audio, int sr, int n_channel
     uint32_t bytes_per_sample = (uint32_t) bits / 8;
     uint32_t byte_rate        = (uint32_t) sr * (uint32_t) n_channels * bytes_per_sample;
     uint16_t block_align      = (uint16_t) (n_channels * (int) bytes_per_sample);
-    uint32_t data_size        = (uint32_t) T_audio * (uint32_t) n_channels * bytes_per_sample;
-    uint32_t file_size        = 36 + data_size;
+    uint64_t data_bytes       = (uint64_t) T_audio * (uint64_t) n_channels * bytes_per_sample;
+    uint32_t data_size        = data_bytes > 0xFFFFFFFFull - 36 ? 0xFFFFFFFFu : (uint32_t) data_bytes;   // HERESY 3493: past 4 GB the field says «to the end of the file»
+    uint32_t file_size        = data_size == 0xFFFFFFFFu ? 0xFFFFFFFFu : 36 + data_size;
 
     memcpy(p, "RIFF", 4);
     p += 4;
@@ -394,10 +395,10 @@ static void wav_write_header_basic(char *& p, int T_audio, int sr, int n_channel
 // Clamps to [-1, +1], coerces NaN/Inf to zero.
 static std::string audio_encode_wav_s16(const float * audio, int T_audio, int sr) {
     int n_channels = 2;
-    int data_size  = T_audio * n_channels * 2;
+    size_t data_size = (size_t) T_audio * n_channels * 2;   // HERESY 3493: an int ran over past 93 minutes at 32-bit float
 
     std::string out;
-    out.resize(44 + (size_t) data_size);
+    out.resize(44 + data_size);
     char * p = &out[0];
 
     wav_write_header_basic(p, T_audio, sr, n_channels, 16, 1);
@@ -420,10 +421,10 @@ static std::string audio_encode_wav_s16(const float * audio, int T_audio, int sr
 // Clamps to [-1, +1], coerces NaN/Inf to zero.
 static std::string audio_encode_wav_s24(const float * audio, int T_audio, int sr) {
     int n_channels = 2;
-    int data_size  = T_audio * n_channels * 3;
+    size_t data_size = (size_t) T_audio * n_channels * 3;   // HERESY 3493: an int ran over past 93 minutes at 32-bit float
 
     std::string out;
-    out.resize(44 + (size_t) data_size);
+    out.resize(44 + data_size);
     char * p = &out[0];
 
     wav_write_header_basic(p, T_audio, sr, n_channels, 24, 1);
@@ -446,10 +447,10 @@ static std::string audio_encode_wav_s24(const float * audio, int T_audio, int sr
 // Coerces NaN/Inf to zero. No clamping: output may exceed [-1, +1].
 static std::string audio_encode_wav_f32(const float * audio, int T_audio, int sr) {
     int n_channels = 2;
-    int data_size  = T_audio * n_channels * 4;
+    size_t data_size = (size_t) T_audio * n_channels * 4;   // HERESY 3493: an int ran over past 93 minutes at 32-bit float
 
     std::string out;
-    out.resize(44 + (size_t) data_size);
+    out.resize(44 + data_size);
     char * p = &out[0];
 
     wav_write_header_basic(p, T_audio, sr, n_channels, 32, 3);

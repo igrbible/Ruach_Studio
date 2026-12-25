@@ -5936,7 +5936,8 @@ body.ar-cmp-picking #arRuns .ar-thumb, body.ar-cmp-picking #arRuns .ar-gpic butt
 .ar-stage-acts .ar-vstar { font-size: 18px; }
 .ar-thumb.is-sel { border-color: var(--amber); box-shadow: 0 0 0 2px color-mix(in srgb, var(--amber) 35%, transparent); }
 @media (max-width: 1280px) { .ar-cols { grid-template-columns: minmax(0, 1fr); } .ar-resizer { display: none; } .ar-left, .ar-stage { position: static; }
-  .ar-cols > .ar-left { max-height: none; overflow: visible; padding-right: 0; } }
+  .ar-cols > .ar-left { max-height: none; overflow: visible; padding-right: 0; }
+  .ar-cols:not(.x):not(.x) > .ar-left { max-height: none; height: auto; } }   /* HERESY 3488: 1345b's heights outweighed the line above: the form ran out of its frame, under the picture */
 /* HERESY 1327: the adapters that wrote the score against those on now */
 .score-guard { color: var(--amber); margin: 4px 0 0; }
 .score-guard[hidden] { display: none; }
@@ -6220,6 +6221,12 @@ body:has(.ar-view) .hm-tip { z-index: 131; }
 .coll-grid.tiles .coll-acts > .coll-act { padding-inline: 4px; flex-shrink: 0; }
 .coll-grid.tiles .coll-acts > .coll-dis { margin-left: 14px; }
 .coll-grid.tiles .coll-acts > .coll-wsbtn + .coll-note { margin-left: 8px; }   /* 10 px with the row's gap of 2 */
+/* HERESY 3493: three tiles beside an open left column at 1280 and 1366 px: the row's last buttons (the workspace, the note, ⋯) lay past the card, under
+   its neighbour. The row asks its own width: closer buttons where it is short, and a second line for what does not fit even so */
+.coll-grid.tiles .coll-acts { container-type: inline-size; flex-wrap: wrap; }
+@container (max-width: 316px) { .coll-grid.tiles .coll-acts > .coll-act { padding-inline: 1px; }
+  .coll-grid.tiles .coll-acts > .coll-dis, .coll-grid.tiles .coll-acts > .coll-wsbtn + .coll-note { margin-left: 3px; } }
+@container (max-width: 257px) { .coll-grid.tiles .coll-acts > .coll-act { padding-inline: 0; } }
 .harmony-row .chip[aria-pressed="true"] { border-color: var(--amber); color: var(--ink); background: color-mix(in srgb, var(--amber) 16%, var(--panel)); }
 .free-tempo { white-space: nowrap; flex: none; }   /* HERESY 1602 (Viktor 20.10.2026: «Добавь в кнопку Free tempo неразрыв»): one line in every language */
 .style-tempo-warn { margin: 2px 0 0; color: var(--amber); }
@@ -10081,7 +10088,7 @@ html[data-motion="reduced"] .sb-job.is-open .sb-jbar > i { animation: none; }
 #assistBtn .assist-ico { display: inline-flex; vertical-align: -2px; }
 #assistBtn .assist-ico .ui-ico { width: 15px; height: 15px; }
 #wrEmpty { display: none !important; }
-.wr-book { grid-template-columns: var(--wr-side-w, 380px) 12px minmax(0, 1fr); }
+@media (min-width: 1001px) { .wr-book { grid-template-columns: var(--wr-side-w, 380px) 12px minmax(0, 1fr); } }   /* HERESY 3488: under 1001 px 1047's one column stays (this rule, later in the file, squeezed the page to 16 px on a phone) */
 .wr-side, .wr-list, .wr-item { min-width: 0; }
 .wr-list { overflow-x: hidden; }
 .wr-item-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

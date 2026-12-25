@@ -421,9 +421,9 @@ RuachI18n.add("uk", {
 // HERESY 2340: the Trainer stereo guard
 "The stereo of a workspace's probes against the base model on the same cards: a fine-tune, an adapter or a merge that narrows the bass, the air or the panorama shows here.": "Стерео проб простору проти базової моделі на тих самих картках: тут видно, якщо файнтюн, адаптер чи мердж звужує бас, повітря або панораму.",
 "Its sections too: the probes, sung by each model on the same cards (the Ring's twenty, a probe set)": "Його секції теж: проби, заспівані кожною моделлю на тих самих картках (двадцять карток Рингу, набір проб)",
-"What the others are held against: a stock YuE2 on the same cards, in this workspace or anywhere in the library, the same seed first": "З чим порівнюються решта: стоковий YuE2 на тих самих картках, у цьому просторі чи будь-де в бібліотеці, спершу з тим самим сідом",
+"What the others are held against: a stock YuE2 or FTW 4.6B on the same cards, in this workspace or anywhere in the library, the same seed first": "З чим порівнюються решта: стоковий YuE2 або наша FTW 4.6B на тих самих картках, у цьому просторі чи будь-де в бібліотеці, спершу з тим самим сідом",
 "Base": "База",
-"auto: a stock YuE2": "авто: стоковий YuE2",
+"auto: a stock YuE2, else FTW 4.6B": "авто: стоковий YuE2, інакше FTW 4.6B",
 "Each take measured once (its numbers kept), the takes that came since measured too": "Кожен семпл міряється раз (його числа зберігаються), ті, що прийшли відтоді, міряються теж",
 "Measure": "Виміряти",
 "The Librarian is not here": "Бібліотекаря тут немає",
@@ -449,7 +449,7 @@ RuachI18n.add("uk", {
 "{0} takes could not be measured: {1}": "Не виміряно семплів: {0} — {1}",
 "The side against the middle, each take against the base on its card (the same seed first); the panorama in % of the base's spread. Below zero is narrower.": "Бік до середини, кожен семпл проти бази на його картці (спершу з тим самим сідом); панорама у % від розмаху бази. Нижче нуля — вужче.",
 "Narrower past {0}; too narrow past {1}. user/stereo-guard.json moves the lines.": "Вужче — за {0}; занадто вузько — за {1}. user/stereo-guard.json рухає межі.",
-"no base on these cards: sing the same cards with the base model (a stock YuE2), or name the base": "на цих картках немає бази: заспівай ті самі картки базовою моделлю (стоковим YuE2) або назви базу",
+"no base on these cards: sing the same cards with the base model (a stock YuE2 or FTW 4.6B), or name the base": "на цих картках немає бази: заспівай ті самі картки базовою моделлю (стоковим YuE2 або нашою FTW 4.6B) або назви базу",
 "probes against the base": "проби проти бази",
 // HERESY 2339: the neutral-value pass: what could not be read, said
 "The plugins' steps did not load: {0}; F5 asks again": "Кроки плагінів не завантажилися: {0}; F5 спитає знову",

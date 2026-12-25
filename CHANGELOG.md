@@ -20,6 +20,11 @@ After 2.2.1.
 - *Over my backing* reads a stem, and a backing whose guide vocal was split off, again: both were refused as «cut off in transfer». It also no longer fails when the sung take is longer than the backing (HERESY 3486).
 - A score with a key change after its last note is no longer refused by Instrumental and All modes. Found by Fixou (HERESY 3486).
 - Change the score by words: choose some bars of a score (with the mouse, by a section or by a time) and say what should happen there, an instrumental break, a prelude, a run, a build-up, richer chords; the Writer's model writes only those bars, the Studio checks every answer and never lets a broken one in, you hear the versions beside the old bars before you choose one, and one step puts the old score back. At the Musician's score, in the Writing Room and on a take's score. The description of YuE2's ABC dialect for the model leans on [timoncool's YuE2-Studio](https://github.com/timoncool/YuE2-Studio) (MIT), with thanks (HERESY 3490).
+- The Videographer without a hero draws every shot from its words, as its own line says: it refused to draw, for every sung shot was counted as the hero’s. A shot you mark by hand as the hero’s still asks for his picture first (HERESY 3493).
+- The Trainer’s stereo guard finds a base by itself for an adapter trained on YuE2-RS-FTW-4.6B: where no stock YuE2 was sung on the same cards, the plain 4.6B is held against (HERESY 3493).
+- Narrow windows: the Writer’s document keeps its width up to 1000 px, the Artist’s form stands clear of the picture up to 1280 px, the Librarian’s tiles keep all their buttons inside the card at 1280 and 1366 px, and the row of rooms no longer slides back from where you scrolled it (HERESY 3493).
+- A WAV longer than 93 minutes in 32-bit float (124 in 24-bit, 186 in 16-bit) is written whole; the engine failed on it (HERESY 3493, after a fix in [yue2.cpp](https://github.com/ServeurpersoCom/yue2.cpp)).
+- The Guide says what the Studio does today: a hundred places where it had fallen behind the page, checked against the code room by room, in all thirteen languages.
 
 ## 2.2.1 · 2026-12-20
 

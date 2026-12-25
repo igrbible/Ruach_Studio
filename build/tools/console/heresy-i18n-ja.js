@@ -419,9 +419,9 @@ RuachI18n.add("ja", {
 // HERESY 2340: the Trainer stereo guard
 "The stereo of a workspace's probes against the base model on the same cards: a fine-tune, an adapter or a merge that narrows the bass, the air or the panorama shows here.": "ワークスペースのプローブのステレオを、同じカードのベースモデルと比べます：ファインチューン、アダプター、マージが低音・空気感・パンを狭めていればここに出ます。",
 "Its sections too: the probes, sung by each model on the same cards (the Ring's twenty, a probe set)": "そのセクションも含みます：各モデルが同じカードで歌ったプローブ（リングの20枚、プローブセット）",
-"What the others are held against: a stock YuE2 on the same cards, in this workspace or anywhere in the library, the same seed first": "ほかを比べる相手：同じカードの素の YuE2。このワークスペースかライブラリのどこかから、同じシードを優先します",
+"What the others are held against: a stock YuE2 or FTW 4.6B on the same cards, in this workspace or anywhere in the library, the same seed first": "ほかを比べる相手：同じカードの素の YuE2 または FTW 4.6B。このワークスペースかライブラリのどこかから、同じシードを優先します",
 "Base": "ベース",
-"auto: a stock YuE2": "自動：素の YuE2",
+"auto: a stock YuE2, else FTW 4.6B": "自動：素の YuE2、なければ FTW 4.6B",
 "Each take measured once (its numbers kept), the takes that came since measured too": "各テイクは一度だけ測ります（数値は保存）。その後に来たテイクも測ります",
 "Measure": "測定",
 "The Librarian is not here": "ライブラリアンがありません",
@@ -447,7 +447,7 @@ RuachI18n.add("ja", {
 "{0} takes could not be measured: {1}": "{0} テイクを測れませんでした：{1}",
 "The side against the middle, each take against the base on its card (the same seed first); the panorama in % of the base's spread. Below zero is narrower.": "サイドとミッドの比、各テイクはそのカードのベースと比較（同じシードを優先）。パンはベースの広がりに対する %。ゼロ未満は狭いことを示します。",
 "Narrower past {0}; too narrow past {1}. user/stereo-guard.json moves the lines.": "{0} を超えると狭い、{1} を超えると狭すぎる。user/stereo-guard.json で境界を動かせます。",
-"no base on these cards: sing the same cards with the base model (a stock YuE2), or name the base": "これらのカードにベースがありません：同じカードをベースモデル（素の YuE2）で歌うか、ベースを指定してください",
+"no base on these cards: sing the same cards with the base model (a stock YuE2 or FTW 4.6B), or name the base": "これらのカードにベースがありません：同じカードをベースモデル（素の YuE2 または FTW 4.6B）で歌うか、ベースを指定してください",
 "probes against the base": "ベースとのプローブ比較",
 // HERESY 2339: the neutral-value pass: what could not be read, said
 "The plugins' steps did not load: {0}; F5 asks again": "プラグインのステップを読み込めませんでした：{0}。F5 でもう一度問い合わせます",

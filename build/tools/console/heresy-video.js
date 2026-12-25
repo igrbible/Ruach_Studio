@@ -2096,7 +2096,9 @@
     var h = state.plan && state.plan.hero, w = h && h.words ? String(h.words).split(",")[0].trim().toLowerCase() : "";
     return !!w && w.split(/\s+/).length <= 4 && String((s.scene || {}).shot || "").toLowerCase().indexOf(w) >= 0;
   }
-  function heroIn(i) { var s = state.plan && state.plan.shots[i]; return !!s && (typeof s.hero === "boolean" ? s.hero : !!s.sung || namesHero(s)); }
+  // HERESY 3493: his by default only where the plan has a hero. With none, «every shot is drawn from its words» was said, yet every sung shot counted
+  // as his and «Draw the shots» refused; a shot marked by hand as the hero's still asks for his picture first
+  function heroIn(i) { var s = state.plan && state.plan.shots[i]; return !!s && (typeof s.hero === "boolean" ? s.hero : !!state.plan.hero && (!!s.sung || namesHero(s))); }
   function heroToggle(i) {
     return '<button type="button" class="btn ghost small icon-only vd-herotg" data-vdherotg="' + i + '" aria-pressed="' + (heroIn(i) ? "true" : "false") + '" data-tip="' + esc(tr(HERO_TIP)) + '" aria-label="' + esc(tr(HERO_TIP)) + '">' + vdIco("user", "\ud83d\udc64") + "</button>";
   }

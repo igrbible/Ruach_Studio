@@ -1,14 +1,14 @@
 ## Lettore <!-- #reader -->
 
-Il Lettore, la stanza dopo il Videografo, trasforma un testo in voce: un capitolo, un libro, un radiodramma, un podcast, una voce sopra un clip. Legge con una voce costante o come un dialogo di più voci, ascolta ogni pezzo letto e mette la ripresa nella Biblioteca come vi mette una canzone.
+Il Lettore, la seconda stanza nella barra, subito dopo il Musicista, trasforma un testo in voce: un capitolo, un libro, un radiodramma, un podcast, una voce sopra un clip. Legge con una voce costante o come un dialogo di più voci, ascolta ogni pezzo letto e mette la ripresa nella Biblioteca come vi mette una canzone.
 
 ![Il Lettore di giorno: il testo e la sua voce a sinistra, le letture a destra](guide/reader.png "Il Lettore: il testo, la voce, il motore, le letture")
 
 ### Che cosa fa <!-- #what-it-does -->
 
-**Modalità** dà due modi di leggere. **Narrazione**: una voce legge tutto il testo, tagliato per **frasi** (pezzi di circa duecento caratteri, una riga vuota una pausa più lunga) o per **versetti** (una riga per pezzo, senza leggere il numero del versetto né i numeri di Strong); il primo pezzo che dura 2.5 s diventa il riferimento di tutti i successivi, così la voce tiene per tutto il capitolo. **Dialogo**: una riga per battuta, scritta `Name: words`, una voce per ogni parlante; una riga senza nome continua la battuta precedente.
+**Modalità** dà due modi di leggere. **Narrazione**: una voce legge tutto il testo, tagliato per **frasi** (pezzi di circa duecento caratteri, una riga vuota una pausa più lunga) o per **versetti** (una riga per pezzo, senza leggere il numero del versetto né i numeri di Strong); con la voce del motore stesso, il primo pezzo che dura 2.5 s diventa il riferimento di tutti i successivi, così la voce tiene per tutto il capitolo; una voce scelta da te legge ogni pezzo dal suo clip. **Dialogo**: una riga per battuta, scritta `Name: words`, una voce per ogni parlante; una riga senza nome continua la battuta precedente.
 
-**Leggi** avvia la lettura. Attende in coda come gli altri lavori pesanti del laboratorio, con la sua barra sopra il player e le sue righe nel log. La sua scheda dice la quantizzazione e il tempo che resta mentre legge; alla fine la durata, la velocità, ciò che ha sentito Whisper e la loudness.
+**Leggi** avvia la lettura. Accanto, **Lunghezza** legge solo i primi 2, 3 o 5 minuti, per sentire la voce prima di tutto il testo, e **Versioni** dà fino a quattro letture con una sola pressione, ognuna con il suo seed. La lettura attende in coda come gli altri lavori pesanti del laboratorio, con la sua barra sopra il player e le sue righe nel log. La sua scheda dice la quantizzazione e il tempo che resta mentre legge; alla fine la durata, la velocità, ciò che ha sentito Whisper e la loudness.
 
 ### Il motore: Drama 3 <!-- #the-engine-drama-3 -->
 
@@ -68,11 +68,11 @@ La lista «Quantizzazione» colora ogni quantizzazione secondo la prova grezza d
 | Q4_K | 20 · centrali | 0 / 10 | verde |
 | Q4_K | 20 · superiori | 0 / 10 | verde |
 | Q4_K | 40 · temperature 1.0 | 0 / 10 | verde |
-| Q4_K · Q6_K · Q8_0 | solo il processore | in misura | in misura |
+| Q4_K | solo il processore | 0 / 10 | verde |
 
 ### Testo, voci ed emozioni <!-- #text-voices-and-emotions -->
 
-**Voce del lettore**: la voce del motore stesso, tenuta dal primo pezzo; oppure **La tua voce…**, un breve clip di una voce che il motore segue, accettato solo sotto l'avviso rosso e con il consenso spuntato (clonare una voce senza il consenso del suo proprietario è un reato in molti paesi, e la responsabilità è tua). Con lo Studio non arriva nessuna voce pronta. L'altezza di ogni pezzo è misurata mentre viene letto; un pezzo la cui voce è passata all'altro genere viene riletto con un altro seed.
+**Voce del lettore**: la voce del motore stesso, tenuta dal primo pezzo; una delle dodici voci di serie dello Studio, prime nell'elenco e raggruppate in maschili e femminili, basse, medie e alte; una voce che crei nel **Costruttore di voci…** da una descrizione a parole (fa da due a quattro candidate, tu tieni quella che ti piace); oppure **La tua voce…**, un breve clip di una voce che il motore segue, accettato solo sotto l'avviso rosso e con il consenso spuntato (clonare una voce senza il consenso del suo proprietario è un reato in molti paesi, e la responsabilità è tua). Le voci di serie le ha fatte Drama 3 stesso, una per ognuna delle sue lingue. L'altezza di ogni pezzo è misurata mentre viene letto; un pezzo la cui voce è passata all'altro genere viene riletto con un altro seed.
 
 **Una voce per ogni paragrafo.** In una narrazione un piccolo chip ↳ sta nel margine accanto alla prima riga di ogni paragrafo: un clic sceglie la voce con cui si legge quel paragrafo (una voce tua, un gruppo, o di nuovo la voce sopra il testo), e i paragrafi dopo la tengono finché a uno non se ne dà un'altra; una sottile banda del colore di quella voce li accompagna. Il testo resta pulito, e le voci seguono i loro paragrafi mentre lo modifichi; un dialogo ha invece una voce per ogni personaggio, e una lettura per versetti nessuna.
 
@@ -82,13 +82,13 @@ Emozioni e suoni vanno tra parentesi quadre, come li legge Drama 3: `[calm]`, `[
 
 ### Accenti e l'acuto <!-- #stresses-and-the-acute -->
 
-**Metti gli accenti** segna le vocali toniche prima che il motore legga: i tuoi segni restano come scritti (l'acuto, U+0301, come in `звени́т`), poi il tuo **Dizionario degli accenti**, poi il grande dizionario della lingua, dove c'è: quelli dell'ucraino e del russo arrivano con lo Studio (dell'ucraino quello di lang-uk, dai «Словники України» dell'ULIF; del russo il Dizionario grammaticale di A. A. Zaliznyak, sviluppato dai dati di gramdict, CC BY-NC 4.0: libero per uso non commerciale), e per qualsiasi altra lingua colleghi il tuo (`docs/NARRATOR-DICTIONARIES.md`); una parola con due accenti è lasciata al contesto. **Controlla accenti** mostra il testo come lo leggerà il motore. Una parola letta male in una ripresa: **Correggi** sulla sua lettura, scegli il pezzo, metti l'accento, **Ricorda l'accento nel dizionario** e **Rileggi il pezzo**.
+**Metti gli accenti** segna le vocali toniche prima che il motore legga: i tuoi segni restano come scritti (l'acuto, U+0301, come in `звени́т`), poi il tuo **Dizionario degli accenti**, poi il grande dizionario della lingua, dove c'è: quelli dell'ucraino, del russo e del bielorusso arrivano con lo Studio (dell'ucraino quello di lang-uk, dai «Словники України» dell'ULIF; del russo il Dizionario grammaticale di A. A. Zaliznyak, sviluppato dai dati di gramdict, CC BY-NC 4.0: libero per uso non commerciale; del bielorusso quello di GrammarDB, CC BY-SA 4.0), e per qualsiasi altra lingua colleghi il tuo (`docs/NARRATOR-DICTIONARIES.md`); una parola con due accenti è lasciata al contesto. **Controlla accenti** mostra il testo come lo leggerà il motore. Una parola letta male in una ripresa: **Correggi** sulla sua lettura, scegli il pezzo, metti l'accento, **Ricorda l'accento nel dizionario** e **Rileggi il pezzo**.
 
 **Drama 3 non segue sempre un segno d’accento.** Nelle prove alla cieca del 13.11 ha letto gli omografi a modo suo qualunque fosse la notazione (за́мок/замо́к, мука́/му́ка in russo: senza segni, con la maiuscola, maiuscola con l’acuto, solo l’acuto, maiuscola sull’altra vocale) e ha detto «втОрая» e «руАх» pur avendo davanti «втора́я» e «Ру́ах». Dove l’accento conta, di’ la parola in un altro modo; **Controlla accenti** lo dice sopra gli omografi quando legge Drama 3.
 
 ### La mappa dei glifi LCV <!-- #the-lcv-glyph-map -->
 
-**Leggi le lettere LCV con la mappa dei glifi** trasforma le lettere proprie della LCV (Ѓ, Ђ, Љ, ѵ, Ѳ e le altre) in ciò che il motore legge, secondo la tabella dell'autore: `Авраѓа́ма` si legge `Авраהа́ма`. **Mappa dei glifi LCV** sotto il dizionario mostra la tabella; **Salva come mia copia** tiene la tua copia in `user/reader/glyphs.map.tsv`, e da allora si applica quella; **Torna alla tabella dell'autore** la lascia andare. L'interruttore è spento per impostazione.
+**Leggi le lettere LCV con la mappa dei glifi** trasforma le lettere proprie della LCV (Ѓ, Ђ, Љ, ѵ, Ѳ e le altre) in ciò che il motore legge, secondo le regole della mappa dei glifi: con una regola per ѓ, `Авраѓа́ма` si legge `Авраהа́ма`. **Mappa dei glifi LCV** sotto il dizionario apre la mappa. Lo Studio non porta regole sue: scrivi le tue, una per riga (il tipo, cosa si sostituisce, cosa diventa, una nota), e **Salva** le tiene in `user/reader/glyphs.map.tsv`, da allora applicate; finché non c'è una mappa, una lettura con l'interruttore acceso viene rifiutata. L'interruttore è spento per impostazione.
 
 ### L'orecchio e la loudness <!-- #the-ear-and-the-loudness -->
 
@@ -96,7 +96,7 @@ Emozioni e suoni vanno tra parentesi quadre, come li legge Drama 3: `[calm]`, `[
 
 ### Da una registrazione <!-- #from-a-recording -->
 
-**Da una registrazione** prende una lezione o uno stream (qualsiasi audio, o il suono di un video), e **Trascrivi** lo ascolta con Whisper: le parole con i loro tempi e un testo in paragrafi alle sue pause. **Ripulisci con il modello dello Scrittore** corregge ciò che Whisper ha sentito male, la punteggiatura e le maiuscole, tenendo ogni parola e il suo ordine; **Nel testo** lo mette nel testo del Lettore, come dialogo quando le righe sono `Name: words`.
+**Da una registrazione** prende una lezione o uno stream (WAV, FLAC, OGG, MP3 o una nota vocale del telefono: M4A, AAC, 3GP, AMR; fino a 200 MB; il suono di un video salvalo prima in uno di questi), e **Trascrivi** lo ascolta con Whisper: le parole con i loro tempi e un testo in paragrafi alle sue pause. **Ripulisci con il modello dello Scrittore** corregge ciò che Whisper ha sentito male, la punteggiatura e le maiuscole, tenendo ogni parola e il suo ordine; **Nel testo** lo mette nel testo del Lettore, come dialogo quando le righe sono `Name: words`.
 
 ### Licenze <!-- #licences -->
 

@@ -19539,7 +19539,8 @@
       e.preventDefault();
       nav.scrollLeft += e.deltaY;
     }, { passive: false });
-    new MutationObserver(function () { mark(); place(); keepInView(); }).observe(nav, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden"] });
+    // HERESY 3488: the row's own fade-l and fade-r are no change of rooms: they slid it straight back from where the wheel, or the Guided Tour, had brought it
+    new MutationObserver(function (all) { if (all.every(function (m) { return m.target === nav && m.type === "attributes"; })) return; mark(); place(); keepInView(); }).observe(nav, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden"] });
     window.addEventListener("resize", function () { place(); keepInView(); });
     window.addEventListener("ruach-lang", function () { mark(); place(); keepInView(); });
     window.addEventListener("ruach-fonts", function () { place(); keepInView(); });

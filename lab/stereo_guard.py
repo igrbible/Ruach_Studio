@@ -13,7 +13,7 @@ The measure is the one of 05.11.2026 (heresy/MISC/claude-arc/stereo/stereo_measu
 
 The guard: the takes of a workspace (its sections too) grouped by what sang them (the backbone, and the adapters with their strengths); the base
 found on the same cards (the same style and lyrics) in the workspace or anywhere in the library, the same seed first: a stock YuE2 (no adapters)
-unless another is named; the workspace's own base on a card before any other (sung beside the probes, by the same engine). For each group the
+unless another is named, else the Studio's default FTW 4.6B with no adapter (HERESY 3493); the workspace's own base on a card before any other (sung beside the probes, by the same engine). For each group the
 median over its pairs of (its number - the base's), dB in the bands, % of the base's spread for the
 panorama, and a word: «as wide» / «narrower» past the first line / «too narrow» past the second. The lines (LINES below) are Viktor's since
 11.11.2026 (HERESY 2369); user/stereo-guard.json changes them ({"lines": {"low": {"note": -1.5, "alarm": -3.5}, ...}}).
@@ -48,6 +48,9 @@ MEASURE_V = 1                                         # a change of the measure'
 LINES = {"low": {"note": -1.5, "alarm": -3.5}, "mid": {"note": -0.5, "alarm": -1.0}, "high": {"note": -0.5, "alarm": -1.0},
          "air": {"note": -1.0, "alarm": -4.0}, "pan": {"note": -7.0, "alarm": -15.0}}
 STOCK = re.compile(r"^(BF16|F16|F32|Q\d\w*)$", re.I)   # a stock YuE2 by its backbone's name (a quant of m-a-p's own weights)
+# HERESY 3493: the Studio's default model with no adapter, the base where no stock YuE2 was sung on these cards: a LoRA trained on the 4.6B and sung
+# beside the plain 4.6B had no base of itself before, since STOCK knows m-a-p's quants alone
+OURS = re.compile(r"^RS-FTW-4\.6B(_v2)?-(BF16|F16|F32|Q\d\w*)$", re.I)
 JOBS = {}                                             # key -> {status, done, of, ws, base, started, result | error}; /health lists the running
 _lock = threading.Lock()
 _index = {"at": 0.0, "rows": None}
@@ -168,6 +171,10 @@ def stock(req, meta):
     return bool(STOCK.match(str(req.get("backbone") or meta.get("model") or ""))) and not (req.get("loras") or [])
 
 
+def ours(req, meta):
+    return bool(OURS.match(str(req.get("backbone") or meta.get("model") or ""))) and not (req.get("loras") or [])
+
+
 def card(req):
     """the card a take was sung from: its style and lyrics (the Ring's twenty, a probe set's), None for a take with neither"""
     s, l = str(req.get("style") or "").strip(), str(req.get("lyrics") or "").strip()
@@ -177,7 +184,7 @@ def card(req):
 def info(outputs, name):
     d = Path(outputs) / name
     req, meta = _read(d, "request.json"), _read(d, "meta.json")
-    return {"name": name, "subject": subject(req, meta), "stock": stock(req, meta), "card": card(req), "seed": req.get("seed"),
+    return {"name": name, "subject": subject(req, meta), "stock": stock(req, meta), "ours": ours(req, meta), "card": card(req), "seed": req.get("seed"),
             "vae": vae_of(req), "title": meta.get("title") or name}
 
 
@@ -241,21 +248,19 @@ def compare(takes, base_rows, nums, base=None, line=None):
     groups = {}
     for t in takes:
         groups.setdefault(t["subject"], []).append(t)
-    if not base:                                       # the stock YuE2 sung most here, else the one sung most on these cards anywhere
-        cands = {}
-        for t in takes:
-            if t["stock"]:
-                cands[t["subject"]] = cands.get(t["subject"], 0) + 1
-        if not cands:
-            cards = {t["card"] for t in takes if t["card"]}
-            for c in cards:
-                for b in base_rows.get(c, []):
-                    if b["stock"]:
-                        cands[b["subject"]] = cands.get(b["subject"], 0) + 1
-        base = max(sorted(cands), key=lambda k: cands[k]) if cands else None
+    if not base:                                       # the stock YuE2 sung most here, else the one sung most on these cards anywhere; HERESY 3493: then the plain 4.6B alike
+        cards = {t["card"] for t in takes if t["card"]}
+        for kind in ("stock", "ours"):
+            for rows in (takes, [b for c in cards for b in base_rows.get(c, [])]):
+                cands = {}
+                for t in rows:
+                    if t.get(kind):
+                        cands[t["subject"]] = cands.get(t["subject"], 0) + 1
+                if cands and not base:
+                    base = max(sorted(cands), key=lambda k: cands[k])
     out = {"base": base, "lines": line, "groups": []}
     if not base:
-        out["said"] = "no base on these cards: sing the same cards with the base model (a stock YuE2), or name the base"
+        out["said"] = "no base on these cards: sing the same cards with the base model (a stock YuE2 or FTW 4.6B), or name the base"
     # the base's takes on each card: the workspace's own when it has them (sung beside the probes, by the same engine), else the library's
     by_card = {}
     for t in takes:

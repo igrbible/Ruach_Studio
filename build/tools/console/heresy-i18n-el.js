@@ -420,9 +420,9 @@ RuachI18n.add("el", {
 // HERESY 2340: the Trainer stereo guard
 "The stereo of a workspace's probes against the base model on the same cards: a fine-tune, an adapter or a merge that narrows the bass, the air or the panorama shows here.": "Το στερεοφωνικό των δοκιμών ενός χώρου απέναντι στο βασικό μοντέλο στις ίδιες κάρτες: εδώ φαίνεται αν ένα fine-tune, ένας προσαρμογέας ή ένα merge στενεύει τα μπάσα, τον αέρα ή την πανοραμική.",
 "Its sections too: the probes, sung by each model on the same cards (the Ring's twenty, a probe set)": "Και οι ενότητές του: οι δοκιμές, τραγουδισμένες από κάθε μοντέλο στις ίδιες κάρτες (οι είκοσι του Ρινγκ, ένα σετ δοκιμών)",
-"What the others are held against: a stock YuE2 on the same cards, in this workspace or anywhere in the library, the same seed first": "Με τι συγκρίνονται οι άλλοι: ένα αρχικό YuE2 στις ίδιες κάρτες, σε αυτόν τον χώρο ή οπουδήποτε στη βιβλιοθήκη, πρώτα με τον ίδιο σπόρο",
+"What the others are held against: a stock YuE2 or FTW 4.6B on the same cards, in this workspace or anywhere in the library, the same seed first": "Με τι συγκρίνονται οι άλλοι: ένα αρχικό YuE2 ή το FTW 4.6B στις ίδιες κάρτες, σε αυτόν τον χώρο ή οπουδήποτε στη βιβλιοθήκη, πρώτα με τον ίδιο σπόρο",
 "Base": "Βάση",
-"auto: a stock YuE2": "αυτόματα: ένα αρχικό YuE2",
+"auto: a stock YuE2, else FTW 4.6B": "αυτόματα: ένα αρχικό YuE2, αλλιώς FTW 4.6B",
 "Each take measured once (its numbers kept), the takes that came since measured too": "Κάθε λήψη μετριέται μία φορά (οι αριθμοί της κρατιούνται), όσες ήρθαν από τότε μετριούνται κι αυτές",
 "Measure": "Μέτρηση",
 "The Librarian is not here": "Ο Βιβλιοθηκάριος δεν είναι εδώ",
@@ -448,7 +448,7 @@ RuachI18n.add("el", {
 "{0} takes could not be measured: {1}": "{0} λήψεις δεν μετρήθηκαν: {1}",
 "The side against the middle, each take against the base on its card (the same seed first); the panorama in % of the base's spread. Below zero is narrower.": "Η πλευρά απέναντι στο κέντρο, κάθε λήψη απέναντι στη βάση στην κάρτα της (πρώτα με τον ίδιο σπόρο)· η πανοραμική σε % του εύρους της βάσης. Κάτω από το μηδέν είναι στενότερο.",
 "Narrower past {0}; too narrow past {1}. user/stereo-guard.json moves the lines.": "Στενότερο πέρα από {0}· πολύ στενό πέρα από {1}. Το user/stereo-guard.json μετακινεί τα όρια.",
-"no base on these cards: sing the same cards with the base model (a stock YuE2), or name the base": "καμία βάση σε αυτές τις κάρτες: τραγούδησε τις ίδιες κάρτες με το βασικό μοντέλο (ένα αρχικό YuE2) ή όρισε τη βάση",
+"no base on these cards: sing the same cards with the base model (a stock YuE2 or FTW 4.6B), or name the base": "καμία βάση σε αυτές τις κάρτες: τραγούδησε τις ίδιες κάρτες με το βασικό μοντέλο (ένα αρχικό YuE2 ή το FTW 4.6B) ή όρισε τη βάση",
 "probes against the base": "δοκιμές απέναντι στη βάση",
 // HERESY 2339: the neutral-value pass: what could not be read, said
 "The plugins' steps did not load: {0}; F5 asks again": "Τα βήματα των πρόσθετων δεν φορτώθηκαν: {0}· το F5 ρωτά ξανά",

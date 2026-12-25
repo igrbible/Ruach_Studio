@@ -1,14 +1,14 @@
 ## Narrator
 
-The Narrator, the room after the Videographer, turns a text into a voice: a chapter, a book, a radio play, a podcast, a voice over a clip. It reads in one steady voice or as a dialog of several, hears each piece it read, and puts the take into the Library as it puts a song.
+The Narrator, the second room in the bar, right after the Musician, turns a text into a voice: a chapter, a book, a radio play, a podcast, a voice over a clip. It reads in one steady voice or as a dialog of several, hears each piece it read, and puts the take into the Library as it puts a song.
 
 ![The Narrator by day: the text and its voice on the left, the runs on the right](guide/reader.png "The Narrator: the text, the voice, the engine, the runs")
 
 ### What It Does
 
-**Mode** gives two ways to read. **Narration**: one voice reads the whole text, cut by **sentences** (pieces of about two hundred characters, a blank line a longer pause) or by **verses** (a line a piece, its verse number and Strong's numbers not read); the first piece that lasts 2.5 s becomes the reference of every piece after it, so the voice holds through a chapter. **Dialog**: a line a turn, written `Name: words`, a voice for each speaker; a line without a name goes on the turn before it.
+**Mode** gives two ways to read. **Narration**: one voice reads the whole text, cut by **sentences** (pieces of about two hundred characters, a blank line a longer pause) or by **verses** (a line a piece, its verse number and Strong's numbers not read); in the engine's own voice the first piece that lasts 2.5 s becomes the reference of every piece after it, so the voice holds through a chapter; a voice you choose reads every piece from its own clip. **Dialog**: a line a turn, written `Name: words`, a voice for each speaker; a line without a name goes on the turn before it.
 
-**Read** starts the run. It waits in the queue as the lab's other heavy jobs do, its bar above the player and its lines in the log. Its card names the quant and the time left while it reads; when it is done, the length, its speed, what Whisper heard and the loudness.
+**Read** starts the run. Beside it, **Length** reads only the first 2, 3 or 5 minutes, to hear the voice before the whole text, and **Versions** gives up to four readings at one press, each with its own seed. The run waits in the queue as the lab's other heavy jobs do, its bar above the player and its lines in the log. Its card names the quant and the time left while it reads; when it is done, the length, its speed, what Whisper heard and the loudness.
 
 ### The Engine: Drama 3
 
@@ -68,11 +68,11 @@ The Quant list paints each quant by the raw test of 09.11.2026: the first readin
 | Q4_K | 20 · middle | 0 / 10 | green |
 | Q4_K | 20 · highest | 0 / 10 | green |
 | Q4_K | 40 · temperature 1.0 | 0 / 10 | green |
-| Q4_K · Q6_K · Q8_0 | the processor alone | being measured | being measured |
+| Q4_K | the processor alone | 0 / 10 | green |
 
 ### Text, Voices and Emotions
 
-**Narrator's voice**: the engine's own voice, held from the first piece; or **Your own voice…**, a short clip of a voice that the engine follows, taken only under the red warning and with consent ticked (cloning a voice without its owner's consent is a crime in many countries, and the responsibility is yours). No ready-made voices come with the Studio. Each piece's pitch is measured as it is read; a piece whose voice crossed into the other gender is read again with another seed.
+**Narrator's voice**: the engine's own voice, held from the first piece; one of the Studio's twelve stock voices, listed first and grouped as men's and women's, low, middle and high; a voice you build in the **Voice builder…** from a description in words (it makes two to four candidates, you keep the one you like); or **Your own voice…**, a short clip of a voice that the engine follows, taken only under the red warning and with consent ticked (cloning a voice without its owner's consent is a crime in many countries, and the responsibility is yours). The stock voices were made by Drama 3 itself, one for each of its languages. Each piece's pitch is measured as it is read; a piece whose voice crossed into the other gender is read again with another seed.
 
 **A voice for each paragraph.** In a narration a small ↳ chip stands in the margin by each paragraph's first line: a click picks the voice that paragraph reads in (a voice of yours, a group, or the voice above the text again), and the paragraphs after it keep it until one of them is given another; a thin band in that voice's colour runs along them. The text itself stays clean, and the voices follow their paragraphs as you edit it; a dialog has a voice for each speaker instead, and a reading by verses none.
 
@@ -82,13 +82,13 @@ Emotions and sounds go in square brackets, as Drama 3 reads them: `[calm]`, `[sa
 
 ### Stresses and the Acute
 
-**Put the stresses in** marks the stressed vowels before the engine reads: your own marks stay as written (the acute, U+0301, as in `звени́т`), then your **Stress dictionary**, then the language's big dictionary where one is here: Ukrainian's and Russian's come with the Studio (Ukrainian's from lang-uk, after ULIF's «Словники України»; Russian's A. A. Zaliznyak's Grammatical Dictionary, unfolded from gramdict's data, CC BY-NC 4.0: free for non-commercial use), and for any other language you plug in your own (`docs/NARRATOR-DICTIONARIES.md`); a word stressed two ways is left to its context. **Check stresses** shows the text as the engine will read it. A word misread in a take: **Fix** on its run, pick its piece, put the stress in, **Remember the stress in the dictionary**, and **Read this piece again**.
+**Put the stresses in** marks the stressed vowels before the engine reads: your own marks stay as written (the acute, U+0301, as in `звени́т`), then your **Stress dictionary**, then the language's big dictionary where one is here: Ukrainian's, Russian's and Belarusian's come with the Studio (Ukrainian's from lang-uk, after ULIF's «Словники України»; Russian's A. A. Zaliznyak's Grammatical Dictionary, unfolded from gramdict's data, CC BY-NC 4.0: free for non-commercial use; Belarusian's from GrammarDB, CC BY-SA 4.0), and for any other language you plug in your own (`docs/NARRATOR-DICTIONARIES.md`); a word stressed two ways is left to its context. **Check stresses** shows the text as the engine will read it. A word misread in a take: **Fix** on its run, pick its piece, put the stress in, **Remember the stress in the dictionary**, and **Read this piece again**.
 
 **Drama 3 does not always follow a stress mark.** In the blind tests of 13.11 it read the homographs its own way whatever their notation (за́мок/замо́к, мука́/му́ка: no marks, the capital, the capital with the acute, the acute alone, the capital on the other vowel), and it said «втОрая» and «руАх» with «втора́я» and «Ру́ах» before it. Where a stress matters, put the word another way; **Check stresses** says so above the homographs when Drama 3 reads.
 
 ### The LCV Glyph Map
 
-**Read LCV letters by the glyph map** turns LCV's own letters (Ѓ, Ђ, Љ, ѵ, Ѳ and the rest) into what the engine reads, by the author's table: `Авраѓа́ма` is read as `Авраהа́ма`. **LCV glyph map** under the dictionary shows the table; **Save as my copy** keeps your copy in `user/reader/glyphs.map.tsv`, and it is the one applied from then on; **Back to the author's table** lets it go. The switch is off by default.
+**Read LCV letters by the glyph map** turns LCV's own letters (Ѓ, Ђ, Љ, ѵ, Ѳ and the rest) into what the engine reads, by the rules of the glyph map: with a rule for ѓ, `Авраѓа́ма` is read as `Авраהа́ма`. **LCV glyph map** under the dictionary opens the map. The Studio brings no rules with it: write your own, a rule a line (its kind, what is replaced, what it becomes, a note), and **Save** keeps them in `user/reader/glyphs.map.tsv`, applied from then on; while there is no map, a reading with the switch on is refused. The switch is off by default.
 
 ### The Ear and the Loudness
 
@@ -96,7 +96,7 @@ Emotions and sounds go in square brackets, as Drama 3 reads them: `[calm]`, `[sa
 
 ### From a Recording
 
-**From a recording** takes a lecture or a stream (any audio, or the sound of a video), and **Transcribe** hears it with Whisper: the words with their times, and a text in paragraphs at its pauses. **Clean up with the Writer's model** fixes what Whisper misheard, the punctuation and the capitals, keeping every word and its order; **Into the text** puts it into the Narrator's text, as a dialog when its lines are `Name: words`.
+**From a recording** takes a lecture or a stream (WAV, FLAC, OGG, MP3 or a phone's voice note: M4A, AAC, 3GP, AMR; up to 200 MB; save a video's sound as one of them first), and **Transcribe** hears it with Whisper: the words with their times, and a text in paragraphs at its pauses. **Clean up with the Writer's model** fixes what Whisper misheard, the punctuation and the capitals, keeping every word and its order; **Into the text** puts it into the Narrator's text, as a dialog when its lines are `Name: words`.
 
 ### Licences
 

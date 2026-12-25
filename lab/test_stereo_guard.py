@@ -132,6 +132,20 @@ r2 = g.run_guard(OUT, CACHE, USER, "🧪 Lib")
 X2 = next((x for x in r2["groups"] if x["subject"] == "RS-TEST-1x0.9-BF16"), {})
 check("no base in the workspace: the stock YuE2 of the library on the same cards and seeds", r2["base"] == "BF16" and X2.get("pairs_seed") == 2 and X2.get("word") == "too narrow", r2)
 
+# HERESY 3493: a LoRA on the 4.6B beside the plain 4.6B, no stock YuE2 on their cards: the plain 4.6B is the base; where a stock YuE2 was sung on them, it is
+F = "RS-FTW-4.6B-Q8_0"
+cards["D"] = ("a style of its own", "a card no stock YuE2 sang")
+f = [take("f-D1", F, "D", 1, -6), take("fl-D1", F, "D", 1, -12, loras=[{"id": "Mine/Mine-e003.safetensors", "ar": 1, "nar": 1}])]
+f += [take("f-A1", F, "A", 1, -6)]
+coll["workspaces"].update({"🧪 F": f[:2], "🧪 FA": [f[2]]})
+(USER / "collection.json").write_text(json.dumps(coll, ensure_ascii=False), encoding="utf-8")
+g.library(OUT, fresh=True)
+r4 = g.run_guard(OUT, CACHE, USER, "🧪 F")
+F4 = next((x for x in r4["groups"] if not x["is_base"]), {})
+check("a LoRA on the 4.6B: the plain 4.6B beside it is the base, the LoRA 6 dB narrower", r4["base"] == F and F4.get("pairs_seed") == 1 and F4.get("word") == "too narrow", r4)
+r5 = g.run_guard(OUT, CACHE, USER, "🧪 FA")
+check("  the plain 4.6B on cards a stock YuE2 sang: the stock YuE2 stays the base", r5["base"] == "BF16" and next(x for x in r5["groups"] if x["subject"] == F).get("word") == "as wide", r5)
+
 # kept: the second guard measures nothing
 real = g.measure
 g.measure = lambda p: real(p) if "broken" in str(p) else (_ for _ in ()).throw(AssertionError("measured again: " + str(p)))   # a failure is asked again

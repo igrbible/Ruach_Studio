@@ -1829,7 +1829,7 @@
     box.dataset.made = "1";
     box.innerHTML = '<p class="row-hint">' + esc(tr("The stereo of a workspace's probes against the base model on the same cards: a fine-tune, an adapter or a merge that narrows the bass, the air or the panorama shows here.")) + "</p>" +
       '<div class="tr-sg-form"><label class="field" data-tip="' + esc(tr("Its sections too: the probes, sung by each model on the same cards (the Ring's twenty, a probe set)")) + '"><span class="label">' + esc(tr("Workspace")) + '</span><select id="trSgWs" data-hc-pick="1"></select></label>' +
-      '<label class="field" data-tip="' + esc(tr("What the others are held against: a stock YuE2 on the same cards, in this workspace or anywhere in the library, the same seed first")) + '"><span class="label">' + esc(tr("Base")) + '</span><select id="trSgBase"><option value="">' + esc(tr("auto: a stock YuE2")) + "</option></select></label>" +
+      '<label class="field" data-tip="' + esc(tr("What the others are held against: a stock YuE2 or FTW 4.6B on the same cards, in this workspace or anywhere in the library, the same seed first")) + '"><span class="label">' + esc(tr("Base")) + '</span><select id="trSgBase"><option value="">' + esc(tr("auto: a stock YuE2, else FTW 4.6B")) + "</option></select></label>" +
       '<button type="button" class="btn primary small" id="trSgRun" data-tip="' + esc(tr("Each take measured once (its numbers kept), the takes that came since measured too")) + '">' + esc(tr("Measure")) + "</button>" +
       '<span class="row-hint mono" id="trSgSay" role="status"></span></div><div class="tr-sg-table" id="trSgTable"></div>';
     $("trSgRun").addEventListener("click", function () { sgRun(true); });
@@ -1885,7 +1885,7 @@
     var r = SG.res || {};
     sgSay(r.asked != null ? tr("{0} takes, {1} of {2} measured").replace("{0}", r.takes).replace("{1}", r.measured).replace("{2}", r.asked) : "");
     var bs = $("trSgBase"), cur = bs.value || recall(SG_BASE) || "";
-    bs.innerHTML = '<option value="">' + esc(tr("auto: a stock YuE2")) + "</option>" + (r.groups || []).map(function (g) {
+    bs.innerHTML = '<option value="">' + esc(tr("auto: a stock YuE2, else FTW 4.6B")) + "</option>" + (r.groups || []).map(function (g) {
       return '<option value="' + esc(g.subject) + '" translate="no">' + esc(g.subject) + "</option>"; }).join("");
     bs.value = (r.groups || []).some(function (g) { return g.subject === cur; }) ? cur : "";
     sgTable();

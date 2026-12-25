@@ -419,9 +419,9 @@ RuachI18n.add("zh", {
 // HERESY 2340: the Trainer stereo guard
 "The stereo of a workspace's probes against the base model on the same cards: a fine-tune, an adapter or a merge that narrows the bass, the air or the panorama shows here.": "一个工作区的试听样本与同一组卡片上的基础模型比较立体声：若微调、适配器或合并让低音、空气感或声像变窄，这里会显示。",
 "Its sections too: the probes, sung by each model on the same cards (the Ring's twenty, a probe set)": "也包括其分区：每个模型在同一组卡片上唱出的试听（擂台的二十张卡片、一组试听）",
-"What the others are held against: a stock YuE2 on the same cards, in this workspace or anywhere in the library, the same seed first": "其他模型与之比较的对象：同一组卡片上的原版 YuE2，来自本工作区或库中任何位置，优先相同的种子",
+"What the others are held against: a stock YuE2 or FTW 4.6B on the same cards, in this workspace or anywhere in the library, the same seed first": "其他模型与之比较的对象：同一组卡片上的原版 YuE2 或 FTW 4.6B，来自本工作区或库中任何位置，优先相同的种子",
 "Base": "基础",
-"auto: a stock YuE2": "自动：原版 YuE2",
+"auto: a stock YuE2, else FTW 4.6B": "自动：原版 YuE2，否则 FTW 4.6B",
 "Each take measured once (its numbers kept), the takes that came since measured too": "每个录音只测量一次（保存其数值），之后新来的录音也会测量",
 "Measure": "测量",
 "The Librarian is not here": "图书管理员不在这里",
@@ -447,7 +447,7 @@ RuachI18n.add("zh", {
 "{0} takes could not be measured: {1}": "{0} 个录音无法测量：{1}",
 "The side against the middle, each take against the base on its card (the same seed first); the panorama in % of the base's spread. Below zero is narrower.": "侧声与中声之比，每个录音与其卡片上的基础比较（优先相同种子）；声像为基础展宽的 %。低于零即更窄。",
 "Narrower past {0}; too narrow past {1}. user/stereo-guard.json moves the lines.": "超过 {0} 为更窄；超过 {1} 为太窄。user/stereo-guard.json 可调整界线。",
-"no base on these cards: sing the same cards with the base model (a stock YuE2), or name the base": "这些卡片上没有基础：用基础模型（原版 YuE2）唱同样的卡片，或指定基础",
+"no base on these cards: sing the same cards with the base model (a stock YuE2 or FTW 4.6B), or name the base": "这些卡片上没有基础：用基础模型（原版 YuE2 或 FTW 4.6B）唱同样的卡片，或指定基础",
 "probes against the base": "试听与基础对比",
 // HERESY 2339: the neutral-value pass: what could not be read, said
 "The plugins' steps did not load: {0}; F5 asks again": "插件的步骤未能加载：{0}；按 F5 重新询问",
