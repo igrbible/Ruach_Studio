@@ -11916,6 +11916,8 @@ RuachI18n.add("zh", {
 "Play the new arrangement": "演奏新编曲",
 "Four instruments at most: past that the model forgets some. Take one out first.": "最多四件乐器：再多模型就会忘掉一些。请先去掉一件。",
 "This song has no score of its own, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "这首歌没有自带乐谱，要根据声音写出乐谱需要扒谱器（SheetSage2），本工作室还没有",
+"This take was sung in free tempo, so its score names no tempo to arrange it by, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "这个录音是以自由速度演唱的，它的乐谱没有可供编曲使用的速度，要根据声音写出乐谱需要扒谱器（SheetSage2），本工作室还没有",
+"This take's score has no chords (Melody only), and writing one from its sound needs the transcriber (SheetSage2): the new arrangement keeps its bars, and the chords will be the model's own": "这个录音的乐谱没有和弦（仅旋律），要根据声音写出乐谱需要扒谱器（SheetSage2）：新编曲会保留它的小节，和弦则由模型自己决定",
 "Reading the song's score…": "正在读取歌曲的乐谱…",
 "Hearing what the band plays under the voice: {0}": "正在听人声之下乐队演奏的内容：{0}",
 "Writing the song's score from its sound: {0}": "正在根据声音写出歌曲的乐谱：{0}",

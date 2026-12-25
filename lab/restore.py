@@ -17,6 +17,7 @@ Links inside a song are not followed; the old outputs folder itself may be a lin
 
     setup(kit, outputs, config_dir, say) · find() · look(data, scope) · start(data, scope) · stop(scope) · status() · busy() · sweep()
 Standard library and the lab's own modules only."""
+import contextlib
 import copy
 import gzip
 import json
@@ -196,6 +197,7 @@ def find(limit=5.0):
                     if r in seen or not os.path.isdir(os.path.join(d, "outputs")) or _ours(d):
                         continue
                     seen.add(r)
+                    d.encode("utf-8")                    # HERESY 3497: a path of raw bytes cannot be sent to the page, nor typed there
                     n = len(_songs_in(source(d)["songs"]))
                     if n:
                         out.append({"path": d, "songs": n})
@@ -469,8 +471,10 @@ def _look(src, jid):
                 broken.append(n)
                 continue
             new, k = _fit(n), 1
+            tried = {n, _numbered(new, 2)}                 # HERESY 3497: the names it may have come under before; one of them may lie in the Trash
             while True:                                    # its own name, or the first NAME-2, -3… that is free here or is this song brought before
                 at = out / new
+                tried.add(new)
                 if not os.path.lexists(_long(at)):
                     if os.path.normcase(new) not in planned and (new == n or os.path.normcase(new) not in taken):
                         break
@@ -481,7 +485,7 @@ def _look(src, jid):
                 new = _numbered(_fit(n), k)
             if n in here:
                 continue
-            if any(same(d, t) for t in trash.get(n, [])):
+            if any(same(d, t) for x in sorted(tried) if x == n or os.path.normcase(x) not in taken for t in trash.get(x, [])):
                 binned.append(n)
                 continue
             _dirs, files, ln = _tree(d)
@@ -498,8 +502,9 @@ def _look(src, jid):
         for n in collection.named_takes(old):
             if n not in to and n not in gone and not lineage.bad_take(n) and (out / n / "meta.json").is_file():
                 here[n] = to[n] = n
+    owed = _owed() & set(here.values()) if old else set()   # HERESY 3497: brought by a run whose marks were never written
     plan = {"id": jid, "at": time.time(), "src": src, "bring": bring, "to": to, "here": set(here.values()), "old": old, "also": _also(src["root"])}
-    said = merge(copy.deepcopy(collection.load(H["config_dir"]())), old, to, {b["name"] for b in bring}, plan["here"]) if old else None
+    said = merge(copy.deepcopy(collection.load(H["config_dir"]())), old, to, {b["name"] for b in bring} | owed, plan["here"]) if old else None
     also = {}
     for k, us in plan["also"].items():
         if us:
@@ -507,7 +512,7 @@ def _look(src, jid):
     need = sum(b["bytes"] for b in bring)
     return plan, {"id": jid, "path": src["named"], "songs": len(names), "here": len([n for n in here if n in names]), "bring": len(bring), "bytes": need,
                   "renamed": [[b["from"], b["name"]] for b in bring if b["from"] != b["name"]][:50], "trash": len(binned), "broken": broken[:50], "nbroken": len(broken),
-                  "mended": sum(1 for b in bring if b["mend"]), "links": links, "marks": said, "has_marks": old is not None, "also": also,
+                  "mended": sum(1 for b in bring if b["mend"]), "links": links, "marks": said, "has_marks": old is not None, "owed": len(owed), "also": also,
                   "free": shutil.disk_usage(out).free, "margin": MARGIN}
 
 
@@ -677,11 +682,60 @@ def _hold(parent):
     return h
 
 
+def _lock():
+    """HERESY 3497: one run at a time over this Studio's folders, a second lab's process too. → the open lock file, None when another run holds it, -1 where
+    no lock file can be had (tmp/ missing, not ours): then as before, without one."""
+    fd = -1
+    try:
+        os.makedirs(H["kit"] / "tmp", exist_ok=True)
+        fd = os.open(H["kit"] / "tmp" / "restore.lock", os.O_RDWR | os.O_CREAT, 0o600)
+        winx.fcntl.flock(fd, winx.fcntl.LOCK_EX | winx.fcntl.LOCK_NB)
+        return fd
+    except BlockingIOError:
+        os.close(fd)
+        return None
+    except OSError:
+        _unlock(fd)
+        return -1
+
+
+def _unlock(fd):
+    if fd >= 0:
+        os.close(fd)                                     # the lock goes with it
+
+
+def _owed_file():
+    return H["config_dir"]() / "restore-brought.txt"
+
+
+def _owed():
+    """HERESY 3497: the songs a run brought and did not live to write the marks of, by their names here"""
+    try:
+        return set(_owed_file().read_text(encoding="utf-8").split("\n"))
+    except (OSError, ValueError):
+        return set()
+
+
+def _owe(name):
+    with contextlib.suppress(OSError), open(_owed_file(), "a", encoding="utf-8") as f:   # not written: the song is here all the same
+        f.write(name + "\n")
+
+
 def sweep():
     """At the lab's start: what a run cut short had begun (its own folders, unfinished copies, nothing else)."""
+    fd = _lock()
+    if fd is None:                                       # HERESY 3497: another lab is copying into them now: they are its own
+        return
+    try:
+        _sweep()
+    finally:
+        _unlock(fd)
+
+
+def _sweep():
     for p in (H["outputs"], H["kit"] / "artist", H["kit"] / "loras", H["kit"] / "banks", H["kit"] / "writer", H["kit"] / "writer-versions",
               H["kit"] / "reader" / "voices", H["kit"] / "reader" / "runs"):
-        if (p / HOLD).is_dir() and not _link(p / HOLD):
+        if os.path.isdir(p / HOLD) and not _link(p / HOLD):   # os.path: a folder that does not read is no reason not to start
             _drop(p / HOLD)
 
 
@@ -705,11 +759,20 @@ def start(data, scope=""):
         free = shutil.disk_usage(H["outputs"]).free
         if need and need + MARGIN > free:
             raise ValueError(f"Not enough room: {need / 2**30:.1f} GB to copy, {free / 2**30:.1f} GB free (1 GB is left to spare). Free some room, or move the songs to another disk in Engine → Folders and Security")
+        fd = _lock()
+        if fd is None:
+            raise ValueError("songs are being brought back already: wait for the end, or stop it")
         plan = dict(PLAN)
         PLAN.clear()
         STOP.clear()
         JOB.update(phase="copying", n=0, of=len(plan["bring"]), done=0, total=need, title="", ended=0, error="")
-    threading.Thread(target=_run, args=(plan, also), name="restore-copy", daemon=True).start()
+
+    def run():
+        try:
+            _run(plan, also)
+        finally:
+            _unlock(fd)
+    threading.Thread(target=run, name="restore-copy", daemon=True).start()
     return status()
 
 
@@ -742,14 +805,15 @@ def _run(plan, also):
                     _follow(p, to)
                 for p in Path(_long(tmp)).glob("derived/*/*.json"):
                     _follow(p, to)
+                if plan["old"]:
+                    _owe(b["name"])                      # HERESY 3497: before the rename: no moment when the song is here and not recorded; one not here is passed by
                 put(tmp, out / b["name"])
                 brought.append(b["name"])
             except OSError as e:
                 _drop(tmp)
                 if e.errno == 28 or getattr(e, "winerror", 0) in (39, 112):   # the disk is full
                     raise NoRoom() from None
-                failed.append({"name": b["from"], "why": winx.said(e)})
-                to.pop(b["from"], None)
+                failed.append({"name": b["from"], "why": winx.said(e)})   # HERESY 3497: its new name stays in to: a child brought after it waits for it there
                 _set(done=before + b["bytes"])           # its bytes counted as passed: the bar ends where it should
         for k in also:
             _set(title="", part=k)
@@ -792,10 +856,12 @@ def _run(plan, also):
                 d = collection.load(H["config_dir"]())
                 before = json.dumps(d, sort_keys=True, ensure_ascii=False)
                 here = {m for m in plan["here"] if (out / m / "meta.json").is_file()}
-                said = merge(d, plan["old"], to, set(brought), here)
+                said = merge(d, plan["old"], to, set(brought) | _owed() & here, here)
                 if json.dumps(d, sort_keys=True, ensure_ascii=False) != before:
                     _keep_copy()
                     collection.save(H["config_dir"](), d)
+            with contextlib.suppress(OSError):
+                _owed_file().unlink()
         except Exception as e:  # noqa: BLE001
             end, error = "failed", f"the songs are here, their workspaces and ratings are not: {winx.said(e)}"
             H["say"](f"[restore] the marks were not written: {e!r}")
@@ -820,4 +886,5 @@ def stop(scope=""):
 
 def status():
     with LOCK:
-        return {"job": copy.deepcopy(JOB) if JOB else None}
+        # HERESY 3497: a folder's name may be bytes that are no UTF-8 (an old disk's cp866): they go to the page as «?», or no answer could be sent at all
+        return {"job": json.loads(json.dumps(JOB, ensure_ascii=False).encode("utf-8", "replace")) if JOB else None}

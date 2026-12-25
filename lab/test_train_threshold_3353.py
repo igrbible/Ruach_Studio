@@ -240,5 +240,13 @@ check("3354: two 16 GB cards for the 3B at rank 32: too small (20 000 each), a V
       isinstance(e15, ValueError) and not isinstance(e15, cards_busy.CardsBusy) and "on 2 cards 20000 MiB each" in str(e15)
       and "On one card the same run takes 13646 MiB." in str(e15) and not UNLOADS and m15 is None, (repr(e15), UNLOADS))
 
+# ---- 9. HERESY 3497: a card named that a helper of the Studio holds: the log counts the room after the helper left, not before it (it said «about 0 min»)
+CARDS["now"] = [card(0, 24576, 11000)]
+gpu_guard.register_yielder(lambda: {0: 13000}, lambda i: CARDS.update(now=[card(0, 24576, 24000)]) or True)
+e16, _m = run({"name": "helper-left", "base": "YuE2-RS-FTW-4.6B", "rank": 32, "gpu": "0"})
+gpu_guard.YIELDERS.clear()
+check("3497: a helper left the card named: the log's longest song is by the room there is now", e16 is None and log_of("helper-left").startswith("[lab] This card takes in whole a song of about 16 min"),
+      (repr(e16), log_of("helper-left")[:200]))
+
 print("test_train_threshold_3353: " + ("all passed" if not bad else f"{len(bad)} FAILED"))
 sys.exit(1 if bad else 0)

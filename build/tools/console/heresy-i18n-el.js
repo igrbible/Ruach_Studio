@@ -12037,6 +12037,8 @@ RuachI18n.add("el", {
 "Play the new arrangement": "Παίξε τη νέα ενορχήστρωση",
 "Four instruments at most: past that the model forgets some. Take one out first.": "Το πολύ τέσσερα όργανα: από εκεί και πέρα το μοντέλο ξεχνά μερικά. Βγάλε πρώτα ένα.",
 "This song has no score of its own, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "Αυτό το τραγούδι δεν έχει δική του παρτιτούρα και για να γραφτεί από τον ήχο χρειάζεται ο μεταγραφέας (SheetSage2), που αυτό το Στούντιο δεν έχει ακόμη",
+"This take was sung in free tempo, so its score names no tempo to arrange it by, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "Αυτή η λήψη τραγουδήθηκε σε ελεύθερο τέμπο: η παρτιτούρα της δεν ορίζει τέμπο για την ενορχήστρωση και για να γραφτεί από τον ήχο χρειάζεται ο μεταγραφέας (SheetSage2), που αυτό το Στούντιο δεν έχει ακόμη",
+"This take's score has no chords (Melody only), and writing one from its sound needs the transcriber (SheetSage2): the new arrangement keeps its bars, and the chords will be the model's own": "Η παρτιτούρα αυτής της λήψης δεν έχει συγχορδίες (Μόνο μελωδία) και για να γραφτεί από τον ήχο χρειάζεται ο μεταγραφέας (SheetSage2): η νέα ενορχήστρωση κρατά τα μέτρα της και οι συγχορδίες θα είναι του ίδιου του μοντέλου",
 "Reading the song's score…": "Διαβάζω την παρτιτούρα του τραγουδιού…",
 "Hearing what the band plays under the voice: {0}": "Ακούω τι παίζει η μπάντα κάτω από τη φωνή: {0}",
 "Writing the song's score from its sound: {0}": "Γράφω την παρτιτούρα του τραγουδιού από τον ήχο: {0}",

@@ -238,7 +238,9 @@ def packet(deck, path):
 
 def _send(host, port, packets):
     try:
-        family, _, _, _, at = socket.getaddrinfo(host, port, type=socket.SOCK_DGRAM)[0]
+        # HERESY 3497: a name's IPv4 address first: a packet to an IPv6 one nobody listens at is lost without a word
+        found = socket.getaddrinfo(host, port, type=socket.SOCK_DGRAM)
+        family, _, _, _, at = next((f for f in found if f[0] == socket.AF_INET), found[0])
     except (OSError, UnicodeError):
         raise Refused(f"No computer answers to this name or address: {host}") from None
     try:

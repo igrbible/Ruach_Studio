@@ -26,6 +26,7 @@ After 2.2.1.
 - A WAV longer than 93 minutes in 32-bit float (124 in 24-bit, 186 in 16-bit) is written whole; the engine failed on it (HERESY 3493, after a fix in [yue2.cpp](https://github.com/ServeurpersoCom/yue2.cpp)).
 - The piano roll lays the lyrics on the notes by real syllables: *größer*, *être*, *città* are two, where an accented letter was not taken for a vowel, and an English *you*, *love* or *day* is one, where it was cut at every vowel (HERESY 3494).
 - Vulkan (beta: AMD, Intel and other cards): the sound decoder runs on the card, where all its matrix products went back to the processor. On an Intel Arc Pro B50 the decode of a 40-second song took 3.5 s instead of 176. AMD cards are not tried yet: if you have one, tell us in [#19](https://github.com/igrbible/Ruach_Studio/issues/19) (HERESY 3496).
+- Ratings and stars on stems and versions made on Windows are read when their song has moved to Linux or macOS (HERESY 3497).
 - The Guide says what the Studio does today: a hundred places where it had fallen behind the page, checked against the code room by room, in all thirteen languages.
 
 ## 2.2.1 · 2026-12-20

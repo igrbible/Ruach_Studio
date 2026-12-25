@@ -11819,6 +11819,8 @@ RuachI18n.add("he", {
 "Play the new arrangement": "נגן את העיבוד החדש",
 "Four instruments at most: past that the model forgets some. Take one out first.": "ארבעה כלים לכל היותר: מעבר לזה המודל שוכח חלק מהם. הסר קודם אחד.",
 "This song has no score of its own, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "לשיר הזה אין פרטיטורה משלו, וכדי לכתוב אותה מתוך הצליל דרוש המתעתק (SheetSage2), שעדיין אין בנפחות הזאת",
+"This take was sung in free tempo, so its score names no tempo to arrange it by, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "הטייק הזה הושר בטמפו חופשי: הפרטיטורה שלו לא נוקבת בטמפו לעיבוד, וכדי לכתוב אותה מתוך הצליל דרוש המתעתק (SheetSage2), שעדיין אין בנפחות הזאת",
+"This take's score has no chords (Melody only), and writing one from its sound needs the transcriber (SheetSage2): the new arrangement keeps its bars, and the chords will be the model's own": "בפרטיטורה של הטייק הזה אין אקורדים (מנגינה בלבד), וכדי לכתוב אותה מתוך הצליל דרוש המתעתק (SheetSage2): העיבוד החדש שומר על התיבות שלה, והאקורדים יהיו של המודל עצמו",
 "Reading the song's score…": "קורא את הפרטיטורה של השיר…",
 "Hearing what the band plays under the voice: {0}": "מאזין למה שהלהקה מנגנת מתחת לקול: {0}",
 "Writing the song's score from its sound: {0}": "כותב את הפרטיטורה של השיר מתוך הצליל: {0}",

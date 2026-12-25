@@ -12038,6 +12038,8 @@ RuachI18n.add("ru", {
 "Play the new arrangement": "Сыграть новую аранжировку",
 "Four instruments at most: past that the model forgets some. Take one out first.": "Не больше четырёх инструментов: дальше модель часть забывает. Сначала убери один.",
 "This song has no score of its own, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "У этой песни нет своей партитуры, а чтобы записать её по звуку, нужен транскрибер (SheetSage2), а в этой Студии его ещё нет",
+"This take was sung in free tempo, so its score names no tempo to arrange it by, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "Этот семпл спет в свободном темпе: его партитура не называет темпа для аранжировки, а чтобы записать её по звуку, нужен транскрибер (SheetSage2), а в этой Студии его ещё нет",
+"This take's score has no chords (Melody only), and writing one from its sound needs the transcriber (SheetSage2): the new arrangement keeps its bars, and the chords will be the model's own": "В партитуре этого семпла нет аккордов («Только мелодия»), а чтобы записать её по звуку, нужен транскрибер (SheetSage2): новая аранжировка сохранит её такты, а аккорды будут от самой модели",
 "Reading the song's score…": "Читаю партитуру песни…",
 "Hearing what the band plays under the voice: {0}": "Слушаю, что ансамбль играет под голосом: {0}",
 "Writing the song's score from its sound: {0}": "Записываю партитуру песни по звуку: {0}",

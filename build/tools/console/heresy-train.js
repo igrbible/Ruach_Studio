@@ -1623,6 +1623,7 @@
     var big = given.reduce(function (m, c) { return Math.max(m, c.total_mb || 0); }, 0), nar = spec.rank || 32, ar = Math.max(4, Math.floor(nar / 2));
     if (!big) return "";
     var mins = (big - 600 - Math.max(0, ar + nar - 48) * 16 * (row.layers || 28) / 28 - row.song[0]) / row.song[1];   // 600: what a card never gives; 16 min: the model's own reach
+    if (spec.cot && spec.cot !== "off") mins /= 1.5;     // HERESY 3497: Full and Melody read the sheet beside the song (the lab's SHEET_ROOM)
     var clock = Math.floor(p.longest / 60) + ":" + ("0" + Math.round(p.longest % 60)).slice(-2);
     if (p.longest / 60 <= mins) return tr("The longest song of the set, {0}, fits the card whole.").replace("{0}", clock);
     return tr("The largest card takes in a song of about {0} min whole on this base; of the set's longest, {1}, the music half hears the first part, as much as fits.").replace("{0}", Math.max(0, Math.min(16, Math.floor(mins)))).replace("{1}", clock);

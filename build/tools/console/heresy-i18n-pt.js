@@ -11921,6 +11921,8 @@ RuachI18n.add("pt", {
 "Play the new arrangement": "Tocar o novo arranjo",
 "Four instruments at most: past that the model forgets some. Take one out first.": "No máximo quatro instrumentos: além disso o modelo esquece alguns. Tire um primeiro.",
 "This song has no score of its own, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "Esta música não tem partitura própria, e para escrevê-la a partir do som é preciso o transcritor (SheetSage2), que este Estúdio ainda não tem",
+"This take was sung in free tempo, so its score names no tempo to arrange it by, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "Este take foi cantado em andamento livre: a partitura dele não indica um andamento para o arranjo, e para escrevê-la a partir do som é preciso o transcritor (SheetSage2), que este Estúdio ainda não tem",
+"This take's score has no chords (Melody only), and writing one from its sound needs the transcriber (SheetSage2): the new arrangement keeps its bars, and the chords will be the model's own": "A partitura deste take não tem acordes (Só a melodia), e para escrevê-la a partir do som é preciso o transcritor (SheetSage2): o novo arranjo mantém os compassos dela, e os acordes serão os do próprio modelo",
 "Reading the song's score…": "Lendo a partitura da música…",
 "Hearing what the band plays under the voice: {0}": "Ouvindo o que a banda toca sob a voz: {0}",
 "Writing the song's score from its sound: {0}": "Escrevendo a partitura da música a partir do som: {0}",

@@ -3,14 +3,18 @@
 (counts, room, marks), the copy (new, here already, the same name with another sound, the Trash), the merge of the marks (what is here wins), the family
 and the files made from a song, links, a stop, a full disk, a second run, an old folder with no marks, a crash's broken files, the Studio's own folder refused,
 names in Cyrillic and Hebrew, names too long or not taken, Windows' paths and held files (its branches called on any system), the rest on ticks.
+HERESY 3497: a second lab's start during a copy, a lab that dies before the marks, names that are no UTF-8, a renamed parent that fails, NAME-2 in the Trash,
+the window's words for a folder with nothing to bring (node from PATH or ~/.nvm; without it that part is skipped and said).
   .venv/bin/python lab/test_restore_3485.py"""
 import errno
 import gzip
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -406,6 +410,175 @@ try:
     here(k2)
     got = [x["path"] for x in restore.find()["found"]]
     check("the old Studios beside this one are offered, never this one", str(old) in got and str(k2) not in got, str(got))
+
+    print("HERESY 3497: a second lab, a lab that dies, raw names, a parent that fails, the Trash, an empty folder")
+    k8 = studio(base, "k8")
+    here(k8)
+    other = "import sys; sys.path.insert(0, sys.argv[1]); import restore; from pathlib import Path; k = Path(sys.argv[2]); restore.setup(k, k / 'outputs', lambda: k / 'user'); restore.sweep()"
+    codes = []
+
+    def swept(src, dst, size, tick):
+        if len(codes) < 3:                               # a second lab starts while a song is on its way: a process of its own
+            codes.append(subprocess.run([sys.executable, "-c", other, str(Path(__file__).resolve().parent), str(k8)]).returncode)
+        return real(src, dst, size, tick)
+    restore._copy_file = swept
+    j = bring(old)
+    restore._copy_file = real
+    check("a second lab's start leaves the hold of a running copy alone: every song whole", codes == [0, 0, 0] and j["phase"] == "done" and j["made"]["songs"] == 6 and not j["made"]["failed"]
+          and all((k8 / "outputs" / n / "audio.wav").read_bytes() == (outs / n / "audio.wav").read_bytes() for n in (A, B, C, H1, E1)), str((codes, j)))
+    (k8 / "outputs" / restore.HOLD / "s0").mkdir(parents=True)
+    fd = restore._lock()
+    j = look(nm)
+    check("  a run while another lab's goes on is refused", fd is not None and fd >= 0 and refused(lambda: restore.start({"id": j["found"]["id"]}), "being brought back already"))
+    restore._unlock(fd)
+    restore.sweep()
+    check("  and once it has ended the hold is cleared", not (k8 / "outputs" / restore.HOLD).exists())
+    k9 = studio(base, "k9")
+    (k9 / "tmp").write_text("no folder")
+    here(k9)
+    (k9 / "outputs" / restore.HOLD / "s0").mkdir(parents=True)
+    restore.sweep()
+    check("no lock file can be had: the lab starts, the hold is cleared, a run goes", not (k9 / "outputs" / restore.HOLD).exists() and bring(old)["phase"] == "done")
+    shutil.rmtree(k9 / "loras")
+    if not winx.NT and os.geteuid():
+        (k9 / "tmp").unlink()
+        (k9 / "tmp").mkdir()
+        for x in ("tmp", "banks"):
+            (k9 / x).chmod(0)
+    try:
+        restore.sweep()
+        ok = True
+    except OSError as e:
+        ok = print("     said:", e)
+    finally:
+        for x in ("tmp", "banks"):
+            (k9 / x).exists() and (k9 / x).chmod(0o700)
+    check("  folders missing or not readable stop nothing", ok)
+
+    k10 = studio(base, "k10")
+    here(k10)
+    f = look(old)["found"]
+    real_merge = restore.merge
+
+    def dies(*a):
+        raise SystemExit                                 # the lab's end between the last song and the marks: nothing after it runs
+    restore.merge = dies
+    restore.start({"id": f["id"]})
+    end = time.time() + 30
+    while time.time() < end and any(t.name == "restore-copy" for t in threading.enumerate()):
+        time.sleep(0.01)
+    restore.merge = real_merge
+    check("the lab died before the marks: the songs are here, no mark is", len(list((k10 / "outputs").iterdir())) == 6 and not collection.load(k10 / "user")["ratings"] and (k10 / "user" / "restore-brought.txt").is_file())
+    here(k10)
+    f = look(old)["found"]
+    check("  the next look says marks are owed", (f["bring"], f["owed"]) == (0, 6), str(f))
+    restore.start({"id": f["id"]})
+    wait(*ENDS)
+    d = marks(k10)
+    check("  and its run writes them, hidden and played too, and drops the record", d["hidden"] == [B] and d["played"] == sorted([A, C]) and d["ratings"] == {A: 1, B: -1, C: 1} and not (k10 / "user" / "restore-brought.txt").exists(), str(d))
+    k14 = studio(base, "k14")
+    here(k14)
+    f = look(old)["found"]
+    seen, real_replace = [], winx.replace
+
+    def renamed(a, b):
+        if restore.HOLD in str(a) and restore.HOLD not in str(b):   # a song's own rename, not a file's inside it
+            seen.append(Path(b).name in restore._owed())
+        return real_replace(a, b)
+    winx.replace = renamed
+    restore.start({"id": f["id"]})
+    wait(*ENDS)
+    winx.replace = real_replace
+    check("  each song is recorded before it stands here: an end right after its rename loses no mark", seen == [True] * 6, str(seen))
+    here(k10)
+    d["hidden"] = []
+    (k10 / "user" / "collection.json").write_text(json.dumps(d), encoding="utf-8")
+    j = bring(old)
+    check("  one shown again here since stays so", j["phase"] == "done" and marks(k10)["hidden"] == [] and look(old)["found"]["owed"] == 0)
+
+    if sys.platform.startswith("linux"):                 # only Linux keeps a name of any bytes
+        rw, k11 = studio(base, "raw"), studio(base, "k11")
+        for raw in (b"\x8f\xa5\xe1\xad\xef", b"\x8f\xa5"):
+            song(rw / "outputs", os.fsdecode(raw), S1, "x")
+        (rw / "outputs" / os.fsdecode(b"\x8f\xa5") / "meta.json").write_text("")
+        shutil.copytree(rw / "outputs", base / os.fsdecode(b"st\x8f") / "outputs")
+        here(k11)
+        sent = lambda x: json.dumps(x, ensure_ascii=False).encode()   # noqa: E731  (as lab.py's send does)
+        j = look(rw)
+        check("a name that is no UTF-8 can be sent to the page, a damaged one too", sent(restore.status()) and j["found"]["renamed"] == [["?????", "song"]] and j["found"]["broken"] == ["??"], ascii(j))
+        restore._copy_file = lambda *a: (_ for _ in ()).throw(OSError(5, "Input/output error"))
+        restore.start({"id": j["found"]["id"]})
+        j = wait(*ENDS)
+        restore._copy_file = real
+        check("  and one that did not copy", sent(restore.status()) and j["made"]["failed"][0]["name"] == "?????", ascii(j))
+        check("  and it comes whole", bring(rw)["made"]["songs"] == 1 and (k11 / "outputs/song/audio.wav").read_bytes() == S1)
+        check("  the old Studios nearby can be sent", sent(restore.find()))
+
+    fam, k12 = studio(base, "family"), studio(base, "k12")
+    song(fam / "outputs", "B", S2)
+    song(fam / "outputs", "C", S3, parent="B")
+    song(k12 / "outputs", "B", os.urandom(5000))
+    here(k12)
+
+    def bad_b(src, dst, size, tick):
+        if os.sep + "B" + os.sep in src:
+            raise OSError(5, "Input/output error", src)
+        return real(src, dst, size, tick)
+    restore._copy_file = bad_b
+    j = bring(fam)
+    restore._copy_file = real
+    up = lambda: json.loads((k12 / "outputs/C/request.json").read_text())["parent"]   # noqa: E731
+    check("a renamed parent that did not copy: its child never points at the other song", j["made"]["songs"] == 1 and up() == "B-2", up())
+    j = bring(fam)
+    check("  and finds it when it comes", j["made"]["songs"] == 1 and restore.same(str(k12 / "outputs/B-2"), str(fam / "outputs/B")) and up() == "B-2", str(j))
+    collection.trash_move(k12, k12 / "outputs", ["B-2"])
+    f = look(fam)["found"]
+    check("a song that came as NAME-2 and lies in the Trash stays there", (f["bring"], f["trash"], f["here"]) == (0, 1, 1), str(f))
+    collection.trash_move(k12, k12 / "outputs", ["B"])
+    f = look(fam)["found"]
+    check("  when the other one's name is free again too", (f["bring"], f["trash"]) == (0, 1), str(f))
+
+    page = r"""
+const listeners = {}, lab = JSON.parse(process.argv[3]);
+function el() { const kids = {}; return { innerHTML: "", dataset: {}, classList: { add() {}, remove() {} }, on: {}, addEventListener(t, f) { this.on[t] = f; }, contains() { return false; }, focus() {}, remove() {},
+  querySelector(s) { return kids[s] || (kids[s] = el()); }, querySelectorAll() { return []; } }; }
+const box = el(), wait = setTimeout;
+global.window = { addEventListener() {} }; global.location = { search: "" }; global.requestAnimationFrame = f => f(); global.setTimeout = f => wait(f, 0);
+global.document = { createElement: () => box, body: { appendChild() {} }, activeElement: null, addEventListener() {}, querySelector() { return null; } };
+let at = null;
+global.fetch = p => { if (p === "/lab/restore/look") at = lab; return Promise.resolve({ ok: true, json: () => Promise.resolve(p === "/lab/restore/find" ? { found: [] } : { job: at }) }); };
+require(process.argv[2]);
+window.HeresyRestore.open();
+box.on.click({ target: { closest: () => ({ dataset: { do: "look" } }) } });
+wait(() => console.log(JSON.stringify([window.HeresyRestore.state().view, box.querySelector(".rst-body").innerHTML, box.querySelector(".hd-acts").innerHTML])), 100);"""
+    node = shutil.which("node") or str(Path.home() / ".nvm/versions/node/v24.21.0/bin/node")
+    if not Path(node).is_file():
+        print("  skip the window's words: no node here")
+    else:
+        (base / "page.js").write_text(page)
+
+        def window(j):
+            p = subprocess.run([node, str(base / "page.js"), str(Path(__file__).resolve().parent.parent / "build/tools/console/heresy-restore.js"), json.dumps(j)], capture_output=True, text=True, timeout=30, encoding="utf-8")
+            view, body, acts = json.loads(p.stdout) if p.returncode == 0 else ("", p.stderr[-400:], "")
+            return view, "No songs in " in body, "is here already" in body, "are damaged" in body, 'data-do="go"' in acts, body[-500:]
+        empty, k13 = studio(base, "empty"), studio(base, "k13")
+        here(k13)
+        w = window(look(empty))
+        check("an empty outputs folder: the window says there are no songs, not «here already»", w[:5] == ("found", True, False, False, False), w)
+        song(empty / "outputs", A, S1)
+        (empty / "outputs" / A / "meta.json").write_text("")
+        w = window(look(empty))
+        check("  damaged songs alone: only the damage is said", w[:5] == ("found", False, False, True, False), w)
+        (empty / "outputs" / A / "meta.json").write_text("{}")
+        w = window(look(empty))
+        check("  a song to bring: the button is there", w[:5] == ("found", False, False, False, True), w)
+        bring(empty)
+        j = look(empty)
+        w = window(j)
+        check("  all of it here: said so", w[:5] == ("found", False, True, False, False), w)
+        j["found"]["owed"] = 1
+        w = window(j)
+        check("  marks owed from a run cut short: the button is there", w[:5] == ("found", False, False, False, True), w)
 finally:
     shutil.rmtree(base, ignore_errors=True)
 print(f"\n{passed} passed, {failed} failed")

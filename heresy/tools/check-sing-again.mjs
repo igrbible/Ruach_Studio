@@ -14,6 +14,7 @@ const run = (o) => ev(`(async () => {
     if (u.startsWith("/lab/sung?")) { asked.push(u); return /auto=1/.test(u) && o.skip ? json({ timed: false, skipped: "no room" }) : json(o.word); }
     if (/^\\/synth/.test(u)) { sent.push(JSON.parse(opt.body)); return json({ id: "again-" + Date.now() }); } return real(u, opt); };
   if (o.on) localStorage.setItem("yue2.singAgain", "on"); else localStorage.removeItem("yue2.singAgain");
+  const kept = await window.ruachTakeRequest(T); if (o.part) kept.semantic_keep = "1,2,3"; else delete kept.semantic_keep;
   const req = await real("/library/request?name=" + encodeURIComponent(T)).then((r) => r.json()); document.querySelectorAll(".toast").forEach((x) => x.remove());
   window.ruachHearWords({ kind: "song", again: o.again ? T : "" }, [T]); await wait(4000); window.fetch = real; localStorage.removeItem("yue2.singAgain");
   return { asked, sent, T, req: { abc: req.abc, lm: String(req.lm_seed), seed: String(req.seed), style: req.style, lyrics: req.lyrics }, toast: [...document.querySelectorAll(".toast")].map((t) => t.textContent) }; })()`, 60000);
@@ -27,4 +28,5 @@ const c = await run({ on: false, word: lost }); check("switched off: nothing is 
 const d = await run({ on: true, word: Object.assign({}, lost, { done: null, again: false }) }); check("too little heard to say: nothing is sent", d.sent.length === 0);
 const e = await run({ on: true, again: true, word: lost }); check("the second singing is never sung a third time; the two are compared", e.sent.length === 0 && e.toast.some((t) => /Sung again: 12 of 20/.test(t)), JSON.stringify(e.toast));
 const f = await run({ on: true, skip: true, word: lost }); check("no card with room beside the engine: heard as its button does", f.asked.length === 2 && !/auto=1/.test(f.asked[1]) && f.sent.length === 1, JSON.stringify(f.asked));
+const g = await run({ on: true, part: true, word: lost }); check("HERESY 3497: a take that goes on from another's music (Extend, Regenerate from…) is not sung whole anew", g.asked.length === 1 && g.sent.length === 0 && g.toast.length === 0, JSON.stringify(g.toast));
 await finish(failed);

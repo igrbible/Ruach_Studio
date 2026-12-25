@@ -144,6 +144,16 @@ V.put(user, "", {"enabled": True})
 check("the same take on both decks: refused", refused(lambda: V.deliver(user, "", song, song), "same take", V.Refused))
 V.put(user, "", {"host": "no-such-computer.invalid"})
 check("an address nobody answers to: said", refused(lambda: V.deliver(user, "", song), "No computer answers", V.Refused))
+real = socket.getaddrinfo                                # HERESY 3497: a name with both addresses, the IPv6 one first (no socket opened to it)
+socket.getaddrinfo = lambda *a, **k: [(socket.AF_INET6, socket.SOCK_DGRAM, 17, "", ("::1", PORT, 0, 0)), (socket.AF_INET, socket.SOCK_DGRAM, 17, "", ("127.0.0.1", PORT))]
+V.put(user, "", {"host": "both-ways"})
+try:
+    r = V.deliver(user, "", song)
+except V.Refused as e:
+    r = e
+finally:
+    socket.getaddrinfo = real
+check("a name with an IPv6 and an IPv4 address: sent to the IPv4 one, where VirtualDJ listens", not isinstance(r, V.Refused) and len(heard(1)) == 1, r)
 V.put(user, "", {"host": ""})
 gone = tmp / "gone"
 out.rename(gone)

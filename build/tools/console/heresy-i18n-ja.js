@@ -11916,6 +11916,8 @@ RuachI18n.add("ja", {
 "Play the new arrangement": "新しいアレンジを演奏",
 "Four instruments at most: past that the model forgets some. Take one out first.": "楽器は四つまで。それ以上はモデルがいくつか忘れます。先に一つ外してください。",
 "This song has no score of its own, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "この曲には自分の楽譜がなく、音から書き起こすには採譜器（SheetSage2）が必要ですが、このスタジオにはまだありません",
+"This take was sung in free tempo, so its score names no tempo to arrange it by, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet": "このテイクは自由テンポで歌われたため、楽譜にアレンジの基準となるテンポがなく、音から書き起こすには採譜器（SheetSage2）が必要ですが、このスタジオにはまだありません",
+"This take's score has no chords (Melody only), and writing one from its sound needs the transcriber (SheetSage2): the new arrangement keeps its bars, and the chords will be the model's own": "このテイクの楽譜にはコードがなく（メロディのみ）、音から書き起こすには採譜器（SheetSage2）が必要です。新しいアレンジは楽譜の小節を保ち、コードはモデル自身が付けます",
 "Reading the song's score…": "曲の楽譜を読んでいます…",
 "Hearing what the band plays under the voice: {0}": "歌声の下でバンドが何を弾いているかを聴いています：{0}",
 "Writing the song's score from its sound: {0}": "曲の楽譜を音から書き起こしています：{0}",

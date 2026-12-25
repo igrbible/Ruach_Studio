@@ -2,6 +2,8 @@
 step that does not fit has the music half hear less of its longest song, said, before a track is left out; how long a song a card takes in whole on a
 base, said before the first step; the table of the grown models; a save of another depth never taken in part; YuE2-4.6B-… read as the 4.6B; the network
 loaded without weights of its own. No card, no weights. Run: .venv/bin/python lab/test_train_mem_3491.py"""
+import contextlib
+import io
 import json
 import os
 import struct
@@ -88,6 +90,15 @@ while (x := trainer.shorter({"long": 10499, "short": 1200}, cut)):
 check("a step that does not fit: the longest song's lesson a quarter shorter each time, down to a minute, then the track is left out as before", seen == [7874, 5905, 4428, 3321, 2490, 1867, 1500]
       and list(cut) == ["long"] and trainer.shorter({}, {}) is None and trainer.clock(10499) == "7:00", seen)
 
+up = {"long": 1500, "capped": 1500}
+seen = []
+while "long" in up and len(seen) < 9:
+    trainer.longer({"long": 10499}, up, {"capped": 4000})
+    seen.append(up.get("long"))
+for _ in range(9):
+    trainer.longer({"capped": 9000}, up, {"capped": 4000})
+check("  3497: and a third longer after each step that went through, to the whole song; ar_cap_tokens' own cut never past itself", seen == [2000, 2667, 3556, 4742, 6323, 8431, None] and up == {"capped": 4000}, (seen, up))
+
 # ---- the longest song that fits
 check("the table: the 4.6B, 38 layers, the default; its room is over its short pieces' peak, and holds the 16 min its words promise", training.DEFAULT_BASE == T.DEFAULT == F46
       and T.BASES[F46]["layers"] == 38 and T.BASES[F46]["vram"][0] == 20000 > T.BASES[F46]["measured"][0][0] and T.song_minutes(F46, 20000) >= 16)
@@ -97,6 +108,10 @@ check("before the first step: on 24 GB every song of 7 min whole, on both bases"
 check("  on 16 GB with 14 892 free the 3B takes about 14 min whole, of a longer one the first part; a high rank leaves less", "about 14 min" in say("YuE2-3B", 14892, 900)
       and "hears the first part, as much as fits" in say("YuE2-3B", 14892, 900) and "about 6 min" in say("YuE2-3B", 14892, 900, 128), (say("YuE2-3B", 14892, 900), say("YuE2-3B", 14892, 900, 128)))
 check("  a merge of the 3B as the 3B; a plugin's base, a card not known: nothing said", "about 14 min" in say("RS-TW-2.0x0.75", 14892, 900) and say("plugin:x:y", 24000, 900) == "" and say(F46, None, 900) == "")
+sung = lambda mb, s, cot: training.song_said("YuE2-3B", 16, 32, [{"seconds": s}], mb, cot)   # noqa: E731
+check("  3497: with a score the sheet's room counted: 14 min becomes 9; a song between them is heard in part there, whole in Direct; its length said as it is", "Every song is heard whole." in sung(14892, 660, "off")
+      and all("about 9 min" in sung(14892, 660, c) and "the longest of the set is 11.0 min" in sung(14892, 660, c) and "hears the first part" in sung(14892, 660, c) for c in ("full", "melody"))
+      and "Every song is heard whole." in sung(14892, 500, "full"), (sung(14892, 660, "off"), sung(14892, 660, "full")))
 
 # ---- a save of another depth
 training.subprocess.run = lambda cmd, **kw: Done(1) if cmd and cmd[0] == "systemd-run" else Done(0, "inactive")
@@ -174,6 +189,69 @@ for what, change in (("a weight missing", lambda d: d.pop("text_encoders.model.l
         check("  refused: " + what, False, "taken")
     except (ValueError, RuntimeError) as e:
         check("  refused: " + what, True)
+
+# ---- HERESY 3497: a whole run on the processor, two songs, the card short for a few seconds in its middle: cut, then whole again
+Small.vocab_size, Small.max_position_embeddings = 512, net_.YuE2Config.max_position_embeddings
+torch.manual_seed(1)
+save_file({("model.diffusion_model." if k.startswith("nar.") else "text_encoders.") + k.split(".", 1)[1]: v.detach().to(torch.bfloat16).contiguous().clone() for k, v in net(2).state_dict().items()}, str(f))
+Small.num_hidden_layers = 2
+tale = kit / "tale"
+(tale / "_ruach_cache").mkdir(parents=True)
+for name, t in (("a", 1111), ("b", 3001)):
+    (tale / f"{name}.txt").write_text("rock, voice\n[verse]\nla la " + name, encoding="utf-8")
+    save_file({"latent": torch.randn(t, 64).to(torch.bfloat16), "dto.tokens": torch.randint(0, 400, (t,), dtype=torch.int32)}, str(tale / "_ruach_cache" / f"{name}_ruach.safetensors"),
+              metadata={"filename": name + ".wav", "latent_space_version": trainer.latent_cache.VERSION})
+(tale / "dataset.json").write_text(json.dumps({"tracks": [{"stem": "a", "seconds": 44.4}, {"stem": "b", "seconds": 120}]}), encoding="utf-8")
+
+
+class Tok:
+    def prefix_head_ids(self, style="", lyrics="", cot="off"):
+        return [1 + ord(c) % 40 for c in style + lyrics]
+
+
+trainer.tokenizer_from_checkpoint = lambda p: Tok()
+trainer.ABC_END, trainer.MUSIC_START, trainer.MUSIC_END, trainer.CODEC_OFFSET = 60, 61, 62, 64
+trainer.latent_cache.missing, trainer.latent_cache.stale = lambda *a: [], lambda *a: {}
+os.environ["DEV"] = "cpu"
+torch.set_num_threads(1)                                  # a network this small is slower on many
+true_losses = trainer.ar_losses
+
+
+def told(name, short_at=(), most=0, **more):
+    """(the long song's lessons in frames, the log): the calls short_at find no memory, and any lesson over most frames"""
+    calls, whole_ = [], []
+
+    def losses(model, embeds, ids_, *a):
+        calls.append(1)
+        n = int((ids_ >= 64).sum())
+        if len(calls) in short_at or 0 < most < n:
+            raise torch.cuda.OutOfMemoryError("stand-in: no room")
+        if n != 1111:
+            whole_.append(n)
+        return true_losses(model, embeds, ids_, *a)
+    trainer.ar_losses = losses
+    out = kit / name
+    out.mkdir()
+    (out / "config.json").write_text(json.dumps(dict({"name": "t", "out": str(out), "dataset": str(tale), "checkpoint": str(f), "steps": 12, "save_every": 12, "train_window_frames": 200, "rank": 2, "steps_per_epoch": 2, "lr": 1e-3,
+                                                      "ar_loss_weight": 0.5, "ar_kl_weight": 0.2, "checkpointing": True}, **more)), encoding="utf-8")
+    argv, sys.argv = sys.argv, ["train.py", str(out / "config.json")]
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(said):
+            trainer.main()
+    finally:
+        sys.argv = argv
+        trainer.ar_losses = true_losses
+    return whole_, said.getvalue()
+
+
+calm, _log = told("calm")
+squeezed, slog = told("squeezed", short_at=range(2, 5))
+check("a run never short of memory hears every song whole", calm == [3001] * 6 and "does not fit" not in _log, calm)
+check("  a squeeze that passes: the song is cut in that step, climbs back a third at a time, and is whole to the run's end", min(squeezed) < 2000 and (back := squeezed[squeezed.index(min(squeezed)):]) == sorted(back) and back.count(3001) >= 2
+      and "this time the music half hears the first" in slog and "from now on" not in slog, (squeezed, slog[-600:]))
+tight, tlog = told("tight", most=2300)
+check("  a song too long for the card: its first part every turn, one failed try each, never left out", tight == [2250] * 6 and tlog.count("this time the music half") == 6 and "left out of the step" not in tlog, (tight, tlog[-600:]))
 load.YuE2Config = was
 
 print("test_train_mem_3491: " + ("all passed" if not bad else f"{len(bad)} FAILED"))

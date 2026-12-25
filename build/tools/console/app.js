@@ -4737,7 +4737,7 @@
       if (!plays && !job.lost) chimeFor(job, true);   // HERESY 1275: the end heard, unless the new song itself is; 2132: no chime over a loss
       var guarded = job.takes.filter(function (n) { return !/^session-/.test(n); });
       if (job.kind !== "external" && tailGuard() && guarded.length) guardTails(guarded, false);   // HERESY 2056: the tail guards, when chosen
-      if (job.kind === "song" && !job.lost && (singAgainOn() || job.again) && guarded.length) hearWords(job, guarded);   // HERESY 3487
+      if (job.kind === "song" && job.what !== "voice over a backing" && !job.lost && (singAgainOn() || job.again) && guarded.length) hearWords(job, guarded);   // HERESY 3487; 3497: a second singing would not get the backing
       if (job.kind !== "external" && chainAuto()) guarded.forEach(function (n) { var t = findTake(n); if (t && !/-rs256$/.test(n) && t.vae !== "rs-256") decode256(t, true); });   // HERESY 3437
     }).catch(function (error) {
       job.error = error.message;
@@ -11046,6 +11046,7 @@
         });
         if (!w.again || !singAgainOn()) return;
         return getRequest(take).then(function (req) {
+          if (String(req.semantic_keep || "").trim()) return;   // HERESY 3497: Extend, Regenerate from…: a part of another take; sung whole it would be another song
           var body = Object.assign({}, req, { semantic_tokens: "", lm_seed: shortSeed(), seed: shortSeed(), lm_batch_size: 1, synth_batch_size: 1, parent: name, title: displayTitle(take) });
           ["plan_only", "edited", "semantic_keep"].forEach(function (k) { delete body[k]; });
           if (String(body.abc || "").trim()) { delete body.abc_continue; if (!take.provided_score) body.score_planned = true; }   // the first take's own score, called planned where the engine wrote it
@@ -13838,17 +13839,28 @@
   function arrSay(text) { $("arrStatus").textContent = text; }
   function arrBusy(on) { ARR.busy = on; $("arrSing").disabled = on; }
   function arrRead(src, split, say) {                    // the lab's read of a sound (kept beside it): its score by SheetSage2; split: with its voice taken off first
-    return backWait("/lab/backing/read?name=" + encodeURIComponent(src.name) + "&path=&split=" + (split ? 1 : 0) + "&transcriber=" + encodeURIComponent(selectedTranscriber()), function (r, secs) {
+    return backWait("/lab/backing/read?name=" + encodeURIComponent(src.name) + "&path=&split=" + (split ? 1 : 0) + "&transcriber=sheetsage2-bf16", function (r, secs) {   // HERESY 3497: never Refined, its tension chords (m7(9)) do not read here
       if (r && r.status === "failed") throw new Error(r.error || tr("The song's score could not be written"));
       if (r && r.status) { arrSay(tr(say).replace("{0}", stageSaid(r)) + " · " + backClock(secs)); return false; }
       return true;
     }).then(function (read) { return read.score; });
   }
   function arrScore(src, voiced) {                       // the song's score with its voice at rest and its empty bars filled: {abc, check}; voiced: its voice is split off anyway
-    var own = findTake(src.name), rests = function (abc) { var a = YueInstrumental.rests(abc); YueInstrumental.parse(a); return a; };
+    var own = findTake(src.name), rests = function (abc) {
+      var a = YueInstrumental.rests(abc.replace(/^% (.+)$/gm, function (m, l) { return "% " + (MATCH_TAGS[matchKind(l)] || "Verse").toLowerCase(); }));   // HERESY 3497: «% silence» and the like by the eight names convert() knows
+      YueInstrumental.parse(a);
+      return a;
+    };
     if (window.HeresyWait) { arrSay(tr("Reading the song's score…")); window.HeresyWait.lead($("arrStatus")); }
     return (own && own.has_score ? getRequest(own).then(function (r) { return rests(r.abc); }).catch(function () { return ""; }) : Promise.resolve("")).then(function (mine) {
-      if (mine) return mine;                             // the take's own, when it reads
+      // HERESY 3497: the take's own, when it reads and names a tempo and chords; one in free tempo would be sung at a nominal 120, one of Melody only
+      // without the song's chords, so either is written anew from the sound
+      var free = mine && YueInstrumental.parse(mine).free, bare = mine && YueInstrumental.mode(mine) !== "full";
+      if (mine && !free && (!bare || !STATE.transcriber)) {
+        if (bare) toast(tr("This take's score has no chords (Melody only), and writing one from its sound needs the transcriber (SheetSage2): the new arrangement keeps its bars, and the chords will be the model's own"), "warn");
+        return mine;
+      }
+      if (free && !STATE.transcriber) throw new Error(tr("This take was sung in free tempo, so its score names no tempo to arrange it by, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet"));
       if (!STATE.transcriber) throw new Error(tr("This song has no score of its own, and writing one from its sound needs the transcriber (SheetSage2), which this Studio does not have yet"));
       return arrRead(src, false, "Writing the song's score from its sound: {0}").then(rests);
     }).then(function (score) {
@@ -15503,7 +15515,7 @@
         var preset = req[old[0] + "_sampling"];
         if (preset && preset.min_tokens === old[1]) preset.min_tokens = samplingDefault(old[0], "min_tokens");
       });
-      try { loadRequestIntoForm(req, { draft: true }); } catch (error) { console.warn("draft not restored:", error); }   // HERESY 1613: a draft
+      try { loadRequestIntoForm(req, { draft: true }); keyStays(); } catch (error) { console.warn("draft not restored:", error); }   // HERESY 1613: a draft
       if ($("allModes")) $("allModes").checked = req.all_modes === true && !$("instrumental").checked && !STATE.codes;   // HERESY 3030: the draft's own (a take never says it)
     } else if (window.HeresyPresets && window.HeresyPresets.fresh) window.HeresyPresets.fresh();   // HERESY 3137: a fresh page starts from the preset in hand
     // HERESY 2348: the Engine's octave setting of 1743 comes into the form once, where the draft does not say its own, and goes
@@ -15940,6 +15952,7 @@
       return (o.from === "take" ? scoreToForm() : Promise.resolve(true)).then(function (ok) {
         if (!ok) throw new Error(tr("The take's song did not open in the form: nothing was changed"));
         $("abc").value = o.abc;
+        lastAbc = $("abc").value; keyStays();          // HERESY 3497: chosen here, not arrived: the wanted key does not move it, and the way back stays
         $("abc").dispatchEvent(new Event("input", { bubbles: true }));
         if (o.lyrics) { setField("lyrics", o.lyrics); growLyrics(); }
         if (STATE.codes) { setCodes(null); toast(tr("The loaded codes of a take were taken out: they would sing its old score"), "warn"); }
@@ -15951,7 +15964,7 @@
         keepForm("words");
         return function () {
           keepForm("before");
-          $("abc").value = was.abc; $("abc").dispatchEvent(new Event("input", { bubbles: true }));
+          $("abc").value = lastAbc = was.abc; keyStays(); $("abc").dispatchEvent(new Event("input", { bubbles: true }));
           setField("lyrics", was.lyrics); growLyrics();
           if (o.from === "take") { setField("style", was.style); setTitle(was.title); }
           if (currentCot() !== was.cot) setCot(was.cot);
@@ -17015,6 +17028,14 @@
       : want ? "Wanted: " + TR.keyLabel(TR.parseKey(want)) + ". The next score in the form (a plan, a Retake, a transcription) moves there."
       : "No score yet. Pick a key and the next score that arrives moves there.";
   }
+  // HERESY 3497: the score in the form was chosen there (a version by words) or stood there before (the draft of a page opened again): it stays in its key
+  // through the edits after, and the list says it. movedAs: what the wanted key has made of a score already («D>D minor»)
+  function keyStays() {
+    var want = TR && recall(WANT_KEY), sk = TR && TR.scoreKey($("abc").value);
+    movedAs = want && sk ? TR.keyName(TR.usual(TR.parseKey(want))) + ">" + TR.keyLabel(sk) : "";
+    if (TR) paintSongKey();
+  }
+  var movedAs = "";
   if (TR) {
     $("songKey").addEventListener("change", function () {
       var key = this.value, sk = TR.scoreKey($("abc").value);
@@ -17040,13 +17061,16 @@
       lastAbc = abc;
       var want = recall(WANT_KEY), sk = TR.scoreKey(abc), wk = want ? TR.usual(TR.parseKey(want)) : null;
       var plain = sk ? { letter: sk.letter, acc: sk.acc, mode: sk.mode === -3 ? -3 : 0 } : null;
-      if (fresh && sk && wk && !(TR.sameKey(plain, wk) && TR.keyName(plain) === TR.keyName(wk))) {
+      if (!sk) movedAs = "";
+      // HERESY 3497: a score that kept its own mode is never in the wanted key, so each edit of its bars passed for a new score and moved it again
+      if (fresh && sk && wk && TR.keyName(wk) + ">" + TR.keyLabel(sk) !== movedAs && !(TR.sameKey(plain, wk) && TR.keyName(plain) === TR.keyName(wk))) {
         moveScore(TR.keyName(wk), "near", false, true);  // HERESY 1479: to the wanted key, spelled as the engine sings it
         lastAbc = $("abc").value;
         var now = TR.scoreKey(lastAbc);                 // HERESY 3482: the key it is in now, said as it is
-        if (now && plain.mode !== wk.mode) toast(wk.mode === 0 ? "The new score came in minor and stays so: it is in " + TR.keyLabel(now) + ", not in " + TR.keyLabel(wk) + ". Plan again for a major one"
+        movedAs = now ? TR.keyName(wk) + ">" + TR.keyLabel(now) : "";
+        if (now && (sk.mode === 0 || sk.mode === -3) && sk.mode !== wk.mode) toast(wk.mode === 0 ? "The new score came in minor and stays so: it is in " + TR.keyLabel(now) + ", not in " + TR.keyLabel(wk) + ". Plan again for a major one"
                                                                : "The new score came in major and stays so: it is in " + TR.keyLabel(now) + ", not in " + TR.keyLabel(wk) + ". Plan again for a minor one", "warn");
-        else toast("The new score moved to " + TR.keyLabel(wk) + ", as wanted");
+        else toast("The new score moved to " + TR.keyLabel(now || wk) + ", as wanted");
       } else if (fresh && sk && !wk && (sk.mode === 0 || sk.mode === -3) && TR.keyName(TR.usual(sk)) !== TR.keyName(sk)) {
         // HERESY 1479: a score spelled in a key the engine sings badly (a transcription in A♯m) is written as it sings it, every note kept
         moveScore(TR.keyName(TR.usual(sk)), "near", true);

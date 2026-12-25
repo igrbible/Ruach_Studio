@@ -592,6 +592,7 @@ VRAM_SAFE = 20000          # a base not measured (a plugin's, a file of another 
 # less of its longest song (trainer/train.py shorter), said there too; what a song's length costs is counted now (trainer_bases.py «song»).
 VRAM_SONGS = 20000
 SONG_MAX_MIN = 16                                       # HERESY 3491: the model's own reach, 24 576 tokens at 25 a second
+SHEET_ROOM = 1.5                                        # HERESY 3497: in Full and Melody the music half reads the sheet too, 0.4 of the song's tokens at the middle, 0.7 at the most
 
 
 def base_size(base):
@@ -651,15 +652,17 @@ def train_need(base, rank_ar, rank_nar, cards=1, room=None):
     return need, why
 
 
-def song_said(base, rank_ar, rank_nar, tracks, card_mb):
+def song_said(base, rank_ar, rank_nar, tracks, card_mb, cot="off"):
     """HERESY 3491: the plain sentence of a run's log before its first step: the longest song a card with so many MiB free takes in whole on this base, and
-    what becomes of a longer one; "" when the card or the base is not known"""
+    what becomes of a longer one; "" when the card or the base is not known. cot: with a score the same card takes in less of a song (SHEET_ROOM)"""
     layers = base_layers(base)
     extra = VRAM_RANK_MB * layers / 28 * max(0, int(rank_ar) + int(rank_nar) - 48)
     mins = trainer_bases.song_minutes(base, card_mb, extra) if card_mb else None
     longest = max((float(t.get("seconds") or 0) for t in tracks), default=0.0) / 60
     if mins is None or not longest:
         return ""
+    if cot != "off":
+        mins /= SHEET_ROOM
     said = f"This card takes in whole a song of about {math.floor(min(mins, SONG_MAX_MIN))} min on {base or OWN_BASE}; the longest of the set is {longest:.1f} min. "
     return said + ("Every song is heard whole." if longest <= mins else
                    "Of a longer one the music half hears the first part, as much as fits, said below with its name; the sound half learns from all of it.")
@@ -1814,9 +1817,8 @@ def train(kit, spec, gpu_picker, more_cards=None):
     if named:                                          # a card named: the Studio's own is never taken by chance
         gpu = int(spec["gpu"])
         import gpu_guard                               # HERESY 1112: a named card passes the guard too
-        free = next((c.get("room_mb") for c in gpu_guard.snapshot(kit) if c["index"] == gpu), None)   # HERESY 3491: for the longest song it takes in
-        try:
-            gpu_guard.check(gpu, need, kit)
+        try:                                           # HERESY 3491: its room for the longest song; 3497: as check leaves it, a helper of the Studio gone from it
+            free = (gpu_guard.check(gpu, need, kit) or {}).get("room_mb")
         except ValueError as e:                        # HERESY 3353: what it needs and why
             raise ValueError(f"{e} \u00b7 {ask}") from None
     else:
@@ -1841,7 +1843,7 @@ def train(kit, spec, gpu_picker, more_cards=None):
                 f" this run asked its floor, {need} MiB ({ask}). " + (f"The set's longest track: {longest / 60:.1f} min. " if longest else "")
                 + "«AR cap, tokens» shortens what the music half reads of a long song.")
     # HERESY 3491: how long a song this card takes in whole on this base, said before the run's first step
-    whole = song_said(on_base, r_ar, r_nar, listed, free) if o["ar_loss_weight"] > 0 else ""
+    whole = song_said(on_base, r_ar, r_nar, listed, free, o["cot"]) if o["ar_loss_weight"] > 0 else ""
     note = "\n".join(x for x in (note, whole and f"[lab] {whole}") if x)
     # runs side by side on different cards (02.10: two cards idle at night is waste); never two on one card
     for r, j in RUNS.items():

@@ -336,7 +336,7 @@ AR_LEAST = 1500                                          # HERESY 3491: the musi
 
 
 def shorter(lengths, cut):
-    """HERESY 3491: a step that does not fit the card even with gradient checkpointing: (track, frames) its music half hears from now on, a quarter less
+    """HERESY 3491: a step that does not fit the card even with gradient checkpointing: (track, frames) its music half hears this time, a quarter less
     of the one it hears most of; None when no lesson is longer than AR_LEAST (then the tracks are left out of the step, HERESY 1812). lengths: {track:
     its whole length, or the most of it the run takes}; cut: what was cut before."""
     now = {n: min(t, cut.get(n, t)) for n, t in lengths.items()}
@@ -344,6 +344,16 @@ def shorter(lengths, cut):
         return None
     name = max(now, key=now.get)
     return (name, max(AR_LEAST, now[name] * 3 // 4)) if now[name] > AR_LEAST else None
+
+
+def longer(lengths, cut, capped):
+    """HERESY 3497: the way back up after shorter(): each cut track of a step that went through hears a third more the next time, up to the whole of it, or
+    to ar_cap_tokens' own cut (capped, never lifted). The memory may have been another program's for a minute: before, the song stayed cut to the run's
+    end. A song too long for the card costs one failed try a turn. lengths: {cut track: its whole length}; changes cut in place."""
+    for n, t in lengths.items():
+        cut[n] = min(capped.get(n, t), -(-cut[n] * 4 // 3))
+        if n not in capped and cut[n] >= t:
+            del cut[n]
 
 
 def going_on_from(out, run, cfg):
@@ -860,6 +870,7 @@ def main():
         return values
 
     saved_at = step
+    capped = dict(ar_cut)                                 # HERESY 3497: ar_cap_tokens' cuts, for the whole run; a step's own are let go again (longer)
     try:
         while step < cfg["steps"]:
             got_ids = take(batch)
@@ -885,7 +896,7 @@ def main():
                         ar_cut[less[0]] = less[1]
                         opt.zero_grad(set_to_none=True)
                         torch.cuda.empty_cache()
-                        print(f"[card {rank_id}] step {step} does not fit the card: from now on the music half hears the first {clock(less[1])} of {less[0]} "
+                        print(f"[card {rank_id}] step {step} does not fit the card: this time the music half hears the first {clock(less[1])} of {less[0]} "
                               f"({clock(len(next(items[i][3] for i in mine if items[i][0] == less[0])))}); the sound half learns from all of it as before", flush=True)
                         continue
                 if oom:                                       # out of the except, whose traceback held the step's tensors
@@ -897,6 +908,8 @@ def main():
                     print(f"[card {rank_id}] out of memory at step {step} with gradient checkpointing on: its tracks left out of the step", flush=True)
                     break
                 if not short:
+                    if ar_cut != capped:                      # HERESY 3497: never so in a run whose every step fitted
+                        longer({items[i][0]: len(items[i][3]) for i, v in zip(mine, got) if "skip" not in v and items[i][0] in ar_cut}, ar_cut, capped)
                     break
                 ckpt_on = True                                # HERESY 1631: no room without it: on for the rest of the run, the step again
                 model.enable_gradient_checkpointing()

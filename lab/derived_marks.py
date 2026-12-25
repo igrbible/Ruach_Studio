@@ -17,7 +17,14 @@ def read(d):
         return {}
     if not isinstance(m, dict):
         return {}
-    return {k.replace("\\", "/") if os.name == "nt" else k: v for k, v in m.items() if isinstance(v, dict) and (d / k).is_file()}   # HERESY 3484: marks kept on Windows with backslashes read as the page asks
+    out = {}
+    for k, v in m.items():
+        # HERESY 3484: marks kept on Windows with backslashes read as the page asks; 3497: on every system, a song may have come from Windows
+        g = k.replace("\\", "/")
+        rel = k if os.name != "nt" and (d / k).is_file() else g
+        if isinstance(v, dict) and (d / rel).is_file():
+            out[rel] = v
+    return out
 
 
 def mark(d, rel, rating=None, fav=None):

@@ -146,6 +146,10 @@ check("a LoRA on the 4.6B: the plain 4.6B beside it is the base, the LoRA 6 dB n
 r5 = g.run_guard(OUT, CACHE, USER, "🧪 FA")
 check("  the plain 4.6B on cards a stock YuE2 sang: the stock YuE2 stays the base", r5["base"] == "BF16" and next(x for x in r5["groups"] if x["subject"] == F).get("word") == "as wide", r5)
 
+# HERESY 3497: the plain 4.6B in both spellings of its second version, never another model
+check("the plain 4.6B: -Q8_0, _v2-BF16 and -v2-BF16 (this Studio's own takes); a merge's name, a v3 are not it", all(g.OURS.match(x) for x in (F, "RS-FTW-4.6B_v2-BF16", "RS-FTW-4.6B-v2-BF16"))
+      and not any(g.OURS.match(x) for x in ("4.6B-RS-FTW-BF16", "RS-FTW-4.6B-v3-BF16", "RS-FTW-4.6B-v2")))
+
 # kept: the second guard measures nothing
 real = g.measure
 g.measure = lambda p: real(p) if "broken" in str(p) else (_ for _ in ()).throw(AssertionError("measured again: " + str(p)))   # a failure is asked again

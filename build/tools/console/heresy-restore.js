@@ -140,7 +140,7 @@
     } else if (view === "found") {
       var m = f.marks || {}, also = ALSO.filter(function (a) { return f.also[a[0]]; }), on = ticked();
       var need = f.bytes + on.reduce(function (s, k) { return s + f.also[k].bytes; }, 0), tight = need && need + f.margin > f.free;
-      var marks = (m.placed || 0) + (m.ratings || 0) + (m.notes || 0) + (m.playlist || 0) + (m.albums || 0), some = f.bring || marks || on.length;
+      var marks = (m.placed || 0) + (m.ratings || 0) + (m.notes || 0) + (m.playlist || 0) + (m.albums || 0), some = f.bring || marks || f.owed || on.length;   /* HERESY 3497: owed: songs a run cut short brought without their marks */
       body = '<p class="rst-path" dir="ltr" translate="no">' + esc(f.path) + '</p><div class="rst-rows">' +
         row("Songs in that folder", num(f.songs)) + (f.here ? row("Here already", num(f.here)) : "") + row("To bring back", num(f.bring) + (f.bytes ? " · " + size(f.bytes) : "")) +
         (m.workspaces ? row("Workspaces the songs go into", num(m.workspaces)) : "") + (m.ratings ? row("Songs with ratings and marks", num(m.ratings)) : "") + "</div>" +
@@ -158,7 +158,9 @@
           return '<label class="check"><input type="checkbox" data-rst-also="' + a[0] + '"' + (W.also[a[0]] ? " checked" : "") + "> <span>" + esc(tr(a[1])) + '</span> <span class="rst-n" translate="no">' + num(f.also[a[0]].n) + " · " + size(f.also[a[0]].bytes) + "</span></label>";
         }).join("") + "</div>" : "") +
         (tight ? '<p class="rst-bad" role="alert" translate="no">' + esc(fill("Not enough room: {0} to copy, {1} free, and 1 GB is left to spare.", size(need), size(f.free))) + "</p>"
-          : !some ? '<p class="rst-good">' + esc(tr("Everything from this folder is here already.")) + "</p>" : "") +
+          // HERESY 3497: a folder with no songs, or with damaged ones alone, is not «here already»
+          : some ? "" : !f.songs ? '<p class="rst-bad" role="alert" translate="no">' + esc(fill("No songs in {0}: name the old Studio's folder, or its outputs folder, where each song is a folder of its own", f.path)) + "</p>"
+          : !f.nbroken ? '<p class="rst-good">' + esc(tr("Everything from this folder is here already.")) + "</p>" : "") +
         (W.error ? '<p class="rst-bad" role="alert" translate="no">' + esc(tr(W.error)) + "</p>" : "");
       acts = btn("again", "Another folder") + btn("close", some ? "Cancel" : "Close") + (some ? btn("go", "Bring them back", "primary", tight) : "");
     } else if (view === "copying" || view === "writing") {

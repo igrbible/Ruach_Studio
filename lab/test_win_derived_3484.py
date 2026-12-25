@@ -35,8 +35,15 @@ with tempfile.TemporaryDirectory() as t:
     (t / "derived" / "x" / "a.flac").write_bytes(b"1")
     m = derived_marks.mark(t, "derived/x/a.flac", rating=1)
     check("a mark is kept under derived/…", list(derived_marks.read(t)) == ["derived/x/a.flac"], m)
-    if sys.platform == "win32":
-        (t / "derived" / "marks.json").write_text(json.dumps({"derived\\x\\a.flac": {"rating": 1}}), encoding="utf-8")
-        check("an old mark with backslashes is read as the page asks", list(derived_marks.read(t)) == ["derived/x/a.flac"])
+    # HERESY 3497: on every system: a song made on Windows may have been brought to another one
+    (t / "derived" / "x" / "b.flac").write_bytes(b"2")
+    (t / "derived" / "marks.json").write_text(json.dumps({"derived\\x\\a.flac": {"rating": 1}, "derived\\x\\gone.flac": {"rating": 1}}), encoding="utf-8")
+    check("an old mark with backslashes is read as the page asks, that of a file gone is not", derived_marks.read(t) == {"derived/x/a.flac": {"rating": 1}}, derived_marks.read(t))
+    derived_marks.mark(t, "derived/x/b.flac", fav=True)
+    check("  and the next mark keeps it", derived_marks.read(t) == {"derived/x/a.flac": {"rating": 1}, "derived/x/b.flac": {"fav": True}}, derived_marks.read(t))
+    if sys.platform != "win32":
+        (t / "derived" / "x\\c.flac").write_bytes(b"3")
+        derived_marks.mark(t, "derived/x\\c.flac", rating=-1)
+        check("  a file whose own name holds a backslash keeps its mark here", derived_marks.read(t).get("derived/x\\c.flac") == {"rating": -1}, derived_marks.read(t))
 print("all good" if not fails else f"{len(fails)} failed: {fails}")
 sys.exit(bool(fails))

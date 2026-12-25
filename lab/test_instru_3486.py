@@ -1,10 +1,11 @@
 """HERESY 3486: a song's own voice over its new arrangement (lab/arrangement.py), on sound made here (nothing of the Library read, nothing written
 outside a temporary folder):
-  clock_of()   a beat and a bar in seconds from the score's tempo and meter; a score that does not read is refused in words
+  clock_of()   a beat and a bar in seconds from the score's tempo and the meter most of it stands in; a score that does not read is refused in words
   follow()     another band, other timbres, late by 0.4 s and 2 % slower, two bars left out in the middle: each moment found within 60 ms, the jump a
                jump of two bars where it is; the same with a bar added; two songs that have nothing in common are not «sure»
-  pieces()     the cut put where the voice is silent, the words of the bars left out named; bars added leave the voice waiting, nothing sung twice
-  voice()      the whole: each sung note starts where the arrangement has its beat, the stems' sum is the take, the report says the bars
+  pieces()     the cut put where the voice is silent, the words of the bars left out named; bars added leave the voice waiting, nothing sung twice, nothing lost (3497)
+  voice()      the whole: each sung note starts where the arrangement has its beat, the stems' sum is the take, the report says the bars; the ghost a
+               split leaves of a song without a singer is refused as no voice (3497)
   for the DAW       the voice alone, as loud as it stands against the arrangement as it is; no score at all: the beat heard
   lab._wav_whole()  the WAV the transcriber is sent passes the upload gate, which refuses the one ffmpeg writes into a pipe
   backing._path()   a take longer than its backing no longer raises (librosa turns the longer side over)
@@ -70,6 +71,9 @@ def main():
     abc = 'X:1\nT:\nM:3/4\nL:1/16\nQ:1/4=90\nV: Vocal clef=treble name="Vocal Melody" snm="Vocal"\nV: Ins clef=treble name="Ins Melody" snm="Inst."\nK:C\n% verse\nV: Vocal\n"C"z12|"G"z12|\nV: Ins\nZ2|\n'
     b, bar = A.clock_of(abc)
     check("clock_of: 90 in 3/4 is a beat of 0.667 s and a bar of 2 s", abs(b - 2 / 3) < 1e-6 and abs(bar - 2) < 1e-6, (b, bar))
+    two = abc.replace("M:3/4", "M:2/4").replace('"C"z12|"G"z12|\nV: Ins\nZ2|', '"C"z8|\nV: Ins\nZ|\nV: Vocal\nM:4/4\n"G"z16|"C"z16|\nV: Ins\nM:4/4\nZ2|')
+    b, bar = A.clock_of(two)
+    check("  one bar of 2/4 before a song in 4/4: the bar is the song's four beats (3497)", abs(b - 2 / 3) < 1e-6 and abs(bar - 8 / 3) < 1e-6, (b, bar))
     try:
         A.clock_of("not a score")
         check("  a score that does not read is refused", False)
@@ -122,6 +126,14 @@ def main():
         check("pieces: two, the bars left out named (−2), the cut not on a sung note's start", len(parts) == 2 and said[0]["bars"] == -2 and near > 0.1, (len(parts), said))
         p2, s2 = A.pieces(f2, level, 50, BAR)
         check("  a bar added: the voice waits (the second piece begins where the first left the song)", len(p2) == 2 and s2[0]["bars"] == 1 and p2[1]["knots"][0][0] >= p2[0]["knots"][-1][0] - 0.05, (p2[0]["knots"][-1], p2[1]["knots"][0]))
+        check("  and nothing of it is lost: the second piece begins at the very second the first stopped at (3497)", abs(p2[1]["knots"][0][0] - p2[0]["knots"][-1][0]) < 0.01, (p2[0]["knots"][-1], p2[1]["knots"][:2]))
+        begun = {"t": (np.arange(40) + 0.5) * BEAT, "offset": np.full(40, 0.9), "jumps": [], "seconds": [20.0, 20.9]}
+        p4, _none = A.pieces(begun, level, 50, BAR)
+        check("  an arrangement that begins 0.9 s later: the voice is laid from the song's own start (3497)", p4[0]["knots"][0] == [0.0, 0.9] and p4[0]["new"][0] == 0.9, p4[0]["knots"][:2])
+        twice = {"t": (np.arange(60) + 0.5) * BEAT, "offset": np.repeat([0.0, 2 * BAR, 3 * BAR], [30, 5, 25]), "jumps": [30, 35], "seconds": [60 * BEAT, 60 * BEAT]}
+        p5, _two = A.pieces(twice, level, 50, BAR)
+        check("  two bars added and one more before they are over: the voice waits through both and goes on where it stopped (3497)",
+              len(p5) == 2 and abs(p5[1]["knots"][0][0] - p5[0]["knots"][-1][0]) < 0.01, [(p["knots"][0], p["knots"][-1]) for p in p5])
 
         rep = A.voice({"arrangement": tmp / "new.wav", "song": tmp / "song.wav", "song_vocals": tmp / "voc.wav", "song_band": tmp / "band.wav", "beat_s": BEAT, "bar_s": BAR}, tmp / "out")
         v, _ = sf.read(tmp / "out" / "vocals.flac")
@@ -141,7 +153,7 @@ def main():
               {k: rep[k] for k in ("pieces", "changed", "sure", "held", "tempo")})
         lone = A.voice({"arrangement": tmp / "new.wav", "song": tmp / "song.wav", "song_vocals": tmp / "voc.wav", "song_band": tmp / "band.wav", "lane": True}, tmp / "lane")
         x, _ = sf.read(tmp / "lane" / "voice.flac")
-        gain = 10 ** ((lone["loudness"]["lowered_db"] - lone["lane_lowered_db"]) / 20)
+        gain = 10 ** ((rep["loudness"]["lowered_db"] - lone["lane_lowered_db"]) / 20)   # v by its own run's lowering: the two runs' peaks differ (3497)
         check("for the DAW: the voice alone, as loud as against the arrangement as it is; with no score, by the beat heard (a bar of 2.04 s)",
               abs(20 * np.log10(np.sqrt((x ** 2).mean()) / np.sqrt(((v * gain) ** 2).mean()))) < 0.3 and abs(lone["bar_s"] - 2.04) < 0.05 and lone["changed"][0]["bars"] == -2, (np.sqrt((x ** 2).mean()), np.sqrt(((v * gain) ** 2).mean()), lone["bar_s"], lone["changed"]))
 
@@ -165,6 +177,12 @@ def main():
             check("  a song without a voice is refused in words", False)
         except ValueError as e:
             check("  a song without a voice is refused in words", "no voice" in str(e), e)
+        sf.write(tmp / "ghost.wav", voc * 0.01, R)                         # what a split leaves of a song nobody sings: 40 dB under
+        try:
+            A.voice({"arrangement": tmp / "new.wav", "song": tmp / "song.wav", "song_vocals": tmp / "ghost.wav", "song_band": tmp / "band.wav", "beat_s": BEAT, "bar_s": BAR}, tmp / "ghost")
+            check("  and the ghost of one, 40 dB under the band, is never raised to be its voice (3497)", False)
+        except ValueError as e:
+            check("  and the ghost of one, 40 dB under the band, is never raised to be its voice (3497)", "no voice" in str(e), e)
 
         import librosa
         long = librosa.resample(song, orig_sr=R, target_sr=22050)

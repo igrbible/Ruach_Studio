@@ -36,13 +36,17 @@ MOST_BARS = 6                                         # and at most this many ba
 
 
 def clock_of(abc):
-    """(a beat, a bar) in seconds by the score's own tempo and first meter; ValueError when it cannot be read"""
+    """(a beat, a bar) in seconds by the score's own tempo and the meter most of it stands in; ValueError when it cannot be read"""
     import bargrid
-    bars, _c, _k, meter, why = bargrid.score_marks(abc)
+    bars, _c, _k, _first, why = bargrid.score_marks(abc)
     if not bars:
         raise ValueError("the arrangement's score could not be read: " + (why or "it has none"))
     quarter = 60.0 / bargrid.prior_of({"abc": abc})[0]
-    return quarter * 4 / meter[1], float(bars[0][1]) * quarter
+    held = {}                                         # HERESY 3497: not the first bar's: a song may open with one bar of another meter
+    for _at, length, meter in bars:
+        held[tuple(meter)] = held.get(tuple(meter), 0) + length
+    num, den = max(held, key=held.get)
+    return quarter * 4 / den, quarter * 4 * num / den
 
 
 def _heard(path):
@@ -189,20 +193,20 @@ def pieces(fo, level, rate, bar):
         said.append({"at": round(a, 2), "to": round(b, 2), "new_s": round(x, 2), "bars": int(round((after - before) / bar)),
                      "voiced": round(float(np.mean(seg > 0.05 * loudest)), 2) if len(seg) and loudest else 0.0})
     edges.append(end)
-    out, js = [], [0] + list(fo["jumps"]) + [len(t)]
+    out, js, sung = [], [0] + list(fo["jumps"]) + [len(t)], 0.0
     for k in range(len(edges) - 1):
         a, b = edges[k], edges[k + 1]
         ti, oi = t[js[k]: js[k + 1]], off[js[k]: js[k + 1]]
         n = np.unique(np.concatenate([[a], ti[(ti > a + 0.05) & (ti < b - 0.05)], [b]]))
         o = np.interp(n, ti, oi)
         s = n - o
-        if k and said[k - 1]["bars"] > 0:             # bars added: the voice there waits for its own place, never sung twice
-            keep = s >= said[k - 1]["to"] - 1e-6
-            if keep.sum() >= 2:
-                n, s = n[keep], s[keep]
-        keep = s >= 0
-        if keep.sum() >= 2:
-            out.append({"new": [round(float(n[keep][0]), 4), round(float(b), 4)], "knots": [[round(float(p), 4), round(float(q), 4)] for p, q in zip(s[keep], n[keep])]})
+        # sung: the song's second the voice has come to: bars added, it waits there for its own place, never sung twice
+        keep = s > sung + 1e-3
+        if s[0] < sung and keep.any():                # HERESY 3497: a knot of its own there, or the voice up to the next beat would be lost
+            n, s = np.concatenate([[np.interp(sung, s, n)], n[keep]]), np.concatenate([[sung], s[keep]])
+        if s[0] >= sung - 1e-3 and len(s) >= 2:       # a piece that lies in the added bars whole has nothing left to sing
+            out.append({"new": [round(float(n[0]), 4), round(float(b), 4)], "knots": [[round(float(p), 4), round(float(q), 4)] for p, q in zip(s, n)]})
+            sung = float(s[-1])
     return out, said
 
 
@@ -246,7 +250,8 @@ def voice(spec, outdir):
     tv = backing.stereo(backing.load(spec["song_vocals"], R)[0])
     tb = backing.stereo(backing.load(spec["song_band"], R)[0])
     where = backing.span(tv, R)
-    if not where:
+    # HERESY 3497: a song nobody sings leaves the splitter's ghost of its lead, far under the band: laid as the voice it was raised by tens of dB
+    if not where or not backing.guide(backing.loud(tv, R), backing.loud(tb, R))["guide"]:
         raise ValueError("no voice was heard in the song: there is none to lay over the arrangement")
     beat, bar = float(spec.get("beat_s") or 0), float(spec.get("bar_s") or 0)
     if not beat:                                      # no score of either to say it: the beat heard, in fours

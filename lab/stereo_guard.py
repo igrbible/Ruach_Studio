@@ -49,8 +49,8 @@ LINES = {"low": {"note": -1.5, "alarm": -3.5}, "mid": {"note": -0.5, "alarm": -1
          "air": {"note": -1.0, "alarm": -4.0}, "pan": {"note": -7.0, "alarm": -15.0}}
 STOCK = re.compile(r"^(BF16|F16|F32|Q\d\w*)$", re.I)   # a stock YuE2 by its backbone's name (a quant of m-a-p's own weights)
 # HERESY 3493: the Studio's default model with no adapter, the base where no stock YuE2 was sung on these cards: a LoRA trained on the 4.6B and sung
-# beside the plain 4.6B had no base of itself before, since STOCK knows m-a-p's quants alone
-OURS = re.compile(r"^RS-FTW-4\.6B(_v2)?-(BF16|F16|F32|Q\d\w*)$", re.I)
+# beside the plain 4.6B had no base of itself before, since STOCK knows m-a-p's quants alone. HERESY 3497: «-v2» as this Studio's own takes spell it, «_v2» as its folder does
+OURS = re.compile(r"^RS-FTW-4\.6B([-_]v2)?-(BF16|F16|F32|Q\d\w*)$", re.I)
 JOBS = {}                                             # key -> {status, done, of, ws, base, started, result | error}; /health lists the running
 _lock = threading.Lock()
 _index = {"at": 0.0, "rows": None}

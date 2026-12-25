@@ -14656,6 +14656,8 @@ const ky3482 = await ev(`(async () => {
   $("newSong").click(); await wait(400); const yes = document.querySelector(".hd-back.is-on .btn.danger, .hd-back.is-on [data-ok], .hd-back.is-on button:last-of-type"); if (yes) yes.click(); await wait(500);
   o.cleared = $("abc").value === ""; o.wantAfter = localStorage.getItem("yue2.wantKey"); o.listAfter = $("songKey").value; await wait(1400); quiet();
   pick("D"); quiet(); set("abc", am); await wait(1700); o.arrived = keyOf(); o.arrivedSaid = said(); quiet();
+  const typed = $("abc").value.replace(/\\|\\s*$/, "| ^c2 d2 e2 f2 |\\n"); set("abc", typed); await wait(1400); o.edit1 = $("abc").value === typed; o.editSaid = said(); quiet();
+  set("abc", typed + "g2 a2 |\\n"); await wait(1400); o.edit2 = $("abc").value === typed + "g2 a2 |\\n"; o.editSaid += said(); quiet(); o.grew = typed.length > am.length;
   ids.forEach((i) => { if ($(i)) set(i, was[i]); }); const c = document.querySelector('input[name="cot"][value="' + cot + '"]'); if (c) c.click();
   await wait(1400); quiet(); if (wantWas === null) localStorage.removeItem("yue2.wantKey"); else localStorage.setItem("yue2.wantKey", wantWas);
   return o; })()`);
@@ -14663,6 +14665,8 @@ check("D major over a score in A minor: the score and the list stay in A minor, 
   /stays in A minor/.test(ky3482.refused) && /D major/.test(ky3482.refused) && ky3482.kept === "Am" && ky3482.shown === "Am" && !ky3482.want && ky3482.moved === "Dm" && ky3482.wantDm === "Dm", JSON.stringify(ky3482));
 check("New song lets the key go: the list on «as written»; a minor plan wanted in D major goes to D minor and says so",
   ky3482.cleared && !ky3482.wantAfter && ky3482.listAfter === "" && ky3482.arrived === "Dm" && /it is in D minor, not in D major/.test(ky3482.arrivedSaid) && !/as wanted/.test(ky3482.arrivedSaid), JSON.stringify(ky3482));
+
+check("HERESY 3497: edits after that are the hand's own: the score is not moved again and nothing is said", ky3482.grew && ky3482.edit1 && ky3482.edit2 && ky3482.editSaid === "", JSON.stringify(ky3482));
 
 // HERESY 1169 · 1480 (Viktor 16.10.2026: «сделай в Full полный проход при выбранном ключе… Каждый раз вручную генерить партитуру — гемор»)
 section("Full with a key chosen and no score: one Generate plans the score, moves it to the key and sings it");
