@@ -166,29 +166,55 @@
   }
 
   // ---- the lyrics on Vocal's notes: a syllable a note within each section, the sections met in order (Recite's way)
-  var VOW = /[aeiouyаеёиоуыэюяіїєαεηιουωάέήίόύώ]/i;
-  function syllablesOf(word) {
+  // HERESY 3494: a vowel with any mark is a vowel (größer, être, São, Μαΐου; й and ў are none), and where the lyrics' meter knows the
+  // language (English, Spanish, Italian; Greek by its letters) a word has as many syllables here as it counts: you, day and love are one
+  var VOW = /[aeiouyæœøıаеёиоуыэюяіїєαεηιουω]/i;
+  function isVowel(ch) { return VOW.test(ch) || (!/[йў]/i.test(ch) && VOW.test(ch.normalize("NFD").charAt(0))); }
+  function syllablesOf(word, lang) {
     var out = [], cur = "", seen = false;
+    word = word.normalize("NFC");
     for (var i = 0; i < word.length; i++) {
-      var ch = word.charAt(i), v = VOW.test(ch);
+      var ch = word.charAt(i), v = isVowel(ch);
       if (v && seen) {                                  // a vowel after a vowel: the consonants between split, one goes on with the next
-        var m = /^(.*?[aeiouyаеёиоуыэюяіїєαεηιουωάέήίόύώ́]+)([^aeiouyаеёиоуыэюяіїєαεηιουωάέήίόύώ]*)$/i.exec(cur);
-        if (m && m[2].length > 1) { out.push(m[1] + m[2].slice(0, -1)); cur = m[2].slice(-1); } else if (m) { out.push(m[1]); cur = m[2]; } else { out.push(cur); cur = ""; }
+        var e = cur.length;
+        while (e && !isVowel(cur.charAt(e - 1)) && cur.charAt(e - 1) !== "\u0301") e--;
+        if (cur.length - e > 1) e = cur.length - 1;
+        out.push(cur.slice(0, e)); cur = cur.slice(e);
       }
       cur += ch; if (v) seen = true;
     }
-    if (cur) { if (out.length && !VOW.test(cur)) out[out.length - 1] += cur; else out.push(cur); }
-    return out.length ? out : [word];
+    if (cur) { if (out.length && !cur.split("").some(isVowel)) out[out.length - 1] += cur; else out.push(cur); }
+    return joined(out.length ? out : [word], word, lang);
+  }
+  // the pieces the meter counts as one put together: a weak i, u or y with its neighbour first, then any two vowels that touch, then
+  // English's silent end (lo-ve, ma-kes, lo-ved)
+  function joined(out, word, lang) {
+    var L = window.HeresyLyrics, greek = /[\u0370-\u03ff\u1f00-\u1fff]/.test(word);
+    if (out.length < 2 || !L || !L.syllables || !(greek || (lang && /^[\p{Script=Latin}'-]+$/u.test(word)))) return out;
+    var n = Math.max(1, L.syllables(word, lang || "en")), WEAK = /[iuyιυ]/i, k, a, b;
+    for (var pass = 0; pass < 2; pass++) for (k = 0; k + 1 < out.length && out.length > n;) {
+      a = out[k].slice(-1); b = out[k + 1].charAt(0);
+      if (isVowel(a) && isVowel(b) && (pass || WEAK.test(a) || WEAK.test(b))) out.splice(k, 2, out[k] + out[k + 1]); else k++;
+    }
+    if (lang === "en" && out.length > n && out.length > 1 && /^[^aeiouy]*e['’]?[sd]?$/i.test(out[out.length - 1])) { b = out.pop(); out[out.length - 1] += b; }
+    return out;
+  }
+  // the language of the lyrics' Latin words, "" when they are none of the three the meter counts by rules (it takes German for English)
+  function langOf(text) {
+    var L = window.HeresyLyrics, l = L && L.latinOf ? L.latinOf(text, "") : "";
+    if (l !== "en") return l;
+    var w = text.toLowerCase().match(/[a-z']+/g) || [];
+    return w.filter(function (x) { return /^(the|and|you|my|of|to|is|it|with|your|we|that|i|i'm|are)$/.test(x); }).length >= w.length * 0.08 ? "en" : "";
   }
   function lyricsOf(G) {
-    var text = H.lyrics ? String(H.lyrics() || "") : "", secs = [], cur = null;
+    var text = H.lyrics ? String(H.lyrics() || "").normalize("NFC") : "", secs = [], cur = null, lang = langOf(text.replace(/\[[^\]]*\]/g, " "));
     text.replace(/\r/g, "").split("\n").forEach(function (l) {
       var h = /^\s*\[([^\]]+)\]\s*$/.exec(l);
       if (h) { cur = { name: h[1].toLowerCase(), syl: [], j: [] }; secs.push(cur); return; }
       var t = l.replace(/\([^)]*\)/g, " ").trim();
       if (!t) return;
       if (!cur) { cur = { name: "", syl: [], j: [] }; secs.push(cur); }
-      t.split(/\s+/).forEach(function (w) { var c = w.replace(/[^\p{L}́'-]/gu, ""); if (c) syllablesOf(c).forEach(function (s, i, all) { cur.syl.push(s); cur.j.push(i < all.length - 1); }); });   // 1600: the word goes on
+      t.split(/\s+/).forEach(function (w) { var c = w.replace(/[^\p{L}́'-]/gu, ""); if (c) syllablesOf(c, lang).forEach(function (s, i, all) { cur.syl.push(s); cur.j.push(i < all.length - 1); }); });   // 1600: the word goes on
     });
     secs = secs.filter(function (s) { return s.syl.length; });
     // 1600: a section the lyrics have none of and that is not sung (an intro, an interlude) gives its few notes to the next sung one: the
@@ -1569,5 +1595,5 @@
                         ring: function (u) { if (!R) return null; var n = R.voices.Ins.filter(function (x) { return x[0] === u; })[0]; return n ? ringU(n) : null; },
                         soundSet: function () { return R ? { pedal: R.pedal, room: R.room, lid: R.lid } : null; },
                         paperClick: function (id, classes) { if (R) paperClicked(id, classes); },
-                        chordName: function (ps) { return R ? chordName(ps) : null; }, syllables: syllablesOf, solf: function (p) { return R ? solf(p) : ""; } };
+                        chordName: function (ps) { return R ? chordName(ps) : null; }, syllables: syllablesOf, lyric: function (u) { return R && R.lyr[u] || ""; }, solf: function (p) { return R ? solf(p) : ""; } };
 })();

@@ -60,6 +60,7 @@ static void print_usage(const char * prog) {
             "  --no-fa                Disable flash attention\n"
             "  --kv-q8                The music cache in Q8_0, about half the memory (a GPU with flash attention; HERESY 2633)\n"
             "  --no-fa-lm             Disable flash attention in the music half (AR) only\n"
+            "  --no-fa-nar            Disable flash attention in the sound half (NAR) only (ggml Vulkan on an Intel Arc)\n"
             "  --clamp-fp16           Clamp hidden states to FP16 range\n"
             "  --fp16-matmul          BF16 prefills and flow matching on FP16 tensor cores (RTX 20, Volta)\n"
             "  --dump <dir>           Dump intermediate tensors\n",
@@ -126,6 +127,8 @@ int main(int argc, char ** argv) {
             params.vae_halo = atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--no-fa-lm")) {   // HERESY 1008
             params.no_fa_lm = true;
+        } else if (!strcmp(argv[i], "--no-fa-nar")) {   // HERESY 2450, as the server's
+            params.no_fa_nar = true;
         } else if (!strcmp(argv[i], "--no-fa")) {
             params.no_fa = true;
         } else if (!strcmp(argv[i], "--kv-q8")) {   // HERESY 2633

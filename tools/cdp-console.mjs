@@ -20946,6 +20946,28 @@ check("Play and Stop are icons; the tempo is the score's own, + adds four, a dou
 check("↑ shows on a scrolled paper and takes it to its start", k90.upSeen && k90.upDone, k90r);
 check("a MIDI keyboard's pitch wheel runs the cursor through time and lets it rest; the modulation wheel sets the new note's length; no wheel plays a note", k90.wheel && k90.mod && k90.noBendNote, k90r);
 
+// HERESY 3494 (25.12.2026: a vowel with an accent was no vowel to the roll, and an English word fell apart at every vowel letter: y-o-u)
+section("The roll's syllables: accented Latin vowels, and an English, Spanish, Italian or Greek word in as many as the meter counts; the lyrics' line falls a syllable a note");
+const sy94 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, A = document.getElementById("abc"), L = document.getElementById("lyrics"), was = [A.value, L.value];
+  const S = (w, l) => HeresyRoll.syllables(w, l).join("-");
+  o.marks = ["größer", "être", "música", "e\\u0301te\\u0301", "за\\u0301мок", "мои\\u0306"].map((w) => S(w, "")).join(" ");
+  o.rules = [S("you", "en"), S("loved", "en"), S("believe", "en"), S("radio", "en"), S("café", "en"), S("cielo", "es"), S("cuore", "it"), S("ουρανός", "")].join(" ");
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+  if (!/V: Ins/.test(A.value)) { document.querySelector('[data-abc="score"]').click(); await wait(150); }
+  const okb = document.querySelector(".hd-back .btn.primary"); if (okb) { okb.click(); await wait(150); }
+  const laid = async (text) => {
+    L.value = "[verse]\\n" + text; L.dispatchEvent(new Event("input", { bubbles: true }));
+    document.getElementById("rollOpen").click(); await wait(500);
+    const r = HeresyRoll.state().voices.Vocal.map((n) => HeresyRoll.lyric(n[0])).filter(Boolean).slice(0, 5).join(" ");
+    HeresyRoll.close(); await wait(150); return r; };
+  o.en = await laid("You are my love and the day is made of you"); o.de = await laid("Schöne größere Träume");
+  A.value = was[0]; L.value = was[1]; [A, L].forEach((e) => e.dispatchEvent(new Event("input", { bubbles: true })));
+  return o; })()`);
+check("a vowel with any mark is a vowel, composed or not; й is none", sy94.marks === "grö-ßer êt-re mú-si-ca é-té за́-мок мой", JSON.stringify(sy94));
+check("  by the meter's rules: you, loved one, be-lieve, ra-di-o, ca-fé, cie-lo, cuo-re, ου-ρα-νός", sy94.rules === "you loved be-lieve ra-di-o ca-fé cie-lo cuo-re ου-ρα-νός", JSON.stringify(sy94));
+check("  on the Vocal's notes: an English line a syllable a note, a German one by its vowels", sy94.en === "You are my love and" && sy94.de === "Schö-ne-grö-ße-re".split("-").join(" "), JSON.stringify(sy94));
+
 // HERESY 1169 · 1592 (Viktor 19.10.2026: «Рояль хорошо звучит, но вот вокал… може что-то подшаманишь в этом плане?»)
 section("The roll's Vocal sings in phrases: touching notes one breath, the lyrics' syllables or the notes' names (kept), Play through the phrase voice without a page error");
 const k92r = await ev(`(async () => {

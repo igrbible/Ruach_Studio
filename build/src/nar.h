@@ -25,6 +25,7 @@
 #include "qwen3-lm.h"
 #include "timer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -36,6 +37,7 @@
 #define YUE2_TIME_EMBED_DIM  256
 #define YUE2_NAR_MASK_PAD    64
 #define YUE2_NAR_KV_PAD      256  // Local addition: see nar_kv_pad()
+#define YUE2_NAR_ATTN_BYTES  ((size_t) 512 * 1024 * 1024)  // scores one step of nar_attn_rows() holds
 
 // Named probes of the velocity graph, read by the cossim harness: the key
 // depths of the latent block and the layer 0 attention output
@@ -46,6 +48,7 @@ struct Yue2NAR {
     bool          use_flash_attn;
     bool          clamp_fp16;
     bool          pad_kv;  // Local addition: pad the attention keys to a multiple of 256 (CUDA)
+    size_t        attn_bytes;  // without flash attention on Vulkan: the scores held at a time, 0 all (nar_attn_rows)
 
     int   latent_dim;
     float timestep_shift;
@@ -148,6 +151,10 @@ static bool nar_load(Yue2NAR * n, const char * gguf_path, const std::vector<Adap
     n->sched          = backend_sched_new(bp, YUE2_NAR_GRAPH_NODES);
     n->use_flash_attn = bp.has_gpu;
     n->pad_kv         = strncmp(ggml_backend_name(bp.backend), "CUDA", 4) == 0;
+    n->attn_bytes     = strncmp(ggml_backend_name(bp.backend), "Vulkan", 6) == 0 ? YUE2_NAR_ATTN_BYTES : 0;
+    if (const char * mb = getenv("YUE2_NAR_ATTN_MB")) {   // for the test: MiB of scores at a time, 0 all rows at once as before
+        n->attn_bytes = n->attn_bytes && atoi(mb) > 0 ? (size_t) atoi(mb) * 1024 * 1024 : 0;
+    }
 
     // layers * 11 + vae2llm(2) + llm2vae(2) + time embedder(4)
     if (!graph_arena_init(&n->arena, YUE2_NAR_GRAPH_NODES)) {
@@ -245,6 +252,32 @@ static int nar_kv_pad(int ar_len, int N) {
     return (kv + YUE2_NAR_KV_PAD - 1) / YUE2_NAR_KV_PAD * YUE2_NAR_KV_PAD - kv;
 }
 
+// The attention of --no-fa-nar (HERESY 2450) in blocks of rows: its scores are [keys, rows, heads], so scored at once they grow with the
+// square of the song (11.6 GB at 100 s of the 4.6B, 13.3 at 134 s), and the nightly probe could sing only songs up to 115 s with it, where
+// ggml Vulkan's flash attention takes 2.4 times as long. A row's scores, softmax and sum read no other row, so the blocks are the same
+// sums; the scores of one block are let go before the next. Not always the same bytes: ggml Vulkan adds up a long product in parts whose
+// number hangs on the rows (ggml_vk_guess_split_k). A song whose scores fit in YUE2_NAR_ATTN_BYTES is scored at once, byte for byte as
+// before. The mask is all zero here, whatever its rows
+static struct ggml_tensor * nar_attn_rows(struct ggml_context * ctx,
+                                          struct ggml_tensor *  q,     // [D, N, Nh, M] contiguous
+                                          struct ggml_tensor *  k,     // [D, keys, Nkv, M] f16
+                                          struct ggml_tensor *  v,
+                                          struct ggml_tensor *  mask,  // [keys, >= N] f16, all zero
+                                          float                 scale,
+                                          int                   rows) {
+    const int64_t        N   = q->ne[1];
+    struct ggml_tensor * vt  = ggml_cont(ctx, ggml_transpose(ctx, v));
+    struct ggml_tensor * all = NULL;
+    for (int64_t at = 0; at < N; at += rows) {
+        const int64_t        n      = N - at < rows ? N - at : rows;
+        struct ggml_tensor * part   = ggml_view_4d(ctx, q, q->ne[0], n, q->ne[2], q->ne[3], q->nb[1], q->nb[2], q->nb[3], (size_t) at * q->nb[1]);
+        struct ggml_tensor * scores = ggml_soft_max_ext(ctx, ggml_mul_mat(ctx, k, part), mask, scale, 0.0f);
+        struct ggml_tensor * out    = ggml_cont(ctx, ggml_permute(ctx, ggml_mul_mat(ctx, vt, scores), 0, 2, 1, 3));  // [D, Nh, n, M]
+        all                         = all ? ggml_concat(ctx, all, out, 2) : out;
+    }
+    return all;
+}
+
 // NAR attention: fresh Q/K/V for the latent block of every variation,
 // concatenated with the AR prefix window of the cache, which every variation
 // reads. The graph only reads the cache, so there is no write to order against
@@ -264,7 +297,8 @@ static struct ggml_tensor * nar_build_attn(struct ggml_context * ctx,
                                            bool                  use_flash_attn,
                                            bool                  clamp_fp16,
                                            const LoraRtSet *     lora_rt = nullptr,  // HERESY 1447
-                                           int                   layer   = -1) {
+                                           int                   layer   = -1,
+                                           size_t                attn_bytes = 0) {
     int D   = c.head_dim;
     int Nh  = c.n_heads;
     int Nkv = c.n_kv_heads;
@@ -360,7 +394,10 @@ static struct ggml_tensor * nar_build_attn(struct ggml_context * ctx,
     struct ggml_tensor * v_full = ggml_concat(ctx, v_ar, v, 1);
 
     float                scale = 1.0f / sqrtf((float) D);
+    const int64_t        row_b     = k_full->ne[1] * Nh * M * (int64_t) sizeof(float);   // the scores of one row of the block
+    const int            attn_rows = attn_bytes ? (int) std::max<int64_t>(64, (int64_t) attn_bytes / row_b / 64 * 64) : 0;
     struct ggml_tensor * attn  = use_flash_attn ? ggml_flash_attn_ext(ctx, q, k_full, v_full, mask, scale, 0.0f, 0.0f) :
+                                 attn_rows > 0 && N > attn_rows ? nar_attn_rows(ctx, q, k_full, v_full, mask, scale, attn_rows) :
                                                   qwen3_attn_f32(ctx, q, k_full, v_full, mask, scale);
     if (use_flash_attn) {
         ggml_prec_set_acc(attn, GGML_PREC_F32);
@@ -476,7 +513,7 @@ static bool nar_build_graph(Yue2NAR * n, const Qw3lmKvCache * kv, int T_lat, int
         struct ggml_tensor * norm = qwen3_rms_norm(ctx, hidden, ly->input_layernorm, c.rms_norm_eps);
         struct ggml_tensor * attn = nar_build_attn(ctx, c, ly, norm, n->in_pos, n->in_mask, kv->k[kv_set][l],
                                                    kv->v[kv_set][l], ar_len, N, M, kv_pad, n->use_flash_attn, n->clamp_fp16,
-                                                   n->lora_rt, l);
+                                                   n->lora_rt, l, n->attn_bytes);
         if (l == 0) {
             ggml_set_name(attn, "layer0_sa_output");
             ggml_set_output(attn);

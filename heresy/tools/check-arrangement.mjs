@@ -27,6 +27,8 @@ let o = await ev(`(() => { const $ = (i) => document.getElementById(i), vis = (e
 await sleep(300); o.word = await ev(`document.getElementById("cvsScore").textContent`); o.takes = await ev(`document.getElementById("arrTake").options.length`);
 check("the card opens its part, closes the backing's, and Score says «by the song»", !o.part0 && o.back && o.part && !o.back2 && o.pressed === "false,true" && o.word === "by the song" && o.takes >= 2, JSON.stringify(o));
 await ev(`document.getElementById("arrCard").scrollIntoView({ block: "start" })`); await sleep(400);
+const lab3495 = await ev(`(() => { const e = document.querySelector("#arrMode .dw-exp"), c = document.getElementById("arrMode").getBoundingClientRect(), r = e && e.getBoundingClientRect(); return e ? { t: e.textContent, in: r.width > 20 && r.right <= c.right && r.bottom <= c.bottom } : null; })()`);
+check("HERESY 3495: the card says it is experimental, inside its own box", lab3495 && lab3495.t === "experimental" && lab3495.in, JSON.stringify(lab3495)); await shot("card-en");
 const menu = async (kind) => { await ev(`document.querySelector('[data-arr="${kind}"]').click()`); await sleep(500); return ev(`[...document.querySelectorAll('.hm-menu [role^="menuitem"], .hm [role^="menuitem"]')].map((b) => b.textContent.trim())`); };
 const pick = (t) => ev(`(() => { const b = [...document.querySelectorAll('.hm-menu [role^="menuitem"], .hm [role^="menuitem"]')].find((b) => b.textContent.replace("✓", "").trim().startsWith(${JSON.stringify(t)} + " ")); b && b.click(); return !!b; })()`);
 const g = await menu("guitar"); await shot("menu-en");

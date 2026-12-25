@@ -1,0 +1,116 @@
+diff --git a/src/ggml-vulkan/ggml-vulkan-types.h b/src/ggml-vulkan/ggml-vulkan-types.h
+index d3b1a8dd..a33f24f5 100644
+--- a/src/ggml-vulkan/ggml-vulkan-types.h
++++ b/src/ggml-vulkan/ggml-vulkan-types.h
+@@ -259,10 +259,12 @@ struct vk_matmul_pipeline_key {
+     ggml_type type_b;
+     bool mul_mat_id;
+     bool f16acc;
++    // [TAG_GGML_PREC] F32 x F32 whose operands stay F32: the fp16 and coopmat shaders multiply F32 tensors as F16
++    bool f32src = false;
+ 
+     bool operator<(const vk_matmul_pipeline_key & o) const {
+-        return std::tie(type_a, type_b, mul_mat_id, f16acc)
+-             < std::tie(o.type_a, o.type_b, o.mul_mat_id, o.f16acc);
++        return std::tie(type_a, type_b, mul_mat_id, f16acc, f32src)
++             < std::tie(o.type_a, o.type_b, o.mul_mat_id, o.f16acc, o.f32src);
+     }
+ };
+ 
+diff --git a/src/ggml-vulkan/ggml-vulkan.cpp b/src/ggml-vulkan/ggml-vulkan.cpp
+index 89f0470c..266a5a02 100644
+--- a/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -2819,6 +2819,33 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+         }
+     }
+ 
++    // [TAG_GGML_PREC] an F32 request on src1 of an F32 x F32 product: the shader without FLOAT16, whatever else the device can do,
++    // with the scalar tiles of the BF16 fallback above. Only the tiles whose shared memory (two F32 blocks) the device has
++    {
++        const std::vector<vk_tile_config> tc_f32_all = {
++            {{ subgroup_size_32, 32, 32, 16, s_warptile_wm_8, 32, 2, 2, 2, 1, subgroup_size_8 }, {32, 32, 1}, s_align},
++            {{ 128, 64, 64, 16, mm_warp_8, 32, 2, 4, 2, 1, mm_warp_8 }, {64, 64, 1}, m_align},
++            {{ 128, 128, 128, 16, mm_warp_8 * 2, 64, 2, 4, 4, 1, mm_warp_8 }, {128, 128, 1}, l_align},
++        };
++        std::vector<vk_tile_config> tc_f32;
++        for (const auto & tc : tc_f32_all) {
++            // buf_a and buf_b of mul_mm.comp: BM and BN rows of BK / 2 + SHMEM_STRIDE_PAD (at most 4) vec2
++            const uint32_t bm = tc.warptile[1], bn = tc.warptile[2], bk = tc.warptile[3];
++            // The large scalar tile has an eleventh of the medium one's speed on Intel (Arc Pro B50, Mesa 25.2.8: 270 GFLOPS against 3000),
++            // and on AMD ggml itself uses the large one with coopmat only (mul_mat_l where the device is opened)
++            if ((device->vendor_id == VK_VENDOR_ID_INTEL || device->vendor_id == VK_VENDOR_ID_AMD) && bm == 128) {
++                continue;
++            }
++            if ((bm + bn) * (bk / 2 + 4) * 2 * sizeof(float) <= device->properties.limits.maxComputeSharedMemorySize) {
++                tc_f32.push_back(tc);
++            }
++        }
++        if (!tc_f32.empty()) {
++            spec_fn_t f32_spec = [&](const std::vector<uint32_t>& wt, bool a) { return ggml_vk_mul_mm_spec(wt, a); };
++            create_mm_pipelines({GGML_TYPE_F32, GGML_TYPE_F32, false, false, true}, tc_f32, "matmul_f32_f32_prec32", matmul_f32_f32_fp32_len, matmul_f32_f32_fp32_data, sizeof(vk_mat_mat_push_constants), 3, f32_spec);
++        }
++    }
++
+     // Set up tile selector functions
+     if (device->coopmat2) {
+         device->matmul_tile_selector = [](uint32_t m, uint32_t n, uint32_t /*k*/, uint32_t shader_core_count,
+@@ -6089,6 +6116,19 @@ static bool ggml_vk_get_mul_mat_mat_f16acc(ggml_backend_vk_context * ctx, ggml_t
+     return ctx->device->fp16 && prec_allows_f16;
+ }
+ 
++// [TAG_GGML_PREC] the products the F32-only pipelines meet (see their creation): MUL_MAT of two F32 tensors read in place
++static bool ggml_vk_mul_mat_f32_strict(const vk_device & device, const ggml_tensor * op) {
++    // GGML_VK_PREC_F32_ON_CPU=1: as before, the device refuses an F32 request and the scheduler hands it to the CPU
++    static const bool on_cpu = [] {
++        const char * e = getenv("GGML_VK_PREC_F32_ON_CPU");
++        return e && *e && strcmp(e, "0") != 0;
++    }();
++    return !on_cpu && op->op == GGML_OP_MUL_MAT && ggml_prec_get_src(op, 1) == GGML_PREC_F32 &&
++           op->src[0]->type == GGML_TYPE_F32 && op->src[1]->type == GGML_TYPE_F32 &&
++           ggml_vk_dim01_contiguous(op->src[0]) && ggml_vk_dim01_contiguous(op->src[1]) &&
++           device->pipeline_matmul.count({GGML_TYPE_F32, GGML_TYPE_F32, false, false, true}) > 0;
++}
++
+ static const std::vector<vk_matmul_pipeline_pair>* ggml_vk_get_mul_mat_mat_pipeline_map(
+         ggml_backend_vk_context * ctx, ggml_type src0_type, ggml_type src1_type, ggml_prec prec, bool mul_mat_id = false) {
+     bool f16acc = ggml_vk_get_mul_mat_mat_f16acc(ctx, src0_type, src1_type, prec);
+@@ -6447,7 +6487,10 @@ static void ggml_vk_mul_mat_q_f16(ggml_backend_vk_context * ctx, vk_context& sub
+         src1_uma = d_Qy != nullptr;
+     }
+ 
+-    const bool x_non_contig = (ctx->device->coopmat2 && src0->type == GGML_TYPE_F32) ||
++    // [TAG_GGML_PREC] both operands F32 and read in place, never converted to F16 (which coopmat2 does to an F32 src0)
++    const bool f32_strict = ggml_vk_mul_mat_f32_strict(ctx->device, dst);
++
++    const bool x_non_contig = (ctx->device->coopmat2 && src0->type == GGML_TYPE_F32 && !f32_strict) ||
+                               !ggml_vk_dim01_contiguous(src0);
+     // If src0 is BF16, try to use a BF16 x BF16 multiply
+     ggml_type f16_type = src0->type == GGML_TYPE_BF16 ? GGML_TYPE_BF16 : GGML_TYPE_F16;
+@@ -6458,14 +6501,15 @@ static void ggml_vk_mul_mat_q_f16(ggml_backend_vk_context * ctx, vk_context& sub
+     // coopmat shaders are fast enough that memory bandwidth reduction from f16 activations helps
+     const bool prefer_f16_b = is_coopmat && ggml_is_quantized(src0->type) && src1->type == GGML_TYPE_F32;
+ 
+-    const ggml_type y_kernel_type = ggml_vk_mul_mat_b_type(ctx, src0->type, src1, f16_type,
++    const ggml_type y_kernel_type = f32_strict ? GGML_TYPE_F32 : ggml_vk_mul_mat_b_type(ctx, src0->type, src1, f16_type,
+                                         ggml_prec_get_acc(dst), false, can_quantize_y, prefer_f16_b);
+ 
+     const bool quantize_y       = y_kernel_type == GGML_TYPE_Q8_1;
+     const bool y_f32_kernel     = y_kernel_type == GGML_TYPE_F32;
+     const bool y_needs_reformat = !quantize_y && (!ggml_vk_dim01_contiguous(src1) || y_kernel_type != src1->type);
+ 
+-    const std::vector<vk_matmul_pipeline_pair>* mmp_map =
++    const std::vector<vk_matmul_pipeline_pair>* mmp_map = f32_strict ?
++        &ctx->device->pipeline_matmul.at({GGML_TYPE_F32, GGML_TYPE_F32, false, false, true}) :
+         ggml_vk_get_mul_mat_mat_pipeline_map(ctx, src0->type, y_kernel_type, ggml_prec_get_acc(dst));
+ 
+     const bool qx_needs_dequant = mmp_map == nullptr || x_non_contig;
+@@ -15625,7 +15669,7 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+                         return false;
+                     }
+                 }
+-                if (ggml_prec_get_src(op, 1) == GGML_PREC_F32) {
++                if (ggml_prec_get_src(op, 1) == GGML_PREC_F32 && !ggml_vk_mul_mat_f32_strict(device, op)) {
+                     return false;
+                 }
+                 switch (src0_type) {

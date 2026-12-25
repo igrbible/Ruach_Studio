@@ -573,6 +573,50 @@ static bool vae_graph_fits(VAEGGML * m, struct ggml_cgraph * graph, int T_latent
     return fits;
 }
 
+// Operations the device refuses go to the processor without a word, and their inputs, the unfolded sound (up to 2 GB) and the weights, are
+// copied off the card and back at every one of them. ggml Vulkan refuses an operation on a tensor past the driver's largest buffer (2 GB on
+// some AMD drivers; an unfold of 632 frames is 2.2 GB): then the tile is halved, as one without room is. What no smaller tile would mend is said once
+static bool vae_ops_fit_device(VAEGGML * m, struct ggml_cgraph * graph, int T_latent) {
+    if (!vae_is_card(m->backend)) {
+        return true;
+    }
+    constexpr size_t large   = (size_t) 1024 * 1024 * 1024;   // no tensor of a tile of VAE_MIN_CORE frames with its halo comes near it
+    size_t           refused = 0, largest = 0, by_size = 0;
+    for (int i = 0; i < ggml_graph_n_nodes(graph); i++) {
+        struct ggml_tensor * node = ggml_graph_node(graph, i);
+        if (node->op == GGML_OP_NONE || ggml_backend_supports_op(m->backend, node)) {
+            continue;
+        }
+        refused++;
+        size_t widest = 0;
+        for (const struct ggml_tensor * t : { (const struct ggml_tensor *) node, (const struct ggml_tensor *) node->src[0], (const struct ggml_tensor *) node->src[1] }) {
+            widest = t && ggml_nbytes(t) > widest ? ggml_nbytes(t) : widest;
+        }
+        by_size += widest > large;
+        largest = widest > largest ? widest : largest;
+    }
+    if (!refused) {
+        return true;
+    }
+    if (by_size == refused && strncmp(ggml_backend_name(m->backend), "Vulkan", 6) == 0) {
+        size_t free_b = 0, total_b = 0;
+        vae_device_memory(m, m->backend, &free_b, &total_b);
+        char why[200];
+        snprintf(why, sizeof why, "%zu operations of one of %d frames are past the largest buffer of %s (%.2f GB in one)", refused, T_latent,
+                 ggml_backend_name(m->backend), (double) largest / 1073741824.0);
+        g_vae_no_fit = { why, free_b, total_b, T_latent };
+        fprintf(stderr, "[VAE] No room for a tile: %s\n", why);
+        return false;
+    }
+    static bool said = false;
+    if (!said) {
+        said = true;
+        fprintf(stderr, "[VAE] WARNING: %s refuses %zu of the decoder's %d operations: they run on the processor, slowly\n",
+                ggml_backend_name(m->backend), refused, ggml_graph_n_nodes(graph));
+    }
+    return true;
+}
+
 // HERESY 1169: after a failed allocation the scheduler is renewed, as the NAR's is: the next request asserted in the old one
 static void vae_sched_renew(VAEGGML * m) {
     ggml_backend_sched_free(m->sched);
@@ -647,7 +691,7 @@ static int vae_ggml_compute(VAEGGML *     m,
         if (measure) {
             // After timoncool/yue2.cpp PR #29 (MIT): measuring may rewrite the graph's edges (the measuring scheduler's copies
             // between devices, freed with it), so the graph that is computed is built afresh
-            const bool fits = vae_graph_fits(m, m->graph, T_latent);
+            const bool fits = vae_ops_fit_device(m, m->graph, T_latent) && vae_graph_fits(m, m->graph, T_latent);
             vae_graph_clear(m);
             return fits ? vae_ggml_compute(m, latent, T_latent, win_start, false) : VAE_GRAPH_NO_FIT;
         }

@@ -259,10 +259,12 @@ struct vk_matmul_pipeline_key {
     ggml_type type_b;
     bool mul_mat_id;
     bool f16acc;
+    // [TAG_GGML_PREC] F32 x F32 whose operands stay F32: the fp16 and coopmat shaders multiply F32 tensors as F16
+    bool f32src = false;
 
     bool operator<(const vk_matmul_pipeline_key & o) const {
-        return std::tie(type_a, type_b, mul_mat_id, f16acc)
-             < std::tie(o.type_a, o.type_b, o.mul_mat_id, o.f16acc);
+        return std::tie(type_a, type_b, mul_mat_id, f16acc, f32src)
+             < std::tie(o.type_a, o.type_b, o.mul_mat_id, o.f16acc, o.f32src);
     }
 };
 

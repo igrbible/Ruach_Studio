@@ -53,6 +53,7 @@ int main(int argc, char ** argv) {
     const char * mode      = argv[6];
     const char * out_path  = argv[8];
     bool         clamp     = argc == 10;
+    const char * no_fa     = getenv("YUE2_TEST_NO_FA");   // as the engine's --no-fa-nar: the sound half without flash attention
 
     bool solve = strcmp(mode, "solve") == 0;
     if (!solve && strcmp(mode, "velocity") != 0) {
@@ -102,6 +103,9 @@ int main(int argc, char ** argv) {
         return 1;
     }
     nar.clamp_fp16 = clamp;
+    if (no_fa && *no_fa) {
+        nar.use_flash_attn = false;
+    }
 
     std::vector<float> x_t((size_t) nar.latent_dim * T_lat * M);
     if (!read_all(xt_path, x_t.data(), x_t.size() * sizeof(float))) {
@@ -124,6 +128,7 @@ int main(int argc, char ** argv) {
     } else {
         ok = nar_velocity(&nar, &kv, x_t.data(), T_lat, M, ar_len, 0, raw_t, result.data());
     }
+    fprintf(stderr, "[Test-NAR] Working buffer %.0f MB\n", (double) ggml_backend_sched_get_buffer_size(nar.sched, nar.backend) / 1048576.0);
     if (!ok) {
         nar_free(&nar);
         qw3lm_free(&lm);
