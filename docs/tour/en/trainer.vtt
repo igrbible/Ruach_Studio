@@ -1,0 +1,192 @@
+WEBVTT
+Kind: captions
+Language: en
+Title: The Trainer
+
+NOTE title: The Trainer
+
+room
+00:00:00.000 --> 00:00:09.714
+This is the Trainer. Here the model learns from your own recordings. Give it your songs, or your voice, and it begins to sound like you.
+
+room.2
+00:00:10.064 --> 00:00:20.993
+The whole way stands here in a row, and you go from left to right: the material, the set, the training. The last two steps are for looking and listening.
+
+room.3
+00:00:21.343 --> 00:00:27.486
+You need not come here in your first week. It is enough to know that this door exists.
+
+NOTE title: What comes in, what goes out
+
+links
+00:00:28.286 --> 00:00:33.357
+Your recordings come in. What goes out is a small add-on called a LoRA.
+
+links.2
+00:00:33.707 --> 00:00:41.421
+Think of it as a pair of glasses. The model stays as it was, and you put the glasses on it when you want to.
+
+links.3
+00:00:41.771 --> 00:00:45.129
+They lie in the Musician, in the list of LoRAs.
+
+NOTE title: Your songs
+
+material
+00:00:45.929 --> 00:00:54.429
+It begins with a folder. Put your songs into it, and put that folder inside the Studio's own, under datasets, then raw.
+
+material.2
+00:00:54.779 --> 00:01:01.350
+Press the round arrow at the top right, and your folder appears here. Press it to choose it.
+
+material.3
+00:01:01.700 --> 00:01:12.343
+To teach a style, take twenty songs or more of one sound. For a voice, take thirty recordings, or a few hours of one person singing or reading aloud.
+
+material.4
+00:01:12.693 --> 00:01:20.407
+Take only what is yours, or what you were given leave to use. A voice belongs to the one who speaks with it.
+
+NOTE title: Song by song
+
+tracks
+00:01:21.207 --> 00:01:34.421
+Once the folder is chosen, every song in it gets a line of its own here. Untick what should stay out. Anything shorter than half a minute is unticked already, so tick it if you want it.
+
+tracks.2
+00:01:34.771 --> 00:01:45.914
+A song wants its lyrics, exactly as they are sung. A text file with the same name, lying beside it, is found by itself. You can also type the words in here.
+
+tracks.3
+00:01:46.264 --> 00:01:57.621
+The Dataset doctor looks the folder over too, and says what it does not like: a song too short, a poor copy, the same thing twice. It only advises. You decide.
+
+NOTE title: The set
+
+set
+00:01:58.421 --> 00:02:03.207
+Now the songs become a set, the textbook the model will learn from.
+
+set.2
+00:02:03.557 --> 00:02:13.129
+Give it a trigger word, an odd one that you would never sing. Later you write that word in the style, and it calls your sound by name.
+
+set.3
+00:02:13.479 --> 00:02:23.979
+Beside it, say in one line what is heard: the kind of music, the instruments, the voice. Then press Make the set, and the Studio prepares the rest.
+
+NOTE title: What it should learn
+
+kind
+00:02:24.779 --> 00:02:31.207
+The set you have just made is already chosen above. Here you say what the lesson is about.
+
+kind.2
+00:02:31.557 --> 00:02:45.700
+Style takes the sound of a band or of a genre. Voice takes one voice. Language teaches the model to sing a language clearly. Artist takes all of it together, and wants many different songs for that.
+
+NOTE title: The knobs
+
+knobs
+00:02:46.500 --> 00:02:56.786
+The knobs have set themselves for your choice, and you may leave nearly all of them alone. Only give the training a name, in the field Run name.
+
+knobs.2
+00:02:57.136 --> 00:03:09.564
+And look at the epochs. An epoch is one walk through all your songs. After each one the Studio puts a copy aside, so a good one is not lost when the last one turns out worse.
+
+NOTE title: The start
+
+run
+00:03:10.364 --> 00:03:20.579
+This is the button. It asks you first which model to teach. Choose the one you sing with, since glasses made for one face sit badly on another.
+
+run.2
+00:03:20.929 --> 00:03:31.071
+If the big file the lessons need is not here yet, the same window shows you where to fetch it. It is a long download, but you do it only once.
+
+run.3
+00:03:31.421 --> 00:03:39.779
+Then it tells you what is about to happen, and whether your longest song fits the card whole, and waits for your yes.
+
+run.4
+00:03:40.129 --> 00:03:53.629
+It takes hours, and a strong NVIDIA card. Twenty-four gigabytes is comfortable. If it is your only card, new songs wait until the training is over. And for now, training runs on Linux only.
+
+NOTE title: How it goes
+
+progress
+00:03:54.429 --> 00:04:11.714
+While it learns, it draws. There are many pictures here, and the first is enough. The thin line jumps up and down, and that is as it should be. Look at the bold one. Going down is good. Lying flat means that the model has taken what it could.
+
+progress.2
+00:04:12.064 --> 00:04:23.064
+Then glance at the first one named Music half. If its line comes close to zero, the model knows your songs by heart, and an earlier copy will sing better.
+
+NOTE title: Which copy to hear
+
+saves
+00:04:23.864 --> 00:04:31.150
+Under the pictures stand the saved copies, one for each epoch. The green ones are worth hearing first.
+
+saves.2
+00:04:31.500 --> 00:04:35.643
+Press one, and choose IN. It goes to the Musician at once.
+
+saves.3
+00:04:35.993 --> 00:04:44.707
+Then sing the same song with two or three of them, and change nothing else. The pictures can only guess. Your ears decide.
+
+NOTE title: Every training
+
+runs
+00:04:45.507 --> 00:04:55.293
+On the right stands every training you ever began, each on its own card. The page calls them runs. Press one, and its pictures come back.
+
+runs.2
+00:04:55.643 --> 00:05:02.286
+The first three steps then show how that one was made. To begin another, press New run there.
+
+runs.3
+00:05:02.636 --> 00:05:12.850
+A training can be paused, and it will go on later from where it stopped. An old one goes into the archive or into the trash, and can come back.
+
+NOTE title: The width
+
+stereo
+00:05:13.650 --> 00:05:24.507
+The fifth step looks after the stereo. It holds songs made with your LoRA against songs of the plain model, and says whether the sound has grown narrow.
+
+stereo.2
+00:05:24.857 --> 00:05:38.429
+It needs both on one shelf: the same words and the same style, sung with your LoRA and without it. Choose that shelf, and press Measure. If it asks which one is the plain model, point to it.
+
+stereo.3
+00:05:38.779 --> 00:05:44.350
+Remember this step on the day when a song sounds flat, and you cannot say why.
+
+NOTE title: A workshop next door
+
+banks
+00:05:45.150 --> 00:06:02.721
+Behind the second name, SFZ banks, is a workshop of its own. It takes recordings of one wind instrument, finds the clean notes in them, and builds an instrument from them. You can play it in the Refiner, on the mixing desk that is called the DAW.
+
+banks.2
+00:06:03.071 --> 00:06:08.143
+If there is an old flute in your house, you know now where to bring it.
+
+NOTE title: Where to now
+
+bye
+00:06:08.943 --> 00:06:14.371
+That is the Trainer. A folder, a set, a long night, and a sound of your own.
+
+bye.2
+00:06:14.721 --> 00:06:19.293
+Begin small: one style, twenty songs, and the knobs as they are.
+
+bye.3
+00:06:19.643 --> 00:06:23.929
+And when your LoRA is ready, the Musician is waiting for it.

@@ -1,0 +1,192 @@
+WEBVTT
+Kind: captions
+Language: en
+Title: The Refiner
+
+NOTE title: The Refiner
+
+room
+00:00:00.000 --> 00:00:04.214
+This is the Refiner, where a finished song gets its polish.
+
+room.2
+00:00:04.564 --> 00:00:12.279
+Here you listen closely, mend what bothers the ear, and bring the song to the loudness of a finished record.
+
+room.3
+00:00:12.629 --> 00:00:21.271
+And you can be bold in this room. Your song itself is never changed. Whatever you make here becomes a new file beside it.
+
+NOTE title: What comes in, what goes out
+
+links
+00:00:22.071 --> 00:00:34.286
+Songs come here from the Musician. Press the right mouse button on a song in the list there and choose Refine, near the top of its menu. It brings the song into this room.
+
+links.2
+00:00:34.636 --> 00:00:42.993
+A song from outside is welcome too. The box Import a Track takes an ordinary sound file and makes it one of your own.
+
+links.3
+00:00:43.343 --> 00:00:48.914
+What you make here stays with its song, and you can download it at any moment.
+
+NOTE title: Choose a song
+
+pick
+00:00:49.714 --> 00:00:56.929
+First, choose what you will be polishing. The list on the right is for that, and one click is enough.
+
+pick.2
+00:00:57.279 --> 00:01:07.493
+In this room it shows only the songs you have already polished. If it looks empty, press Refined at its top, and the others come into view too.
+
+NOTE title: The table
+
+canvas
+00:01:08.293 --> 00:01:17.721
+This is your table. Nearly every box on it is one step: one takes out a shimmer, another splits the song, a third sets its loudness.
+
+canvas.2
+00:01:18.071 --> 00:01:22.786
+Click a box and it opens. Close it, and you are back at the table.
+
+canvas.3
+00:01:23.136 --> 00:01:40.207
+There are many boxes, but five do most of the good, and those we shall visit. The rest can wait for a rainy evening: Lyrics checks whether the words were sung as you wrote them, and Digital Gateway gives a song the colour of tape or vinyl.
+
+NOTE title: Look before you mend
+
+look
+00:01:41.007 --> 00:01:51.293
+A good doctor looks first. The box Artifacts searches the sound for faults: a tone that hangs on and on, clicks, a crackle where it is too loud.
+
+look.2
+00:01:51.643 --> 00:02:00.643
+Press Inspect, and you get a list of what it found. Where a time stands beside a fault, press it, and you hear that very spot.
+
+look.3
+00:02:00.993 --> 00:02:06.207
+If nothing there bothers you, leave it alone. Your ear has the last word.
+
+NOTE title: The metallic shimmer
+
+debuzz
+00:02:07.007 --> 00:02:13.364
+Songs made here sometimes have a fine metallic shimmer in the highs, like foil trembling.
+
+debuzz.2
+00:02:13.714 --> 00:02:20.357
+Debuzz takes it out. The strength is already set to eighty percent, a good place to leave it.
+
+debuzz.3
+00:02:20.707 --> 00:02:27.207
+For a song made in the Studio, begin with this step. A track from outside does not need it.
+
+NOTE title: Taking the song apart
+
+stems
+00:02:28.007 --> 00:02:32.721
+Here a song comes apart into stems. A stem is one part on its own.
+
+stems.2
+00:02:33.071 --> 00:02:54.714
+Four are enough to begin with: the voice, the drums, the bass, and all the rest. Eight also separate the lead singer from the backing voices, and the guitar, the piano and the winds from one another. For that the Studio needs extra models, and if they are not here yet, it tells you where to fetch them.
+
+stems.3
+00:02:55.064 --> 00:03:00.779
+If you have already taken out the shimmer, choose that file first, under Source.
+
+stems.4
+00:03:01.129 --> 00:03:11.557
+On a good graphics card it takes several minutes. Then you can lift the voice, quiet the drums, or keep the music alone and sing over it yourself.
+
+NOTE title: A little more air
+
+upscale
+00:03:12.357 --> 00:03:21.429
+Sometimes a song sounds as if a thin blanket lay over it. Upscale draws the very top of the sound anew, and the air comes back.
+
+upscale.2
+00:03:21.779 --> 00:03:30.421
+What lies below stays as it was. Begin with Subtle, the gentlest choice, and pick the better of the two variants you get.
+
+upscale.3
+00:03:30.771 --> 00:03:35.629
+It takes its time. If the song is bright enough already, pass it by.
+
+NOTE title: The last touch
+
+remaster
+00:03:36.429 --> 00:03:45.857
+Remaster usually comes near the end. It cleans the song a little and brings it to about the loudness the streaming services play at.
+
+remaster.2
+00:03:46.207 --> 00:03:52.350
+If its source is a set of stems, it balances the voice and the instruments on the way.
+
+remaster.3
+00:03:52.700 --> 00:04:05.700
+One tick here is worth a look: 432 Hertz. It is on from the start, and it makes the whole song a hair lower and slower. If someone will play along on a tuned instrument, take it off.
+
+NOTE title: Ready-made ways
+
+way
+00:04:06.500 --> 00:04:14.571
+You need not press the steps one by one. A chain of steps is called a way, and here you choose one that is ready.
+
+way.2
+00:04:14.921 --> 00:04:31.993
+Quick polish takes out the shimmer and sets the loudness. The one called Song: stems and remaster is thorough: it takes the song apart into eight stems, mends it and puts it together again. It takes longer, and it needs those extra models.
+
+way.3
+00:04:32.343 --> 00:04:35.486
+For your very first song, take Quick polish.
+
+NOTE title: Run the way
+
+run
+00:04:36.286 --> 00:04:43.786
+Then press this button, and the steps go one after another by themselves. The box whose turn it is glows.
+
+run.2
+00:04:44.136 --> 00:04:49.064
+You need not wait beside it. Go to another room, write the next song.
+
+NOTE title: What came of it
+
+tree
+00:04:49.864 --> 00:05:05.650
+Everything made from the song gathers here, like branches on a tree. The original stands at the top, and every version has its own player, and a button that downloads it, with the kind of file written on it, such as FLAC.
+
+tree.2
+00:05:06.000 --> 00:05:15.857
+Press Compare all, and they play in one window. Step from one to another in the middle of a phrase, and you hear at once what has changed.
+
+tree.3
+00:05:16.207 --> 00:05:24.136
+One warning. Louder always seems better at first. Ask yourself which one you would like to hear again tomorrow.
+
+NOTE title: A way of your own
+
+own
+00:05:24.936 --> 00:05:35.436
+Once you know the steps, you can lay your own way. Pull a wire from the dot of one box to the dot of the next, and the sound will go in that order.
+
+own.2
+00:05:35.786 --> 00:05:39.786
+A click on a wire cuts it. Control and Z brings it back.
+
+own.3
+00:05:40.136 --> 00:05:43.993
+There is no hurry with this. Many songs never need it.
+
+NOTE title: Where to now
+
+bye
+00:05:44.793 --> 00:05:56.436
+That is the Refiner. Choose a song, run a quick polish, compare, and keep the version you like best. Sometimes that is the original, and that is a good answer too.
+
+bye.2
+00:05:56.786 --> 00:06:05.643
+One box deserves a visit of its own, the DAW. There you mix the parts of the song with your own hands. Shall we look inside?

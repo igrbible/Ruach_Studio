@@ -1,0 +1,192 @@
+WEBVTT
+Kind: captions
+Language: en
+Title: The Videographer
+
+NOTE title: The Videographer
+
+room
+00:00:00.000 --> 00:00:04.286
+This is the Videographer. Here a song becomes a music video.
+
+room.2
+00:00:04.636 --> 00:00:13.279
+First comes a plan, shot by shot, in time with the singing. Then the pictures. And only then, if you wish, real movement.
+
+room.3
+00:00:13.629 --> 00:00:18.129
+This room is still marked beta, so be a little patient with it.
+
+NOTE title: A room full of helpers
+
+links
+00:00:18.929 --> 00:00:31.500
+Think of this room as the director. The song comes from your library. The Writer writes the scenes. The Artist paints them. Even the Narrator can say a few words over the clip.
+
+links.2
+00:00:31.850 --> 00:00:35.779
+The Videographer keeps them all in time with the music.
+
+NOTE title: Begin with a song
+
+find
+00:00:36.579 --> 00:00:43.721
+Press here, and a window opens with your songs. Type a word of the title or the style, and pick one.
+
+find.2
+00:00:44.071 --> 00:00:48.786
+Choose a song you truly love. You are about to hear it many times.
+
+NOTE title: The plan
+
+plan
+00:00:49.586 --> 00:00:58.514
+This wand makes the plan. The Studio listens to the song, finds where every line is sung, and cuts the whole song into shots.
+
+plan.2
+00:00:58.864 --> 00:01:05.079
+A shot is what you see between two cuts. Here it lasts a few seconds, five at the most.
+
+plan.3
+00:01:05.429 --> 00:01:10.429
+So the picture changes together with the words, and not just anywhere.
+
+NOTE title: Four pages
+
+pages
+00:01:11.229 --> 00:01:22.586
+Once there is a plan, the room fills up. At the top are the screens. Below them stand four pages: Editing, Shots, The idea and the look, and Animatic and clip.
+
+pages.2
+00:01:22.936 --> 00:01:27.936
+We will not take them in that order. A good clip begins with the idea.
+
+NOTE title: The idea
+
+idea
+00:01:28.736 --> 00:01:36.593
+Write here, in two or three lines, what the clip is about. A story, a mood, somebody walking home in the rain.
+
+idea.2
+00:01:36.943 --> 00:01:45.871
+Further down is the look: who is in it, where, and in what colours. You may leave that empty, and the Writer will suggest it.
+
+idea.3
+00:01:46.221 --> 00:01:57.579
+And at the very bottom of this page you can pick a hero: one picture you have already made with the Artist. Then the same face goes with you from shot to shot.
+
+NOTE title: The scenes
+
+scenes
+00:01:58.379 --> 00:02:07.521
+Now this pen. It asks the Writer to think up a scene for every shot: what is seen, how the camera moves, what the light is like.
+
+scenes.2
+00:02:07.871 --> 00:02:17.157
+It writes in English, which the painting and filming models read best. It fills in only what is empty, so your own words are safe.
+
+scenes.3
+00:02:17.507 --> 00:02:23.221
+No Writer set up yet? Write the scenes by hand. A few words for each are enough.
+
+NOTE title: Shot by shot
+
+shots
+00:02:24.021 --> 00:02:36.236
+This page shows one shot at a time. The strip is your whole song, and every block in it is a shot. Press a block to open it. Press it twice, and the song plays from there.
+
+shots.2
+00:02:36.586 --> 00:02:47.871
+On the card you see the words sung, the picture, and the scene. Change anything that does not feel right, then press the little disk at the top: that is Save.
+
+shots.3
+00:02:48.221 --> 00:02:53.864
+Press the picture to choose another, one of the Artist's or one from your disk.
+
+NOTE title: Let the Artist paint them
+
+pictures
+00:02:54.664 --> 00:03:02.521
+This palette asks the Artist to paint every shot that has no picture yet. Each one goes straight to its place.
+
+pictures.2
+00:03:02.871 --> 00:03:23.371
+It needs the scenes written. If you have picked a hero, it paints his shots from his picture, and with no hero every shot comes from its own words. And it has brushes of its own: the one marked Q6, and Qwen-Image 2.1 for the hero. Both can be fetched from the little cloud in the Artist.
+
+pictures.3
+00:03:23.721 --> 00:03:31.221
+A song has dozens of shots, and each takes a minute or more. A good time for tea. Or for a night's sleep.
+
+pictures.4
+00:03:31.571 --> 00:03:40.786
+You can also do without it. Give a picture to the shots you care about by hand, and the others will simply show the song's cover.
+
+NOTE title: Real movement
+
+motion
+00:03:41.586 --> 00:03:50.229
+The clapperboard sets the pictures in motion. A model named MiniMax H3 turns a still picture into a few seconds of video.
+
+motion.2
+00:03:50.579 --> 00:04:06.864
+This is the heaviest thing in the whole Studio. It wants a card with twenty-four gigabytes and a very large download, and its licence does not allow it in every country. The Studio shows you the terms before it fetches anything.
+
+motion.3
+00:04:07.214 --> 00:04:20.286
+If you have it, begin with a single shot: there is a clapperboard on every card too. And you can happily do without it. In the clip, the camera glides slowly over the pictures anyway.
+
+NOTE title: The timeline
+
+timeline
+00:04:21.086 --> 00:04:30.229
+If you have ever edited a video, you will feel at home here. The shots run along the top, the wave of the song along the bottom.
+
+timeline.2
+00:04:30.579 --> 00:04:36.793
+Drag the edge between two shots, and the cut moves. Control and Z take you a step back.
+
+timeline.3
+00:04:37.143 --> 00:04:47.786
+At the top of the room, beside the pen, is a list. Choose Cuts on the beat in it, and all the cuts move to the rhythm at once. Try it on a fast song.
+
+timeline.4
+00:04:48.136 --> 00:04:56.493
+And if you prefer a video editor of your own, the last button in that same row packs everything for it into one file.
+
+NOTE title: The rehearsal
+
+animatic
+00:04:57.293 --> 00:05:09.150
+Before the clip, make an animatic. That is a rehearsal: one still frame for each shot, with its words and its scene, in time with the song. It needs no graphics card.
+
+animatic.2
+00:05:09.500 --> 00:05:17.071
+Watch it once from start to end. Wherever you begin to look out of the window, that is the shot to change.
+
+NOTE title: The clip
+
+clip
+00:05:17.871 --> 00:05:25.657
+And here is the clip itself: your pictures, or your moving shots, cut to the song, as an ordinary video file.
+
+clip.2
+00:05:26.007 --> 00:05:41.079
+First choose its shape in this row: wide for a screen, tall for a phone. The microphone button puts the sung words over the picture. Then press Clip, and in a few minutes it is ready. The other buttons can wait.
+
+clip.3
+00:05:41.429 --> 00:05:49.500
+You watch it on the screen above, the left one if you see two, and the download button is right over the picture.
+
+clip.4
+00:05:49.850 --> 00:05:57.493
+Every clip you have begun waits at the right edge of the room. Bring the pointer there, and they slide out.
+
+NOTE title: Where to now
+
+bye
+00:05:58.293 --> 00:06:08.650
+That is the Videographer. A song, a plan, pictures, a clip. Make the first one simple, and finish it. The second will be better, they always are.
+
+bye.2
+00:06:09.000 --> 00:06:16.643
+One more door in this row is the Trainer, who can teach the Studio something of your own. Shall we look in?

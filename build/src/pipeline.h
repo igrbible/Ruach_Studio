@@ -25,6 +25,7 @@
 #include "nar-ladder.h"   // HERESY 2851
 #include "request.h"
 #include "score-guard.h"
+#include "score-instrumental.h"
 #include "sliders.h"
 #include "timer.h"
 #include "torch-cpu-rng.h"
@@ -124,6 +125,10 @@ struct Yue2Song {
     bool                     planned_here = false;   // HERESY 3108: its score planned in this run (not supplied)
     std::vector<Yue2PlanTry> plan_retried;           // HERESY 3108: its broken plans, planned again (empty: the first came whole)
     int64_t                  plan_seed    = -1;      // HERESY 3108: the seed of the plan it sang, when not its own
+    // HERESY 3499: an instrumental whose vocal line went over to the instrument before it was sung (score above is the score as sung): how many
+    // notes went, and the words the model read in place of the request's (0: nothing moved, the request's own)
+    int                vocal_moved = 0;
+    std::string        sung_style, sung_lyrics, sung_cot;
     double             window_held = 0.0;   // HERESY 2509: the seconds one window of the sound half held the song to (0: it ended by itself)
     // HERESY 2830: the music's floor lowered to its plan's end (seconds: the floor asked, the one it ran under, the plan's end; 0: not lowered)
     double             floor_lowered_from = 0.0, floor_lowered_to = 0.0, floor_plan = 0.0;
@@ -146,6 +151,15 @@ struct Yue2Song {
     std::string kv_fit_cache;        // and the cache's type the music ran with then
     int         kv_fit_streams = 0;  // and the streams it ran
 };
+
+// HERESY 3499: a take's own request says what the model read: sung again, or its codes given another sound, it gets the same prompt
+static void pipeline_sung_words(Yue2Request * replay, const Yue2Song & song) {
+    if (song.vocal_moved > 0) {
+        replay->style  = song.sung_style;
+        replay->lyrics = song.sung_lyrics;
+        replay->cot    = song.sung_cot;
+    }
+}
 
 // HERESY 2830, 2831: what the music's floor did in a run, for the log, the take's meta and the job's status
 struct Yue2FloorSaid {
@@ -1444,6 +1458,38 @@ static bool pipeline_generate(Yue2Pipeline *          p,
         score_seconds = score_timer.ms() / 1000.0;   // HERESY 3108: the plans planned again counted in the plan's time
     }
 
+    // HERESY 3499: an instrumental the engine sings by itself, as the page sings one: a score with notes in the vocal line has them moved to the
+    // instrument, and the model reads the prompt the page's converted request would give it (score-instrumental.h). Each song of a batch by its
+    // own plan. Not for a plan asked alone (it goes back as the model wrote it; the song sung by it comes through here), nor for codes supplied
+    // whole: they are written, and the sound half reads the prompt they were written under. Before the tempo goes (1416: the converter reads it)
+    // and before the octaves (1743: the voice's; no note is the voice's any more)
+    std::vector<Yue2InsSung> sung(B);
+    if (r.instrumental == 1 && has_score && !replay && !r.plan_only) {
+        for (int i = 0; i < B; i++) {
+            sung[i] = i > 0 && !planned ? sung[0] : yue2_score_instrumental(scores[i], r.style);
+            if (sung[i].vocal_moved > 0) {
+                scores[i]  = sung[i].score;
+                abc_ids[i] = encode(scores[i]);
+                fprintf(stderr, "[Score] Instrumental: song %d, %d notes of the vocal line moved to the instrument, its section tags as lyrics, cot=%s\n", i,
+                        sung[i].vocal_moved, sung[i].cot.c_str());
+            } else if (!sung[i].refused.empty()) {
+                score_warn[i] += (score_warn[i].empty() ? "" : "; ") + std::string(YUE2_SCORE_VOCAL_KEPT) + " (" + sung[i].refused + ")";
+                fprintf(stderr, "[Pipeline] WARNING: song %d is an instrumental, and %s: %s\n", i, YUE2_SCORE_VOCAL_KEPT, sung[i].refused.c_str());
+            }
+        }
+    }
+    // the prompt of song i's music: its own words where its vocal line was moved, else the request's
+    auto song_cot = [&](int i) {
+        Yue2Cot own = cot;
+        if (sung[i].vocal_moved > 0) {
+            yue2_cot_parse(sung[i].cot, &own);
+        }
+        return own;
+    };
+    auto song_style = [&](int i) -> const std::string & {
+        return sung[i].vocal_moved > 0 ? sung[i].style : r.style;
+    };
+
     // HERESY 1416: free tempo: the music stage reads the score without its tempo and a plan asked alone is returned without it (Viktor: «чтобы руками не чистить»)
     if (has_score && r.free_tempo) {
         for (int i = 0; i < B; i++) {
@@ -1489,7 +1535,8 @@ static bool pipeline_generate(Yue2Pipeline *          p,
 
     std::vector<std::vector<int>> prefixes(B);
     for (int i = 0; i < B; i++) {
-        prefixes[i] = yue2_build_prompt_ids(encode, cot, r.style, r.lyrics, has_score ? &abc_ids[i] : nullptr);
+        prefixes[i] = yue2_build_prompt_ids(encode, song_cot(i), song_style(i), sung[i].vocal_moved > 0 ? sung[i].lyrics : r.lyrics,
+                                            has_score ? &abc_ids[i] : nullptr);   // HERESY 3499
     }
     fprintf(stderr, "[Prompt] cot=%s, songs=%d, variations=%d, %zu tracks\n", has_score ? r.cot.c_str() : "off", B, M,
             (size_t) B * M);
@@ -1502,7 +1549,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
     if (split) {
         lyricless.resize(B);
         for (int i = 0; i < B; i++) {
-            lyricless[i] = yue2_build_prompt_ids(encode, cot, r.style, std::string(), has_score ? &abc_ids[i] : nullptr);
+            lyricless[i] = yue2_build_prompt_ids(encode, song_cot(i), song_style(i), std::string(), has_score ? &abc_ids[i] : nullptr);
         }
         fprintf(stderr, "[Prompt] guidance %.2f for the music, %.2f for the lyrics: a third branch without the lyrics\n", (double) guidance,
                 (double) lyrics_guidance);
@@ -1511,7 +1558,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
     if (guidance != 1.0f || split) {
         negatives.resize(B);
         for (int i = 0; i < B; i++) {
-            negatives[i] = yue2_build_negative_ids(encode, cot, has_score ? &abc_ids[i] : nullptr);
+            negatives[i] = yue2_build_negative_ids(encode, song_cot(i), has_score ? &abc_ids[i] : nullptr);
         }
     }
 
@@ -1706,6 +1753,10 @@ static bool pipeline_generate(Yue2Pipeline *          p,
             Yue2Song & song = (*songs)[(size_t) i * M + j];
             song.score      = scores[i];
             song.score_warning = score_warn[i];   // HERESY 2433
+            song.vocal_moved   = sung[i].vocal_moved;   // HERESY 3499
+            song.sung_style    = sung[i].style;
+            song.sung_lyrics   = sung[i].lyrics;
+            song.sung_cot      = sung[i].cot;
             song.planned_here  = planned;         // HERESY 3108
             song.plan_retried  = plan_tries[i];
             song.plan_seed     = plan_seeds[i];

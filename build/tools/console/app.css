@@ -3602,6 +3602,49 @@ body[data-tab="train"] .workspace { height: calc(100vh - var(--bar-h) - 8px); }
 .hg-doc { zoom: var(--hg-z, 1); }
 .hg-back.is-full { padding: 0; }
 .hg-back.is-full .hg-box { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
+/* HERESY 3488: the Guided Tour (heresy-tour.js): the veil with its hole, the ring of light, the panel. Under the dialogs (120) and the written
+   guide (150), over the room, its menus and the player. Left and top come from the script, so nothing here has a side */
+.tour-back { position: fixed; inset: 0; z-index: 118; pointer-events: none; }
+.tour-back[hidden], .tour-ring[hidden], .tour-foot[hidden], .tour-line[hidden] { display: none; }
+.tour-veil { position: absolute; inset: 0; pointer-events: auto; }
+.tour-veil.is-dark { background: rgba(8, 7, 6, .42); }
+.tour-veil.is-open { pointer-events: none; }
+.tour-ring { position: absolute; border-radius: var(--r-md); box-shadow: 0 0 0 2px var(--amber), 0 0 26px 4px color-mix(in srgb, var(--amber) 55%, transparent), 0 0 0 200vmax rgba(8, 7, 6, .5);
+  transition: left .28s ease, top .28s ease, width .28s ease, height .28s ease; }
+.tour-panel { position: absolute; box-sizing: border-box; width: min(560px, calc(100% - 16px)); max-height: calc(100% - 24px); display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--panel); color: var(--ink); box-shadow: 0 24px 60px -20px var(--shadow-lg); pointer-events: auto; outline: none;
+  transition: left .28s ease, top .28s ease; }
+.tour-back.is-self .tour-panel { box-shadow: 0 0 0 2px var(--amber), 0 0 26px 4px color-mix(in srgb, var(--amber) 55%, transparent); }
+.tour-head, .tour-foot { display: flex; align-items: center; gap: 6px; flex: none; }
+.tour-name { font: 500 13px/1.3 var(--rooms); color: var(--amber); letter-spacing: .04em; }
+.tour-count { flex: 1; font-size: 12px; color: var(--muted); }
+.tour-body { overflow-y: auto; min-height: 0; font-size: 15.5px; line-height: 1.6; }
+.tour-body h3 { margin: 0 0 4px; font: 600 17px/1.35 var(--sans); }
+.tour-body p { margin: 0; }
+.tour-text [data-cue] { border-radius: var(--r-xs); transition: background .2s ease; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.tour-text .is-now { background: color-mix(in srgb, var(--amber) 20%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 20%, transparent); }
+.tour-note[hidden] { display: none; }
+.tour-body .tour-note { margin: 0 0 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.tour-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tour-line { flex: none; height: 2px; border-radius: 2px; background: var(--line-soft); overflow: hidden; }
+.tour-line i { display: block; height: 100%; width: 0; background: var(--amber); }
+.tour-rooms { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tour-rooms button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 12px; border: 1px solid var(--line-soft); border-radius: var(--r-sm); background: none; color: var(--ink);
+  font: 500 14.5px/1.4 var(--sans); text-align: start; cursor: pointer; }
+.tour-rooms button:hover:not(:disabled) { background: var(--hover); border-color: var(--line-strong); }
+.tour-rooms button[aria-current] { border-color: var(--amber); }
+.tour-rooms button:disabled { color: var(--muted); cursor: default; }
+.tour-rooms small { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.tour-rooms small svg { width: 13px; height: 13px; }
+.tour-panel button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+body.tour-on :is(.rd-credit, .rd-design-credit) { visibility: hidden; }   /* Viktor 23.12.2026: the Narrator's engine's credit line does not stand beside the tour (heresy-tour.js hush: the words anywhere else); it is back when the tour closes */
+@media (max-width: 760px) { .tour-panel { padding: 12px 12px 10px; } .tour-body { font-size: 15px; } .tour-body:has(.tour-text) { max-height: 42vh; } }
+@media (prefers-reduced-motion: reduce) { .tour-ring, .tour-panel, .tour-text [data-cue] { transition: none; } }
+.head-more-items .hm-one { display: grid; }
+.head-more-items .hm-one[hidden] { display: none; }
+.head-more-items .hm-one .btn { justify-content: center; gap: 6px; padding: 0 6px; min-width: 0; white-space: nowrap; }
+.hm-one .hm-ico { display: inline-flex; }
+.hm-one .hm-ico svg { width: 14px; height: 14px; }
 .hg-lead { font-size: 12.5px; color: var(--muted); }
 .hg-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 16px 10px; border-bottom: 1px solid var(--line-a); }
 .hg-tabs button { padding: 6px 14px; border: 1px solid var(--line-a); border-radius: var(--r-pill); background: var(--panel); color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }

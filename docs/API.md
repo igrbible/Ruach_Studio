@@ -52,7 +52,7 @@ POST /api/v1/songs
 ```
 
 - `mode`: `direct` (fastest), `full` (a score first: melody and chords, then the song), `melody`. With a score of your own (`abc`, or a MIDI file) and no mode, the score's kind picks it: `full` when it has chord symbols, `melody` when not. `direct` with a score is refused (`400`): direct makes the music without one, and the score would be dropped.
-- `instrumental: true` makes it without a voice (the lyrics are then left out).
+- `instrumental: true` asks for it without a voice (the lyrics are then left out). With a score (`full`, `melody`, or an `abc` or a MIDI file of yours) the notes of its Vocal line go to the instrument before the song is written, and the take's request keeps the score as it was sung; the job then says how many as `vocal_moved`. A voice may still come in now and then. A score outside the two-voice dialect is sung as it is, and `score_warning` says why.
 - `music_seed`, `sound_seed`: to make a take again; left out, both are random.
 - `score_seed`: the score's own seed, the plan drawn on it while the music is drawn on `music_seed`; left out, the score is drawn on the music seed, as it always was (a take made before 2.1.0 is made again by its `music_seed` alone). A take keeps it as `abc_seed`.
 - `abc`: your own score, in YuE2's two-voice dialect (what the Creator's score drawer holds).

@@ -46678,12 +46678,12 @@ const dfs = await ev(`(() => {
 const dfu = (k) => (dfs.under && dfs.under[k]) || [];
 check("Defaults in mini sections: Player, Playback · Decoders, Expert settings, Experimental (2.2.0) (that one only beside Expert sampling) · Library, System, Hints (3333: System in the Library's part)",
   !dfs.none && JSON.stringify(dfs.heads) === JSON.stringify([["Player", "Playback"], ["Decoders", "Expert settings", "Experimental (2.2.0)"], ["Library", "System", "Hints"]]) && dfs.hidOff && dfs.shownOn, JSON.stringify(dfs.heads) + " " + dfs.hidOff + " " + dfs.shownOn);
-check("  the decoders apart, alone under their heading; each row under its own: playback's six (3487's among them), the system's three, Expert sampling, the three experiments; a take's reaction in the Library's part",
+check("  the decoders apart, alone under their heading; each row under its own: playback's six (3487's among them), the system's three, Expert sampling, the four experiments (the Guided Tour, 3488); a take's reaction in the Library's part",
   JSON.stringify(dfu("Decoders")) === JSON.stringify(["vaeActive"]) && ["yue2.clickPlay", "yue2.playNew", "yue2.dblPlay", "yue2.tailGuard", "yue2.singAgain", "yue2.liveSpectrum"].every((k) => dfu("Playback").indexOf(k) >= 0) && dfu("Playback").length === 6
     && ["yue2.sysbar", "yue2.waitAsk", "yue2.pwaPulse"].every((k) => dfu("System").indexOf(k) >= 0) && dfu("System").length === 3 && JSON.stringify(dfu("Expert settings")) === JSON.stringify(["yue2.samplingExpert"])
-    && JSON.stringify(dfu("Experimental (2.2.0)")) === JSON.stringify(["yue2.daw.next", "yue2.takeCards", "yue2.cmpOne"]) && dfs.react, JSON.stringify(dfs.under));
-check("  nothing lost: the 19 switches (Sing again, 3487) and 9 choices of Defaults still there, each once; a decoder the engine labels by its folder shown by its family's name (RS x3 v3, RS x3 v3s), a label of its own kept",
-  dfs.n === 19 && dfs.defs === 9 && dfs.dup.length === 0 && JSON.stringify(dfs.fam) === JSON.stringify(["RS x3 v3", "RS x3 v3s", "RS x3 v1", "Standard"]), JSON.stringify({ n: dfs.n, defs: dfs.defs, dup: dfs.dup, fam: dfs.fam }));
+    && JSON.stringify(dfu("Experimental (2.2.0)")) === JSON.stringify(["yue2.daw.next", "yue2.takeCards", "yue2.cmpOne", "yue2.guidedTour"]) && dfs.react, JSON.stringify(dfs.under));
+check("  nothing lost: the 20 switches (Sing again, 3487; the Guided Tour, 3488) and 9 choices of Defaults still there, each once; a decoder the engine labels by its folder shown by its family's name (RS x3 v3, RS x3 v3s), a label of its own kept",
+  dfs.n === 20 && dfs.defs === 9 && dfs.dup.length === 0 && JSON.stringify(dfs.fam) === JSON.stringify(["RS x3 v3", "RS x3 v3s", "RS x3 v1", "Standard"]), JSON.stringify({ n: dfs.n, defs: dfs.defs, dup: dfs.dup, fam: dfs.fam }));
 
 // HERESY 3333 (Viktor 08.12.2026 ~12:20: «В движке в умолчаниях перенеси в правую колонку перед подсказками блок СИСТЕМА. По вертикали нужно сбалансировать
 // правую и левую колонки. Или вообще даже три колонки сделать, потому как есть много места для этого, и тогда всё будет без прокрутки здесь.»): Engine → Defaults
@@ -46742,8 +46742,8 @@ check("  1920 × 1080 too: three columns, nothing to scroll with Expert's rows o
   check("  under 1200 px (1400 × 900) two columns: the player's part over the engine's on the left, the Library's with System and Hints on the right from the top; in a narrow card (800 × 900) one column, the three one under another",
     !!c && m2.card < 1200 && a.x === b.x && b.y >= a.y + a.h && c.x >= a.x + a.w && Math.abs(c.y - a.y) <= 1 && m1.parts.length === 3 && m1.parts.every((p) => p.x === m1.parts[0].x)
       && m1.parts[1].y >= m1.parts[0].y + m1.parts[0].h && m1.parts[2].y >= m1.parts[1].y + m1.parts[1].h, "1400: " + dflCols(m2) + " · 800: " + dflCols(m1)); }
-check("  nothing past the card's edge nor scrolled sideways at any of the four sizes; the 19 switches and 9 choices each once, #defTrashDays, #vaeActive, #pbRestSay and #defaultsReset once in the card",
-  Object.values(dfl).every((m) => m && m.spill.length === 0 && m.scrollX <= 0) && dflOrder.defs === 28 && dflOrder.dup.length === 0 && dflOrder.ids.every(Boolean),
+check("  nothing past the card's edge nor scrolled sideways at any of the four sizes; the 20 switches and 9 choices each once, #defTrashDays, #vaeActive, #pbRestSay and #defaultsReset once in the card",
+  Object.values(dfl).every((m) => m && m.spill.length === 0 && m.scrollX <= 0) && dflOrder.defs === 29 && dflOrder.dup.length === 0 && dflOrder.ids.every(Boolean),
   JSON.stringify({ spill: Object.fromEntries(Object.entries(dfl).map(([k, m]) => [k, m && m.spill])), defs: dflOrder.defs, dup: dflOrder.dup, ids: dflOrder.ids }));
 
 // HERESY 3334 (the verifier of 3333, 09.12.2026: a card of 1200 to about 1520 px in three columns cut the longest choices mid-word, «sofort, gestreamt mit

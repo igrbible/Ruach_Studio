@@ -54,6 +54,12 @@ target_include_directories(test-notation PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_executable(test-score-guard test-score-guard.cpp)
 target_include_directories(test-score-guard PRIVATE ${CMAKE_SOURCE_DIR}/src)
 
+# Local addition: test-score-instrumental, an instrumental's vocal line moved to the instrument as the page moves it (HERESY 3499), pure CPU, no
+# model; score-instrumental-cases.h holds the page's answers, test-score-instrumental.mjs compares over a whole library of scores.
+add_executable(test-score-instrumental test-score-instrumental.cpp ${CMAKE_SOURCE_DIR}/src/request.cpp)
+target_include_directories(test-score-instrumental PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test-score-instrumental PRIVATE yyjson)
+
 # Local addition: test-nar-ladder, the decode ladder (HERESY 1768) never past the window of the sound half (HERESY 2851), pure CPU, no model.
 add_executable(test-nar-ladder test-nar-ladder.cpp)
 target_include_directories(test-nar-ladder PRIVATE ${CMAKE_SOURCE_DIR}/src)

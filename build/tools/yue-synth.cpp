@@ -218,6 +218,7 @@ int main(int argc, char ** argv) {
 
         Yue2Request replay =
             request_replay(r, song.score.empty() ? r.abc : song.score, pipeline_format_tokens(song.tokens), i, j);
+        pipeline_sung_words(&replay, song);   // HERESY 3499
         std::string json = request_to_json(&replay) + "\n";
         size_t      dot  = path.rfind('.');
         if (!write_file((dot != std::string::npos ? path.substr(0, dot) : path) + ".json", json.data(), json.size())) {

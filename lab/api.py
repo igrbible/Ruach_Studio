@@ -320,6 +320,8 @@ def _handle(method, path, query, body, headers, ctx):
         duration = data.get("duration") or (math.ceil(score["seconds"]) if score else 180)
         req = {"style": style, "lyrics": lyrics, "cot": mode, "title": str(data.get("title") or "")[:120],
                "duration": float(duration)}
+        if data.get("instrumental") and mode != "off":   # HERESY 3499: the engine moves the score's vocal line to the instrument; direct has no score
+            req["instrumental"] = True
         for k_in, k_out in (("music_seed", "lm_seed"), ("sound_seed", "seed"), ("score_seed", "abc_seed")):   # HERESY 3169: the score's own
             if data.get(k_in) is not None:
                 req[k_out] = int(data[k_in])

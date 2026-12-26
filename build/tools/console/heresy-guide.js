@@ -272,13 +272,14 @@
     // браузерный Help. А если нет, то Shift+F1, а в Electron'е F1»): F1, and Shift+F1, open the guide on the room you are in and close it
     // again; the browser's own help does not come
     document.addEventListener("keydown", function (e) {
-      if (e.key !== "F1" || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key !== "F1" || e.ctrlKey || e.altKey || e.metaKey) return;   // HERESY 3488: with the Guided Tour's switch on, Shift+F1 is taken by it before it comes here (heresy-tour.js)
       e.preventDefault();
       e.stopPropagation();
       if (state.el && !state.el.hidden) close(); else open();
     }, true);
-    // a browser that has never seen the Studio: the guide comes by itself, once, a minute after the start
-    if (!recall(SEEN)) setTimeout(function () { if (!recall(SEEN)) open("start"); }, 60000);
+    // a browser that has never seen the Studio: the guide comes by itself, once, a minute after the start; HERESY 3488: with the Guided Tour switched
+    // on the first start offers that instead (a window with «Not now»), and the guide waits for F1
+    if (!recall(SEEN)) setTimeout(function () { if (!recall(SEEN) && !(window.HeresyTour && window.HeresyTour.on())) open("start"); }, 60000);
   }
   // HERESY 2648: a click on one of our own documents opens it inside the Guide (a middle click or Ctrl still takes a tab of its own)
   document.addEventListener("click", function (e) {

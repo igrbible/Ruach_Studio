@@ -1,0 +1,184 @@
+WEBVTT
+Kind: captions
+Language: en
+Title: The Writer
+
+NOTE title: The Writer
+
+room
+00:00:00.000 --> 00:00:07.786
+This is the Writer, the notebook of the Studio. Words live here before they are sung or read, and long after.
+
+room.2
+00:00:08.136 --> 00:00:17.921
+There are two things in this room: a notebook with a long memory, and a helper, a language model that writes along with you when you ask.
+
+room.3
+00:00:18.271 --> 00:00:22.986
+You can use only the first. Many good songs were written that way.
+
+NOTE title: Where the words go
+
+links
+00:00:23.786 --> 00:00:29.643
+From here a song goes to the Musician, and a text to be read goes to the Narrator.
+
+links.2
+00:00:29.993 --> 00:00:42.136
+It works the other way too. Give your song a title in the Musician, and when you make it, its words are kept here by themselves. What the Narrator reads is kept here too.
+
+links.3
+00:00:42.486 --> 00:00:48.129
+So if you ever wonder which words you sang last Tuesday, this is where you ask.
+
+NOTE title: Two worlds
+
+worlds
+00:00:48.929 --> 00:00:58.000
+This little switch chooses what you see. On the left are the songs, on the right the readings, and in the middle both together.
+
+worlds.2
+00:00:58.350 --> 00:01:02.279
+A new document is born in the world you are looking at.
+
+NOTE title: Beginning a page
+
+start
+00:01:03.079 --> 00:01:18.650
+A new page begins here. While no document is open, the room lays it all out on cards. New song and New reading each give you an empty page. From the Musician takes the song that stands there now, with all its settings.
+
+start.2
+00:01:19.000 --> 00:01:25.429
+And do make a copy of the notebook now and then. Export all puts everything into one file.
+
+NOTE title: Your documents
+
+list
+00:01:26.229 --> 00:01:32.371
+Here are your documents, the last one you changed at the top. Press one, and it opens.
+
+list.2
+00:01:32.721 --> 00:01:42.721
+Versions of one song stand together under one name, so the list stays short. A page you delete goes to the Trash, and you can bring it back.
+
+list.3
+00:01:43.071 --> 00:01:51.571
+The search at the top looks into the title, the style, the lyrics and the notes. One word you remember is often enough.
+
+NOTE title: What is on a page
+
+page
+00:01:52.371 --> 00:02:09.871
+Open a document, and you see its parts: the style, the lyrics, and the notes. The notes are for you alone. Write there what the song is about, or what to do better next time. Below them are the Musician's settings, and you can leave those alone.
+
+page.2
+00:02:10.221 --> 00:02:18.936
+The little bars beside the lyrics are the same as in the Musician. They show whether your lines are about the same length.
+
+page.3
+00:02:19.286 --> 00:02:24.214
+You need not look for a Save button. You stop typing, and it is kept.
+
+NOTE title: As it was before
+
+versions
+00:02:25.014 --> 00:02:42.300
+When you come back to a page after a break and change it, the text as it was is kept as a version, with its date, right under the title. Open one, and it shows you line by line what has changed since. If the old one was better, bring it back.
+
+versions.2
+00:02:42.650 --> 00:02:54.364
+When a page comes out well, press the little flag at the top and give the version a name. That version is kept at once, and in a month a name says more than a date.
+
+NOTE title: Off to be sung
+
+hand
+00:02:55.164 --> 00:03:03.021
+When the words are ready, press Load into the Musician. The title, the style and the lyrics go there together.
+
+hand.2
+00:03:03.371 --> 00:03:11.514
+From then on, the page and its songs know each other. Every song made from it is listed at the bottom of the page.
+
+hand.3
+00:03:11.864 --> 00:03:16.579
+A reading has a button of its own beside it, Read in the Narrator.
+
+NOTE title: The helper
+
+helper
+00:03:17.379 --> 00:03:26.521
+Now the second half of the room, the Writing Room. Here a language model reads your style and your lyrics, and suggests its own.
+
+helper.2
+00:03:26.871 --> 00:03:32.229
+Ask it for a whole song, for the style alone, or for a better second verse.
+
+helper.3
+00:03:32.579 --> 00:03:39.864
+And you can rely on one thing: it changes nothing by itself. Every word goes through your hands first.
+
+NOTE title: Who is helping
+
+who
+00:03:40.664 --> 00:03:44.736
+This line says who writes with you, and with which model.
+
+who.2
+00:03:45.086 --> 00:03:59.371
+Some helpers live on your own computer, and your words never leave it. OpenRouter is a service on the internet. The biggest models live there. They cost a little money, and your words do travel there.
+
+who.3
+00:03:59.721 --> 00:04:07.936
+Who may help is up to you: in the Engine, on the page Writer and Artwork. If nobody answers here, look there first.
+
+NOTE title: Asking well
+
+brief
+00:04:08.736 --> 00:04:18.307
+Tell the helper what you want, as you would tell a friend who writes. What the song is about, who is singing, what must stay as it is.
+
+brief.2
+00:04:18.657 --> 00:04:26.514
+“Make it better” gives you little. “Make the second verse shorter and leave the chorus alone” gives you a lot.
+
+brief.3
+00:04:26.864 --> 00:04:35.721
+Then choose what it should help with, and press Send the request to LLM. LLM is only another name for such a language model.
+
+NOTE title: The answer
+
+answer
+00:04:36.521 --> 00:04:45.450
+The answer opens here, as a draft. You see which lines it changes, the old above the new, and you can still correct any word.
+
+answer.2
+00:04:45.800 --> 00:04:53.229
+Take all of it with Apply draft, or only the lyrics, or only the style. If you regret it, there is Undo.
+
+answer.3
+00:04:53.579 --> 00:04:58.721
+Every draft is kept below. Sometimes the best line was in the third one.
+
+NOTE title: Changing the music by words
+
+words
+00:04:59.521 --> 00:05:03.664
+The same helper can write music too, a few bars at a time.
+
+words.2
+00:05:04.014 --> 00:05:18.300
+When there is a score in the Musician's form, press Change by words. The button is here, beside the song, and in the Musician, under the score. A finished song has one too, a wand above its own score.
+
+words.3
+00:05:18.650 --> 00:05:32.150
+Mark some bars and say what should happen there: an interlude for the violin, or softer chords. The Studio checks that the new bars add up. You listen to the versions and take one, or none.
+
+NOTE title: Where to now
+
+bye
+00:05:32.950 --> 00:05:39.664
+That is the Writer. Write by yourself, or in company, and let the notebook do the remembering.
+
+bye.2
+00:05:40.014 --> 00:05:48.300
+After the words comes the sound. Next is the Refiner, where a finished song is cleaned and polished. Shall we go on?

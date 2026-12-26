@@ -6774,7 +6774,8 @@ class Handler(BaseHTTPRequestHandler):
                 if base not in f.parents or not f.is_file():
                     raise FileNotFoundError("no such page of the guide")
                 kinds = {".md": "text/markdown; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml",
-                         ".html": "text/html; charset=utf-8", ".json": "application/json"}   # HERESY 1801: the First Wave's vocabulary, a page of the guide
+                         ".html": "text/html; charset=utf-8", ".json": "application/json",   # HERESY 1801: the First Wave's vocabulary, a page of the guide
+                         ".vtt": "text/vtt; charset=utf-8", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".m4a": "audio/mp4"}   # HERESY 3488: docs/tour, the Guided Tour's words and voices
                 # HERESY 2139: with its validator (asked again each time: the guide is written between builds, a 304 when it was not)
                 return byte_ranges.send(self, f, kinds.get(f.suffix.lower(), "application/octet-stream"), keyed=q.get("v", ""))
             if url.path == "/train/trash":                  # HERESY 1090: deleted runs, kept until emptied

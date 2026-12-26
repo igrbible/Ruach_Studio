@@ -209,6 +209,7 @@ struct Job {
     std::atomic<bool>        started{ false };  // false while it waits in the queue
     int                      made         = 0;      // HERESY 2011 (P2): the tracks it made, beside takes (those of them in the library)
     std::string              score_warning;         // HERESY 2433: a song of it sung by a score without a key line (said, not refused)
+    int                      vocal_moved  = 0;      // HERESY 3499: an instrumental's notes moved from the vocal line to the instrument, in its first song so sung
     std::vector<Yue2PlanTry> plan_retried;          // HERESY 3108: the first song of it planned again (or refused after its plans): each broken plan
     int64_t                  plan_seed    = -1;     // HERESY 3108: the seed of the plan it sang, when not its own
     double                   window_held  = 0.0;    // HERESY 2509: a song of it held whole to one window of the sound half (its seconds)
@@ -1220,6 +1221,9 @@ static std::string library_save(const Yue2Request & replay,
     if (!song.score_warning.empty()) {   // HERESY 2433: the Library's card says it
         yyjson_mut_obj_add_strncpy(doc, root, "score_warning", song.score_warning.c_str(), song.score_warning.size());
     }
+    if (song.vocal_moved > 0) {   // HERESY 3499: the score in its request is the one sung, these notes of the vocal line on the instrument
+        yyjson_mut_obj_add_int(doc, root, "vocal_moved", song.vocal_moved);
+    }
     if (song.window_held > 0.0) {   // HERESY 2509: the take's card says the window ended it
         yyjson_mut_obj_add_real(doc, root, "window_held", std::round(song.window_held * 10.0) / 10.0);
     }
@@ -1762,6 +1766,9 @@ static std::string job_status_json(const Job & job) {
         }
         if (!job.score_warning.empty()) {   // HERESY 2433
             yyjson_mut_obj_add_strncpy(doc, root, "score_warning", job.score_warning.c_str(), job.score_warning.size());
+        }
+        if (job.vocal_moved > 0) {   // HERESY 3499
+            yyjson_mut_obj_add_int(doc, root, "vocal_moved", job.vocal_moved);
         }
         plan_retried_json(doc, root, job.plan_retried, job.plan_seed);   // HERESY 3108
         if (job.window_held > 0.0) {   // HERESY 2509
@@ -3001,6 +3008,9 @@ static void run_job(std::shared_ptr<Job> job, Yue2Request request) {
         if (ok && !song.score_warning.empty() && job->score_warning.empty()) {
             job->score_warning = song.score_warning;
         }
+        if (ok && song.vocal_moved > 0 && job->vocal_moved == 0) {   // HERESY 3499
+            job->vocal_moved = song.vocal_moved;
+        }
         if (ok && !song.plan_retried.empty() && job->plan_retried.empty()) {   // HERESY 3108
             job->plan_retried = song.plan_retried;
             job->plan_seed    = song.plan_seed;
@@ -3083,6 +3093,7 @@ static void run_job(std::shared_ptr<Job> job, Yue2Request request) {
         }
         Yue2Request replay = request_replay(request, song.score.empty() ? request.abc : song.score,
                                             pipeline_format_tokens(song.tokens), (int) t / M, (int) t % M);
+        pipeline_sung_words(&replay, song);   // HERESY 3499
         if (song.planned_here) {   // HERESY 3108: a score planned in this run: what its plan cost, never a record the request brought along
             replay.plan_retried = song.plan_retried;
             replay.plan_seed    = song.plan_seed;

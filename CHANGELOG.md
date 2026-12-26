@@ -6,6 +6,9 @@ Ruach Studio is a music studio on [YuE2](https://huggingface.co/m-a-p/YuE2-3B): 
 
 After 2.2.2.
 
+- The Guided Tour (experimental, off by default: Engine → Defaults): a guide walks with you through a room step by step, lights what it speaks of, says what a thing waits for when it is not there yet, and remembers where you stopped. ☰ › Guided Tour or Shift+F1 (F1 stays the written guide). The welcome and all ten rooms, 148 steps in English and Russian, in text; a voice comes later (HERESY 3488).
+- An instrumental asked through the API is made as the page makes one: when the score has notes in its vocal line, the engine moves them to the instrument before the song is written and gives the model the section tags as lyrics. Those notes often brought a voice: on 30 such scores one was heard in 27 takes as written, and in 9 with the notes moved the page's way (YuE2-RS-FTW-4.6B v2: 9 of 11, then 1; YuE2 3B: 18 of 19, then 8). A score it cannot read is sung as written, and the take says so (HERESY 3499).
+
 ## 2.2.2 · 2026-12-25
 
 **Old songs brought back, the score changed by your words, and a whole song in the Trainer.** Name an old Studio’s folder and its songs come here with their workspaces, ratings and notes; choose some bars of a score, say what should happen there and hear the versions before you keep one; the Trainer takes seven minutes of song on YuE2-RS-FTW-4.6B at a peak of 14.9 GB of the card where it took 21.3. Two things ship as experiments: New arrangement, your song in another style under its own voice, and Send to VirtualDJ, off by default.

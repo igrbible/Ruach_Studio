@@ -597,7 +597,7 @@
     // HERESY 2405: the rooms as the keys open them since 2365 (the tips still said 1169's old order: the Writer 2, the Librarian 7), the Engine on 9
     ['.topbar [data-tab="create"]', roomKey(1), 0, 1], ['.topbar [data-tab="read"]', roomKey(2), 0, 1], ['.topbar [data-tab="write"]', roomKey(3), 0, 1],
     ['.topbar [data-tab="post"]', roomKey(4), 0, 1], ['.topbar [data-tab="artist"]', roomKey(5), 0, 1], ['.topbar [data-tab="video"]', roomKey(6), 0, 1],
-    ['.topbar [data-tab="train"]', roomKey(7), 0, 1], ['.topbar [data-tab="collection"]', roomKey(8), 0, 1], ["#engineToggle", roomKey(9), 0, 1], ["#guideOpenMenu", "F1", 1, 1],
+    ['.topbar [data-tab="train"]', roomKey(7), 0, 1], ['.topbar [data-tab="collection"]', roomKey(8), 0, 1], ["#engineToggle", roomKey(9), 0, 1], ["#guideOpenMenu", "F1", 1, 1], ["#tourOpenMenu", "Shift+F1", 0, 1],
     ["#playBtn", "Space", 0, 1], ["#muteBtn", "M", 0, 1], ["#lyricsBig", "Alt+E", 1, 1], ["#wrLyricsBig", "Alt+E", 1, 1],   // HERESY 2918: the Writer's text too
     ["#hmHist", "Ctrl+H", 0, 1], ["#hmDl", "Ctrl+J", 0, 1],   // HERESY 2912: the page takes them before the browser's History and Downloads
     ["#mxPlay", "Space", 1, 1], ["#mxRef", "R", 1, 0], ["#mxFull", "F11", 1, 0], ["#mxLoop", "L", 0, 0], ["#mxFit", "0", 0, 0]   // the ruler column is as wide as the lanes: no cap there
@@ -4707,7 +4707,7 @@
         if (cgSaid) { toasted[job.id + ":chords"] = true; toast("\u26a0 " + cgSaid, "warn", { label: tr("Rewrite the score"), fn: function () { regenAsk([job.takes[0]]); } }); }
       }
       // HERESY 2433 (Viktor 12.11.2026: «K: не будем браковать сразу, а предупреждать»): a score without its key line is sung as written, and said
-      if (data.score_warning && !job.lost) toastOnce(job.id + ":nokey", /no bar of the score holds a note/.test(data.score_warning) ? "No bar of the score holds a note: sung as written, the music had no plan to follow. Another score seed writes another score." : "No key line in the score: sung as written", "warn");   // HERESY 2832: a plan with no note, said as such
+      if (data.score_warning && !job.lost) toastOnce(job.id + ":nokey", /no bar of the score holds a note/.test(data.score_warning) ? "No bar of the score holds a note: sung as written, the music had no plan to follow. Another score seed writes another score." : /vocal line could not be moved/.test(data.score_warning) ? "The vocal line could not be moved to the instrument: sung as written, so a voice may be heard" : "No key line in the score: sung as written", "warn");   // HERESY 2832: a plan with no note, said as such; 3499: an instrumental the engine could not make one
       // HERESY 2509: a song the window ended, not the song itself: said, with the way past it; 2666: Extend on the take is that way too
       if (data.window_held && !job.lost) toastOnce(job.id + ":window", tr("Held whole at {0}: one window of the sound half ends there. Longer: Extend… on the take goes on from here (in pieces), or Long songs · Pieces (experimental)").replace("{0}", clock(data.window_held)), "warn");
       // HERESY 2830: the music's floor lowered to the end of its score, and the way to a longer song; 2831: a floor past a cap the request did not
@@ -7905,7 +7905,7 @@
     else if (take.truncated) song += plain("Limit", "hit token cap", "warn");
     // HERESY 2830: its floor lowered to the end of its score
     if (take.floor_lowered) song += plain("Min length", tr("lowered from {0} to {1}: the score ends at {2}").replace("{0}", clock(take.floor_lowered.asked)).replace("{1}", clock(take.floor_lowered.to)).replace("{2}", clock(take.floor_lowered.plan)), "warn");
-    if (take.score_warning) song += plain("Score", /no bar of the score holds a note/.test(take.score_warning) ? "no bar of the score holds a note" : "no key line in the score", "warn");   // HERESY 2433: sung as written, said; 2832: a plan with no note
+    if (take.score_warning) song += plain("Score", /no bar of the score holds a note/.test(take.score_warning) ? "no bar of the score holds a note" : /vocal line could not be moved/.test(take.score_warning) ? "the vocal line could not be moved to the instrument" : "no key line in the score", "warn");   // HERESY 2433: sung as written, said; 2832: a plan with no note; 3499: an instrumental whose vocal line stayed
     // HERESY 1618: planned by the page first (a key, an instrumental): the flag, or before it the Chords, which only a plan is sent
     var plannedFirst = !!(req && (req.score_planned || (take.provided_score && req.harmony)));
     if (plannedFirst) song += plain("Score", "planned first");
@@ -11096,6 +11096,7 @@
     paintExpert();                                     // HERESY 3124: Expert sampling, the Sampling's own switch
     if (window.HeresyCollection && window.HeresyCollection.repaint) window.HeresyCollection.repaint();
     if (STATE.take && typeof paintTakeDownloads === "function") paintTakeDownloads();   // HERESY 3186: the take's links ask for its card, or no longer
+    if (window.HeresyTour) window.HeresyTour.apply();  // HERESY 3488: the Guided Tour's line in ☰
   }
   if ($("defaultsCard")) {
     $("defaultsCard").addEventListener("change", function (e) {
@@ -11111,7 +11112,7 @@
       if (r) { store(r.dataset.def, r.value === r.dataset.defIs ? null : r.value); applyLookDefaults(); }
     });
     $("defaultsReset").addEventListener("click", function () {
-      ["yue2.seekBtn", "yue2.seekKey", "yue2.seekKeyShift", "yue2.holdStart", "yue2.clickPlay", "yue2.playNew", "yue2.tailGuard", "yue2.singAgain", "yue2.dblPlay", "yue2.samplingExpert", "yue2.showDisliked", "yue2.pbRest", "yue2.tips", "yue2.hintLines", "yue2.infoDots", "yue2.sysbar", "yue2.keyHints", "yue2.vaesActive", "yue2.waitAsk", "yue2.liveSpectrum", "yue2.daw.next", "yue2.takeCards", "yue2.cmpOne", "yue2.trBaseRemember"].forEach(function (k) { store(k, null); });   // HERESY 3172: the DAW's next features off again; 3186: the take cards
+      ["yue2.seekBtn", "yue2.seekKey", "yue2.seekKeyShift", "yue2.holdStart", "yue2.clickPlay", "yue2.playNew", "yue2.tailGuard", "yue2.singAgain", "yue2.dblPlay", "yue2.samplingExpert", "yue2.showDisliked", "yue2.pbRest", "yue2.tips", "yue2.hintLines", "yue2.infoDots", "yue2.sysbar", "yue2.keyHints", "yue2.vaesActive", "yue2.waitAsk", "yue2.liveSpectrum", "yue2.daw.next", "yue2.takeCards", "yue2.cmpOne", "yue2.guidedTour", "yue2.trBaseRemember"].forEach(function (k) { store(k, null); });   // HERESY 3172: the DAW's next features off again; 3186: the take cards
       defaultsChanged();
       refreshVaeChoices();                          // HERESY 2307
       if (window.HeresySysBar) window.HeresySysBar.apply();   // HERESY 2299
@@ -17415,6 +17416,7 @@
   // bar (app.css), asked for they say so and the room in hand stays
   var PHONE_MQ = window.matchMedia ? window.matchMedia("(max-width: 760px)") : null, PHONE_ROOMS = { create: 1, write: 1, collection: 1 };
   function phoneSize() { return !!(PHONE_MQ && PHONE_MQ.matches); }
+  window.ruachRoomOpens = function (tab) { return !tab || tab === "engine" || !phoneSize() || !!PHONE_ROOMS[tab]; };   // HERESY 3488: the Guided Tour's list greys what does not open here
   function phoneSay(tab) {                         // HERESY 1982 (Viktor 01.11.2026): in a window over the page, not a toast that slips away
     var b = document.querySelector('.topbar [data-tab="' + tab + '"]'), room = b ? b.textContent.trim() : tab;
     var say = tr("Be well!") + "\n\n" + tr("{0} wants a wider screen: open it on a computer or a tablet. On a phone: the Musician, the Writer and the Librarian.").replace("{0}", room);
