@@ -2,9 +2,13 @@
 
 Ruach Studio is a music studio on [YuE2](https://huggingface.co/m-a-p/YuE2-3B): one machine with an NVIDIA card, your own songs, nothing in a cloud. It grew over [YuE2 Kit](https://github.com/IronWolve/yue2-kit) v12 by IronWolve, which runs [yue2.cpp](https://github.com/ServeurpersoCom/yue2.cpp) by ServeurpersoCom. Every change has a number (HERESY 1001 and up); `heresy/docs/HERESY.md` tells each one with what was measured, and `heresy/engine/` keeps each change to the engine and the page as a patch of its own.
 
-## 2.2.2 · In the Making
+## 2.2.3 · In the Making
 
-After 2.2.1.
+After 2.2.2.
+
+## 2.2.2 · 2026-12-25
+
+**Old songs brought back, the score changed by your words, and a whole song in the Trainer.** Name an old Studio’s folder and its songs come here with their workspaces, ratings and notes; choose some bars of a score, say what should happen there and hear the versions before you keep one; the Trainer takes seven minutes of song on YuE2-RS-FTW-4.6B at a peak of 14.9 GB of the card where it took 21.3. Two things ship as experiments: New arrangement, your song in another style under its own voice, and Send to VirtualDJ, off by default.
 
 - The Key list beside the title: a key of the other mode over a score is refused in words, where minor quietly stayed minor in another place; New song and Clear let the last song’s key go, so a new plan is no longer moved to it; a new score that came in the other mode is named by the key it is in ([#53](https://github.com/igrbible/Ruach_Studio/discussions/53), HERESY 3482).
 - Send to VirtualDJ (experimental, off by default: Engine → Defaults): a take goes to deck A and the original it was made from to deck B, or two checked takes in the order you checked them; the files are exported to a folder VirtualDJ can read, on this computer or another, and playback is never started. After the idea and the prototype of Fixou, [fixou5576](https://github.com/fixou5576) ([#43](https://github.com/igrbible/Ruach_Studio/discussions/43), [#44](https://github.com/igrbible/Ruach_Studio/pull/44), HERESY 3483).
