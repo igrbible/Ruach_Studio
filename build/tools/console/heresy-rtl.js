@@ -43,9 +43,11 @@
     // what the user wrote: its own direction; shown (not edited) it keeps the column's side, as a Latin subject in a Hebrew mail list does,
     // unless the page aligns it otherwise (zero weight: any rule of the page's own wins)
     "html[dir=rtl] :is(" + OWN_TEXT.join(", ") + ") { unicode-bidi: plaintext; }",
-    ":where(html[dir=rtl]) :where(" + OWN_TEXT.slice(0, 12).join(", ") + ") { text-align: match-parent; }",
+    ":where(html[dir=rtl]) :where(" + OWN_TEXT.slice(0, 12).join(", ") + ") { text-align: -webkit-match-parent; text-align: match-parent; }",
+    // HERESY 3545: Chrome knows match-parent only by its prefix (these three rules said nothing there); the cheat-sheet's rows: the probe's verdict under its instrument and the English line over its translation, on the page's side
+    "html[dir=rtl] .hi-st[translate=no], html[dir=rtl] .hi-say > div[translate=no] { text-align: -webkit-match-parent; text-align: match-parent; }",
     // a title of the user's as a heading (the take's, beside its ▶): on the page's side, its own direction inside
-    "html[dir=rtl] :is(h1, h2, h3, h4)[translate=no] { text-align: match-parent; }",
+    "html[dir=rtl] :is(h1, h2, h3, h4)[translate=no] { text-align: -webkit-match-parent; text-align: match-parent; }",
     "html[dir=rtl] :is(textarea, input[type=text], input[type=search], input:not([type])) { text-align: start; }",
     // the dropdowns' drawn chevron (app.css, HERESY 1058) on the side the text ends, its room there (the padding is swapped with the rest)
     "html[dir=rtl] select, html[dir=rtl] select:focus, html[dir=rtl] select.hc-src[data-hc-pick=\"1\"] + .hc-box > .hc-pick { background-position: 9px 52%, 14px 52%; }"

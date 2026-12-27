@@ -83,6 +83,8 @@ YUE2_ENGINE=sycl ./start.sh   # or plain ./start.sh, where there is no CUDA engi
 # or, with both engines built: Engine → GPUs, the Arc's radio in the «studio» column, Save, Restart (HERESY 2029)
 ```
 
+`./fetch-models.sh` cannot ask an Intel card for its memory and takes the smallest models. On a card of 8 GB or more: `./fetch-models.sh --quant Q8_0`.
+
 With systemd and both kinds of engine on one machine: `systemctl --user edit ruach-studio`, and under `[Service]` the line `Environment=YUE2_ENGINE=sycl`. Several Intel GPUs: `ONEAPI_DEVICE_SELECTOR=level_zero:0` picks one. The kernels are compiled at each start (a few seconds before the first song): oneAPI's kernel cache stays off, because with it libsycl 2026.1 fails at the first kernel.
 
 ## AMD (beta, Vulkan)
@@ -96,6 +98,8 @@ It needs the Vulkan headers and loader, the shader compiler and the SPIR-V heade
 ./start.sh                      # where no NVIDIA card answers, Auto asks the Vulkan engine which GPUs it sees and starts on one, and says so
 YUE2_ENGINE=vulkan ./start.sh   # or chosen by hand; Engine → Hardware → GPUs → Compute engine keeps the choice in user/gpus.json
 ```
+
+`./fetch-models.sh` takes the models by the card's memory, as `amdgpu` says it (not tried on such a card yet): Q8_0 from 7 GB, Q6_K from 4.5, Q5_K_M below that; `--quant` names another.
 
 What is known so far: one song a pass by default (`YUE2CPP_BATCH=2` for two on a card with room); with several Vulkan GPUs the first one sings, and `GGML_BACKEND=Vulkan1` names another; a GPU that fails the engine's self-test at start leaves the song to the processor, said in the log. On the Intel Arc the sound stage was faster through Vulkan with its flash attention off: `./start.sh --no-fa-nar` tries that; since 2.2.2 its memory no longer grows with the length of the song.
 
@@ -123,6 +127,8 @@ To report: the start's `engine` and `gpu` lines and the engine's log of one song
 git pull
 ./build.sh                 # the page (and the engine, when its code changed; then the restart, when the Studio is idle)
 ```
+
+From a version before 2.2.3, once, for the Radio as a service of its own: `./systemd/install-units.sh`, then `systemctl --user enable --now ruach-radio`. Without it the lab starts the Radio when a station needs it.
 
 The page is read from disk at every load: `./build.sh` and a reload of the browser tab are enough.
 

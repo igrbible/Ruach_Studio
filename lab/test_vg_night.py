@@ -52,7 +52,7 @@ class Room:
         v._write(self.kit, self.name, p)
 
     # frames_job
-    def frames_start(self, kit, name, shots, prompts, heroes, refine=0.35, seed=None):
+    def frames_start(self, kit, name, shots, prompts, heroes, refine=0.35, seed=None, patient=False):
         self.calls.append(("frames", list(shots), sorted(heroes), dict(prompts)))
         if "frames" in self.hang:
             self.frames_state = "running"

@@ -375,7 +375,7 @@ def draw_batch(body):
     if mine:                                         # HERESY 3516: whose photographs these copies are, so deleting them finds every one (hero_photos.delete)
         run["refs_from"] = mine
     write(d, run)
-    job = {"status": "queued", "started": time.time(), "kind": "artist"}
+    job = {"status": "queued", "started": time.time(), "kind": "artist", **({"patient": True} if body.get("patient") is True else {})}   # HERESY 3543: a film's order: wait_card
     with H["lock"]:
         H["jobs"]["artist:" + rid] = job
     threading.Thread(target=work, args=(d, run, job), daemon=True).start()

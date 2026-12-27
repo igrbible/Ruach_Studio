@@ -482,7 +482,7 @@ func (s *Studio) StopStudio() {
 	s.UI.Status("stopped (Open starts it again)")
 }
 
-// OnAir says the channels on the air, by what the Radio's keeper writes once a second; none when it has not written for ten seconds.
+// OnAir says the channels on the air, by what the Radio's keeper writes, at least once in five seconds; none when it has not written for ten seconds.
 func (s *Studio) OnAir() []string {
 	p := s.Cfg.Layout.at("user", "radio", "run", "keeper.json")
 	st, err := os.Stat(p)

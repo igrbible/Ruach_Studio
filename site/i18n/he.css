@@ -14,6 +14,7 @@
   [dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3, [dir="rtl"] .nums b, [dir="rtl"] .ghs b, [dir="rtl"] .ring-table thead tr:first-child th:first-child,
   [dir="rtl"] .stereo-table thead tr:first-child th:first-child { font-family: "Tektur", "GFS Didot", "David CLM", "Noto Sans Hebrew", "Noto Sans", system-ui, sans-serif; }
   [dir="rtl"] code { direction: ltr; unicode-bidi: isolate; }
+  [dir="rtl"] bdi[dir="ltr"] { white-space: nowrap; }   /* 27.12.2026: a number and its unit, «8–20 kHz», on one line */
 
   /* the logo «נפחות רוח» (final 06.11.2026): taller than the Latin line, so the hero's and the bar's are held to the
      Latin one's weight */

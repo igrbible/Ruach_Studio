@@ -111,6 +111,41 @@ with contextlib.redirect_stdout(io.StringIO()):
 names = [e[2] for e in ASKED[-1]]
 check("the plan on the 7900 XTX: the 4.6B at Q8_0 first, not the smallest 3B", names[0] == "YuE2-RS-FTW-4.6B-Q8_0.gguf" and not any("Q5_K_M" in n for n in names), names)
 
+# ---- HERESY 3547: an update whose bigger model does not come, in a folder that has a model to sing with, stops no Studio
+E = tmp / "models" / "engine"
+
+
+def update(free, answer, *more, flags=("--in-install", "--no-nvidia")):
+    F.plan = lambda entries: ([("get", 10 ** 9, *e) for e in entries], (10 ** 9 * len(entries), len(entries), free))
+    F.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "no line")
+    F.input = lambda q: (_ for _ in ()).throw(EOFError()) if answer is None else answer
+    sleep = F.time.sleep
+    F.time.sleep = lambda s: None
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            return F.main([*flags, *more]), out.getvalue().strip().splitlines()[-1]
+    finally:
+        F.time.sleep = sleep
+
+
+run_ = F.subprocess.run
+WAYS = (("«n»", 10 ** 13, "n", 5), ("a full disk", 10 ** 6, "y", 1), ("nobody to answer", 10 ** 13, None, 5), ("a line that is down", 10 ** 13, "y", 1))
+for what, free, answer, code in WAYS:
+    check(f"a folder with no model, {what}: the install stops, code {code}, as before", update(free, answer)[0] == code)
+(E / "yue2").mkdir(parents=True)
+(E / "yue2" / "YuE2-3B-Q5_K_M.gguf").write_bytes(b"x")
+check("  a backbone and no decoder: too", update(10 ** 13, "n")[0] == 5)
+(E / "vae").mkdir()
+(E / "vae" / "YuE2-Vae-F32.gguf").write_bytes(b"x")
+for what, free, answer, code in WAYS:
+    got = update(free, answer)
+    check(f"the 2.2.2 set here, {what}: the install ends whole and the Studio starts", got[0] == 0 and "goes on with the model that is here" in got[1], got)
+check("  asked by hand, as before", update(10 ** 13, "n", flags=())[0] == 5 and update(10 ** 6, "y", flags=())[0] == 1)
+(E / "yue2" / "YuE2-3B-Q5_K_M.gguf").write_bytes(b"")
+check("  an empty file is no model", update(10 ** 13, "n")[0] == 5)
+F.subprocess.run = run_
+
 # ---- Linux: amdgpu's sysfs
 d = tmp / "sys" / "class" / "drm" / "card1" / "device"
 d.mkdir(parents=True)

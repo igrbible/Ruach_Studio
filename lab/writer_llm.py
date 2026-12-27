@@ -723,7 +723,7 @@ def ensure(kit):
                              "Engine → Writer and Artwork takes LM Studio, Ollama, vLLM or OpenRouter instead" if sys.platform == "darwin"
                              else "llama.cpp's llama-server is not built: launcher/extras.sh builds it (a few minutes)")   # HERESY 2934
         args = ["-m", str(Path(kit) / VARIANTS[v]["file"]), "--host", "127.0.0.1", "--port", str(PORT), "-c", str(CTX), "-np", "1",
-                "--jinja", "--alias", ALIAS, "--no-webui", "-t", str(max(2, (os.cpu_count() or 4) // 2))]
+                "--jinja", "--alias", ALIAS, "--no-webui", "-t", str(threads())]
         args += ["-ngl", "999"] if where in ("cuda", "arc") else ["-ngl", "0"]
         if where == "arc":
             env = _arc_env(os.environ, back)
@@ -762,6 +762,28 @@ def ensure(kit):
             time.sleep(0.5)
         stop("did not start in 5 minutes")
         raise ValueError("the Studio's writer did not start in 5 minutes: " + _tail(log))
+
+
+def free_cores(look=1.0):
+    """How many of the machine's processors stand idle, by two looks at its own clock (winx.cpu_times); None when it cannot be read."""
+    try:
+        a = winx.cpu_times()["cpu"]
+        time.sleep(look)
+        b = winx.cpu_times()["cpu"]
+        total = b[1] - a[1]
+        return (os.cpu_count() or 4) * max(0.0, 1 - (b[0] - a[0]) / total) if total > 0 else None
+    except (OSError, KeyError, IndexError, TypeError, ValueError, ImportError):
+        return None
+
+
+def threads(free=None, cores=None):
+    """HERESY 3543 (the first real reel, 27.12.2026: half of all, 32 of them, on a processor whose 64 were taken gave less than a token a second, 14 gave two:
+    a thread that waits for its turn holds up all the others at every layer): the writer's threads by the cores free when it starts, at most half of all, as
+    on a quiet machine; where hardly any is free, an eighth of all (at least two): it still has to write."""
+    cores = cores or os.cpu_count() or 4
+    free = free_cores() if free is None else free
+    half = max(2, cores // 2)
+    return half if free is None else min(half, max(2, cores // 8, int(free)))
 
 
 LOG_MAX = 4 << 20

@@ -43,6 +43,7 @@ class House(threading.Thread):
         self.ready.wait(10)
         time.sleep(0.2)
         self.port, self.intake = self.tower.port, self.tower.intake_port
+        self.args.bind = "0.0.0.0"                                       # an open station, as strangers meet it; it listens on this machine alone all the same
 
     def run(self):
         async def go():
@@ -161,7 +162,7 @@ slow_t = time.monotonic()
 
 # ---- hearts, and cheating
 tw.COUNT_S, tw.HEART_S, tw.OLD_S, tw.LATE_S, tw.WORD_S = 0.5, 1.5, 3.0, 1.0, 4.0
-O = ["Origin: http://radio.test", "Content-Type: application/json"]
+O = ["Origin: http://radio", "Content-Type: application/json"]
 
 
 def love(w, aid, cid="rock", head=None, port=None):
@@ -308,9 +309,27 @@ while time.monotonic() < deadline and not gone:
     time.sleep(0.5)
 check(gone, f"one who takes nothing is let go after {time.monotonic() - slow_t:.0f} s, and nobody waited for him")
 
+# ---- a station for this computer alone, or for the home: no page of another site in a browser there reads it (3546)
+FAR = ["Origin: https://evil.example"]
+for what, bind, private in (("this computer alone", "127.0.0.1", False), ("the home", "0.0.0.0", True)):
+    h.args.bind, h.args.private, h.args.origins = bind, private, ["https://friend.example"]
+    said = {p: ask(h.port, p, m, head=FAR, host="127.0.0.1") for p, m in (("/channels.json", "GET"), ("/rock/now.json", "GET"), ("/status-json.xsl", "GET"), ("/rock/live.mp3", "HEAD"), ("/rock/live-192.mp3", "OPTIONS"), ("/nothing", "GET"))}
+    check(not any("Access-Control-Allow-Origin" in x[1] for x in said.values()) and said["/channels.json"][0] == said["/rock/live.mp3"][0] == 200, f"a station for {what}: played by any player, read by no page of another site")
+    s, _, b_ = word(h.port, "rock", FAR)
+    s.close()
+    check(b"Allow-Origin" not in b_, "  its events neither")
+    c, hd, _ = ask(h.port, "/channels.json", head=["Origin: https://friend.example"], host="127.0.0.1")
+    check(c == 200 and "Access-Control-Allow-Origin: https://friend.example" in hd and "Vary: Origin" in hd, "  but by a site the owner named")
+h.args.bind, h.args.private, h.args.origins = "127.0.0.1", False, []
+check([ask(h.port, "/channels.json", host=x)[0] for x in ("evil.example", "evil.example:8000", "127.0.0.1:8000", "localhost:8000", "[::1]:8000", "house")] == [403, 403, 200, 200, 200, 200], "a name of somebody's site that leads to this computer opens nothing there")
+h.args.proxy = "192.0.2.9"
+check("Access-Control-Allow-Origin: *" in ask(h.port, "/channels.json", host="radio.test")[1], "behind the owner's own proxy it is open, whatever address it stands on")
+h.args.proxy, h.args.bind = "", "0.0.0.0"
+check("Access-Control-Allow-Origin: *" in ask(h.port, "/channels.json")[1], "an open one: any site's player")
+
 # ---- old players and careful ones
 c, hd, r = ask(h.port, "/rock/listen.pls")
-check(c == 200 and "audio/x-scpls" in hd and r.startswith(b"[playlist]") and b"File1=http://radio.test/rock/live.mp3" in r and b"Length1=-1" in r, "a .pls for the players that want one")
+check(c == 200 and "audio/x-scpls" in hd and r.startswith(b"[playlist]") and b"File1=http://radio/rock/live.mp3" in r and b"Length1=-1" in r, "a .pls for the players that want one")
 c, hd, r = ask(h.port, "/rock/live.mp3", "HEAD")
 check(c == 200 and "audio/mpeg" in hd and "icy-name:" in hd and not r, "HEAD on the stream: its kind and its name, no sound")
 c, hd, r = ask(h.port, "/rock/live.mp3", "OPTIONS")

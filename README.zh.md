@@ -5,9 +5,9 @@
 **一款免费、开源、本地的 AI 音乐生成器（SUNO 的开放替代方案）：写下歌词和风格，工作室就在你自己的显卡上作曲、演唱，直接生成整首歌。** 无需订阅，不扣点数，作品只留在你自己的电脑上。
 
 <p align="center">
-  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.2/RuachStudio-2.2.2-windows-x64-beta.zip"><img src="docs/readme/download-windows.svg" alt="下载 Windows 11 版（测试版，1.3 GB）" height="52"></a>
-  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.2/RuachStudio-2.2.2-core-x86_64.AppImage"><img src="docs/readme/download-linux.svg" alt="下载 Linux 版（AppImage，1.3 GB）" height="52"></a>
-  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.2/RuachStudio-2.2.2-macos-arm64-beta.zip"><img src="docs/readme/download-mac.svg" alt="下载 Apple Silicon 的 Mac 版（实验版，53 MB）" height="52"></a>
+  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.3/RuachStudio-2.2.3-windows-x64-beta.zip"><img src="docs/readme/download-windows.svg" alt="下载 Windows 11 版（测试版，1.3 GB）" height="52"></a>
+  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.3/RuachStudio-2.2.3-core-x86_64.AppImage"><img src="docs/readme/download-linux.svg" alt="下载 Linux 版（AppImage，1.3 GB）" height="52"></a>
+  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.3/RuachStudio-2.2.3-macos-arm64-beta.zip"><img src="docs/readme/download-mac.svg" alt="下载 Apple Silicon 的 Mac 版（实验版，53 MB）" height="52"></a>
 </p>
 
 - **Windows 11**，测试版，1.3 GB：解压 zip 并启动 `RuachStudio.exe`；程序没有数字签名，Windows 会弹出提示（[怎么处理](#windows-and-macos-native-beta)）。
@@ -226,7 +226,7 @@ FW 和 TW 是我们对 YuE2 3B 的两个微调的代号：第一波（First Wave
 
 ### <a id="what-the-spectrum-says"></a>频谱说明了什么
 
-十一月测量的最初八方：280 个录音，我们六方各 40 个，SUNO v6 20 个，Musicful V3 20 个。每个录音先统一到 −14 LUFS，响度大占不到便宜；每条曲线都是该录音各频段相对其总功率的电平，所以比较的只是形状。我们的是引擎的原始输出，他们的经过母带处理，因此下面的一部分差距来自母带。四张图在[官网](https://ruachstudio.art/zh/#spectrum)上。
+十一月测量的最初八方：300 个录音，我们六方各 40 个，SUNO v6 20 个，Musicful V3 40 个。每个录音先统一到 −14 LUFS，响度大占不到便宜；每条曲线都是该录音各频段相对其总功率的电平，所以比较的只是形状。我们的是引擎的原始输出，他们的经过母带处理，因此下面的一部分差距来自母带。四张图在[官网](https://ruachstudio.art/zh/#spectrum)上。
 
 - **直到最后一个八度，都是同一条曲线。** 从 100 Hz 到 10 kHz，八方的平均曲线彼此相差不超过 5.2 dB；高于 16 kHz，它们分开了。Musicful V3 在 40 个录音中有 38 个在 16 kHz 以上什么也没有保留，SUNO v6 在那里保留得最多（16–20 kHz 为 −31.0 dB），我们的在 −39.3 到 −42.3 dB 之间。
 - **空气感：他们的亮 2.3 到 4.6 dB。** 在空气感频段 8–16 kHz，SUNO v6 和 Musicful V3 分别位于其录音功率的 −19.4 和 −19.6 dB，我们的六方在 −21.8 到 −24.0 dB 之间。母带处理通常会提升空气感，而我们的还没有经过任何母带：在工作室里，那是精修室的事。
@@ -276,19 +276,19 @@ FW 和 TW 是我们对 YuE2 3B 的两个微调的代号：第一波（First Wave
 
 一个文件，无需构建：内含工作室及其引擎、Python、ffmpeg 和自有 C 库，用于 x86-64 的 Linux。自 2.0.7 起，无论系统使用哪个 glibc 都能运行：它自带了 glibc（在 Debian 10 和 CentOS 7 上离线测量，也在 Ubuntu 22.04 和 24.04、Debian 12 和 Fedora 41 上测量）。自 2.0.9 起，除了 NVIDIA 驱动外不从系统获取任何库，因此库为较新 glibc 构建的系统（Arch、CachyOS、最新的 Fedora）不再会使其停止（[#10](https://github.com/igrbible/Ruach_Studio/issues/10)）。
 
-从 [v2.2.2 版本](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.2) 下载 `RuachStudio-2.2.2-core-x86_64.AppImage`（1.3 GB）及其 `.sha256`，然后：
+从 [v2.2.3 版本](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.3) 下载 `RuachStudio-2.2.3-core-x86_64.AppImage`（1.3 GB）及其 `.sha256`，然后：
 
 ```bash
-sha256sum -c RuachStudio-2.2.2-core-x86_64.AppImage.sha256
-chmod +x RuachStudio-2.2.2-core-x86_64.AppImage
-./RuachStudio-2.2.2-core-x86_64.AppImage
+sha256sum -c RuachStudio-2.2.3-core-x86_64.AppImage.sha256
+chmod +x RuachStudio-2.2.3-core-x86_64.AppImage
+./RuachStudio-2.2.3-core-x86_64.AppImage
 ```
 
 **首先会出现一个独立窗口**，离线时也会出现：它显示工作室正在做什么、缺少什么以及是否有网络，在工作室响应时打开页面（*Open the Studio*），并在你关闭窗口时停止工作室。没有桌面环境，或设置 `RUACH_NO_WINDOW=1` 时，AppImage 像以前一样在终端中显示信息。
 
 **首次启动**会列出所需的每个模型及其大小、总大小和可用磁盘空间，在你确认之前不会下载任何东西：窗口中的 *Fetch the models*（有网络时才能点击），终端里的 `[Y/n]`。它会下载工作室的默认主干模型 YuE2-RS-FTW-4.6B 的 Q8_0 量化（显存低于 7 GB 的显卡为 Q6_K）、m-a-p 的解码器（0.53 GB，也用于翻唱编码和上传）以及我们的 YuE2-VAE-RS x3 v1（0.8 GB），自 2.1.0-rc2 起还包括 YuE2 的其余部分：m-a-p 自己的主干模型（采用适合显卡的量化）和用于翻唱的转录器及其 Refined 模式（2.9 GB）。在 24 GB 显卡上为 16.3 GB，在 7 GB 或更大的显卡上为 13.0 GB，更小的显卡（Q6_K）为 10.9 GB，在处理器或低于 4.5 GB 的显卡上为 6.9 GB（仅 m-a-p 的 YuE2-3B Q5_K_M）。其他所有内容在你需要时从 **引擎 → 模型** 下载：用于歌词检查的 Whisper、我们的其他解码器、超分以及 LoRA。分轨和 256 链需要带 PyTorch 的完整 Python（`lab/install-venv.sh`），AppImage 并不包含：在那里由 RS x3 解码歌曲。页面在 http://127.0.0.1:7777 打开；工作室将其文件保存在 `~/.local/share/ruach-studio`（设置 `RUACH_HOME=/another/disk` 可存到其他位置）。
 
-**GPU** 需为 NVIDIA 显卡，驱动版本 570 或更新：RTX 20xx、30xx、40xx 和 50xx，GTX 16xx，Quadro RTX 以及 RTX A 和 Ada 显卡，A100 和其他 Ampere 显卡，H100 和 H200，B200 和 B300。Pascal 和 Volta 作为实验性支持运行（GTX 10xx、Quadro P、Tesla P4 和 P40、Titan V、V100）。在其他显卡上或没有显卡时，工作室在处理器上计算，速度较慢；`CUDA_VISIBLE_DEVICES= ./RuachStudio-2.2.2-core-x86_64.AppImage` 可让它在任何显卡上都这样运行。
+**GPU** 需为 NVIDIA 显卡，驱动版本 570 或更新：RTX 20xx、30xx、40xx 和 50xx，GTX 16xx，Quadro RTX 以及 RTX A 和 Ada 显卡，A100 和其他 Ampere 显卡，H100 和 H200，B200 和 B300。Pascal 和 Volta 作为实验性支持运行（GTX 10xx、Quadro P、Tesla P4 和 P40、Titan V、V100）。在其他显卡上或没有显卡时，工作室在处理器上计算，速度较慢；`CUDA_VISIBLE_DEVICES= ./RuachStudio-2.2.3-core-x86_64.AppImage` 可让它在任何显卡上都这样运行。
 
 **更新**就是启动下一个 AppImage 来替代当前这个：你的模型、歌曲和设置保持不变，它的首次启动只询问你已有模型中发生变化的部分。在终端中使用 `--fetch-models --only whisper,transcriber`（或在 `--fetch-models` 后加 `--help`）可获取这些包。
 
@@ -296,7 +296,7 @@ chmod +x RuachStudio-2.2.2-core-x86_64.AppImage
 
 ## <a id="windows-beta-and-macos-experimental-native"></a>Windows（测试版）和 macOS（实验版），原生版本
 
-自 2.0.9 起，工作室以一个 zip 文件的形式提供，用于 **Windows 11**（x64），另一个用于 **Apple Silicon 的 Mac**（macOS 13.3 及更高版本）：均可从 [v2.2.2 版本](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.2) 获取：无需 WSL2、无需 Docker、无需构建。两者均未签名。**Windows 版是测试版。** 已经有人在 NVIDIA 显卡上用它唱歌，音乐人、资料馆和精修室都在上面使用，每次发布前我们会在一个 Windows 11 虚拟机中运行数小时；该虚拟机没有显卡，因此其他房间仅验证到能打开并找到其程序的程度，训练室只在 Linux 上运行（[逐房间](INSTALL_WINDOWS.md#room-by-room)）。**Mac 包是实验版**：GitHub 的构建器生成它，在 Mac 上打开并看到引擎和工作室服务启动，但我们这里没有 Mac，还没有人告诉我们用它完整制作出一首歌，还有一份“出来的是噪声而不是歌声”的报告尚未解决（[#41](https://github.com/igrbible/Ruach_Studio/issues/41)）。无论哪个平台，告诉我们用得怎么样，就是最大的帮助。将新 zip 解压覆盖到旧文件夹即可就地更新：歌曲、设置和模型保持不变，新版本的包在其首次启动时获取，安装集合后来新增的模型（2.1.0-rc2：转录器）从 引擎 → 模型 获取。
+自 2.0.9 起，工作室以一个 zip 文件的形式提供，用于 **Windows 11**（x64），另一个用于 **Apple Silicon 的 Mac**（macOS 13.3 及更高版本）：均可从 [v2.2.3 版本](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.3) 获取：无需 WSL2、无需 Docker、无需构建。两者均未签名。**Windows 版是测试版。** 已经有人在 NVIDIA 显卡上用它唱歌，音乐人、资料馆和精修室都在上面使用，每次发布前我们会在一个 Windows 11 虚拟机中运行数小时；该虚拟机没有显卡，因此其他房间仅验证到能打开并找到其程序的程度，训练室只在 Linux 上运行（[逐房间](INSTALL_WINDOWS.md#room-by-room)）。**Mac 包是实验版**：GitHub 的构建器生成它，在 Mac 上打开并看到引擎和工作室服务启动，但我们这里没有 Mac，还没有人告诉我们用它完整制作出一首歌，还有一份“出来的是噪声而不是歌声”的报告尚未解决（[#41](https://github.com/igrbible/Ruach_Studio/issues/41)）。无论哪个平台，告诉我们用得怎么样，就是最大的帮助。将新 zip 解压覆盖到旧文件夹即可就地更新：歌曲、设置和模型保持不变，新版本的包在其首次启动时获取，安装集合后来新增的模型（2.1.0-rc2：转录器）从 引擎 → 模型 获取。
 
 - **Windows 11**：解压到一个路径较短的文件夹（例如 `C:\RuachStudio`：Windows 的 260 字符路径限制会影响工作室的 Python 环境），然后双击 `RuachStudio.exe`（自 2.1.0-rc1 起：lab 服务和引擎在后台运行，其日志保存在 `logs\` 目录下，便于测试者报告问题；`RuachStudio.cmd` 仍以旧方式启动，每个进程在一个控制台窗口中运行，且不保存日志）。首次启动会将 Python 3.12、lab 服务所需的包以及一首歌曲所需的模型下载到此文件夹内，然后在你的浏览器中打开工作室。压缩包内包含两个引擎：适用于 NVIDIA 显卡（从 Pascal 架构，计算能力 6.1，到 Blackwell 架构）的 CUDA 12.8 版本，以及一个适用于处理器（AVX2）的版本，启动时会根据 `nvidia-smi` 的检测结果自动选择；2.1.0-rc3 之后增加了第三个引擎 `engine\vulkan`，这是适用于 AMD 及其他 Vulkan GPU 的测试版（[INSTALL_WINDOWS.md › AMD (beta, Vulkan)](INSTALL_WINDOWS.md#amd-beta-vulkan)）。在 Pascal 或 Volta 架构的显卡上，歌曲生成在显卡上运行，而 lab 服务自身的工作则在处理器上运行，因为 PyTorch 的 CUDA wheel 包要求计算能力从 7.5 开始。解压前请先解除压缩包的锁定（右键点击压缩包，选择*属性*，点击*解除锁定*）：使用*全部提取…*功能会将 Windows 的下载标记传递给每个文件，导致每次启动时 Windows 都会询问「打开文件 – 安全警告」；如果 SmartScreen 询问，请选择*更多信息 → 仍要运行*。
 - **搭载 Apple Silicon 的 Mac**：解压后打开 `RuachStudio.command`；引擎运行在 Metal 上，其量化版本会根据 Mac 的内存自动选择。Gatekeeper 会阻止首次启动：右键点击 → *打开*，或进入系统设置 → 隐私与安全性 → *仍要打开*。
@@ -383,8 +383,8 @@ chmod +x RuachStudio-2.2.2-core-x86_64.AppImage
 
 Studio 接下来将走向何方，按照我们制作的顺序排列。日期跟随工作进度，而非日历。
 
-- **2.2.3**，正在制作中：导览（Guided Tour），一个带你走遍每个房间的指南，作为一个你可以开启的实验，有英语和俄语的语音，以及修复的内容（[CHANGELOG.md](CHANGELOG.md)）。
-- **2.3.0：在使用中学习工作室。** 导览，面向所有人；影像室里一个镜头可拍多条。
+- **2.2.3**，正在制作中：广播台，用你自己的歌曲办的电台；影像室的副歌高光片段和*替我拍*；模拟网关，让录音经过你自己的压缩器或前级再回来；以及导览（Guided Tour），一个带你走遍每个房间的指南，有英语和俄语的语音。广播台、模拟网关和导览都是实验功能：第一个和最后一个由你开启。还有修复的内容（[CHANGELOG.md](CHANGELOG.md)）。
+- **2.3.0：在使用中学习工作室。** 导览，面向所有人；影像室里一个镜头可拍两条以上。
 
 问题和拉取请求都会被阅读和回复；路线图会随之调整。
 
@@ -428,7 +428,7 @@ Studio 接下来将走向何方，按照我们制作的顺序排列。日期跟�
 2.0.0 就是我们每天用来做自己的歌的工作室。以下是正在路上的较大部分，已计划或推迟到合适时机：
 
 - **希伯来文之外的从右到左语言**（阿拉伯文、乌尔都文）：页面自 2.0.7 起从右到左显示。
-- **影像室**（2.3.0）：一个镜头拍摄多条，保留最好的一条；一个镜头的最后一帧带入下一个镜头。
+- **影像室**（2.3.0）：一个镜头拍摄两条以上，保留最好的一条；一个镜头的最后一帧带入下一个镜头。
 - **DAW，更进一步**：自 2.2.0 起置于 *DAW: next features* 之后的内容（在 DAW 内重新演唱一段录音、从你的 DAW 返回的分轨、用 MIDI 键盘弹奏的音符轨、音轨链上的插件）走出实验，以及它的工程在 REAPER 和 Bitwig 中还需经受的考验。
 - **朗读，更进一步**：整本书作为一个带章节的文件下载，单独编辑某一部分并将整本书送入精修室；根据上下文带元音朗读希伯来文。
 - **Windows 走出测试版，Mac 走出实验**：原生包逐个房间扩展，直到每个房间，包括训练室，都在 Windows 11 和 Apple Silicon 的 Mac 上像在 Linux 上一样运行，并拥有各自的安装程序和原地更新（在 [#1](https://github.com/igrbible/Ruach_Studio/issues/1) 中被请求）。

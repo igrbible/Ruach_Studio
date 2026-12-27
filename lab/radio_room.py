@@ -4,7 +4,7 @@ as soon as it is let go, so that the radio is an app and a window of its own and
 allow-list and nothing else: the room's page and what belongs to it, /api/radio/… (radio.py), its changes by SSE, the monitor. Who may look is the Studio's
 own answer (Engine → Security, user/access.json, by the https door's rule); what reaches the public wants the owner's key (radio.py).
 
-    start(kit) → the port or None          port() → where it stands"""
+    start(kit) → the port or None          port() → where it stands          stop() → closed (the switch, off)"""
 import collections
 import json
 import os
@@ -23,7 +23,7 @@ import origin_gate
 import radio
 import radio_ports
 
-AT = {"port": None}
+AT = {"port": None, "turn": 0, "doors": []}                         # turn: which opening this is; doors: the servers that stand open
 # the page's own files, made by build.sh into build/tools/public/: these names and no other
 FILES = {"/": ("radio.html", "text/html; charset=utf-8"), "/radio.webmanifest": ("radio.webmanifest", "application/manifest+json"),
          "/radio-sw.js": ("radio-sw.js", "text/javascript; charset=utf-8"), "/pwa/radio-192.png": ("pwa/radio-192.png", "image/png"),
@@ -55,6 +55,7 @@ def let_in(peer):
 class Room(BaseHTTPRequestHandler):
     server_version, sys_version, protocol_version, kit = "ruach-radio", "", "HTTP/1.1", None
     timeout = 60
+    shut = property(lambda self: getattr(self.server, "shut", False))      # its door was closed: a line still held gets no more
     named = None                                                  # whom the https door named on this line
 
     def log_message(self, *a):
@@ -106,6 +107,9 @@ class Room(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self.said(400, "this line was another visitor's")
             self.named = said or ""
+            if self.shut:
+                self.close_connection = True
+                return self.said(503, "the Broadcaster is switched off")
             why = origin_gate.refusal(method, urllib.parse.urlsplit(self.path).path, self.headers)
             peer = self.peer()
             if not why and not let_in(peer):
@@ -196,7 +200,7 @@ class Room(BaseHTTPRequestHandler):
         self.head("text/event-stream; charset=utf-8")
         last, t, c, ear, buf = None, time.monotonic(), q.get("c", ""), None, b""
         try:
-            while True:
+            while not self.shut:
                 if ear is None and c in s.ids():
                     ear, buf = self.ear(s, c), b""
                 self.look(s, key, local, last)
@@ -267,7 +271,7 @@ class Room(BaseHTTPRequestHandler):
             a.settimeout(20)
             a.sendall((json.dumps({"token": token, "op": "listen"}) + "\n").encode())
             self.head("audio/mpeg")
-            while True:
+            while not self.shut:
                 b = a.recv(65536)
                 if not b:
                     return
@@ -335,39 +339,61 @@ def start(kit, say=lambda s: print(s, file=sys.stderr, flush=True)):
     if taken:
         beside(host, want, say)
     AT["waits"] = True
-    threading.Thread(target=wait_for, args=(host, want, taken, say), daemon=True, name="radio-room-port").start()
+    threading.Thread(target=wait_for, args=(host, want, taken, say, AT["turn"]), daemon=True, name="radio-room-port").start()
     return AT["port"]
 
 
-def open_at(host, p):
-    if sys.platform.startswith("win") and radio_ports.heard(p):          # there a port can be opened over another program's
-        return False
-    try:
-        srv = Server((host, p), Room)
-    except OSError:
-        return False
-    AT["port"] = p
+def stop(say=lambda s: print(s, file=sys.stderr, flush=True)):
+    """the switch, off: the port is given back and the windows open on it get no more. What is on the air is not its business"""
+    with DOOR:
+        doors, was = AT["doors"], AT["port"]
+        AT.update(port=None, waits=False, turn=AT["turn"] + 1, doors=[])
+        for d in doors:                                                  # inside the lock: switched on again at once, its own port is free
+            d.shut = True
+            d.shutdown()
+            d.server_close()
+    if was:
+        say(f"[lab] the Radio's room on :{was} is closed")
+
+
+DOOR = threading.Lock()
+
+
+def open_at(host, p, turn=None):
+    with DOOR:
+        if turn not in (None, AT["turn"]):                               # switched off while its port was waited for
+            return False
+        if sys.platform.startswith("win") and radio_ports.heard(p):      # there a port can be opened over another program's
+            return False
+        try:
+            srv = Server((host, p), Room)
+        except OSError:
+            return False
+        AT["port"] = p
+        AT["doors"] = AT["doors"] + [srv]
     threading.Thread(target=srv.serve_forever, daemon=True, name="radio-room").start()
     return True
 
 
-def beside(host, want, say):
+def beside(host, want, say, turn=None):
     """a door next to its own: those no outgoing line can take first; never 7781, the https door's own second run"""
     rest = [p for p in range(want + 1, want + 10) if p != 7781]
     for p in sorted(rest, key=radio_ports.may_be_lent):
-        if open_at(host, p):
+        if open_at(host, p, turn):
             say(f"[lab] the Radio's room on :{p} ({want} is taken)")
             return True
     say(f"[lab] the Radio's room found no free port from {want} on")
     return False
 
 
-def wait_for(host, want, taken, say, patience=WAIT_S):
+def wait_for(host, want, taken, say, turn, patience=WAIT_S):
     """its own port taken the moment it is free, an app installed at that address finds the room again; until then, after a while, a door beside it"""
     t = time.monotonic()
-    while not open_at(host, want):
+    while not open_at(host, want, turn):
+        if turn != AT["turn"]:
+            return
         if AT["port"] is None and time.monotonic() - t > patience:
-            beside(host, want, say)
+            beside(host, want, say, turn)
         time.sleep(0.1 if time.monotonic() - t < patience else 5)
     AT["waits"] = False
     say(f"[lab] the Radio's room on :{want}" + (", its own port again" if taken else ""))

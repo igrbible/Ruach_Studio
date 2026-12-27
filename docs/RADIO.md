@@ -15,7 +15,7 @@ The room may be closed. So may the browser, and the laptop may sleep: the statio
 systemctl --user enable --now ruach-radio
 ```
 
-Without systemd the lab starts it as a process that outlives the lab. On Windows and macOS the Studio's launcher keeps it: a Restart spares it, a Stop asks first.
+Without systemd the lab starts it as a process that outlives the lab. On Windows `RuachStudio.exe` keeps it: a Restart spares it, a Stop and a Quit ask first. On a Mac `RuachStudio.command` starts it, and it plays on after the window is closed; `.venv/bin/python lab/radio_keeper.py --stop` takes it off the air.
 
 ## Three Questions
 
@@ -51,7 +51,7 @@ A take you took off a channel stays off, whatever its marks.
 
 Any song in the queue or in the songs' window can be heard first: only you hear it, and the air goes on. A bar appears over the foot with places to jump to (the beginning, the first word, the chorus, the strongest place, the end), ten seconds back or on, and the button with the headphones, *Where it sounds*. There choose another output, and the song plays in your headphones while the air goes on in the speakers. If both share one output, the air falls silent in the room meanwhile, and for nobody else.
 
-Choosing an output works in Chrome, Edge and Firefox on a computer, at `http://127.0.0.1:7780` or over https. The browser asks for the microphone once, because it names the outputs only then; nothing is recorded. A phone has no such choice: plug in the headphones.
+Choosing an output works in Chrome, Edge and Firefox on a computer, at `http://127.0.0.1:7780`, on the Studio's own machine. The browser asks for the microphone once, because it names the outputs only then; nothing is recorded. A phone has no such choice: plug in the headphones.
 
 In a song's menu *How it follows …* plays the last seconds of the song before it and the first of this one, joined as the air will join them.
 
@@ -113,6 +113,8 @@ A look of your own: put `theme.css`, `logo.svg`, `background.jpg`, `title.woff2`
 - **Everybody**: whoever reaches the port. Only on Linux 6.7 and later, where the kernel can wall the radio in so that nothing of the Studio is reached through it.
 
 Port 8000 is the usual one for radio, and vLLM's too. If it is taken, the room says who holds it and offers another.
+
+A firewall on this machine must let in 7780 (the room, for your other devices) and 8000 (the listeners). On Windows and macOS the room opens on that computer alone, so there only 8000.
 
 **Never** put a proxy in front of 7777, 7443, 7780, 7781 or 41870: the Studio trusts its neighbours, and a proxy is one.
 
@@ -185,7 +187,7 @@ On radio-browser.info anybody may suggest changes. *My stream vouches for its en
 
 ## The Key
 
-Everybody the Studio lets in may look at the room. What reaches the public wants the owner's key. The Studio's own machine has it; another device gets it once: there, *More → Devices → Let a device in* shows six digits, and the device types them.
+Everybody the Studio lets in may look at the room. What reaches the public wants the owner's key. The Studio's own machine has it; another device gets it once, and it opens both the room and the headphones in the Librarian. On the Studio's own machine open the room and press the key at the top (or *More → Devices → Let a device in*): it shows six digits, and the device types them. No channel is needed for that, so the first evening may begin from a laptop. If that machine has no screen, ask it there, over ssh: `curl http://127.0.0.1:7780/api/radio/pair`.
 
 What changes for strangers, such as who may listen or where gifts go, is asked twice.
 

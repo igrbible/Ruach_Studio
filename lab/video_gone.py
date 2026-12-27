@@ -2,7 +2,7 @@
 everything the Videographer had made for the take in user/videos/: the plan, the pictures, the videos, the clips, the reels, and the hero's photographs
 of 3516, which he was told lie nowhere else. The question before the deletion already says «with everything made from them».
 
-Only the purge: a take in the trash keeps it all, so a restore brings it back whole; and a name that still stands in the library or in the trash (a second
+Only the purge asked for by hand (HERESY 3548: the trash that empties itself after its term leaves the films): a take in the trash keeps it all, so a restore brings it back whole; and a name that still stands in the library or in the trash (a second
 copy) is passed by. Nothing is swept by itself: films whose takes went before this stay where they are. What a program still holds, or a shot on a card
 that is finished first, is written down (user/videos/.gone) and taken at the next hourly pass.
 

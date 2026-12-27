@@ -100,6 +100,7 @@
   }
   function art(take) { return "/api/radio/cover?take=" + encodeURIComponent(take) + (SCOPE ? "&scope=" + encodeURIComponent(SCOPE) : ""); }
   function toast(words, bad) {
+    if (!words) return;                                 // "only look": nothing to say
     var e = h("div", { "class": "toast" + (bad ? " bad" : "") }, words);
     $("toasts").appendChild(e);
     setTimeout(function () { e.remove(); }, bad ? 7000 : 2600);
@@ -166,7 +167,7 @@
 
   // ------------------------------------------------------------------ the station's ear
   function url(route, q) { q = Object.assign({}, q || {}); if (SCOPE) q.scope = SCOPE; var s = new URLSearchParams(q).toString(); return "/api/radio/" + route + (s ? "?" + s : ""); }
-  function get(route, q) { return fetch(url(route, q), { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw Object.assign(new Error(said(j.error)), { code: r.status }); return j; }); }); }
+  function get(route, q) { return fetch(url(route, q), { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (r.status === 401 && j.ask === "pair") return pair().then(function (ok) { if (!ok) throw new Error(""); return get(route, q); }); if (!r.ok) throw Object.assign(new Error(said(j.error)), { code: r.status }); return j; }); }); }
   function post(route, body, twice) {
     return fetch(url(route), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
@@ -188,14 +189,22 @@
       function go() {
         if (!/^\d{6}$/.test(f.value.trim())) { f.focus(); return; }
         fetch(url("pair"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: f.value.trim(), name: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "" }) })
-          .then(function (r) { return r.json().then(function (j) { if (r.ok) { good = true; shut(); toast(t("This device may command the station now")); listen(); } else { say.textContent = said(j.error); f.select(); } }); })
+          .then(function (r) { return r.json().then(function (j) { if (r.ok) { good = true; if (S.st) S.st.me.key = true; shut(); toast(t("This device may command the station now")); listen(); } else { say.textContent = said(j.error); f.select(); } }); })
           .catch(function () { say.textContent = t("The Studio does not answer. What is on the air plays on."); });
       }
       f.addEventListener("input", function () { if (f.value.length === 6) go(); });
       f.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
       var shut = veil(h("div", { "class": "dlg" }, h("h3", {}, t("The key to the station")),
-        h("p", {}, t("Anybody at home may look. To command, this device needs a key, once. On the Studio's own machine open the Broadcaster: More, Devices, Let a device in. Type the six digits it shows.")),
+        h("p", {}, t("Anybody at home may look. To command, this device needs a key, once. On the Studio's own machine open the Broadcaster and press the key at the top. Type the six digits it shows.")),
         f, say, h("div", { "class": "btns" }, btn(t("Only look"), null, function () { shut(); }), btn(t("Take the key"), "key", go, { "class": "b p" }))), function () { done(good); });
+    });
+  }
+  function digits() {                                   // HERESY 3546: the six digits another device types, at hand before there is a channel: the first evening is often begun from a laptop
+    tell(get("pair")).then(function (p) {
+      if (!p) return;
+      var shut = veil(h("div", { "class": "dlg" }, h("h3", {}, t("Let a device in")), h("p", {}, t("Type these six digits on the other device when it asks for the key.")), h("div", { "class": "code" }, p.code),
+        h("p", { "class": "sm", style: "text-align:center" }, t("Good for five minutes and for one device.")), h("div", { "class": "btns" }, btn(t("Done"), null, function () { shut(); }, { "class": "b p" }))), function () { clearTimeout(end); });
+      var end = setTimeout(function () { shut(); }, p.seconds * 1000);
     });
   }
 
@@ -296,7 +305,8 @@
         return h("button", { onclick: function (e) { pop(e.currentTarget, [h("div", { "class": "say" }, h("b", {}, l[1]), h("span", {}, l[2]))]); }, "aria-label": l[1] + ". " + l[2] }, dotc(l[0]), l[1]);
       })),
       h("div", { "class": "tools" },
-        !S.st.me.key && h("button", { "class": "ib", onclick: function () { pair(); }, title: t("The key to the station") }, ico("key")),
+        !S.st.me.key && h("button", { "class": "ib", onclick: function () { pair(); }, title: t("The key to the station"), "aria-label": t("The key to the station") }, ico("key")),
+        S.st.me.local && h("button", { "class": "ib", onclick: digits, title: t("Let a device in"), "aria-label": t("Let a device in") }, ico("key")),
         S.install && h("button", { "class": "ib", title: t("Install as an app of its own"), "aria-label": t("Install as an app of its own"), onclick: function () { S.install.prompt(); S.install = null; head(true); } }, ico("app")),
         h("button", { "class": "ib", title: t("The language of the room"), "aria-label": t("The language of the room"), onclick: function (e) {
           pop(e.currentTarget, Object.keys(LANGS).map(function (k) { return { icon: k === lang ? "ok" : "dots", words: LANGS[k][0], go: function () { keep("radio.lang", k); speak(k); S.sig = {}; paint(true); } }; }));
@@ -666,7 +676,6 @@
     if (!VU.raf) VU.ts = 0;
   }
   var CHAR = { tape: "Tape", console: "Console", tube: "Tube", transformer: "Transformer", vinyl: "Vinyl" };
-  function lufs(v) { return String(v).replace("-", "−") + " LUFS"; }
   function tabSound(c, k) {
     var s = k.sound, on = s.chain, ch = c.chain || {};
     function chain(body) { S.sounding = true; desk(true); return tell(post("chain", Object.assign({ c: c.id }, body)), "").then(function (r) { S.sounding = false; S.confRev = -1; conf().then(function () { desk(true); }); return r; }); }
@@ -688,10 +697,7 @@
     if (on === "gateway") body.push(h("div", { "class": "gwset" }, h("div", { "class": "chips" }, Object.keys(CHAR).map(function (x) { return h("button", { "class": "chip", "aria-pressed": char === x ? "true" : "false", disabled: S.sounding, onclick: function () { chain({ gateway: { character: x } }); } }, t(CHAR[x])); })),
       slider("drive_db"), slider("mix"), char === "tape" || char === "vinyl" ? slider("wow") : null, char === "vinyl" ? slider("crackle") : null, char === "tube" ? slider("sag") : null,
       h("p", { "class": "sm" }, t("If it ever falls behind or falls silent, the clean sound takes its place before anybody hears it."))));
-    var lu = h("span", { "class": "mono" }, lufs(s.lufs)), le = h("input", { type: "range", min: -20, max: -14, step: 1, value: s.lufs });
-    le.addEventListener("input", function () { lu.textContent = lufs(le.value); });
-    le.addEventListener("change", function () { setc({ sound: { lufs: +le.value } }); });
-    body.push(h("h4", {}, t("Loudness")), h("label", { "class": "sl" }, h("span", {}, t("Every song is brought to")), lu, le), h("p", { "class": "sm" }, t("−16 is what internet radio is used to. Louder songs are only turned down.")),
+    body.push(h("h4", {}, t("Loudness")), h("div", { "class": "sl" }, h("span", {}, t("Every song is brought to")), h("span", { "class": "mono" }, "−16 LUFS")), h("p", { "class": "sm" }, t("−16 is what internet radio is used to. Louder songs are only turned down.")),
       row2(t("A second stream, 192 kbit/s"), t("Finer sound for good loudspeakers, beside the usual 128."), S.st.station.stream.mp3_192, function (v) { sets({ stream: { mp3_192: v } }); }));
     return body;
   }
@@ -717,12 +723,13 @@
     port.addEventListener("change", function () { sets({ stream: { port: +port.value } }); });
     var up = h("input", { type: "number", min: 1, max: 100000, step: 1, value: f.upload_mbit || "", placeholder: "20" });
     up.addEventListener("change", function () { sets({ stream: { upload_mbit: up.value ? +up.value : null } }); });
-    return [h("div", { "class": "btns", style: "margin-top:0" }, h("a", { "class": "b p", href: b + "/" + c.id, target: "_blank", rel: "noopener noreferrer" }, ico("out"), t("Open the page")), btn(t("Copy the address for a player"), "copy", function () { copy(b + "/" + c.id + "/live.mp3"); })),
+    var far = f.bind === "local" && !S.st.me.local && !(f.feed.on && f.feed.url);       // HERESY 3546: from another device those addresses lead nowhere
+    return [far ? h("p", { "class": "sm", style: "margin-top:0" }, t("Only the Studio's own machine hears it now. Choose «My network» below, and this device may listen too.")) : [h("div", { "class": "btns", style: "margin-top:0" }, h("a", { "class": "b p", href: b + "/" + c.id, target: "_blank", rel: "noopener noreferrer" }, ico("out"), t("Open the page")), btn(t("Copy the address for a player"), "copy", function () { copy(b + "/" + c.id + "/live.mp3"); })),
       h("h4", {}, t("The addresses")), h("div", { "class": "sm" }, t("The page")), adr(b + "/" + c.id), h("div", { "class": "sm", style: "margin-top:10px" }, t("The stream, for any radio player or a radio in the kitchen")), adr(b + "/" + c.id + "/live.mp3"),
-      h("div", { "class": "btns" }, h("a", { "class": "b", href: b + "/" + c.id + "/listen.m3u" }, ".m3u"), h("a", { "class": "b", href: b + "/" + c.id + "/listen.pls" }, ".pls")),
+      h("div", { "class": "btns" }, h("a", { "class": "b", href: b + "/" + c.id + "/listen.m3u" }, ".m3u"), h("a", { "class": "b", href: b + "/" + c.id + "/listen.pls" }, ".pls"))],
       h("h4", {}, t("Who may listen")), h("div", { "class": "seg" }, ["local", "network", "everybody"].map(function (x) {
         return btn(who[x], null, function () { if (f.bind !== x) sets({ stream: { bind: x } }, [t("Open the radio wider or narrower?"), bindWords[x], who[x]]); }, { "aria-pressed": f.bind === x ? "true" : "false", disabled: x === "everybody" && !S.st.wall });
-      })), h("p", { "class": "sm", style: "margin-top:10px" }, bindWords[f.bind], !S.st.wall ? " " + t("This system cannot wall the radio in, so for everybody there is your own server, below.") : ""),
+      })), h("p", { "class": "sm", style: "margin-top:10px" }, far ? "" : bindWords[f.bind], !S.st.wall ? " " + t("This system cannot wall the radio in, so for everybody there is your own server, below.") : ""),
       h("div", { "class": "two" }, field(t("Port"), port), field(t("Upload speed of my internet, Mbit/s"), up)), h("p", { "class": "sm", style: "margin-top:8px" }, t("Up to {0} listener at once.¦Up to {0} listeners at once.", f.seats)),
       h("h4", {}, t("How it looks")), h("div", { "class": "looks" }, ["night", "day"].map(function (x) { return h("button", { "class": "look " + x, "aria-pressed": p.theme === x ? "true" : "false", onclick: function () { pg({ theme: x }); } }, h("i", {}, c.name), h("span", {}, x === "night" ? t("Night") : t("Day"))); })),
       h("div", { style: "height:10px" }),
@@ -941,7 +948,7 @@
   function outMenu(at) {
     var md = navigator.mediaDevices;
     if (window.isSecureContext && !taste.setSinkId) return pop(at, [h("div", { "class": "say" }, h("b", {}, t("This browser cannot choose an output")), h("span", {}, t("Chrome, Edge and Firefox on a computer can. Here every sound goes where the system sends it: on a phone plug in the headphones.")))]);
-    if (!md || !window.isSecureContext) return pop(at, [h("div", { "class": "say" }, h("b", {}, t("Over plain http a browser hides its outputs")), h("span", {}, t("Open the room on the Studio's own machine, at http://127.0.0.1:{0}, or over https.", String(S.st.room || location.port))))]);
+    if (!md || !window.isSecureContext) return pop(at, [h("div", { "class": "say" }, h("b", {}, t("Over plain http a browser hides its outputs")), h("span", {}, t("Open the room on the Studio's own machine, at http://127.0.0.1:{0}.", String(S.st.room || location.port))))]);
     md.enumerateDevices().then(function (all) {
       var L = all.filter(function (d) { return d.kind === "audiooutput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications"; }), named = L.some(function (d) { return d.label; });
       function set(which, id, label) { keep(OUTK[which], id ? JSON.stringify({ id: id, label: label }) : null); sink(which === "pre" ? taste : ear, which, true).then(function () { hush(); pre(true); foot(true); }); }

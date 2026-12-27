@@ -368,6 +368,16 @@ def own_address(addr, kept={}):  # noqa: B006   an address of this very machine 
     return ok
 
 
+def home_address():
+    """this machine as the others at home reach it: the address a line outwards would leave from. No line is made; "" with no network"""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))
+            return s.getsockname()[0]
+    except OSError:
+        return ""
+
+
 class Keys:
     """Looking is as the Studio's access is; what reaches the public wants the owner's key: a device gets it once, by six digits shown on the Studio's own
     machine. Only a hash of a device's key is kept."""
@@ -445,9 +455,16 @@ class Station:
         rp.put_json(self.root / "switch.json", {"on": _b(on)}, 0o600)
         self.changed()
         import radio_room
-        if on and not self.scope and radio_room.port() is None:
-            radio_room.start(self.kit)
+        if not self.scope:
+            radio_room.start(self.kit) if on else radio_room.stop()
+        if on and self.ids():
+            self.busy["reserve_now"] = True
+            self.start_threads()
         return 200, {"on": on, "port": radio_room.port()}
+
+    def awake(self):
+        """off, and with nothing on the air, the station plans, measures and copies nothing (HERESY 3546)"""
+        return self.shown() or bool(self.orders().get("on"))
 
     # -- files
     def here(self):
@@ -804,6 +821,9 @@ class Station:
     def prep_loop(self):
         """a hundred takes of a first day in a few minutes: three at a time, out of the way of everything else (nice 12)"""
         while True:
+            if not self.awake():
+                time.sleep(3)
+                continue
             with self.lock:
                 hungry = any((self.pools.get(c) or {"songs": 1})["songs"] == 0 for c in self.ids()) if self.prep_want else False      # a channel with nothing to play yet: its first song counts, not thirty
                 batch = [self.prep_want.popitem(last=False)[0] for _ in range(min(3 if hungry else 30, len(self.prep_want)))]
@@ -1162,6 +1182,10 @@ class Station:
         while True:
             woken = self.wake.wait(3)
             self.wake.clear()
+            if not self.awake():
+                last = None
+                time.sleep(1)
+                continue
             sig = (rp._mtime(self.config() / "collection.json"), rp._mtime(self.root / "station.json"))
             if not woken and sig == last and time.monotonic() - at < 20:      # not by the clock on the wall: set back a day, it would leave the line unfilled for a day
                 continue
@@ -1178,7 +1202,7 @@ class Station:
 
     def reserve_loop(self):
         while True:
-            for c in self.ids():
+            for c in self.ids() if self.awake() else []:
                 try:
                     self.back_minute()
                     self.busy["reserve"] = c
@@ -1284,7 +1308,7 @@ class Station:
                          "faults": j.get("faults") or [], "under": j.get("under"), "encoder": j.get("encoder"), "old": bool(j.get("code")) and j["code"] != code, "trouble": trouble})
         port = tower.get("port") or st["stream"]["port"]
         import radio_room
-        return {"v": 1, "shown": self.shown(), "room": radio_room.port(), "at": round(time.time(), 1), "rev": self.rev, "here": self.here(), "me": {"key": key, "local": local}, "scope": self.scope,
+        return {"v": 1, "shown": self.shown(), "room": radio_room.port(), "at": round(time.time(), 1), "rev": self.rev, "here": self.here(), "me": {"key": key, "local": local}, "scope": self.scope, "address": home_address() if local else "",
                 "station": {x: st[x] for x in ("name", "order", "autostart", "archived", "limits", "stream", "page", "author", "model") + (("own_voices",) if key else ())} | {"logo": radio_found.has_logo(self.root)}, "service": k,
                 "tower": {x: tower.get(x) for x in ("port", "bind", "listeners", "seats", "walled", "said")} | {"up": bool(tower), "url": f"http://127.0.0.1:{port}/"},
                 "feed": {"up": bool(feed), "to": feed.get("to"), "say": feed.get("sums") or "", "channels": feed.get("channels") or {}, "token": (self.root / "edge-token").is_file()},
@@ -1478,7 +1502,8 @@ class Station:
                     raise ValueError("this channel is on the air: switch it off first")
                 dst = self.root / "removed" / f"{c}-{time.strftime('%Y%m%d-%H%M%S')}"
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(self.cdir(c), dst)                                 # its log and settings stay beside; nothing is deleted here
+                os.replace(self.cdir(c), dst)                                 # its log and settings stay beside
+                shutil.rmtree(dst / "reserve", ignore_errors=True)            # the stand-ins are copies, hundreds of megabytes; the takes stay in the Library
                 st["order"] = [x for x in st["order"] if x != c]
                 self.save_station(st)
                 for k in (self.logs, self.stats_, self.pools):
@@ -1548,6 +1573,11 @@ class Station:
         except Exception:  # noqa: BLE001   a name is a courtesy
             return ""
 
+    def anew(self, c):
+        """the hand that takes the whole line out but what is mixed already and what the owner put in"""
+        soon = set(self.now_of(c).get("soon") or [])
+        return lambda items, pool: [i for i in items if i["id"] in soon or i.get("mine")]
+
     def post_plan(self, d):
         c, op = d.get("c"), d.get("op")
         self.channel(c)
@@ -1581,6 +1611,11 @@ class Station:
             got["item"] = item
 
             def edit(items, pool):
+                if kind == "song":                                             # its next airing in the line is moved, else it is heard twice within minutes (HERESY 3546)
+                    soon = set(self.now_of(c).get("soon") or [])
+                    k = next((k for k, i in enumerate(items) if i["take"] == t and i["kind"] == "song" and i["id"] not in soon and not i.get("mine")), None)
+                    if k is not None:
+                        items.pop(k)
                 items.insert(at_of(items), item)
                 return items
         elif op in ("move", "drop"):
@@ -1596,9 +1631,7 @@ class Station:
             r = self.order(c, "skip", why="skipped")
             return (200, {"ok": True}) if r else (409, {"error": "this channel is not on the air"})
         elif op == "again":                                            # the whole line dealt anew
-            def edit(items, pool):
-                soon = set(self.now_of(c).get("soon") or [])
-                return [i for i in items if i["id"] in soon or i.get("mine")]
+            edit = self.anew(c)
         else:
             raise ValueError("add, move, drop, skip, next or again")
         new = self.turn(c, edit, True)
@@ -1667,6 +1700,8 @@ class Station:
                 rows = [x for x in st["jingles"].get(c) or [] if x != t]
                 st["jingles"][c] = rows + ([t] if d.get("on", True) else [])
                 self.save_station(st)
+                self.turn(c, self.anew(c), True)                       # else it is heard when the standing line ends, and airs as a song till then
+                self.order(c, "plan")
             elif op == "interlude":
                 c = d.get("c")
                 self.channel(c)
@@ -1983,7 +2018,9 @@ def start():
         for c in s.ids():
             n += len(s.read_logs(c)["rows"])
         s.start_threads()
-        on = [c for c, v in (s.orders().get("on") or {}).items() if v]
+        # HERESY 3547: after a reboot orders() has nobody on the air; «start with the Studio» is obeyed by the keeper, which somebody has to start where no service does
+        o = rp.get_json(s.root / "run" / "orders.json") if s.station()["autostart"] is True else s.orders()
+        on = [c for c, v in (o.get("on") or {}).items() if v]
         if on and not s.keeper()["up"]:
             tw.log_line("[lab] the Radio: " + s.ensure_keeper())
         tw.log_line(f"[lab] the Radio: {len(s.ids())} channel(s), {len(on)} on the air, {n} songs in the log")
@@ -2004,6 +2041,7 @@ class Sound:
         self.path, self.type = path, ctype
 
 
+KEYED_GET = {"hear", "tray", "look", "ready", "nginx", "edge.tar.gz", "reach"}      # his ear before the air, and what he makes for his own server: not every guest's
 KEYED = {"station", "channel", "air", "plan", "tag", "take", "ear", "logo", "send", "send/test", "chain", "feed", "feed/test", "author", "dj", "live", "mic", "mute", "forget"}
 LATER = {"author", "dj", "live", "mic"}
 
@@ -2012,7 +2050,7 @@ def handle(method, route, q, body, headers, peer):
     """(code, answer, cookie) of a route (the words after /radio/), for a caller at `peer`"""
     s = at(q.get("scope", ""))
     local = own_address(peer)
-    key = local or s.keys.knows(s.keys.given(headers, body))
+    key = local or s.keys.knows(s.keys.given(headers, body)) or s.keys.knows(s.keys.given({}, body))      # a cookie of another Studio on this host does not hide a good key
     c = q.get("c", "")
     if method == "POST":
         body = {k: v for k, v in (body if isinstance(body, dict) else {}).items() if k != "key"}
@@ -2042,9 +2080,11 @@ def handle(method, route, q, body, headers, peer):
     if route == "switch":
         import radio_room
         return 200, {"on": s.shown(), "port": radio_room.port(), "air": [c for c in s.ids() if s.now_of(c)], "key": key}, None
-    if route in ("hear", "tray", "look", "ready"):                                  # his ear before the air: the owner's own, not every guest's of the house
-        if not key:
-            return 401, {"error": "the owner's key is wanted", "ask": "pair"}, None
+    if route in KEYED_GET and not key:
+        return 401, {"error": "the owner's key is wanted", "ask": "pair"}, None
+    if route in ("edge.tar.gz", "cover", "wave") and not s.here():                  # these write: a name nobody made a station of leaves no folder behind
+        return 404, {"error": "there is no station yet"}, None
+    if route in ("hear", "tray", "look", "ready"):
         if route == "tray":
             return 200, s.tray(c, q.get("rejected") == "1"), None
         if route == "look":
@@ -2097,7 +2137,7 @@ def handle(method, route, q, body, headers, peer):
     if route == "edge.tar.gz":
         return 200, File(radio_nginx.bundle(rk.Keeper.public(_Dirs(s.root), s.root / "public"), q.get("domain", "")), "application/gzip", "ruach-radio-edge.tar.gz"), None
     if route == "reach":
-        return (200, s.reach(q.get("url", "")), None) if key else (401, {"error": "the owner's key is wanted", "ask": "pair"}, None)
+        return 200, s.reach(q.get("url", "")), None
     if route == "logo":
         p = s.root / "public" / "logo.png"
         return (200, File(p.read_bytes(), "image/png"), None) if p.is_file() else (404, {"error": "no picture"}, None)

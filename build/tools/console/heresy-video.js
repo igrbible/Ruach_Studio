@@ -277,6 +277,11 @@
   ];
   var SYSTEM_TAIL = [
     "Follow the words of each shot without illustrating them word for word; let the clip have a line from shot to shot. A shot without words is music alone: show the place, the hands on the instruments, the light.",
+    // HERESY 3543 (the first real reel, 26.12.2026: three actions to a shot of two seconds, almost every shot a middle one; and MiniMax H3 drew a second
+    // lantern when the one in the hand was whirled round or changed hands): one action by the shot's seconds, a thing stays in its hand, the sizes change
+    "seconds: how long the shot lasts. One shot is one action, never a chain of them («runs, stops, looks up» are three shots). Under 3 seconds: a single movement, already under way as the shot opens. From 3 to 5 seconds: one movement with its beginning and its end.",
+    "A thing held stays in the same hand through the whole shot, one of it, plainly seen; whoever holds it moves calmly with it: fast turning and whirling are for empty hands.",
+    "camera begins with the size of the shot: wide, middle or close. Change the size from shot to shot, so that two neighbours differ and all three come round again and again. before, when it is given, is the shot just before yours: go on from it.",
     "Write in English, whatever the song's language: the video model reads English best. No commentary, no markdown fences."
   ];
   var SYSTEM_PLACES = {
@@ -327,7 +332,9 @@
         var part = todo.splice(0, BATCH).filter(function (i) { return !written(c.scenes[i]); });   // a shot he wrote meanwhile is his
         if (!part.length) return next();
         say(tr("writing the scenes: {0} of {1}").replace("{0}", done).replace("{1}", done + part.length + todo.length) + " · " + Math.round((Date.now() - started) / 1000) + " s");
-        var msg = { title: p.title, style: p.style, brief: c.brief || "", look: c.look, shots: part.map(function (i) { var s = p.shots[i]; return { i: i + 1, time: clock(s.t0) + "–" + clock(s.t1), section: s.section, words: s.words || "(music alone)" }; }) };
+        var msg = { title: p.title, style: p.style, brief: c.brief || "", look: c.look, shots: part.map(function (i) { var s = p.shots[i]; return { i: i + 1, time: clock(s.t0) + "–" + clock(s.t1), seconds: Math.round((s.t1 - s.t0) * 10) / 10, section: s.section, words: s.words || "(music alone)" }; }) };
+        var ahead = part[0] ? c.scenes[part[0] - 1] : null;   // HERESY 3543: so the sizes change over the seam of two questions too
+        if (written(ahead)) msg.before = { shot: ahead.shot || "", camera: ahead.camera || "" };
         if (c.hero_words) msg.hero = c.hero_words;          // HERESY 2356: the hero in his picture's own words
         if (p.hero && p.hero.photos && p.hero.child) msg.hero_is = "the hero is a child: plain everyday scenes, ordinary clothes, by day, with family or friends";   // HERESY 3516: as lab/hero_rules.py says it
         var bare = p.film && p.film.hero === "none" && !p.hero && !c.look.characters;   // HERESY 3514: «Nobody» was the answer
@@ -1802,8 +1809,8 @@
   var STEPS = { split: "a shot cut in two", join: "two shots joined", move: "a cut moved", "cuts:off": "the cuts back as sung", "cuts:sections": "the cuts on the sections",
     "cuts:beats": "the cuts on the beat", edit: "the scenes, the look and the titles", remake: "the plan cut again", timeline: "an edit of the timeline" };
   function stepName(w) {
-    var m = /^(picture|picture-off):(\d+)$/.exec(String(w || ""));
-    if (m) return tr(m[1] === "picture" ? "the picture of shot {0}" : "the picture of shot {0} taken off").replace("{0}", +m[2] + 1);
+    var m = /^(picture|picture-off|start):(\d+)$/.exec(String(w || ""));
+    if (m) return tr(m[1] === "start" ? "where shot {0} starts in its video" : m[1] === "picture" ? "the picture of shot {0}" : "the picture of shot {0} taken off").replace("{0}", +m[2] + 1);   // HERESY 3543: the start
     return tr(STEPS[w] || STEPS.timeline);
   }
   function histPaint() {

@@ -25,10 +25,10 @@
       });
     });
   }
-  // a device that is not the Studio's own machine gets its key once, by the six digits that machine shows in the Broadcaster (More, Devices)
+  // a device that is not the Studio's own machine gets its key once, by the six digits that machine shows in the Broadcaster (the key at the top; More, Devices)
   function pair() {
     keep("");
-    return window.HeresyDialog.prompt(t("The key to the radio") + "\n\n" + t("What reaches the public wants the owner's key, once a device. On the Studio's own machine open the Broadcaster: More, Devices, Let a device in. Type the six digits it shows."), "", { ok: t("Take the key"), max: 6, placeholder: "000000" }).then(function (code) {
+    return window.HeresyDialog.prompt(t("The key to the radio") + "\n\n" + t("What reaches the public wants the owner's key, once a device. On the Studio's own machine open the Broadcaster and press the key at the top. Type the six digits it shows."), "", { ok: t("Take the key"), max: 6, placeholder: "000000" }).then(function (code) {
       if (code == null || !String(code).trim()) return false;
       return fetch(url("pair"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: String(code).trim(), name: navigator.platform || "" }) }).then(function (r) { return r.json().then(function (j) {
         if (r.ok && j.key) { keep(j.key); return true; }

@@ -37,7 +37,7 @@
 #define YUE2_TIME_EMBED_DIM  256
 #define YUE2_NAR_MASK_PAD    64
 #define YUE2_NAR_KV_PAD      256  // Local addition: see nar_kv_pad()
-#define YUE2_NAR_KV_PAD_AMD  64   // HERESY 3525: an AMD card through Vulkan, see nar_kv_pad_of()
+#define YUE2_NAR_KV_PAD_VK   64   // HERESY 3525, 3544: an AMD card or an Intel Arc through Vulkan, see nar_kv_pad_of()
 #define YUE2_NAR_ATTN_BYTES  ((size_t) 512 * 1024 * 1024)  // scores one step of nar_attn_rows() holds
 
 // Named probes of the velocity graph, read by the cossim harness: the key
@@ -135,7 +135,9 @@ static void nar_load_layer(WeightCtx *         wctx,
 // engival/yue2.cpp 9b0c92bb (Richard Lavigne, MIT): ggml Vulkan's flash attention reads K and V in tiles of 64 keys and checks the bounds of
 // every tile, not only of the last, unless the keys are a multiple of 64. He measured on an RX 7900 XTX, RADV, 164 s of audio, 16 steps:
 // attention 17.6 -> 12.6 ms a call, the sound stage 23.3 -> 19.2 s; padded against unpadded 41 to 47 dB. Only with the AMD switch on (HERESY
-// 3540, yue2_amd_new). 0 elsewhere (SYCL, other Vulkan cards, the processor: byte for byte as before; nobody measured them).
+// 3540, yue2_amd_new). HERESY 3544: 64 on an Intel Arc through Vulkan too, measured on an Arc Pro B50 (Mesa, 27.12.2026, 40 s of audio, 12 steps):
+// 1045 -> 793 ms a step (40 s of sound), 2262 -> 1663 (a whole song), 49 dB against unpadded; 256 is no quicker than 64. No switch there: it is our own measure. 0 elsewhere (SYCL, other
+// Vulkan cards, the processor: byte for byte as before; nobody measured them).
 // YUE2_NAR_KV_PAD=<n> says it by hand, 0 not at all, for a test
 static int nar_kv_pad_of(ggml_backend_t backend) {
     if (const char * e = getenv("YUE2_NAR_KV_PAD")) {
@@ -149,7 +151,7 @@ static int nar_kv_pad_of(ggml_backend_t backend) {
     if (strncmp(name, "CUDA", 4) == 0) {
         return YUE2_NAR_KV_PAD;
     }
-    return yue2_amd_new(backend) ? YUE2_NAR_KV_PAD_AMD : 0;
+    return yue2_amd_new(backend) || backend_is_arc_vulkan(backend) ? YUE2_NAR_KV_PAD_VK : 0;
 }
 
 // Load the NAR half, the adapters merged into its projections and the latent

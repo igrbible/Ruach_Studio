@@ -95,8 +95,8 @@ a, out = Path(sys.argv[1]), Path(sys.argv[2])
 kit = Path(os.environ["FAKE_KIT"])
 import soundfile as sf
 assert "LAB_SPLIT_OVERLAP" not in os.environ, "the model's own windows"
-assert sf.info(str(a)).samplerate == 44100 and sf.info(str(a)).channels == 2, "the model reads 44.1 kHz"
-src = Path((kit / "now").read_text())
+assert "LAB_SPLIT_RATE" not in os.environ, "the model's own 44.1 kHz (stems_job.py's since 3542)"
+src = a
 with open(kit / "began", "a") as f: f.write(os.environ.get("CUDA_VISIBLE_DEVICES", "?") + "\\n")
 for _ in range(int(float(os.environ.get("FAKE_S", "0.3")) * 20)):
     time.sleep(0.05)
@@ -106,7 +106,7 @@ out.mkdir(parents=True)
 shutil.copyfile(src.parent / "voice.flac", out / "vocals.flac")
 print(json.dumps({"stems": []}))
 """, encoding="utf-8")
-os.environ.update(FAKE_KIT=str(T), LAB_SPLIT_OVERLAP="2")
+os.environ.update(FAKE_KIT=str(T), LAB_SPLIT_OVERLAP="2", LAB_SPLIT_RATE="take")
 W = {"busy": False, "loaded": 0, "cards": [], "claims": {}, "engine": 0, "torch": True, "training": False, "models": True, "said": []}
 card = lambda i, total, free, ok=True: {"index": i, "total_mb": total, "free_mb": free, "limit_mb": None, "room_mb": free, "share": 1, "foreign": [(1, "x", 9)], "ok": ok, "why": "" if ok else "a service on it"}   # noqa: E731
 gpu_guard.snapshot = lambda root=None: [dict(c) for c in W["cards"]]
@@ -119,8 +119,6 @@ def ready():
 
 
 G.HERE = T / "bin"
-as_heard = G._as_heard
-G._as_heard = lambda a, dst: ((T / "now").write_text(str(a)), as_heard(a, dst))[1]      # which take the fake split was given
 G.LOOK_S, G.WATCH_S = 0.1, 0.05
 jobs = {}
 G.setup(kit=T, outputs=T / "outputs", cache=T / "cache", py=sys.executable, jobs=jobs, lock=threading.Lock(), take_dir=lambda n: (T / "outputs" / n) if (T / "outputs" / n / "request.json").is_file()

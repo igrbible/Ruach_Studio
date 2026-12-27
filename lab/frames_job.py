@@ -20,6 +20,8 @@ over every free card only when asked (start(..., cards="all"), the room's «Ever
 its painter still loaded once for all its shots, so the drawing leaves the other cards to the songs, the trainings and the rest.
 
 HERESY 3514: the pictures are painted in the plan's own shape (its `format`: 16:9 when it has none, 9:16 or 1:1), the run asked for it only then.
+HERESY 3543: patient, asked by the night queue and «Film it for me» (start(..., patient=True)): its runs wait for a card as long as the filming does, not
+the three hours a run of the Artist's own waits; two runs ahead of them are said as what is waited for.
 HERESY 3516: a hero from two photographs (hero.photos): 2.1 is given both, whole, then 2512 over it as over any hero's shot; a scene that is not painted of
 a living person, or of a child, is refused with its reason, here, where the button, the night queue and «Film it for me» all pass."""
 import json
@@ -153,6 +155,7 @@ def _real(kit, skin=True):
     return [{"id": i, "weight": w} for i, w in REAL if (root / i).is_file() and (skin or "Skin Detailer" not in i)]
 
 
+TWO_RUNS = "two other drawings of the Artist go first"   # HERESY 3543: the page has these words in its languages
 BATCH = 64                         # HERESY 2322: the pictures of one batch run at most (artist.BATCH_RUN_MAX)
 
 
@@ -166,6 +169,8 @@ def _run(body, job):
         except ValueError as e:
             if "two runs at a time" not in str(e):
                 raise
+            with LOCK:                                  # HERESY 3543: said, or the film's line stood at «Pictures» with no word
+                job["waiting"] = TWO_RUNS
             time.sleep(10)
 
 
@@ -230,7 +235,7 @@ def _phase(job, step, painter, items, extra, put):
         with LOCK:
             job.update(step=step, of=len(part), painted=0, drawing=[x[0] for x in part], cards=[])
         try:
-            rid = _run(dict(extra, painter=painter, by="videographer", **_cards(job), **_shaped(job),
+            rid = _run(dict(extra, painter=painter, by="videographer", **_cards(job), **_shaped(job), **({"patient": True} if job.get("patient") else {}),
                             batch=[{"prompt": w[:artist.PROMPT_MAX], "seed": s, "ref": ref} for _, w, s, ref in part]), job)
         except Exception as e:  # noqa: BLE001
             with LOCK:
@@ -312,7 +317,7 @@ def every_card(cards):
     return cards == "all"
 
 
-def start(kit, name, shots, prompts, heroes, refine=REFINE, seed=None, cards=None):
+def start(kit, name, shots, prompts, heroes, refine=REFINE, seed=None, cards=None, patient=False):
     every = every_card(cards)                             # G10-3: one card unless «all» was asked
     plan = vg.get(kit, name)
     if not plan.get("exists"):
@@ -350,7 +355,7 @@ def start(kit, name, shots, prompts, heroes, refine=REFINE, seed=None, cards=Non
         job = {"state": "running", "todo": list(shots), "total": len(shots) + len(no), "done": 0, "drawing": [], "errors": no, "step": "", "of": 0, "painted": 0,
                "prompts": {int(i): str(prompts.get(str(i)) or prompts.get(i)) for i in shots}, "heroes": heroes,
                "refine": float(refine) if refine else 0.0, "seed": int(seed) if seed is not None else int(plan["seed"]),
-               "started": time.time(), "every": every, "shape": vg.format_of(plan)}   # HERESY 3514
+               "started": time.time(), "every": every, "shape": vg.format_of(plan), "patient": bool(patient)}   # HERESY 3514; 3543
         JOBS[name] = job
     threading.Thread(target=_batch, args=(kit, name, job), daemon=True).start()   # HERESY 2322: batch runs over every card, not two runs at a time
     return status(kit, name)

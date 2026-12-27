@@ -1419,7 +1419,7 @@
     clipWire();
     var clock = state.hooks.clock;
     return cs.map(function (c) {
-      var reel = c.kind === "reel", key = r.name + "|" + c.shape + (reel ? "|reel" : ""), go = tr("Open in the Videographer");
+      var reel = c.kind === "reel", key = r.name + "|" + c.shape + (reel ? "|reel" : "|clip") + (c.h3 ? "|h3" : ""), go = tr("Open in the Videographer");
       return '<article class="coll-card coll-clip" data-clipof="' + esc(r.name) + '">' +
         '<button type="button" class="coll-play" data-cclip="' + esc(key) + '" aria-label="' + esc(tr(reel ? "Play the reel" : "Play the clip")) + '">' + ico("play") + "</button>" +   // HERESY 3513: a reel, its own card
         '<div class="coll-body"><div class="coll-title"><span class="coll-title-text" data-cclip="' + esc(key) + '">\ud83c\udfac ' + esc(c.title || r.title) + "</span></div>" +
@@ -1454,6 +1454,8 @@
     o.setAttribute("role", "dialog");
     o.style.cssText = "position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px";
     o.innerHTML = '<video controls autoplay playsinline preload="auto" style="max-width:100%;max-height:calc(100vh - 90px);background:#000;border-radius:6px" src="' + esc(src) + '"></video>' +
+      // HERESY 3543: the browser's own player saves the film too: MiniMax H3's licence stands here as it does under the Videographer's viewer
+      (k[3] === "h3" ? '<p class="coll-clip-h3" style="margin:0;color:#ddd;font-size:12.5px;text-align:center">' + esc(tr("Filmed by MiniMax H3: say it is machine-made when you post it. Its licence does not allow showing it in the EU, the UK, South Korea or the USA.")) + "</p>" : "") +
       '<div style="display:flex;gap:8px"><button type="button" class="btn ghost small" data-x="go">\ud83c\udfa5 ' + esc(tr("Open in the Videographer")) + "</button>" +
       '<button type="button" class="btn ghost small" data-x="close">' + esc(tr("Close")) + "</button></div>";
     var close = function () { var v = o.querySelector("video"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); } o.remove(); document.removeEventListener("keydown", esc_); };
@@ -2621,11 +2623,12 @@
     back.className = "hd-back hub-back";
     back.innerHTML = '<div class="hd-box hub-box" role="dialog" aria-modal="true" aria-label="💎 Sets from Hugging Face">' +
       '<div class="hd-title">💎 Sets from Hugging Face</div>' +
-      '<div class="hd-body">The Studio\'s approved sets, as their author published them. Each comes in as a workspace of its own, ' +
-      "locked against deletion: its takes as MP3 with their covers, titles and notes. Only what you ask for is downloaded. " +
+      '<div class="hd-body"><span>The Studio\'s approved sets, as their author published them. Each comes in as a workspace of its own, ' +
+      "locked against deletion: its takes as MP3 with their covers, titles and notes. Only what you ask for is downloaded.</span> " +
+      // HERESY 3545: two texts of their own, each with its line in the catalogs: together in one they had none, and stood in English everywhere
       // HERESY 1167 (Viktor: «дисклеймер по картинкам… сгенерированы нейросетью»)
       // HERESY 1169: the styles' covers are their own scores (SheetSage2 heard each take), the instruments' still painted
-      "The instruments' covers are painted by an image model: some show an instrument not quite as it really is; the styles' covers are each take's own score.</div>" +
+      "<span>The instruments' covers are painted by an image model: some show an instrument not quite as it really is; the styles' covers are each take's own score.</span></div>" +
       '<div class="hub-list"><p class="row-hint">Asking Hugging Face…</p></div>' +
       '<div class="hd-acts"><button type="button" class="btn ghost small hub-close">Close</button></div></div>';
     document.body.appendChild(back);
@@ -2869,7 +2872,7 @@
           { sep: true },
           { label: "Wipe out the trash for good…", icon: "\u2716", danger: true, disabled: !n,
             action: function () {
-              ask("Wipe out the whole trash: " + n + " take" + (n > 1 ? "s" : "") + ", with everything made from them.\n\nThis cannot be undone.", { ok: "Wipe out", danger: true }).then(function (ok) {
+              ask("Wipe out the whole trash: " + n + " take" + (n > 1 ? "s" : "") + ", with everything made from them.\n\nTheir clips and reels from the Videographer go too. This cannot be undone.", { ok: "Wipe out", danger: true }).then(function (ok) {
                 // HERESY 2130: the very takes the question counted, never what lies there by the time it is answered
                 if (ok) return api("/trash", { op: "empty", items: items.map(function (i) { return { day: i.day, name: i.name }; }) }).then(function (r) {
                   toast(r.emptied.length + " deleted for good"); saidProtected(r, true); saidSkipped(r); state.tsel = {}; return state.place === "__trash" ? loadTrash() : load().then(paint);
@@ -3364,7 +3367,7 @@
       if (all && state.tws) { items = tshown().map(function (i) { return { day: i.day, name: i.name }; }); all = false; }   // HERESY 3273: a chip's, not the whole trash
       var n = all ? state.trash.length : items.length;
       if (!n) return;
-      ask((all ? "Wipe out the whole trash: " : "Delete for good: ") + n + " take" + (n > 1 ? "s" : "") + ", with everything made from them.\n\nThis cannot be undone.", { ok: all ? "Wipe out" : "Delete for good", danger: true }).then(function (ok) {
+      ask((all ? "Wipe out the whole trash: " : "Delete for good: ") + n + " take" + (n > 1 ? "s" : "") + ", with everything made from them.\n\nTheir clips and reels from the Videographer go too. This cannot be undone.", { ok: all ? "Wipe out" : "Delete for good", danger: true }).then(function (ok) {
         // HERESY 2130: all is the list shown and counted, sent as it is (items: null wiped whatever lay there when it was answered)
         if (ok) return api("/trash", { op: "empty", items: all ? state.trash.map(function (i) { return { day: i.day, name: i.name }; }) : items }).then(function (d) {
           toast(d.emptied.length + " deleted for good"); saidProtected(d, true); saidSkipped(d); state.tsel = {}; return loadTrash();
@@ -3373,7 +3376,7 @@
     });
     function trashDaysAsk() {                         // HERESY 1996: the Librarian's trash and Engine → Defaults, one choice
       var days = parseInt(this.value, 10) || 0, sel = this;
-      (days ? ask("Empty the trash by itself?\n\nWhatever has lain there more than " + days + " days is deleted for good, every hour from now on.", { ok: "Every " + days + " days", danger: true }) : Promise.resolve(true)).then(function (ok) {
+      (days ? ask("Empty the trash by itself?\n\nWhatever has lain there more than " + days + " days is deleted for good, every hour from now on. The Videographer's clips and reels stay.", { ok: "Every " + days + " days", danger: true }) : Promise.resolve(true)).then(function (ok) {
         if (!ok) { sel.value = String(state.trashDays === 28 ? 30 : state.trashDays || 0); return; }
         act({ op: "trash-days", days: days }, days ? "The trash empties itself after " + days + " days" : "The trash keeps everything until you empty it");
       });

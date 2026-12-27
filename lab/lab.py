@@ -828,7 +828,10 @@ def wait_card(job, need, what, held=None, offer=None, until=None):
     room for it, instead of failing at once. The guard is asked every ten seconds, outside the lab's one heavy lock (the
     other jobs go on meanwhile); its verdict is kept in the job (job["waiting"]) and said in the activity once; taken off
     the queue (POST /jobs/cancel) the job ends; after ART_WAIT_S it fails, saying why. HERESY 3073: offer(CardsBusy), the job's own
-    offer for the busy dialog (the Reader's other tiers), else a wait; until(), true when the job was moved elsewhere meanwhile: None then."""
+    offer for the busy dialog (the Reader's other tiers), else a wait; until(), true when the job was moved elsewhere meanwhile: None then.
+    HERESY 3543 (the first real reel, 27.12.2026: a film ordered for the night would be cut without its pictures after three hours, while MiniMax H3 in the
+    same order waits as long as it takes): job["patient"], a drawing of such an order: it waits with no end, through cards that cannot be read too, says
+    why all the while, and only a Stop, or a card that could never hold it, ends the wait."""
     t0, said = time.time(), False
     try:                                               # HERESY 1331: a job no card here could take even empty is refused at once
         allowed = gpu_roles.load(KIT, training.gpus()).get("jobs") or []
@@ -864,9 +867,9 @@ def wait_card(job, need, what, held=None, offer=None, until=None):
             if winx.no_card(e):
                 raise cards_busy.no_card(what.split(" \u00b7 ")[0])
             unread = 0 if isinstance(e, cards_busy.CardsBusy) else unread + 1
-            if unread >= UNREAD_LOOKS:                 # a driver that does not answer frees no card: said after a minute, not after three hours
+            if unread >= UNREAD_LOOKS and not job.get("patient"):   # a driver that does not answer frees no card: said after a minute, not after three hours
                 raise RuntimeError(f"the cards could not be read {unread} times in a row, so nothing here waits for them: {e}")
-            if time.time() - t0 > ART_WAIT_S:
+            if time.time() - t0 > ART_WAIT_S and not job.get("patient"):
                 raise RuntimeError(f"no card came free in {ART_WAIT_S // 3600} hours: {e}")
             job["waiting"] = str(e)
             if isinstance(e, cards_busy.CardsBusy):     # HERESY 3020 (the review): who holds the cards, for the page's dialog (wait, or off the queue)
@@ -2188,6 +2191,7 @@ def stems_async(name, mode, source="", hw="", engines=""):
                     raise RuntimeError("stems failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                 r = json.loads(p.stdout.strip().splitlines()[-1])
             manifest = {"id": did, "kind": "stems", "parent": name, "mode": mode, "source": source or "the take", "models": r["models"],
+                        "model_rate": r.get("model_rate"),           # HERESY 3542: 44100, the models' own; absent in the sets split before
                         **({"engines": eng} if eng else {}),         # HERESY 3085
                         "files": [dict(s, path=f"derived/{did}/{s['file']}") for s in r["stems"]],
                         "took": r["took"], "gpu": "processor" if gpu is None else gpu, "created": time.strftime("%Y-%m-%d %H:%M")}
@@ -2272,7 +2276,7 @@ def _backing_split(name, source, job, what):
             shutil.rmtree(tmp, ignore_errors=True)
             raise RuntimeError("the split failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
         r = json.loads(p.stdout.strip().splitlines()[-1])
-    manifest = {"id": did, "kind": "stems", "parent": name, "mode": "vocals", "source": want, "models": r["models"],
+    manifest = {"id": did, "kind": "stems", "parent": name, "mode": "vocals", "source": want, "models": r["models"], "model_rate": r.get("model_rate"),
                 "files": [dict(s, path=f"derived/{did}/{s['file']}") for s in r["stems"]], "took": r["took"],
                 "gpu": "processor" if gpu is None else gpu, "created": time.strftime("%Y-%m-%d %H:%M"), "made_for": "a voice over a backing"}
     Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -3251,6 +3255,16 @@ def reel_job(name):
         return jobs.get(f"video:{name}:reel")
 
 
+def film_cards():
+    """HERESY 3543: the names of the cards given to the lab's jobs, for the time «Film it for me» promises; none where they cannot be read."""
+    got = training.gpus()
+    if not isinstance(got, list):
+        return []
+    mine = gpu_roles.load(KIT, got).get("jobs") or []
+    return [c["name"] for c in got if c["index"] in mine]
+
+
+vg_film.CARDS = film_cards
 FILM_OPS = {"clip_job": clip_job, "reel_job": reel_job, "check_clip": lambda c: clip_ask("", c, check=True)}
 
 
@@ -3281,7 +3295,7 @@ def film_view(name, window=False):
             seconds = float(json.loads(Path(d / "meta.json").read_text(encoding="utf-8")).get("seconds") or 0)
         except (OSError, ValueError):
             words, seconds = "", 0
-        out.update(lyrics=bool(videographer.sections_of(words)), estimate=vg_film.estimate(KIT, name, seconds), per={"words": vg_film.WORDS_S, "hero": vg_film.HERO_S, "draft": vg_film.took(KIT)}, h3=h3_shots.ready(KIT),
+        out.update(lyrics=bool(videographer.sections_of(words)), estimate=vg_film.estimate(KIT, name, seconds), per=vg_film.per(KIT), h3=h3_shots.ready(KIT),
                    can=video_can(name), painters={"words": vg_film.painters_missing(False), "hero": vg_film.painters_missing(True)})
     return out
 
@@ -8068,7 +8082,7 @@ class Handler(BaseHTTPRequestHandler):
                                        data.get("refine", frames_job.REFINE), data.get("seed"), data.get("cards"))   # G10-3: «all», every free card
                 act_say(f"{ACT_SAY['video']} · {name} · the Artist draws {out['total']} shot(s)")
                 return self.send(202, out)
-            if url.path in ("/video/shoot", "/video/shoot-cancel", "/video/shot-off", "/video/shot-try", "/video/h3-stop"):   # HERESY 1868
+            if url.path in ("/video/shoot", "/video/shoot-cancel", "/video/shot-off", "/video/shot-try", "/video/shot-start", "/video/h3-stop"):   # HERESY 1868
                 data = json.loads(body.decode("utf-8") or "{}")
                 name = str(data.get("name", ""))
                 if url.path == "/video/shoot-cancel":
@@ -8077,6 +8091,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, videographer.shot_video_off(KIT, name, data.get("i")))
                 if url.path == "/video/shot-try":           # HERESY 3517: another of the shot's tries in sight {name, i, file}
                     return self.send(200, videographer.shot_try(KIT, name, data.get("i"), str(data.get("file") or "")))
+                if url.path == "/video/shot-start":         # HERESY 3543: where the shot starts in its video {name, i, start: s | null: found by itself}
+                    return self.send(200, videographer.shot_start_set(KIT, name, data.get("i"), data.get("start")))
                 if url.path == "/video/h3-stop":
                     return self.send(200, h3_shots.stop_workers(KIT))
                 mode = str(data.get("mode") or "draft")     # HERESY 2356: draft at 1280 × 704, fast at 832 × 480, final; each its card's room
@@ -8455,7 +8471,7 @@ class Handler(BaseHTTPRequestHandler):
 # HERESY 1031: deleting a take removes its folder with everything derived from it; the lab's own
 # measurements of it (spectrum, Whisper, artifacts in cache/) went on lying there. Dropped at
 # start and every hour: a cache file stays while some take's name is its prefix.
-CACHE_OWN, CACHE_OWN_PREFIX = {"artist-loras.json"}, ("rec-",)
+CACHE_OWN, CACHE_OWN_PREFIX = {"artist-loras.json", "voiceguard-off"}, ("rec-",)   # HERESY 3548: voiceguard-off, the switch of the instrumentals' guard
 
 
 def prune_cache():
@@ -8488,8 +8504,9 @@ def films_stopped(name):
 # HERESY 2866 (the disk inventory of 19.11.2026): a take emptied from the trash left behind its Narrator run (reader/runs/<id>/: its pieces
 # and its joined take), the Artist's run drawn for it, and its marks in collection.json (ratings, notes, 🔥, 💎, played…). Now they go with
 # it: at once when the trash is emptied, and every hour (once at the lab's start) for whatever no take in the library or in the trash names.
-def forget_gone(emptied=None):
-    """emptied: the takes just emptied (their runs at once); None: the hourly pass (runs older than a day, the marks tidied). Said in the log."""
+def forget_gone(emptied=None, films=True):
+    """emptied: the takes just emptied (their runs at once); None: the hourly pass (runs older than a day, the marks tidied). films=False (HERESY 3548): the
+    trash emptied itself, asking nobody: the clips and reels stay in user/videos, with their plan, as in 2.2.2. Said in the log."""
     inbin = collection.trash_names(KIT)
 
     def present(n):
@@ -8510,7 +8527,7 @@ def forget_gone(emptied=None):
     except Exception as e:  # noqa: BLE001
         said.append(f"the Artist's runs not pruned: {e}")
     try:                                               # HERESY 3514, 3516: its plan, pictures, videos, clips and reels, and its hero's photographs
-        r = video_gone.forget(KIT, emptied, present, films_stopped)
+        r = video_gone.forget(KIT, emptied if films else None, present, films_stopped)
         if r["gone"]:
             said.append(f"the films of {len(r['gone'])} take(s) deleted ({', '.join(r['gone'][:4])}{'…' if len(r['gone']) > 4 else ''})")
         if r["left"]:
@@ -8546,7 +8563,7 @@ def prune_loop():
                 gone = collection.trash_empty(KIT, older_than_days=days, config_dir=config_dir())["emptied"]   # 1368
                 if gone:
                     print(f"[lab] trash: {len(gone)} take(s) older than {days} days emptied", file=sys.stderr, flush=True)
-                    forget_gone(gone)                  # HERESY 2866: their runs at once, whatever their age
+                    forget_gone(gone, films=False)     # HERESY 2866: their runs at once, whatever their age; 3548: no film deleted unasked
         except Exception as e:
             print(f"[lab] cache prune: {e}", file=sys.stderr, flush=True)
         try:

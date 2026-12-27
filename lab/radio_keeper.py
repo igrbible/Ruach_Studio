@@ -7,7 +7,7 @@ its owner's hand) writes into user/radio/.
     run/orders.json   {"on": {"CHANNEL": true}, "how": "song" | "now", "again": {"CHANNEL" | "tower" | "feed": a number that grew}, "boot"}
     station.json      the stream's port and door, the feed, «start with the Studio»
     run/NAME.json     each child's beat: a counter of what it really did. Older than 5 s: it hangs, and is ended and begun anew, as when it dies
-    run/keeper.json   what the keeper sees, once a second · run/log/NAME.log each child's own words
+    run/keeper.json   what the keeper sees, twice a second (every five seconds with nothing on) · run/log/NAME.log each child's own words
 
     radio_keeper.py [--dir user/radio] [--kit KIT] [--outputs OUTPUTS] [--wait]     stays, until it is asked to end
     radio_keeper.py --stop [--now]    off the air, no lab wanted (after the song; at once)    · --status
@@ -104,7 +104,7 @@ class Keeper:
             os.write(fd, secrets.token_urlsafe(32).encode())
             os.close(fd)
         self.kids, self.said, self.over, self.t0, self.boot = {}, [], False, time.time(), boot_id()
-        self.how = "song"
+        self.how, self.idle, self.wrote = "song", None, 0.0
 
     def single(self, wait):
         """one keeper a station: a second goes away, or (--wait: a service, which would only be started again) stands by until the first ends"""
@@ -360,11 +360,15 @@ class Keeper:
 
     def state(self, want):
         now = time.monotonic()
+        idle = None if want or self.kids else self.said[-1:]
+        if idle is not None and idle == self.idle and now - self.wrote < 5:       # HERESY 3547: with nothing on, a disk may rest; whoever reads this file waits ten seconds
+            return
         put(self.run_dir / "keeper.json", {
             "kind": "keeper", "pid": os.getpid(), "at": round(time.time(), 1), "since": round(self.t0, 1), "boot": self.boot, "unit": bool(os.environ.get("INVOCATION_ID")),
             "wanted": sorted(want), "said": self.said[-20:],
             "kids": {n: {"pid": k.pid, "up_s": round(now - k.began, 1), "starts": k.starts, "last": k.last, "stopping": bool(k.stopping),
                          "beat_age": round(now - k.beat_at, 1), "sig": json.dumps(k.sig, sort_keys=True)} for n, k in self.kids.items()}})
+        self.idle, self.wrote = idle, now
 
     def run(self):
         for s in (signal.SIGTERM, signal.SIGINT):

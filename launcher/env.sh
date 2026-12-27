@@ -48,8 +48,21 @@ ruach_vram() { nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits
 
 # the backbone a card takes (INSTALL.md): 24 GB BF16 (fetch-models.sh's own), from 7 GB Q8_0, from 4.5 GB Q6_K, less Q5_K_M
 # HERESY 1304: as measured 10.10.2026, Q8_0 is quicker than Q6_K and holds 12 288 rows in 5.1 GiB: the 8 and 12 GB cards take it
+# HERESY 3547: with no NVIDIA card, the biggest AMD card's memory (amdgpu says it in /sys), up to Q8_0, as launcher/fetch_models.py takes it on
+# Windows; 0 where the engine built is CUDA's alone (the AppImage: a song is the processor's there). An Intel card says its memory nowhere so simply
+ruach_amd_vram() {
+    local f b max=0
+    if [ -x "$RUACH_ROOT/build/build-vulkan/yue-server" ] || [ ! -x "$RUACH_ROOT/build/build/yue-server" ]; then
+        for f in "${RUACH_SYSFS:-/sys}"/class/drm/card*/device/mem_info_vram_total; do
+            b=$(cat "$f" 2>/dev/null) && [[ "$b" =~ ^[0-9]+$ ]] && [ $((b / 1048576)) -gt $max ] && max=$((b / 1048576))
+        done
+    fi
+    echo "$max"
+}
+
 ruach_quant() {
     local v; v=$(ruach_vram)
+    if [ "$v" = 0 ]; then v=$(ruach_amd_vram); [ "$v" -lt 23000 ] || v=22999; fi
     if   [ "$v" -ge 23000 ]; then echo ""
     elif [ "$v" -ge 7000 ]; then echo Q8_0
     elif [ "$v" -ge 4500 ]; then echo Q6_K

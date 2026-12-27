@@ -9430,7 +9430,7 @@
       return Promise.resolve(false);
     }
     var asked = confirmed ? Promise.resolve(true)
-      : window.HeresyDialog.confirm("Delete \u201c" + displayTitle(take) + "\u201d and its files?\n\nThis is for good. To keep a way back, move it to the trash from its menu (right-click).", { danger: true });
+      : window.HeresyDialog.confirm("Delete \u201c" + displayTitle(take) + "\u201d and its files?\n\nIts clips and reels from the Videographer go too. This is for good. To keep a way back, move it to the trash from its menu (right-click).", { danger: true });
     return asked.then(function (ok) {
       if (!ok) return false;
       return (take.session ? Promise.resolve() : post("/library/delete?name=" + encodeURIComponent(take.name)).then(function () {

@@ -3,6 +3,7 @@
 studio of its own in a temporary folder, over the lab's own forget_gone and the Library's own trash.   .venv/bin/python lab/test_gone_films_3514.py"""
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -134,6 +135,45 @@ with tempfile.TemporaryDirectory() as tmp:
     check("one of two copies in the trash deleted: the films stay for the other", left(kit, "song-2") == whole["song-2"])
     got, said = purge("song-2")
     check("  the last one deleted: they go", left(kit, "song-2") == [])
+
+    # HERESY 3548: the trash emptied by itself after its term asks nobody: one turn of the lab's own hourly loop, the take gone and its films there
+    n = "20261101-090000-01-old"
+    take(n)
+    film(kit, n)
+    before = left(kit, n)
+    collection.trash_move(kit, out, [n], cfg)
+    marks = collection.load(cfg)
+    marks["trash_days"] = 30
+    collection.save(cfg, marks)
+
+    class Turn(Exception):
+        pass
+
+    def turn(days):                                       # the clock `days` on; the sleep at the turn's end stops the loop
+        def stop(_):
+            raise Turn
+        real = time.time
+        loop = dict(ns, prune_cache=lambda: 0, time=type("T", (), {"sleep": staticmethod(stop)}))
+        exec(compile(src[src.index("def forget_gone("):src.index('if __name__ == "__main__":', src.index("def prune_loop("))], "lab.py", "exec"), loop)
+        time.time = lambda: real() + days * 86400
+        try:
+            loop["prune_loop"]()
+        except Turn:
+            pass
+        finally:
+            time.time = real
+    turn(3)
+    check("the trash's own term, not yet come: the take is there", [i["name"] for i in collection.trash_list(kit)["items"]] == [n] and left(kit, n) == before)
+    turn(31)
+    check("  come: the take is emptied, its plan, clips and reels stay and the room lists them, through the next hour too",
+          not collection.trash_list(kit)["items"] and left(kit, n) == before and n in {p["name"] for p in V.listing(kit)["plans"]}, left(kit, n))
+    turn(32)
+    check("  and the hour after", left(kit, n) == before)
+    marks = collection.load(cfg)
+    marks["trash_days"] = 0
+    collection.save(cfg, marks)
+    for f in [f for f in (vids).iterdir() if f.name.startswith(n + ".")]:
+        shutil.rmtree(f) if f.is_dir() else f.unlink()
 
     # deleted past the trash by the engine, and a name of nothing; films whose take went before 3514
     film(kit, "orphan")

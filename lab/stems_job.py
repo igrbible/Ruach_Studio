@@ -30,8 +30,15 @@ split needs is looked for before the first model loads: nothing is downloaded he
 
 (lab/stem_engines.py holds the list; a stage the mode does not run is not read.)
 
-FLAC 24-bit at the take's own 48 kHz, into OUTDIR. The weights are used where they lie;
-nothing is downloaded. Prints one line of JSON: the stems, their models and the time.
+HERESY 3542: every one of these models learned at 44.1 kHz (each one's own yaml says so; HTDemucs' weights too) and audio-separator does not bring a
+sound to a model's rate by itself: it reads the file at the rate it is told. It was told the take's 48 kHz, so a model saw every frequency 8 % too low
+and its windows 8 % too short. Now each model is given 44.1 kHz (soxr VHQ) and what it says goes back to the take's rate, at the take's length to the
+sample. The instrumental is the take less the voice, at the take's own rate: the two add up to the take to the last of its 24 bits, and what lies above
+the models' reach (22 kHz) stays in it; of the band it goes to Other. The work files are 32-bit floats and nothing is scaled: before, audio-separator
+brought a take whose peak passed 0.9 down to 0.9 (its stems up to 0.9 dB quieter than it) and wrote 16 bits. LAB_SPLIT_RATE=take: the old way, whole.
+
+FLAC 24-bit at the take's own rate, into OUTDIR. The weights are used where they lie;
+nothing is downloaded. Prints one line of JSON: the stems, their models, the rate the models were given and the time.
 
 """
 import json, math, os, shutil, sys, time
@@ -80,9 +87,11 @@ from audio_separator.separator import Separator
 # Windows build carries none) audio-separator will not start, though only its default writer, pydub, needs it. Then soundfile writes
 # its work files, as WAV (any of the take's sample formats), and keep() writes the stems as always. With ffmpeg here nothing changes.
 NO_FFMPEG = shutil.which("ffmpeg") is None
+MODEL_RATE = stem_engines.MODEL_RATE                # HERESY 3542: the rate each of these models learned at
+OLD_WAY = stem_engines.split_rate(0) == 0           # LAB_SPLIT_RATE=take: the take's own rate to the models, as until 3542
 if NO_FFMPEG:
     Separator.check_ffmpeg_installed = lambda self: None
-WRITER = {"output_format": "WAV", "use_soundfile": True} if NO_FFMPEG else {"output_format": "FLAC"}
+WRITER = {"output_format": "WAV", "use_soundfile": True} if NO_FFMPEG or not OLD_WAY else {"output_format": "FLAC"}   # HERESY 3542: floats, not pydub's 16 bits
 
 
 class OwnSeparator(Separator):
@@ -126,9 +135,60 @@ frames = sf.info(str(audio)).frames                 # HERESY 1463: every stem as
 OVERLAP = int(os.environ.get("LAB_SPLIT_OVERLAP") or 0)
 
 
+def resampled(x, a, b, n):
+    """HERESY 3542: X at rate A brought to rate B, N samples long (soxr's filter is linear in phase and gives its delay back: nothing moves)"""
+    import numpy as np
+    import soxr
+    y = x if a == b else soxr.resample(x, a, b, quality="VHQ")
+    return y[:n] if len(y) >= n else np.pad(y, ((0, n - len(y)), (0, 0)))
+
+
+def read(path):
+    """a sound as the models take it: two channels of float32 (24 bits fit whole)"""
+    import numpy as np
+    x, sr = sf.read(str(path), dtype="float32", always_2d=True)
+    return (np.repeat(x, 2, axis=1) if x.shape[1] == 1 else x[:, :2]), sr
+
+
+def for_model(source, model_dir):
+    """HERESY 3542: SOURCE at the models' rate, in the work folder. Floats, so nothing is cut; UVR's VR reader knows whole numbers only"""
+    x, sr = read(source)
+    f = work / f"{Path(source).stem}-{MODEL_RATE}.wav"
+    sf.write(str(f), resampled(x, sr, MODEL_RATE, math.ceil(len(x) * MODEL_RATE / sr)), MODEL_RATE, subtype="PCM_32" if model_dir == VR_DIR else "FLOAT")
+    return f
+
+
+def above(x):
+    """HERESY 3542: what of X (at the take's rate) no model hears, the top above their 22 kHz"""
+    if rate <= MODEL_RATE:
+        return 0.0
+    return x - resampled(resampled(x, rate, MODEL_RATE, math.ceil(len(x) * MODEL_RATE / rate)), MODEL_RATE, rate, len(x))
+
+
+def write24(y, name):
+    """Y, whole numbers of 24 bits, as NAME.flac, to the bit"""
+    sf.write(str(outdir / f"{name}.flac"), y.astype("int32") << 8, rate, subtype="PCM_24")
+    return {"name": name, "title": TITLES.get(name, name.replace("_", " ").title()), "file": f"{name}.flac", "seconds": round(len(y) / rate, 2), "rate": rate}
+
+
+def two(files):
+    """HERESY 3542: the voice the model heard and the take less it, at the take's rate: their sum is the take to the bit. Where one alone would pass
+    full scale (the take at its peak, the voice against it) the few samples over go to the other"""
+    import numpy as np
+    x, q = whole.astype("float64"), 2 ** 23
+    v, sr = read(pick(files, "Vocals"))
+    take, voice = np.round(x * q), np.round(resampled(v, sr, rate, frames).astype("float64") * q)
+    band_ = np.clip(take - voice, -q, q - 1)
+    return [write24(np.clip(take - band_, -q, q - 1), "vocals"), write24(band_, "instrumental")]
+
+
 def run(model_dir, model, source, sr=None):        # HERESY 1463: sr, a model's own rate (UVR's VR models: 44.1 kHz)
+    if not OLD_WAY:                                 # HERESY 3542: every model at its own rate, and no level touched
+        source, sr = for_model(source, model_dir), MODEL_RATE
     more = {"mdxc_params": {"segment_size": 256, "override_model_segment_size": False, "batch_size": None, "overlap": OVERLAP, "pitch_shift": 0}} if OVERLAP else {}
     sep = OwnSeparator(model_file_dir=model_dir, output_dir=str(work), sample_rate=sr or rate, log_level=30, **WRITER, **more)
+    if not OLD_WAY:
+        sep.normalization_threshold = math.inf      # the model takes it over when it loads (the constructor refuses more than 1)
     sep.load_model(model_filename=model)
     return [Path(work / Path(f).name) if not Path(f).is_absolute() else Path(f) for f in sep.separate(str(source))]
 
@@ -148,10 +208,17 @@ def band(stems, models):
         second, used = run(DEMUCS_DIR, DEMUCS6, outdir / "instrumental.flac"), DEMUCS6
     models.append(used)
     for word in ("Drums", "Bass", "Guitar", "Piano", "Other"):
-        stems.append(keep(pick(second, word), word.lower()))
+        stems.append(keep(pick(second, word), word.lower(), outdir / "instrumental.flac" if word == "Other" else None))
 
 
-def keep(src, name):
+def keep(src, name, rest_of=None):
+    """a stem as the model gave it, at the take's rate and length. REST_OF (HERESY 3542): what was split, when this stem is what remains of it: it takes
+    what lies above the models' reach"""
+    if not OLD_WAY:
+        import numpy as np
+        y, sr = read(src)
+        y = resampled(y, sr, rate, frames).astype("float64") + (above(read(rest_of)[0].astype("float64")) if rest_of else 0.0)
+        return write24(np.clip(np.round(y * 2 ** 23), -2 ** 23, 2 ** 23 - 1), name)
     data, sr = sf.read(str(src), dtype="float32", always_2d=True)
     if sr != rate:                                   # HERESY 1463: back to the take's rate and length
         import numpy as np
@@ -166,18 +233,22 @@ def keep(src, name):
 
 if eng["voice"] == "ep317":
     stems, models = [], [ROFORMER]
+    whole = None if OLD_WAY else read(audio)[0]      # HERESY 3542: read before the split, which can take hours on a processor
     first = run(ROFORMER_DIR, ROFORMER, audio)
-    stems.append(keep(pick(first, "Vocals"), "vocals"))
-    stems.append(keep(pick(first, "Instrumental"), "instrumental"))
+    if OLD_WAY:
+        stems.append(keep(pick(first, "Vocals"), "vocals"))
+        stems.append(keep(pick(first, "Instrumental"), "instrumental"))
+    else:
+        stems += two(first)
 else:                                                # HERESY 3085: Leap Xe, each side its own model's prediction over the take
     stems, models = [], [LEAP_VOC, LEAP_INST]
     stems.append(keep(pick(run(LEAP_DIR, LEAP_VOC, audio), "Vocals"), "vocals"))
-    stems.append(keep(pick(run(LEAP_DIR, LEAP_INST, audio), "Other"), "instrumental"))
+    stems.append(keep(pick(run(LEAP_DIR, LEAP_INST, audio), "Other"), "instrumental", audio))
 if mode == "four":
     second = run(DEMUCS_DIR, DEMUCS, outdir / "instrumental.flac")
     models.append(DEMUCS)
     for word in ("Drums", "Bass", "Other"):
-        stems.append(keep(pick(second, word), word.lower()))
+        stems.append(keep(pick(second, word), word.lower(), outdir / "instrumental.flac" if word == "Other" else None))
 if mode == "eight":
     lead_model = KARAOKE if eng["lead"] == "becruily" else KARAOKE_AUFR33   # HERESY 3085
     lead = run(ROFORMER_DIR, lead_model, outdir / "vocals.flac")
@@ -191,7 +262,7 @@ if mode == "eight":
     third = run(VR_DIR, WIND, outdir / "other.flac", sr=44100)
     models.append(WIND)
     winds = keep(pick(third, "Woodwinds"), "winds")
-    rest = keep(pick(third, "No Woodwinds"), "other")   # the rest without them, in other.flac's place
+    rest = keep(pick(third, "No Woodwinds"), "other", outdir / "other.flac")   # the rest without them, in other.flac's place
     stems = [s for s in stems if s["name"] != "other"] + [winds, rest]
 if mode == "six":
     band(stems, models)
@@ -204,7 +275,7 @@ if mode != "vocals" and eng["drums"] == "kit":     # HERESY 3085: the kit out of
     for word, name, _title in KIT_PIECES:
         stems.append(keep(pick(kit, word), name))
 shutil.rmtree(work, ignore_errors=True)
-out = {"stems": stems, "models": models, "mode": mode, "took": round(time.time() - t0, 1)}
+out = {"stems": stems, "models": models, "mode": mode, "model_rate": rate if OLD_WAY else MODEL_RATE, "took": round(time.time() - t0, 1)}
 if said:                                             # HERESY 3085: the engines away from the old ones (none said: the line as before)
     out["engines"] = said
 print(json.dumps(out))

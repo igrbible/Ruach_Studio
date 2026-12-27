@@ -24253,8 +24253,15 @@ const tr96 = await ev(`(async () => {
     const wipe = m2 && [...m2.querySelectorAll(".hm-item")].find((b) => /Wipe out/.test(b.textContent));
     if (wipe) wipe.click();
     let no = null; for (let i = 0; i < 30 && !(no = document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-no")); i++) await wait(50);
-    o.asked = !!no; if (no) no.click();
+    o.asked = !!no; o.wipe = no ? no.closest(".hd-back").textContent : ""; if (no) no.click();
     await wait(200);
+    // HERESY 3548: the trash's own term and a take's own Delete say what becomes of the films; answered no, nothing is sent
+    const says = async () => { let n = null; for (let i = 0; i < 40 && !(n = document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-no")); i++) await wait(50); const t = n ? n.closest(".hd-back").textContent : ""; if (n) n.click(); await wait(300); return t; };
+    const sel = document.getElementById("collTrashDays"); sel.value = "7"; sel.dispatchEvent(new Event("change", { bubbles: true })); o.term = await says(); o.termBack = sel.value;
+    document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+    if (!document.getElementById("deleteTake")) { const t = document.querySelector("#libList .take .take-main, #libList .take"); if (t) t.click(); await wait(600); }
+    const del = document.getElementById("deleteTake"); if (del) del.click(); o.del = del ? await says() : "";
+    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(300);
     o.sent = sent.join(",");
   }
   o.def = [...(document.getElementById("defTrashDays") || { options: [] }).options].map((x) => x.value).join(",");
@@ -24264,6 +24271,8 @@ const tr96 = await ev(`(async () => {
 check("The trash's own menu: everything back where it stood (restore-all) and the trash wiped out for good, the second asked first (no: nothing sent); never, 7, 14 or 30 days in Engine → Defaults as in the Librarian",
   tr96.place && /Everything back/.test(tr96.items) && /Wipe out the trash for good/.test(tr96.items) && tr96.sent === "restore-all" && tr96.asked &&
   tr96.def === "0,7,14,30" && tr96.lib === "0,7,14,30", JSON.stringify(tr96));
+check("  the questions say what becomes of the films (3548): wiped out or deleted by hand they go too, by the trash's own term they stay; no, and the term is as it was",
+  /Their clips and reels from the Videographer go too/.test(tr96.wipe) && /The Videographer's clips and reels stay/.test(tr96.term) && tr96.termBack === "0" && /Its clips and reels from the Videographer go too/.test(tr96.del), JSON.stringify([tr96.wipe, tr96.term, tr96.termBack, tr96.del]));
 // HERESY 1998 (Viktor 01.11.2026: «Для Корзин и Скрытые добавь иконки… Для "Все пространства" можно 📯… К нодам… нашим SVG стилем»)
 const ic98 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
@@ -45242,7 +45251,7 @@ section("The Librarian's column heads sort and the trash is sorted out by where 
     g.big === "alpha,Bravo,delta,Charlie" && g.small === "Charlie,delta,Bravo,alpha" && g.since === "delta,Bravo,Charlie,alpha" && g.ttitle === "alpha,Bravo,Charlie,delta" && g.tsort === "title", gi);
   check("  a chip shows only its takes; Select all ticks those two; with none ticked the red button says and deletes the two shown (asked first), not the whole trash",
     g.probes && g.probes.titles === "alpha,delta" && g.probes.on === "Probes G86" && g.probes.btn === "Delete the 2 shown for good" && g.ticked === 2 && g.btnTicked === "Delete 2 for good" &&
-    /Delete for good: 2 takes/.test(g.ask) && g.sent && g.sent.op === "empty" && JSON.stringify(g.sent.items.map((i) => i.name).sort()) === '["u2","u4"]', gi);
+    /Delete for good: 2 takes/.test(g.ask) && /Their clips and reels from the Videographer go too/.test(g.ask) && g.sent && g.sent.op === "empty" && JSON.stringify(g.sent.items.map((i) => i.name).sort()) === '["u2","u4"]', gi);
   check("  «Not in a workspace» shows the one that stood in none; All the whole trash again, the red button «Wipe out the trash»",
     g.none === "Charlie" && g.all === 4 && g.btnAll === "Wipe out the trash", gi);
 }
@@ -47146,6 +47155,7 @@ section("The Broadcaster (3519): off as it comes; on, its name right of the Libr
     o.tab = !!$("tabRadio"); o.face = face(N[0]); o.row = !!(await menu(N[0])); await shut(); o.bar = $("collRadio").hidden; o.filters = HB.filters().length; o.free = !$("radioOn").disabled && !$("radioOn").checked;`);
   const on19 = await r19(`const N = ${names19}; await flip(true);
     const t = $("tabRadio"); o.tab = !!t && t.previousElementSibling && t.previousElementSibling.dataset.tab; o.air = t.classList.contains("is-air");
+    window.RuachI18n.set("he"); await wait(400); const cs = getComputedStyle(t); o.dot = [parseFloat(cs.paddingLeft) > parseFloat(cs.paddingRight), /at 7px/.test(cs.backgroundImage)].join(); window.RuachI18n.set("en"); await wait(300);
     const was = window.open; let url = ""; window.open = (u, n) => { url = u + " " + n; return null; }; t.click(); window.open = was; o.url = url;
     o.none = face(N[0]);
     const it = await menu(N[0]); o.row = !!it; if (it) { it.click(); await wait(200); const s = [...document.querySelectorAll(".hm-menu")].pop(); o.sub = [...s.querySelectorAll(".hm-label")].map((x) => x.textContent).join("|"); s.querySelector(".hm-item").click(); await wait(500); }
@@ -47158,6 +47168,7 @@ section("The Broadcaster (3519): off as it comes; on, its name right of the Libr
   const sent19 = (await (await fetch(BASE + "mock/requests")).json()).filter((x) => /^\/lab\/radio\//.test(x.path || ""));
   check("off as it comes: no room in the bar, no headphones, no menu row, no button, no filter; the switch waits in Engine \u2192 Defaults", !off19.err && !off19.tab && off19.face === "" && !off19.row && off19.bar && off19.filters === 0 && off19.free, JSON.stringify(off19));
   check("on: the Broadcaster right of the Librarian, lit while a channel is on the air", !on19.err && on19.tab === "collection" && on19.air, JSON.stringify(on19));
+  check("  in Hebrew the dot goes to the other side with its room, not onto the name (3548)", on19.dot === "true,true", on19.dot);
   check("  its button opens a window of its own, with the page's language and light", /:17999\/\?.*lang=en.*theme=(night|day).* ruach-broadcaster$/.test(on19.url || ""), on19.url);
   check("  a take on no channel: grey headphones; the menu's Radio names the channels", /^false\|0\|false/.test(on19.none || "") && /^Living Water 3519\|Red Line 3519\|Next on the air/.test(on19.sub || ""), on19.none + " " + on19.sub);
   check("  a channel chosen: one dot, there and not on the other; the filter has all and each channel", /^true\|1\|false/.test(on19.one || "") && on19.has === "true,true,false" && on19.filters === "__radio,__radio:psalms,__radio:rock", JSON.stringify(on19));

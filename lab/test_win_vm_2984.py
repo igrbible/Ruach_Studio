@@ -98,8 +98,13 @@ with tempfile.TemporaryDirectory() as d:
     check(not (out / ".work").exists(), "no ffmpeg: the work folder gone after")
 
     p, out, calls = split(withbin, "vocals", "ffmpeg")
+    check(p.returncode == 0 and len(calls) == 1 and calls[0]["output_format"] == "WAV" and calls[0]["use_soundfile"],   # HERESY 3542: floats everywhere, never pydub's 16 bits
+          "ffmpeg on PATH: the same work files, through soundfile" + ("" if p.returncode == 0 else " · " + p.stderr[-400:]))
+    os.environ["LAB_SPLIT_RATE"] = "take"
+    p, out, calls = split(withbin, "vocals", "ffmpeg-old")
+    del os.environ["LAB_SPLIT_RATE"]
     check(p.returncode == 0 and len(calls) == 1 and calls[0]["output_format"] == "FLAC" and not calls[0]["use_soundfile"],
-          "ffmpeg on PATH: the call as it was, FLAC through audio-separator's own writer" + ("" if p.returncode == 0 else " · " + p.stderr[-400:]))
+          "LAB_SPLIT_RATE=take: the call as it was until 3542, FLAC through audio-separator's own writer" + ("" if p.returncode == 0 else " · " + p.stderr[-400:]))
 
 
 # ── the ticker: one file's own part ──────────────────────────────────────────────────────────────────────────────

@@ -16,6 +16,7 @@ import torch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # lab/, for paths
 import paths  # noqa: E402   HERESY 2330: where the weights live
+import stem_engines  # noqa: E402   HERESY 3542: the rate the separator is given
 from semantic import SemanticTokenizer  # noqa: E402
 import tracks  # noqa: E402   (HERESY 1626: a set's tracks as WAV files or packed into parquet)
 from vae import SAMPLE_RATE, YuE2VAE  # noqa: E402
@@ -300,8 +301,9 @@ def stems(set_folder, kit, cot="off", device="cuda", only=None, transcriber="she
     work = os.path.join(cache_dir, ".stems-work")
     os.makedirs(work, exist_ok=True)
     t0 = time.time()
+    rate = stem_engines.split_rate(SAMPLE_RATE)          # HERESY 3542: the separator's own 44.1 kHz (stereo48 brings its stems back), not the set's 48
     sep = Separator(model_file_dir=os.path.join(kit, paths.REFINER_SEPARATION, "roformer"), output_dir=work, output_format="WAV",
-                    sample_rate=SAMPLE_RATE, log_level=30)
+                    sample_rate=rate, log_level=30)
     sep.load_model(model_filename=ROFORMER)
     tok = SemanticTokenizer(head_path(kit), os.path.join(kit, paths.MISC, "MERT-v2-FullSong")).to(device)   # HERESY 3328: the v9 head
     print(f"stems: separator and MERT head ready in {time.time() - t0:.0f} s; {len(todo)} tracks", flush=True)
@@ -331,7 +333,7 @@ def stems(set_folder, kit, cot="off", device="cuda", only=None, transcriber="she
                 ok, what = _transcribe(exe, gguf, path, stem_sheet_path(set_folder, stem, name, cot, transcriber), cot, transcriber, by_key)
                 said.append(f"{name} sheet {what} characters" if ok else f"{name}: no sheet ({what})")
         target = stems_path(set_folder, stem)
-        save_file(out, target + ".part", metadata={"filename": stem + ".wav", "separator": ROFORMER, "latent_space_version": VERSION,
+        save_file(out, target + ".part", metadata={"filename": stem + ".wav", "separator": ROFORMER, "separator_rate": str(rate), "latent_space_version": VERSION,
                                                     "software": "ruach-studio lab/trainer/cache.py"})
         os.replace(target + ".part", target)
         for p in files:

@@ -218,19 +218,19 @@ check(ask(PORT, "/a/live.mp3", "HEAD")[0] == 200, "our own stream beside it")
 # ---- what registers and old radios read
 c, h, _ = ask(PORT, "/a/live.mp3", "HEAD")
 h = h.lower()
-check(c == 200 and "content-type: audio/mpeg\r\n" in h and "accept-ranges: none" in h and "icy-name: alpha" in h and "icy-genre: rock,folk,ai-generated" in h and "icy-br: 128\r\n" in h and "icy-pub: 0" in h and f"icy-url: http://radio.test/a\r\n" in h and "ice-audio-info: channels=2;samplerate=48000;bitrate=128" in h
+check(c == 200 and "content-type: audio/mpeg\r\n" in h and "accept-ranges: none" in h and "icy-name: alpha" in h and "icy-genre: rock,folk,ai-generated" in h and "icy-br: 128\r\n" in h and "icy-pub: 0" in h and f"icy-url: http://radio/a\r\n" in h and "ice-audio-info: channels=2;samplerate=48000;bitrate=128" in h
       and "\r\nicy-metaint:" not in h and "content-length" not in h, "HEAD says what a register asks for" + ("" if "icy-genre: rock,folk,ai-generated" in h else " " + h))
 x = socket.create_connection(("127.0.0.1", PORT), timeout=5)
-x.sendall(b"GET /a/live.mp3 HTTP/1.0\r\nHost: radio.test\r\nRange: bytes=0-\r\nIcy-MetaData: 1\r\n\r\n")
+x.sendall(b"GET /a/live.mp3 HTTP/1.0\r\nHost: radio\r\nRange: bytes=0-\r\nIcy-MetaData: 1\r\n\r\n")
 b = hear(x, 1.5)
 x.close()
 check(b.startswith(b"HTTP/1.1 200 OK") and b"icy-metaint: 16000" in b and b"chunked" not in b.lower()[:900] and b"icy 200" not in b.lower()[:20], "an old player with HTTP/1.0 and a Range: 200, titles as it asked, no chunks")
 c, h, b = ask(PORT, "/status-json.xsl")
 i = json.loads(b)["icestats"]
-check(c == 200 and "application/json" in h and i["source"]["listenurl"] == "http://radio.test/a/live.mp3" and i["source"]["server_type"] == "audio/mpeg" and i["source"]["bitrate"] == 128 and i["source"]["title"] and i["server_id"] == "Ruach Studio Radio", "the state in Icecast's own form")
+check(c == 200 and "application/json" in h and i["source"]["listenurl"] == "http://radio/a/live.mp3" and i["source"]["server_type"] == "audio/mpeg" and i["source"]["bitrate"] == 128 and i["source"]["title"] and i["server_id"] == "Ruach Studio Radio", "the state in Icecast's own form")
 check(ask(PORT, "/status.xsl")[0] == 200 and b"/a/live.mp3" in ask(PORT, "/status.xsl")[2], "and for a person's eye")
 c, h, b = ask(PORT, "/a/listen.m3u")
-check("Content-Type: audio/x-mpegurl\r\n" in h and b.endswith(b"http://radio.test/a/live.mp3\n") and "audio/x-scpls" in ask(PORT, "/a/listen.pls")[1], ".m3u and .pls, a plain address in both")
+check("Content-Type: audio/x-mpegurl\r\n" in h and b.endswith(b"http://radio/a/live.mp3\n") and "audio/x-scpls" in ask(PORT, "/a/listen.pls")[1], ".m3u and .pls, a plain address in both")
 
 # ---- a setting that wants another air waits for the song's end; asked to end, it writes down what sounded
 now = j("a")["now"]

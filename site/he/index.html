@@ -94,7 +94,14 @@
      ◐ as the screen has it (no data-theme, the default), the sun for day, the moon for night; their titles are the button's words */
   .theme .th { display: none; pointer-events: none; }
   :root:not([data-theme]) .theme .th-auto, :root[data-theme="light"] .theme .th-day, :root[data-theme="dark"] .theme .th-night { display: block; }
+  .langs, .theme { flex: none; }
+  /* 27.12.2026: on a wide screen every section's name keeps its line; German, Portuguese and Greek, the longest, stand a little closer */
+  @media (min-width: 1200px) { .bar nav a { white-space: nowrap; } :root:is(:lang(de), :lang(pt), :lang(el)) :is(.bar .wrap, .bar nav) { gap: 14px; } }
+  @media (max-width: 1199px) { .bar nav { gap: 12px; font-size: 14px; } .bar .wrap { gap: 14px; } }
   @media (max-width: 860px) { .bar nav { display: none; } .theme { margin-left: auto; } }
+  /* 27.12.2026: where the longer names no longer fit beside the two buttons, the page ran past the screen */
+  @media (max-width: 885px) { :root:is(:lang(ru), :lang(it), :lang(pt), :lang(de)) .bar nav { display: none; } :root:is(:lang(ru), :lang(it), :lang(pt), :lang(de)) .theme { margin-left: auto; } }
+  @media (max-width: 960px) { :root:lang(el) .bar nav { display: none; } :root:lang(el) .theme { margin-left: auto; } }
 
   /* the hero */
   .hero { padding-top: 56px; padding-bottom: 28px; text-align: center; }   /* the sides stay the .wrap's gutter */
@@ -323,6 +330,7 @@
   .dl-table td:first-child, .dl-table td:not(:first-child), .dl-table th:not(:first-child) { white-space: normal; }
   .dl-table td:not(:first-child), .dl-table th:not(:first-child) { min-width: 6.5em; }
   .dl-table table { min-width: 0; }
+  @media (min-width: 1100px) { .dl-table td:not(:first-child) { white-space: nowrap; } }   /* 27.12.2026: on a wide screen there is room for «needs 24 GB» on one line */
   .ring-note { color: var(--soft); font-size: .92em; margin: 14px 0 0; }
   .ring-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: color-mix(in srgb, var(--paper) 94%, transparent);
     backdrop-filter: blur(12px); border-top: 1px solid var(--rule); box-shadow: 0 -8px 30px rgba(0, 0, 0, .12); }
@@ -505,6 +513,7 @@
   .vocab-open { flex: none; font: inherit; font-weight: 600; height: 42px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--amber);
                 background: var(--amber); color: var(--on-amber); cursor: pointer; }
   .vocab-open:hover { filter: brightness(1.08); }
+  @media (max-width: 1040px) { .vocab-call:has(.vocab-open-2) { flex-direction: column; align-items: flex-start; } .vocab-btns { max-width: 100%; } }   /* 27.12.2026: three buttons beside the words ran past a tablet's screen */
   @media (max-width: 700px) { .vocab-call { flex-direction: column; align-items: flex-start; } .vocab-btns { max-width: 100%; } .vocab-btns .vocab-open { flex: 0 1 auto; max-width: 100%; height: auto; min-height: 42px; padding-top: 8px; padding-bottom: 8px; white-space: normal; text-align: start; } }
   .vocab-modal { position: fixed; inset: 0; z-index: 50; background: rgba(10, 10, 10, .55); display: flex; align-items: center; justify-content: center;
                  padding: 3vh 2vw; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
@@ -545,7 +554,7 @@
   .pdf-why { margin: 0 auto auto; font-size: .9rem; }
   @media (max-width: 560px) { .pdf-bar { gap: 8px; } .pdf-slide { flex: 1 0 100%; order: 3; } .pdf-dl { margin-inline-start: 0; width: 100%; text-align: center; }
                               .pdf-stage { padding: 8px; } }
-  .vocab-head button:focus-visible, .why-modal iframe:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+  .vocab-head button:focus-visible, .vocab-modal iframe:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
 
   /* ---------------------------------------------------------------- HERESY 2026 (Viktor 02.11.2026: «пересмотри дизайн. Если имеешь фантазию,
      придерживаясь строгости, добавить немного гламура, чтобы страница очаровала не только информацией, но и своим видом»): the Studio's own face
@@ -567,6 +576,28 @@
   @media (max-width: 860px) { .nums { grid-template-columns: repeat(2, 1fr); } .nums div:last-child { grid-column: auto; } }
   .ring-table th:first-child::first-letter { text-transform: uppercase; }
   .dl-table th:not(:first-child) { white-space: nowrap; }    /* the column sets the width (his law: the box breaks the line, not a ceiling); its first line to the edge, not balanced */
+  /* 27.12.2026: the Analog Gateway, a dark room of its own whatever the theme, lit by the needles */
+  .gw { --ink: #f6efe4; --soft: #d3c8b8; --faint: #a89c8b; --rule: #453a2c; --amber: #f5b53d; --on-amber: #1b140a; position: relative; margin: 84px 0 0; padding: 0; color: var(--ink);
+    background: radial-gradient(90% 60% at 50% 18%, #3a2a12 0%, #1b1611 46%, #100e0c 100%); overflow: hidden; scroll-margin-top: 52px; }
+  .gw-pic { max-width: 1400px; margin: 0 auto; }
+  .gw-pic img { display: block; width: 100%; height: auto; -webkit-mask-image: linear-gradient(#000 52%, transparent 90%), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(#000 52%, transparent 90%), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-composite: intersect; }
+  .gw-in { position: relative; max-width: 1180px; margin: -34px auto 0; padding: 0 24px 64px; text-align: center; }
+  .gw-kicker { margin: 0 0 10px; color: var(--amber); font-size: 14px; letter-spacing: .14em; text-transform: uppercase; }
+  :lang(he) .gw-kicker, :lang(ja) .gw-kicker, :lang(zh) .gw-kicker { letter-spacing: .04em; }
+  .gw h2 { margin: 0 0 18px; font-size: clamp(30px, 4.8vw, 58px); line-height: 1.12; font-weight: 600; background: linear-gradient(180deg, #fff3d6, #f5b53d 78%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .gw-lead { margin: 0 auto 34px; max-width: 940px; color: var(--soft); font-size: clamp(17px, 1.7vw, 20px); text-wrap: pretty; }
+  .gw-nums { display: grid; grid-template-columns: 1fr 1fr 1.25fr 1.6fr; gap: 14px; margin: 0 0 30px; }
+  .gw-nums div { padding: 18px 16px; border: 1px solid var(--rule); border-radius: 14px; background: rgba(255, 214, 140, .045); }
+  .gw-nums b { display: block; margin: 0 0 6px; font: 600 27px/1.15 "Tektur", "GFS Didot", "David CLM", "Noto Sans", system-ui, sans-serif; color: var(--amber); white-space: nowrap; }
+  .gw-nums span { color: var(--soft); font-size: 14.5px; line-height: 1.4; }
+  .gw-card { display: flex; align-items: center; gap: 28px; text-align: start; padding: 24px 26px; border: 1px solid #6b5128; border-radius: 16px; background: linear-gradient(120deg, rgba(245, 181, 61, .13), rgba(245, 181, 61, .03)); }
+  .gw-card > div:first-child { flex: 1; }
+  .gw-card h3 { margin: 0 0 6px; font-size: 23px; color: var(--ink); } .gw-card p { margin: 0; color: var(--soft); font-size: 16px; } .gw-card .gw-by { color: var(--faint); font-size: 14px; margin: 0 0 4px; }
+  .gw .vocab-btns { flex-direction: column; } .gw .vocab-open { display: inline-flex; align-items: center; justify-content: center; }
+  .gw-fine { margin: 20px auto 0; color: var(--faint); font-size: 14px; }
+  @media (max-width: 980px) { .gw-nums { grid-template-columns: 1fr 1fr; } .gw-card { flex-direction: column; align-items: stretch; } .gw .vocab-btns { flex-direction: row; } }
+  @media (max-width: 560px) { .gw-in { margin-top: -8px; padding: 0 16px 44px; } .gw-nums { grid-template-columns: 1fr; } .gw .vocab-btns { flex-direction: column; } }
   /* the bar: the logo in the page's language, a shadow once the page moves */
   .bar .mark { gap: 0; }
   .bar .mark svg { height: 24px; width: auto; display: block; }
@@ -658,7 +689,7 @@
   .cmp-table thead th { text-align: end; vertical-align: bottom; font-weight: 600; color: var(--ink); }
   .cmp-table thead th:first-child { text-align: start; font-weight: 500; color: var(--soft); }
   .cmp-table thead th:not(:first-child) { white-space: nowrap; }   /* a generator's name on one line; on a phone the table scrolls in its box */
-  .cmp-table tbody td:first-child { min-width: 210px; color: var(--soft); }
+  .cmp-table tbody td:first-child { min-width: 210px; color: var(--soft); white-space: normal; }   /* 27.12.2026: a long name of a measure wraps, so the last generator stays in the frame in every language */
   .cmp-table tbody td:not(:first-child) { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
   .cmp-table .cmp-ftw { background: color-mix(in oklab, var(--amber) 7%, transparent); }
   .cmp-table .cmp-bare { border-inline-start: 2px solid var(--amber); }
@@ -897,6 +928,7 @@
   [dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3, [dir="rtl"] .nums b, [dir="rtl"] .ghs b, [dir="rtl"] .ring-table thead tr:first-child th:first-child,
   [dir="rtl"] .stereo-table thead tr:first-child th:first-child { font-family: "Tektur", "GFS Didot", "David CLM", "Noto Sans Hebrew", "Noto Sans", system-ui, sans-serif; }
   [dir="rtl"] code { direction: ltr; unicode-bidi: isolate; }
+  [dir="rtl"] bdi[dir="ltr"] { white-space: nowrap; }   /* 27.12.2026: a number and its unit, «8–20 kHz», on one line */
 
   /* the logo «נפחות רוח» (final 06.11.2026): taller than the Latin line, so the hero's and the bar's are held to the
      Latin one's weight */
@@ -966,7 +998,7 @@
       <p class="sl4">סוס העבודה שלך עם כמה GPU, על החומרה שלך</p>
     </div>
     <p class="lead">אולפן שלם סביב <b>YuE2</b>, מודל השירים הפתוח. כתוב את הסגנון ואת המילים, והנפחות מלחינה, שרה ומרנדרת את השיר על <b>ה-⁠GPU שלך</b>. השירים, המילים וההגדרות שלך לעולם לא יוצאים ממנו.</p>
-    <div class="ctas"><a target="_blank" rel="noopener" class="btn main" href="https://github.com/igrbible/Ruach_Studio">הורדה מ-⁠GitHub</a> <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio/blob/main/docs/GUIDE.md">קריאת המדריך (באנגלית)</a> <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">מודלים ב-⁠Hugging Face</a></div>
+    <div class="ctas"><a target="_blank" rel="noopener" class="btn main" href="https://github.com/igrbible/Ruach_Studio">הורדה מ-⁠GitHub</a> <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio/blob/main/docs/GUIDE.he.md">קריאת המדריך</a> <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">מודלים ב-⁠Hugging Face</a></div>
     <p class="tz-hint-p"><a class="tz-hint" href="#ftw" data-umami-event="card-hero-ftw"><span aria-hidden="true">▶</span> FTW 4.6B, המודל שלנו, יצא: YuE2, שהוגדל לעומק</a></p>   <!-- 26.11.2026: the way down to the teaser; 02.12.2026: to the model, out today -->
     <p class="tz-hint-p"><a class="tz-hint" href="/ftw-6.3b/index.he.html" data-umami-event="card-hero-ftw63"><span aria-hidden="true">●</span> השמועה אומרת: FTW 6.3B מגיע ב-⁠6 בפברואר 2027</a></p>   <!-- 23.12.2026 (Viktor: «За месяц до релиза начинаем строить слухи вокруг наших жирных весов»): the announcement -->
     <p class="star">⭐ אם הנפחות מצאה חן בעיניך, תן כוכב <a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">למאגר YuE2 Studio ב-⁠GitHub</a>.</p>
@@ -975,14 +1007,14 @@
   </section>
   <div class="wrap hero-after">
     <div class="shot"><a class="pic" href="../assets/shots/he/studio-create.webp" data-night="../assets/shots/he/studio-create-night.webp">
-      <img class="day" src="../assets/shots/he/studio-create.webp" width="1920" height="1080" alt="המוזיקאי ביום: טופס השיר, הטייק שאתה מאזין לו, וכל הטייקים">
-      <img class="night" src="../assets/shots/he/studio-create-night.webp" width="1920" height="1080" alt="המוזיקאי בלילה" loading="lazy">
+      <img class="day" src="../assets/shots/he/studio-create.webp" width="1920" height="1080" alt="המוזיקאי: טופס השיר, הטייק שאתה מאזין לו, וכל הטייקים">
+      <img class="night" src="../assets/shots/he/studio-create-night.webp" width="1920" height="1080" alt="המוזיקאי: טופס השיר, הטייק שאתה מאזין לו, וכל הטייקים" loading="lazy">
     </a></div>
 
     <div class="nums">
       <div><b>8 דק'</b><span>שירים שלמים, עד שמונה דקות</span></div>
-      <div><b>205 s</b><span>שיר של 4 דקות, קודם הפרטיטורה, על RTX 3090 אחד</span></div>
-      <div><b>9 דק'</b><span>שיר של 4 דקות על Intel Arc Pro B50, 16 GB, 70 W (בטא)</span></div>   <!-- HERESY 2030: measured 02.11.2026, 51 takes on the Arc: render a median 1.5× the song -->
+      <div><b><bdi dir="ltr">205 s</bdi></b><span>שיר של 4 דקות, קודם הפרטיטורה, על RTX 3090 אחד</span></div>
+      <div><b>9 דק'</b><span>שיר של 4 דקות על Intel Arc Pro B50, <bdi dir="ltr">16 GB, 70 W</bdi> (בטא)</span></div>   <!-- HERESY 2030: measured 02.11.2026, 51 takes on the Arc: render a median 1.5× the song -->
       <div><b>8 חדרים</b><span>ליצור, להקריא, לכתוב, ללטש, לצייר, לצלם, ללמד ולשמור</span></div>
       <div><b>200</b><span>כלים שנוסו בשמיעה</span></div>
       <div><b>13</b><span>שפות ממשק</span></div>
@@ -1008,13 +1040,13 @@
           <div>
             <p class="tz-kicker">FTW 4.6B v2 · שתים עשרה שירים, שני עיבודים לכל אחד</p>
             <h2 id="dz-title"><span class="tz-brand">האש של Ruach Studio</span> <span class="tz-joke">בסיליקון של FTW 4.6B v2</span></h2>
-            <p class="tz-what">הסיפור של Ruach Studio בשנים עשר סגנונות, באנגלית, מושר על ידי המודל שלנו מהמילים שלו וקו סגנון: שני עיבודים לכל אחד, ה-⁠💎 ראשון, גולמי מהמנוע ורק מיושר ל-⁠<bdi dir="ltr">−14</bdi> LUFS. <a target="_blank" rel="noopener" href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio">לשיר משלך בדפדפן</a>, או להאזין ל<a href="#teaser">עשרים הכרטיסים של הזירה</a> למטה, בעשרים סגנונות ובתשע שפות.</p>
+            <p class="tz-what">הסיפור של Ruach Studio בשנים עשר סגנונות, באנגלית, מושר על ידי המודל שלנו מהמילים שלו וקו סגנון: שני עיבודים לכל אחד, ה-⁠💎 ראשון אם יש כזה, גולמי מהמנוע ורק מיושר ל-⁠<bdi dir="ltr">−14 LUFS</bdi>. <a target="_blank" rel="noopener" href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio">לשיר משלך בדפדפן</a>, או להאזין ל<a href="#teaser">עשרים הכרטיסים של הזירה</a> למטה, בעשרים סגנונות ובתשע שפות.</p>
           </div>
         </div>
         <div class="tz-deck" id="dz-deck">
           <div class="tz-stage">
             <button class="tz-big" id="dz-big" type="button" aria-label="ניגון או השהיה"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-            <div class="tz-now-box" translate="no"><span class="tz-now" id="dz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · 256 chain</span></div>
+            <div class="tz-now-box" translate="no"><span class="tz-now" id="dz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · <span class="tz-dec">256 chain</span></span></div>
             <span class="tz-takes" id="dz-takes" role="group" aria-label="איזה טייק מבין השניים"><button type="button" data-take="1" class="on" aria-pressed="true">טייק 1</button><button type="button" data-take="2" aria-pressed="false">טייק 2</button></span>
             <span class="tz-time" id="dz-time" dir="ltr">0:00</span>
             <canvas class="tz-wave" id="dz-wave" dir="ltr" tabindex="0" role="slider" aria-label="המיקום בטייק" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
@@ -1037,7 +1069,7 @@
     <div class="wrap">
       <div class="ftw-grid">
         <div>
-          <p class="ftw-kicker">v2 · 13 בדצמבר 2026 · משקולות פתוחות</p>
+          <p class="ftw-kicker">v2‏ · 13 בדצמבר 2026 · משקולות פתוחות</p>
           <h2 id="ftw-title" translate="no">YuE2-RS-FTW-4.6B</h2>
           <p class="ftw-motto">YuE2, שהוגדל לעומק</p>
           <p class="ftw-stage"><span class="stage-tag" translate="no" dir="ltr">v2</span> מאומן יותר ונבחר באוזן: המודל הדיפולטי של Studio מ-⁠2.2.0. v1 נשאר ב-⁠Hugging Face לצידו.</p>
@@ -1054,10 +1086,10 @@
         </div>
       </div>
       <div class="ftw-nums">
-        <div><b>28 → 38</b><span>שכבות בכל מגדל, עשר מהן חדשות</span></div>
-        <div><b>4.64 B</b><span>פרמטרים, הוגדל מ-⁠3.63 B</span></div>
-        <div><b>3 × 3090</b><span>בבית, מ-⁠11 עד 30 בנובמבר 2026</span></div>
-        <div><b>4.88 GB</b><span>Q8_0, הקובץ שאנו ממליצים עליו; Q6_K בגודל 3.77 GB לכרטיסים של 8–12 GB</span></div>
+        <div><b><bdi dir="ltr">28 → 38</bdi></b><span>שכבות בכל מגדל, עשר מהן חדשות</span></div>
+        <div><b><bdi dir="ltr">4.64 B</bdi></b><span>פרמטרים, הוגדל מ-⁠<bdi dir="ltr">3.63 B</bdi></span></div>
+        <div><b><bdi dir="ltr">3 × 3090</bdi></b><span>בבית, מ-⁠11 עד 30 בנובמבר 2026</span></div>
+        <div><b><bdi dir="ltr">4.88 GB</bdi></b><span>Q8_0, הקובץ שאנו ממליצים עליו, לכרטיסים של <bdi dir="ltr">8 GB</bdi> ומעלה; Q6_K בגודל <bdi dir="ltr">3.77 GB</bdi> לכרטיסים קטנים יותר</span></div>
       </div>
       <div class="ftw-docs">   <!-- 02.12.2026 (Viktor: «исследование органичности; есть в визитках?»): the paper and the study, both read on the model's page -->
         <div class="ftw-doc ftw-doc-wide">   <!-- 19.12.2026: the paper of v2 -->
@@ -1097,7 +1129,7 @@
           <div>
             <p class="tz-kicker">הזירה · v2, שני טייקים לכרטיס</p>
             <h2 id="tz-title"><span class="tz-brand">FTW 4.6B</span> <span class="tz-joke">עשרים הכרטיסים של הזירה, שהושרו על ידי v2</span></h2>
-            <p class="tz-what">אותן שורות סגנון ואותן מילים ש-⁠SUNO v6, ‏Musicful והכוונונים הקודמים שלנו שרו ב<a href="#ring">זירה</a>, לפי הסדר שלה: שני טייקים של כל אחד מ-⁠v2, גולמי מהמנוע בלי מאסטר, רק מיושר ל-⁠<bdi dir="ltr">−14</bdi> LUFS כדי שתוכל להאזין להם בלי לגעת בעוצמה; רובם מפוענחים בשרשרת 256 שלנו. המתג בנגן נותן את הטייק השני ושומר עליו מכרטיס לכרטיס.</p>
+            <p class="tz-what">אותן שורות סגנון ואותן מילים ש-⁠SUNO v6, ‏Musicful והכוונונים הקודמים שלנו שרו ב<a href="#ring">זירה</a>, לפי הסדר שלה: שני טייקים של כל אחד מ-⁠v2, גולמי מהמנוע בלי מאסטר, רק מיושר ל-⁠<bdi dir="ltr">−14 LUFS</bdi> כדי שתוכל להאזין להם בלי לגעת בעוצמה; רובם מפוענחים בשרשרת 256 שלנו. המתג בנגן נותן את הטייק השני ושומר עליו מכרטיס לכרטיס.</p>
           </div>
           <figure class="tz-quote">
             <blockquote><p>“זה בטוח לא SUNO. המוזיקה נעימה ונשמעת אמיתית, ולא כמו אלימות קולית.”</p></blockquote>
@@ -1107,7 +1139,7 @@
         <div class="tz-deck" id="tz-deck">
           <div class="tz-stage">
             <button class="tz-big" id="tz-big" type="button" aria-label="ניגון או השהיה"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-            <div class="tz-now-box" translate="no"><span class="tz-now" id="tz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · 256 chain</span></div>
+            <div class="tz-now-box" translate="no"><span class="tz-now" id="tz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · <span class="tz-dec">256 chain</span></span></div>
             <span class="tz-takes" id="tz-takes" role="group" aria-label="איזה טייק מבין השניים"><button type="button" data-take="1" class="on" aria-pressed="true">טייק 1</button><button type="button" data-take="2" aria-pressed="false">טייק 2</button></span>
             <span class="tz-time" id="tz-time" dir="ltr">0:00</span>
             <canvas class="tz-wave" id="tz-wave" dir="ltr" tabindex="0" role="slider" aria-label="המיקום בטייק" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
@@ -1133,8 +1165,8 @@
       <div class="rooms">
         <article class="room"><a class="pic" href="../assets/shots/he/studio-create.webp" data-night="../assets/shots/he/studio-create-night.webp"><img class="day" src="../assets/shots/he/studio-create.webp" alt="מוזיקאי" loading="lazy"><img class="night" src="../assets/shots/he/studio-create-night.webp" alt="מוזיקאי" loading="lazy"></a>
           <div><h3>מוזיקאי</h3><p>סגנון, מילים, מצב תכנון, מפענח, LoRA על דרך מהירוק לאדום; הטייק עם הפרטיטורה שלו, הזרעים שלו וכל מה שצריך כדי ליצור אותו שוב.</p></div></article>
-        <article class="room" id="narrator"><a class="pic" href="../assets/shots/narrator.webp"><img src="../assets/shots/narrator.webp" alt="הקריין: הטקסט, הקול, המנוע, ההרצות" loading="lazy"></a>
-          <div><h3>קריין</h3><p>טקסט בקול על ה-⁠GPU שלך: פרק, ספר, תסכית, פודקאסט, בקול יציב אחד או כדיאלוג, בשתים עשרה שפות, כל אחת באותיות שלה. קורא Fish Audio Drama 3; ‏Whisper שומע כל קטע ומחזיר לקריאה חוזרת קטע שנקרא לא נכון; הטייק מחובר ב-⁠<bdi dir="ltr">−16</bdi> LUFS ומסומן כלא לאימון לעולם. ⁦Built with Fish Audio.⁩</p></div></article>   <!-- 11.11.2026 (Viktor: «и Чтеца сразу, пусть ждут релиза»), from 2.0.7, its shot from the Narrator's guide; second since 11.11 (Viktor: «Перенеси Чтеца сразу после Музыканта и перед Писателем») -->
+        <article class="room" id="narrator"><a class="pic" href="../assets/shots/he/narrator.webp" data-night="../assets/shots/he/narrator-night.webp"><img class="day" src="../assets/shots/he/narrator.webp" alt="הקריין: הטקסט, הקול, המנוע, ההרצות" loading="lazy"><img class="night" src="../assets/shots/he/narrator-night.webp" alt="הקריין: הטקסט, הקול, המנוע, ההרצות" loading="lazy"></a>
+          <div><h3>קריין</h3><p>טקסט בקול על ה-⁠GPU שלך: פרק, ספר, תסכית, פודקאסט, בקול יציב אחד או כדיאלוג, בשתים עשרה שפות, כל אחת באותיות שלה. קורא Fish Audio Drama 3; ‏Whisper שומע כל קטע ומחזיר לקריאה חוזרת קטע שנקרא לא נכון; הטייק מחובר ב-⁠<bdi dir="ltr">−16 LUFS</bdi> ומסומן כלא לאימון לעולם. ⁦Built with Fish Audio.⁩</p></div></article>   <!-- 11.11.2026 (Viktor: «и Чтеца сразу, пусть ждут релиза»), from 2.0.7, its shot from the Narrator's guide; second since 11.11 (Viktor: «Перенеси Чтеца сразу после Музыканта и перед Писателем») -->
         <article class="room"><a class="pic" href="../assets/shots/he/studio-writer.webp" data-night="../assets/shots/he/studio-writer-night.webp"><img class="day" src="../assets/shots/he/studio-writer.webp" alt="כותב" loading="lazy"><img class="night" src="../assets/shots/he/studio-writer-night.webp" alt="כותב" loading="lazy"></a>
           <div><h3>כותב</h3><p>שירים כמסמכים עם גרסאות, פרופילי טקסט, ומודל צ'אט משלך (או OpenRouter) שכותב איתך טיוטות ומשכתב אותן.</p></div></article>
         <article class="room"><a class="pic" href="../assets/shots/he/studio-post.webp" data-night="../assets/shots/he/studio-post-night.webp"><img class="day" src="../assets/shots/he/studio-post.webp" alt="מלטש" loading="lazy"><img class="night" src="../assets/shots/he/studio-post-night.webp" alt="מלטש" loading="lazy"></a>
@@ -1147,7 +1179,7 @@
           <div><h3>מאמן LoRA</h3><p>מתאמים מהשירים שלך: הסט, ההרצה, העקומות של שני החצאים עם הסבר, והאפוקים שכדאי לשמוע קודם.</p></div></article>
         <article class="room"><a class="pic" href="../assets/shots/he/studio-collection.webp" data-night="../assets/shots/he/studio-collection-night.webp"><img class="day" src="../assets/shots/he/studio-collection.webp" alt="ספרן" loading="lazy"><img class="night" src="../assets/shots/he/studio-collection-night.webp" alt="ספרן" loading="lazy"></a>
           <div><h3>ספרן</h3><p>כל טייק במרחבים: לחפש אותו, לסמן אותו בלייק, לכתוב לו הערה, לנעול אותו, לתת לו עטיפה, לשלוח אותו ל-⁠DAW שלך; ופח שיודע להחזיר.</p></div></article>
-        <article class="room"><a class="pic" href="../assets/shots/instruments.webp"><img src="../assets/shots/instruments.webp" alt="שליף הכלים" loading="lazy"></a>
+        <article class="room"><a class="pic" href="../assets/shots/he/instruments.webp" data-night="../assets/shots/he/instruments-night.webp"><img class="day" src="../assets/shots/he/instruments.webp" alt="שליף הכלים" loading="lazy"><img class="night" src="../assets/shots/he/instruments-night.webp" alt="שליף הכלים" loading="lazy"></a>
           <div><h3>השליף ♪</h3><p>200 כלים שנוסו ונשפטו בשמיעה: מה YuE2 באמת מנגן, מה יוצא לו דק, ומה הוא לא מכיר.</p></div></article>
         <article class="room"><a class="pic" href="../assets/shots/he/studio-guide.webp" data-night="../assets/shots/he/studio-guide-night.webp"><img class="day" src="../assets/shots/he/studio-guide.webp" alt="המדריך מעל המוזיקאי (F1)" loading="lazy"><img class="night" src="../assets/shots/he/studio-guide-night.webp" alt="המדריך מעל המוזיקאי (F1)" loading="lazy"></a>
           <div><h3>המדריך · F1</h3><p>הנפחות כולה מוסברת בתוך הנפחות עצמה, במרחק מקש אחד: כל חדר וכל כפתור, מה הוא עושה והמספרים שמדדנו, בשלוש עשרה שפות. נעשה בשביל שמחת היצירה, ולא בשביל שעות של חיפוש ברשת.</p></div></article>   <!-- HERESY 2030 (Viktor: «И последней Глобальный исчерпывающий гайд по F1 как ни у кого кроме нас») -->
@@ -1174,7 +1206,7 @@
       </ul>
 
       <div class="pair">
-        <figure><a class="pic" href="../assets/shots/he/babel.webp" data-night="../assets/shots/he/babel-night.webp"><img class="day" src="../assets/shots/he/babel.webp" width="580" height="736" alt="בבל בפרטיטורה: ההרצה נעצרה, ונאמר למה" loading="lazy"><img class="night" src="../assets/shots/he/babel-night.webp" width="580" height="736" alt="בבל בפרטיטורה: ההרצה נעצרה, ונאמר למה" loading="lazy"><span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a><figcaption>בבל בפרטיטורה: נתפסה 15 s אחרי תחילת ההרצה</figcaption></figure>
+        <figure><a class="pic" href="../assets/shots/he/babel.webp" data-night="../assets/shots/he/babel-night.webp"><img class="day" src="../assets/shots/he/babel.webp" width="580" height="736" alt="בבל בפרטיטורה: ההרצה נעצרה, ונאמר למה" loading="lazy"><img class="night" src="../assets/shots/he/babel-night.webp" width="580" height="736" alt="בבל בפרטיטורה: ההרצה נעצרה, ונאמר למה" loading="lazy"><span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a><figcaption>בבל בפרטיטורה: נתפסה <bdi dir="ltr">15 s</bdi> אחרי תחילת ההרצה</figcaption></figure>
         <div>
           <h3>שומר מפני זבל</h3>
           <p>כשחצי המוזיקה כותב פרטיטורה שבורה (מתאמים שנדחפו רחוק מדי עושים את זה), המנוע עוצר את ההרצה לפני שנבנית עליה מוזיקה כלשהי, תוך שניות, ואומר למה: אילו מתאמים, כמה רחוק מעבר לגבולות שלהם, ומה נכתב.</p>
@@ -1186,7 +1218,7 @@
         <div>
           <h3>מאמן LoRA משלה</h3>
           <p>הנפחות מאמנת מתאמים בעצמה, על משקלי bf16 ללא קוונטיזציה. מול AI-Toolkit של Ostris על אותו סט, ההפסד של חצי המוזיקה תואם אפוק אחר אפוק בטווח של 0.015.</p>
-          <p>דרגה 16 על 148 שירים: 2.1 s לצעד ב-⁠12 GB. דרגה 32 על 42 שירים שלמים: 6.7 s לצעד ב-⁠18 GB. על YuE2-RS-FTW-4.6B שיר שלם של שבע דקות מגיע לשיא של 14.9 GB בכרטיס.</p>
+          <p>דרגה 16 על 148 שירים: <bdi dir="ltr">2.1 s</bdi> לצעד ב-⁠<bdi dir="ltr">12 GB</bdi>. דרגה 32 על 42 שירים שלמים: <bdi dir="ltr">6.7 s</bdi> לצעד ב-⁠<bdi dir="ltr">18 GB</bdi>. על YuE2-RS-FTW-4.6B שיר שלם של שבע דקות מגיע לשיא של <bdi dir="ltr">14.9 GB</bdi> בכרטיס.</p>
         </div>
       </div>
       <div class="pair">
@@ -1197,6 +1229,33 @@
           <p>הקלד סוגר מרובע פותח בתחילת שורה, ותגיות הקטעים יוצעו לך, כמו שעורך קוד מציע את המילים שלו. סימני הטעמה שלא יושבים על תנועה מאותרים; Ctrl+F מחפש רק בתוך השדה.</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section id="gateway" class="gw" aria-labelledby="gw-title">   <!-- 27.12.2026, Viktor: «отдельным пафосным разделом "Аналоговый шлюз в Руах Студии"», with the article on the ART Pro VLA III -->
+    <div class="gw-pic"><img src="../assets/analog/vla-4-at-the-threshold.webp" width="1400" height="590" loading="lazy" alt="שני המחוגים של ART Pro VLA III בפעולה, באור ענבר, וביניהם מד הכניסה הירוק"></div>
+    <div class="gw-in">
+      <p class="gw-kicker">שפופרת אמיתית בסופה של דרך דיגיטלית</p>
+      <h2 id="gw-title">השער האנלוגי בנפחות רוח</h2>
+      <p class="gw-lead">השיר שלך יוצא מהמחשב, עובר דרך מדחס אמיתי ששפופרת זוהרת בתוכו, וחוזר הביתה באותו רגע, מיושר עד לדגימה. הנפחות מוצאת את הלולאה, שומרת על העוצמות, בודקת את מה שחזר ותולה אותו ליד המקור. המכשיר נותן את האופי שלו; המקור שלך נשאר כפי שהיה.</p>
+      <div class="gw-nums">
+        <div><b dir="ltr">0</b><span>דגימות שאבדו בשעתיים על לולאה אמיתית</span></div>
+        <div><b dir="ltr">≤ 1 %</b><span>הבדל בין מעבר לבין אותו מעבר שישה שבועות אחר כך, בלי לגעת באף כפתור</span></div>
+        <div><b dir="ltr"><bdi dir="ltr">+3</bdi>…5.5 dB</b><span>של הרמוניה שנייה בשפופרת Gold Lion לעומת זו שהגיעה מהמפעל, מ-⁠‎−24 dBFS ומעלה</span></div>
+        <div><b dir="ltr">16 · 12 · 20 · 27 · 24</b><span>Threshold, Ratio, Attack, Release, Output: שביל הזהב שלנו, בנקישות</span></div>
+      </div>
+      <div class="gw-card">
+        <div>
+          <p class="gw-by">ויקטור ז'ורומסקי ו-⁠Claude · נמדד מאוקטובר עד דצמבר 2026</p>
+          <h3>שפופרת הזהב ב-⁠ART Pro VLA III</h3>
+          <p>הכפתורים שלנו עם תצלומים, ומה עושה Genalex Gold Lion ECC81 לצליל לעומת ה-⁠12AT7 מהמפעל, במספרים: הרמוניות, דחיסה, התחממות, רעש. גם הטעויות שלנו שם, כל אחת עם התיקון שלה.</p>
+        </div>
+        <div class="vocab-btns">
+          <button class="vocab-open" id="vla-open" type="button" aria-haspopup="dialog" aria-controls="vla-modal" data-umami-event="card-vla-article">קריאת המאמר</button>
+          <a target="_blank" rel="noopener" class="vocab-open vocab-open-2" href="https://github.com/igrbible/Ruach_Studio/blob/main/docs/ANALOG-GATEWAY.md" data-umami-event="card-analog-guide">לחבר מכשיר משלך</a>
+        </div>
+      </div>
+      <p class="gw-fine">ניסיוני. עד כה הוכח על לולאה אמיתית אחת, ב-⁠Linux: ‏PreSonus Studio 24c ו-⁠ART Pro VLA III. השער כבר נמצא בגרסת הבטא הלילית ויגיע עם הגרסה הבאה. ב-⁠Windows, ב-⁠macOS ועם מכשירים אחרים עוד לא ניסה אותו איש: מתחילים בשקט, ומספרים לנו מה נשמע.</p>
     </div>
   </section>
 
@@ -1222,8 +1281,8 @@
             <tr><td>הצליל שלך</td><td>אימון LoRA על השירים שלך, בנפחות</td><td>אין אימון; עם Personas אפשר להשתמש שוב בקול ובסגנון של שיר</td></tr>
             <tr><td>מה ש-⁠YuE2 לא יכול לנגן</td><td>תזמורת MIDI לפי הפרטיטורה של הטייק עצמו (ערכות SFZ, ו-⁠Pianoteq אם הוא ברשותך), וטבע שמונח מתחת לשיר: אש, גשם, נהרות, ציפורים</td><td>—</td></tr>
             <tr><td>הכלים שלך</td><td>בונה הבנקים הופך הקלטות של כלי אחד (דודוק, שופר) לבנק SFZ: קולות, צעקות וכלים אחרים מזוהים בהאזנה ומסולקים, התווים נמצאים קליד אחר קליד, מכוונים ומקבלים נקודות לופ; ב-⁠DAW הבנק מתנגן מתחת לשיר כמצע, כדרון בסולם של השיר או כקו MIDI</td><td>—</td></tr>
-            <tr><td>כל שיא שלם</td><td>שום חיתוך ביציאה: זנבות ריוורב ארוכים והשקט נשארים שלמים; עץ המשפחה מראה איפה החיתוך הישן היה נוגס</td><td>מגיע כבר אחרי מאסטרינג (בזירה שלנו: <bdi dir="ltr">−15.5</bdi> LUFS, −3.4 dBTP)</td></tr>
-            <tr><td>אחרי הרינדור</td><td>סטמים, אנטי-זמזום, רימאסטר, אפסקייל, בדיקת מילים ומאסטר לפי יעד עוצמת שמע (Spotify −14, Apple Music −16, CD −9), הכול מקומי</td><td>סטמים ורימאסטר, בענן</td></tr>
+            <tr><td>כל שיא שלם</td><td>שום חיתוך ביציאה: זנבות ריוורב ארוכים והשקט נשארים שלמים; עץ המשפחה מראה איפה החיתוך הישן היה נוגס</td><td>מגיע כבר אחרי מאסטרינג (בזירה שלנו: <bdi dir="ltr">−15.5 LUFS</bdi>, <bdi dir="ltr">−3.4 dBTP</bdi>)</td></tr>
+            <tr><td>אחרי הרינדור</td><td>סטמים, אנטי-זמזום, רימאסטר, אפסקייל, בדיקת מילים ומאסטר לפי יעד עוצמת שמע (<bdi dir="ltr">Spotify −14</bdi>, <bdi dir="ltr">Apple Music −16</bdi>, <bdi dir="ltr">CD −9</bdi>), הכול מקומי</td><td>סטמים ורימאסטר, בענן</td></tr>
             <tr><td>מיקסר</td><td>DAW במלטש (בטא): רצועות עם EQ, גייט, קומפרסור, רוחב ושליחות, אוטומציה, סמנים, והצליל של רצועה נשמר כפריסט</td><td>Suno Studio, בדפדפן, במסלול העליון</td></tr>
             <tr><td>לראות את הצליל</td><td>הספקטרוגרמה של הטייק כולו מעל הנגן, מסונכרנת עם צורת הגל שלו: הקטעים, הבהירות והעוצמה, הספקטרום והתו שמתחת לסמן</td><td>צורת גל</td></tr>
             <tr><td>תמונות ווידאו</td><td>הצייר מצייר את העטיפה, את ה-⁠16:9 ואת ה-⁠9:16 לפי המילים שלך; הווידאוגרף (בטא) מתכנן את הקליפ, מצייר את פריימי המפתח שלו, מניע אותם עם MiniMax H3 ונותן לו לוק (3D LUT, גרעין, וינייטה)</td><td>תמונת עטיפה</td></tr>
@@ -1233,7 +1292,7 @@
             <tr><td>הקוד</td><td>פתוח (AGPL), כל שינוי ממוספר ומתועד</td><td>סגור</td></tr>
             <tr><td>הממשק</td><td>שמונה חדרים בדף אחד, בשלוש עשרה שפות, ועברית ביניהן; חלונית עזרה על כל פקד ומדריך בכל חדר; הנגן והטייקים בכל חדר; קיצורי מקשים לפעולות נפוצות; אפשר להתקין כאפליקציה</td><td>אפליקציית ווב ואפליקציות לנייד</td></tr>
             <tr class="honest"><td>ליטוש מהקופסה</td><td><b>פחות</b>: מיקס יכול לזמזם (אנטי-זמזום עוזר), המילים יכולות לסטות (בדיקת המילים מוצאת איפה), ויש כלים ש-⁠YuE2 מנגן בצליל דק או לא מנגן בכלל (אפשר ללמד אותם עם LoRA)</td><td><b>יותר</b></td></tr>
-            <tr class="honest"><td>מה צריך</td><td>GPU של NVIDIA (24 GB להכול בדיוק מלא; 12–16 GB ו-⁠8 GB עם עותקים קטנים יותר) או, לשירים ובגרסת בטא, כרטיס AMD או Intel Arc; Linux, בגרסת בטא Windows 11 וכניסוי Mac עם Apple Silicon; 30.4–33.7 GB בדיסק להתקנה</td><td>דפדפן</td></tr>
+            <tr class="honest"><td>מה צריך</td><td>GPU של NVIDIA (24 GB להכול בדיוק מלא; <bdi dir="ltr">12–16 GB</bdi> ו-⁠<bdi dir="ltr">8 GB</bdi> עם עותקים קטנים יותר) או, לשירים ובגרסת בטא, כרטיס AMD או Intel Arc; Linux, בגרסת בטא Windows 11 וכניסוי Mac עם Apple Silicon; 30.4–33.7 GB בדיסק להתקנה</td><td>דפדפן</td></tr>
           </tbody>
         </table>
       </div>
@@ -1305,19 +1364,19 @@
           <tbody>
             <tr><td>שגיאת Whisper במילים, על המיקס, % ⁠↧</td><td>23.0</td><td>26.1</td><td>21.8</td><td>24.8</td><td class="r2">19.9</td><td class="r3">20.0</td><td class="r1"><b>19.5</b></td><td>23.1</td></tr>
             <tr><td>שגיאת Whisper במילים, על הקול המופרד, % ⁠↧</td><td>29.5</td><td>33.7</td><td>28.8</td><td>31.1</td><td class="r3">24.8</td><td class="r2">21.6</td><td class="r1"><b>18.9</b></td><td>27.4</td></tr>
-            <tr><td>חול בשקט, 6–16 kHz, dB ⁠↧</td><td class="r2"><bdi dir="ltr">-17.9</bdi></td><td><bdi dir="ltr">-17.5</bdi></td><td><bdi dir="ltr">-17.3</bdi></td><td><bdi dir="ltr">-17.3</bdi></td><td class="r1"><b><bdi dir="ltr">-18.1</bdi></b></td><td class="r3"><bdi dir="ltr">-17.6</bdi></td><td><bdi dir="ltr">-14.8</bdi></td><td><bdi dir="ltr">-15.7</bdi></td></tr>
+            <tr><td>חול בשקט, <bdi dir="ltr">6–16 kHz</bdi>, dB ⁠↧</td><td class="r2"><bdi dir="ltr">-17.9</bdi></td><td><bdi dir="ltr">-17.5</bdi></td><td><bdi dir="ltr">-17.3</bdi></td><td><bdi dir="ltr">-17.3</bdi></td><td class="r1"><b><bdi dir="ltr">-18.1</bdi></b></td><td class="r3"><bdi dir="ltr">-17.6</bdi></td><td><bdi dir="ltr">-14.8</bdi></td><td><bdi dir="ltr">-15.7</bdi></td></tr>
             <tr><td>טונים עומדים אקראיים ⁠↧</td><td>2.15</td><td class="r1"><b>1.6</b></td><td>2.23</td><td>2.27</td><td class="r3">2.0</td><td>4.33</td><td class="r2">1.9</td><td>2.2</td></tr>
-            <tr><td>זמזום ה-⁠25 Hz של המפענח בגבוהים, dB ⁠↧</td><td>11.6</td><td class="r3">11.1</td><td>11.5</td><td>11.6</td><td>11.6</td><td>11.4</td><td class="r1"><b>8.0</b></td><td class="r2">8.3</td></tr>
+            <tr><td>זמזום ה-⁠<bdi dir="ltr">25 Hz</bdi> של המפענח בגבוהים, dB ⁠↧</td><td>11.6</td><td class="r3">11.1</td><td>11.5</td><td>11.6</td><td>11.6</td><td>11.4</td><td class="r1"><b>8.0</b></td><td class="r2">8.3</td></tr>
             <tr><td>קליקים ⁠↧</td><td>34.5</td><td class="r3">32.8</td><td>34.7</td><td>35.3</td><td class="r2">31.9</td><td class="r1"><b>27.7</b></td><td>33.8</td><td>33.4</td></tr>
             <tr><td>רצפי קליפינג ⁠↧</td><td class="r1"><b>0.0</b></td><td class="r1"><b>0.0</b></td><td class="r1"><b>0.0</b></td><td class="r1"><b>0.0</b></td><td class="r1"><b>0.0</b></td><td class="r1"><b>0.0</b></td><td class="r1"><b>0.0</b></td><td class="r1"><b>0.0</b></td></tr>
             <tr><td>רצפת הרעש, העשירית השקטה ביותר, dBFS ⁠↧</td><td><bdi dir="ltr">-27.1</bdi></td><td class="r1"><b><bdi dir="ltr">-28.2</bdi></b></td><td><bdi dir="ltr">-26.6</bdi></td><td><bdi dir="ltr">-27.0</bdi></td><td class="r3"><bdi dir="ltr">-27.6</bdi></td><td class="r2"><bdi dir="ltr">-27.7</bdi></td><td><bdi dir="ltr">-25.2</bdi></td><td><bdi dir="ltr">-26.6</bdi></td></tr>
             <tr><td>הקצה העליון של הספקטרום, kHz ⁠↥</td><td>15.2</td><td>14.7</td><td>15.1</td><td>14.9</td><td>14.8</td><td class="r2">15.8</td><td class="r3">15.3</td><td class="r1"><b>17.9</b></td></tr>
             <tr><td>תדר הדעיכה 95%, kHz ⁠↥</td><td>1.7</td><td>1.7</td><td>2.0</td><td class="r3">2.2</td><td>2.1</td><td class="r3">2.2</td><td class="r1"><b>2.6</b></td><td class="r2">2.5</td></tr>
-            <tr><td>חלק הסאב 20–60 Hz, dB ⁠↥</td><td><bdi dir="ltr">-10.0</bdi></td><td class="r3"><bdi dir="ltr">-9.8</bdi></td><td><bdi dir="ltr">-10.4</bdi></td><td><bdi dir="ltr">-9.9</bdi></td><td class="r2"><bdi dir="ltr">-9.6</bdi></td><td><bdi dir="ltr">-10.0</bdi></td><td><bdi dir="ltr">-10.2</bdi></td><td class="r1"><b><bdi dir="ltr">-8.6</bdi></b></td></tr>
+            <tr><td>חלק הסאב <bdi dir="ltr">20–60 Hz</bdi>, dB ⁠↥</td><td><bdi dir="ltr">-10.0</bdi></td><td class="r3"><bdi dir="ltr">-9.8</bdi></td><td><bdi dir="ltr">-10.4</bdi></td><td><bdi dir="ltr">-9.9</bdi></td><td class="r2"><bdi dir="ltr">-9.6</bdi></td><td><bdi dir="ltr">-10.0</bdi></td><td><bdi dir="ltr">-10.2</bdi></td><td class="r1"><b><bdi dir="ltr">-8.6</bdi></b></td></tr>
             <tr><td>עוצמה כפי שנמסרה, LUFS ⁠→ ⁠−14</td><td><bdi dir="ltr">-14.6</bdi></td><td><bdi dir="ltr">-14.8</bdi></td><td class="r2"><bdi dir="ltr">-14.4</bdi></td><td><bdi dir="ltr">-14.7</bdi></td><td><bdi dir="ltr">-14.7</bdi></td><td class="r3"><bdi dir="ltr">-14.5</bdi></td><td class="r1"><b><bdi dir="ltr">-14.3</bdi></b></td><td><bdi dir="ltr">-15.5</bdi></td></tr>
             <tr><td>שיא אמיתי כפי שנמסר, dBTP ⁠→ ⁠−1.0</td><td><bdi dir="ltr">-0.3</bdi></td><td><bdi dir="ltr">-0.1</bdi></td><td><bdi dir="ltr">-0.2</bdi></td><td><bdi dir="ltr">-0.1</bdi></td><td><bdi dir="ltr">-0.2</bdi></td><td><bdi dir="ltr">-0.2</bdi></td><td><bdi dir="ltr">-0.5</bdi></td><td class="r1"><b><bdi dir="ltr">-3.4</bdi></b></td></tr>
-            <tr><td>חלק הבס 60–150 Hz, dB ⁠↥</td><td class="r2"><bdi dir="ltr">-4.4</bdi></td><td><bdi dir="ltr">-4.8</bdi></td><td class="r3"><bdi dir="ltr">-4.5</bdi></td><td class="r3"><bdi dir="ltr">-4.5</bdi></td><td><bdi dir="ltr">-4.8</bdi></td><td class="r1"><b><bdi dir="ltr">-4.3</bdi></b></td><td><bdi dir="ltr">-5.6</bdi></td><td><bdi dir="ltr">-6.0</bdi></td></tr>
-            <tr><td>חלק אזור הנוכחות 2–5 kHz, dB ⁠↥</td><td><bdi dir="ltr">-17.3</bdi></td><td><bdi dir="ltr">-16.9</bdi></td><td class="r2"><bdi dir="ltr">-16.2</bdi></td><td class="r2"><bdi dir="ltr">-16.2</bdi></td><td class="r3"><bdi dir="ltr">-16.3</bdi></td><td class="r1"><b><bdi dir="ltr">-16.0</bdi></b></td><td><bdi dir="ltr">-16.6</bdi></td><td><bdi dir="ltr">-17.1</bdi></td></tr>
+            <tr><td>חלק הבס <bdi dir="ltr">60–150 Hz</bdi>, dB ⁠↥</td><td class="r2"><bdi dir="ltr">-4.4</bdi></td><td><bdi dir="ltr">-4.8</bdi></td><td class="r3"><bdi dir="ltr">-4.5</bdi></td><td class="r3"><bdi dir="ltr">-4.5</bdi></td><td><bdi dir="ltr">-4.8</bdi></td><td class="r1"><b><bdi dir="ltr">-4.3</bdi></b></td><td><bdi dir="ltr">-5.6</bdi></td><td><bdi dir="ltr">-6.0</bdi></td></tr>
+            <tr><td>חלק אזור הנוכחות <bdi dir="ltr">2–5 kHz</bdi>, dB ⁠↥</td><td><bdi dir="ltr">-17.3</bdi></td><td><bdi dir="ltr">-16.9</bdi></td><td class="r2"><bdi dir="ltr">-16.2</bdi></td><td class="r2"><bdi dir="ltr">-16.2</bdi></td><td class="r3"><bdi dir="ltr">-16.3</bdi></td><td class="r1"><b><bdi dir="ltr">-16.0</bdi></b></td><td><bdi dir="ltr">-16.6</bdi></td><td><bdi dir="ltr">-17.1</bdi></td></tr>
             <tr><td>פקטור שיא, dB ⁠↥</td><td>16.2</td><td class="r1"><b>16.6</b></td><td class="r3">16.3</td><td class="r1"><b>16.6</b></td><td class="r2">16.5</td><td class="r2">16.5</td><td>15.7</td><td>14.4</td></tr>
             <tr><td>טווח עוצמה, LU ⁠↥</td><td class="r2">6.6</td><td class="r1"><b>7.1</b></td><td>6.4</td><td class="r3">6.5</td><td class="r2">6.6</td><td class="r1"><b>7.1</b></td><td>6.2</td><td>5.9</td></tr>
             <tr><td>פיזור עוצמה p95−p10, dB ⁠↥</td><td class="r3">10.8</td><td class="r1"><b>11.7</b></td><td>10.3</td><td>10.4</td><td class="r3">10.8</td><td class="r2">11.5</td><td>9.0</td><td>9.4</td></tr>
@@ -1343,25 +1402,25 @@
             <tr><td>שיא אמיתי כפי שנמסר, dBTP</td><td class="cmp-ftw">0.0</td><td class="cmp-tw">0.0</td><td class="cmp-fw24">0.0</td><td class="cmp-bare">0.0</td><td class="cmp-musicful"><bdi dir="ltr">−0.4</bdi></td><td class="cmp-suno"><bdi dir="ltr">−3.2</bdi></td><td class="cmp-minimax">0.2</td><td class="cmp-acestep"><bdi dir="ltr">−1.0</bdi></td></tr>
             <tr><td>מקדם שיא, dB</td><td class="cmp-ftw">16.1</td><td class="cmp-tw">16.3</td><td class="cmp-fw24">16.2</td><td class="cmp-bare">16.6</td><td class="cmp-musicful">16.3</td><td class="cmp-suno">14.1</td><td class="cmp-minimax">17.1</td><td class="cmp-acestep">16.3</td></tr>
             <tr><td>טווח עוצמה, LU</td><td class="cmp-ftw">5.2</td><td class="cmp-tw">6.6</td><td class="cmp-fw24">6.5</td><td class="cmp-bare">7.1</td><td class="cmp-musicful">5.9</td><td class="cmp-suno">5.7</td><td class="cmp-minimax">7.3</td><td class="cmp-acestep">5.8</td></tr>
-            <tr><td>החלק של סאב 20–60 Hz, dB</td><td class="cmp-ftw"><bdi dir="ltr">−9.1</bdi></td><td class="cmp-tw"><bdi dir="ltr">−7.7</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−7.9</bdi></td><td class="cmp-bare"><bdi dir="ltr">−9.8</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−9.8</bdi></td><td class="cmp-suno"><bdi dir="ltr">−7.4</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−9.3</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−12.1</bdi></td></tr>
-            <tr><td>החלק של בס 60–150 Hz, dB</td><td class="cmp-ftw"><bdi dir="ltr">−4.6</bdi></td><td class="cmp-tw"><bdi dir="ltr">−4.1</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−4.2</bdi></td><td class="cmp-bare"><bdi dir="ltr">−4.4</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−5.5</bdi></td><td class="cmp-suno"><bdi dir="ltr">−5.7</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−5.6</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−6.7</bdi></td></tr>
-            <tr><td>החלק של נוכחות 2–5 kHz, dB</td><td class="cmp-ftw"><bdi dir="ltr">−14.9</bdi></td><td class="cmp-tw"><bdi dir="ltr">−16.8</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−16.0</bdi></td><td class="cmp-bare"><bdi dir="ltr">−16.6</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−15.9</bdi></td><td class="cmp-suno"><bdi dir="ltr">−16.2</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−14.2</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−12.0</bdi></td></tr>
-            <tr><td>אוויר, החלק של 8–12 kHz, dB</td><td class="cmp-ftw"><bdi dir="ltr">−21.6</bdi></td><td class="cmp-tw"><bdi dir="ltr">−24.6</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−25.0</bdi></td><td class="cmp-bare"><bdi dir="ltr">−23.0</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−21.3</bdi></td><td class="cmp-suno"><bdi dir="ltr">−20.4</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−24.4</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−19.4</bdi></td></tr>
-            <tr><td>אוויר, החלק של 12–16 kHz, dB</td><td class="cmp-ftw"><bdi dir="ltr">−26.4</bdi></td><td class="cmp-tw"><bdi dir="ltr">−30.5</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−29.8</bdi></td><td class="cmp-bare"><bdi dir="ltr">−29.4</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−25.9</bdi></td><td class="cmp-suno"><bdi dir="ltr">−24.8</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−32.5</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−27.1</bdi></td></tr>
-            <tr><td>האוקטבה האחרונה, החלק של 16–20 kHz, dB</td><td class="cmp-ftw"><bdi dir="ltr">−33.1</bdi></td><td class="cmp-tw"><bdi dir="ltr">−39.0</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−40.1</bdi></td><td class="cmp-bare"><bdi dir="ltr">−39.7</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−40.1</bdi></td><td class="cmp-suno"><bdi dir="ltr">−29.9</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−91.8</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−42.0</bdi></td></tr>
+            <tr><td>החלק של סאב <bdi dir="ltr">20–60 Hz</bdi>, dB</td><td class="cmp-ftw"><bdi dir="ltr">−9.1</bdi></td><td class="cmp-tw"><bdi dir="ltr">−7.7</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−7.9</bdi></td><td class="cmp-bare"><bdi dir="ltr">−9.8</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−9.8</bdi></td><td class="cmp-suno"><bdi dir="ltr">−7.4</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−9.3</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−12.1</bdi></td></tr>
+            <tr><td>החלק של בס <bdi dir="ltr">60–150 Hz</bdi>, dB</td><td class="cmp-ftw"><bdi dir="ltr">−4.6</bdi></td><td class="cmp-tw"><bdi dir="ltr">−4.1</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−4.2</bdi></td><td class="cmp-bare"><bdi dir="ltr">−4.4</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−5.5</bdi></td><td class="cmp-suno"><bdi dir="ltr">−5.7</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−5.6</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−6.7</bdi></td></tr>
+            <tr><td>החלק של נוכחות <bdi dir="ltr">2–5 kHz</bdi>, dB</td><td class="cmp-ftw"><bdi dir="ltr">−14.9</bdi></td><td class="cmp-tw"><bdi dir="ltr">−16.8</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−16.0</bdi></td><td class="cmp-bare"><bdi dir="ltr">−16.6</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−15.9</bdi></td><td class="cmp-suno"><bdi dir="ltr">−16.2</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−14.2</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−12.0</bdi></td></tr>
+            <tr><td>אוויר, החלק של <bdi dir="ltr">8–12 kHz</bdi>, dB</td><td class="cmp-ftw"><bdi dir="ltr">−21.6</bdi></td><td class="cmp-tw"><bdi dir="ltr">−24.6</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−25.0</bdi></td><td class="cmp-bare"><bdi dir="ltr">−23.0</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−21.3</bdi></td><td class="cmp-suno"><bdi dir="ltr">−20.4</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−24.4</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−19.4</bdi></td></tr>
+            <tr><td>אוויר, החלק של <bdi dir="ltr">12–16 kHz</bdi>, dB</td><td class="cmp-ftw"><bdi dir="ltr">−26.4</bdi></td><td class="cmp-tw"><bdi dir="ltr">−30.5</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−29.8</bdi></td><td class="cmp-bare"><bdi dir="ltr">−29.4</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−25.9</bdi></td><td class="cmp-suno"><bdi dir="ltr">−24.8</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−32.5</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−27.1</bdi></td></tr>
+            <tr><td>האוקטבה האחרונה, החלק של <bdi dir="ltr">16–20 kHz</bdi>, dB</td><td class="cmp-ftw"><bdi dir="ltr">−33.1</bdi></td><td class="cmp-tw"><bdi dir="ltr">−39.0</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−40.1</bdi></td><td class="cmp-bare"><bdi dir="ltr">−39.7</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−40.1</bdi></td><td class="cmp-suno"><bdi dir="ltr">−29.9</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−91.8</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−42.0</bdi></td></tr>
             <tr><td>רוחב פס, kHz</td><td class="cmp-ftw">23.9</td><td class="cmp-tw">24.0</td><td class="cmp-fw24">22.6</td><td class="cmp-bare">21.9</td><td class="cmp-musicful">16.8</td><td class="cmp-suno">24.0</td><td class="cmp-minimax">15.6</td><td class="cmp-acestep">24.0</td></tr>
             <tr><td>תדר הדעיכה 95%, kHz</td><td class="cmp-ftw">2.5</td><td class="cmp-tw">1.4</td><td class="cmp-fw24">1.6</td><td class="cmp-bare">1.7</td><td class="cmp-musicful">1.8</td><td class="cmp-suno">1.8</td><td class="cmp-minimax">2.5</td><td class="cmp-acestep">3.6</td></tr>
-            <tr><td>חול בשקט, 6–16 kHz, dB</td><td class="cmp-ftw"><bdi dir="ltr">−15.2</bdi></td><td class="cmp-tw"><bdi dir="ltr">−18.8</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−16.7</bdi></td><td class="cmp-bare"><bdi dir="ltr">−16.6</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−15.6</bdi></td><td class="cmp-suno"><bdi dir="ltr">−15.2</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−18.4</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−16.9</bdi></td></tr>
+            <tr><td>חול בשקט, <bdi dir="ltr">6–16 kHz</bdi>, dB</td><td class="cmp-ftw"><bdi dir="ltr">−15.2</bdi></td><td class="cmp-tw"><bdi dir="ltr">−18.8</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−16.7</bdi></td><td class="cmp-bare"><bdi dir="ltr">−16.6</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−15.6</bdi></td><td class="cmp-suno"><bdi dir="ltr">−15.2</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−18.4</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−16.9</bdi></td></tr>
             <tr><td>קורלציית סטריאו בתדרים האמצעיים</td><td class="cmp-ftw">0.73</td><td class="cmp-tw">0.73</td><td class="cmp-fw24">0.73</td><td class="cmp-bare">0.74</td><td class="cmp-musicful">0.68</td><td class="cmp-suno">0.67</td><td class="cmp-minimax">0.72</td><td class="cmp-acestep">0.56</td></tr>
-            <tr><td>אות הצד ביחס לאות האמצע בבס, 20–200 Hz, dB</td><td class="cmp-ftw"><bdi dir="ltr">−17.3</bdi></td><td class="cmp-tw"><bdi dir="ltr">−19.0</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−16.5</bdi></td><td class="cmp-bare"><bdi dir="ltr">−17.4</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−13.1</bdi></td><td class="cmp-suno"><bdi dir="ltr">−12.5</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−12.1</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−16.2</bdi></td></tr>
-            <tr><td>אות הצד ביחס לאות האמצע באוויר, 8–20 kHz, dB</td><td class="cmp-ftw"><bdi dir="ltr">−8.9</bdi></td><td class="cmp-tw"><bdi dir="ltr">−11.6</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−11.3</bdi></td><td class="cmp-bare"><bdi dir="ltr">−10.6</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−7.9</bdi></td><td class="cmp-suno"><bdi dir="ltr">−9.6</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−3.1</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−11.0</bdi></td></tr>
+            <tr><td>אות הצד ביחס לאות האמצע בבס, <bdi dir="ltr">20–200 Hz</bdi>, dB</td><td class="cmp-ftw"><bdi dir="ltr">−17.3</bdi></td><td class="cmp-tw"><bdi dir="ltr">−19.0</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−16.5</bdi></td><td class="cmp-bare"><bdi dir="ltr">−17.4</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−13.1</bdi></td><td class="cmp-suno"><bdi dir="ltr">−12.5</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−12.1</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−16.2</bdi></td></tr>
+            <tr><td>אות הצד ביחס לאות האמצע באוויר, <bdi dir="ltr">8–20 kHz</bdi>, dB</td><td class="cmp-ftw"><bdi dir="ltr">−8.9</bdi></td><td class="cmp-tw"><bdi dir="ltr">−11.6</bdi></td><td class="cmp-fw24"><bdi dir="ltr">−11.3</bdi></td><td class="cmp-bare"><bdi dir="ltr">−10.6</bdi></td><td class="cmp-musicful"><bdi dir="ltr">−7.9</bdi></td><td class="cmp-suno"><bdi dir="ltr">−9.6</bdi></td><td class="cmp-minimax"><bdi dir="ltr">−3.1</bdi></td><td class="cmp-acestep"><bdi dir="ltr">−11.0</bdi></td></tr>
             <tr><td>פנורמה, dB</td><td class="cmp-ftw">6.7</td><td class="cmp-tw">5.9</td><td class="cmp-fw24">6.3</td><td class="cmp-bare">6.5</td><td class="cmp-musicful">6.5</td><td class="cmp-suno">6.5</td><td class="cmp-minimax">10.3</td><td class="cmp-acestep">6.0</td></tr>
             <tr><td>טייקים שנמדדו</td><td class="cmp-ftw">60</td><td class="cmp-tw">40</td><td class="cmp-fw24">40</td><td class="cmp-bare">40</td><td class="cmp-musicful">20</td><td class="cmp-suno">20</td><td class="cmp-minimax">40</td><td class="cmp-acestep">40</td></tr>
           </tbody>
         </table>
       </div>
       <!-- /cmp:card-study -->
-      <p class="ring-note">במה היא שונה מהטבלה למעלה: חציונים, לא ממוצעים; הקבצים כפי שנמסרו; רוחב הפס הוא התדר הגבוה ביותר בטווח 60 dB מהרמה של 1–4 kHz, לא ראש הספקטרום של הטבלה; RS-TW 2.0 הוא <bdi dir="ltr">×0.75</bdi> דרך מפענח ה-⁠Standard של m-a-p, FTW 4.6B דרך RS x3 v1 שלנו. Whisper, קליקים וטונים תועים לא היו חלק מהמחקר. כל מדידה ואיך נעשתה: המחקר בדף המודל.</p>
+      <p class="ring-note">במה היא שונה מהטבלה למעלה: חציונים, לא ממוצעים; הקבצים כפי שנמסרו; רוחב הפס הוא התדר הגבוה ביותר בטווח <bdi dir="ltr">60 dB</bdi> מהרמה של <bdi dir="ltr">1–4 kHz</bdi>, לא ראש הספקטרום של הטבלה; RS-TW 2.0 הוא <bdi dir="ltr">×0.75</bdi> דרך מפענח ה-⁠Standard של m-a-p, FTW 4.6B דרך RS x3 v1 שלנו. Whisper, קליקים וטונים תועים לא היו חלק מהמחקר. כל מדידה ואיך נעשתה: המחקר בדף המודל.</p>
       <div class="ftw-doc-acts study-go"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/he/#the-study" data-umami-event="card-ring-study">קרא את המחקר</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/he/#the-study-pdf" data-umami-event="card-ring-study-pdf">קרא את ה-⁠PDF</a></div>
       <p class="cmp-disclaimer">המחקר הזה הוא בשביל העמל המיוזע של מהנדסי סאונד, מעבדים ומוזיקאים, ו״לא״ מוחלט לחקלאי מוזיקת ה-⁠AI.</p>
       <div class="vocab-call" id="vocabulary">
@@ -1377,26 +1436,26 @@
   <section id="spectrum">
     <div class="wrap">
       <h2>מה הספקטרום אומר</h2>
-      <p class="sub">הזירה במדידה ולא בהאזנה: 280 טייקים, 40 לכל אחד מששת הצדדים שלנו, 20 של SUNO v6 ו-⁠20 של Musicful V3. כל טייק הובא קודם לרמה של <bdi dir="ltr">−14</bdi> LUFS, כך שהעוצמה לא מקנה שום יתרון, וכל עקומה היא הרמה של הטייק עצמו, פס אחר פס, ביחס להספק הכולל של אותו טייק: רק הצורה מושווית. שלנו הם הפלט הגולמי של המנוע, ושלהם מגיעים אחרי מאסטרינג, כך שחלק מהפערים שלהלן הם של המאסטרינג.</p>
+      <p class="sub">הזירה במדידה ולא בהאזנה: 300 טייקים, 40 לכל אחד מששת הצדדים שלנו, 20 של SUNO v6 ו-⁠40 של Musicful V3. כל טייק הובא קודם לרמה של <bdi dir="ltr">−14 LUFS</bdi>, כך שהעוצמה לא מקנה שום יתרון, וכל עקומה היא הרמה של הטייק עצמו, פס אחר פס, ביחס להספק הכולל של אותו טייק: רק הצורה מושווית. שלנו הם הפלט הגולמי של המנוע, ושלהם מגיעים אחרי מאסטרינג, כך שחלק מהפערים שלהלן הם של המאסטרינג.</p>
       <div class="spec-grid">
         <figure class="spec-fig">
           <a class="pic" href="/ring/spectrum/spectrum-day.png" data-night="/ring/spectrum/spectrum-night.png"><img class="g-day" src="/ring/spectrum/spectrum-day.png" width="1440" height="900" alt="הספקטרום הממוצע ב-1/3 אוקטבה של שמונת הצדדים של הזירה, מ-20 Hz עד 20 kHz" loading="lazy"><img class="g-night" src="/ring/spectrum/spectrum-night.png" width="1440" height="900" alt="הספקטרום הממוצע ב-1/3 אוקטבה של שמונת הצדדים של הזירה, מ-20 Hz עד 20 kHz" loading="lazy"></a>
-          <figcaption><h3>עקומה אחת, עד האוקטבה האחרונה</h3><p>מ-⁠100 Hz עד 10 kHz העקומות הממוצעות של כל שמונת הצדדים נשארות בטווח של 5.2 dB זו מזו. מעל 16 kHz הן נפרדות. ב-⁠38 מתוך 40 הטייקים שלו, Musicful V3 לא מחזיק שום דבר מעבר ל-⁠16 kHz: ב-⁠20 kHz הממוצע שלו עומד על <bdi dir="ltr">−90.6</bdi> dB, קיר במקום שבו לאחרים יש מדרון. SUNO v6 שומר שם למעלה הכי הרבה, <bdi dir="ltr">−31.0</bdi> dB בתחום 16–20 kHz; שלנו עומדים על <bdi dir="ltr">−39.3</bdi> עד <bdi dir="ltr">−42.3</bdi> dB, וגם הם נעצרים פה ושם ב-⁠16 kHz, ב-⁠1 עד 6 טייקים מתוך 40, הכי הרבה פעמים אצל RS-TW 2.0 ×0.9.</p></figcaption>
+          <figcaption><h3>עקומה אחת, עד האוקטבה האחרונה</h3><p>מ-⁠<bdi dir="ltr">100 Hz</bdi> עד <bdi dir="ltr">10 kHz</bdi> העקומות הממוצעות של כל שמונת הצדדים נשארות בטווח של <bdi dir="ltr">5.2 dB</bdi> זו מזו. מעל <bdi dir="ltr">16 kHz</bdi> הן נפרדות. ב-⁠38 מתוך 40 הטייקים שלו, Musicful V3 לא מחזיק שום דבר מעבר ל-⁠<bdi dir="ltr">16 kHz</bdi>: ב-⁠<bdi dir="ltr">20 kHz</bdi> הממוצע שלו עומד על <bdi dir="ltr">−90.6 dB</bdi>, קיר במקום שבו לאחרים יש מדרון. SUNO v6 שומר שם למעלה הכי הרבה, <bdi dir="ltr">−31.0 dB</bdi> בתחום <bdi dir="ltr">16–20 kHz</bdi>; שלנו עומדים על <bdi dir="ltr">−39.3</bdi> עד <bdi dir="ltr">−42.3 dB</bdi>, וגם הם נעצרים פה ושם ב-⁠<bdi dir="ltr">16 kHz</bdi>, ב-⁠1 עד 6 טייקים מתוך 40, הכי הרבה פעמים אצל RS-TW 2.0 ×0.9.</p></figcaption>
         </figure>
         <figure class="spec-fig">
           <a class="pic" href="/ring/spectrum/air-day.png" data-night="/ring/spectrum/air-night.png"><img class="g-day" src="/ring/spectrum/air-day.png" width="1440" height="900" alt="פס האוויר (8–16 kHz) והפס העליון (16–20 kHz) של כל צד, ב-dB ביחס להספק של הטייק" loading="lazy"><img class="g-night" src="/ring/spectrum/air-night.png" width="1440" height="900" alt="פס האוויר (8–16 kHz) והפס העליון (16–20 kHz) של כל צד, ב-dB ביחס להספק של הטייק" loading="lazy"></a>
-          <figcaption><h3>האוויר: אצלם בהיר יותר ב-⁠2.3 עד 4.6 dB</h3><p>בפס האוויר, 8–16 kHz, SUNO v6 עומד על <bdi dir="ltr">−19.4</bdi> ו-⁠Musicful V3 על <bdi dir="ltr">−19.6</bdi> dB מההספק של הטייקים שלהם, ששת הצדדים שלנו על <bdi dir="ltr">−21.8</bdi> עד <bdi dir="ltr">−24.0</bdi> dB. מאסטרינג מרים בדרך כלל את האוויר, ושלנו לא עברו מאסטרינג כלל: בנפחות זה תפקידו של המלטש, אחרי שהשיר כבר הושר.</p></figcaption>
+          <figcaption><h3>האוויר: אצלם בהיר יותר ב-⁠2.3 עד <bdi dir="ltr">4.6 dB</bdi></h3><p>בפס האוויר, <bdi dir="ltr">8–16 kHz</bdi>, SUNO v6 עומד על <bdi dir="ltr">−19.4</bdi> ו-⁠Musicful V3 על <bdi dir="ltr">−19.6 dB</bdi> מההספק של הטייקים שלהם, ששת הצדדים שלנו על <bdi dir="ltr">−21.8</bdi> עד <bdi dir="ltr">−24.0 dB</bdi>. מאסטרינג מרים בדרך כלל את האוויר, ושלנו לא עברו מאסטרינג כלל: בנפחות זה תפקידו של המלטש, אחרי שהשיר כבר הושר.</p></figcaption>
         </figure>
         <figure class="spec-fig">
           <a class="pic" href="/ring/spectrum/dynamics-day.png" data-night="/ring/spectrum/dynamics-night.png"><img class="g-day" src="/ring/spectrum/dynamics-day.png" width="1440" height="900" alt="פקטור שיא ב-dB וטווח עוצמה ב-LU לכל צד: הממוצע והטווח מהאחוזון ה-10 עד ה-90" loading="lazy"><img class="g-night" src="/ring/spectrum/dynamics-night.png" width="1440" height="900" alt="פקטור שיא ב-dB וטווח עוצמה ב-LU לכל צד: הממוצע והטווח מהאחוזון ה-10 עד ה-90" loading="lazy"></a>
-          <figcaption><h3>שיאים וטווח: שלנו נושמים רחב יותר</h3><p>פקטור שיא, השיא מעל הממוצע: 14.4 dB אצל SUNO v6, 15.7 dB אצל Musicful V3, ו-⁠16.2 עד 16.6 dB אצלנו. טווח עוצמה: 5.9 ו-⁠6.0 LU אצלם, 6.4 עד 7.0 LU אצלנו. RS-TW 2.0 ×0.9 הוא הרחב ביותר מבין הפיינטיונים שלנו, 16.6 dB ו-⁠7.0 LU, רחב כמו YuE2-3B המקורי (16.5 dB, 7.0 LU): הטקטוניקה שלו, במספרים. <bdi dir="ltr">×0.75</bdi> מהודק יותר, 16.2 dB ו-⁠6.6 LU.</p></figcaption>
+          <figcaption><h3>שיאים וטווח: שלנו נושמים רחב יותר</h3><p>פקטור שיא, השיא מעל הממוצע: <bdi dir="ltr">14.4 dB</bdi> אצל SUNO v6, 15.7 dB אצל Musicful V3, ו-⁠16.2 עד <bdi dir="ltr">16.6 dB</bdi> אצלנו. טווח עוצמה: 5.9 ו-⁠<bdi dir="ltr">6.0 LU</bdi> אצלם, 6.4 עד <bdi dir="ltr">7.0 LU</bdi> אצלנו. RS-TW 2.0 ×0.9 הוא הרחב ביותר מבין הפיינטיונים שלנו, <bdi dir="ltr">16.6 dB</bdi> ו-⁠<bdi dir="ltr">7.0 LU</bdi>, רחב כמו YuE2-3B המקורי (<bdi dir="ltr">16.5 dB</bdi>, <bdi dir="ltr">7.0 LU</bdi>): הטקטוניקה שלו, במספרים. <bdi dir="ltr">×0.75</bdi> מהודק יותר, <bdi dir="ltr">16.2 dB</bdi> ו-⁠<bdi dir="ltr">6.6 LU</bdi>.</p></figcaption>
         </figure>
         <figure class="spec-fig">
           <a class="pic" href="/ring/spectrum/psalm-day.png" data-night="/ring/spectrum/psalm-night.png"><img class="g-day" src="/ring/spectrum/psalm-day.png" width="1440" height="900" alt="הספקטרום ב-1/3 אוקטבה של תהילים 22 ביוונית בארבע עוצמות של ה-Tsunami Wave" loading="lazy"><img class="g-night" src="/ring/spectrum/psalm-night.png" width="1440" height="900" alt="הספקטרום ב-1/3 אוקטבה של תהילים 22 ביוונית בארבע עוצמות של ה-Tsunami Wave" loading="lazy"></a>
-          <figcaption><h3>ארבע עוצמות, מזמור אחד</h3><p>הסט העיוור: שנים עשר כרטיסים שהושרו בארבע עוצמות של ה-⁠Tsunami Wave מעל RS-FW 2.4, עם אותו זרע בכל עוצמה. בתהילים 22 ביוונית, המעבר מ-⁠<bdi dir="ltr">×0.75/0.75</bdi> ל-⁠<bdi dir="ltr">×0.8/0.8</bdi> הוציא 36 dB מהסאב-בס, 20–60 Hz, מרמה של <bdi dir="ltr">−7.9</bdi> לרמה של <bdi dir="ltr">−44.3</bdi> dB: הקרקע נשמטה מתחת לשיר. על פני שנים עשר הכרטיסים התנודה מתונה יותר, הסאב-בס עומד על <bdi dir="ltr">−8.5</bdi> dB ב-⁠<bdi dir="ltr">×0.75/0.75</bdi> ועל <bdi dir="ltr">−10.4</bdi> עד <bdi dir="ltr">−11.0</bdi> dB בשלוש האחרות, ו-⁠<bdi dir="ltr">×0.75/0.75</bdi> הוא הקרוב ביותר לעקומת החציון של הזירה עצמה ב-⁠6 כרטיסים מתוך 12, במרחק ממוצע של 4.1 dB לעומת 4.8 עד 5.2 dB. לכן <bdi dir="ltr">×0.75</bdi> הפך לברירת המחדל של הנפחות ב-⁠2.0.6, עד שב-⁠2.1.0 תפס את מקומו ה-⁠FTW 4.6B שלנו, ו-⁠<bdi dir="ltr">×0.9</bdi> לזה שאינו מבטיח יציבות.</p></figcaption>
+          <figcaption><h3>ארבע עוצמות, מזמור אחד</h3><p>הסט העיוור: שנים עשר כרטיסים שהושרו בארבע עוצמות של ה-⁠Tsunami Wave מעל RS-FW 2.4, עם אותו זרע בכל עוצמה. בתהילים 22 ביוונית, המעבר מ-⁠<bdi dir="ltr">×0.75/0.75</bdi> ל-⁠<bdi dir="ltr">×0.8/0.8</bdi> הוציא <bdi dir="ltr">36 dB</bdi> מהסאב-בס, <bdi dir="ltr">20–60 Hz</bdi>, מרמה של <bdi dir="ltr">−7.9</bdi> לרמה של <bdi dir="ltr">−44.3 dB</bdi>: הקרקע נשמטה מתחת לשיר. על פני שנים עשר הכרטיסים התנודה מתונה יותר, הסאב-בס עומד על <bdi dir="ltr">−8.5 dB</bdi> ב-⁠<bdi dir="ltr">×0.75/0.75</bdi> ועל <bdi dir="ltr">−10.4</bdi> עד <bdi dir="ltr">−11.0 dB</bdi> בשלוש האחרות, ו-⁠<bdi dir="ltr">×0.75/0.75</bdi> הוא הקרוב ביותר לעקומת החציון של הזירה עצמה ב-⁠6 כרטיסים מתוך 12, במרחק ממוצע של <bdi dir="ltr">4.1 dB</bdi> לעומת 4.8 עד <bdi dir="ltr">5.2 dB</bdi>. לכן <bdi dir="ltr">×0.75</bdi> הפך לברירת המחדל של הנפחות ב-⁠2.0.6, עד שב-⁠2.1.0 תפס את מקומו ה-⁠FTW 4.6B שלנו, ו-⁠<bdi dir="ltr">×0.9</bdi> לזה שאינו מבטיח יציבות.</p></figcaption>
         </figure>
       </div>
-      <p class="ring-note">נמדד בקוד משלנו על ה-⁠CPU: פסי 1/3 אוקטבה מספקטרום Welch, עוצמת השמע והטווח שלה לפי ITU-R BS.1770-4 ו-⁠EBU Tech 3342. כל תמונה נפתחת מוגדלת בלחיצה.</p>
+      <p class="ring-note">נמדד בקוד משלנו על ה-⁠CPU: פסי 1/3 אוקטבה מספקטרום Welch, עוצמת השמע והטווח שלה לפי ITU-R BS.1770-4 ו-⁠EBU Tech 3342. בטבלת נובמבר של הזירה טווח העוצמה נמדד במד של ffmpeg, ושל Musicful לפי טייק אחד לכרטיס, ולכן המספרים שם גבוהים יותר, עד <bdi dir="ltr">0.2 LU</bdi>. כל תמונה נפתחת מוגדלת בלחיצה.</p>
       <p class="ring-note">התמונות האלה מודדות את שמונת הצדדים של נובמבר. FTW 4.6B, MiniMax-Music3 ו-⁠ACE-Step 1.5 XL באותם תחומים, כחלקים מההספק של כל טייק עצמו: <a href="#ring-study">טבלת שמונת המחוללים</a> בזירה למעלה, והמחקר «אורגני וסינתטי» בדף המודל.</p>
       <div class="ftw-doc-acts study-go"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/he/#the-study" data-umami-event="card-spec-study">קרא את המחקר</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/he/#the-study-pdf" data-umami-event="card-spec-study-pdf">קרא את ה-⁠PDF</a></div>
     </div>
@@ -1418,7 +1477,7 @@
         <div class="table stereo-table">
           <table>
             <thead><tr><th rowspan="2">נמדד גולמי, החציונים</th><th colspan="4">אות הצד ביחס לאות האמצע, dB</th><th rowspan="2">פנורמה, dB</th></tr>
-              <tr><th>בס<br><small>20–200 Hz</small></th><th>אמצעיים<br><small>0.2–2 kHz</small></th><th>גבוהים<br><small>2–8 kHz</small></th><th>אוויר<br><small>8–20 kHz</small></th></tr></thead>
+              <tr><th>בס<br><small><bdi dir="ltr">20–200 Hz</bdi></small></th><th>אמצעיים<br><small><bdi dir="ltr">0.2–2 kHz</bdi></small></th><th>גבוהים<br><small><bdi dir="ltr">2–8 kHz</bdi></small></th><th>אוויר<br><small><bdi dir="ltr">8–20 kHz</bdi></small></th></tr></thead>
             <tbody translate="no">
             <!-- cmp:card-stereo -->
             <tr class="st-new"><td>FTW 4.6B</td><td><bdi dir="ltr">−17.3</bdi></td><td><bdi dir="ltr">−8.0</bdi></td><td><bdi dir="ltr">−8.0</bdi></td><td><bdi dir="ltr">−8.9</bdi></td><td>6.7</td></tr>
@@ -1437,17 +1496,17 @@
           </table>
         </div>
       </div>
-      <p class="ring-note st-read">המיזוגים שלנו שומרים את האמצעיים ואת הגבוהים במקום שבו YuE2-3B המקורי מחזיק אותם, ואף ערך אינו רחוק ממנו ביותר מ-⁠1.3 dB. RS-TW 2.0 צר מעט יותר בקצוות: <bdi dir="ltr">×0.75</bdi> ב-⁠1.6 dB בבס, ב-⁠1.0 dB באוויר וב-⁠0.4 dB בפנורמה, <bdi dir="ltr">×0.9</bdi> ב-⁠2.7, ב-⁠1.4 וב-⁠0.5 dB. SUNO v6 ו-⁠Musicful V3 פותחים את הבס רחב יותר מ-⁠YuE2-3B המקורי ב-⁠4.9 וב-⁠4.4 dB.</p>
-      <p class="ring-note st-new-note">שלוש השורות הראשונות והקווים שלהן נמדדו באותה דרך ב-⁠2 בדצמבר למחקר «אורגני וסינתטי»: FTW 4.6B על 60 הטייקים שלו, MiniMax-Music3 ו-⁠ACE-Step 1.5 XL על 40 כל אחד; שאר השורות מ-⁠5 בנובמבר. MiniMax-Music3 הרחב ביותר למעלה: אות הצד שלו עומד 3.1 dB מתחת לאות האמצע ב-⁠8–20 kHz והפנורמה שלו נעה 10.3 dB, לעומת 5.9 עד 6.7 dB בכל צד אחר. FTW 4.6B שומר על הבס והאמצע של YuE2-3B המקורי ופותח את האוויר ב-⁠1.7 dB יותר; ACE-Step 1.5 XL הרחב ביותר באמצע.</p>
+      <p class="ring-note st-read">המיזוגים שלנו שומרים את האמצעיים ואת הגבוהים במקום שבו YuE2-3B המקורי מחזיק אותם, ואף ערך אינו רחוק ממנו ביותר מ-⁠<bdi dir="ltr">1.3 dB</bdi>. RS-TW 2.0 צר מעט יותר בקצוות: <bdi dir="ltr">×0.75</bdi> ב-⁠<bdi dir="ltr">1.6 dB</bdi> בבס, ב-⁠<bdi dir="ltr">1.0 dB</bdi> באוויר וב-⁠<bdi dir="ltr">0.4 dB</bdi> בפנורמה, <bdi dir="ltr">×0.9</bdi> ב-⁠2.7, ב-⁠1.4 וב-⁠<bdi dir="ltr">0.5 dB</bdi>. SUNO v6 ו-⁠Musicful V3 פותחים את הבס רחב יותר מ-⁠YuE2-3B המקורי ב-⁠4.9 וב-⁠<bdi dir="ltr">4.4 dB</bdi>.</p>
+      <p class="ring-note st-new-note">שלוש השורות הראשונות והקווים שלהן נמדדו באותה דרך ב-⁠2 בדצמבר למחקר «אורגני וסינתטי»: FTW 4.6B על 60 הטייקים שלו, MiniMax-Music3 ו-⁠ACE-Step 1.5 XL על 40 כל אחד; שאר השורות מ-⁠5 בנובמבר. MiniMax-Music3 הרחב ביותר למעלה: אות הצד שלו עומד <bdi dir="ltr">3.1 dB</bdi> מתחת לאות האמצע ב-⁠<bdi dir="ltr">8–20 kHz</bdi> והפנורמה שלו נעה <bdi dir="ltr">10.3 dB</bdi>, לעומת 5.9 עד <bdi dir="ltr">6.7 dB</bdi> בכל צד אחר. FTW 4.6B שומר על הבס והאמצע של YuE2-3B המקורי ופותח את האוויר ב-⁠<bdi dir="ltr">1.7 dB</bdi> יותר; ACE-Step 1.5 XL הרחב ביותר באמצע.</p>
       <p class="ring-note st-ear">לאוזן של ויקטור הקצוות הצרים יותר של RS-TW 2.0 נשמעים יציבים יותר, ולא כמו סטריאו שאבד: YuE2-3B המקורי משאיר לא פעם גיטרה תקועה בערוץ אחד למשך 15 עד 20 שניות.</p>
-      <p class="ring-note st-how">נמדד בקוד משלנו על ה-⁠CPU: ספקטרום לזמן קצר של 4096 נקודות כל 50 ms על פני 240 השניות הראשונות של כל טייק, האמצע והצד כ-⁠M = (L+R)/2 ו-⁠S = (L−R)/2, הפנורמה מתוך הפרש הרמות בין הערוצים ב-⁠200 Hz – 8 kHz, ברגעים שבטווח 40 dB מהרגע החזק ביותר בטייק.</p>
+      <p class="ring-note st-how">נמדד בקוד משלנו על ה-⁠CPU: ספקטרום לזמן קצר של 4096 נקודות כל <bdi dir="ltr">50 ms</bdi> על פני 240 השניות הראשונות של כל טייק, האמצע והצד כ-⁠M = (L+R)/2 ו-⁠S = (L−R)/2, הפנורמה מתוך הפרש הרמות בין הערוצים ב-⁠<bdi dir="ltr">200 Hz</bdi> – <bdi dir="ltr">8 kHz</bdi>, ברגעים שבטווח <bdi dir="ltr">40 dB</bdi> מהרגע החזק ביותר בטייק.</p>
     </div>
   </section>
 
   <section id="vae">   <!-- 11.11.2026 (Viktor: «отдельную секцию касательно нашего адаптера в обеих версиях и попап оверлеем учёный документ… все 20 участников ринга с Standard vs v1 vs v2») -->
     <div class="wrap">
       <h2>המפענח שלנו: YuE2-VAE-RS x3</h2>
-      <p class="sub">המפענח הופך את מה ש-⁠YuE2 שרה, את הייצוגים הלטנטיים שלה, לצליל. המפענח הסטנדרטי משאיר אדווה של 100 Hz במעטפת של כל מה שמעל 3 kHz, שנשמעת כפצפוץ דק בצלילים מתמשכים, וקווים ב-⁠6 וב-⁠12 kHz במקום שבו הוא תופר את הפסים שלו. YuE2-VAE-RS x3 הוא אותו מפענח, מוגדל ביחידות בצורתו שלו ומאומן עוד על ידינו על מוזיקה, ב-⁠float32 בלבד. מגרסה 2.0.7 עד 2.1.2 הוא היה המפענח של הנפחות כברירת מחדל; מגרסה 2.2.0 שרשרת ה-⁠256 מפענחת בכרטיס NVIDIA, ו-⁠x3 בכל השאר. כל טייק ששמר את הייצוגים הלטנטיים שלו מפוענח מחדש בתוך שניות.</p>
+      <p class="sub">המפענח הופך את מה ש-⁠YuE2 שרה, את הייצוגים הלטנטיים שלה, לצליל. המפענח הסטנדרטי משאיר אדווה של <bdi dir="ltr">100 Hz</bdi> במעטפת של כל מה שמעל <bdi dir="ltr">3 kHz</bdi>, שנשמעת כפצפוץ דק בצלילים מתמשכים, וקווים ב-⁠6 וב-⁠<bdi dir="ltr">12 kHz</bdi> במקום שבו הוא תופר את הפסים שלו. YuE2-VAE-RS x3 הוא אותו מפענח, מוגדל ביחידות בצורתו שלו ומאומן עוד על ידינו על מוזיקה, ב-⁠float32 בלבד. מגרסה 2.0.7 עד 2.1.2 הוא היה המפענח של הנפחות כברירת מחדל; מגרסה 2.2.0 שרשרת ה-⁠256 מפענחת בכרטיס NVIDIA, ו-⁠x3 בכל השאר. כל טייק ששמר את הייצוגים הלטנטיים שלו מפוענח מחדש בתוך שניות.</p>
       <ul class="feats">
         <li><b>RS x3 v1</b>, ברירת המחדל מגרסה 2.0.7 עד 2.1.2: השמירה היציבה ביותר של הריצה הראשונה; לכוונון העדין של RS-TW ו-⁠RS-FW.</li>
         <li><b>RS x3 v2</b>: שמירה של הריצה השנייה, שאומנה באותה דרך, עם משקל עדין יותר על הגבוהים; אותו אנו ממליצים עם YuE2-RS-FTW-4.6B, עדין יותר ופחות חריף בגבוהים.</li>
@@ -1474,10 +1533,10 @@
       <h2>מה צריך</h2>
       <div class="cols need-two">   <!-- 11.11.2026 (Viktor: «три карточки неравномерны по наполнению текстом… две колонки. Во второй колонке вторую и третью одну под другой») -->
         <div class="card"><h3>המחשב</h3><ul>
-          <li><b>כרטיס NVIDIA</b>: 24 GB כדי שהכול ירוץ בדיוק מלא; על 12–16 GB ועל 8 GB הנפחות רצה עם עותקים קטנים יותר (הווידאוגרף צריך 24 GB)</li>
+          <li><b>כרטיס NVIDIA</b>: 24 GB כדי שהכול ירוץ בדיוק מלא; על <bdi dir="ltr">12–16 GB</bdi> ועל <bdi dir="ltr">8 GB</bdi> הנפחות רצה עם עותקים קטנים יותר (הווידאוגרף צריך <bdi dir="ltr">24 GB</bdi>)</li>
           <li><b>AMD ו-⁠Intel Arc</b>, לשירים, בגרסת בטא: AMD דרך Vulkan עם הדרייבר הרגיל שלו, בלי ROCm (ה-⁠Radeon RX 7900 XTX של אחד המשתמשים שר כך מאז 2.1.0), Arc דרך SYCL; אימון, ציור, וידאו ושרשרת ה-⁠256 צריכים NVIDIA</li>
           <li><b>Linux</b> (נבנתה על Ubuntu 24.04, CUDA 12.8); מ-⁠2.0.9 גם <b>Windows 11</b> בגרסת בטא ו-⁠<b>Mac עם Apple Silicon</b> כניסוי</li>
-          <li><b>כ-⁠30–34 GB</b> בדיסק, לפי מדידות על התקנות טריות: התוכנה וה-⁠Python שלה (17 GB), המודלים, YuE2 כולו (12.9 עד 16.3 GB לפי הכרטיס; <code>fetch-models.sh</code> מוריד, מצמיד ובודק אותם); המודלים של הצייר עוד 39–43 GB, סטי ה-⁠💎 5.6 GB, כל אחד רק כשתבקש</li></ul></div>
+          <li><b>כ-⁠<bdi dir="ltr">30–34 GB</bdi></b> בדיסק, לפי מדידות על התקנות טריות: התוכנה וה-⁠Python שלה (<bdi dir="ltr">17 GB</bdi>), המודלים, YuE2 כולו (12.9 עד <bdi dir="ltr">16.3 GB</bdi> לפי הכרטיס; <code>fetch-models.sh</code> מוריד, מצמיד ובודק אותם); המודלים של הצייר עוד <bdi dir="ltr">39–43 GB</bdi>, סטי ה-⁠💎 <bdi dir="ltr">5.6 GB</bdi>, כל אחד רק כשתבקש</li></ul></div>
         <div class="need-side">
         <div class="card"><h3>המסך</h3><ul>
           <li>בנויה לחלון דפדפן של <b><bdi dir="ltr">1920×1080</bdi> ב-⁠100 %</b></li>
@@ -1489,7 +1548,7 @@
           <li>כרטיסי GPU נוספים: אימון ומשימות המעבדה לצד השירים</li></ul></div>
         </div>   <!-- HERESY 2026 (Viktor: «Третьей в ту строку перемести карточку `По желанию`») -->
         <!-- HERESY 1807 (Viktor 28.10.2026: «на всех наших карточках чёрным по белому… предупреди… Слишком массивная она у нас») -->
-        <p class="warn-free"><b>לא לכרטיסי GPU חינמיים בענן.</b> נפחות רוח לא רצה ב-⁠Google Colab, ב-⁠Kaggle או בשום GPU חינמי של מחברות, אז אל תבזבז שם ערב: זה אולפן שלם, לא מחברת. היא בונה את המנוע שלה ב-⁠C++/CUDA על המחשב שבו היא חיה, מריצה לצדה שרת ומעבדה של שירותי Python, ותופסת כ-⁠30–34 GB בדיסק (70–77 GB עם הצייר). הכרטיס, הזיכרון, הדיסק שנמחק ומגבלת השעות של סשן חינמי לא יעמדו בזה. היא צריכה מחשב משלך, או שרת שכור שנשאר שלך, עם כרטיס NVIDIA: 24 GB לכל דבר, מ-⁠8 GB לשירים עם העותקים הקטנים יותר של המודל.</p>
+        <p class="warn-free"><b>לא לכרטיסי GPU חינמיים בענן.</b> נפחות רוח לא רצה ב-⁠Google Colab, ב-⁠Kaggle או בשום GPU חינמי של מחברות, אז אל תבזבז שם ערב: זה אולפן שלם, לא מחברת. היא בונה את המנוע שלה ב-⁠C++/CUDA על המחשב שבו היא חיה, מריצה לצדה שרת ומעבדה של שירותי Python, ותופסת כ-⁠<bdi dir="ltr">30–34 GB</bdi> בדיסק (<bdi dir="ltr">70–77 GB</bdi> עם הצייר). הכרטיס, הזיכרון, הדיסק שנמחק ומגבלת השעות של סשן חינמי לא יעמדו בזה. היא צריכה מחשב משלך, או שרת שכור שנשאר שלך, עם כרטיס NVIDIA: 24 GB לכל דבר, מ-⁠<bdi dir="ltr">8 GB</bdi> לשירים עם העותקים הקטנים יותר של המודל.</p>
       </div>
     </div>
   </section>
@@ -1500,30 +1559,30 @@
   <section id="downloads">
     <div class="wrap">
       <h2>מה הנפחות מורידה</h2>
-      <p class="sub">נמדד קובץ אחר קובץ מול הרשימות המוצמדות של מאגרי הנפחות ועל הדיסק של התקנה טרייה (1 GB = 10⁹ בתים). ההתקנה מביאה את המוזיקאי ואת הספרן עם YuE2 כולו: המודל שלנו, YuE2-RS-FTW-4.6B v2, וה-⁠YuE2-3B המקורי של m-a-p בקוונט המתאים לכרטיס, שני מפענחים והמתעתק עם מצב ה-⁠Refined שלו, כך שקאברים ורמיקסים עובדים מההפעלה הראשונה. שאר החלקים של המוזיקאי מגיעים מתוך Engine → Models and LoRAs, וכל חדר אחר מתוך Engine → Models and LoRAs → By room, ושם המקום הפנוי בדיסק נמדד קודם, ושום דבר שלא ייכנס לא יורד; כל אחד רק כשתבקש.</p>
+      <p class="sub">נמדד קובץ אחר קובץ מול הרשימות המוצמדות של מאגרי הנפחות ועל הדיסק של התקנה טרייה (<bdi dir="ltr">1 GB</bdi> = 10⁹ בתים). ההתקנה מביאה את המוזיקאי ואת הספרן עם YuE2 כולו: המודל שלנו, YuE2-RS-FTW-4.6B v2, וה-⁠YuE2-3B המקורי של m-a-p בקוונט המתאים לכרטיס, שני מפענחים והמתעתק עם מצב ה-⁠Refined שלו, כך שקאברים ורמיקסים עובדים מההפעלה הראשונה. שאר החלקים של המוזיקאי מגיעים מתוך Engine → Models and LoRAs, וכל חדר אחר מתוך Engine → Models and LoRAs → By room, ושם המקום הפנוי בדיסק נמדד קודם, ושום דבר שלא ייכנס לא יורד; כל אחד רק כשתבקש.</p>
       <div class="table dl-table">
         <table>
-          <thead><tr><th></th><th>כרטיס 24 GB</th><th>כרטיס 12–16 GB</th><th>כרטיס 8 GB</th></tr></thead>
+          <thead><tr><th></th><th>כרטיס <bdi dir="ltr">24 GB</bdi></th><th>כרטיס <bdi dir="ltr">12–16 GB</bdi></th><th>כרטיס <bdi dir="ltr">8 GB</bdi></th></tr></thead>
           <tbody>
-            <tr><td>התוכנה והמנוע שלה, שנבנה כאן (0.2 GB בהורדה)</td><td>0.9 GB</td><td>0.9 GB</td><td>0.9 GB</td></tr>
-            <tr><td>שתי סביבות ה-⁠Python שלה, ובכל אחת PyTorch ל-⁠CUDA 12.8 (8.7 GB בהורדה)</td><td>16.5 GB</td><td>16.5 GB</td><td>16.5 GB</td></tr>
-            <tr><td>המודל שלנו, YuE2-RS-FTW-4.6B v2, ב-⁠Q8_0</td><td>4.9 GB</td><td>4.9 GB</td><td>4.9 GB</td></tr>
-            <tr><td>ה-⁠YuE2-3B המקורי של m-a-p לצדו, בקוונט המתאים לכרטיס</td><td>7.2 GB</td><td>3.8 GB</td><td>3.8 GB</td></tr>
-            <tr><td>שני מפענחים: ה-⁠Standard של m-a-p, שגם מקודד, ושלנו</td><td>1.3 GB</td><td>1.3 GB</td><td>1.3 GB</td></tr>
-            <tr><td>המתעתק לקאברים ומצב ה-⁠Refined שלו</td><td>2.9 GB</td><td>2.9 GB</td><td>2.9 GB</td></tr>
-            <tr class="sum"><td>ההתקנה</td><td>33.7 GB</td><td>30.4 GB</td><td>30.4 GB</td></tr>
-            <tr><td>+ החלקים של המוזיקאי: המפענחים האחרים שלנו (שרשרת ה-⁠256, x3 v2, v3.1 ו-⁠v3.2), Whisper, מודלי הסטמים, UniverSR ו-⁠Apollo-vocal, ה-⁠LoRA</td><td>10.3 GB</td><td>10.3 GB</td><td>10.3 GB</td></tr>
-            <tr><td>+ כותב: מודל השפה שלו דרך llama.cpp</td><td>7.4 GB</td><td>7.4 GB</td><td>6.2 GB</td></tr>
-            <tr><td>+ מלטש: MuScriptor ו-⁠FlashSR</td><td>6.1 GB</td><td>6.1 GB</td><td>6.1 GB</td></tr>
-            <tr><td>+ קריין: Fish Audio Drama 3 (Q8_0 ב-⁠24 GB, Q4_K מתחת לזה), מילוני ההטעמה ו-⁠audio.cpp</td><td>42.1 GB</td><td>26.0 GB</td><td>26.0 GB</td></tr>
-            <tr><td>+ צייר: מודלי העזר שלו ו-⁠Qwen-Image 2512 (Q6 ב-⁠24 GB, Q4 מתחת לזה)</td><td>42.9 GB</td><td>39.3 GB</td><td>39.3 GB</td></tr>
-            <tr><td>+ וידאוגרף: MiniMax H3 ו-⁠SeedVR2</td><td>86.3 GB</td><td>דורש 24 GB</td><td>דורש 24 GB</td></tr>
-            <tr><td>+ מאמן LoRA: הבסיס שלו ומאזין הסגנון</td><td>20.2 GB</td><td>16.3 GB</td><td>12.9 GB</td></tr>
-            <tr class="sum"><td>כל החדרים</td><td>249.0 GB</td><td>135.9 GB</td><td>131.2 GB</td></tr>
+            <tr><td>התוכנה והמנוע שלה, שנבנה כאן (<bdi dir="ltr">0.2 GB</bdi> בהורדה)</td><td><bdi dir="ltr">0.9 GB</bdi></td><td><bdi dir="ltr">0.9 GB</bdi></td><td><bdi dir="ltr">0.9 GB</bdi></td></tr>
+            <tr><td>שתי סביבות ה-⁠Python שלה, ובכל אחת PyTorch ל-⁠CUDA 12.8 (8.7 GB בהורדה)</td><td><bdi dir="ltr">16.5 GB</bdi></td><td><bdi dir="ltr">16.5 GB</bdi></td><td><bdi dir="ltr">16.5 GB</bdi></td></tr>
+            <tr><td>המודל שלנו, YuE2-RS-FTW-4.6B v2, ב-⁠Q8_0</td><td><bdi dir="ltr">4.9 GB</bdi></td><td><bdi dir="ltr">4.9 GB</bdi></td><td><bdi dir="ltr">4.9 GB</bdi></td></tr>
+            <tr><td>ה-⁠YuE2-3B המקורי של m-a-p לצדו, בקוונט המתאים לכרטיס</td><td><bdi dir="ltr">7.2 GB</bdi></td><td><bdi dir="ltr">3.8 GB</bdi></td><td><bdi dir="ltr">3.8 GB</bdi></td></tr>
+            <tr><td>שני מפענחים: ה-⁠Standard של m-a-p, שגם מקודד, ושלנו</td><td><bdi dir="ltr">1.3 GB</bdi></td><td><bdi dir="ltr">1.3 GB</bdi></td><td><bdi dir="ltr">1.3 GB</bdi></td></tr>
+            <tr><td>המתעתק לקאברים ומצב ה-⁠Refined שלו</td><td><bdi dir="ltr">2.9 GB</bdi></td><td><bdi dir="ltr">2.9 GB</bdi></td><td><bdi dir="ltr">2.9 GB</bdi></td></tr>
+            <tr class="sum"><td>ההתקנה</td><td><bdi dir="ltr">33.7 GB</bdi></td><td><bdi dir="ltr">30.4 GB</bdi></td><td><bdi dir="ltr">30.4 GB</bdi></td></tr>
+            <tr><td>+ החלקים של המוזיקאי: המפענחים האחרים שלנו (שרשרת ה-⁠256, x3 v2, v3.1 ו-⁠v3.2), Whisper, מודלי הסטמים, UniverSR ו-⁠Apollo-vocal, ה-⁠LoRA</td><td><bdi dir="ltr">10.3 GB</bdi></td><td><bdi dir="ltr">10.3 GB</bdi></td><td><bdi dir="ltr">10.3 GB</bdi></td></tr>
+            <tr><td>+ כותב: מודל השפה שלו דרך llama.cpp</td><td><bdi dir="ltr">7.4 GB</bdi></td><td><bdi dir="ltr">7.4 GB</bdi></td><td><bdi dir="ltr">6.2 GB</bdi></td></tr>
+            <tr><td>+ מלטש: MuScriptor ו-⁠FlashSR</td><td><bdi dir="ltr">6.1 GB</bdi></td><td><bdi dir="ltr">6.1 GB</bdi></td><td><bdi dir="ltr">6.1 GB</bdi></td></tr>
+            <tr><td>+ קריין: Fish Audio Drama 3 (Q8_0 ב-⁠<bdi dir="ltr">24 GB</bdi>, Q4_K מתחת לזה), מילוני ההטעמה ו-⁠audio.cpp</td><td><bdi dir="ltr">42.1 GB</bdi></td><td><bdi dir="ltr">26.0 GB</bdi></td><td><bdi dir="ltr">26.0 GB</bdi></td></tr>
+            <tr><td>+ צייר: מודלי העזר שלו ו-⁠Qwen-Image 2512 (Q6 ב-⁠<bdi dir="ltr">24 GB</bdi>, Q4 מתחת לזה)</td><td><bdi dir="ltr">42.9 GB</bdi></td><td><bdi dir="ltr">39.3 GB</bdi></td><td><bdi dir="ltr">39.3 GB</bdi></td></tr>
+            <tr><td>+ וידאוגרף: MiniMax H3 ו-⁠SeedVR2</td><td><bdi dir="ltr">86.3 GB</bdi></td><td>דורש <bdi dir="ltr">24 GB</bdi></td><td>דורש <bdi dir="ltr">24 GB</bdi></td></tr>
+            <tr><td>+ מאמן LoRA: הבסיס שלו ומאזין הסגנון</td><td><bdi dir="ltr">20.2 GB</bdi></td><td><bdi dir="ltr">16.3 GB</bdi></td><td><bdi dir="ltr">12.9 GB</bdi></td></tr>
+            <tr class="sum"><td>כל החדרים</td><td><bdi dir="ltr">249.0 GB</bdi></td><td><bdi dir="ltr">135.9 GB</bdi></td><td><bdi dir="ltr">131.2 GB</bdi></td></tr>
           </tbody>
         </table>
       </div>
-      <p class="ring-note">רק כשתבקש אותם בשמם: מנועי הצליל האחרים (מיזוגי IRA, IRAE, RS-FW ו-⁠RS-TW, 44 עד 108 GB לפי הקוונט), המתאמים של הצייר (7.5 GB) והפיינטיונים שלו (20.4 GB כל אחד), כל הרמות של MiniMax H3 (201 GB) או BF16 (478 GB), מרחבי ה-⁠💎 (5.6 GB). לא נספרים: הדרייבר של NVIDIA וה-⁠CUDA toolkit, Pianoteq (אותו אתה קונה בעצמך), הטייקים שלך.</p>
+      <p class="ring-note">רק כשתבקש אותם בשמם: מנועי הצליל האחרים (מיזוגי IRA, IRAE, RS-FW ו-⁠RS-TW, 44 עד <bdi dir="ltr">108 GB</bdi> לפי הקוונט), המתאמים של הצייר (<bdi dir="ltr">7.5 GB</bdi>) והפיינטיונים שלו (<bdi dir="ltr">20.4 GB</bdi> כל אחד), כל הרמות של MiniMax H3 (201 GB) או BF16 (478 GB), מרחבי ה-⁠💎 (<bdi dir="ltr">5.6 GB</bdi>). לא נספרים: הדרייבר של NVIDIA וה-⁠CUDA toolkit, Pianoteq (אותו אתה קונה בעצמך), הטייקים שלך.</p>
     </div>
   </section>
 
@@ -2237,7 +2296,7 @@
     document.addEventListener("keydown", function (e) {
       if (bar.hidden || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target || {}).tagName || "")) return;
       var lb = document.querySelector(".lb"); if (lb && !lb.hidden) return;
-      if (e.target && e.target.closest && e.target.closest("#teaser")) return;   // 26.11.2026: the teaser's own buttons and wave
+      if (e.target && e.target.closest && e.target.closest("#teaser, #dozen")) return;   // 26.11.2026: the teaser's own buttons and wave; 27.12.2026: the dozen's too
       if (e.key === " ") { e.preventDefault(); audio.paused ? audio.play() : audio.pause(); }
       else if (/^[1-9]$/.test(e.key)) play(cur.n, SIDES[+e.key - 1][0]);
       else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); ws.setTime(Math.max(0, audio.currentTime + (e.key === "ArrowLeft" ? -5 : 5))); }
@@ -2265,6 +2324,7 @@
     var cur = CARDS[0][0], take = 1, started = false, peaks = {}, rows = [], raf = 0;
     audio.preload = "none";
     var key = function (n) { return n + "-v2-" + take; };   // 13.12.2026: v2
+    var X3 = { "25-v2-1": 1, "25-v2-2": 1 }, dec = deck.querySelector(".tz-dec");   // 27.12.2026: the takes decoded by x3 v3.2 (the v2 card's ring/manifest.json), the rest by the 256 chain
     var say = function (w) { var e = document.getElementById("tz-say-" + w); return e ? e.textContent.trim() : w; };
     var fmt = function (t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); };
     var secOf = function (n) { var c = CARDS.filter(function (c) { return c[0] === n; })[0]; return c ? c[1][take - 1] : 0; };
@@ -2322,6 +2382,7 @@
       if (takes) Array.prototype.forEach.call(takes.querySelectorAll("button[data-take]"), function (b) {
         var on = +b.dataset.take === take; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
       now.textContent = ""; now.appendChild(nameOf(cur));
+      if (dec) dec.textContent = X3[key(cur)] ? "x3 v3.2" : "256 chain";
       var w = say(playing ? "pause" : "play") + " · " + now.textContent.replace(/\s+/g, " ").trim();
       big.setAttribute("aria-label", w); big.title = w;
     }
@@ -2383,6 +2444,7 @@
     var cur = CARDS[0][0], take = 1, started = false, peaks = {}, rows = [], raf = 0;
     audio.preload = "none";
     var key = function (n) { return n + "-" + take; };
+    var X3 = { "03-1": 1 }, dec = deck.querySelector(".tz-dec");   // 27.12.2026: the take decoded by x3 v3.2 (the v2 card's promo/manifest.json), the rest by the 256 chain
     var say = function (w) { var e = document.getElementById("dz-say-" + w); return e ? e.textContent.trim() : w; };
     var fmt = function (t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); };
     var secOf = function (n) { var c = CARDS.filter(function (c) { return c[0] === n; })[0]; return c ? c[1][take - 1] : 0; };
@@ -2437,6 +2499,7 @@
       if (takes) Array.prototype.forEach.call(takes.querySelectorAll("button[data-take]"), function (b) {
         var on = +b.dataset.take === take; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
       now.textContent = ""; now.appendChild(nameOf(cur));
+      if (dec) dec.textContent = X3[key(cur)] ? "x3 v3.2" : "256 chain";
       var w = say(playing ? "pause" : "play") + " · " + now.textContent.replace(/\s+/g, " ").trim();
       big.setAttribute("aria-label", w); big.title = w;
     }
@@ -2451,7 +2514,7 @@
       take = +b.dataset.take; lengths();
       if (started && !audio.paused) load(); else { if (started) { audio.removeAttribute("src"); started = false; } mark(); draw(); peaksOf(key(cur)).then(draw); }
     });
-    audio.addEventListener("play", function () { window.dispatchEvent(new CustomEvent("ruach:solo", { detail: "teaser" })); mark(); if (!raf) loop(); });
+    audio.addEventListener("play", function () { window.dispatchEvent(new CustomEvent("ruach:solo", { detail: "dozen" })); mark(); if (!raf) loop(); });
     audio.addEventListener("pause", function () { mark(); draw(); });
     audio.addEventListener("loadedmetadata", draw);
     audio.addEventListener("ended", function () {
@@ -2462,7 +2525,7 @@
       if (EXT !== ".opus" || !started) return;
       EXT = ".mp3"; audio.src = DZBASE + key(cur) + EXT; audio.play().catch(function () {});
     });
-    window.addEventListener("ruach:solo", function (e) { if (e.detail !== "teaser") audio.pause(); });
+    window.addEventListener("ruach:solo", function (e) { if (e.detail !== "dozen") audio.pause(); });
     big.addEventListener("click", function () { play(cur); });
     var seek = function (t) { if (!started) { play(cur); return; } audio.currentTime = Math.max(0, Math.min(dur() - 0.25, t)); draw(); };
     cv.addEventListener("click", function (e) {
@@ -2492,6 +2555,12 @@
     <iframe id="why-frame" title="למה נפחות משלנו, ולא חבילת תוספים ל-ComfyUI"></iframe>
   </div>
 </div>
+<div class="vocab-modal why-modal" id="vla-modal" hidden role="dialog" aria-modal="true" aria-label="שפופרת הזהב ב-ART Pro VLA III">
+  <div class="vocab-panel">
+    <div class="vocab-head"><b>שפופרת הזהב ב-ART Pro VLA III</b><button type="button" id="vla-close" aria-label="סגירה">×</button></div>
+    <iframe id="vla-frame" title="שפופרת הזהב ב-ART Pro VLA III"></iframe>
+  </div>
+</div>
 <div class="vocab-modal" id="paper-modal" hidden role="dialog" aria-modal="true" aria-label="YuE2-VAE-RS x3 · מאמר">
   <div class="vocab-panel">
     <div class="vocab-head"><b>YuE2-VAE-RS x3 · מאמר</b><button type="button" id="paper-close" aria-label="סגירה">×</button></div>
@@ -2516,7 +2585,7 @@
         <p class="pdf-state" data-pdf-state="load">פותחים את ה-PDF…</p>
         <p class="pdf-state bad" data-pdf-state="bad" hidden>קורא ה-PDF לא עלה</p>
         <p class="pdf-why" hidden></p>
-        <canvas class="pdf-canvas" aria-label="עמוד של המאמר"></canvas>
+        <canvas class="pdf-canvas" dir="ltr" aria-label="עמוד של המאמר"></canvas>   <!-- 27.12.2026: ltr, or pdf.js spreads the letters on the Hebrew page -->
       </div>
     </div>
   </div>
@@ -2528,109 +2597,65 @@
   </div>
 </div>
 <script>
-  // HERESY 1801: the vocabulary's window; its page in the card's language and day or night. 06.11.2026: the page holds both waves
-  // (fw-vocabulary.json and tw-vocabulary.json beside it) and opens on the Tsunami Wave, the Studio's default; its switch gives the First
+  // the windows over the page, one code for all since 27.12.2026 (the three older ones lost the keyboard's focus, and Esc from inside their pages):
+  // HERESY 1801, the vocabulary (its page in the card's language, both waves, opening on the Tsunami Wave); 11.11.2026 (Viktor: «попап оверлеем учёный
+  // документ»), the study of our decoder, and (Viktor: «таблицу с треками унеси в оверлей») the twenty songs through three decoders; 12.11.2026 (Viktor:
+  // «на визитке тизер блоком с кнопкой на полноэкранный оверлей»), the article «Why our own Studio, not a ComfyUI plugin bundle»; 27.12.2026, the article
+  // on the ART Pro VLA III. build.py gives each page its own language's. ✕, Esc (over the card or inside the window's page) and the backdrop close a window,
+  // its #hash opens it; while it is open the focus stays in it, and after it goes back. The page inside follows the card's day or night
+  // (28.10.2026, Viktor: «при переключении режима темы не подхватывает активный день/ночь. Только по F5»); reopening keeps the page it has
   (function () {
-    var m = document.getElementById("vocab-modal"), f = document.getElementById("vocab-frame");
     function theme() {
       var th = document.documentElement.getAttribute("data-theme");
       return th || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     }
-    // 28.10.2026 (Viktor: «при переключении режима темы не подхватывает активный день/ночь. Только по F5»): the frame is told the page's day or
-    // night whenever it changes, and when it loads; reopening keeps the frame it has
-    function sync() { try { var d = f.contentDocument; if (d && d.documentElement) d.documentElement.setAttribute("data-theme", theme()); } catch (e) {} }
-    function open() {
-      var base = "/vocabulary/index.html?embed=1&set=tw&lang=" + encodeURIComponent(document.documentElement.lang || "en");
-      if ((f.getAttribute("src") || "").split("&theme=")[0] !== base) f.setAttribute("src", base + "&theme=" + theme());
-      else sync();
-      m.hidden = false; document.body.style.overflow = "hidden";
-    }
-    f.addEventListener("load", sync);
-    new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
-    function close() { m.hidden = true; document.body.style.overflow = ""; if (location.hash === "#vocabulary") history.replaceState(null, "", location.pathname + location.search); }
-    document.getElementById("vocab-open").addEventListener("click", open);
-    document.getElementById("vocab-close").addEventListener("click", close);
-    m.addEventListener("click", function (e) { if (e.target === m) close(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !m.hidden) close(); });
-    if (location.hash === "#vocabulary") open();
-    window.addEventListener("hashchange", function () { if (location.hash === "#vocabulary") open(); });
-  })();
-  // 11.11.2026 (Viktor: «попап оверлеем учёный документ»): the study of our decoder (vae/study.html, the release's own doc, English as on Hugging Face)
-  // in a window over the page, as the vocabulary's; ✕, Esc and the backdrop close it, #vae-study opens it
-  (function () {
-    var m = document.getElementById("vae-modal"), f = document.getElementById("vae-frame"), b = document.getElementById("vae-study-open");
-    if (!m || !f || !b) return;
-    function open() { if (!f.getAttribute("src")) f.setAttribute("src", "/vae/study.he.html"); m.hidden = false; document.body.style.overflow = "hidden"; }   // build.py: the study in the page's language where it is translated
-    function close() { m.hidden = true; document.body.style.overflow = ""; if (location.hash === "#vae-study") history.replaceState(null, "", location.pathname + location.search); }
-    b.addEventListener("click", open);
-    document.getElementById("vae-close").addEventListener("click", close);
-    m.addEventListener("click", function (e) { if (e.target === m) close(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !m.hidden) close(); });
-    if (location.hash === "#vae-study") open();
-    window.addEventListener("hashchange", function () { if (location.hash === "#vae-study") open(); });
-  })();
-  // 11.11.2026 (Viktor: «таблицу с треками унеси в оверлей… второй кнопкой вызовем её»): the twenty songs through Standard, RS x3 v1 and RS x3 v2 in a window;
-  // ✕, Esc and the backdrop close it, #vae-tracks opens it; the ring's player stays above it and the window leaves it room, so a song plays and switches as it did
-  (function () {
-    var m = document.getElementById("vae-tracks-modal"), b = document.getElementById("vae-tracks-open"), bar = document.getElementById("ring-bar");
-    if (!m || !b) return;
-    function fit() { m.style.setProperty("--rb-h", bar && !bar.hidden ? bar.offsetHeight + "px" : "0px"); }
-    function open() { m.hidden = false; document.body.style.overflow = "hidden"; document.body.classList.add("vae-tracks-on"); fit(); }
-    function close() {
-      m.hidden = true; document.body.style.overflow = ""; document.body.classList.remove("vae-tracks-on");
-      if (location.hash === "#vae-tracks") history.replaceState(null, "", location.pathname + location.search);
-    }
-    b.addEventListener("click", open);
-    document.getElementById("vae-tracks-close").addEventListener("click", close);
-    m.addEventListener("click", function (e) { if (e.target === m) close(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !m.hidden) close(); });
+    var bar = document.getElementById("ring-bar"), tracks = document.getElementById("vae-tracks-modal");
+    function fit() { if (tracks) tracks.style.setProperty("--rb-h", bar && !bar.hidden ? bar.offsetHeight + "px" : "0px"); }   // the ring's player stays above the songs' window, which leaves it room
     if (bar && window.ResizeObserver) new ResizeObserver(fit).observe(bar);
     if (bar) new MutationObserver(fit).observe(bar, { attributes: true, attributeFilter: ["hidden"] });
-    if (location.hash === "#vae-tracks") open();
-    window.addEventListener("hashchange", function () { if (location.hash === "#vae-tracks") open(); });
-  })();
-  // 12.11.2026 (Viktor: «на визитке тизер блоком с кнопкой на полноэкранный оверлей»): the article «Why our own Studio, not a ComfyUI plugin bundle»
-  // (article/why-own-studio.html; build.py gives every other page its own language's, 13.11.2026) over the whole screen, in the page's day or night.
-  // ✕, Esc (over the card or inside the article) and the backdrop close it; #why-own-studio opens it; while it is open the focus stays in it, and after it goes back
-  (function () {
-    var m = document.getElementById("why-modal"), f = document.getElementById("why-frame"), b = document.getElementById("why-open"),
-        x = document.getElementById("why-close"), back = null;
-    if (!m || !f || !b || !x) return;
-    function theme() {
-      var th = document.documentElement.getAttribute("data-theme");
-      return th || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    }
-    function sync() { try { var d = f.contentDocument; if (d && d.documentElement) d.documentElement.setAttribute("data-theme", theme()); } catch (e) {} }
-    function open() {
-      if (!m.hidden) return;
-      back = document.activeElement;
-      if (!f.getAttribute("src")) f.setAttribute("src", "/article/why-own-studio.he.html");
-      else sync();
-      m.hidden = false; document.body.style.overflow = "hidden"; x.focus();
-    }
-    function close() {
-      if (m.hidden) return;
-      m.hidden = true; document.body.style.overflow = "";
-      if (location.hash === "#why-own-studio") history.replaceState(null, "", location.pathname + location.search);
-      (back && back !== document.body && back.focus ? back : b).focus();
-    }
-    f.addEventListener("load", sync);
-    new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
-    b.addEventListener("click", open);
-    x.addEventListener("click", close);
-    m.addEventListener("click", function (e) { if (e.target === m) close(); });
-    // the window holds two stops, ✕ and the article (whose own links Tab walks inside the frame); Tab out of either comes back to the other
-    document.addEventListener("keydown", function (e) {
-      if (m.hidden) return;
-      if (e.key === "Escape") { e.preventDefault(); close(); }
-      else if (e.key === "Tab" && (document.activeElement === x || document.activeElement === f)) { e.preventDefault(); (document.activeElement === x ? f : x).focus(); }
+    // its name (NAME-modal, -frame, -close), its button, its #hash, its page's address (none: the window holds its own table)
+    [["vocab", "vocab-open", "#vocabulary", "/vocabulary/index.html?embed=1&set=tw&lang=" + encodeURIComponent(document.documentElement.lang || "en")],
+     ["vae", "vae-study-open", "#vae-study", "/vae/study.he.html"], ["vae-tracks", "vae-tracks-open", "#vae-tracks", ""],
+     ["why", "why-open", "#why-own-studio", "/article/why-own-studio.he.html"], ["vla", "vla-open", "#vla-iii", "/article/vla-iii-gold-lion.he.html"]].forEach(function (w) {
+      var m = document.getElementById(w[0] + "-modal"), f = document.getElementById(w[0] + "-frame"), b = document.getElementById(w[1]),
+          x = document.getElementById(w[0] + "-close"), hash = w[2], back = null;
+      if (!m || !b || !x || (w[3] && !f)) return;
+      function sync() { try { var d = f.contentDocument; if (d && d.documentElement) d.documentElement.setAttribute("data-theme", theme()); } catch (e) {} }
+      function open() {
+        if (!m.hidden) return;
+        window.dispatchEvent(new CustomEvent("ruach:window", { detail: m.id }));   // 27.12.2026: one window at a time: two open at once (another #hash) threw the focus to and fro without end
+        back = document.activeElement;
+        if (f && !f.getAttribute("src")) f.setAttribute("src", w[3] + (w[0] === "vocab" ? "&theme=" + theme() : "")); else if (f) sync();
+        m.hidden = false; document.body.style.overflow = "hidden"; x.focus();
+        if (m === tracks) { document.body.classList.add("vae-tracks-on"); fit(); }
+      }
+      function close() {
+        if (m.hidden) return;
+        m.hidden = true; document.body.style.overflow = "";
+        if (m === tracks) document.body.classList.remove("vae-tracks-on");
+        if (location.hash === hash) history.replaceState(null, "", location.pathname + location.search);
+        (back && back !== document.body && back.focus ? back : b).focus();
+      }
+      if (f) {
+        f.addEventListener("load", sync);
+        new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+        if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
+      }
+      b.addEventListener("click", open);
+      x.addEventListener("click", close);
+      m.addEventListener("click", function (e) { if (e.target === m) close(); });
+      // a window with a page holds two stops, ✕ and the page (whose own links Tab walks inside the frame); Tab out of either comes back to the other
+      document.addEventListener("keydown", function (e) {
+        if (m.hidden) return;
+        if (e.key === "Escape") { e.preventDefault(); close(); }
+        else if (e.key === "Tab" && f && (document.activeElement === x || document.activeElement === f)) { e.preventDefault(); (document.activeElement === x ? f : x).focus(); }
+      });
+      document.addEventListener("focusin", function (e) { if (!m.hidden && !m.contains(e.target) && !(m === tracks && bar && bar.contains(e.target))) x.focus(); });
+      window.addEventListener("message", function (e) { if (e.origin === location.origin && e.data && e.data.ruach === "close-" + w[0]) close(); });
+      window.addEventListener("ruach:window", function (e) { if (e.detail !== m.id) close(); });
+      if (location.hash === hash) open();
+      window.addEventListener("hashchange", function () { if (location.hash === hash) open(); });
     });
-    document.addEventListener("focusin", function (e) { if (!m.hidden && !m.contains(e.target)) x.focus(); });
-    window.addEventListener("message", function (e) { if (e.origin === location.origin && e.data && e.data.ruach === "close-why") close(); });
-    if (location.hash === "#why-own-studio") open();
-    window.addEventListener("hashchange", function () { if (location.hash === "#why-own-studio") open(); });
   })();
   // 15–16.11.2026 (Viktor: «PDF ридер с суб-проекта igr.bible… Читать на сайте и скачать»; 16.11: «наш RS-VAE стади документ, где у нас ссылка на
   // скачивание PDF, вот там поставить мой pdf.js»): the paper of YuE2-VAE-RS x3 in igr.bible's reader
@@ -2693,6 +2718,7 @@
     }
     function open() {
       if (!m.hidden) return;
+      window.dispatchEvent(new CustomEvent("ruach:window", { detail: m.id }));
       back = document.activeElement; m.hidden = false; document.body.style.overflow = "hidden"; x.focus();
       start(); if (doc) draw(page);
     }
@@ -2720,6 +2746,7 @@
       if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); go(page + 1); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(page - 1); }
     });
+    window.addEventListener("ruach:window", function (e) { if (e.detail !== m.id) close(); });   // another window opens
     if (location.hash === "#vae-paper") open();
     window.addEventListener("hashchange", function () { if (location.hash === "#vae-paper") open(); });
   })();

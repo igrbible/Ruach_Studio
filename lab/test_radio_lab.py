@@ -65,6 +65,8 @@ key = j["key"]
 check("HttpOnly" in more["Set-Cookie"] and "SameSite=Strict" in more["Set-Cookie"], "as a cookie no script reads and no other site sends")
 check(call("POST", "station", {"name": "Mine"}, GUEST, headers={"Cookie": f"a=b; ruach_radio={key}"})[0] == 200 and call("POST", "station", {"name": "Mine", "key": key}, GUEST)[0] == 200
       and call("POST", "station", {"name": "Mine"}, GUEST, headers={"X-Radio-Key": key})[0] == 200, "the device commands now: by the cookie, a header, or in the words of the order")
+check(call("POST", "station", {"name": "Mine", "key": key}, GUEST, headers={"Cookie": "ruach_radio=" + "x" * 43})[0] == 200 and call("POST", "station", {"name": "No", "key": "y" * 43}, GUEST, headers={"Cookie": "ruach_radio=" + "x" * 43})[0] == 401,
+      "a cookie of another Studio on the same host does not hide the key that is good here; two wrong ones are no key")
 check(key not in (USER / "radio" / "devices.json").read_text(), "only its hash is kept")
 check(call("POST", "pair", {"code": code}, GUEST)[0] == 400, "a code serves once")
 S.keys.rest = 0
@@ -143,6 +145,19 @@ c, j, _ = call("POST", "plan", {"c": C, "op": "add", "take": "s14", "to": "next"
 check(c == 200 and j["items"][0]["take"] == "s14" and j["items"][0]["mine"] and call("GET", "why", q={"take": "s14", "c": C})[1]["gate"]["ok"], "a song of the Library's put next by hand, though no mark brought it")
 S.turn(C)
 check(S.plan(C)["items"][0]["take"] == "s14", "and it stays there when the line is made whole")
+was = S.plan(C)["items"]
+x = was[3]
+c, j, _ = call("POST", "plan", {"c": C, "op": "add", "take": x["take"], "to": "next"})
+now = [i["id"] for i in j["items"]]
+check(c == 200 and j["items"][0]["take"] == x["take"] and x["id"] not in now and set(now) >= {i["id"] for i in was} - {x["id"]}, "a song that stands in the line already is moved by «Play it next», not heard twice; the others keep their places")
+call("POST", "plan", {"c": C, "op": "drop", "id": now[0]})
+t = next(i["take"] for i in S.plan(C)["items"][1:] if not i.get("mine"))
+c, _, _ = call("POST", "take", {"name": t, "op": "jingle", "c": C})
+its = [i for i in S.plan(C)["items"] if not i.get("mine")]
+first = next((i for i in its if i["kind"] == "jingle"), None)
+check(c == 200 and first and first["take"] == t and first["at"] - time.time() < 20 * 60 and not [i for i in its if i["take"] == t and i["kind"] == "song"], "the first jingle is heard in the line that stands, and airs as a song no more")
+call("POST", "take", {"name": t, "op": "jingle", "c": C, "on": False})
+check(not [i for i in S.plan(C)["items"] if i["kind"] == "jingle"], "taken back, it is a song again at once")
 check(call("POST", "plan", {"c": C, "op": "add", "take": "s12"})[0] == 409, "never one with a 👎")
 check(call("POST", "plan", {"c": C, "op": "skip"})[0] == 409, "Next on a channel that is not on the air says so")
 call("POST", "take", {"name": "s14", "op": "never", "c": C})
@@ -205,7 +220,60 @@ check(radio.CHANNELS_MAX == 8 and call("GET", "state")[1]["limits"]["channels"] 
 check(call("GET", "switch")[1]["on"] is True, "a station that was there before the switch keeps its room")
 check(call("POST", "switch", {"on": False}, GUEST)[0] == 200 and call("GET", "state")[1]["shown"] is False and call("POST", "switch", {"on": "yes"})[0] == 400, "off and on, no key wanted; only yes or no")
 check((S.root / "run" / "orders.json").exists() is False or "switch" not in (S.root / "run" / "orders.json").read_text(), "it writes no order to the air")
-call("POST", "switch", {"on": False})
+os.environ["RUACH_RADIO_PORT"], os.environ["LAB_HOST_RADIO"] = str(17790 + os.getpid() % 200), "127.0.0.1"
+port = call("POST", "switch", {"on": True})[1]["port"]
+h = http.client.HTTPConnection("127.0.0.1", port, timeout=8)
+h.request("GET", "/api/radio/state")
+h.getresponse().read()
+ev = http.client.HTTPConnection("127.0.0.1", port, timeout=8)
+ev.request("GET", "/api/radio/events")
+ev_ = ev.getresponse()
+ev_.read1(65536)
+c, j, _ = call("POST", "switch", {"on": False})
+try:
+    socket.create_connection(("127.0.0.1", port), timeout=2).close()
+    shut = False
+except OSError:
+    shut = True
+check(port and c == 200 and j["port"] is None and radio_room.port() is None and shut, "off: the room's port is closed")
+try:
+    h.request("GET", "/api/radio/state")
+    code = h.getresponse().status
+except (OSError, http.client.HTTPException):
+    code = 0
+t = time.time()
+try:
+    while ev_.read1(65536):
+        pass
+except (OSError, http.client.HTTPException):
+    pass
+check(code in (0, 503) and time.time() - t < 6, "and a window that stood open on it gets no more")
+shutil.copytree(OUT / "s13", OUT / "s20", ignore=shutil.ignore_patterns("air.json"))
+(OUT / "s20" / "meta.json").write_text(json.dumps({"title": "Song 20", "model": "RS-FTW-4.6B-Q8_0", "created": 1790000020}))
+time.sleep(4)
+m = collection.load(USER)
+collection.save(USER, dict(m, gems=m["gems"] + ["s20"]))
+S.want_prep(["s20"])
+time.sleep(8)
+check(not S.awake() and not (OUT / "s20" / "air.json").exists(), "off and nothing on the air: no song is measured")
+rk.put(S.root / "run" / "orders.json", {"on": {C: True}, "boot": rk.boot_id()})
+check(S.awake(), "but what is on the air is served on")
+rk.put(S.root / "run" / "orders.json", {"on": {}, "boot": rk.boot_id()})
+check(call("POST", "switch", {"on": True})[1]["port"] == port, "on again: the same door")
+said = []
+for on in (False, True) * 6:                                        # a hand that plays with the switch: two orders at once
+    said.append(threading.Thread(target=call, args=("POST", "switch", {"on": on})))
+    said[-1].start()
+    time.sleep(0.03)
+for x in said:
+    x.join(20)
+check(call("POST", "switch", {"on": True})[1]["port"] == port and len(radio_room.AT["doors"]) == 1, "off and on in haste: one door, its own")
+t = time.time()
+while not (OUT / "s20" / "air.json").exists() and time.time() - t < 30:
+    time.sleep(0.3)
+check((OUT / "s20" / "air.json").exists(), f"and the new song is measured, in {time.time() - t:.0f} s")
+other, lan = call("GET", "state", peer=GUEST)[1]["address"], call("GET", "state")[1]["address"]
+check(other == "" and (lan == "" or (radio.own_address(lan) and not lan.startswith("127."))), "the state says by what address the others at home reach this machine")
 
 # ---- the third service: only this Studio's own unit
 u = T / "cfg" / "systemd" / "user" / radio.UNIT
@@ -224,10 +292,15 @@ check(c == 200 and (USER / "radio-claude" / "station.json").is_file() and S.stat
 check(call("POST", "feed", {"on": True, "sure": True}, q={"scope": "claude"})[0] == 400, "and is never fed to a server")
 check(call("GET", "state", q={"scope": "../x"})[0] == 400, "a scope is no path")
 check(call("POST", "switch", {"on": True}, peer="169.254.7.7", q={"scope": "g1"})[0] == 401 and not (USER / "radio-g1").exists(), "and a guest makes no folder by naming one")
+for n, r in enumerate(("state", "switch", "songs", "lists", "wave", "numbers", "pair", "station", "channel", "plan", "takes", "why", "log", "stats", "chain", "nginx", "edge.tar.gz", "reach", "logo", "cover", "hear", "tray", "look", "ready")):
+    q = {"take": "s0", "c": C, "domain": "radio.example.org", "url": "http://127.0.0.1:1"}
+    got = [call("GET", r, peer=peer, q=dict(q, scope=f"zz{n}{k}"))[0] for k, peer in enumerate((GUEST, "127.0.0.1"))]
+    if r in ("wave", "cover", "edge.tar.gz"):
+        check(got == [401 if r == "edge.tar.gz" else 404, 404], f"GET {r} with an invented name: no ({got})")
+check(not list(USER.glob("radio-zz*")), "and no GET with an invented name leaves a folder")
+check(call("GET", "edge.tar.gz", peer=GUEST, q={"domain": "radio.example.org"})[0] == 401 and call("GET", "nginx", peer=GUEST, q={"domain": "radio.example.org"})[0] == 401, "the files for the owner's server want his key")
 
 # ---- the room's port
-os.environ["RUACH_RADIO_PORT"] = str(17790 + os.getpid() % 200)
-os.environ["LAB_HOST_RADIO"] = "127.0.0.1"
 port = radio_room.start(T, lambda s: None)
 
 
@@ -348,7 +421,11 @@ check(len(S.plan(C)["items"]) >= 12, f"the clock set back a day: the line is fil
 rk.put(S.root / "run" / "orders.json", {"on": {P: True}, "boot": rk.boot_id()})
 check(call("POST", "channel", {"op": "remove", "c": P})[0] == 400, "a channel on the air is not removed")
 rk.put(S.root / "run" / "orders.json", {"on": {}, "boot": rk.boot_id()})
+S.reserve(P)
+check(S.stands(P), "it has stand-ins")
 check(call("POST", "channel", {"op": "remove", "c": P})[0] == 200 and not (S.root / "channels" / P).exists() and list((S.root / "removed").iterdir()), "off the air it goes, its log and settings laid aside")
+d = next((S.root / "removed").iterdir())
+check((d / "channel.json").is_file() and not (d / "reserve").exists(), "the copies of its stand-ins do not stay on the disk")
 shutil.rmtree(T, ignore_errors=True)
 print("radio_lab:", "FAILED" if FAILED else "all good", flush=True)
 os._exit(1 if FAILED else 0)

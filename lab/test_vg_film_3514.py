@@ -58,7 +58,8 @@ class Room:
             fn(i, s)
         v._write(kit, name, p)
 
-    def draw(self, k, name, shots, prompts, heroes, refine=0.35, seed=None, cards=None):
+    def draw(self, k, name, shots, prompts, heroes, refine=0.35, seed=None, cards=None, patient=False):
+        assert patient, "HERESY 3543: an order's pictures wait for a card as long as the filming does"
         self.calls.append(("draw", list(shots), sorted(heroes), seed, cards))
         if self.hang == "frames":
             self.state[name] = {"state": "running", "waiting": "no card has 20000 MB free now", "done": 0}
@@ -123,16 +124,18 @@ try:
     e = F.estimate(kit, "none-yet", 204)
     check("a song of 3:24 with no plan yet: 58 shots, a reel 7", e["song"]["shots"] == 58 and e["reel"]["shots"] == 7, e)
     h = lambda k, m, w: e[k][m][w] / 3600   # noqa: E731
-    check("the design's own table: stills 1 to 2½ h, filmed 7½ to 9 h; the reel 10 to 25 min, filmed 1 to 1¼ h",
-          1 <= h("song", "still", "words") <= 1.2 and 2 <= h("song", "still", "hero") <= 2.6 and 7.4 <= h("song", "draft", "words") <= 8 and h("song", "draft", "hero") <= 9.1
-          and 9 / 60 <= h("reel", "still", "words") <= 12 / 60 and h("reel", "still", "hero") <= 25 / 60 and 0.9 <= h("reel", "draft", "words") <= 1.3, e)
+    check("as the first real reel measured it (HERESY 3543): stills 1 to 1½ h, filmed 6½ to 7¼ h; the reel 9 to 12 min, filmed about 50 min",
+          1 <= h("song", "still", "words") <= 1.2 and 1.4 <= h("song", "still", "hero") <= 1.6 and 6.5 <= h("song", "draft", "words") <= 6.8 and h("song", "draft", "hero") <= 7.25
+          and 9 / 60 <= h("reel", "still", "words") <= 10 / 60 and h("reel", "still", "hero") <= 12.5 / 60 and 0.8 <= h("reel", "draft", "words") <= 0.95, e)
+    nine = F._cost(kit, [{"hero": k < 6} for k in range(9)], 23.25, True, "draft")
+    check("  and that very reel, nine shots, six with the hero: 1 h 9 min of the card, promised within five minutes", abs(nine - 69 * 60) < 300, nine)
     plan("a")
     plan("past", 3, shots=[{"t0": 0, "t1": 4, "video": f"2026122{k}-000000-000-000.mp4", "video_from": {"mode": m, "took_s": t}} for k, (m, t) in enumerate((("draft", 200), ("draft", 100), ("draft", 300), ("final", 900)))])
     F._TOOK.clear()
     e2 = F.estimate(kit, "a", 0)
-    check("this machine's own drafts: their median, the finals left out", F.took(kit) == 200 and e2["song"]["draft"]["words"] == 8 * 60 + 90 + 8 * 200 + 90 + 60, e2)
+    check("this machine's own drafts: their median, the finals left out", F.took(kit) == 200 and abs(e2["song"]["draft"]["words"] - ((8 * 65 + 30 + 120) * 200 / 340 + 8 * 200 + 60)) <= 1, e2)
     room.edit("a", lambda i, s: s.update(frame="f", frame_wh=[1920, 1080]) if i < 6 else None)
-    check("only what is missing is reckoned", F.estimate(kit, "a", 0)["song"]["still"]["words"] == 2 * 60 + 90 + 60)
+    check("only what is missing is reckoned", F.estimate(kit, "a", 0)["song"]["still"]["words"] == round((2 * 65 + 30) * 200 / 340 + 60))
 
     print("the answers")
     plan("b")

@@ -306,14 +306,20 @@ jobs:
           for b in build/build/yue-server build/build-muscriptor/ruach-muscriptor; do : > "$b"; chmod +x "$b"; done
           rm -rf build/ggml-patches
           NO_COLOR=1 bash build.sh --no-restart
-          ls -la build/tools/public
-          test -s build/tools/public/index.html && test -s build/tools/public/manifest.webmanifest
+          ls -laR build/tools/public
+          for f in index.html manifest.webmanifest radio.html radio.webmanifest radio-sw.js pwa/radio-192.png pwa/radio-512.png; do
+            test -s "build/tools/public/$f" || { echo "build.sh made no build/tools/public/$f"; exit 1; }
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: ruach-page
           path: |
             build/tools/public/index.html
             build/tools/public/manifest.webmanifest
+            build/tools/public/radio.html
+            build/tools/public/radio.webmanifest
+            build/tools/public/radio-sw.js
+            build/tools/public/pwa/
           retention-days: 14
 
   natives:
@@ -502,9 +508,10 @@ jobs:
           mkdir -p "$S"
           git archive --format=tar HEAD | tar -x -C "$S"
           rm -rf "$S/build" "$S/site" "$S/.github" "$S/RuachStudio.command"
-          git archive --format=tar HEAD build/tools/console/pwa | tar -x -C "$S"
+          # HERESY 3547: with the Broadcaster's page for listeners and the words of the Narrator's notes, which the lab reads there
+          git archive --format=tar HEAD build/tools/console/pwa build/tools/console/radio-public build/tools/console/heresy-reader-i18n.js | tar -x -C "$S"
           mkdir -p "$S/build/tools/public" "$S/engine/cuda" "$S/engine/cpu"
-          cp page/index.html page/manifest.webmanifest "$S/build/tools/public/"
+          cp -r page/. "$S/build/tools/public/"
           unzip -q "$(find engines -name ruach-engine-windows-x64-cuda12.zip | head -1)" -d "$S/engine/cuda"
           unzip -q "$(find engines -name ruach-engine-windows-x64-cpu.zip | head -1)" -d "$S/engine/cpu"
           for k in cuda cpu; do test -f "$S/engine/$k/yue-server.exe" || { echo "no engine/$k/yue-server.exe"; exit 1; }; done
@@ -592,6 +599,9 @@ jobs:
           "== engine\cpu\yue-server.exe --help: exit $code"
           ($out -split "`n" | Select-Object -First 3) -join "`n"
           if (($code -ne 0 -and $code -ne 1) -or -not $out.Trim()) { throw "engine\cpu\yue-server.exe did not start (exit $code)" }
+          foreach ($f in "public\index.html", "public\radio.html", "public\radio.webmanifest", "public\radio-sw.js", "public\pwa\radio-192.png", "console\radio-public\index.html", "console\radio-public\page.js", "console\heresy-reader-i18n.js") {
+            if (-not (Get-Item "$R\build\tools\$f" -ErrorAction SilentlyContinue).Length) { throw "the package has no build\tools\$f" }
+          }
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
           $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1).FullName
           $dir = "$R\engine\cuda"
@@ -826,7 +836,9 @@ jobs:
         shell: pwsh
         run: |
           $env:PYTHONUTF8 = "1"
-          $R = (Resolve-Path unpacked\RuachStudio).Path
+          # 27.12.2026: the step above moved the package into a folder with Cyrillic, and it stays there
+          $R = if (Test-Path unpacked\RuachStudio) { (Resolve-Path unpacked\RuachStudio).Path } else { (Get-ChildItem -Directory (Join-Path $env:RUNNER_TEMP "Ruach Studio *\*\RuachStudio") | Select-Object -First 1).FullName }
+          if (-not $R) { throw "the package is neither in unpacked nor where the step before put it" }
           $V = Join-Path $env:USERPROFILE "whisper-venv"          # on C:, where the room is: PyTorch's CUDA wheel is 2.7 GB and unpacks to 4.6
           python -m venv $V
           $py = Join-Path $V "Scripts\python.exe"
@@ -1229,9 +1241,10 @@ jobs:
           mkdir -p "$S"
           git archive --format=tar HEAD | tar -x -C "$S"
           rm -rf "$S/build" "$S/site" "$S/.github" "$S/RuachStudio.cmd" "$S/INSTALL_WINDOWS.md" "$S/launcher/win"
-          git archive --format=tar HEAD build/tools/console/pwa | tar -x -C "$S"
+          # HERESY 3547: with the Broadcaster's page for listeners and the words of the Narrator's notes, which the lab reads there
+          git archive --format=tar HEAD build/tools/console/pwa build/tools/console/radio-public build/tools/console/heresy-reader-i18n.js | tar -x -C "$S"
           mkdir -p "$S/build/tools/public" "$S/engine"
-          cp page/index.html page/manifest.webmanifest "$S/build/tools/public/"
+          cp -r page/. "$S/build/tools/public/"
           unzip -q "$(find engines -name ruach-engine-macos-arm64-metal.zip | head -1)" -d "$S/engine"
           test -f "$S/engine/yue-server" || { echo "no engine/yue-server"; exit 1; }
           find "$S/engine" -type f -exec chmod 755 {} +
@@ -1283,6 +1296,9 @@ jobs:
           R=unpacked/RuachStudio
           test -x "$R/RuachStudio.command" || { echo "RuachStudio.command is not executable"; exit 1; }
           /bin/bash -n "$R/RuachStudio.command"
+          for f in public/index.html public/radio.html public/radio.webmanifest public/radio-sw.js public/pwa/radio-192.png console/radio-public/index.html console/radio-public/page.js console/heresy-reader-i18n.js; do
+            test -s "$R/build/tools/$f" || { echo "the package has no build/tools/$f"; exit 1; }
+          done
           n=0
           while IFS= read -r f; do
             n=$((n + 1))

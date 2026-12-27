@@ -94,7 +94,14 @@
      ◐ as the screen has it (no data-theme, the default), the sun for day, the moon for night; their titles are the button's words */
   .theme .th { display: none; pointer-events: none; }
   :root:not([data-theme]) .theme .th-auto, :root[data-theme="light"] .theme .th-day, :root[data-theme="dark"] .theme .th-night { display: block; }
+  .langs, .theme { flex: none; }
+  /* 27.12.2026: on a wide screen every section's name keeps its line; German, Portuguese and Greek, the longest, stand a little closer */
+  @media (min-width: 1200px) { .bar nav a { white-space: nowrap; } :root:is(:lang(de), :lang(pt), :lang(el)) :is(.bar .wrap, .bar nav) { gap: 14px; } }
+  @media (max-width: 1199px) { .bar nav { gap: 12px; font-size: 14px; } .bar .wrap { gap: 14px; } }
   @media (max-width: 860px) { .bar nav { display: none; } .theme { margin-left: auto; } }
+  /* 27.12.2026: where the longer names no longer fit beside the two buttons, the page ran past the screen */
+  @media (max-width: 885px) { :root:is(:lang(ru), :lang(it), :lang(pt), :lang(de)) .bar nav { display: none; } :root:is(:lang(ru), :lang(it), :lang(pt), :lang(de)) .theme { margin-left: auto; } }
+  @media (max-width: 960px) { :root:lang(el) .bar nav { display: none; } :root:lang(el) .theme { margin-left: auto; } }
 
   /* the hero */
   .hero { padding-top: 56px; padding-bottom: 28px; text-align: center; }   /* the sides stay the .wrap's gutter */
@@ -323,6 +330,7 @@
   .dl-table td:first-child, .dl-table td:not(:first-child), .dl-table th:not(:first-child) { white-space: normal; }
   .dl-table td:not(:first-child), .dl-table th:not(:first-child) { min-width: 6.5em; }
   .dl-table table { min-width: 0; }
+  @media (min-width: 1100px) { .dl-table td:not(:first-child) { white-space: nowrap; } }   /* 27.12.2026: on a wide screen there is room for «needs 24 GB» on one line */
   .ring-note { color: var(--soft); font-size: .92em; margin: 14px 0 0; }
   .ring-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: color-mix(in srgb, var(--paper) 94%, transparent);
     backdrop-filter: blur(12px); border-top: 1px solid var(--rule); box-shadow: 0 -8px 30px rgba(0, 0, 0, .12); }
@@ -505,6 +513,7 @@
   .vocab-open { flex: none; font: inherit; font-weight: 600; height: 42px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--amber);
                 background: var(--amber); color: var(--on-amber); cursor: pointer; }
   .vocab-open:hover { filter: brightness(1.08); }
+  @media (max-width: 1040px) { .vocab-call:has(.vocab-open-2) { flex-direction: column; align-items: flex-start; } .vocab-btns { max-width: 100%; } }   /* 27.12.2026: three buttons beside the words ran past a tablet's screen */
   @media (max-width: 700px) { .vocab-call { flex-direction: column; align-items: flex-start; } .vocab-btns { max-width: 100%; } .vocab-btns .vocab-open { flex: 0 1 auto; max-width: 100%; height: auto; min-height: 42px; padding-top: 8px; padding-bottom: 8px; white-space: normal; text-align: start; } }
   .vocab-modal { position: fixed; inset: 0; z-index: 50; background: rgba(10, 10, 10, .55); display: flex; align-items: center; justify-content: center;
                  padding: 3vh 2vw; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
@@ -545,7 +554,7 @@
   .pdf-why { margin: 0 auto auto; font-size: .9rem; }
   @media (max-width: 560px) { .pdf-bar { gap: 8px; } .pdf-slide { flex: 1 0 100%; order: 3; } .pdf-dl { margin-inline-start: 0; width: 100%; text-align: center; }
                               .pdf-stage { padding: 8px; } }
-  .vocab-head button:focus-visible, .why-modal iframe:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+  .vocab-head button:focus-visible, .vocab-modal iframe:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
 
   /* ---------------------------------------------------------------- HERESY 2026 (Viktor 02.11.2026: «пересмотри дизайн. Если имеешь фантазию,
      придерживаясь строгости, добавить немного гламура, чтобы страница очаровала не только информацией, но и своим видом»): the Studio's own face
@@ -567,6 +576,28 @@
   @media (max-width: 860px) { .nums { grid-template-columns: repeat(2, 1fr); } .nums div:last-child { grid-column: auto; } }
   .ring-table th:first-child::first-letter { text-transform: uppercase; }
   .dl-table th:not(:first-child) { white-space: nowrap; }    /* the column sets the width (his law: the box breaks the line, not a ceiling); its first line to the edge, not balanced */
+  /* 27.12.2026: the Analog Gateway, a dark room of its own whatever the theme, lit by the needles */
+  .gw { --ink: #f6efe4; --soft: #d3c8b8; --faint: #a89c8b; --rule: #453a2c; --amber: #f5b53d; --on-amber: #1b140a; position: relative; margin: 84px 0 0; padding: 0; color: var(--ink);
+    background: radial-gradient(90% 60% at 50% 18%, #3a2a12 0%, #1b1611 46%, #100e0c 100%); overflow: hidden; scroll-margin-top: 52px; }
+  .gw-pic { max-width: 1400px; margin: 0 auto; }
+  .gw-pic img { display: block; width: 100%; height: auto; -webkit-mask-image: linear-gradient(#000 52%, transparent 90%), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(#000 52%, transparent 90%), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-composite: intersect; }
+  .gw-in { position: relative; max-width: 1180px; margin: -34px auto 0; padding: 0 24px 64px; text-align: center; }
+  .gw-kicker { margin: 0 0 10px; color: var(--amber); font-size: 14px; letter-spacing: .14em; text-transform: uppercase; }
+  :lang(he) .gw-kicker, :lang(ja) .gw-kicker, :lang(zh) .gw-kicker { letter-spacing: .04em; }
+  .gw h2 { margin: 0 0 18px; font-size: clamp(30px, 4.8vw, 58px); line-height: 1.12; font-weight: 600; background: linear-gradient(180deg, #fff3d6, #f5b53d 78%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .gw-lead { margin: 0 auto 34px; max-width: 940px; color: var(--soft); font-size: clamp(17px, 1.7vw, 20px); text-wrap: pretty; }
+  .gw-nums { display: grid; grid-template-columns: 1fr 1fr 1.25fr 1.6fr; gap: 14px; margin: 0 0 30px; }
+  .gw-nums div { padding: 18px 16px; border: 1px solid var(--rule); border-radius: 14px; background: rgba(255, 214, 140, .045); }
+  .gw-nums b { display: block; margin: 0 0 6px; font: 600 27px/1.15 "Tektur", "GFS Didot", "David CLM", "Noto Sans", system-ui, sans-serif; color: var(--amber); white-space: nowrap; }
+  .gw-nums span { color: var(--soft); font-size: 14.5px; line-height: 1.4; }
+  .gw-card { display: flex; align-items: center; gap: 28px; text-align: start; padding: 24px 26px; border: 1px solid #6b5128; border-radius: 16px; background: linear-gradient(120deg, rgba(245, 181, 61, .13), rgba(245, 181, 61, .03)); }
+  .gw-card > div:first-child { flex: 1; }
+  .gw-card h3 { margin: 0 0 6px; font-size: 23px; color: var(--ink); } .gw-card p { margin: 0; color: var(--soft); font-size: 16px; } .gw-card .gw-by { color: var(--faint); font-size: 14px; margin: 0 0 4px; }
+  .gw .vocab-btns { flex-direction: column; } .gw .vocab-open { display: inline-flex; align-items: center; justify-content: center; }
+  .gw-fine { margin: 20px auto 0; color: var(--faint); font-size: 14px; }
+  @media (max-width: 980px) { .gw-nums { grid-template-columns: 1fr 1fr; } .gw-card { flex-direction: column; align-items: stretch; } .gw .vocab-btns { flex-direction: row; } }
+  @media (max-width: 560px) { .gw-in { margin-top: -8px; padding: 0 16px 44px; } .gw-nums { grid-template-columns: 1fr; } .gw .vocab-btns { flex-direction: column; } }
   /* the bar: the logo in the page's language, a shadow once the page moves */
   .bar .mark { gap: 0; }
   .bar .mark svg { height: 24px; width: auto; display: block; }
@@ -658,7 +689,7 @@
   .cmp-table thead th { text-align: end; vertical-align: bottom; font-weight: 600; color: var(--ink); }
   .cmp-table thead th:first-child { text-align: start; font-weight: 500; color: var(--soft); }
   .cmp-table thead th:not(:first-child) { white-space: nowrap; }   /* a generator's name on one line; on a phone the table scrolls in its box */
-  .cmp-table tbody td:first-child { min-width: 210px; color: var(--soft); }
+  .cmp-table tbody td:first-child { min-width: 210px; color: var(--soft); white-space: normal; }   /* 27.12.2026: a long name of a measure wraps, so the last generator stays in the frame in every language */
   .cmp-table tbody td:not(:first-child) { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
   .cmp-table .cmp-ftw { background: color-mix(in oklab, var(--amber) 7%, transparent); }
   .cmp-table .cmp-bare { border-inline-start: 2px solid var(--amber); }
@@ -930,8 +961,8 @@
   </section>
   <div class="wrap hero-after">
     <div class="shot"><a class="pic" href="../assets/shots/ja/studio-create.webp" data-night="../assets/shots/ja/studio-create-night.webp">
-      <img class="day" src="../assets/shots/ja/studio-create.webp" width="1920" height="1080" alt="昼のミュージシャン：曲のフォーム、聴いているテイク、そしてすべてのテイク">
-      <img class="night" src="../assets/shots/ja/studio-create-night.webp" width="1920" height="1080" alt="夜のミュージシャン" loading="lazy">
+      <img class="day" src="../assets/shots/ja/studio-create.webp" width="1920" height="1080" alt="ミュージシャン：曲のフォーム、聴いているテイク、そしてすべてのテイク">
+      <img class="night" src="../assets/shots/ja/studio-create-night.webp" width="1920" height="1080" alt="ミュージシャン：曲のフォーム、聴いているテイク、そしてすべてのテイク" loading="lazy">
     </a></div>
 
     <div class="nums">
@@ -963,13 +994,13 @@
           <div>
             <p class="tz-kicker">FTW 4.6B v2 · 12曲、各2アレンジ</p>
             <h2 id="dz-title"><span class="tz-brand">Ruach Studioの炎</span> <span class="tz-joke">FTW 4.6B v2のシリコンの中で</span></h2>
-            <p class="tz-what">Ruach Studioの物語を12スタイルで、英語で、私たち自身のモデルが歌詞とスタイルラインから歌った：各2アレンジ、💎が先、エンジンから出たままの未マスタリング音、−14 LUFSにレベル調整しただけ。<a target="_blank" rel="noopener" href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio">ブラウザで自分で歌う</a>か、下の<a href="#teaser">リングの20枚のカード</a>を20スタイル、9言語で聴いてください。</p>
+            <p class="tz-what">Ruach Studioの物語を12スタイルで、英語で、私たち自身のモデルが歌詞とスタイルラインから歌った：各2アレンジ、💎があればそれが先、エンジンから出たままの未マスタリング音、−14 LUFSにレベル調整しただけ。<a target="_blank" rel="noopener" href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio">ブラウザで自分で歌う</a>か、下の<a href="#teaser">リングの20枚のカード</a>を20スタイル、9言語で聴いてください。</p>
           </div>
         </div>
         <div class="tz-deck" id="dz-deck">
           <div class="tz-stage">
             <button class="tz-big" id="dz-big" type="button" aria-label="再生または一時停止"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-            <div class="tz-now-box" translate="no"><span class="tz-now" id="dz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · 256 chain</span></div>
+            <div class="tz-now-box" translate="no"><span class="tz-now" id="dz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · <span class="tz-dec">256 chain</span></span></div>
             <span class="tz-takes" id="dz-takes" role="group" aria-label="2テイクのどちらか"><button type="button" data-take="1" class="on" aria-pressed="true">テイク 1</button><button type="button" data-take="2" aria-pressed="false">テイク 2</button></span>
             <span class="tz-time" id="dz-time" dir="ltr">0:00</span>
             <canvas class="tz-wave" id="dz-wave" dir="ltr" tabindex="0" role="slider" aria-label="テイクの再生位置" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
@@ -1012,7 +1043,7 @@
         <div><b>28 → 38</b><span>各タワーの層数、そのうち10層が新しい</span></div>
         <div><b>4.64 B</b><span>パラメータ、3.63 B から成長</span></div>
         <div><b>3 × 3090</b><span>自宅で、2026年11月11日から30日まで</span></div>
-        <div><b>4.88 GB</b><span>Q8_0、私たちが推奨するファイル。8–12 GB カード用の Q6_K は 3.77 GB</span></div>
+        <div><b>4.88 GB</b><span>Q8_0、私たちが推奨するファイル、8 GB 以上のカード向け。それより小さいカード用の Q6_K は 3.77 GB</span></div>
       </div>
       <div class="ftw-docs">   <!-- 02.12.2026 (Viktor: «исследование органичности; есть в визитках?»): the paper and the study, both read on the model's page -->
         <div class="ftw-doc ftw-doc-wide">   <!-- 19.12.2026: the paper of v2 -->
@@ -1062,7 +1093,7 @@
         <div class="tz-deck" id="tz-deck">
           <div class="tz-stage">
             <button class="tz-big" id="tz-big" type="button" aria-label="再生または一時停止"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-            <div class="tz-now-box" translate="no"><span class="tz-now" id="tz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · 256 chain</span></div>
+            <div class="tz-now-box" translate="no"><span class="tz-now" id="tz-now"></span><span class="tz-tech">YuE2-RS-FTW-4.6B v2 · <span class="tz-dec">256 chain</span></span></div>
             <span class="tz-takes" id="tz-takes" role="group" aria-label="2テイクのどちらか"><button type="button" data-take="1" class="on" aria-pressed="true">テイク 1</button><button type="button" data-take="2" aria-pressed="false">テイク 2</button></span>
             <span class="tz-time" id="tz-time" dir="ltr">0:00</span>
             <canvas class="tz-wave" id="tz-wave" dir="ltr" tabindex="0" role="slider" aria-label="テイクの再生位置" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
@@ -1088,7 +1119,7 @@
       <div class="rooms">
         <article class="room"><a class="pic" href="../assets/shots/ja/studio-create.webp" data-night="../assets/shots/ja/studio-create-night.webp"><img class="day" src="../assets/shots/ja/studio-create.webp" alt="ミュージシャン" loading="lazy"><img class="night" src="../assets/shots/ja/studio-create-night.webp" alt="ミュージシャン" loading="lazy"></a>
           <div><h3>ミュージシャン</h3><p>スタイル、歌詞、計画モード、デコーダー、緑から赤への道の上の LoRA。テイクには楽譜、シード、作り直すためのすべてが付きます。</p></div></article>
-        <article class="room" id="narrator"><a class="pic" href="../assets/shots/narrator.webp"><img src="../assets/shots/narrator.webp" alt="朗読：テキスト、声、エンジン、実行" loading="lazy"></a>
+        <article class="room" id="narrator"><a class="pic" href="../assets/shots/ja/narrator.webp" data-night="../assets/shots/ja/narrator-night.webp"><img class="day" src="../assets/shots/ja/narrator.webp" alt="朗読：テキスト、声、エンジン、実行" loading="lazy"><img class="night" src="../assets/shots/ja/narrator-night.webp" alt="朗読：テキスト、声、エンジン、実行" loading="lazy"></a>
           <div><h3>朗読</h3><p>あなた自身の GPU でテキストを声に。章、本、ラジオドラマ、ポッドキャストを、ひとつの落ち着いた声で、または対話として、12 の言語で、それぞれ自分の文字のまま読みます。読むのは Fish Audio Drama 3。Whisper がひとつひとつの断片を聞き、読み違えたものは読み直させます。テイクは −16 LUFS にまとめられ、学習には決して使わないという印が付きます。Built with Fish Audio.</p></div></article>   <!-- 11.11.2026 (Viktor: «и Чтеца сразу, пусть ждут релиза»), from 2.0.7, its shot from the Narrator's guide; second since 11.11 (Viktor: «Перенеси Чтеца сразу после Музыканта и перед Писателем») -->
         <article class="room"><a class="pic" href="../assets/shots/ja/studio-writer.webp" data-night="../assets/shots/ja/studio-writer-night.webp"><img class="day" src="../assets/shots/ja/studio-writer.webp" alt="ライター" loading="lazy"><img class="night" src="../assets/shots/ja/studio-writer-night.webp" alt="ライター" loading="lazy"></a>
           <div><h3>ライター</h3><p>バージョン付きの文書としての歌、テキストプロファイル、そしてあなた専用のチャットモデル（または OpenRouter）が一緒に下書きし、推敲します。</p></div></article>
@@ -1102,7 +1133,7 @@
           <div><h3>LoRA トレーナー</h3><p>自分の歌からアダプターを：セット、実行、両半分の曲線の解説、まず聴くべきエポック。</p></div></article>
         <article class="room"><a class="pic" href="../assets/shots/ja/studio-collection.webp" data-night="../assets/shots/ja/studio-collection-night.webp"><img class="day" src="../assets/shots/ja/studio-collection.webp" alt="司書" loading="lazy"><img class="night" src="../assets/shots/ja/studio-collection-night.webp" alt="司書" loading="lazy"></a>
           <div><h3>司書</h3><p>すべてのテイクをワークスペースに：検索、いいね、メモ、ロック、アートワーク付け、DAW へ送る。元に戻せるゴミ箱。</p></div></article>
-        <article class="room"><a class="pic" href="../assets/shots/instruments.webp"><img src="../assets/shots/instruments.webp" alt="楽器のチートシート" loading="lazy"></a>
+        <article class="room"><a class="pic" href="../assets/shots/ja/instruments.webp" data-night="../assets/shots/ja/instruments-night.webp"><img class="day" src="../assets/shots/ja/instruments.webp" alt="楽器のチートシート" loading="lazy"><img class="night" src="../assets/shots/ja/instruments-night.webp" alt="楽器のチートシート" loading="lazy"></a>
           <div><h3>チートシート ♪</h3><p>耳で確かめ判定した 200 の楽器：YuE2 が本当に弾けるもの、薄くしか弾けないもの、知らないもの。</p></div></article>
         <article class="room"><a class="pic" href="../assets/shots/ja/studio-guide.webp" data-night="../assets/shots/ja/studio-guide-night.webp"><img class="day" src="../assets/shots/ja/studio-guide.webp" alt="ミュージシャンの上のガイド（F1）" loading="lazy"><img class="night" src="../assets/shots/ja/studio-guide-night.webp" alt="ミュージシャンの上のガイド（F1）" loading="lazy"></a>
           <div><h3>ガイド · F1</h3><p>Studio のすべてを Studio の中で、キー 1 つで説明：すべての部屋とすべてのつまみ、何をするか、私たちが測った数値を 13 言語で。何時間もネットを探し回るためではなく、作る喜びのために。</p></div></article>   <!-- HERESY 2030 (Viktor: «И последней Глобальный исчерпывающий гайд по F1 как ни у кого кроме нас») -->
@@ -1152,6 +1183,33 @@
           <p>行頭で «[» と打つと、コードエディターが言葉を提案するようにセクションタグが提案されます。迷子の強勢記号は見つかり、Ctrl+F はその欄の中だけを検索します。</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section id="gateway" class="gw" aria-labelledby="gw-title">   <!-- 27.12.2026, Viktor: «отдельным пафосным разделом "Аналоговый шлюз в Руах Студии"», with the article on the ART Pro VLA III -->
+    <div class="gw-pic"><img src="../assets/analog/vla-4-at-the-threshold.webp" width="1400" height="590" loading="lazy" alt="動作中の ART Pro VLA III の 2 本の針。琥珀色の光の中、間に緑の入力メーター"></div>
+    <div class="gw-in">
+      <p class="gw-kicker">デジタルの道の先に、本物の真空管</p>
+      <h2 id="gw-title">ルアハ・スタジオのアナログゲートウェイ</h2>
+      <p class="gw-lead">あなたの曲はコンピューターを出て、中で真空管が灯る本物のコンプレッサーを通り、その同じ瞬間に、サンプル単位でぴたりと揃って帰ってきます。スタジオはループを見つけ、レベルを見守り、戻りを確かめ、元の音の隣に掛けます。機材はその個性をくれます。あなたの元の音は、そのまま残ります。</p>
+      <div class="gw-nums">
+        <div><b dir="ltr">0</b><span>本物のループで 2 時間、失われたサンプルの数</span></div>
+        <div><b dir="ltr">≤ 1 %</b><span>つまみに触れず 6 週間、同じ曲をもう一度通したときの差</span></div>
+        <div><b dir="ltr">+3〜5.5 dB</b><span>工場出荷時の管と比べた Gold Lion の第 2 倍音、−24 dBFS 以上で</span></div>
+        <div><b dir="ltr">16 · 12 · 20 · 27 · 24</b><span>Threshold、Ratio、Attack、Release、Output：私たちの黄金の中庸、クリック数で</span></div>
+      </div>
+      <div class="gw-card">
+        <div>
+          <p class="gw-by">Viktor Zhuromskyy と Claude · 2026 年 10 月から 12 月に測定</p>
+          <h3>ART Pro VLA III の黄金の真空管</h3>
+          <p>写真つきの私たちのつまみの位置と、Genalex Gold Lion ECC81 が工場出荷時の 12AT7 と比べて音に何をするかを、数字で：倍音、圧縮、ウォームアップ、ノイズ。私たちの間違いも、それぞれ訂正とともに載せています。</p>
+        </div>
+        <div class="vocab-btns">
+          <button class="vocab-open" id="vla-open" type="button" aria-haspopup="dialog" aria-controls="vla-modal" data-umami-event="card-vla-article">記事を読む</button>
+          <a target="_blank" rel="noopener" class="vocab-open vocab-open-2" href="https://github.com/igrbible/Ruach_Studio/blob/main/docs/ANALOG-GATEWAY.md" data-umami-event="card-analog-guide">自分の機材をつなぐ</a>
+        </div>
+      </div>
+      <p class="gw-fine">実験的な機能です。これまでに確かめたのは Linux 上の本物のループひとつだけ：PreSonus Studio 24c と ART Pro VLA III です。いまは毎晩のベータ版に入っていて、次のリリースで届きます。Windows、macOS、ほかの機材ではまだ誰も試していません。小さな音から始めて、聞こえたことを教えてください。</p>
     </div>
   </section>
 
@@ -1332,7 +1390,7 @@
   <section id="spectrum">
     <div class="wrap">
       <h2>スペクトルが語ること</h2>
-      <p class="sub">聴く代わりに測ったリング：280 テイク。私たちの 6 つの側にそれぞれ 40、SUNO v6 が 20、Musicful V3 が 20 です。どのテイクもまず −14 LUFS にそろえ、音の大きさで勝つものがないようにしました。どの曲線も、そのテイク全体のパワーに対する帯域ごとのレベルなので、比べているのは形だけです。私たちのものはエンジンからの未加工の出力、相手のものはマスタリング済みなので、下に見える差の一部はマスタリングによるものです。</p>
+      <p class="sub">聴く代わりに測ったリング：300 テイク。私たちの 6 つの側にそれぞれ 40、SUNO v6 が 20、Musicful V3 が 40 です。どのテイクもまず −14 LUFS にそろえ、音の大きさで勝つものがないようにしました。どの曲線も、そのテイク全体のパワーに対する帯域ごとのレベルなので、比べているのは形だけです。私たちのものはエンジンからの未加工の出力、相手のものはマスタリング済みなので、下に見える差の一部はマスタリングによるものです。</p>
       <div class="spec-grid">
         <figure class="spec-fig">
           <a class="pic" href="/ring/spectrum/spectrum-day.png" data-night="/ring/spectrum/spectrum-night.png"><img class="g-day" src="/ring/spectrum/spectrum-day.png" width="1440" height="900" alt="リングの 8 つの側の平均 1/3 オクターブ・スペクトル、20 Hz から 20 kHz" loading="lazy"><img class="g-night" src="/ring/spectrum/spectrum-night.png" width="1440" height="900" alt="リングの 8 つの側の平均 1/3 オクターブ・スペクトル、20 Hz から 20 kHz" loading="lazy"></a>
@@ -1351,7 +1409,7 @@
           <figcaption><h3>四つの強さ、一つの詩編</h3><p>ブラインドセット：12 枚のカードを、RS-FW 2.4 の上で Tsunami Wave の 4 つの強さで歌わせ、どの強さでも同じシードを使いました。ギリシャ語の詩編 22 では、×0.75/0.75 から ×0.8/0.8 への一歩でサブベース 20–60 Hz から 36 dB が消え、−7.9 dB から −44.3 dB になりました。歌の足もとから床が抜けたのです。12 枚全体では揺れはもっと穏やかで、サブベースは ×0.75/0.75 で −8.5 dB、ほかの 3 つで −10.4 から −11.0 dB。×0.75/0.75 は 12 枚中 6 枚でリング自身の中央値曲線に最も近く、平均距離は 4.1 dB、ほかは 4.8〜5.2 dB でした。だから 2.0.6 でスタジオの既定は ×0.75 になり（2.1.0 で私たち自身の FTW 4.6B に交代）、×0.9 は安定を約束しないほうになります。</p></figcaption>
         </figure>
       </div>
-      <p class="ring-note">CPU 上で私たち自身のコードで測定：Welch スペクトルからの 1/3 オクターブ帯域、ラウドネスとそのレンジは ITU-R BS.1770-4 と EBU Tech 3342 に従っています。どの図もクリックで大きく開きます。</p>
+      <p class="ring-note">CPU 上で私たち自身のコードで測定：Welch スペクトルからの 1/3 オクターブ帯域、ラウドネスとそのレンジは ITU-R BS.1770-4 と EBU Tech 3342 に従っています。リングの 11 月の表のラウドネスレンジは ffmpeg のメーターで測ったもので、Musicful はカードごとに 1 テイクだけなので、そちらの数値は最大 0.2 LU 高くなっています。どの図もクリックで大きく開きます。</p>
       <p class="ring-note">これらの図は11月の8つの側を計測したものです。FTW 4.6B、MiniMax-Music3、ACE-Step 1.5 XL の同じ帯域の値は、各テイク自身のパワーに対する比率として：上のリングの<a href="#ring-study">八つの生成器の表</a>と、モデルのページの調査「オーガニックとシンセティック」に。</p>
       <div class="ftw-doc-acts study-go"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/ja/#the-study" data-umami-event="card-spec-study">調査を読む</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/ja/#the-study-pdf" data-umami-event="card-spec-study-pdf">PDF を読む</a></div>
     </div>
@@ -2172,7 +2230,7 @@
     document.addEventListener("keydown", function (e) {
       if (bar.hidden || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target || {}).tagName || "")) return;
       var lb = document.querySelector(".lb"); if (lb && !lb.hidden) return;
-      if (e.target && e.target.closest && e.target.closest("#teaser")) return;   // 26.11.2026: the teaser's own buttons and wave
+      if (e.target && e.target.closest && e.target.closest("#teaser, #dozen")) return;   // 26.11.2026: the teaser's own buttons and wave; 27.12.2026: the dozen's too
       if (e.key === " ") { e.preventDefault(); audio.paused ? audio.play() : audio.pause(); }
       else if (/^[1-9]$/.test(e.key)) play(cur.n, SIDES[+e.key - 1][0]);
       else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); ws.setTime(Math.max(0, audio.currentTime + (e.key === "ArrowLeft" ? -5 : 5))); }
@@ -2200,6 +2258,7 @@
     var cur = CARDS[0][0], take = 1, started = false, peaks = {}, rows = [], raf = 0;
     audio.preload = "none";
     var key = function (n) { return n + "-v2-" + take; };   // 13.12.2026: v2
+    var X3 = { "25-v2-1": 1, "25-v2-2": 1 }, dec = deck.querySelector(".tz-dec");   // 27.12.2026: the takes decoded by x3 v3.2 (the v2 card's ring/manifest.json), the rest by the 256 chain
     var say = function (w) { var e = document.getElementById("tz-say-" + w); return e ? e.textContent.trim() : w; };
     var fmt = function (t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); };
     var secOf = function (n) { var c = CARDS.filter(function (c) { return c[0] === n; })[0]; return c ? c[1][take - 1] : 0; };
@@ -2257,6 +2316,7 @@
       if (takes) Array.prototype.forEach.call(takes.querySelectorAll("button[data-take]"), function (b) {
         var on = +b.dataset.take === take; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
       now.textContent = ""; now.appendChild(nameOf(cur));
+      if (dec) dec.textContent = X3[key(cur)] ? "x3 v3.2" : "256 chain";
       var w = say(playing ? "pause" : "play") + " · " + now.textContent.replace(/\s+/g, " ").trim();
       big.setAttribute("aria-label", w); big.title = w;
     }
@@ -2318,6 +2378,7 @@
     var cur = CARDS[0][0], take = 1, started = false, peaks = {}, rows = [], raf = 0;
     audio.preload = "none";
     var key = function (n) { return n + "-" + take; };
+    var X3 = { "03-1": 1 }, dec = deck.querySelector(".tz-dec");   // 27.12.2026: the take decoded by x3 v3.2 (the v2 card's promo/manifest.json), the rest by the 256 chain
     var say = function (w) { var e = document.getElementById("dz-say-" + w); return e ? e.textContent.trim() : w; };
     var fmt = function (t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); };
     var secOf = function (n) { var c = CARDS.filter(function (c) { return c[0] === n; })[0]; return c ? c[1][take - 1] : 0; };
@@ -2372,6 +2433,7 @@
       if (takes) Array.prototype.forEach.call(takes.querySelectorAll("button[data-take]"), function (b) {
         var on = +b.dataset.take === take; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
       now.textContent = ""; now.appendChild(nameOf(cur));
+      if (dec) dec.textContent = X3[key(cur)] ? "x3 v3.2" : "256 chain";
       var w = say(playing ? "pause" : "play") + " · " + now.textContent.replace(/\s+/g, " ").trim();
       big.setAttribute("aria-label", w); big.title = w;
     }
@@ -2386,7 +2448,7 @@
       take = +b.dataset.take; lengths();
       if (started && !audio.paused) load(); else { if (started) { audio.removeAttribute("src"); started = false; } mark(); draw(); peaksOf(key(cur)).then(draw); }
     });
-    audio.addEventListener("play", function () { window.dispatchEvent(new CustomEvent("ruach:solo", { detail: "teaser" })); mark(); if (!raf) loop(); });
+    audio.addEventListener("play", function () { window.dispatchEvent(new CustomEvent("ruach:solo", { detail: "dozen" })); mark(); if (!raf) loop(); });
     audio.addEventListener("pause", function () { mark(); draw(); });
     audio.addEventListener("loadedmetadata", draw);
     audio.addEventListener("ended", function () {
@@ -2397,7 +2459,7 @@
       if (EXT !== ".opus" || !started) return;
       EXT = ".mp3"; audio.src = DZBASE + key(cur) + EXT; audio.play().catch(function () {});
     });
-    window.addEventListener("ruach:solo", function (e) { if (e.detail !== "teaser") audio.pause(); });
+    window.addEventListener("ruach:solo", function (e) { if (e.detail !== "dozen") audio.pause(); });
     big.addEventListener("click", function () { play(cur); });
     var seek = function (t) { if (!started) { play(cur); return; } audio.currentTime = Math.max(0, Math.min(dur() - 0.25, t)); draw(); };
     cv.addEventListener("click", function (e) {
@@ -2427,6 +2489,12 @@
     <iframe id="why-frame" title="ComfyUI のプラグイン詰め合わせではなく、なぜ自前の Studio なのか"></iframe>
   </div>
 </div>
+<div class="vocab-modal why-modal" id="vla-modal" hidden role="dialog" aria-modal="true" aria-label="ART Pro VLA III の黄金の真空管">
+  <div class="vocab-panel">
+    <div class="vocab-head"><b>ART Pro VLA III の黄金の真空管</b><button type="button" id="vla-close" aria-label="閉じる">×</button></div>
+    <iframe id="vla-frame" title="ART Pro VLA III の黄金の真空管"></iframe>
+  </div>
+</div>
 <div class="vocab-modal" id="paper-modal" hidden role="dialog" aria-modal="true" aria-label="YuE2-VAE-RS x3 · 論文">
   <div class="vocab-panel">
     <div class="vocab-head"><b>YuE2-VAE-RS x3 · 論文</b><button type="button" id="paper-close" aria-label="閉じる">×</button></div>
@@ -2451,7 +2519,7 @@
         <p class="pdf-state" data-pdf-state="load">PDF を開いています…</p>
         <p class="pdf-state bad" data-pdf-state="bad" hidden>PDF リーダーを起動できませんでした</p>
         <p class="pdf-why" hidden></p>
-        <canvas class="pdf-canvas" aria-label="論文のページ"></canvas>
+        <canvas class="pdf-canvas" dir="ltr" aria-label="論文のページ"></canvas>   <!-- 27.12.2026: ltr, or pdf.js spreads the letters on the Hebrew page -->
       </div>
     </div>
   </div>
@@ -2463,109 +2531,65 @@
   </div>
 </div>
 <script>
-  // HERESY 1801: the vocabulary's window; its page in the card's language and day or night. 06.11.2026: the page holds both waves
-  // (fw-vocabulary.json and tw-vocabulary.json beside it) and opens on the Tsunami Wave, the Studio's default; its switch gives the First
+  // the windows over the page, one code for all since 27.12.2026 (the three older ones lost the keyboard's focus, and Esc from inside their pages):
+  // HERESY 1801, the vocabulary (its page in the card's language, both waves, opening on the Tsunami Wave); 11.11.2026 (Viktor: «попап оверлеем учёный
+  // документ»), the study of our decoder, and (Viktor: «таблицу с треками унеси в оверлей») the twenty songs through three decoders; 12.11.2026 (Viktor:
+  // «на визитке тизер блоком с кнопкой на полноэкранный оверлей»), the article «Why our own Studio, not a ComfyUI plugin bundle»; 27.12.2026, the article
+  // on the ART Pro VLA III. build.py gives each page its own language's. ✕, Esc (over the card or inside the window's page) and the backdrop close a window,
+  // its #hash opens it; while it is open the focus stays in it, and after it goes back. The page inside follows the card's day or night
+  // (28.10.2026, Viktor: «при переключении режима темы не подхватывает активный день/ночь. Только по F5»); reopening keeps the page it has
   (function () {
-    var m = document.getElementById("vocab-modal"), f = document.getElementById("vocab-frame");
     function theme() {
       var th = document.documentElement.getAttribute("data-theme");
       return th || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     }
-    // 28.10.2026 (Viktor: «при переключении режима темы не подхватывает активный день/ночь. Только по F5»): the frame is told the page's day or
-    // night whenever it changes, and when it loads; reopening keeps the frame it has
-    function sync() { try { var d = f.contentDocument; if (d && d.documentElement) d.documentElement.setAttribute("data-theme", theme()); } catch (e) {} }
-    function open() {
-      var base = "/vocabulary/index.html?embed=1&set=tw&lang=" + encodeURIComponent(document.documentElement.lang || "en");
-      if ((f.getAttribute("src") || "").split("&theme=")[0] !== base) f.setAttribute("src", base + "&theme=" + theme());
-      else sync();
-      m.hidden = false; document.body.style.overflow = "hidden";
-    }
-    f.addEventListener("load", sync);
-    new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
-    function close() { m.hidden = true; document.body.style.overflow = ""; if (location.hash === "#vocabulary") history.replaceState(null, "", location.pathname + location.search); }
-    document.getElementById("vocab-open").addEventListener("click", open);
-    document.getElementById("vocab-close").addEventListener("click", close);
-    m.addEventListener("click", function (e) { if (e.target === m) close(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !m.hidden) close(); });
-    if (location.hash === "#vocabulary") open();
-    window.addEventListener("hashchange", function () { if (location.hash === "#vocabulary") open(); });
-  })();
-  // 11.11.2026 (Viktor: «попап оверлеем учёный документ»): the study of our decoder (vae/study.html, the release's own doc, English as on Hugging Face)
-  // in a window over the page, as the vocabulary's; ✕, Esc and the backdrop close it, #vae-study opens it
-  (function () {
-    var m = document.getElementById("vae-modal"), f = document.getElementById("vae-frame"), b = document.getElementById("vae-study-open");
-    if (!m || !f || !b) return;
-    function open() { if (!f.getAttribute("src")) f.setAttribute("src", "/vae/study.ja.html"); m.hidden = false; document.body.style.overflow = "hidden"; }   // build.py: the study in the page's language where it is translated
-    function close() { m.hidden = true; document.body.style.overflow = ""; if (location.hash === "#vae-study") history.replaceState(null, "", location.pathname + location.search); }
-    b.addEventListener("click", open);
-    document.getElementById("vae-close").addEventListener("click", close);
-    m.addEventListener("click", function (e) { if (e.target === m) close(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !m.hidden) close(); });
-    if (location.hash === "#vae-study") open();
-    window.addEventListener("hashchange", function () { if (location.hash === "#vae-study") open(); });
-  })();
-  // 11.11.2026 (Viktor: «таблицу с треками унеси в оверлей… второй кнопкой вызовем её»): the twenty songs through Standard, RS x3 v1 and RS x3 v2 in a window;
-  // ✕, Esc and the backdrop close it, #vae-tracks opens it; the ring's player stays above it and the window leaves it room, so a song plays and switches as it did
-  (function () {
-    var m = document.getElementById("vae-tracks-modal"), b = document.getElementById("vae-tracks-open"), bar = document.getElementById("ring-bar");
-    if (!m || !b) return;
-    function fit() { m.style.setProperty("--rb-h", bar && !bar.hidden ? bar.offsetHeight + "px" : "0px"); }
-    function open() { m.hidden = false; document.body.style.overflow = "hidden"; document.body.classList.add("vae-tracks-on"); fit(); }
-    function close() {
-      m.hidden = true; document.body.style.overflow = ""; document.body.classList.remove("vae-tracks-on");
-      if (location.hash === "#vae-tracks") history.replaceState(null, "", location.pathname + location.search);
-    }
-    b.addEventListener("click", open);
-    document.getElementById("vae-tracks-close").addEventListener("click", close);
-    m.addEventListener("click", function (e) { if (e.target === m) close(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !m.hidden) close(); });
+    var bar = document.getElementById("ring-bar"), tracks = document.getElementById("vae-tracks-modal");
+    function fit() { if (tracks) tracks.style.setProperty("--rb-h", bar && !bar.hidden ? bar.offsetHeight + "px" : "0px"); }   // the ring's player stays above the songs' window, which leaves it room
     if (bar && window.ResizeObserver) new ResizeObserver(fit).observe(bar);
     if (bar) new MutationObserver(fit).observe(bar, { attributes: true, attributeFilter: ["hidden"] });
-    if (location.hash === "#vae-tracks") open();
-    window.addEventListener("hashchange", function () { if (location.hash === "#vae-tracks") open(); });
-  })();
-  // 12.11.2026 (Viktor: «на визитке тизер блоком с кнопкой на полноэкранный оверлей»): the article «Why our own Studio, not a ComfyUI plugin bundle»
-  // (article/why-own-studio.html; build.py gives every other page its own language's, 13.11.2026) over the whole screen, in the page's day or night.
-  // ✕, Esc (over the card or inside the article) and the backdrop close it; #why-own-studio opens it; while it is open the focus stays in it, and after it goes back
-  (function () {
-    var m = document.getElementById("why-modal"), f = document.getElementById("why-frame"), b = document.getElementById("why-open"),
-        x = document.getElementById("why-close"), back = null;
-    if (!m || !f || !b || !x) return;
-    function theme() {
-      var th = document.documentElement.getAttribute("data-theme");
-      return th || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    }
-    function sync() { try { var d = f.contentDocument; if (d && d.documentElement) d.documentElement.setAttribute("data-theme", theme()); } catch (e) {} }
-    function open() {
-      if (!m.hidden) return;
-      back = document.activeElement;
-      if (!f.getAttribute("src")) f.setAttribute("src", "/article/why-own-studio.ja.html");
-      else sync();
-      m.hidden = false; document.body.style.overflow = "hidden"; x.focus();
-    }
-    function close() {
-      if (m.hidden) return;
-      m.hidden = true; document.body.style.overflow = "";
-      if (location.hash === "#why-own-studio") history.replaceState(null, "", location.pathname + location.search);
-      (back && back !== document.body && back.focus ? back : b).focus();
-    }
-    f.addEventListener("load", sync);
-    new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
-    b.addEventListener("click", open);
-    x.addEventListener("click", close);
-    m.addEventListener("click", function (e) { if (e.target === m) close(); });
-    // the window holds two stops, ✕ and the article (whose own links Tab walks inside the frame); Tab out of either comes back to the other
-    document.addEventListener("keydown", function (e) {
-      if (m.hidden) return;
-      if (e.key === "Escape") { e.preventDefault(); close(); }
-      else if (e.key === "Tab" && (document.activeElement === x || document.activeElement === f)) { e.preventDefault(); (document.activeElement === x ? f : x).focus(); }
+    // its name (NAME-modal, -frame, -close), its button, its #hash, its page's address (none: the window holds its own table)
+    [["vocab", "vocab-open", "#vocabulary", "/vocabulary/index.html?embed=1&set=tw&lang=" + encodeURIComponent(document.documentElement.lang || "en")],
+     ["vae", "vae-study-open", "#vae-study", "/vae/study.ja.html"], ["vae-tracks", "vae-tracks-open", "#vae-tracks", ""],
+     ["why", "why-open", "#why-own-studio", "/article/why-own-studio.ja.html"], ["vla", "vla-open", "#vla-iii", "/article/vla-iii-gold-lion.ja.html"]].forEach(function (w) {
+      var m = document.getElementById(w[0] + "-modal"), f = document.getElementById(w[0] + "-frame"), b = document.getElementById(w[1]),
+          x = document.getElementById(w[0] + "-close"), hash = w[2], back = null;
+      if (!m || !b || !x || (w[3] && !f)) return;
+      function sync() { try { var d = f.contentDocument; if (d && d.documentElement) d.documentElement.setAttribute("data-theme", theme()); } catch (e) {} }
+      function open() {
+        if (!m.hidden) return;
+        window.dispatchEvent(new CustomEvent("ruach:window", { detail: m.id }));   // 27.12.2026: one window at a time: two open at once (another #hash) threw the focus to and fro without end
+        back = document.activeElement;
+        if (f && !f.getAttribute("src")) f.setAttribute("src", w[3] + (w[0] === "vocab" ? "&theme=" + theme() : "")); else if (f) sync();
+        m.hidden = false; document.body.style.overflow = "hidden"; x.focus();
+        if (m === tracks) { document.body.classList.add("vae-tracks-on"); fit(); }
+      }
+      function close() {
+        if (m.hidden) return;
+        m.hidden = true; document.body.style.overflow = "";
+        if (m === tracks) document.body.classList.remove("vae-tracks-on");
+        if (location.hash === hash) history.replaceState(null, "", location.pathname + location.search);
+        (back && back !== document.body && back.focus ? back : b).focus();
+      }
+      if (f) {
+        f.addEventListener("load", sync);
+        new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+        if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
+      }
+      b.addEventListener("click", open);
+      x.addEventListener("click", close);
+      m.addEventListener("click", function (e) { if (e.target === m) close(); });
+      // a window with a page holds two stops, ✕ and the page (whose own links Tab walks inside the frame); Tab out of either comes back to the other
+      document.addEventListener("keydown", function (e) {
+        if (m.hidden) return;
+        if (e.key === "Escape") { e.preventDefault(); close(); }
+        else if (e.key === "Tab" && f && (document.activeElement === x || document.activeElement === f)) { e.preventDefault(); (document.activeElement === x ? f : x).focus(); }
+      });
+      document.addEventListener("focusin", function (e) { if (!m.hidden && !m.contains(e.target) && !(m === tracks && bar && bar.contains(e.target))) x.focus(); });
+      window.addEventListener("message", function (e) { if (e.origin === location.origin && e.data && e.data.ruach === "close-" + w[0]) close(); });
+      window.addEventListener("ruach:window", function (e) { if (e.detail !== m.id) close(); });
+      if (location.hash === hash) open();
+      window.addEventListener("hashchange", function () { if (location.hash === hash) open(); });
     });
-    document.addEventListener("focusin", function (e) { if (!m.hidden && !m.contains(e.target)) x.focus(); });
-    window.addEventListener("message", function (e) { if (e.origin === location.origin && e.data && e.data.ruach === "close-why") close(); });
-    if (location.hash === "#why-own-studio") open();
-    window.addEventListener("hashchange", function () { if (location.hash === "#why-own-studio") open(); });
   })();
   // 15–16.11.2026 (Viktor: «PDF ридер с суб-проекта igr.bible… Читать на сайте и скачать»; 16.11: «наш RS-VAE стади документ, где у нас ссылка на
   // скачивание PDF, вот там поставить мой pdf.js»): the paper of YuE2-VAE-RS x3 in igr.bible's reader
@@ -2628,6 +2652,7 @@
     }
     function open() {
       if (!m.hidden) return;
+      window.dispatchEvent(new CustomEvent("ruach:window", { detail: m.id }));
       back = document.activeElement; m.hidden = false; document.body.style.overflow = "hidden"; x.focus();
       start(); if (doc) draw(page);
     }
@@ -2655,6 +2680,7 @@
       if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); go(page + 1); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(page - 1); }
     });
+    window.addEventListener("ruach:window", function (e) { if (e.detail !== m.id) close(); });   // another window opens
     if (location.hash === "#vae-paper") open();
     window.addEventListener("hashchange", function () { if (location.hash === "#vae-paper") open(); });
   })();

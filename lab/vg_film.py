@@ -9,6 +9,7 @@ writing|sent|stopped|done, and anew, since, emptied when what was made for the h
     start(kit, name, data, ops)       the answers kept (no stages yet: «writing»), or the order given
     off(kit, name)                    stopped as each stage's own Stop does; what is made stays"""
 import json
+import re
 import statistics
 import threading
 import time
@@ -22,20 +23,47 @@ import video_worlds
 import videographer as vg
 
 HEROES, SCOPES, MOTIONS = ("none", "words", "picture", "photos"), ("song", "reel"), ("still", "draft")
-# the guide's figures on a 3090, until this machine's own are known: a hero's picture (2.1, then 2512 over it), one from words, an H3 draft, a model's loading
-HERO_S, WORDS_S, DRAFT_S, LOAD_S = 180, 60, 400, 90
+# HERESY 3543: measured on an RTX 3090 by the first real reel (26 to 27.12.2026, upright, one card): a picture from words 65 s, a hero's 100 s (2.1 from his
+# picture, then 2512 over it), each painter's loading 30 s (nine key frames, six of them his: 13.8 min, a minute and a half each; four portraits of a hero 4.4);
+# an H3 draft at 704 x 1280 337 to 345 s, its loading 1.5 to 2.3 min. Another card's from what it has done here (pace), else from how it stands to a 3090
+HERO_S, WORDS_S, PAINT_LOAD_S = 100, 65, 30
+DRAFT_S, LOAD_S = 340, 120
 SHOT_S, REEL_S = 3.5, 24                                 # a shot's usual length and a reel's, before there is a plan
 SUNG = 0.6                                               # the share of the shots with the hero, before there is a plan
 LAST = 50
+OWN_PIXELS = 700000                                      # a draft of before HERESY 2356 (832 x 480, 102 s) says nothing of today's
+# times a 3090's, by the makers' own figures of single precision, not measured here; the first match counts. A card not listed is not promised to be quicker
+SLOWER = (("3080 Ti", 1.1), ("3080", 1.2), ("3070 Ti", 1.6), ("3070", 1.8), ("3060 Ti", 2.2), ("3060", 2.8), ("3050", 4.0), ("4060 Ti", 1.6), ("4060", 2.4), ("4070 Ti", 1.0),
+          ("4070 SUPER", 1.0), ("4070", 1.2), ("5060 Ti", 1.5), ("5060", 1.9), ("5070 Ti", 1.0), ("5070", 1.2), ("2080 Ti", 2.7), ("2080", 3.5), ("2070", 4.5), ("2060", 5.5), ("TITAN RTX", 2.2),
+          ("TITAN V", 2.4), ("Quadro RTX", 2.2), ("RTX A5000", 1.3), ("RTX A4500", 1.5), ("RTX A4000", 1.9), ("RTX A2000", 4.5), ("RTX 2000", 3.0), ("RTX 4000", 1.4), ("Tesla P40", 3.0),
+          ("Tesla V100", 2.5), ("L4", 1.2), ("A10", 1.2))
 _TOOK, _LOCK = {}, threading.Lock()
 
 
-def took(kit, mode="draft"):
-    """What a shot of this mode took MiniMax H3 here: the median of the last fifty of every plan, else the guide's figure. Read once in ten minutes."""
-    key = (str(kit), mode)
+def CARDS():
+    """The names of the cards given to the lab's jobs (the lab puts its own in its place); none known here."""
+    return []
+
+
+def _kept(key, find):
+    """What `find` says, read once in ten minutes, and again when a plan or a run of the Artist came or changed (its folder says so)."""
+    new = []
+    for d in (Path(key[0]) / "user" / "videos", Path(key[0]) / "artist"):
+        try:
+            new.append(d.stat().st_mtime_ns)
+        except OSError:
+            new.append(0)
     with _LOCK:
-        if key in _TOOK and time.time() - _TOOK[key][0] < 600:
+        if key in _TOOK and time.time() - _TOOK[key][0] < 600 and _TOOK[key][2] == new:
             return _TOOK[key][1]
+    got = find()
+    with _LOCK:
+        _TOOK[key] = (time.time(), got, new)
+    return got
+
+
+def _own_drafts(kit, mode):
+    """The median a shot of this mode took here, of the last fifty of every plan; None before the first."""
     all_ = []
     for f in (Path(kit) / "user" / "videos").glob("*.json"):
         try:
@@ -44,13 +72,62 @@ def took(kit, mode="draft"):
             continue
         for s in shots:
             v = s.get("video_from") or {}
-            if s.get("video") and v.get("mode") == mode and v.get("took_s") and not v.get("lips"):
+            if s.get("video") and v.get("mode") == mode and v.get("took_s") and not v.get("lips") and (v.get("width") or 1e4) * (v.get("height") or 1e4) >= OWN_PIXELS:
                 all_.append((s["video"], float(v["took_s"])))
     last = [t for _, t in sorted(all_)[-LAST:]]           # a video's name begins with its time
-    got = statistics.median(last) if last else float(DRAFT_S)
-    with _LOCK:
-        _TOOK[key] = (time.time(), got)
-    return got
+    return statistics.median(last) if last else None
+
+
+def _own_pictures(kit):
+    """How many times a 3090's time the pictures of the shots took here: the median of this room's last runs on one card; None before the first."""
+    out = []
+    home = Path(kit) / "artist"
+    for f in sorted(home.glob("*/run.json"), reverse=True)[:400] if home.is_dir() else []:
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+            if r.get("by") != "videographer" or r.get("status") != "done" or not r.get("took") or len(r.get("gpus") or []) > 1:
+                continue
+            his = r.get("painter") == frames_job.HERO
+            want = PAINT_LOAD_S + sum((HERO_S - POLISH_S) if his else POLISH_S if x.get("ref") else WORDS_S for x in r.get("batch") or [])
+            if r.get("batch"):
+                out.append(float(r["took"]) / want)
+        except (OSError, ValueError, AttributeError, TypeError):
+            continue
+        if len(out) >= 12:
+            break
+    return statistics.median(out) if out else None
+
+
+POLISH_S = 18                                            # of a hero's 100 s: 2512 over 2.1's picture
+
+
+def _card(names):
+    """(the slowest of these cards, how many times a 3090's time it needs)."""
+    of = [(next((k for n, k in SLOWER if re.search(rf"\b{re.escape(n)}\b", name, re.I)), 1.0), name) for name in names]
+    k, name = max(of, default=(1.0, ""))
+    return name, k
+
+
+def pace(kit):
+    """How this machine stands to the 3090 the figures were measured on: {pictures, draft (times its time), how: own|card|3090, card, slower}."""
+    def find():
+        d, p = _own_drafts(kit, "draft"), _own_pictures(kit)
+        name, k = _card(CARDS() or [])
+        d = d / DRAFT_S if d else None
+        return {"pictures": p or d or k, "draft": d or p or k, "how": "own" if d or p else "card" if name and "3090" not in name else "3090", "card": name, "slower": k}
+    return _kept((str(kit), "pace"), find)
+
+
+def took(kit, mode="draft"):
+    """What a shot of this mode takes MiniMax H3 here: the median of the last fifty of every plan, else the 3090's figure by this machine's pace."""
+    own = _kept((str(kit), mode), lambda: _own_drafts(kit, mode))
+    return own if own else DRAFT_S * pace(kit)["draft"]
+
+
+def per(kit):
+    """Seconds a picture from words, a hero's picture and a draft take here, and by what they are known."""
+    p = pace(kit)
+    return {"words": round(WORDS_S * p["pictures"]), "hero": round(HERO_S * p["pictures"]), "draft": round(took(kit)), "how": p["how"], "card": p["card"], "slower": round(p["slower"], 1)}
 
 
 def cut_s(seconds):
@@ -62,10 +139,11 @@ def _cost(kit, shots, seconds, hero, motion, frames=True):
     """Seconds on one card for these shots {frame, video, hero}: only what is missing."""
     bare = [s for s in shots if not s.get("frame")] if frames else []
     his = sum(1 for s in bare if hero and s.get("hero"))
-    out = his * HERO_S + (len(bare) - his) * WORDS_S + (LOAD_S if bare else 0) + (LOAD_S if his else 0)
+    p = pace(kit)
+    out = (his * HERO_S + (len(bare) - his) * WORDS_S + (PAINT_LOAD_S if bare else 0) + (PAINT_LOAD_S if his else 0)) * p["pictures"]
     if motion == "draft":
         still = [s for s in shots if not s.get("video")]
-        out += len(still) * took(kit) + (LOAD_S if still else 0)
+        out += len(still) * took(kit) + (LOAD_S * p["draft"] if still else 0)
     return round(out + cut_s(seconds))
 
 

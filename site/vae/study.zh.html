@@ -6,6 +6,23 @@
 <meta name="color-scheme" content="light dark">
 <title>YuE2-VAE-RS ×3 · 研究</title>
 <meta name="description" content="YuE2 VAE 的一个扩大版解码器：它修复了什么、代价是什么、如何训练，训练的每一小时都被计数，依训练自身的日志测量。">
+<link rel="canonical" href="https://ruachstudio.art/vae/study.zh.html">
+<link rel="alternate" hreflang="en" href="https://ruachstudio.art/vae/study.html">
+<link rel="alternate" hreflang="ru" href="https://ruachstudio.art/vae/study.ru.html">
+<link rel="alternate" hreflang="uk" href="https://ruachstudio.art/vae/study.uk.html">
+<link rel="alternate" hreflang="be" href="https://ruachstudio.art/vae/study.be.html">
+<link rel="alternate" hreflang="el" href="https://ruachstudio.art/vae/study.el.html">
+<link rel="alternate" hreflang="es" href="https://ruachstudio.art/vae/study.es.html">
+<link rel="alternate" hreflang="it" href="https://ruachstudio.art/vae/study.it.html">
+<link rel="alternate" hreflang="fr" href="https://ruachstudio.art/vae/study.fr.html">
+<link rel="alternate" hreflang="pt" href="https://ruachstudio.art/vae/study.pt.html">
+<link rel="alternate" hreflang="de" href="https://ruachstudio.art/vae/study.de.html">
+<link rel="alternate" hreflang="ja" href="https://ruachstudio.art/vae/study.ja.html">
+<link rel="alternate" hreflang="zh" href="https://ruachstudio.art/vae/study.zh.html">
+<link rel="alternate" hreflang="he" href="https://ruachstudio.art/vae/study.he.html">
+<link rel="alternate" hreflang="x-default" href="https://ruachstudio.art/vae/study.html">
+<meta property="og:type" content="article"><meta property="og:title" content="YuE2-VAE-RS ×3 · 研究"><meta property="og:description" content="YuE2 VAE 的一个扩大版解码器：它修复了什么、代价是什么、如何训练，训练的每一小时都被计数，依训练自身的日志测量。"><meta property="og:url" content="https://ruachstudio.art/vae/study.zh.html"><meta property="og:image" content="https://ruachstudio.art/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root{--bg:#fbfaf7;--surface:#fff;--ink:#1b1b1d;--ink-2:#45454b;--muted:#6a6a72;--rule:#e1ded6;--accent:#0b5cad;--grid:#ebe8e1;--frame:#cfcbc1;
 --warn-bg:#fff4dc;--warn-ink:#6b4700;--ph-bg:#eef3fb;--ph-rule:#9db6dc;--code-bg:#f2efe8;
@@ -242,5 +259,11 @@ footer{grid-column:1/-1;border-top:1px solid var(--rule);margin-top:40px;padding
 </main>
 <footer>YuE2-VAE-RS ×3 · Ruach Studio · 权重 CC BY-NC 4.0，代码 Apache-2.0 · 本页为自动生成；其数字存放于 <code>doc/data/</code>。</footer>
 </div>
+<script>
+  // 27.12.2026: in the card's window (template.html, #vae-modal) Escape inside this page closes the window, as it does over the card
+  if (window.parent !== window) document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { try { window.parent.postMessage({ ruach: "close-vae" }, location.origin); } catch (err) {} }
+  });
+</script>
 </body>
 </html>

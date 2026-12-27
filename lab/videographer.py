@@ -12,6 +12,7 @@ import re
 import subprocess
 import threading                                  # HERESY 2308
 import hero_rules                                 # HERESY 3516
+import shot_start                                 # HERESY 3543: where in its video a shot starts
 import video_fonts                                # HERESY 2394
 import video_looks                                # HERESY 3475
 import video_reel                                 # HERESY 3513
@@ -644,6 +645,11 @@ def clip_path(kit, name, shape="16:9", draft=False):
 CLIP_RE = re.compile(r"^(?P<name>[\w.-]+?)\.clip(?P<suf>-9x16|-1x1|-4k|-tg)?\.mp4$")
 
 
+def _h3(film):
+    """HERESY 3543: {h3: True} for a film that holds a shot of MiniMax H3's: its licence's line stands wherever the film can be watched and saved."""
+    return {"h3": True} if _kept(film).get("live") else {}
+
+
 def clips_index(kit):
     """HERESY 2327 (Viktor 10.11.2026: a finished clip has no card in the Library beside its song): the finished clips (drafts left out) by take,
     for the Library's cards: {take: [{shape, made, bytes, seconds, title}]}, the length and the title from the take's plan."""
@@ -659,7 +665,7 @@ def clips_index(kit):
         except (OSError, ValueError):
             continue
         out.setdefault(m["name"], []).append({"shape": shape_of.get(m["suf"] or "", "16:9"), "made": st.st_mtime, "bytes": st.st_size,
-                                             "seconds": p.get("seconds"), "title": p.get("clip_title") or p.get("title") or ""})
+                                             "seconds": p.get("seconds"), "title": p.get("clip_title") or p.get("title") or "", **_h3(f)})
     for f in _dir(kit).glob("*.reel*.mp4"):              # HERESY 3513: the reels too, each a card of its own
         m = REEL_RE.match(f.name)
         if not m:
@@ -671,7 +677,7 @@ def clips_index(kit):
             continue
         part = (_kept(f).get("reel") or p.get("reel") or {})
         out.setdefault(m["name"], []).append({"kind": "reel", "shape": {v: k for k, v in REEL_SUFFIX.items()}[m["suf"] or ""], "made": st.st_mtime, "bytes": st.st_size,
-                                             "seconds": round(float(part.get("t1") or 0) - float(part.get("t0") or 0), 1), "title": p.get("clip_title") or p.get("title") or ""})
+                                             "seconds": round(float(part.get("t1") or 0) - float(part.get("t0") or 0), 1), "title": p.get("clip_title") or p.get("title") or "", **_h3(f)})
     for v in out.values():
         v.sort(key=lambda c: (c.get("kind") == "reel", list(SUFFIX).index(c["shape"]) if c["shape"] in SUFFIX else 9))
     return out
@@ -1064,6 +1070,8 @@ def edit_timeline(kit, name, audio, title="", rows=None, fps=EDIT_FPS):
             if lips_of(s):                                   # HERESY 3517: from its own second of the song, as the clip takes it
                 late = lips_late(s, have / fps)
                 have, late = (0, 0) if late is None else (have, fr(late))
+            else:
+                late = fr(starts_at(s, have / fps, d / fps))   # HERESY 3543
             used = min(d, have - late) if have > 0 else 0
             if used:
                 put(f"media/shot-{i + 1:03d}{vid.suffix}", vid, used, have, i, False, late)
@@ -1091,7 +1099,8 @@ def edit_timeline(kit, name, audio, title="", rows=None, fps=EDIT_FPS):
             n = len([x for x in lines if x[:3].isdigit()]) + 1
             key = item["media_reference"]["target_url"]
             reel = ("STILL" if item["metadata"]["ruach"]["still"] else "SHOT") + f"{item['metadata']['ruach']['shot']:03d}"
-            lines += [f"{n:03d}  {reel:<8} V     C        {_tc(0, fps)} {_tc(d, fps)} {_tc(rec, fps)} {_tc(rec + d, fps)}", f"* FROM CLIP NAME: {Path(key).name}", ""]
+            a = int(item["source_range"]["start_time"]["value"])   # HERESY 3543: from its own start, as the OTIO says it (the lips' second too)
+            lines += [f"{n:03d}  {reel:<8} V     C        {_tc(a, fps)} {_tc(a + d, fps)} {_tc(rec, fps)} {_tc(rec + d, fps)}", f"* FROM CLIP NAME: {Path(key).name}", ""]
         rec += d
     n = len([x for x in lines if x[:3].isdigit()]) + 1
     lines += [f"{n:03d}  AUDIO    A     C        {_tc(0, fps)} {_tc(fr(a_secs), fps)} {_tc(0, fps)} {_tc(fr(a_secs), fps)}", f"* FROM CLIP NAME: {Path(a_key).name}", ""]
@@ -1806,11 +1815,13 @@ def _clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics
             full = max(n / FPS, float(s.get("whole") or 0)) if span else n / FPS   # HERESY 3513: stretched as its whole shot is in the clip
             if 0 < have < full <= have * STRETCH + 1e-3 and not lips_of(s):   # HERESY 3517: lips are never stretched
                 k = full / have
-            skip = round((float(s.get("skip") or 0) if span else 0.0) * FPS + late * FPS)
+            into_it = float(s.get("skip") or 0) if span else 0.0
+            late = late or starts_at(s, have, max(full, into_it + n / FPS), (m - n) / FPS)   # HERESY 3543: where the movement is alive, or where he moved it
+            skip = round(into_it * FPS + late * FPS)
             if skip and have > 0:                            # HERESY 3513: a part begun past the end of a short video: its last frame, held, as the clip holds it there
                 skip = min(skip, max(0, int(have * k * FPS) - 2))
             early = round(float(s.get("early") or 0) * FPS) if span and lips_of(s) else 0   # HERESY 3517: its shot stands sooner, its lips not before their second
-            used.append({"i": i, "video": vid.name, "stretch": round(k, 4)})
+            used.append({"i": i, "video": vid.name, "stretch": round(k, 4), **({"start": late} if late and not lips_of(s) else {})})
             vf = (f"setpts={k:.5f}*PTS," if k > 1.0005 else "") + \
                 f"fps={FPS}," + (f"trim=start_frame={skip},setpts=PTS-STARTPTS," if skip else "") + f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H}:(iw-{W})*{fx}:(ih-{H})*{fy}," + \
                 (f"tpad=start_mode=clone:start_duration={early / FPS:.4f}," if early else "") + "tpad=stop_mode=clone:stop_duration=15,format=yuv420p"
@@ -2093,7 +2104,7 @@ def split_long(kit, name, rows=None, lyrics=""):
                     p["words"] = s.get("words", "") if k == 0 else ""
                 p["sung"] = bool(p["words"]) or bool(s.get("sung"))
                 if k == 0:
-                    p.update({x: s[x] for x in ("frame", "frame_from", "frame_wh", "video", "video_from", "video_up", "video_up_from", "into") if x in s})
+                    p.update({x: s[x] for x in ("frame", "frame_from", "frame_wh", "into") + MADE if x in s})
                 out.append(p)
         out[-1]["t1"] = plan["shots"][-1]["t1"]
         if not n:
@@ -2112,7 +2123,8 @@ def split_long(kit, name, rows=None, lyrics=""):
 # drops the steps undone. What the machines made since (a shot's video and its upscale, a picture the Artist drew for a shot) is never taken back
 # by an undo of something else: it is carried into the state brought back by the shot's times. The clip's hero stays as chosen
 HIST = ("shots", "look", "brief", "clip_title", "credits", "author", "verse", "beats", "places", "font_titles", "font_lyrics", "titles_look", "titles_parts", "world", "format")   # HERESY 3514: the shape; 3515: the ready look; 3475; 2356: the places; 2394: the fonts
-MADE = ("video", "video_from", "video_up", "video_up_from", "tries", "tries_from")   # HERESY 3517: the tries of a shot filmed to its voice
+OF_VIDEO = ("video_from", "video_up", "video_up_from", "start")   # HERESY 3543: what is a video's own, kept with each of a shot's tries: 3517's three, and where the shot starts in it
+MADE = ("video",) + OF_VIDEO + ("tries", "tries_from")   # HERESY 3517: the tries of a shot filmed to its voice; 3543: and two takes of any other
 
 
 def _state(plan, what):
@@ -2155,12 +2167,18 @@ def history(kit, name, redo=False):
         c = now.get((round(float(s["t0"]), 2), round(float(s["t1"]), 2)))
         if not c:
             continue
-        if c.get("video") and not s.get("video"):
+        if c.get("video") and c["video"] != s.get("video"):   # HERESY 3543: a take filmed or chosen since stays in sight too (it went off with an Undo of
+            was, his = s.get("video"), {k: s[k] for k in OF_VIDEO if k in s}   # something else); the older one, if it is still beside it, stands as the step knew it
+            for k in MADE:
+                s.pop(k, None)
             s.update({k: c[k] for k in MADE if k in c})
-        elif c.get("video_up") and c.get("video") == s.get("video") and not s.get("video_up"):
-            s.update({k: c[k] for k in ("video_up", "video_up_from") if k in c})
-        if s.get("video") in (c.get("tries") or []):       # HERESY 3517: the tries that came since stay beside the one in sight
-            s.update({k: c[k] for k in ("tries", "tries_from") if k in c})
+            if was in (s.get("tries") or []):
+                s["tries_from"] = dict(s.get("tries_from") or {}, **{was: his})
+        elif c.get("video"):
+            if c.get("video_up") and not s.get("video_up"):
+                s.update({k: c[k] for k in ("video_up", "video_up_from") if k in c})
+            if c.get("tries"):                            # HERESY 3517: the tries that came since stay beside the one in sight
+                s.update({k: c[k] for k in ("tries", "tries_from") if k in c})
         if c.get("frame") and not s.get("frame") and i != pic and (c.get("frame_from") or {}).get("by") == "frames":
             s.update({k: c[k] for k in ("frame", "frame_from", "frame_wh") if k in c})
     off = frames_dir(kit, name) / "off"                   # the pictures it brings back, from where they were put off
@@ -2265,8 +2283,8 @@ def shot_try(kit, name, i, f):
     if s.get("video") != f:
         known = s.setdefault("tries_from", {})
         if s.get("video") in s["tries"]:
-            known[s["video"]] = {k: s[k] for k in MADE[1:4] if k in s}
-        for k in MADE[1:4]:
+            known[s["video"]] = {k: s[k] for k in OF_VIDEO if k in s}
+        for k in OF_VIDEO:
             s.pop(k, None)
         s.update(video=f, **(known.get(f) or {}))
         plan.pop("exists", None)
@@ -2274,7 +2292,66 @@ def shot_try(kit, name, i, f):
     return _auto(dict(plan, exists=True))
 
 
+# ---- HERESY 3543 (the first real reel, 27.12.2026: MiniMax H3 gathers speed in the first moments, and a shot of two seconds shows the first two of a video of
+# four): a shot that shows less than its video starts where the movement is alive (shot_start.alive, measured when the video comes, `video_from.alive`), or where
+# the person moved it (`start` on the shot, a step of the history). The clip, the reel, the editor's project and the page's viewer all read it here
+START_STEP = 20.0                                        # s: presses of ‹ › one after another are one step of the history
+
+
+def starts_at(s, have, need=None, spare=0.0):
+    """How far into its own video a shot starts, s: his own choice, else where the movement is alive; never so far that the video ends before the shot does
+    (have, the video's length; need, the shot's; spare: a dissolve's frames beyond it, which the choice by itself leaves room for). 0 for one filmed to
+    the voice: its lips have their own second of the song."""
+    if not s.get("video") or lips_of(s):
+        return 0.0
+    need = float(s["t1"]) - float(s["t0"]) if need is None else float(need)
+    his = s.get("start")
+    want = float(his) if his is not None else float((s.get("video_from") or {}).get("alive") or 0)
+    return round(max(0.0, min(want, float(have or 0) - need - (0.0 if his is not None else spare))), 3)
+
+
+def shot_start_set(kit, name, i, start=None):
+    """The shot's start in its video moved by hand, s; None: found by itself again (measured now for a video that came before this was measured)."""
+    s = _shot_of(get(kit, name), i)
+    if not s.get("video"):
+        raise ValueError("this shot has no video yet")
+    if lips_of(s):
+        raise ValueError("this shot is filmed to its voice: its lips begin at their own second of the song")
+    f = shot_video_path(kit, name, s["video"])
+    found = shot_start.alive(f) if start is None and (s.get("video_from") or {}).get("alive") is None else None
+    have = _secs(f) or 0.0
+    if start is not None:
+        start = float(start)
+        if not 0 <= start < 1e4:                         # nan too
+            raise ValueError("the start: seconds into the shot's video")
+    with SETTING:
+        plan = get(kit, name)
+        s = _shot_of(plan, i)
+        if s.get("video") != f.name:
+            raise ValueError("this shot has another video now")
+        before, what = _state(plan, f"start:{int(i)}"), f"start:{int(i)}"
+        if found is not None:
+            s["video_from"] = dict(s.get("video_from") or {}, alive=found)
+        if start is None:
+            s.pop("start", None)
+        else:
+            s["start"] = start
+            s["start"] = int(starts_at(s, have) * 100 + 1e-6) / 100    # down, never past the end
+        if not _same(before, _state(plan, what)):
+            last = (plan.get("undo") or [None])[-1]
+            if isinstance(last, dict) and last.get("what") == what and not plan.get("redo") and time.time() - float(last.get("moved") or last.get("at") or 0) < START_STEP:
+                last["moved"] = round(time.time(), 1)    # the same hand still at it: the step before the first press is the one to go back to
+            else:
+                _step(plan, before)
+            plan["edited"] = time.time()
+            plan.pop("exists", None)
+            _write(kit, name, plan)
+        return _auto(dict(plan, exists=True))
+
+
 def shot_video_set(kit, name, job):
+    if not job.get("lips") and "alive" not in job:       # HERESY 3543: measured before the plan's lock is taken
+        job = dict(job, alive=shot_start.alive(job["out"]))
     with SETTING:                                    # HERESY 2308
         return _shot_video_set(kit, name, job)
 
@@ -2293,6 +2370,13 @@ def _shot_video_set(kit, name, job):
     s = hit[0]
     info = {k: job.get(k) for k in ("mode", "steps", "seed", "width", "height", "took_s", "gpu", "seconds_made", "first", "last")}   # 2361: its last frame
     info["model"] = "MiniMax H3"
+    if job.get("alive") is not None and not job.get("lips"):   # HERESY 3543
+        info["alive"] = job["alive"]
+    if job.get("lips") and s.get("video") and not lips_of(s):   # HERESY 3543: takes filmed without the voice give way to it, kept
+        for f in videos_of(s):
+            _put_video_off(kit, name, f)
+        for k in MADE:
+            s.pop(k, None)
     if job.get("lips"):                                  # HERESY 3517: into the shot's tries; the first to come is seen, the others wait beside it
         info["lips"] = {"t0": float(job["lips"]["t0"]), "seed": job.get("seed"), "stem": job["lips"].get("stem")}
         if out.name not in s.setdefault("tries", []):
@@ -2303,16 +2387,26 @@ def _shot_video_set(kit, name, job):
         plan.pop("exists", None)
         _write(kit, name, plan)
         return _auto(dict(plan, exists=True))
-    if not job.get("lips"):                              # filmed anew without the voice: the tries off, kept
-        for f in s.pop("tries", None) or []:
-            if f != out.name:
+    if out.name in (s.get("tries") or []) and not job.get("lips"):   # HERESY 3543: set already (a .done read twice): the one he chose since stays in sight
+        return _auto(dict(plan, exists=True))
+    old = s.get("video") if s.get("video") != out.name else None
+    if job.get("lips"):
+        if old:
+            _put_video_off(kit, name, old)
+    else:
+        # HERESY 3543: filmed anew, the take that was in sight stays beside the new one (‹ 1 / 2 ›), and any other goes off, kept; tries of the lips all do, as before
+        stays = old if old and not lips_of(s) and (shots_dir(kit, name) / old).is_file() else None
+        for f in videos_of(s):
+            if f not in (stays, out.name):
                 _put_video_off(kit, name, f)
+        his = {k: s[k] for k in OF_VIDEO if k in s}
+        s.pop("tries", None)
         s.pop("tries_from", None)
-    if s.get("video") and s["video"] != out.name:
-        _put_video_off(kit, name, s["video"])
-    if s.get("video") != out.name:                       # HERESY 1876b: a new video, no upscale of it yet
-        s.pop("video_up", None)
-        s.pop("video_up_from", None)
+        if stays:
+            s.update(tries=[stays, out.name], tries_from={stays: his, out.name: {"video_from": info}})
+    if s.get("video") != out.name:                       # HERESY 1876b: a new video, no upscale of it yet; 3543: nor a start of its own
+        for k in OF_VIDEO[1:]:
+            s.pop(k, None)
     s["video"] = out.name
     s["video_from"] = info
     plan.pop("exists", None)
@@ -2331,9 +2425,10 @@ def _shot_up_set(kit, name, video, up, info):
     if not plan.get("exists") or not SHOT_UP_RE.fullmatch(str(up or "")) or not (shots_dir(kit, name) / up).is_file():
         raise Moved("no plan, or no such upscale")
     hit = [s for s in plan["shots"] if s.get("video") == video]
-    if not hit:
+    aside = [s["tries_from"].setdefault(video, {}) for s in plan["shots"] if video in (s.get("tries") or []) and isinstance(s.get("tries_from"), dict)]
+    if not hit and not aside:
         raise Moved("the shot's video changed")
-    s = hit[0]
+    s = hit[0] if hit else aside[0]                      # HERESY 3543: he chose the shot's other take meanwhile: the upscale waits with its own
     if s.get("video_up") and s["video_up"] != up:
         old = shots_dir(kit, name) / s["video_up"]
         if old.is_file():

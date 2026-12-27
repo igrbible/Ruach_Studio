@@ -150,8 +150,11 @@
     var more = share && (T || F.a.again) ? (T ? T.pics : other(SHAPES[F.a.shape][0]).length) * share * b.per[who] : 0;   // the ones drawn again, as many of them as this shape shows
     var time = function (m) { return F.a.shape >= 0 && e ? '<small>' + esc(tr("{0} on one card, once a card is free").replace("{0}", about(e[m][who] + more + (m === "draft" && T ? T.videos * share * (b.per.draft || 0) : 0)))) + "</small>" : F.a.shape < 0 && F.ask && !F.ask.error ? "<small>" + esc(tr("choose the shape")) + "</small>" : "<small>&nbsp;</small>"; };
     var go = function (m, name, tip) { return '<button type="button" class="btn vdf-go' + (m === "still" ? " primary" : "") + '" data-vdfgo="' + m + '"' + (no ? " disabled" : "") + ' data-tip="' + esc(tr(tip)) + '"><b>' + esc(tr(name)) + "</b>" + time(m) + "</button>"; };
+    // HERESY 3543: by what the time is known: what this Studio has made here, else the first real reel on a 3090, and how this machine's card stands to it
+    var P = b.per || {}, by = F.a.shape < 0 || !e ? "" : P.how === "own" ? tr("The time is reckoned from what this Studio has painted and filmed here.") : P.slower > 1.05 ? tr("The time was measured on an RTX 3090; {0} is slower, so it is counted {1} times longer.").replace("{0}", P.card).replace("{1}", P.slower)
+      : P.how === "card" ? tr("The time was measured on an RTX 3090; for {0} there is no measure yet.").replace("{0}", P.card) : tr("The time was measured on an RTX 3090; a slower card takes longer.");
     box.innerHTML = '<p class="vdf-say row-hint' + (no && F.ask ? " is-said" : "") + '">' + (no ? esc(no[0]) + " " + (no[1] || "")
-      : esc(tr("Keep this tab open until the scenes are written; after that the Studio goes on by itself.")) + (h3 ? " " + esc(tr("MiniMax H3's licence does not allow showing its films in the EU, the UK, South Korea or the USA.")) : "")) + "</p>" +
+      : esc(tr("Keep this tab open until the scenes are written; after that the Studio goes on by itself.")) + (h3 ? " " + esc(tr("MiniMax H3's licence does not allow showing its films in the EU, the UK, South Korea or the USA.")) : "")) + (by ? ' <span class="vdf-by">' + esc(by) + "</span>" : "") + "</p>" +
       go("still", "Film as moving stills", "Each shot is a picture of the Artist with a slow camera move") +
       (h3 || !F.ask || !W ? go("draft", "Film with MiniMax H3 (draft)", "Each shot's picture is its first frame, and MiniMax H3 moves it: a draft of 8 steps; a shot you like less is filmed again from its 🎬")
         : '<span class="vdf-go vdf-h3"><b>' + esc(tr("Film with MiniMax H3 (draft)")) + "</b><small>" + esc(tr("not downloaded yet")) + "</small>" + W.packButton("h3") + "</span>");
@@ -311,6 +314,12 @@
       K.api("/video/plan?name=" + encodeURIComponent(t.name)).then(function (p) { if (S.take === t && !S.dirty) { S.plan = p; K.paint(); } }).catch(function () { /* painted at the next look */ });
     }).catch(function (e) { if (S.take === t && F.st && F.st.film && F.st.film.state === "sent" && e.status !== 404) poll(t, 10000); });   // away for a moment: asked again; a lab before it (404): no line
   }
+  // HERESY 3543: what is waited for, when it is no card: the lab's own words, known to the catalogs; and how much of a card is needed
+  var WAITS = { "two other drawings of the Artist go first": 1, "the pictures asked for in the room are drawn first": 1 };
+  function need(w) {
+    var m = /needs (?:about )?(\d+) (GB|MB)/.exec(w), n = m ? (m[2] === "GB" ? +m[1] : Math.ceil(m[1] / 1024)) : 0;
+    return n ? " \u00b7 " + tr("{0} GB of one card are needed").replace("{0}", n) : "";
+  }
   var STAGE = { plan: "Plan", scenes: "Scenes", pictures: "Pictures", motion: "Motion", clip: "Clip", reel: "Reel" };
   var SAID = { "MiniMax H3 is not here any more: the shots left stay moving stills": 1 };
   function said(w) {
@@ -338,7 +347,7 @@
     });
     var going = run || (f && f.state === "sent"), tail = [];
     if (st.after && going) tail.push('<span>' + esc(tr("after «{0}»")).replace("{0}", '<span translate="no">' + esc(st.after) + "</span>") + "</span>");
-    else if (st.waiting && going) tail.push('<span data-tip="' + esc(tr("It starts by itself once a card has room")) + '">' + esc(tr("waits for a free card")) + "</span>");
+    else if (st.waiting && going) tail.push('<span data-tip="' + esc(tr("It starts by itself once a card has room") + need(st.waiting)) + '">' + esc(WAITS[st.waiting] ? tr(st.waiting) : tr("waits for a free card")) + "</span>");
     if (going && !run && st.left_s) tail.push("<span>" + esc(tr("time left: {0}").replace("{0}", about(st.left_s))) + "</span>");
     if (fails.length) tail.push('<button type="button" class="btn ghost small" data-vdfshot="' + fails[0].i + '" data-tip="' + esc((fails[0].i + 1) + ": " + tr(fails[0].error)) + '">' + esc(tr("shots failed: {0}").replace("{0}", fails.length)) + "</button>");
     if (!going && why && !over) tail.push('<span class="is-bad">' + esc(tr(why.error)) + "</span>");

@@ -15,12 +15,12 @@ with tempfile.TemporaryDirectory() as t:
     t = Path(t)
     cache, outputs = t / "cache", t / "outputs"
     cache.mkdir(); outputs.mkdir(); (outputs / "20261216-120000-take").mkdir()
-    for name in ("20261216-120000-take.gloss.json", "20261101-000000-gone.spec", "artist-loras.json", "rec-ab12.wav", "rec-ab12.words.json.part"):
+    for name in ("20261216-120000-take.gloss.json", "20261101-000000-gone.spec", "artist-loras.json", "rec-ab12.wav", "rec-ab12.words.json.part", "voiceguard-off"):   # 3548: the last
         (cache / name).write_text("x")
     ns = {"CACHE": cache, "OUTPUTS": outputs}
     exec(compile(ast.Module(body=keep, type_ignores=[]), "lab.py", "exec"), ns)
     gone = ns["prune_cache"]()
     left = sorted(p.name for p in cache.iterdir())
     assert gone == 1, gone
-    assert left == ["20261216-120000-take.gloss.json", "artist-loras.json", "rec-ab12.wav", "rec-ab12.words.json.part"], left
+    assert left == ["20261216-120000-take.gloss.json", "artist-loras.json", "rec-ab12.wav", "rec-ab12.words.json.part", "voiceguard-off"], left
 print("test_prune_cache_own_3456: ok")

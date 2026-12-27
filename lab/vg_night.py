@@ -22,6 +22,8 @@ The queue is user/videos/.night/queue.json: it outlives a reload and a restart o
 missing). One order at a time, in the order given; «at» (HH:MM, the lab's clock) holds an order until that time comes, else it goes at once. A
 stage that fails is said in the order's log and the next ones go on with what there is (a clip of pictures where a shot has no video); taking
 an order off while it runs stops its stage as the room's own Stop does.
+HERESY 3543: every stage waits for its card as long as it takes (the pictures gave up after three hours, and the film was cut without them), and says in
+`waiting` what it waits for.
 
     add(kit, name, order) · drop(kit, name) · listing(kit)
     start(kit, ops)   the runner, a thread; ops: more_gpus(need, most, exclude), clip(name, body), clip_job(name, body), reel(name, body), reel_job(name), say(text)
@@ -285,12 +287,17 @@ def _shots(kit, name):
     return plan["shots"]
 
 
+DRAWN = "the pictures asked for in the room are drawn first"   # HERESY 3543: the page has these words in its languages
+
+
 def stage_frames(kit, o, ops):
     """The shots with no picture drawn (frames_job, every free card): their count drawn and the failures. A drawing of this plan already going
     (the room's own) is waited for first."""
     name, f = o["name"], o["frames"]
     while frames_job.status(kit, name).get("state") == "running":
+        _waits(kit, o, DRAWN)                            # HERESY 3543
         _nap(POLL)
+    _waits(kit, o)
     shots = _shots(kit, name)
     plan = vg.get(kit, name)
     anew = set(vg.other_shape(plan)) if f.get("again") else set()   # HERESY 3514: seen in the picture itself, so an order run again paints none twice
@@ -303,7 +310,7 @@ def stage_frames(kit, o, ops):
     said = [] if plan.get("hero") or not f["heroes"] else ["the hero's picture was taken off: his shots drawn from their words"]
 
     def draw(these, **k):
-        frames_job.start(kit, name, these, {str(i): f["prompts"][str(i)] for i in these}, [i for i in heroes if i in these], f.get("refine", frames_job.REFINE), **k)
+        frames_job.start(kit, name, these, {str(i): f["prompts"][str(i)] for i in these}, [i for i in heroes if i in these], f.get("refine", frames_job.REFINE), patient=True, **k)   # HERESY 3543: as long as H3's stage waits
         try:
             while True:
                 s = frames_job.status(kit, name)
@@ -413,8 +420,10 @@ def stage_upscale(kit, o, ops):
                 if len(cards) < 3 and h3_shots.release_idle(kit):
                     cards += list(ops["more_gpus"](need, 3 - len(cards), tuple(cards)))
                 if cards:
+                    _waits(kit, o)
                     upscale_shots.start(kit, name, todo, u["model"], u["res"], cards)
                     break
+                _waits(kit, o, f"no card free for SeedVR2 now: it needs about {round(need / 1024)} GB of one card")   # HERESY 3543
                 _nap(CARDS_WAIT)
         while _up_busy(kit, name) or any(j["state"] == "done" for j in upscale_shots.status(kit, name)["jobs"]):
             _nap(POLL)

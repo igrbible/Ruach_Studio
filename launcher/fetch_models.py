@@ -14,7 +14,8 @@ A file Hugging Face does not give comes from the second channels (heresy/hf-chan
     python launcher/fetch_models.py --transcriber-only   the transcriber and its Refined mode alone (Engine -> Models on Windows without
                                                      Git for Windows); --transcriber is kept and changes nothing: the transcriber always comes
     python launcher/fetch_models.py --plan | --yes   the plan alone | no question
-Exit 0 when every planned file is here, 5 when not asked for, 1 when a download failed.
+Exit 0 when every planned file is here, 5 when not asked for, 1 when a download failed; asked by the install in a folder that has a model to sing
+with already, 0 in all three (HERESY 3547).
 """
 import argparse
 import os
@@ -132,6 +133,10 @@ def plan(entries):
     return rows, total
 
 
+def full(p):
+    return p.is_file() and p.stat().st_size > 0
+
+
 def hs(n):
     return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB" if n >= 1e6 else f"{n / 1e3:.0f} KB"
 
@@ -239,19 +244,28 @@ def main(argv):
     print(f"to download: {get_files} file(s), {hs(get_bytes)}" + (f"; free on this disk: {hs(free)}" if free >= 0 else ""))
     if a.plan or not get_files:
         return 0
+    # HERESY 3547: an update whose bigger model does not come (a «no», a full disk, a broken line) stops no Studio that has a model to sing with:
+    # the launchers start nothing after any other code than 0. The Standard decoder is the one launcher/start.py cannot start without
+    can_sing = a.in_install and full(paths.at(paths.ENGINE_VAE, ROOT) / "YuE2-Vae-F32.gguf") and any(full(f) for f in paths.backbones(ROOT))
+    goes_on = "the Studio goes on with the model that is here; the rest is in Engine -> Models when you want it"
     if free >= 0 and free < get_bytes * 1.05:
-        print("not enough free disk for them: nothing downloaded")
-        return 1
+        print("not enough free disk for them: nothing downloaded" + (f"; {goes_on}" if can_sing else ""))
+        return 0 if can_sing else 1
     if not a.yes:
         try:
             if input("Download them now? [Y/n] ").strip().lower() not in ("", "y", "yes", "д", "да"):
                 # HERESY 3302 (the 2.1.2 Windows VM round 3: «or Engine -> Models in the Studio» said where the user could not go, as the Studio
                 # does not start without the models a song needs): in the install, how its next start goes on with them
+                if can_sing:
+                    print(f"not downloaded: {goes_on}")
+                    return 0
                 print("not downloaded: the Studio cannot sing without them. Start Ruach Studio again when you want them: the install goes on "
                       "from here and asks again" if a.in_install else "not downloaded: run this again, or Engine -> Models in the Studio, when you want them")
                 return 5
         except EOFError:
-            return 5
+            if can_sing:
+                print(f"nobody to ask: {goes_on}")
+            return 0 if can_sing else 5
     incoming = Path(paths.at(paths.INCOMING, ROOT))
     failed = 0
     for st, size, repo, r, path, base, pack in rows:
@@ -294,8 +308,8 @@ def main(argv):
                 print("          " + line.strip(), flush=True)
         print(("done      " if ok else "failed    ") + (new or rel), flush=True)
         failed += 0 if ok else 1
-    print(f"models: {'every file here' if not failed else f'{failed} failed: run this again, it goes on where it stopped'}")
-    return 1 if failed else 0
+    print(f"models: {'every file here' if not failed else f'{failed} failed: ' + (goes_on if can_sing else 'run this again, it goes on where it stopped')}")
+    return 1 if failed and not can_sing else 0
 
 
 if __name__ == "__main__":

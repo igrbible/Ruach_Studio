@@ -243,6 +243,16 @@ static bool backend_is_amd_vulkan(ggml_backend_t backend) {
     return strstr(card, "AMD") || strstr(card, "Radeon");
 }
 
+// HERESY 3544: an Intel Arc through Vulkan, by its driver's name: "Intel(R) Arc(tm) Pro B50 Graphics (BMG G21)", "Intel(R) Arc(TM) A770 Graphics"
+static bool backend_is_arc_vulkan(ggml_backend_t backend) {
+    if (!backend || strncmp(ggml_backend_name(backend), "Vulkan", 6) != 0) {
+        return false;
+    }
+    ggml_backend_dev_t dev  = ggml_backend_get_device(backend);
+    const char *       card = dev ? ggml_backend_dev_description(dev) : "";
+    return strstr(card, "Intel") && strstr(card, "Arc");
+}
+
 // HERESY 3540 (Viktor 26.12.2026: «Внедряй все заплаты по AMD, и предусмотри экспериментальный переключатель в движке»): what changes an AMD card's
 // speed or its bits waits for Engine > GPUs > «AMD: new paths», which the starts hand over as YUE2_AMD_NEW=1: the padded keys (3525), wave32 and the
 // large tile (3526, read by ggml itself), BF16 as FP16 with FP32 sums (3528). Without it such a card sings as 2.2.2 had it. Each has a name of its

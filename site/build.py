@@ -157,6 +157,8 @@ def page_for(code, template, units, catalog):
             .replace("{{LANG}}", code.upper()).replace("{{LANGS}}", links).replace("{{ALTERNATES}}", alternates)
             .replace("{{VAE_STUDY}}", "/vae/study.%s.html" % code if code != "en" and (here / "vae" / ("study.%s.html" % code)).is_file() else "/vae/study.html")   # 11.11.2026: the study in the page's language once translated
             .replace("{{WHY_ARTICLE}}", "/article/why-own-studio.%s.html" % code if code != "en" and (here / "article" / ("why-own-studio.%s.html" % code)).is_file() else "/article/why-own-studio.html")   # 12–13.11.2026: the article «Why our own Studio…» in the page's language, the English where none is
+            .replace("{{VLA_ARTICLE}}", "/article/vla-iii-gold-lion.%s.html" % code if code != "en" and (here / "article" / ("vla-iii-gold-lion.%s.html" % code)).is_file() else "/article/vla-iii-gold-lion.html")   # 27.12.2026: the golden lamp
+            .replace("{{ANALOG_GUIDE}}", "https://github.com/igrbible/Ruach_Studio/blob/main/docs/ANALOG-GATEWAY%s.md" % (".ru" if code == "ru" else ""))
             .replace("{{FTW63}}", "/ftw-6.3b/index.%s.html" % code if code != "en" and (here / "ftw-6.3b" / ("index.%s.html" % code)).is_file() else "/ftw-6.3b/")   # 23.12.2026: the announcement of FTW 6.3B in the page's language
             .replace("{{FIRST_VISIT}}", FIRST_VISIT.replace("{{HAVE}}", json.dumps([c for c, _ in LANGS])) if code == "en" else ""))
     page = page.replace('content="assets/og.jpg"', 'content="%s/assets/og.jpg"' % SITE)
@@ -268,7 +270,10 @@ BLOCKS = {"p", "li", "td", "th", "div", "h1", "h2", "h3", "h4", "figcaption", "b
           "footer", "nav", "main", "article", "figure", "ul", "ol", "table", "tr", "thead", "tbody", "details", "br", "body"}
 SIGN = "\u2212+\u00b1\u00d7-"                              # − + ± × and the hyphen-minus
 NUM = r"\d+(?:[.,]\d+)*"                                    # 32,633 and 0.75, not the comma after them
-LTR_NUM = re.compile(r"(?:^|(?<=[\s(\[\u2060-]))[" + SIGN + "]" + NUM + r"(?:[/\u00d7][" + SIGN + "]?" + NUM + ")*"
+# 27.12.2026: the whole expression, not its signed number alone: «28 → 38», «4.64 B», «3 × 3090», «20–60 Hz» came out turned round («38 → 28», «GB 4.88»)
+_N, UNIT = "[" + SIGN[:-1] + "]?" + NUM, r"(?:[MGT]B|B|dBTP|dB|LUFS|LU|[kM]?Hz|ms|s|W)(?!\w)"
+LTR_NUM = re.compile(r"(?:^|(?<=[\s(\[\u2060-]))(?:" + _N + r"(?:\s?[–→×]\s?" + _N + r")+(?:\s" + UNIT + ")?|" + _N + r"\s" + UNIT + ")"
+                     r"|(?:^|(?<=[\s(\[\u2060-]))[" + SIGN + "]" + NUM + r"(?:[/\u00d7][" + SIGN + "]?" + NUM + ")*"
                      "|" + NUM + "\u00d7" + NUM + "|" + NUM + "[\u2032\u2033]")
 PREFIX = re.compile(r"(?<![\u05d0-\u05ea])([\u05d1\u05d4\u05d5\u05db\u05dc\u05de\u05e9]{1,3})-(?=\S|$)")   # ב ה ו כ ל מ ש, alone or joined
 def bidi_of(text, was):
@@ -384,6 +389,12 @@ if __name__ == "__main__":
         art_alt = "".join('\n    <xhtml:link rel="alternate" hreflang="%s" href="%s"/>' % (c, u) for c, u in arts)
         art_alt += '\n    <xhtml:link rel="alternate" hreflang="x-default" href="%s/article/%s"/>' % (SITE, art("en"))
         urls += ["  <url>\n    <loc>%s</loc>%s\n  </url>\n" % (u, art_alt) for c, u in arts]
+    vl = lambda c: "vla-iii-gold-lion.html" if c == "en" else "vla-iii-gold-lion.%s.html" % c   # 27.12.2026: the golden lamp in the ART Pro VLA III
+    vls = [(c, SITE + "/article/" + vl(c)) for c, _ in built if (here / "article" / vl(c)).is_file()]
+    if vls:
+        vl_alt = "".join('\n    <xhtml:link rel="alternate" hreflang="%s" href="%s"/>' % (c, u) for c, u in vls)
+        vl_alt += '\n    <xhtml:link rel="alternate" hreflang="x-default" href="%s/article/%s"/>' % (SITE, vl("en"))
+        urls += ["  <url>\n    <loc>%s</loc>%s\n  </url>\n" % (u, vl_alt) for c, u in vls]
     if (here / "vocabulary" / "index.html").is_file():
         urls.append("  <url>\n    <loc>%s/vocabulary/</loc>\n  </url>\n" % SITE)
     # 04.12.2026 (Viktor: «Гони SEO оптимизации»): the VAE study in each of its languages, and the two English landing pages for search,

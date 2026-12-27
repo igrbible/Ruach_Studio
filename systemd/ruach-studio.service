@@ -13,7 +13,7 @@ After=network-online.target heresy-lab.service
 Type=simple
 WorkingDirectory=@ROOT@
 Environment=NO_COLOR=1
-ExecStart=@ROOT@/start.sh
+ExecStart="@ROOT@/start.sh"
 # the server ends a song cleanly on Ctrl-C, as in a terminal
 KillSignal=SIGINT
 TimeoutStopSec=30
@@ -21,7 +21,7 @@ Restart=always
 RestartSec=5
 # HERESY 1167 (Viktor: «Может и reload для сисюнитов докрутишь?»): systemctl --user reload restarts it when it is
 # empty (a restart under a running take drops the engine's queue); the waiting is a unit of its own
-ExecReload=@ROOT@/systemd/reload-when-idle.sh studio
+ExecReload="@ROOT@/systemd/reload-when-idle.sh" studio
 
 [Install]
 WantedBy=default.target

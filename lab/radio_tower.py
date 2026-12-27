@@ -763,6 +763,13 @@ class Tower:
         host = re.sub(r"[^A-Za-z0-9.:\[\]-]", "", head.get("host", ""))[:200] or "localhost"
         return ("https" if self.a.proxy and head.get("x-forwarded-proto") == "https" else "http") + "://" + host
 
+    def star(self, head):
+        """Players on other sites may read an open station. One for this computer alone or for the home is read by no page of another site in a browser there,
+        but by those the owner named (HERESY 3546). An edge, and a tower with a proxy in front, are open whatever address they stand on"""
+        if self.a.edge or self.a.proxy or not (self.a.private or self.a.bind == "127.0.0.1"):
+            return [("Access-Control-Allow-Origin", "*")]
+        return [("Access-Control-Allow-Origin", head["origin"]), ("Vary", "Origin")] if head.get("origin") in self.a.origins else []
+
     def about(self, ch):
         """one line on the channel, and that the music is made with AI, where the owner lets it be said"""
         return " · ".join(x for x in (ch.meta["line"], "AI music" if self.station["ai_line"] else "") if x)
@@ -777,7 +784,7 @@ class Tower:
             own = [("icy-version", "2"), ("icy-index-metadata", "1"), ("icy-main-stream-url", f"{url}/live.mp3")] + ([("icy-do-not-index", "1")] if self.station["listed"] == "leave" else [])
         if "logo.png" in self.files:
             own.append(("icy-logo", f"{self.base(head, addr)}/logo.png"))
-        return [("Content-Type", "audio/mpeg"), ("Cache-Control", "no-cache, no-store, no-transform"), ("Accept-Ranges", "none"), ("X-Accel-Buffering", "no"), ("Access-Control-Allow-Origin", "*"),
+        return [("Content-Type", "audio/mpeg"), ("Cache-Control", "no-cache, no-store, no-transform"), ("Accept-Ranges", "none"), ("X-Accel-Buffering", "no"), *self.star(head),
                 ("Access-Control-Expose-Headers", "icy-br, icy-description, icy-genre, icy-metaint, icy-name, icy-pub, icy-url"),
                 ("icy-name", icy_text(ch.meta["name"])), ("icy-description", icy_text(self.about(ch))), ("icy-genre", icy_text(self.genre(ch))), ("icy-url", url),
                 ("icy-br", str(kbps)), ("icy-sr", "48000"), ("icy-pub", "1" if self.station["listed"] == "yes" else "0"),
@@ -853,7 +860,7 @@ class Tower:
                 x.word.stream, x.word.seen = None, time.monotonic()
             writer.transport.abort()                                       # whoever says no more and takes nothing would keep his line, and what waits in it, for ever
 
-    async def events(self, reader, writer, addr, q):
+    async def events(self, reader, writer, head, addr, q):
         ch = self.channels.get(q.get("c", ""))
         if ch is None:
             raise Refused(404, "nothing here")
@@ -869,7 +876,7 @@ class Tower:
                 raise Refused(503, "too many at once", (("Retry-After", "60"),))
             self.words[word] = Word(ch.id, net)
         writer.write(answer(200, [("Content-Type", "text/event-stream; charset=utf-8"), ("Cache-Control", "no-store"), ("X-Accel-Buffering", "no"),
-                                  ("Access-Control-Allow-Origin", "*")], None))
+                                  *self.star(head)], None))
         writer.write(f"retry: 4000\nevent: word\ndata: {json.dumps(word)}\n\n".encode())
         writer.write(f"event: station\ndata: {json.dumps(self.channels_json(), ensure_ascii=False)}\n\n".encode("utf-8"))
         writer.write(f"event: now\ndata: {json.dumps(ch.public(), ensure_ascii=False)}\n\n".encode("utf-8"))
@@ -933,7 +940,7 @@ class Tower:
                 await self.request(raw, reader, writer, peer)
             except Refused as e:
                 writer.write(answer(e.code, [("Content-Type", "text/plain; charset=utf-8"), ("Cache-Control", "no-store"),
-                                             ("Access-Control-Allow-Origin", "*")] + list(e.extra), e.words.encode("utf-8"), "HEAD" if raw.startswith(b"HEAD ") else "GET"))
+                                             *self.star({})] + list(e.extra), e.words.encode("utf-8"), "HEAD" if raw.startswith(b"HEAD ") else "GET"))
             writer.transport.set_write_buffer_limits(0)                    # so that it waits for the last byte: an answer nobody takes is counted until it is dropped
             await asyncio.wait_for(writer.drain(), CLOSE_S)
         except (asyncio.IncompleteReadError, asyncio.TimeoutError, ConnectionError, OSError):
@@ -969,6 +976,8 @@ class Tower:
             q = dict(urllib.parse.parse_qsl(query, max_num_fields=8))
         except ValueError:
             raise Refused(400, "this is no request") from None
+        if self.a.bind == "127.0.0.1" and not self.a.edge and not self.a.proxy and not own_name(head.get("host", "")):
+            raise Refused(403, "this station is for its own computer")         # a name of somebody's site that leads to this computer: his page would read the station as its own
         addr = peer
         if self.a.proxy and peer == self.a.proxy:                          # only the proxy's own word is believed, and only its last one
             said = head.get("x-forwarded-for", "").split(",")[-1].strip()
@@ -989,7 +998,7 @@ class Tower:
             return writer.write(answer(204, [("Access-Control-Allow-Origin", head["origin"]), ("Access-Control-Allow-Methods", "POST"),
                                              ("Access-Control-Allow-Headers", "content-type"), ("Vary", "Origin")], b""))
         if method == "OPTIONS" and what.startswith("live"):                # a player on another site that asks for the titles first
-            return writer.write(answer(204, [("Access-Control-Allow-Origin", "*"), ("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS"), ("Access-Control-Allow-Headers", "*")], b""))
+            return writer.write(answer(204, [*self.star(head), ("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS"), ("Access-Control-Allow-Headers", "*")], b""))
         if method == "POST":
             if what != "love":
                 raise Refused(404, "nothing here")
@@ -1003,11 +1012,11 @@ class Tower:
                 return writer.write(answer(200, self.stream_head(ch, 192 if "192" in what else 128, head, addr), None))
             return await self.live(reader, writer, ch, 192 if "192" in what else 128, head, addr, q)
         if path == "/events" and method == "GET":
-            return await self.events(reader, writer, addr, q)
+            return await self.events(reader, writer, head, addr, q)
         if what == "now.json":
-            return self.json(writer, method, ch.public())
+            return self.json(writer, method, ch.public(), head)
         if path == "/channels.json":
-            return self.json(writer, method, self.channels_json())
+            return self.json(writer, method, self.channels_json(), head)
         if what.startswith("listen."):
             url, name = f"{self.base(head, addr)}/{ch.id}/live.mp3", re.sub(r"[\r\n]", " ", ch.meta["name"])
             if what == "listen.pls":
@@ -1016,14 +1025,14 @@ class Tower:
                 body, kind = f"#EXTM3U\n#EXTINF:-1,{name}\n{url}\n", "audio/x-mpegurl"
             return writer.write(answer(200, [("Content-Type", kind), ("Cache-Control", "no-store")], body.encode("utf-8"), method))
         if path == "/status-json.xsl":
-            return self.json(writer, method, self.icestats(head))
+            return self.json(writer, method, self.icestats(head), head)
         if path in ("/status.xsl", "/status"):
             return writer.write(answer(200, [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store"), ("Content-Security-Policy", CSP)], self.status_page(head), method))
         if path == "/healthz":
             return writer.write(answer(200, [("Content-Type", "text/plain"), ("Cache-Control", "no-store")], b"alive\n", method))
         m = re.fullmatch(r"/cover/([0-9a-f]{8,64})", path)
         if m and m.group(1) in self.covers:
-            return writer.write(answer(200, [("Content-Type", "image/jpeg"), ("Cache-Control", "public, max-age=3600"), ("Access-Control-Allow-Origin", "*")],
+            return writer.write(answer(200, [("Content-Type", "image/jpeg"), ("Cache-Control", "public, max-age=3600"), *self.star(head)],
                                        self.covers[m.group(1)], method))
         name = "index.html" if path == "/" or path[1:] in self.channels else path[1:]
         f = self.files.get(name)
@@ -1034,8 +1043,8 @@ class Tower:
             return writer.write(answer(304, h, b""))
         return writer.write(answer(200, h, f[0], method))
 
-    def json(self, writer, method, obj):
-        writer.write(answer(200, [("Content-Type", "application/json; charset=utf-8"), ("Cache-Control", "no-store"), ("Access-Control-Allow-Origin", "*")],
+    def json(self, writer, method, obj, head):
+        writer.write(answer(200, [("Content-Type", "application/json; charset=utf-8"), ("Cache-Control", "no-store"), *self.star(head)],
                             json.dumps(obj, ensure_ascii=False).encode("utf-8"), method))
 
     def origin_ok(self, head):
@@ -1072,7 +1081,7 @@ class Tower:
         if method == "GET" and path == "/feed/sums":
             after = q.get("after", "")
             seqs = dict(x.split(":") for x in after.split(",") if re.fullmatch(r"[a-z0-9-]{1,24}:\d{1,12}", x))
-            return self.json(writer, method, {"v": VERSION, "channels": {c.id: self.sums(c, int(seqs.get(c.id, 0))) for c in self.channels.values()}})
+            return self.json(writer, method, {"v": VERSION, "channels": {c.id: self.sums(c, int(seqs.get(c.id, 0))) for c in self.channels.values()}}, head)
         cid = path[6:]
         if method != "PUT" or not CHANNEL_ID.fullmatch(cid):
             raise Refused(404, "nothing here")
@@ -1213,6 +1222,12 @@ class Chunked:
 
 WHY = {200: "OK", 204: "No Content", 304: "Not Modified", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 409: "Conflict",
        411: "Length Required", 413: "Content Too Large", 429: "Too Many Requests", 431: "Request Header Fields Too Large", 503: "Service Unavailable"}
+
+
+def own_name(host):
+    """whether a Host may be this very computer's: an address in numbers, localhost, a name of one word, or none said"""
+    h = re.sub(r":\d+$", "", host.lower()).rstrip(".")
+    return "." not in h or h.startswith("[") or h.endswith(".localhost") or bool(re.fullmatch(r"[0-9.]+", h))
 
 
 def answer(code, head, body, method="GET"):

@@ -14,7 +14,7 @@ engine's own card only while the engine is idle and as much stays free beside th
 song begins there, when another job is given the card, or when the guard of the cards finds no room (gpu_guard's yielders). Where no card could ever take it
 (way() is «processor») it runs on the processor, below everything (nice 19, a quarter of the cores), and stands still while a song is sung or another heavy
 job runs. The split is its own and is not kept, nor are the take's stems read in its place: the floor stands on what the model says of 44.1 kHz in four
-overlapping windows. One quiet voice read -23.7 dB so, as in the probe; -18.8 in two windows, and -30.7 from the 48 kHz the Refiner's split hands it."""
+overlapping windows (one quiet voice read -23.7 dB so, as in the probe, and -18.8 in two), and stems split before HERESY 3542, or on a processor, are not that."""
 import json
 import os
 import shutil
@@ -85,22 +85,6 @@ def _tenths(path):
             if len(m):
                 out.append((np.abs(np.fft.rfft(m * w, axis=1)[:, :top]) ** 2).sum(1) * 2 / n / float((w ** 2).sum()))
     return np.concatenate(out) if out else np.zeros(0)
-
-
-def _as_heard(audio, dst):
-    """AUDIO as the probe gave it to the model: 44.1 kHz, the rate BS-Roformer ep317 learned at. stems_job.py gives a model the take's own 48 kHz as if it
-    were that (its spectrum 9 % lower than the model learned), and the floor was not measured on what comes out of it"""
-    import numpy as np
-    import soundfile as sf
-    y, rate = sf.read(str(audio), dtype="float32", always_2d=True)
-    y = np.repeat(y, 2, axis=1) if y.shape[1] == 1 else y[:, :2]
-    if rate != 44100:
-        from math import gcd
-        from scipy.signal import resample_poly
-        k = gcd(44100, rate)
-        y = resample_poly(y, 44100 // k, rate // k, axis=0).astype("float32")
-    sf.write(str(dst), y, 44100, subtype="FLOAT")
-    return dst
 
 
 def measure(mix, voice):
@@ -252,8 +236,9 @@ def _split(audio, place, name, gone):
     tmp = Path(tempfile.mkdtemp(prefix=f"voiceguard-{os.getpid()}-", dir=str(base)))
     cpu = place == "cpu"
     env = dict(os.environ, CUDA_DEVICE_ORDER="PCI_BUS_ID", CUDA_VISIBLE_DEVICES="" if cpu else str(place))
-    cmd = [str(H["py"]), str(HERE / "stems_job.py"), str(tmp / "take.wav"), str(tmp / "out"), "vocals"]
+    cmd = [str(H["py"]), str(HERE / "stems_job.py"), str(audio), str(tmp / "out"), "vocals"]
     env.pop("LAB_SPLIT_OVERLAP", None)                 # the model's own four windows, on the processor too: two move a quiet voice by 5 dB
+    env.pop("LAB_SPLIT_RATE", None)                    # HERESY 3542: and its own 44.1 kHz, as the probe gave it
     if cpu:                                            # a quarter of the cores at most
         n = str(max(1, min(16, (os.cpu_count() or 4) // 4)))
         env.update(OMP_NUM_THREADS=n, MKL_NUM_THREADS=n, OPENBLAS_NUM_THREADS=n)
@@ -265,7 +250,6 @@ def _split(audio, place, name, gone):
         how["creationflags"] = how.get("creationflags", 0) | getattr(subprocess, "IDLE_PRIORITY_CLASS", 0x40)
     S["leave"].clear()
     try:
-        _as_heard(audio, tmp / "take.wav")
         with open(tmp / "err", "wb") as err, open(tmp / "said", "wb") as said:
             S["card"] = None if cpu else place
             p = S["proc"] = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=said, stderr=err, **how)

@@ -117,6 +117,15 @@
       var p = prefs(); p.every = v; p.asked = true; keep(p); paint();
     });
   }
+  // HERESY 3543 (the first real run of «Film it for me», 27.12.2026: the 💎 sets came up over the window where he was choosing): what the Studio offers by itself
+  // waits its turn: until no window of the page is open, and a breath after the last one closed
+  function turn() {
+    var up = function () { return Array.prototype.some.call(document.querySelectorAll('[aria-modal="true"], .vdl-back, .coll-clip-over'), function (x) { return x.getClientRects().length > 0; }); };
+    if (!up()) return Promise.resolve();
+    return new Promise(function (go) {
+      var clear = 0, t = setInterval(function () { clear = up() ? 0 : clear + 1; if (clear >= 2) { clearInterval(t); go(); } }, 300);
+    });
+  }
   function gems(st) {                       // the 💎 sets, on a new studio and after an update, until here or refused
     var p = prefs();
     if (p.gems === "never" || p.seen === st.current) return Promise.resolve();
@@ -125,9 +134,9 @@
       q.seen = st.current; keep(q);
       if (!missing.length) return;
       var list = missing.map(function (s) { return "💎 " + String(s.name).replace(/^💎\s*/, "") + (s.takes ? " · " + tr(s.takes === 1 ? "1 take" : s.takes + " takes") : "") + (s.bytes ? " · " + tr(size(s.bytes)) : ""); }).join("\n");
-      return window.HeresyDialog.confirm(tr("The Studio's 💎 sets") + "\n\n" + tr("Takes made with this Studio and approved by its author, to hear what YuE2 does and make it again: instruments, " +
+      return turn().then(function () { return window.HeresyDialog.confirm(tr("The Studio's 💎 sets") + "\n\n" + tr("Takes made with this Studio and approved by its author, to hear what YuE2 does and make it again: instruments, " +
         "styles and voices, each with its whole request. You do not have these yet:") + "\n\n" + list + "\n\n" + tr("Each comes as a workspace of its own; only what you pick is downloaded."),
-        { ok: "Open the sets", cancel: "Not now", alt: "Don't ask again" }).then(function (a) {
+        { ok: "Open the sets", cancel: "Not now", alt: "Don't ask again" }); }).then(function (a) {
         if (a === "alt") { var r = prefs(); r.gems = "never"; keep(r); }
         else if (a === true && S.hooks.hub) S.hooks.hub();
       });
@@ -157,9 +166,9 @@
       var fresh = (w.optional || []).filter(function (o) { return !o.here && newer(o.since, from); });
       if (!fresh.length) { done(); return; }
       var list = fresh.map(function (o) { return "· " + tr(o.label) + " (" + tr(o.size) + "): " + tr(o.unlocks); }).join("\n");
-      return window.HeresyDialog.confirm(tr("This update brings new optional models") + "\n\n" + list + "\n\n" +
+      return turn().then(function () { return window.HeresyDialog.confirm(tr("This update brings new optional models") + "\n\n" + list + "\n\n" +
         tr("Nothing was downloaded: they come when you ask for them, in Engine → Models and LoRAs."),
-        { ok: "Open Engine → Models", cancel: "Not now", alt: "Don't show again" }).then(function (a) {
+        { ok: "Open Engine → Models", cancel: "Not now", alt: "Don't show again" }); }).then(function (a) {
         if (a === "alt") done();
         else if (a === true) { done(); if (S.hooks.models) S.hooks.models(fresh[0].part); }
       });
@@ -176,12 +185,12 @@
       if (!st || st.current === undefined) return null;      // no lab: quiet
       return newModels(st).then(function () { return gems(st); }).then(function () {   // HERESY 3095: the new models first (gems moves prefs.seen on)
         var q = prefs();
-        return !q.asked && Date.now() - q.first >= DAY ? askHowOften() : null;
+        return !q.asked && Date.now() - q.first >= DAY ? turn().then(askHowOften) : null;
       }).then(function () { return due(st) ? check(false) : st; });
     }).then(function (st) {
       if (!st || !st.newer || st.latest.version === prefs().skip) return;
       if (prefs().mode === "auto" && st.can_run && (!S.hooks.idle || S.hooks.idle())) return run(st);
-      return offer(st, false);
+      return turn().then(function () { return offer(st, false); });
     }).catch(function () {});
   }
   function init(hooks) {
@@ -200,6 +209,6 @@
     paint();
     setTimeout(schedule, S.hooks.delay == null ? 12000 : S.hooks.delay);   // after the page has settled
   }
-  window.HeresyUpdates = { init: init, refresh: refresh, check: check, schedule: schedule, gems: gems, offer: offer, prefs: prefs, paint: paint, newModels: newModels };   // HERESY 3095
+  window.HeresyUpdates = { init: init, refresh: refresh, check: check, schedule: schedule, gems: gems, offer: offer, prefs: prefs, paint: paint, newModels: newModels, turn: turn };   // HERESY 3095; 3543: turn
   window.HeresyUpdates.retell = retell;   // HERESY 3211: the minute's retelling, for the checks
 })();

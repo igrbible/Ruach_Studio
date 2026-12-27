@@ -21,8 +21,8 @@ This is our report of that November with its numbers checked: for this version t
 
 > **The golden lamp does what people buy it for.** From −24 dBFS up it gives, at the same levels, 3 to 5.5 dB more second harmonic, and THD+N comes out 1.4 to 1.9 times as high. The rest of the loop stayed as it was: gain (0.12 / 0.17 dB lower), compression, response (within 0.02 dB against the bypassed unit) and noise (−107.0 dBFS). At 32 minutes of warming the tube was already steady: twenty minutes later the second harmonic had moved by 0.2 dB at most.
 
-- **More colour, the same character.** At a send of −18 dBFS the second harmonic is −52.1 / −49.7 dB against −55.3 / −54.5 with the stock tube, at −6 dBFS −44.0 / −41.2 against −47.5 / −46.7. The third grew too, by 2 to 7 dB, and still lies 26 to 27 dB under the second at −18 dBFS and about 15 dB under it at −6. The octave leads with either tube.
-- **The halves of the golden lamp are less alike.** The right channel colours more than the left: its second harmonic is 2.4 to 2.8 dB stronger, against 0.7 to 0.9 with the stock tube. The loudness of the channels is even all the same: left less right is 0.16 dB against 0.11. If this ever gets in the way, sellers offer tubes with matched halves.
+- **More colour, the same character.** At a send of −18 dBFS the second harmonic is −52.1 / −49.7 dB against −55.3 / −54.5 with the stock tube, at −6 dBFS −44.0 / −41.2 against −47.5 / −46.7. The third grew too, from −18 dBFS up by 2 to 7 dB, and still lies 26 to 27 dB under the second at −18 dBFS and about 15 dB under it at −6. The octave leads with either tube.
+- **The halves of the golden lamp are less alike.** The right channel colours more than the left: its second harmonic is 2.4 to 2.8 dB stronger from −18 dBFS up, against 0.7 to 0.9 with the stock tube. The loudness of the channels is even all the same: left less right is 0.16 dB against 0.11. If this ever gets in the way, sellers offer tubes with matched halves.
 - **The opto pressed the same with both.** On the ladder of tones the compression came back within 0.03 dB. So the tube was getting the same level, and the extra harmonics do not come from a louder signal.
 - **The numbers say "more colour". Whether it is better, the ear decides.** 0.25 / 0.33 % at −18 dBFS is still a thin colour. We have not tested blind whether it can be heard.
 - **Six weeks later it is the same box.** On 26 December the same song, sent at the same knobs, came back like November's to 46 dB under the music: about half a percent of difference. The second harmonic at −18 dBFS had come down by 0.5 to 1.1 dB.
@@ -112,7 +112,7 @@ Hard press and today's golden middle are the same four knobs at the same send. O
 #### On your unit
 
 - **What carries over from one unit to another is the lights, not the clicks.** What a threshold means depends on how loud the interface sends, and so on its Main knob. Turn Threshold to the right stop, let the loudest chorus play, and turn left until the yellow 0 lights, then until the red −1 and −2 light in the loud places. With the other knobs as in the table, that is our golden middle in its softer form, wherever your click turns out to be.
-- **Another tube means another colour.** Our two differ by 3 to 5.5 dB in the second harmonic, and the halves of one tube by up to 2.8 dB. The compression does not hang on the tube.
+- **Another tube means another colour.** Our two differ by 3 to 5.5 dB in the second harmonic, and the halves of one tube, from −18 dBFS up, by up to 2.8 dB. The compression does not hang on the tube.
 - **Two units need not agree click for click.** We have measured one, so we cannot tell you by how much they differ. Take our clicks as the place to begin.
 - **The rear button matters more than any click.** Pressed in, the tube and the opto get 8.5 to 9 dB less, and none of these settings holds.
 
@@ -387,7 +387,7 @@ The interface leans a little by itself: with the cables swapped at the inputs, i
 
 **Response.** The return of a sweep is deconvolved with the sweep that was sent (Farina's method [1]) and the linear part is transformed. Only the second sweeps are used; chapter 11 says why.
 
-**The opto in time.** The growth is read from 10 ms windows inside a tone. The release is read from the sweeps: the first left one starts 0.25 s after the loudest tone, while the opto lets go, so its gain less that of the second is the reduction still left at that moment. This takes it that the opto turns down all frequencies alike.
+**The opto in time.** The growth is read from 10 ms windows inside a tone. The release is read from the sweeps: the first left one starts 0.25 s after the loudest tone, while the opto lets go, so the gain of the second less its own is the reduction still left at that moment. This takes it that the opto turns down all frequencies alike.
 
 **Music.** The takes were sent once at each setting, lowered by the number of dB given as "send", and lined up afterwards by correlation. Loudness follows ITU-R BS.1770 [2]. Spread is the distance from the 10th to the 95th percentile of the loudness in 3 s windows, one a second, gated as the standard gates a whole programme. Peaks are sample peaks. The non-linear share is the part of the return's power between 40 Hz and 16 kHz that is not coherent [3] with the original; the Bypass row is the floor of the method.
 
@@ -489,7 +489,7 @@ Two tones make tones of their own. 60 and 7000 Hz, four to one, give 0.46 / 0.57
 
 #### The same song, sent again
 
-| pass | when | gain, dB | return, LUFS | highest peak, dBFS | less the pass before it, dB | less November's, dB |
+| track | when | gain, dB | return, LUFS | highest peak, dBFS | less the pass before it, dB | less November's, dB |
 |---|---|---|---|---|---|---|
 | A | 22:00 | +2.57 / +2.22 | −16.0 | −0.2 | the first | −39.7 / −43.8 |
 | A | 22:12 | +2.70 / +2.28 | −15.9 | −0.2 | −46.3 / −51.9 | −44.8 / −47.3 |

@@ -3506,6 +3506,18 @@ int main(int argc, char ** argv) {
         }
         // HERESY 2103 (Viktor's debug journal of 05.11.2026: the lab's log could not say who asked): the visitor named, as the API's calls name it
         httplib::Headers fwd = { { "X-Remote-Addr", req.remote_addr } };
+        // HERESY 3546: a browser gives a host's cookies to each of its ports, so the key a device got in the Radio's room opens the Librarian's headphones too, and the
+        // other way round. This one cookie, for the Radio's own routes alone; no other cookie of the visitor's goes on
+        if (path.rfind("/radio/", 0) == 0) {
+            const std::string all = req.get_header_value("Cookie"), name = "ruach_radio=";
+            for (size_t at = all.find(name); at != std::string::npos; at = all.find(name, at + 1)) {
+                if (at == 0 || all[at - 1] == ' ' || all[at - 1] == ';') {
+                    size_t end = all.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-", at + name.size());
+                    fwd.emplace("Cookie", all.substr(at, end == std::string::npos ? end : end - at));
+                    break;
+                }
+            }
+        }
         auto r = lab.Post(path + query, fwd, req.body, req.get_header_value("Content-Type", "application/octet-stream").c_str());
         if (!r) {
             res.status = 502;
@@ -3518,6 +3530,9 @@ int main(int argc, char ** argv) {
             if (r->has_header(h)) {
                 res.set_header(h, r->get_header_value(h));
             }
+        }
+        if (path == "/radio/pair" && r->has_header("Set-Cookie")) {
+            res.set_header("Set-Cookie", r->get_header_value("Set-Cookie"));
         }
         res.set_content(r->body, r->get_header_value("Content-Type", "application/json").c_str());
     });

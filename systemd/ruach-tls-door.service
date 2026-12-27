@@ -12,7 +12,7 @@ StartLimitIntervalSec=0
 Type=simple
 WorkingDirectory=@ROOT@
 Environment=PYTHONUNBUFFERED=1
-ExecStart=@ROOT@/.venv/bin/python @ROOT@/lab/tls_door.py
+ExecStart="@ROOT@/.venv/bin/python" "@ROOT@/lab/tls_door.py"
 Restart=always
 RestartSec=5
 

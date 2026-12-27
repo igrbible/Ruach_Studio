@@ -5,9 +5,9 @@
 **A free, open-source, local AI music generator (an open alternative to SUNO): write the words and a style, and the Studio composes, sings and renders the whole song on your own graphics card.** No subscription, no credits, and what you make stays on your computer.
 
 <p align="center">
-  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.2/RuachStudio-2.2.2-windows-x64-beta.zip"><img src="docs/readme/download-windows.svg" alt="Download for Windows 11 (beta, 1.3 GB)" height="52"></a>
-  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.2/RuachStudio-2.2.2-core-x86_64.AppImage"><img src="docs/readme/download-linux.svg" alt="Download for Linux (AppImage, 1.3 GB)" height="52"></a>
-  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.2/RuachStudio-2.2.2-macos-arm64-beta.zip"><img src="docs/readme/download-mac.svg" alt="Download for a Mac with Apple Silicon (experiment, 53 MB)" height="52"></a>
+  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.3/RuachStudio-2.2.3-windows-x64-beta.zip"><img src="docs/readme/download-windows.svg" alt="Download for Windows 11 (beta, 1.3 GB)" height="52"></a>
+  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.3/RuachStudio-2.2.3-core-x86_64.AppImage"><img src="docs/readme/download-linux.svg" alt="Download for Linux (AppImage, 1.3 GB)" height="52"></a>
+  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.3/RuachStudio-2.2.3-macos-arm64-beta.zip"><img src="docs/readme/download-mac.svg" alt="Download for a Mac with Apple Silicon (experiment, 53 MB)" height="52"></a>
 </p>
 
 - **Windows 11**, a beta, 1.3 GB: unpack the zip and start `RuachStudio.exe`; it is not signed, so Windows asks ([how](#windows-and-macos-native-beta)).
@@ -226,7 +226,7 @@ Theirs come mastered, ours raw at the decoder's own level with every peak whole:
 
 ### What the Spectrum Says
 
-Measured in November on the eight first sides: 280 takes, 40 for each of our six, 20 of SUNO v6 and 20 of Musicful V3. Every take was first brought to −14 LUFS, so loudness wins nothing, and every curve is its take's own level, band by band, against that take's whole power: only the shape is compared. Ours are the engine's raw output and theirs come mastered, so some of the gaps below are the master's. The four graphs are on [the visiting card](https://ruachstudio.art/#spectrum).
+Measured in November on the eight first sides: 300 takes, 40 for each of our six, 20 of SUNO v6 and 40 of Musicful V3. Every take was first brought to −14 LUFS, so loudness wins nothing, and every curve is its take's own level, band by band, against that take's whole power: only the shape is compared. Ours are the engine's raw output and theirs come mastered, so some of the gaps below are the master's. The four graphs are on [the visiting card](https://ruachstudio.art/#spectrum).
 
 - **One curve, until the last octave.** From 100 Hz to 10 kHz the mean curves of all eight sides stay within 5.2 dB of one another; above 16 kHz they part. Musicful V3 holds nothing past 16 kHz in 38 of its 40 takes, SUNO v6 keeps the most up there (−31.0 dB in 16–20 kHz), and ours sit at −39.3 to −42.3 dB.
 - **The air: theirs brighter by 2.3 to 4.6 dB.** In the air band, 8–16 kHz, SUNO v6 and Musicful V3 sit at −19.4 and −19.6 dB of their takes' power, our six sides at −21.8 to −24.0 dB. A master usually lifts the air, and ours have had none: in the Studio that is the Refiner's to do.
@@ -276,19 +276,19 @@ What it needs:
 
 One file and nothing to build: the Studio with its engine, its Python, ffmpeg and its own C library inside, for Linux on x86-64. Since 2.0.7 it runs whatever glibc the system has: it carries its own (measured on Debian 10 and CentOS 7, offline, as well as on Ubuntu 22.04 and 24.04, Debian 12 and Fedora 41). Since 2.0.9 it takes no library from the system but the NVIDIA driver, so a system whose libraries are built for a newer glibc (Arch, CachyOS, Fedora's newest) no longer stops it ([#10](https://github.com/igrbible/Ruach_Studio/issues/10)).
 
-Download `RuachStudio-2.2.2-core-x86_64.AppImage` (1.3 GB) and its `.sha256` from the [v2.2.2 release](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.2), then:
+Download `RuachStudio-2.2.3-core-x86_64.AppImage` (1.3 GB) and its `.sha256` from the [v2.2.3 release](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.3), then:
 
 ```bash
-sha256sum -c RuachStudio-2.2.2-core-x86_64.AppImage.sha256
-chmod +x RuachStudio-2.2.2-core-x86_64.AppImage
-./RuachStudio-2.2.2-core-x86_64.AppImage
+sha256sum -c RuachStudio-2.2.3-core-x86_64.AppImage.sha256
+chmod +x RuachStudio-2.2.3-core-x86_64.AppImage
+./RuachStudio-2.2.3-core-x86_64.AppImage
 ```
 
 **A window of its own comes up first**, offline too: it says what the Studio is doing, what is missing and whether there is a network, opens the page when the Studio answers (*Open the Studio*), and stops the Studio when you close it. Without a desktop, or with `RUACH_NO_WINDOW=1`, the AppImage speaks in the terminal as before.
 
 **The first start** names each model it needs with its size, the total and the free disk, and downloads nothing until you say so: *Fetch the models* in the window (it wakes only when there is a network), `[Y/n]` in a terminal. It brings the Studio's default backbone, YuE2-RS-FTW-4.6B, at Q8_0 (Q6_K on a card under 7 GB), m-a-p's decoder (0.53 GB, which also encodes covers and uploads) and ours, YuE2-VAE-RS x3 v1 (0.8 GB), and, since 2.1.0-rc2, the rest of YuE2: m-a-p's own backbone at the card's quant and the transcriber for covers with its Refined mode (2.9 GB). That is 16.3 GB on a 24 GB card, 13.0 GB on a card of 7 GB or more, 10.9 GB below (Q6_K), and 6.9 GB on the processor or a card under 4.5 GB (m-a-p's YuE2-3B Q5_K_M alone). Everything else comes from **Engine → Models** when you want it: Whisper for the lyrics check, our other decoders, upscale, the LoRAs. The stems and the 256 chain need the full Python with PyTorch (`lab/install-venv.sh`), which the AppImage does not carry: there RS x3 decodes the songs. The page opens at http://127.0.0.1:7777; the Studio keeps its things in `~/.local/share/ruach-studio` (`RUACH_HOME=/another/disk` puts them elsewhere).
 
-**The GPU** is NVIDIA's, with the driver 570 or newer: the RTX 20xx, 30xx, 40xx and 50xx, the GTX 16xx, Quadro RTX and the RTX A and Ada cards, the A100 and the other Ampere cards, the H100 and H200, the B200 and B300. Pascal and Volta run as an experiment (the GTX 10xx, Quadro P, Tesla P4 and P40, Titan V, V100). On any other card, or with none, the Studio computes on the processor, slowly; `CUDA_VISIBLE_DEVICES= ./RuachStudio-2.2.2-core-x86_64.AppImage` makes it do so on any card.
+**The GPU** is NVIDIA's, with the driver 570 or newer: the RTX 20xx, 30xx, 40xx and 50xx, the GTX 16xx, Quadro RTX and the RTX A and Ada cards, the A100 and the other Ampere cards, the H100 and H200, the B200 and B300. Pascal and Volta run as an experiment (the GTX 10xx, Quadro P, Tesla P4 and P40, Titan V, V100). On any other card, or with none, the Studio computes on the processor, slowly; `CUDA_VISIBLE_DEVICES= ./RuachStudio-2.2.3-core-x86_64.AppImage` makes it do so on any card.
 
 **An update** is the next AppImage started in place of this one: your models, songs and settings stay where they are, and its first start asks only for what changed among the models you have. `--fetch-models --only whisper,transcriber` (or `--help` after `--fetch-models`) fetches the packs from a terminal.
 
@@ -296,7 +296,7 @@ chmod +x RuachStudio-2.2.2-core-x86_64.AppImage
 
 ## Windows (Beta) and macOS (Experimental), Native
 
-Since 2.0.9 the Studio comes as one zip for **Windows 11** (x64) and one for a **Mac with Apple Silicon** (macOS 13.3 and later): both from the [v2.2.2 release](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.2): no WSL2, no Docker, nothing to build. Neither is signed. **Windows is a beta.** People sing on it on NVIDIA cards, the Musician, the Librarian and the Refiner are used there, and before each release we run it for hours in a Windows 11 virtual machine; that machine has no graphics card, so the other rooms are proven there only as far as they open and find their programs, and the Trainer runs on Linux alone ([room by room](INSTALL_WINDOWS.md#room-by-room)). **The Mac package is an experiment**: GitHub's builder makes it, opens it on a Mac and sees the engine and the Studio's services start, but we have no Mac here, nobody has told us of a whole song from it yet, and one report of noise in place of sound is open ([#41](https://github.com/igrbible/Ruach_Studio/issues/41)). On both, a word on how it went helps more than anything. A newer zip unpacked over the old folder updates it in place: the songs, the settings and the models stay, the new version's packages come at its first start, and a model its install set gained since (2.1.0-rc2: the transcriber) from Engine → Models.
+Since 2.0.9 the Studio comes as one zip for **Windows 11** (x64) and one for a **Mac with Apple Silicon** (macOS 13.3 and later): both from the [v2.2.3 release](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.3): no WSL2, no Docker, nothing to build. Neither is signed. **Windows is a beta.** People sing on it on NVIDIA cards, the Musician, the Librarian and the Refiner are used there, and before each release we run it for hours in a Windows 11 virtual machine; that machine has no graphics card, so the other rooms are proven there only as far as they open and find their programs, and the Trainer runs on Linux alone ([room by room](INSTALL_WINDOWS.md#room-by-room)). **The Mac package is an experiment**: GitHub's builder makes it, opens it on a Mac and sees the engine and the Studio's services start, but we have no Mac here, nobody has told us of a whole song from it yet, and one report of noise in place of sound is open ([#41](https://github.com/igrbible/Ruach_Studio/issues/41)). On both, a word on how it went helps more than anything. A newer zip unpacked over the old folder updates it in place: the songs, the settings and the models stay, the new version's packages come at its first start, and a model its install set gained since (2.1.0-rc2: the transcriber) from Engine → Models.
 
 - **Windows 11**: unpack into a short folder (for example `C:\RuachStudio`: Windows' 260-character paths reach into the Studio's Python) and double-click `RuachStudio.exe` (since 2.1.0-rc1: the lab and the engine in the background, their logs in `logs\` for a tester's report; `RuachStudio.cmd` still starts them the old way, each in a console window, and keeps no logs). The first start brings Python 3.12, the lab's packages and the models a song needs into that folder only, then opens the Studio in your browser. The zip carries two engines, CUDA 12.8 for NVIDIA cards from Pascal (compute 6.1) to Blackwell and one for the processor (AVX2), and the start picks by what `nvidia-smi` sees; after 2.1.0-rc3 a third, `engine\vulkan`, is a beta for AMD and other Vulkan GPUs ([INSTALL_WINDOWS.md › AMD (beta, Vulkan)](INSTALL_WINDOWS.md#amd-beta-vulkan)). On a Pascal or Volta card the songs sing on the card while the lab's own work runs on the processor, as PyTorch's CUDA wheels start at compute 7.5. Unblock the zip before you unpack it (right-click it, *Properties*, *Unblock*): *Extract All…* passes Windows' download mark to every file, and then Windows asks «Open File – Security Warning» at every start; should SmartScreen ask, *More info → Run anyway*.
 - **A Mac with Apple Silicon**: unpack it and open `RuachStudio.command`; the engine runs on Metal, its quant chosen by the Mac's memory. Gatekeeper stops the first start: right-click → *Open*, or System Settings → Privacy & Security → *Open Anyway*.
@@ -383,8 +383,8 @@ Everything the Studio uses, and what for. The engine comes with the repository; 
 
 Where the Studio goes next, in the order we make it. Dates follow the work, not the calendar.
 
-- **2.2.3**, in the making: the Guided Tour, a guide that walks with you through every room, as an experiment you switch on, with a voice in English and Russian, and mended things ([CHANGELOG.md](CHANGELOG.md)).
-- **2.3.0: learning the Studio by using it.** The Guided Tour for everyone; the Videographer's several takes a shot.
+- **2.2.3**, in the making: the Broadcaster, a radio station of your own songs; the Videographer's Reel of the chorus and *Film it for me*; the Analog Gateway, a take through your own compressor or preamp and back; and the Guided Tour, a guide that walks with you through every room, with a voice in English and Russian. The Broadcaster, the Analog Gateway and the tour are experiments: the first and the last you switch on. And mended things ([CHANGELOG.md](CHANGELOG.md)).
+- **2.3.0: learning the Studio by using it.** The Guided Tour for everyone; more than two takes a shot in the Videographer.
 
 Issues and pull requests are read and answered; the roadmap moves with them.
 
@@ -428,7 +428,7 @@ Every release, from 2.0.0-rc2 in October to 2.2.2 on 25 December 2026, is told w
 2.0.0 is the Studio we make our own songs in every day. These are the larger pieces on their way, planned or put off until their time:
 
 - **Right-to-left languages beyond Hebrew** (Arabic, Urdu): the page runs right to left since 2.0.7.
-- **The Videographer** (2.3.0): several takes a shot with the best kept, and a shot's last frame carried into the next.
+- **The Videographer** (2.3.0): more than two takes a shot with the best kept, and a shot's last frame carried into the next.
 - **The DAW, further**: what stands behind *DAW: next features* since 2.2.0 (a stretch of a take sung again inside the DAW, a stem back from your DAW, note lanes played on a MIDI keyboard, plugins on a lane's chain) out of its experiment, and the crash tests its projects still need in REAPER and Bitwig.
 - **The Narrator, further**: a book downloaded as one file with its chapters, a part edited and the whole book sent into the Refiner; Hebrew read with its vowels from the context.
 - **Windows out of beta, and the Mac out of its experiment**: the native packages grown room by room until every room, the Trainer too, runs on Windows 11 and on a Mac with Apple Silicon as it does on Linux, with an installer of their own and an update in place (asked for in [#1](https://github.com/igrbible/Ruach_Studio/issues/1)).

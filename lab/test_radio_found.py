@@ -187,7 +187,7 @@ def head_of(**page):
 
 
 h = head_of()
-check("icy-pub: 0" in h and "icy-index-metadata" not in h and "icy-genre: worship,rock,ai-generated" in h and "icy-logo: http://radio.test/logo.png" not in h and "/logo.png" in h, "as shipped the stream names itself and asks nobody to list it")
+check("icy-pub: 0" in h and "icy-index-metadata" not in h and "icy-genre: worship,rock,ai-generated" in h and "icy-logo: http://radio/logo.png" not in h and "/logo.png" in h, "as shipped the stream names itself and asks nobody to list it")
 h = head_of(listed="yes")
 check("icy-pub: 1" in h and "icy-index-metadata: 1" in h and "icy-version: 2" in h and "/rock/live.mp3" in h and "icy-do-not-index" not in h, "at the owner's word it vouches for its own entry")
 h = head_of(listed="leave")

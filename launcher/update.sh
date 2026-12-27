@@ -58,4 +58,8 @@ if [ ${#old[@]} -gt 0 ]; then
   echo "  nothing reads them now; to free the space: rm -rf ${old[*]}"
 fi
 echo
+UNITS="$HOME/.config/systemd/user"
+if [ -f "$UNITS/heresy-lab.service" ] && [ ! -f "$UNITS/ruach-radio.service" ]; then   # HERESY 3547: an install from before the Radio
+  echo "new since your install, the Radio as a service of its own: ./systemd/install-units.sh, then systemctl --user enable --now ruach-radio"
+fi
 echo "${G}Updated to $(cat VERSION 2>/dev/null).${X} Start it again: systemctl --user restart heresy-lab ruach-studio (the Radio goes on; its new version: systemctl --user restart ruach-radio), or ./lab/start-lab.sh, then ./start.sh."

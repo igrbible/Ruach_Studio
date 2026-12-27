@@ -58,6 +58,11 @@ def until(f, sec=20):
 
 k = keeper()
 check(until(lambda: j("keeper").get("pid") == k.pid) is not None and not j("keeper")["kids"], "a keeper with nothing to keep is quiet: no air, no tower")
+seen, t = set(), time.monotonic()
+while time.monotonic() - t < 7:
+    seen.add((RUN / "keeper.json").stat().st_mtime_ns)
+    time.sleep(0.1)
+check(len(seen) in (2, 3), f"and lets the disk rest: its file written {len(seen)} times in seven seconds, enough for those who ask whether it is there")   # HERESY 3547: it was fifteen
 two = keeper()
 check(two.wait(10) == 3 and k.poll() is None, "one keeper a station: a second goes away")
 on(a=True, b=True)

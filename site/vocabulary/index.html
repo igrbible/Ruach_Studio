@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tsunami Wave Vocabulary</title>
 <meta name="description" content="Every word Ruach Studio's two fine-tunes of YuE2, YuE2-RS-TW (the Tsunami Wave) and YuE2-RS-FW (the First Wave), were trained on: genres, instruments, voice, emotion words, keys, tempi, and the scores' own keys, searchable.">
+<link rel="canonical" href="https://ruachstudio.art/vocabulary/">
+<meta property="og:type" content="website"><meta property="og:title" content="Tsunami Wave Vocabulary"><meta property="og:description" content="Every word Ruach Studio's two fine-tunes of YuE2, YuE2-RS-TW (the Tsunami Wave) and YuE2-RS-FW (the First Wave), were trained on: genres, instruments, voice, emotion words, keys, tempi, and the scores' own keys, searchable."><meta property="og:url" content="https://ruachstudio.art/vocabulary/"><meta property="og:image" content="https://ruachstudio.art/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <!-- Viktor 26.10.2026: «документ с референсом по тому, какие эмо теги, инструментальные и стилистические, ключи партитурные в обучающих
      данных… в лучших манерах подачи информации и визуализации этого массивного перечня». One page for the visiting card's window and the
      Studio's F1: ?lang=xx the page's language, ?embed=1 inside a window, ?data=URL[,URL] the sets (a second one is compared with the first),
@@ -135,6 +138,10 @@
   @media (max-width: 760px) {
     .row { grid-template-columns: minmax(0, 1fr) 74px 28px; }
     .row .bar, .row .stack { display: none; }
+    /* 27.12.2026: the word whole, its category under it (beside it the word itself was cut to a letter or to nothing) */
+    .tag { flex-wrap: wrap; gap: 0 8px; }
+    .tag button { max-width: calc(100% - 17px); white-space: normal; overflow-wrap: anywhere; }
+    .tag .cat { flex-basis: 100%; padding-inline-start: 17px; white-space: normal; }
   }
 
   /* emotions */
@@ -270,6 +277,10 @@
 (function () {
   var P = new URLSearchParams(location.search);
   if (P.get("embed")) document.documentElement.classList.add("embed");
+  // 27.12.2026: in the card's window (template.html, #vocab-modal) Escape inside this page closes the window, as it does over the card
+  if (window.parent !== window) document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { try { window.parent.postMessage({ ruach: "close-vocab" }, location.origin); } catch (err) {} }
+  });
   var th = P.get("theme"); if (th === "light" || th === "dark") document.documentElement.setAttribute("data-theme", th);
   var LANG = (P.get("lang") || (navigator.language || "en")).slice(0, 2).toLowerCase();
   var GIVEN = P.get("data");

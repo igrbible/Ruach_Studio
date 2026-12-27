@@ -11980,6 +11980,7 @@ body:not([data-tab="create"]) .k-split { display: none; }
 .coll-hp.is-no::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; border-top: 1.5px solid currentColor; transform: rotate(-38deg); }
 .topbar .tabs button.is-air { padding-right: 18px; }
 .topbar .tabs button.is-air { background: radial-gradient(circle at calc(100% - 7px) calc(50% - 1px), var(--good) 0 3px, transparent 3.500px) no-repeat; }
+html[dir=rtl] .topbar .tabs button.is-air { background: radial-gradient(circle at 7px calc(50% - 1px), var(--good) 0 3px, transparent 3.500px) no-repeat; }   /* HERESY 3548: heresy-rtl.js turns the padding, not a gradient */
 /* HERESY 3519 (Viktor 26.12.2026: the bar of rooms «too fat»: drawn in a little, so that more names stand in it whole at 1366 and 1920 in every language): the letters
    closer, the names nearer to each other, under 1400 px half a point smaller; nothing else of the bar changes */
 @media (min-width: 1151px) {

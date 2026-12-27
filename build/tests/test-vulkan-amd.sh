@@ -53,7 +53,7 @@ for l in "$LVP" /usr/lib/*/libvulkan_lvp.so /usr/lib64/libvulkan_lvp.so /usr/lib
 two() {
     local d; d="$(dirname "$FAKE")"
     [ -f "$d/two.json" ] || { cp "$LVP" "$d/libvulkan_lvp2.so"; sed "s#\"library_path\": *\"[^\"]*\"#\"library_path\": \"$d/libvulkan_lvp2.so\"#" "$VK_ICD_FILENAMES" >"$d/two.json"; }
-    amd VK_ICD_FILENAMES="$VK_ICD_FILENAMES:$d/two.json" VK_DRIVER_FILES="$VK_ICD_FILENAMES:$d/two.json" GGML_VK_VISIBLE_DEVICES=0,1 FAKE_AMD_BESIDE=1 FAKE_AMD_COOPMAT=1 "$@"
+    amd VK_ICD_FILENAMES="$VK_ICD_FILENAMES:$d/two.json" VK_DRIVER_FILES="$VK_ICD_FILENAMES:$d/two.json" GGML_VK_VISIBLE_DEVICES=0,1 FAKE_AMD_BESIDE=1 FAKE_AMD_COOPMAT=1 env "$@"
 }
 echo "── an NVIDIA and an AMD card in one machine"
 if [ ! -f "$LVP" ]; then echo "skip  lavapipe's library was not found"; else
@@ -61,6 +61,7 @@ check "the switch off, the AMD card: as 2.2.2"                "^PASS" "$(two "$T
 check "the switch on, the AMD card: its paths"                "^PASS" "$(two $ON "$T" Vulkan1 64 1 1)"
 check "the switch on, the NVIDIA card beside it: nothing"     "^PASS" "$(two $ON "$T" Vulkan0 0 0 0)"
 check "and its line says no word of the switch"               "NVIDIA GeForce RTX 0000 .*Resizable BAR: yes$" "$(two $ON "$T" Vulkan0 0 0 0)"
+check "HERESY 3544: an Intel Arc, no switch asked: 64, BF16 left alone" "^PASS" "$(two FAKE_AMD_BESIDE=2 "$T" Vulkan0 64 0 0)"
 fi
 
 O="$B/test-backend-ops"

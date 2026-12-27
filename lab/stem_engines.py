@@ -16,7 +16,18 @@ One list for the lab (the route, the chain, what is here), stems_job.py (what it
 
 WEIGHTS: the new engines' files, each with where it lies (models/refiner/separation/<kind>/…), its bytes and SHA-256 as fetched on the Forge
 28.11.2026, where it comes from and its licence as its authors state it. The engines of before keep their own fetch (fetch-heresy.sh's stems part)."""
+import os
 from pathlib import Path
+
+# HERESY 3542: the rate every separation model of the Studio learned at, and the one it is given (audio-separator reads a sound at the rate it is told and
+# asks no model what it knows). LAB_SPLIT_RATE=take: the take's own, 48 kHz, as until 3542
+MODEL_RATE = 44100
+
+
+def split_rate(own):
+    """the rate a model is given a sound of OWN Hz at"""
+    return int(own) if os.environ.get("LAB_SPLIT_RATE", "").strip().lower() == "take" else MODEL_RATE
+
 
 ENGINES = {"voice": ("ep317", "leapxe"), "band": ("sw", "6s"), "lead": ("becruily", "aufr33"), "drums": ("none", "kit")}
 MODES = {"voice": ("vocals", "four", "six", "eight"), "band": ("six", "eight"), "lead": ("eight",), "drums": ("four", "six", "eight")}

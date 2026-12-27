@@ -65,10 +65,10 @@ class Air(threading.Thread):
         return aid
 
 
-def ask(port, path, method="GET", body=b"", head=(), timeout=5, raw=None):
+def ask(port, path, method="GET", body=b"", head=(), timeout=5, raw=None, host="radio"):
     """(code, head, body) of one request"""
     s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
-    h = [f"{method} {path} HTTP/1.1", "Host: radio.test"] + list(head) + ([f"Content-Length: {len(body)}"] if body else [])
+    h = [f"{method} {path} HTTP/1.1", f"Host: {host}"] + list(head) + ([f"Content-Length: {len(body)}"] if body else [])
     s.sendall(raw if raw is not None else ("\r\n".join(h) + "\r\n\r\n").encode() + body)
     b = b""
     try:

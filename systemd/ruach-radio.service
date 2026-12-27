@@ -13,7 +13,7 @@ StartLimitIntervalSec=0
 Type=simple
 WorkingDirectory=@ROOT@
 Environment=PYTHONUNBUFFERED=1
-ExecStart=@ROOT@/.venv/bin/python @ROOT@/lab/radio_keeper.py --wait
+ExecStart="@ROOT@/.venv/bin/python" "@ROOT@/lab/radio_keeper.py" --wait
 Restart=always
 RestartSec=1
 # a stop is said to the keeper, which ends the airs, the tower and the feed; a keeper that fell leaves them on the air, and the next one takes them up

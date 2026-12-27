@@ -115,8 +115,8 @@
 <tr><td><code>comfyui/yue2_rs_ftw_4.6b_bf16.safetensors</code></td><td>9.81 GB</td><td>ComfyUI, BF16, the reference</td></tr>
 <tr><td><code>comfyui/yue2_rs_ftw_4.6b_int8_convrot.safetensors</code></td><td>4.97 GB</td><td>ComfyUI, int8 ConvRot, for smaller cards</td></tr>
 <tr><td><code>YuE2-RS-FTW-4.6B-BF16.gguf</code></td><td>9.18 GB</td><td>yue2.cpp, the reference, cards of 16 GB and more</td></tr>
-<tr><td><code>YuE2-RS-FTW-4.6B-Q8_0.gguf</code></td><td>4.88 GB</td><td>yue2.cpp, the one we recommend, from 12 GB</td></tr>
-<tr><td><code>YuE2-RS-FTW-4.6B-Q6_K.gguf</code></td><td>3.77 GB</td><td>yue2.cpp, cards of 8 to 12 GB (shorter songs at 8–10 GB)</td></tr>
+<tr><td><code>YuE2-RS-FTW-4.6B-Q8_0.gguf</code></td><td>4.88 GB</td><td>yue2.cpp, the one we recommend, for a card of 8 GB or more (longer songs like 12 GB)</td></tr>
+<tr><td><code>YuE2-RS-FTW-4.6B-Q6_K.gguf</code></td><td>3.77 GB</td><td>yue2.cpp, for a smaller card</td></tr>
 </tbody>
 </table>
 </div>
@@ -161,13 +161,13 @@ cmake --build build -j --target yue-synth yue-server quantize</code></pre></li>
     --request request.json --device CUDA0 --out out.wav</code></pre></li>
 </ol>
 <p>The full walk-through, with a ready request, our preset «Music · up to 8:00», the server and every flag, is <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/blob/main/INFERENCE.md">INFERENCE.md</a> on the model card.</p>
-<p><b>Length and memory.</b> One take is up to 7:05–7:59, depending on how long the prompt is. Which file for which card: 16 GB and more, BF16 or Q8_0 at any length; 12 GB, Q8_0; 8 to 10 GB, Q6_K, with <code>--kv-q8</code> for long songs. The processor runs any file, slowly.</p>
+<p><b>Length and memory.</b> One take is up to 7:05–7:59, depending on how long the prompt is. Which file for which card: 16 GB and more, BF16 or Q8_0 at any length; 8 GB or more, Q8_0 (longer songs like 12 GB; on 8 to 10 GB give them <code>--kv-q8</code>); a smaller card, Q6_K. The processor runs any file, slowly.</p>
 
 <h2 id="elsewhere">Other programs that run it</h2>
 <p>By their own documents, which we have read and not run: <a href="https://github.com/0xShug0/audio.cpp/blob/main/docs/models/yue2.md#rs-ftw-46b">audio.cpp</a> since 0.9.9 (21 December 2026), v1 and v2, with our x3 decoders and the 256 chain; <a href="https://github.com/T8mars/Comfyui-YuE2-T8">Comfyui-YuE2-T8</a>, a ComfyUI pack with a workflow for v2; <a href="https://github.com/timoncool/YuE2-Studio">Ultimate Music Studio</a> by timoncool (YuE2 Studio before), for Windows, with experimental Linux and macOS builds, v1 and v2 since 6.0.</p>
 
 <h2 id="easiest">The easiest way</h2>
-<p><a href="https://github.com/igrbible/Ruach_Studio">Ruach Studio</a> does all of this for you: it is a free, open-source, local AI music generator with the 4.6B as its default model, and it picks the copy by your card (Q8_0 from 7 GB of video memory, Q6_K from 4.5 GB). How it compares with SUNO: <a href="/open-source-suno-alternative/">an open-source SUNO alternative, side by side</a>.</p>
+<p><a href="https://github.com/igrbible/Ruach_Studio">Ruach Studio</a> does all of this for you: it is a free, open-source, local AI music generator with the 4.6B as its default model, and it picks the copy by your card (Q8_0 on a card of 8 GB or more, Q6_K on a smaller one, from 4.5 GB). How it compares with SUNO: <a href="/open-source-suno-alternative/">an open-source SUNO alternative, side by side</a>.</p>
 <div class="btns"><a class="btn main" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2">The model on Hugging Face</a><a class="btn" href="https://github.com/igrbible/Ruach_Studio">Ruach Studio on GitHub</a><a class="btn" href="https://ftw.ruachstudio.art/">The model's page</a></div>
 </article>
 </main>
