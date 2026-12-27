@@ -14,7 +14,7 @@ func TestStudioOnThisComputer(t *testing.T) {
 		t.Fatalf("the page and the lab asked at %s and %s", s.Cfg.URL(), s.Cfg.LabURL())
 	}
 	for _, v := range s.Services() {
-		if !strings.HasPrefix(v.Health, "http://127.0.0.1:") {
+		if v.Health != "" && !strings.HasPrefix(v.Health, "http://127.0.0.1:") {
 			t.Fatalf("%s's health asked at %s", v.Spec.Name, v.Health)
 		}
 		for _, e := range v.Spec.Env {

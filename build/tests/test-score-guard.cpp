@@ -264,6 +264,14 @@ int main(int argc, char ** argv) {
     std::string decorated = std::string(HEAD_NO_KEY) + "K:Dm\nV: Vocal\n!fermata!z16|+f+z16|[K:Am]z16|\n";
     why = yue2_score_broken(decorated, &warn);
     check(why.empty() && warn == YUE2_SCORE_NO_NOTE, "decorations and inline fields are not notes", "warning «" + warn + "»");
+    // HERESY 3502: a plan cut at its ceiling: said, after what else is said of it
+    std::string cut;
+    yue2_score_warn_add(&cut, yue2_score_cut_said(6144));
+    check(cut == "the score was cut short at its ceiling of 6144 tokens", "a plan cut at its ceiling is said, with the tokens it wrote", "warning «" + cut + "»");
+    yue2_score_broken(flood, &warn);
+    yue2_score_warn_add(&warn, yue2_score_cut_said(8192));
+    check(warn == "no key line in the score; no bar of the score holds a note; the score was cut short at its ceiling of 8192 tokens",
+          "beside the other warnings, joined as they are", "warning «" + warn + "»");
     std::string bad_and_empty = "X:1\nT:\nM:4/4\nL:1/16\nQ:1/4=7x2\nK:Dm\nV: Vocal\nz16|\n";
     why = yue2_score_broken(bad_and_empty, &warn);
     check(why == "the tempo is not a tempo (Q:1/4=7x2)" && warn.empty(), "another fault still stops the run, its list as before", "why «" + why + "»");

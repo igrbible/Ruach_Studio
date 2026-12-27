@@ -37,6 +37,8 @@ ceiling = float(sys.argv[6]) if len(sys.argv) > 6 else None
 INPUT = {"subtle": 24000, "normal": 16000, "high": 12000, "extreme": 8000}[mode]
 CUT = INPUT / 2                      # what lies above is drawn anew
 CHUNK, OVERLAP = 20.0, 1.0           # seconds; 20 s keeps the peak near 10 GB on a 3090
+if os.environ.get("UPSCALE_CHUNK_S"):   # HERESY 3533: shorter pieces for a smaller card (lab/card_needs.py picks them by the card's size)
+    CHUNK = min(20.0, max(4.0, float(os.environ["UPSCALE_CHUNK_S"])))
 
 try:
     from universr import UniverSR  # noqa: E402
@@ -165,5 +167,5 @@ for i, seed in enumerate(seeds):
     files.append({"name": f"{mode} · variant {'AB'[i] if i < 2 else i + 1}", "file": f"{name}.flac",
                   "seconds": round(n / sr, 2), "seed": seed, "peak": round(peak, 4), **held})
     torch.cuda.empty_cache()
-print(json.dumps({"files": files, "mode": mode, "input_sr": INPUT, "cutoff_hz": CUT, "keep_low": keep_low, "ceiling_db": ceiling,
+print(json.dumps({"files": files, "mode": mode, "input_sr": INPUT, "cutoff_hz": CUT, "keep_low": keep_low, "ceiling_db": ceiling, "chunk_s": CHUNK,
                   "load_s": round(load_s, 1), "device": DEVICE, "took": round(time.time() - t0, 1)}))

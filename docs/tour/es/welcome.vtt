@@ -1,0 +1,102 @@
+WEBVTT
+Kind: captions
+Language: es
+Title: Bienvenida
+
+NOTE title: Bienvenido
+
+hello
+00:00:00.000 --> 00:00:05.000
+Te doy la bienvenida, querido compañero de nuestra herejía del sonido.
+
+hello.2
+00:00:05.350 --> 00:00:12.279
+Esto es Ruach Studio. Entran palabras, salen canciones, y quien las canta es tu propio ordenador.
+
+hello.3
+00:00:12.629 --> 00:00:18.700
+Soy tu guía. Caminaré a tu lado de sala en sala y te contaré para qué sirve cada una.
+
+NOTE title: Cómo caminamos
+
+controls
+00:00:19.500 --> 00:00:25.929
+Aquí no hay prisa. «Siguiente» nos lleva un paso adelante, y «Atrás» nos devuelve un paso.
+
+controls.2
+00:00:26.279 --> 00:00:30.207
+«Reproducir» me deja seguir solo, y «Pausa» me retiene.
+
+controls.3
+00:00:30.557 --> 00:00:37.986
+La pequeña lista de arriba muestra todas las salas. Vete cuando quieras: yo recordaré dónde nos paramos.
+
+NOTE title: Tu idioma
+
+language
+00:00:38.786 --> 00:00:44.571
+Estas dos letras son el idioma de la página. Púlsalas y elige el tuyo. Hay trece.
+
+language.2
+00:00:44.921 --> 00:00:52.279
+El pequeño signo de al lado convierte el día en noche, cuando la página brilla demasiado para tus ojos.
+
+language.3
+00:00:52.629 --> 00:00:55.486
+Yo, por ahora, solo hablo inglés y ruso.
+
+NOTE title: Las salas
+
+rooms
+00:00:56.286 --> 00:01:00.357
+Estas son las salas, en el orden en que nace una canción.
+
+rooms.2
+00:01:00.707 --> 00:01:08.850
+El Músico la crea. El Lector lee en voz alta. El Escritor guarda tus palabras y te ayuda a encontrar otras nuevas.
+
+rooms.3
+00:01:09.200 --> 00:01:20.914
+El Pulidor se ocupa del sonido ya terminado. El Artista pinta una portada, el Videógrafo planea un clip, y el Entrenador enseña al modelo con tus propias canciones.
+
+rooms.4
+00:01:21.264 --> 00:01:26.979
+El Bibliotecario está un poco aparte, porque guarda todo lo que hacen los demás.
+
+rooms.5
+00:01:27.329 --> 00:01:33.329
+En un teléfono encontrarás tres de ellas: el Músico, el Escritor y el Bibliotecario.
+
+NOTE title: Tu espacio
+
+workspace
+00:01:34.129 --> 00:01:41.986
+Este es tu espacio de trabajo. Piensa en él como en el estante que tienes delante: cada canción nueva cae ahí.
+
+workspace.2
+00:01:42.336 --> 00:01:50.836
+Puedes tener tantos estantes como quieras, uno por álbum o uno por estado de ánimo. Pulsa aquí para cambiar de estante.
+
+NOTE title: Una lucecita
+
+lamp
+00:01:51.636 --> 00:01:57.993
+Esta lucecita es el motor. Verde, está listo. Ámbar, está ocupado. Rojo, algo ha ido mal.
+
+lamp.2
+00:01:58.343 --> 00:02:02.414
+Púlsala y verás qué está en marcha y qué espera su turno.
+
+NOTE title: Todo lo demás
+
+more
+00:02:03.214 --> 00:02:10.929
+Detrás de las tres rayas está todo lo demás: el modelo, el Motor, el aspecto de la página y la guía escrita.
+
+more.2
+00:02:11.279 --> 00:02:17.136
+Yo también vivo aquí. Para llamarme desde cualquier sala, mantén Shift y pulsa F1.
+
+more.3
+00:02:17.486 --> 00:02:19.129
+Y ahora, vamos adentro.

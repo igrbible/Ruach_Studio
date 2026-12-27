@@ -48,7 +48,9 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"{name}, his marks: every marked word as he wrote it ({len(mine)})",
               all(m in out for m in mine) and [w for w in out if w.replace(A, "") in {x.replace(A, "") for x in mine}] ==
               [w for w in words(marked) if w.replace(A, "") in {x.replace(A, "") for x in mine}], got)
-        check(f"{name}, his marks: nothing named as a homograph", not rep["homographs"], str(rep["homographs"]))
+        # HERESY 3500: «рассыпалась», which he did not mark, is of two verbs (рассы́палась, рассыпа́лась): marked by the frequent one and named
+        named = {h["word"] for h in rep["homographs"]} - {"рассыпалась"}
+        check(f"{name}, his marks: nothing named as a homograph", not named, str(rep["homographs"]))
         plain = marked.replace(A, "")
         got2, rep2 = rs.stress(plain, "ru")
         named = {h["word"] for h in rep2["homographs"]}
@@ -58,8 +60,8 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"{name}, no marks: and named", homo <= named, str(sorted(named)))
         if name.startswith("Рас"):
             check("«по полу» never forced: no stress on по", "по" + A not in got2.lower(), got2)
-            check("ordinary words still marked (рассыпа́лась, хво́стиком, хозя́йки)",
-                  all(x in got2 for x in ("Рассыпа" + A + "лась", "хво" + A + "стиком", "хозя" + A + "йки")), got2)
+            check("ordinary words still marked (рассы́палась, хво́стиком, хозя́йки)",
+                  all(x in got2 for x in ("Рассы" + A + "палась", "хво" + A + "стиком", "хозя" + A + "йки")), got2)
         else:
             check("ordinary words still marked (замо́чным, заржаве́л, того́, хотя́)",
                   all(x in got2 for x in ("замо" + A + "чным", "заржаве" + A + "л", "того" + A, "хотя" + A)), got2)

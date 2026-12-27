@@ -1,0 +1,30 @@
+# The Radio's edge (HERESY 3519): the tower of a Ruach Studio on a rented server. Python 3.10 or later and nothing else.
+#   /opt/ruach-radio/radio_tower.py, /opt/ruach-radio/public/, the token in /etc/ruach-radio.token (chmod 600)
+[Unit]
+Description=Ruach Radio, the edge of radio.example.org
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+DynamicUser=yes
+StateDirectory=ruach-radio
+LoadCredential=token:/etc/ruach-radio.token
+ExecStart=/usr/bin/python3 -I /opt/ruach-radio/radio_tower.py --edge --bind 127.0.0.1 --port 8000 --proxy 127.0.0.1 --seats 1000 \
+  --token-file ${CREDENTIALS_DIRECTORY}/token --store /var/lib/ruach-radio --public /opt/ruach-radio/public --wall
+Restart=always
+RestartSec=2
+LimitNOFILE=16384
+MemoryMax=1G
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+CapabilityBoundingSet=
+SystemCallFilter=@system-service @sandbox
+
+[Install]
+WantedBy=multi-user.target

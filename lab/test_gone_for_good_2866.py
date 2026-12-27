@@ -54,6 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
         m["ratings"][n], m["notes"][n], m["reacts"][n] = 1, "note of " + n, "love"
     m["protected"] = ["b"]                                # a protected take never leaves the trash: only a and the hourly pass are tried on it
     m["regen_of"] = {"a": "keep", "keep": "a", "c": "long-gone"}
+    m["radio"] = {"a": {"psalms": "in"}, "b": {"rock": "out"}}   # HERESY 3519: the Librarian's headphones
     m["workspaces"] = {"W": ["a", "b", "keep"], "W / S": ["a"]}
     m["pins"] = {"W": ["a"], "": ["a", "keep"]}
     m["playlist"] = ["a", collection.PL_WS + "W", "keep"]

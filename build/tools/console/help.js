@@ -224,10 +224,13 @@
         "⚠ It prevents loops; it does not cure words breaking down in the middle of a song. For that, lower the temperature.",
       min_tokens: "The song cannot end before this, set in time: 25 music tokens a second, the default 0:30 is 750 tokens.\n" +
         "✓ Leave it.",
-      max_tokens: "The longest song: it follows Max length in Sound and output, 25 music tokens a second (8:00 is 12,000).\n" +
-        "✓ Set Max length close to the length the lyrics need.\n" +
-        "⚠ Much more room than the lyrics need, and after the last line the model goes back and sings earlier lines again " +
-        "(measured: 24 such returns after the lyrics ended). A song cut off here is marked truncated."
+      // HERESY 3510 (the check of the tour, 26.12.2026): this said «set it close to the length the lyrics need» of every song, by a measure of 30.09.2026, before the
+      // engine stopped holding a planned song past its score (2830, 2897); of the Studio's 1,617 planned songs with a minute or more above their plan 37 ran more
+      // than 15 s past it, as often with a minute to spare as with five, and of 99 with the ceiling under the plan 96 were cut. Direct has no plan: there the old word stands
+      max_tokens: "The longest the song may be: 25 music tokens a second, so 8:00 is 12,000. A ceiling, not a length asked for.\n" +
+        "✓ With a score (Full plan, Melody only) leave it at 8:00: the song ends by itself where its score ends, however much room is left (measured on 1,617 songs with a minute or more to spare: 1,580 stopped no later than 15 s past their score's end).\n" +
+        "⚠ Shorter than the score, it cuts the song off in the middle; such a song is marked truncated.\n" +
+        "⚠ Direct has no score to end by: the song mostly ends by itself too, but after the last line the model may go back and sing earlier lines again. There set it a little past what the lyrics need."
     }
   };
 
@@ -309,7 +312,8 @@
     collSearch: 1, collSort: 1, collTrashDays: 1, collWsPick: 1, collWsMove: 1,
     // HERESY 2115: outside the rooms, built the first time they open: the find bar's second field (its placeholder says it, its two buttons' tips the
     // keys) and the cheat-sheet's search, family and «heard only» (its legend says what heard is)
-    findR: 1, hiSearch: 1, hiFam: 1, hiHeard: 1
+    findR: 1, hiSearch: 1, hiFam: 1, hiHeard: 1,
+    anGear: 1   // HERESY 3518: the gear's own name in Audio I/O
   };
   function missing() {
     var skip = { themePick: 1, volume: 1, openFile: 1, wrImportFile: 1 };   // HERESY 1168: the Writer's backup file, as Open's

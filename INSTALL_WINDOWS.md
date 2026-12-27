@@ -1,24 +1,40 @@
 # Ruach Studio on Windows 11
 
-Ruach Studio runs on Windows 11 natively, from one zip: `RuachStudio.exe` beside the Studio's own folders, nothing to build. It is a beta and not signed; the rooms come to Windows one by one, and Engine → Models says plainly which of them are not here yet.
+Ruach Studio runs on Windows 11 natively, from one zip: `RuachStudio.exe` beside the Studio's own folders, nothing to build. It is a beta and not signed; how each room stands on Windows is said [below](#room-by-room), and Engine → Models says which of a room's parts are here.
 
 ## What it needs
 
 | | |
 |---|---|
 | Windows | **Windows 11**, x64 |
-| GPU | NVIDIA from Pascal to Blackwell, with the current NVIDIA driver for Windows: **24 GB** for everything at full precision, **16 GB** with the Q8_0 model, **12 GB** with Q6_K or Q5_K_M. Without a card the processor's engine (AVX2) sings, slowly |
+| GPU | NVIDIA from Pascal to Blackwell, with the current NVIDIA driver for Windows: **24 GB** for everything at full precision, **7 GB or more** for songs with the Q8_0 model, less with Q6_K or Q5_K_M (short songs). Without a card the processor's engine (AVX2) sings, slowly |
 | AMD | since 2.1.0, a beta through Vulkan with AMD's ordinary driver: [AMD (beta, Vulkan)](#amd-beta-vulkan) |
 | disk | room for the Studio's Python, the models ([README › What It Downloads](README.md#what-it-downloads) says each part) and your songs |
 
 ## Install
 
-1. Download `RuachStudio-<version>-windows-x64-<commit>.zip` from the [releases](https://github.com/igrbible/Ruach_Studio/releases).
+1. Download `RuachStudio-<version>-windows-x64-beta.zip` from the [releases](https://github.com/igrbible/Ruach_Studio/releases).
 2. Unblock the zip before you unpack it: right-click it, *Properties*, tick *Unblock* at the bottom of the *General* tab, *OK*. Windows marks a zip from the internet as downloaded, and *Extract All…* passes that mark to every one of its files, so without this Windows asks «Open File – Security Warning, Unknown Publisher» at every start of the Studio.
 3. Unpack the whole zip (right-click it, *Extract All…*) into a short folder, for example `C:\RuachStudio`. Windows' 260-character paths reach into the Studio's Python, so a deep folder can stop the install.
 4. Double-click `RuachStudio.exe` in the unpacked folder. Should SmartScreen ask: *More info → Run anyway*.
 
 The first start installs into that folder only: a console window brings Python 3.12, the lab's packages and the models a song needs, each step shown, and keeps what it showed in `logs\install.log`. It is patient with a slow line: uv, which brings the packages, waits up to 300 s for each answer and fetches four at a time, and the console says so before uv's «Resolving dependencies», which can then stand still for minutes. The lab's PyTorch is the CUDA 12.8 one only where `nvidia-smi` names an NVIDIA card of compute 7.5 or newer (Turing and later): an older card gets the processor's PyTorch while the engine sings on the card, and a computer whose `nvidia-smi` names no card (a driver left after the card went) gets the processor's packages, as one without NVIDIA's driver. An install that stops (a slow or broken line, the models declined) goes on where it stopped at the next start of `RuachStudio.exe`, or from the icon's **Open Ruach Studio**. Then the lab and the engine run in the background and the Studio opens in its own window (Edge's app window, else your browser) at **http://localhost:7777**. The zip carries two engines, CUDA 12.8 and the processor's, and the start picks by what `nvidia-smi` sees; since 2.1.0 a third, `engine\vulkan`, for AMD ([below](#amd-beta-vulkan)).
+
+## Room by room
+
+What we know, and how we know it (26 December 2026). Before each release we run the package for hours in a Windows 11 virtual machine: every room opened, every address of the lab that can be read asked for, a song sung on the processor. That machine has no graphics card, so what needs one we know only from people.
+
+| room | on Windows | how we know it |
+|---|---|---|
+| **Musician** | works | people sing on it with an RTX 5070 ([#28](https://github.com/igrbible/Ruach_Studio/issues/28)); we sing on the processor before each release |
+| **Librarian** | works | the same; songs brought back from an old folder, with Cyrillic and Hebrew names, tried for 2.2.2 |
+| **Refiner** | works since 2.2.2: before it, what the Refiner made could not be played or downloaded | found and explained by a user ([#54](https://github.com/igrbible/Ruach_Studio/issues/54)), then played and downloaded in our machine (De-Buzz, Remaster, tape). SFZ instruments do not play on Windows yet, SF2 ones do |
+| **Writer** | beta: its own language model runs through the `llama-server.exe` of the package, or through LM Studio, Ollama, vLLM or OpenRouter | the builder starts the program; nobody has told us of a text written on it yet |
+| **Narrator** | beta: Drama 3 reads through the `audiocpp_server.exe` of the package, on an NVIDIA card or the processor (an Intel Arc on Linux only) | the same: no word of a reading yet |
+| **Artist**, **Videographer** | experimental: Engine → Models makes their Python and fetches their models; they need an NVIDIA card | people have fetched the parts ([#42](https://github.com/igrbible/Ruach_Studio/discussions/42)); nobody has told us of a picture or a clip made there yet |
+| **Trainer** | not on Windows: the room opens and says so | training runs on Linux alone |
+
+If a room did well or badly for you, tell us in the [Discussions](https://github.com/igrbible/Ruach_Studio/discussions): that is how its word here changes.
 
 ## Every day
 
@@ -28,12 +44,15 @@ The Studio answers this computer only, so the firewall asks nothing. Engine → 
 
 ## AMD (beta, Vulkan)
 
-Since 2.1.0 the zip carries a third engine, `engine\vulkan`: ggml's Vulkan backend, for an AMD Radeon card (and any other Vulkan GPU) with AMD's ordinary Adrenalin driver. No ROCm, no HIP SDK, no ZLUDA. It is a beta: built by GitHub's builder and run on Linux on an Intel Arc and on the processor's Vulkan, **not yet on an AMD card**.
+Since 2.1.0 the zip carries a third engine, `engine\vulkan`: ggml's Vulkan backend, for an AMD Radeon card (and any other Vulkan GPU) with AMD's ordinary Adrenalin driver. No ROCm, no HIP SDK, no ZLUDA. It is a beta: we have no AMD card, and run it on an Intel Arc and on the processor's Vulkan under Linux. **It has sung on one**: [PrEzi3](https://github.com/PrEzi3) ran 2.1.0 and 2.1.1 on a Radeon RX 7900 XTX (Windows 10, Adrenalin 26.11.2), a song of 5:26 in 5:43 and one of 4:29 in about 4:10 ([#19](https://github.com/igrbible/Ruach_Studio/issues/19)). What was made faster since (2.2.2, 2.2.3) nobody has measured on an AMD card yet.
 
 - **Auto**, nothing to do: where `nvidia-smi` lists no card, the start asks `engine\vulkan` which GPUs it sees, and when it names one the Studio sings on it; `logs\engine.log` then starts with a line `engine Auto: … the Vulkan engine, a beta` and a `gpu` line with your card. When it sees none, or the driver fails, the processor's engine runs as before.
 - **By hand**: Engine → Hardware → GPUs → **Compute engine** → *Vulkan (AMD and other GPUs, beta)*, then **Restart the Studio** from the icon. *Auto*, *CUDA (NVIDIA)* or *Processor only* there go back.
 - One song a pass; with several GPUs the first Vulkan one sings.
 - **The monitors** (3114): Engine → GPUs, the log's column, the system bar and Engine → Performance read an AMD or Intel card through Windows' own GPU counters, the ones Task Manager reads (Windows 10 1709 or later, nothing to install): each card's load (its busiest engine, as Task Manager shows it), its dedicated memory in use and the programs that hold it; its name and its size from the registry. Windows gives no temperature or power there, so those are a dash with its reason, never 0, and the first look's load is left out (Windows' first answer says 0 for every engine). The **Tester's report…** carries the lab's look at the cards: what Windows answered, the registry's adapters and each reader's numbers.
+- **What helps**: *Resizable BAR* (Smart Access Memory) on in the BIOS, as `logs\engine.log` says of your card in its line `[Load] Vulkan0: …`; and Adrenalin 26.10.1 or newer, whose large matrix kernels are fast (used with the switch below). The first song after an install or a new driver is slower, for the driver compiles the kernels.
+- **AMD: new paths (experimental)** (2.2.3): a box beside *Compute engine*, there where the Studio runs its Vulkan engine, off until you turn it on; then **Restart the Studio** from the icon. The engine then goes an AMD card's own ways: the sound stage's attention laid out and run to suit such a card, the large matrix kernels of Adrenalin 26.10.1 and newer, a BF16 model multiplied as FP16 where the card's matrix units do not take BF16. We have tried it on no real AMD card, and a seed's song can differ slightly with it; if a song sounds wrong, turn it off and tell us. `logs\engine.log` says whether it is on. Off, an AMD card sings as in 2.2.2, but for the mends every card has (no model behind the small window without Resizable BAR, an RX 5000 known for what it is). More in [INSTALL.md › AMD (beta, Vulkan)](INSTALL.md#amd-beta-vulkan).
+- **An hour of your card** (2.2.3): quit the Studio from its icon, then double-click `tools\amd-hour.cmd`. It sings a few pieces of one song that comes with it, the switch off, each of its paths by itself and all of them together, and opens one text file at the end, `amd-hour\amd-hour-report.txt`: the card, the driver, the times and how near the results are to each other. Nothing is sent, and none of your songs, names or folders is in it. Read it, then attach it to [issue #19](https://github.com/igrbible/Ruach_Studio/issues/19) if you like. Closing its window stops it at any moment; `tools\amd-hour.cmd --quick` in a console takes about 25 minutes.
 - **To report**: after one song, the icon's **Tester's report…** (its `engine.log` holds the start's `engine` and `gpu` lines, ggml's line for your card and the song's timings), attached to [issue #19](https://github.com/igrbible/Ruach_Studio/issues/19) with your card and driver version. A song that fails, sounds wrong or is slower than on the processor is as welcome as one that works.
 
 ## Updates

@@ -35,7 +35,7 @@ TTL = 30               # a lease without a beat lapses after this
 TTL_HIDDEN = 150       # a page its browser hides beats once a minute at most
 TTL_SLOW = 90          # HERESY 2100: a holder whose last beat said beats went unanswered (a bad line) keeps it this long
 OPEN = frozenset(("/lease", "/lora/bases", "/pianoteq/preview", "/audio/monitor/tone", "/audio/monitor/play", "/audio/monitor/stop",
-                  "/audio/probe", "/audio/loop", "/handoff", "/daw/play", "/daw/play/stop",   # HERESY 2865: listening
+                  "/audio/probe", "/audio/loop", "/audio/find", "/audio/passport", "/audio/stop", "/handoff", "/daw/play", "/daw/play/stop",   # HERESY 2865: listening
                   "/history",                                                 # HERESY 2912: what was heard and saved, from any window
                   "/song/room",                                               # HERESY 2942: what the window leaves the song at hand, a count
                   "/debug/bundle", "/debug/send", "/debug/clear"))   # reads and listening sent as POSTs (HERESY 2102: and the debug journal, which writes

@@ -3,12 +3,13 @@
   {"id": "welcome", "name": "Welcome", "tab": "", "steps": [
    {"id": "hello", "on": [".topbar .brand", ".topbar"]},
    {"id": "controls"},
+   {"id": "language", "on": ["#langButton"]},
    {"id": "rooms", "on": ["#tabs"]},
    {"id": "workspace", "on": ["#wsCurrent"]},
    {"id": "lamp", "on": [".engine-chip"]},
    {"id": "more", "show": ["#headMore"], "on": ["#headMorePop"]}
   ]},
-  {"id": "musician", "name": "Musician", "tab": "create", "next": "librarian", "steps": [
+  {"id": "musician", "name": "Musician", "tab": "create", "next": "musician2", "steps": [
    {"id": "room", "on": [".topbar [data-tab=\"create\"]"]},
    {"id": "links", "on": ["#tabs"]},
    {"id": "title", "on": ["#composeForm .title-row"]},
@@ -29,8 +30,28 @@
    {"id": "cover", "show": ["#canvas .cv-tab[data-cv=\"setup\"]", "#canvas .cv-sub-tab[data-cvs=\"score\"]"], "on": ["#scoreSrc"]},
    {"id": "words", "show": ["#canvas .cv-tab[data-cv=\"setup\"]", "#canvas .cv-sub-tab[data-cvs=\"score\"]"], "on": ["#wordsRow"]},
    {"id": "arrange", "show": ["#canvas .cv-tab[data-cv=\"setup\"]", "#canvas .cv-sub-tab[data-cvs=\"plan\"]"], "on": ["#arrCard"]},
-   {"id": "bye", "on": [".topbar [data-tab=\"collection\"]"]}
+   {"id": "bye", "on": [".topbar [data-tab=\"create\"]"]}
   ]},
+  {"id": "musician2", "name": "The Musician, in depth", "tab": "create", "own": 1, "next": "librarian", "steps": [
+  {"id": "room", "on": [".topbar [data-tab=\"create\"]"]},
+  {"id": "known", "on": ["#hiChips", "#style"]},
+  {"id": "short", "on": ["#composeForm [data-fold=\"style\"]"]},
+  {"id": "singer", "on": ["#composeForm .voice-togs"]},
+  {"id": "tags", "on": ["#lyrics"]},
+  {"id": "bars", "on": ["#composeForm .k-lyrics"]},
+  {"id": "follow", "show": ["#canvas .cv-tab[data-cv=\"setup\"]", "#canvas .cv-sub-tab[data-cvs=\"plan\"]"], "on": ["#followRow"]},
+  {"id": "score", "show": ["#canvas .cv-tab[data-cv=\"setup\"]", "#canvas .cv-sub-tab[data-cvs=\"score\"]", "#scoreSrc:has([data-src-go=\"rec\"][aria-checked=\"true\"]) [data-src-go=\"model\"] | #scoreSrc [data-src-go=\"rec\"]", "#scoreSrc:has([data-src-go=\"take\"][aria-checked=\"true\"]) [data-src-go=\"model\"] | #scoreSrc [data-src-go=\"take\"]", "#scoreSrc:has([data-src-go=\"own\"][aria-checked=\"true\"]) [data-src-go=\"model\"] | #scoreSrc [data-src-go=\"own\"]"], "on": ["#cvSetup .src-model .src-acts", "#scoreSrc"]},
+  {"id": "stays", "show": ["#canvas .cv-tab[data-cv=\"setup\"]", "#canvas .cv-sub-tab[data-cvs=\"score\"]"], "on": ["#abc"]},
+  {"id": "numbers", "show": ["#canvas .cv-tab[data-cv=\"setup\"]", "#canvas .cv-sub-tab[data-cvs=\"smp\"]", "details#advDrawer"], "on": ["#setupLibRow"]},
+  {"id": "length", "show": ["#canvas .cv-tab[data-cv=\"setup\"]", "#canvas .cv-sub-tab[data-cvs=\"smp\"]", "details#advDrawer"], "on": ["#smpMusic .k-max_tokens"]},
+  {"id": "seeds", "show": ["#canvas .cv-tab[data-cv=\"setup\"]", "#canvas .cv-sub-tab[data-cvs=\"smp\"]", "details#advDrawer"], "on": ["#smpMusic .smp-seed"]},
+  {"id": "hum", "show": ["#canvas .cv-tab[data-cv=\"setup\"]", "#canvas .cv-sub-tab[data-cvs=\"score\"]", "#scoreSrc:has([data-src-go=\"model\"][aria-checked=\"true\"]) [data-src-go=\"rec\"] | #scoreSrc [data-src-go=\"model\"]", "#scoreSrc:has([data-src-go=\"take\"][aria-checked=\"true\"]) [data-src-go=\"rec\"] | #scoreSrc [data-src-go=\"take\"]", "#scoreSrc:has([data-src-go=\"own\"][aria-checked=\"true\"]) [data-src-go=\"rec\"] | #scoreSrc [data-src-go=\"own\"]"], "on": ["#coverDrawer .src-part[data-src=\"rec\"]", "#scoreSrc"]},
+  {"id": "backing", "show": ["#canvas .cv-tab[data-cv=\"setup\"]", "#canvas .cv-sub-tab[data-cvs=\"plan\"]", "#cvSetup:has(#arrMode[aria-pressed=\"true\"]) #backMode[aria-pressed=\"false\"] | #arrMode[aria-pressed=\"false\"]", "#backMode[aria-pressed=\"false\"] | #backMode[aria-pressed=\"true\"]"], "on": ["#backCard"]},
+  {"id": "again", "show": ["#canvas .cv-tab[data-cv=\"pass\"]", "#libUnfold | #libFold"], "on": ["#takeMore", "#libList .take"], "needs": "song"},
+  {"id": "keep", "on": ["#wave", "#playbar"], "needs": "song"},
+  {"id": "history", "show": ["#canvas:has(#takeMore:not(.is-hidden)) .cv-tab[data-cv=\"pass\"]", "#canvas:has(#takeMore.is-hidden) .cv-tab[data-cv=\"run\"]"], "on": ["#crVersions"]},
+  {"id": "bye", "on": [".topbar [data-tab=\"collection\"]"]}
+ ]},
   {"id": "narrator", "name": "Narrator", "tab": "read", "steps": [
    {"id": "room", "on": [".topbar [data-tab=\"read\"]"]},
    {"id": "links", "on": ["#tabs"]},
@@ -113,9 +134,11 @@
    {"id": "room", "on": [".topbar [data-tab=\"video\"]"]},
    {"id": "links", "on": ["#tabs"]},
    {"id": "find", "on": ["#view-video .vd-findhead"]},
+   {"id": "film", "on": ["#vdFilm", "#vdEmptyFilm"], "needs": "take"},
    {"id": "plan", "on": ["#vdMake"]},
    {"id": "pages", "on": ["#vdTabs"], "needs": "plan"},
    {"id": "idea", "show": ["#vdTabs [data-vdtab=\"look\"]"], "on": ["#vdBody [data-vdpane=\"look\"]"], "needs": "plan"},
+   {"id": "looks", "show": ["#vdTabs [data-vdtab=\"look\"]"], "on": ["#vdWorlds"], "needs": "plan"},
    {"id": "scenes", "on": ["#vdWrite"]},
    {"id": "shots", "show": ["#vdTabs [data-vdtab=\"shots\"]"], "on": ["#vdBody [data-vdpane=\"shots\"]"], "needs": "plan"},
    {"id": "pictures", "show": ["#vdTabs [data-vdtab=\"shots\"]"], "on": ["#vdDrawAll"], "needs": "plan"},
@@ -123,6 +146,7 @@
    {"id": "timeline", "show": ["#vdTabs [data-vdtab=\"edit\"]"], "on": ["#vdEdit"], "needs": "plan"},
    {"id": "animatic", "show": ["#vdTabs [data-vdtab=\"films\"]"], "on": ["#vdAnimatic"], "needs": "plan"},
    {"id": "clip", "show": ["#vdTabs [data-vdtab=\"films\"]"], "on": ["#vdBody [data-vdpane=\"films\"] .vd-panebar"], "needs": "plan"},
+   {"id": "reel", "show": ["#vdTabs [data-vdtab=\"films\"]"], "on": ["#vdReel"], "needs": "plan"},
    {"id": "bye", "on": [".topbar [data-tab=\"train\"]"]}
   ]},
   {"id": "trainer", "name": "Trainer", "tab": "train", "steps": [

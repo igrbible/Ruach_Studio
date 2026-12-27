@@ -375,17 +375,18 @@ if want extras; then
   # HERESY 3207 (the 2.1.0 Windows soak, round 7: «Our decoders: 0 here, 1 not» beside the default v1, here and in use): every install brings v1
   # alone (launcher/fetch_models.py; fetch-models.sh v2 only where it is here already), and the check held v1 and v2 as one row. v1 a row of its own,
   # what the install promises; v2 a row of its own, fetched with the part as before, and in a check said as optional: listed, not counted missing
-  part extras "Our decoders: YuE2-VAE-RS x3 v1, the Studio's default, and v2, v3.1, v3.2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"
-  hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v1-F32.gguf (our default decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf"
-  OPTIONAL="the Studio sings with v1, its default; this part's Fetch brings v2" \
-    hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v2-F32.gguf (our second decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"
+  # HERESY 3537: x3 v2 is the Studio's default since 3449, v1 what every install brings: the names say which is which (the page's catalogs hold these lines whole)
+  part extras "Our decoders: YuE2-VAE-RS x3 v2, the Studio's default, and v1, v3.1, v3.2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"
+  hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf"
+  OPTIONAL="the Studio sings with v1 until v2, its default, is here; this part's Fetch brings v2" \
+    hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"
   # HERESY 3326 (Viktor 08.12.2026 ~20:30: «Выложить в паблик эти две версии адаптеров, с их замерами, и включить в Студию в загрузки. А именно x3 v3s
   # как x3 v3.1 и x3 v3p как x3 v3.2»): x3_v3.1 and x3_v3.2, a row each, optional as v2, from their own pin (goldhub/YuE2-RS-Finetunes#vae-v3; the
   # repo's other files keep theirs); no pin line, no rows
   XREV=$(awk -v k="goldhub/YuE2-RS-Finetunes#vae-v3" '$1 == k {print $2; exit}' "$PINS" 2>/dev/null)
   if [ -n "$XREV" ]; then
     for v in 3.1 3.2; do
-      PIN_AS="$XREV" OPTIONAL="the Studio sings with v1, its default; this part's Fetch brings v2, v3.1, v3.2" \
+      PIN_AS="$XREV" OPTIONAL="the Studio sings with v1 until v2, its default, is here; this part's Fetch brings v2, v3.1, v3.2" \
         hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v$v-F32.gguf (our decoder x3_v$v)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v$v-F32.gguf"
     done
   fi

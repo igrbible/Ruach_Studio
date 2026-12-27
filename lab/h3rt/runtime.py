@@ -7,6 +7,7 @@ generator, the shot's picture shown to the encoder and laid in as the first fram
 import subprocess
 import tempfile
 import time
+import wave                                          # HERESY 3517
 from pathlib import Path
 
 import numpy as np
@@ -180,12 +181,27 @@ class H3:
     def _emit_sample_step(self, x0, i, n):
         self.sample_step_hook(i + 1, n)
 
+    @torch.no_grad()
+    def voice_latents(self, wav, frames):
+        """HERESY 3517: a voice (a WAV of 16 bits, stereo, 32 kHz) as the shot's own audio latents, left and right each through the audio VAE:
+        (1, 2, 32, T), T what a shot of these frames has; past the voice's end, silence."""
+        want = packing.audio_latent_num_frames(int(frames)) * MiniMaxH3AudioVAE.HOP_LENGTH
+        with wave.open(str(wav), "rb") as w:
+            if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (packing.AUDIO_SAMPLE_RATE, 2, 2):
+                raise ValueError("the voice: a WAV of 16 bits, stereo, 32 kHz")
+            x = np.frombuffer(w.readframes(want), dtype="<i2").reshape(-1, 2)
+        y = torch.zeros(2, want)
+        y[:, :x.shape[0]] = torch.from_numpy(x.astype(np.float32).T.copy()) / 32768.0
+        return self.audio_vae.encode(y[:, None].to(self.device_torch))[None].float()
+
     # ---- a shot ----
     @torch.no_grad()
-    def shoot(self, prompt, out, width=1344, height=768, frames=121, steps=28, seed=1, first=None, last=None):
+    def shoot(self, prompt, out, width=1344, height=768, frames=121, steps=28, seed=1, first=None, last=None, voice=None):
         """One shot into out (.mp4, its sound with it); returns what it took. first: a picture for the first frame (FL2VA; FastH3 takes
         text alone). HERESY 2361: last, a picture for the last frame (FL2VA's other keyframe, cover-cropped to the canvas as a follower is;
         the Videographer gives the hero's own picture, so his likeness holds through the motion); a shot in chunks has it on its last. The
+        HERESY 3517: voice, a WAV held clean in the shot's sound while the picture is made to it (voice_latents), so the lips go with it; one pass only,
+        and the .mp4 has no sound: the clip lays the song. The
         draw is AI-Toolkit's: torch's global CPU generator seeded, then the prompt, then the sampler; a shot without a last frame draws as
         before it."""
         t0 = time.time()
@@ -203,14 +219,17 @@ class H3:
         frames = packing.align_num_frames_down(int(frames)) if int(frames) > 1 else 1
         per = chunk_latents(width, height)
         chunks = frames > 1 and packing.video_latent_num_frames(frames) > per
+        if voice is not None and (chunks or self.fast or frames == 1):   # HERESY 3517: a seam would fall inside a word
+            raise ValueError("lips to the voice are filmed in one pass: a shot of 5.17 s at the most")
         embeds = self.prompt_embeds(prompt, first, None if chunks else tail)   # HERESY 2361: in chunks the first shows the first frame alone
         ctrl = None
         if first is not None:
             ctrl = packing.prepare_keyframe_image(Image.open(first).convert("RGB"), height, width, stretch=True)
         if chunks:                                      # HERESY 1879: past one card, in chunks, decoded as one
             return self._shoot_chunks(prompt, out, embeds, ctrl, width, height, frames, int(steps), int(seed), per, t0, tail)
+        held = {} if voice is None else {"voice_latents": self.voice_latents(voice, frames)}   # HERESY 3517
         result = self.pipeline(conditional_embeds=embeds, height=height, width=width, num_frames=frames, num_inference_steps=int(steps),
-                               generator=generator, ctrl_img=ctrl, with_audio=self.sample_audio and frames > 1, last_img=tail)
+                               generator=generator, ctrl_img=ctrl, with_audio=self.sample_audio and frames > 1 and voice is None, last_img=tail, **held)
         if frames == 1:
             result[0].save(out)
         else:

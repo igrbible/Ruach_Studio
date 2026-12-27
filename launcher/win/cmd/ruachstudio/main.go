@@ -23,6 +23,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/igrbible/ruach-launcher/internal/app"
@@ -244,8 +245,18 @@ func runNative(root string, o opts) {
 		},
 		Update:  func() { checkUpdates(ctx, lui, lay.Version(), plat.OpenURL) },
 		Restart: func() { _ = up("the icon's Restart", false, true) },
-		Stop:    func() { st.Stop() },
+		// HERESY 3519: the Restart spares the Radio; a Stop asks when a channel is on the air, and a Quit, which cannot leave it behind, too
+		Stop: func() {
+			if on := st.OnAir(); len(on) > 0 && !lui.Ask("The Radio is on the air", "On the air now: "+strings.Join(on, ", ")+".\n\nStop the Radio too? No: the Studio stops and the Radio plays on.") {
+				st.StopStudio()
+				return
+			}
+			st.Stop()
+		},
 		Quit: func() {
+			if on := st.OnAir(); len(on) > 0 && !lui.Ask("The Radio is on the air", "On the air now: "+strings.Join(on, ", ")+". It ends with this launcher.\n\nQuit all the same?") {
+				return
+			}
 			st.Stop()
 			st.Close()
 		},
@@ -258,7 +269,7 @@ func runNative(root string, o opts) {
 func selftest(ctx context.Context, st *native.Studio) error {
 	vs := st.Services()
 	lab, engine := vs[0], vs[1]
-	for _, v := range vs {
+	for _, v := range vs[:2] {
 		if st.Answers(ctx, v.Health) {
 			return fmt.Errorf("the %s already answers at %s: the self-test needs both ports free", v.Spec.Name, v.Health)
 		}

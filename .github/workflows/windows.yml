@@ -206,6 +206,8 @@ jobs:
       # script must run and say the registry's adapters first (the runner has no GPU: its counters, whatever they say, are printed for the record)
       - name: The GPU counters' reader (HERESY 3114) runs in Windows PowerShell and says the registry's adapters
         run: python -I -c "import sys, subprocess; sys.path.insert(0, 'lab'); import gpu_other as g; r = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', g.WIN_PS_ONCE], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180); print(r.stdout[:8000]); print(r.stderr[:2000]); looks = [o for o in map(g.parse_ps_line, r.stdout.splitlines()) if o]; print('looks:', [sorted(o) for o in looks]); assert looks and 'adapters' in looks[0], 'the script said no registry line'; print('cards:', g.wddm(looks[1] if len(looks) > 1 else {}, looks[0]))"
+      - name: The install's own question to the registry (HERESY 3535) runs in Windows PowerShell and ends by itself
+        run: python -I -c "import sys, subprocess; sys.path.insert(0, 'lab'); import gpu_other as g; r = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', g.WIN_PS_REG], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120); print(r.stdout[:4000]); print(r.stderr[:2000]); looks = [o for o in map(g.parse_ps_line, r.stdout.splitlines()) if o]; assert len(looks) == 1 and 'adapters' in looks[0], 'not one registry line'; print('cards with a memory of their own:', g.windows_cards())"
       - name: The lab starts on Windows and answers /health (its own standard library only)
         shell: pwsh
         run: |
@@ -816,6 +818,69 @@ jobs:
           if ($got -notmatch '"lufs"') { throw "the inspect job did not run on the take $take" }
           if (Select-String -Path lab-cy-out.txt, lab-cy-err.txt -Pattern "UnicodeEncodeError|UnicodeDecodeError" -Quiet) { throw "a Unicode error in the lab's log (above)" }
 
+      # HERESY 3532: Whisper on an NVIDIA card asks for cublas64_12.dll and cuDNN's parts by their names, and nothing on Windows put them where it looks.
+      # A runner has no card, so what can be proved here is the load: without lab/cuda_libs.py the name is not found, after it both are, from PyTorch's
+      # CUDA package and (cuBLAS alone) from engine\cuda; and that a job given a card that is not there hears on the processor and says why. The lab's own
+      # pins, in an environment of its own (about 5 GB on C:, put away at the end)
+      - name: Whisper's CUDA libraries load, and a card that cannot be used falls to the processor in words (HERESY 3532)
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = "1"
+          $R = (Resolve-Path unpacked\RuachStudio).Path
+          $V = Join-Path $env:USERPROFILE "whisper-venv"          # on C:, where the room is: PyTorch's CUDA wheel is 2.7 GB and unpacks to 4.6
+          python -m venv $V
+          $py = Join-Path $V "Scripts\python.exe"
+          $pins = Get-Content "$R\lab\requirements.txt" | ForEach-Object { ($_ -split "#")[0].Trim() } | Where-Object { $_ -match '^(torch|torchaudio|faster-whisper)==' }
+          "the lab's pins: " + ($pins -join ", ")
+          & $py -m pip install -q --no-cache-dir @pins soundfile numpy psutil --extra-index-url https://download.pytorch.org/whl/cu128
+          if ($LASTEXITCODE) { throw "the lab's Whisper packages did not install" }
+          @'
+          import ctypes, os, sys
+          from pathlib import Path
+          R = Path(sys.argv[1])
+          sys.path.insert(0, str(R / "lab"))
+          import cuda_libs as C
+          def by_name(n):
+              try:
+                  ctypes.WinDLL(n, winmode=0)          # LoadLibrary with the bare name, as CTranslate2 does
+                  return "found"
+              except OSError as e:
+                  return f"not found ({e})"
+          only = sys.argv[2:] == ["engine"]
+          before = {n: by_name(n) for n in C.MUST}
+          print("before:", before)
+          assert all(v != "found" for v in before.values()), "the runner has them on its own path: this check proves nothing here"
+          said = C.ready(R, where=[R / "engine" / "cuda"] if only else None)
+          print("ready:", said or "yes", "| folders:", [str(d) for d in C.folders(R)])
+          after = {n: by_name(n) for n in C.MUST}
+          print("after:", after)
+          assert after["cublas64_12.dll"] == "found"
+          if only:                                     # a card older than PyTorch's CUDA: cuBLAS is not enough, and it says which part is missing
+              assert "cudnn_ops64_9.dll" in said and "cublas64_12.dll" not in said, said
+          else:
+              assert not said and after["cudnn_ops64_9.dll"] == "found", said
+              import ctranslate2
+              print("ctranslate2", ctranslate2.__version__, "cards:", ctranslate2.get_cuda_device_count())
+          '@ | Out-File -Encoding utf8 (Join-Path $env:RUNNER_TEMP "whisper-dlls.py")
+          foreach ($how in "", "engine") {
+            & $py (Join-Path $env:RUNNER_TEMP "whisper-dlls.py") $R $how
+            if ($LASTEXITCODE) { throw "the CUDA libraries Whisper needs do not load (from $(if ($how) { 'engine\cuda' } else { 'PyTorch and engine\cuda' }))" }
+          }
+          # the job as the lab starts it on a card, with Whisper's smallest model and two seconds of a quiet tone
+          $M = Join-Path $env:RUNNER_TEMP "whisper-tiny"
+          & $py -c "import sys; from huggingface_hub import snapshot_download as s; s('Systran/faster-whisper-tiny', revision='d90ca5fe260221311c53c58e660288d3deb8d356', local_dir=sys.argv[1]); import numpy as n, soundfile as f; f.write(sys.argv[2], .05 * n.sin(n.arange(32000) * .08), 16000)" $M (Join-Path $env:RUNNER_TEMP "tone.wav")
+          if ($LASTEXITCODE) { "::warning::Whisper's smallest model did not come: the fall to the processor was not tried"; $global:LASTEXITCODE = 0 }
+          else {
+            $env:WHISPER_DEVICE = "cuda"; $env:CUDA_VISIBLE_DEVICES = "0"
+            $out = Join-Path $env:RUNNER_TEMP "heard.json"
+            & $py "$R\lab\whisper_job.py" (Join-Path $env:RUNNER_TEMP "tone.wav") $out "en" $M
+            if ($LASTEXITCODE -or -not (Test-Path $out)) { throw "whisper_job.py with a card that is not there: exit $LASTEXITCODE, and nothing heard" }
+            $h = Get-Content $out -Raw | ConvertFrom-Json
+            "heard on: $($h.device); why: $($h.why)"
+            if ($h.device -ne "cpu" -or $h.why -notlike "the card *be used for Whisper*") { throw "the fall to the processor is not said: $($h | ConvertTo-Json -Compress)" }
+          }
+          Remove-Item -Recurse -Force $V, $M -ErrorAction SilentlyContinue
+          $global:LASTEXITCODE = 0
   soak-windows:
     # HERESY 3013 (Viktor's law of 21.11.2026: «прежде чем пушить полный тег с релизом… погоняй… виндозную сборку и собери все логи»; 25.11.2026:
     # the VM cannot take the package over his mobile link): the soak on GitHub's own Windows, every log kept. The package unpacked where a
@@ -986,6 +1051,9 @@ jobs:
           $audio = Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Name -match '^audio\.(wav|flac|mp3)$' } | Select-Object -First 1
           if (-not $audio) { throw "the take $take has no audio in $dir" }
           "the take: $take, $($audio.Name) {0:N0} KB" -f ($audio.Length / 1KB)
+          Copy-Item -LiteralPath $audio.FullName -Destination (Join-Path $Logs ("song" + $audio.Extension))   # HERESY 3536: kept for ears, and measured
+          & $Py -X utf8 (Join-Path $Root "tools\ci-sing.py") measure $audio.FullName
+          if ($LASTEXITCODE) { throw "the song is not music by tools/ci-sing.py's floor (its line above)" }
           Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Value "RUACH_SOAK_TAKE=$take"
           # a take of 10 s cut from it, for the upscale
           $short = Join-Path $Root "outputs\ci-soak-10s"
@@ -1168,6 +1236,9 @@ jobs:
           test -f "$S/engine/yue-server" || { echo "no engine/yue-server"; exit 1; }
           find "$S/engine" -type f -exec chmod 755 {} +
           chmod 755 "$S/RuachStudio.command"
+          # HERESY 3536: a fresh Mac has no ffmpeg, and the Refiner, the exports and the player's Opus stream need one: pinned in launcher/mac_tools.py
+          # (FFmpeg 9.1, Martin Riedl's static arm64 build, GPL-3.0). One home page serves it: gone, the package is made without it, and says so
+          python3 launcher/mac_tools.py --into "$S" || echo "::warning::this Mac package brings no ffmpeg (the line above says why)"
           cat > note.md <<'EOF'
           > [!NOTE]
           > **A beta package of Ruach Studio @VER@ for macOS on Apple Silicon (M1 and later)**, made by GitHub's builder from `@REF@` (commit @SHA@, @DATE@). Double-click **RuachStudio.command**: the first start brings the Studio's own Python and the models a song needs into this folder (the backbone sized by the Mac's memory); every start runs the lab in the background and the engine (Metal) in that window, and opens the Studio in the browser. Nothing here is signed: the first time macOS refuses it, open System Settings, Privacy & Security, and press Open Anyway (or, in Terminal, `xattr -dr com.apple.quarantine` on this folder).
@@ -1233,6 +1304,19 @@ jobs:
           [ "$code" -le 1 ] && [ -n "$out" ] || { echo "the engine did not start"; exit 1; }
           python3 -I -c "import sys; sys.path.insert(0, sys.argv[1]); import start; e = start.engine_bin(False); print('start.py picks:', e); assert e.parent.name == 'engine' and e.is_file()" "$R/launcher"
           cat "$R/BUILD.txt"
+      - name: The package's ffmpeg (HERESY 3536), found as the lab finds it, starts and has what the Studio asks of it
+        run: |
+          set -euo pipefail
+          R=unpacked/RuachStudio
+          if [ ! -e "$R/runtime/ffmpeg" ]; then echo "::warning::no ffmpeg in this Mac package"; exit 0; fi
+          ff=$(python3 -I -c "import os, shutil, sys; sys.path.insert(0, os.path.join(sys.argv[1], 'lab')); import winx; winx.runtime_path(os.path.abspath(sys.argv[1])); print(shutil.which('ffmpeg') or '')" "$R")
+          case "$ff" in */runtime/ffmpeg/ffmpeg) ;; *) echo "the lab would run another ffmpeg: $ff"; exit 1 ;; esac
+          "$ff" -version > "$RUNNER_TEMP/ff.txt"; head -1 "$RUNNER_TEMP/ff.txt"
+          "$ff" -hide_banner -encoders > "$RUNNER_TEMP/enc.txt" 2>&1; "$ff" -hide_banner -filters > "$RUNNER_TEMP/fil.txt" 2>&1
+          for e in libx264 libx265 libmp3lame libopus flac aac; do grep -qw "$e" "$RUNNER_TEMP/enc.txt" || { echo "no encoder $e"; exit 1; }; done
+          for f in loudnorm ebur128 atempo ass; do grep -qw "$f" "$RUNNER_TEMP/fil.txt" || { echo "no filter $f"; exit 1; }; done
+          "$ff" -v error -y -f lavfi -i "sine=f=440:d=2" -c:a libopus "$RUNNER_TEMP/a.opus"
+          "$(dirname "$ff")/ffprobe" -v error -show_entries format=duration -of csv=p=0 "$RUNNER_TEMP/a.opus"
       - name: The lab from the package starts on macOS and answers /health
         run: |
           python3 -m pip install -q numpy soundfile psutil
@@ -1252,3 +1336,96 @@ jobs:
           [ "$ok" = 1 ] || { echo "the packaged lab did not answer on macOS"; exit 1; }
           [ "$swept" = 0 ] || { echo "the packaged lab's GET routes: tools/lab-sweep.py says which failed (above)"; exit 1; }
           echo "health: $(head -c 300 "$RUNNER_TEMP/health.json")"
+
+  sing-macos:
+    # HERESY 3536 (issue #41: white noise measured on an M2 Max, and nobody of ours had heard a Mac sing): eight seconds of a song with #41's own
+    # words, sung by the package as it is (launcher/start.py, the lab, /api/v1) on the runner's M1, once on whatever the engine picks (YuE2-3B at
+    # Q5_K_M, 2.6 GB) and once on the processor at Q8_0 (3.8 GB: what a Mac gets, and the only one of the two that goes through ggml's llamafile
+    # kernels, #41's suspects), with the Standard decoder, all pinned in tools/ci-sing.py by revision, size and SHA-256. The WAV is measured against a
+    # floor that tells music from noise, and kept with the engine's log for ears. The runner: 3 cores, 7 GB of memory, some 14 GB of disk.
+    # WHAT IT DOES NOT PROVE: Metal. GitHub's Macs show Apple's paravirtual GPU, which has no simdgroup reduction and so no matrix product (llama.cpp's
+    # own builds log it so, 27.12.2026): the engine's self-test finds that and sings on the processor. Exit 3 says it here, as a warning; the day a
+    # runner's Metal has the kernels, the same step sings on it. An M1 has no i8mm and no BF16 either, which an M2 has
+    name: Package · macos-arm64 · sings (the engine's own choice, then the processor)
+    needs: package-macos
+    if: ${{ !cancelled() && needs.package-macos.result == 'success' }}
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.package-macos.outputs.file }}
+          path: pkg
+          skip-decompress: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unpacked; the floor's own test; the models by their SHA-256
+        run: |
+          set -euo pipefail
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; df -h . | tail -1
+          system_profiler SPDisplaysDataType | sed -n '1,14p' || true
+          ditto -x -k "$(find pkg -name "*.zip" | head -1)" unpacked
+          rm -rf pkg                                       # the disk is small
+          python3 -m pip install -q numpy soundfile psutil
+          python3 unpacked/RuachStudio/tools/ci-sing.py selftest
+          python3 unpacked/RuachStudio/tools/ci-sing.py fetch unpacked/RuachStudio --quant Q5_K_M,Q8_0
+          df -h . | tail -1
+      - name: Sung on the device the engine picks (Metal, where the runner's has matrix kernels)
+        id: metal
+        run: |
+          code=0
+          python3 unpacked/RuachStudio/tools/ci-sing.py sing unpacked/RuachStudio --device auto --expect MTL --out sung/metal --minutes 25 || code=$?
+          if [ "$code" = 3 ]; then echo "::warning::the runner's GPU has no Metal the engine can sing on: that song was the processor's, and Metal is not proved by it"; code=0; fi
+          exit "$code"
+      - name: Sung on the processor, at Q8_0
+        if: ${{ !cancelled() && steps.metal.outcome != 'skipped' }}
+        run: python3 unpacked/RuachStudio/tools/ci-sing.py sing unpacked/RuachStudio --device CPU --expect CPU --quant Q8_0 --out sung/cpu --minutes 35
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: ruach-sung-macos-arm64
+          path: sung
+          if-no-files-found: warn
+          retention-days: 30
+
+  sing-windows:
+    # HERESY 3536: the same eight seconds on Windows' processor (engine\cpu of the package; under ten minutes with the models, by a rehearsal on two cores), hours before the soak
+    # comes to its own song; the soak's is measured by the same floor
+    name: Package · windows-x64 · sings (the processor)
+    needs: package-windows
+    if: ${{ !cancelled() && needs.package-windows.result == 'success' }}
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      YUE2_ENGINE: cpu
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.package-windows.outputs.file }}
+          path: pkg
+          skip-decompress: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unpacked; the models by their SHA-256; one song, measured
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem pkg -Recurse -Filter *.zip | Select-Object -First 1
+          if (-not $zip) { throw "the package did not come down" }
+          & "$env:SystemRoot\System32\tar.exe" -xf $zip.FullName   # bsdtar reads a zip, and faster than Expand-Archive
+          if ($LASTEXITCODE) { throw "the package did not unpack" }
+          Remove-Item -Recurse -Force pkg
+          python -m pip install -q numpy soundfile psutil
+          if ($LASTEXITCODE) { throw "pip did not bring numpy, soundfile and psutil" }
+          foreach ($step in @("selftest"), @("fetch", "RuachStudio"), @("sing", "RuachStudio", "--device", "CPU", "--expect", "CPU", "--out", "sung", "--minutes", "20")) {
+            python -X utf8 RuachStudio\tools\ci-sing.py @step
+            if ($LASTEXITCODE) { throw "tools/ci-sing.py $($step[0]): exit $LASTEXITCODE (its lines above say why)" }
+          }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: ruach-sung-windows-x64
+          path: sung
+          if-no-files-found: warn
+          retention-days: 30

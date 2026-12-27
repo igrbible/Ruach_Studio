@@ -253,6 +253,13 @@ def field_line(ln):
     return k.lower(), v.strip()
 
 
+def request_line(first):
+    """HERESY 3519: the request's own line with a bare CR or LF in it is refused: cpp-httplib takes no such line, Python's reader (the Radio's room, behind a
+    second run of this door) ends it there, and what follows was read as a header of the visitor's own: X-Ruach-Peer: 127.0.0.1, before the door's."""
+    if any(c in b"\r\n\x00" for c in first):
+        raise Framing("a bare CR, LF or NUL in the request's own line")
+
+
 def body_framing(keep):
     """("chunked", None) or ("length", N) for a request's header lines, or Framing for what RFC 9112 §6 refuses."""
     lengths, codings = [], []
@@ -309,6 +316,7 @@ async def requests(r, w, peer, refused=None):
                     await w.drain()
                 break
             first, keep, named = heads(head)
+            request_line(first)
             how, length = body_framing(keep)                                        # HERESY 2222: refused before a byte of it passes
             w.write(b"\r\n".join([first] + keep) + b"\r\n" + tag + b"\r\n")
             if b"upgrade" in named.get(b"connection", b""):

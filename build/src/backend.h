@@ -66,6 +66,18 @@ static std::string backend_self_test(ggml_backend_t backend) {
         ggml_free(ctx);
         return "its memory could not be allocated";
     }
+    // HERESY 3536, the check: a device may lack these kernels altogether, and ggml-metal then aborts the whole process («unsupported op») instead of
+    // answering with a status: Apple's paravirtual GPU, a Mac virtual machine's and GitHub's builders', has no simdgroup reduction, so no matrix product.
+    // Asked before the graph runs; such a device would leave every matrix product to the processor through the scheduler anyway
+    for (int i = 0; i < ggml_graph_n_nodes(graph); i++) {
+        struct ggml_tensor * node = ggml_graph_node(graph, i);
+        if (!ggml_backend_supports_op(backend, node)) {
+            std::string why = std::string("it has no kernel for ") + ggml_op_desc(node);
+            ggml_backend_buffer_free(buffer);
+            ggml_free(ctx);
+            return why;
+        }
+    }
     uint16_t h = ggml_fp32_to_fp16(1.0f / 64.0f);
     uint16_t table_data[64 * 16];
     for (int i = 0; i < 64 * 16; i++) {
@@ -204,6 +216,57 @@ static bool backend_set_device(const char * name) {
     return true;
 }
 
+// HERESY 3528: what a Vulkan card is, from our ggml-patches/0006 (the bits are set there); 0 for any other backend and for a ggml without
+// that patch, so every caller goes on as before
+enum { VK_TRAIT_HERE = 1, VK_TRAIT_MATRIX = 2, VK_TRAIT_MATRIX_BF16 = 4, VK_TRAIT_REBAR = 8, VK_TRAIT_UMA = 16, VK_TRAIT_INT_DOT = 32 };
+
+static uint32_t backend_vulkan_traits(ggml_backend_t backend) {
+    if (!backend || strncmp(ggml_backend_name(backend), "Vulkan", 6) != 0) {
+        return 0;
+    }
+    ggml_backend_dev_t dev = ggml_backend_get_device(backend);
+    ggml_backend_reg_t reg = dev ? ggml_backend_dev_backend_reg(dev) : NULL;
+    if (!reg) {
+        return 0;
+    }
+    auto traits = (uint32_t (*)(ggml_backend_t)) ggml_backend_reg_get_proc_address(reg, "ggml_backend_vk_ruach_traits");
+    return traits ? traits(backend) : 0;
+}
+
+// HERESY 3540: an AMD card through Vulkan, by the name its driver gives it: "AMD Radeon RX 7900 XTX (RADV NAVI31)", "Radeon RX 580 Series"
+static bool backend_is_amd_vulkan(ggml_backend_t backend) {
+    if (!backend || strncmp(ggml_backend_name(backend), "Vulkan", 6) != 0) {
+        return false;
+    }
+    ggml_backend_dev_t dev  = ggml_backend_get_device(backend);
+    const char *       card = dev ? ggml_backend_dev_description(dev) : "";
+    return strstr(card, "AMD") || strstr(card, "Radeon");
+}
+
+// HERESY 3540 (Viktor 26.12.2026: «Внедряй все заплаты по AMD, и предусмотри экспериментальный переключатель в движке»): what changes an AMD card's
+// speed or its bits waits for Engine > GPUs > «AMD: new paths», which the starts hand over as YUE2_AMD_NEW=1: the padded keys (3525), wave32 and the
+// large tile (3526, read by ggml itself), BF16 as FP16 with FP32 sums (3528). Without it such a card sings as 2.2.2 had it. Each has a name of its
+// own beside it, which says that one by hand and goes first
+static bool yue2_amd_new(ggml_backend_t backend) {
+    return yue2_env_on("YUE2_AMD_NEW") && backend_is_amd_vulkan(backend);
+}
+
+// HERESY 3529: and said once at the start, for the report of a tester. Inline: every file of the program sees the one flag
+inline bool g_backend_vulkan_said = false;
+
+static void backend_vulkan_say(ggml_backend_t backend) {
+    const uint32_t t = backend_vulkan_traits(backend);
+    if (g_backend_vulkan_said || !(t & VK_TRAIT_HERE)) {
+        return;
+    }
+    g_backend_vulkan_said = true;
+    fprintf(stderr, "[Load] %s: %s | matrix units: %s | BF16 in them: %s | integer dot product: %s | Resizable BAR: %s%s\n",
+            ggml_backend_name(backend), ggml_backend_dev_description(ggml_backend_get_device(backend)), t & VK_TRAIT_MATRIX ? "yes" : "no",
+            t & VK_TRAIT_MATRIX_BF16 ? "yes" : "no", t & VK_TRAIT_INT_DOT ? "yes" : "no",
+            t & VK_TRAIT_UMA ? "shared memory" : t & VK_TRAIT_REBAR ? "yes" : "no (Smart Access Memory in the BIOS turns it on)",
+            !backend_is_amd_vulkan(backend) ? "" : yue2_amd_new(backend) ? " | AMD's new paths (experimental): on" : " | AMD's new paths (experimental): off");
+}
+
 // Initialize backends: the device named by --device or the best available
 // one (CUDA, Metal, Vulkan...), keep CPU as fallback.
 // label: log prefix, e.g. "LM", "NAR", "VAE"
@@ -269,6 +332,7 @@ static BackendPair backend_init(const char * label) {
     }
     bp.has_gpu = !best_is_cpu;
     fprintf(stderr, "[Load] %s backend: %s (CPU threads: %d)\n", label, ggml_backend_name(bp.backend), n_threads);
+    backend_vulkan_say(bp.backend);
 
     g_backend_cache = bp;
     g_backend_refs  = 1;

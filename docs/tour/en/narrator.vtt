@@ -2,197 +2,198 @@ WEBVTT
 Kind: captions
 Language: en
 Title: The Narrator
+Voice: narrator.opus
 
 NOTE title: The Narrator
 
 room
-00:00:00.000 --> 00:00:03.857
+00:00:00.000 --> 00:00:04.046
 This is the Narrator, and here the Studio reads aloud.
 
 room.2
-00:00:04.207 --> 00:00:11.921
+00:00:04.466 --> 00:00:15.077
 You bring a text: a chapter, a letter, a bedtime story, the words for a film. The Narrator gives it a voice.
 
 room.3
-00:00:12.271 --> 00:00:17.914
+00:00:15.497 --> 00:00:22.552
 We will go in order: first the text, then the voice, and at the end one button.
 
 NOTE title: What comes in, what goes out
 
 links
-00:00:18.714 --> 00:00:27.500
+00:00:23.302 --> 00:00:32.507
 Paste a text straight into this room, or send it here from the Writer. The Writer also keeps every text you have read here.
 
 links.2
-00:00:27.850 --> 00:00:36.779
+00:00:32.927 --> 00:00:42.657
 A finished reading stays in this room, and it waits for you in the Librarian too, on a side of its own, apart from the songs.
 
 links.3
-00:00:37.129 --> 00:00:42.057
+00:00:43.077 --> 00:00:48.600
 If you want its sound cleaner, the Refiner has tools made for speech.
 
 NOTE title: The text
 
 text
-00:00:42.857 --> 00:00:52.286
+00:00:49.350 --> 00:00:59.634
 Put your text here, and it will be read word for word. So look it over first. The Narrator reads typing mistakes with great respect.
 
 text.2
-00:00:52.636 --> 00:00:57.136
+00:01:00.054 --> 00:01:04.349
 Leave a blank line where the voice should rest a little longer.
 
 text.3
-00:00:57.486 --> 00:01:01.200
+00:01:04.769 --> 00:01:08.412
 Above the text you see about how long it will sound.
 
 NOTE title: From a recording
 
 record
-00:01:02.000 --> 00:01:10.571
+00:01:09.162 --> 00:01:19.199
 Sometimes the words were spoken and never written down. Choose the file here: a lecture, a talk, a note from your phone.
 
 record.2
-00:01:10.921 --> 00:01:22.279
+00:01:19.619 --> 00:01:33.696
 Press the ear, and the Studio writes down what it hears. When it is done, the eye opens it. Read it through, mend what was misheard, and send it into the text.
 
 record.3
-00:01:22.629 --> 00:01:28.129
+00:01:34.116 --> 00:01:39.644
 If it has nothing to listen with yet, it will tell you here what to download.
 
 NOTE title: One voice, or a conversation
 
 mode
-00:01:28.929 --> 00:01:31.714
+00:01:40.394 --> 00:01:43.331
 Mode asks how many people are speaking.
 
 mode.2
-00:01:32.064 --> 00:01:45.493
+00:01:43.751 --> 00:02:00.429
 Narration is one voice, from the first line to the last. If a paragraph wants another, press the small arrow beside it. The paragraphs after it keep that voice too, until you choose again.
 
 mode.3
-00:01:45.843 --> 00:01:59.557
+00:02:00.849 --> 00:02:17.142
 Dialog is written like a play. A name, a colon, and the words, each turn on a line of its own. The names then appear among the voices, each with a voice already, and you change it as you like.
 
 NOTE title: Who reads
 
 voice
-00:02:00.357 --> 00:02:13.571
+00:02:17.892 --> 00:02:31.614
 Here you choose who reads. The Studio brings a dozen ready voices, one for each of a dozen languages. Take one in the language of your text, and press the little loudspeaker to hear it.
 
 voice.2
-00:02:13.921 --> 00:02:21.993
+00:02:32.034 --> 00:02:41.477
 Or leave it to the engine. It finds a voice by itself and keeps it to the end. Next time it may be somebody else.
 
 NOTE title: A voice of your own making
 
 make
-00:02:22.793 --> 00:02:25.293
+00:02:42.227 --> 00:02:45.136
 These two buttons bring new voices.
 
 make.2
-00:02:25.643 --> 00:02:40.143
+00:02:45.556 --> 00:03:05.158
 The magic wand opens the Voice builder. Describe a voice in a few words: a calm low male voice, warm, unhurried. A few candidates read to you, and you keep the one you like. Nobody real stands behind it.
 
 make.3
-00:02:40.493 --> 00:02:56.493
+00:03:05.578 --> 00:03:22.921
 The little figure with a plus takes a voice from a recording. Half a minute of clean speech is plenty. Take only your own voice, or that of a person who clearly said yes. The Studio asks for your word on it, and it means it.
 
 NOTE title: How it is read
 
 manner
-00:02:57.293 --> 00:03:04.221
+00:03:23.671 --> 00:03:33.914
 Style is a word to the reader about the whole text. For example: calm, warm, unhurried narration.
 
 manner.2
-00:03:04.571 --> 00:03:09.214
+00:03:34.334 --> 00:03:39.014
 A few words in English are enough, and it can stay empty as well.
 
 NOTE title: A sigh, a laugh
 
 tags
-00:03:10.014 --> 00:03:24.586
+00:03:39.764 --> 00:03:57.888
 And this is for one single place. Put the cursor in the text, press a word in the Tag palette, and the voice will sigh there, or laugh, or hum a little. Other words in it bring a mood, a whisper, a pause.
 
 tags.2
-00:03:24.936 --> 00:03:35.436
+00:03:58.308 --> 00:04:11.975
 Just above the palette is a tick, Read the inline tags. It goes on by itself when you press a word. Take it off, and the tags are quietly left out.
 
 NOTE title: Words that will not come
 
 stress
-00:03:36.236 --> 00:03:40.379
+00:04:12.725 --> 00:04:18.067
 Every reader stumbles over a rare name. Here you can help.
 
 stress.2
-00:03:40.729 --> 00:03:50.657
+00:04:18.487 --> 00:04:30.052
 Open the Stress dictionary and write the word once, with its stress, or spelled the way it sounds. It is remembered for every next reading.
 
 stress.3
-00:03:51.007 --> 00:03:59.150
+00:04:30.472 --> 00:04:39.384
 For Russian and Ukrainian the Studio brings big dictionaries of its own, so leave Put the stresses in switched on.
 
 stress.4
-00:03:59.500 --> 00:04:04.857
+00:04:39.804 --> 00:04:45.966
 And if a word stays stubborn, say it another way. Good readers do that too.
 
 NOTE title: What does the reading
 
 engine
-00:04:05.657 --> 00:04:16.586
+00:04:46.716 --> 00:04:59.848
 This is the engine, the model that speaks. It is a big one. If it is not on this computer yet, this card says so and offers to download it. Give it time.
 
 engine.2
-00:04:16.936 --> 00:04:28.507
+00:05:00.268 --> 00:05:13.905
 Quant is how tightly the model is packed. The larger copy is closer to the original, the smaller one is quicker. Leave it on Auto, and the Studio takes what fits.
 
 engine.3
-00:04:28.857 --> 00:04:32.357
+00:05:14.325 --> 00:05:17.772
 The line below says how long your text will take.
 
 NOTE title: Read
 
 go
-00:04:33.157 --> 00:04:40.871
+00:05:18.522 --> 00:05:28.024
 And this is the button. Press Read, and it begins. If the graphics card is busy, the reading waits its turn.
 
 go.2
-00:04:41.221 --> 00:04:50.579
+00:05:28.444 --> 00:05:38.768
 Before a long text, take a small taste. Length can read just the first few minutes, and Versions makes up to four readings of them.
 
 NOTE title: What has been read
 
 runs
-00:04:51.379 --> 00:05:03.807
+00:05:39.518 --> 00:05:52.815
 Your readings gather here, the newest on top. The triangle plays one, a press on the card opens it, and the right mouse button brings its whole menu, with the download in it.
 
 runs.2
-00:05:04.157 --> 00:05:13.443
+00:05:53.235 --> 00:06:03.698
 The Studio listens to itself as well. Where it hears a word lost or swapped, it reads that piece again, and the card tells you so.
 
 runs.3
-00:05:13.793 --> 00:05:28.650
+00:06:04.118 --> 00:06:23.010
 If this was only a taste and you like it, open the card and press the sliders, Voice and settings. The same voice comes back to the form. Then set Length to the whole text and Versions to one, and press Read.
 
 NOTE title: One word went wrong
 
 fix
-00:05:29.450 --> 00:05:37.521
+00:06:23.760 --> 00:06:32.028
 Please do not read a whole chapter again because of one word. Open the card of the reading, and press the wrench.
 
 fix.2
-00:05:37.871 --> 00:05:48.729
+00:06:32.448 --> 00:06:45.536
 Your text is there in small pieces. Pick one, correct a word or move a stress, and have only that piece read again. Everything round it stays as it was.
 
 fix.3
-00:05:49.079 --> 00:05:51.293
+00:06:45.956 --> 00:06:48.635
 And any step can be taken back.
 
 NOTE title: Where to now
 
 bye
-00:05:52.093 --> 00:05:57.736
+00:06:49.385 --> 00:06:57.354
 That is the Narrator. A text, a voice, a small taste first, and then the whole.
 
 bye.2
-00:05:58.086 --> 00:06:05.371
+00:06:57.774 --> 00:07:06.298
 Next door is the Writer, where texts are written and kept, songs and readings alike. Shall we look in?

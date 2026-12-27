@@ -64,6 +64,7 @@ def load(config_dir):
     d.setdefault("fire", [])
     d.setdefault("gems", [])
     d.setdefault("reacts", {})
+    d.setdefault("voice_fine", [])             # HERESY 3530: the instrumentals whose voice was said to be fine
     d.setdefault("blind", [])                  # HERESY 1874: the workspaces for blind listening (their sections with them)                 # HERESY 1873: a take's reaction, {name: key}
     d.setdefault("archived", [])               # HERESY 2049: the workspaces archived (their sections with them)
     d.setdefault("albums", [])                 # HERESY 2050: the playlist's albums, [{name, items}] in their order
@@ -71,6 +72,7 @@ def load(config_dir):
     d.setdefault("lora_notes", {})
     d.setdefault("ws_realm", {})               # HERESY 2294: {top workspace: "reader"}; a workspace not named here is the Creator's
     d.setdefault("ws_emoji", {})               # HERESY 2919: {workspace: emoji}, each level its own (lab/ws_emoji.py)
+    d.setdefault("radio", {})                  # HERESY 3519: the Librarian's headphones, {take: {channel: "in" | "out"}}
     with_parents(d)                              # HERESY 1935: an orphan section of before gets its parents back
     if "fresh_since" not in d:                   # from the day this came: the takes before it are not all fresh at once
         d["fresh_since"] = int(time.time())
@@ -1099,6 +1101,9 @@ def collection_post(config_dir, outputs, data):
                 d["lora_notes"][lid] = text
             else:
                 d["lora_notes"].pop(lid, None)
+        elif op == "voice-fine":                   # HERESY 3530: «It is fine» under «A voice is heard in this instrumental»; on = false takes it back
+            was = set(d["voice_fine"])
+            d["voice_fine"] = sorted(was | set(names)) if data.get("on", True) else sorted(was - set(names))
         elif op == "protect":                      # HERESY 1368: on = true | false; only a take in the library is protected
             if data.get("on"):
                 have = [n for n in names if (outputs / n / "meta.json").is_file()]
@@ -1327,8 +1332,8 @@ def trash_restore(kit, outputs, items, config_dir=None):
 # HERESY 2866 (the disk inventory of 19.11.2026): every mark a take holds by its name. The lists and the maps keyed by a take; regen_of by its
 # new take only (a parent gone stays its value: lineage.tree says it as the gone parent). hidden, protected and the rest of the take's own marks
 # with them. The workspace-keyed marks (locks, frozen, blind, archived, ws_notes, ws_realm) name workspaces, not takes.
-TAKE_LISTS = ("hidden", "played", "protected", "fire", "gems")
-TAKE_MAPS = ("ratings", "notes", "reacts", "regen_of")
+TAKE_LISTS = ("hidden", "played", "protected", "fire", "gems", "voice_fine")   # HERESY 3530: an instrumental whose voice is said to be fine
+TAKE_MAPS = ("ratings", "notes", "reacts", "regen_of", "radio")   # HERESY 3519: on which channels of the Radio a take is, {take: {channel: "in" | "out"}}
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 

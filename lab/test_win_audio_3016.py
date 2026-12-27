@@ -125,7 +125,7 @@ try:
     subprocess.run = answer(json.dumps(ROWS))
     sys.platform = "darwin"
     d = A.devices(user_dir=str(tmp))
-    check(d["said"] == [A.NOT_HERE] and d["physical"] == [] and not subprocess.run.asked, "macOS: the sentence of 2934, no PowerShell asked")
+    check(d["said"] == [A.NOT_HERE] and d["physical"] == [] and not any(r[0][0] == "powershell.exe" for r in subprocess.run.asked), "macOS: the sentence of 2934, no PowerShell asked")
     check("macOS" in A.NOT_HERE and "Windows" not in A.NOT_HERE, "macOS's sentence speaks of macOS alone (Windows lists its own devices now)", A.NOT_HERE)
     sys.platform = "linux"
     subprocess.run = answer("")

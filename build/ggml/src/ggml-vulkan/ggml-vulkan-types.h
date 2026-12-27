@@ -49,6 +49,8 @@ typedef struct VkPhysicalDeviceCooperativeMatrixDecodeVectorFeaturesNV {
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <iomanip>
 #include <iostream>
@@ -253,6 +255,29 @@ struct vk_pipeline_struct {
 };
 
 typedef std::weak_ptr<vk_pipeline_struct> vk_pipeline_ref;
+
+// AMD's Windows driver writes driverVersion as major [31:22], build [21:0], not VK_MAKE_API_VERSION (ggml-org/llama.cpp #31587, MIT)
+inline bool ggml_vk_amd_driver_at_least(uint32_t driver_version, uint32_t major, uint32_t build) {
+    const uint32_t has_major = driver_version >> 22;
+    const uint32_t has_build = driver_version & 0x3fffff;
+    return has_major > major || (has_major == major && has_build >= build);
+}
+
+// a switch of Ruach's that is off only when set to 0
+inline bool ggml_vk_env_off(const char * name) {
+    const char * e = getenv(name);
+    return e && strcmp(e, "0") == 0;
+}
+
+// HERESY 3540: what changes an AMD card's speed or its bits is tried only where somebody turned it on (Engine > GPUs > «AMD: new paths»): YUE2_AMD_NEW=1
+// takes every such path, a path's own name takes (1) or leaves (0) that one alone
+inline bool ggml_vk_amd_new(const char * own) {
+    const char * e = getenv(own);
+    if (!e || !*e) {
+        e = getenv("YUE2_AMD_NEW");
+    }
+    return e && *e && strcmp(e, "0") != 0;
+}
 
 struct vk_matmul_pipeline_key {
     ggml_type type_a;
@@ -700,6 +725,7 @@ struct vk_device_struct {
     uint32_t subgroup_size_log2;
     uint32_t shader_core_count;
     bool uma;
+    bool rebar;
     bool prefer_host_memory;
     bool float_controls_rte_fp16;
     bool float_controls_denorm_preserve_fp16;

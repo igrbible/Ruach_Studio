@@ -2,143 +2,144 @@ WEBVTT
 Kind: captions
 Language: en
 Title: The DAW
+Voice: daw.opus
 
 NOTE title: The DAW
 
 room
-00:00:00.000 --> 00:00:07.643
+00:00:00.000 --> 00:00:08.814
 This is the DAW. The letters stand for digital audio workstation, but simply think of it as a mixing table.
 
 room.2
-00:00:07.993 --> 00:00:17.350
+00:00:09.234 --> 00:00:21.554
 On this table a song lies in its parts, the voice, the drums, the bass, each on a lane of its own. You decide how loud each one is.
 
 room.3
-00:00:17.700 --> 00:00:24.843
+00:00:21.974 --> 00:00:31.245
 You get here from the Refiner, by the box called DAW. And here too, the song itself stays untouched.
 
 NOTE title: First, the parts
 
 split
-00:00:25.643 --> 00:00:49.286
+00:00:31.995 --> 00:00:58.786
 To mix the parts, you need the parts. If the song in your hands has not been taken apart yet, this window offers to do it: choose four stems, and press Split into lanes. On a good graphics card they are here in a few minutes. Six and eight need extra models, and if those are not here yet, the Studio tells you where to fetch them.
 
 split.2
-00:00:49.636 --> 00:00:58.279
+00:00:59.206 --> 00:01:09.293
 If it is split already, its lanes simply open. And if you have split it more than once, you choose here which set to mix.
 
 split.3
-00:00:58.629 --> 00:01:03.486
+00:01:09.713 --> 00:01:14.751
 No song yet? Choose one from the list in the Refiner, and come back.
 
 NOTE title: The lanes
 
 lanes
-00:01:04.286 --> 00:01:15.357
+00:01:15.501 --> 00:01:30.192
 Every part has its lane, with its name and its colour. Of all the small buttons beside the name, remember two: M and S, right after the crossed-out circle.
 
 lanes.2
-00:01:15.707 --> 00:01:25.421
+00:01:30.612 --> 00:01:41.843
 M makes a lane silent. S leaves that one alone and hushes all the others. That is the quickest way to find out who is making that noise.
 
 lanes.3
-00:01:25.771 --> 00:01:35.700
+00:01:42.263 --> 00:01:54.836
 At the bottom lies a lane called Rest. It holds the crumbs that fell between the stems. Leave it as it is, and nothing of the song is lost.
 
 NOTE title: Play and repeat
 
 play
-00:01:36.500 --> 00:01:42.286
+00:01:55.586 --> 00:02:02.596
 The space bar plays and pauses. Click on a wave, and the song goes on from there.
 
 play.2
-00:01:42.636 --> 00:01:50.350
+00:02:03.016 --> 00:02:12.184
 Now draw along the ruler, up here above the lanes. That stretch will play round and round until you press L.
 
 play.3
-00:01:50.700 --> 00:01:58.771
+00:02:12.604 --> 00:02:22.580
 Mix this way: take ten seconds of the chorus and stay in them until they sound right. The whole song comes after.
 
 NOTE title: On the wave itself
 
 wave
-00:01:59.571 --> 00:02:11.714
+00:02:23.330 --> 00:02:40.734
 You can also change a single moment. A thin line runs over each wave: that is its loudness. Take the line, pull it up or down, and only that place grows louder or softer.
 
 wave.2
-00:02:12.064 --> 00:02:25.493
+00:02:41.154 --> 00:02:56.066
 Draw along the wave with the mouse, and you have picked out a stretch. The Delete key silences it, which is handy for a cough or a stray note. The right button shows what else can be done.
 
 wave.3
-00:02:25.843 --> 00:02:32.057
+00:02:56.486 --> 00:03:04.694
 Do not be afraid of spoiling anything. Control and Z takes your moves back, one by one.
 
 NOTE title: The console
 
 console
-00:02:32.857 --> 00:02:43.071
+00:03:05.444 --> 00:03:17.344
 And this is the console, one strip for each lane. The long slider is the loudness of its part, and most of a good mix is made with these alone.
 
 console.2
-00:02:43.421 --> 00:02:56.279
+00:03:17.764 --> 00:03:33.665
 Of the small knobs above it, try Room and Delay first. One gives the part the air of a room, the other an echo. A little on the voice, and it no longer stands apart from the music.
 
 console.3
-00:02:56.629 --> 00:03:07.986
+00:03:34.085 --> 00:03:46.819
 Equalizer, gate and compressor wait at the top of the strip. Leave them alone for the first few songs. If you turn a knob too far, a double click puts it back.
 
 NOTE title: Was it better before?
 
 compare
-00:03:08.786 --> 00:03:21.000
+00:03:47.569 --> 00:04:02.460
 After half an hour, ears get used to anything. This button, Ref, plays the song as it was before you began, just as loud as your mix, so the loudness does not deceive you.
 
 compare.2
-00:03:21.350 --> 00:03:26.493
+00:04:02.880 --> 00:04:11.242
 A and B beside it hold two mixes. Try a bold one in B, and A stays safe.
 
 compare.3
-00:03:26.843 --> 00:03:30.557
+00:04:11.662 --> 00:04:15.750
 Go back and forth now and then. It keeps you honest.
 
 NOTE title: Another song's voice
 
 voice
-00:03:31.357 --> 00:03:43.571
+00:04:16.500 --> 00:04:30.727
 Now something special. Say you have a new version of a song, in another style, with the same chords. This button, Voice of a song, lays the voice of the first one over it.
 
 voice.2
-00:03:43.921 --> 00:04:01.564
+00:04:31.147 --> 00:04:52.307
 You choose the song. The Studio lifts its voice out, follows the music beat by beat, and sets the voice down on a new lane, stretched to fit. If some bars did not match, it tells you which. This is still experimental, so listen before you keep it.
 
 voice.3
-00:04:01.914 --> 00:04:12.914
+00:04:52.727 --> 00:05:06.806
 The Musician can also do it all in one go, with the card New arrangement. And with MIDI and Audio, beside this button, you lay files of your own as lanes.
 
 NOTE title: Mix it down
 
 mix
-00:04:13.714 --> 00:04:31.571
+00:05:07.556 --> 00:05:28.431
 When you like what you hear, press Mix. It all becomes one new file, on the song's tree in the Refiner. If an S with a number is lit in the bar above, some lane is still playing alone, and the mix would hold only that. Press it, and everyone is back.
 
 mix.2
-00:04:31.921 --> 00:04:44.207
+00:05:28.851 --> 00:05:44.396
 Beside it stands a small button, plus take. Light it, and the mix also becomes a song of its own in your Library. With plus stems, every part is saved as a file of its own.
 
 mix.3
-00:04:44.557 --> 00:04:51.771
+00:05:44.816 --> 00:05:52.880
 You may close the window at any time. The mix is remembered as you left it, and it will wait for you.
 
 NOTE title: Out into the world
 
 bye
-00:04:52.571 --> 00:05:07.429
+00:05:53.630 --> 00:06:11.811
 One last door, up at the top of the Refiner: Export to DAW. If you have a music program of your own, REAPER, Cubase or Bitwig for instance, the Studio packs the song for it, with its stems as they were split.
 
 bye.2
-00:05:07.779 --> 00:05:18.279
+00:06:12.231 --> 00:06:27.132
 That is the table. Lanes, sliders, and your own two ears. Begin small: raise the voice a little, lower one thing that is in its way, and press Mix.
 
 bye.3
-00:05:18.629 --> 00:05:21.343
+00:06:27.552 --> 00:06:30.484
 Many good mixes are no more than that.

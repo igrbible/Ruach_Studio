@@ -260,8 +260,11 @@
   // what is no sung section: inside one it opens no group (the section's count goes on under it); before the first, it does
   var PAUSES = { intro: 1, interlude: 1, "break": 1, pause: 1, drop: 1, solo: 1, instrumental: 1 };
   var TAG = /\[[^\]\n]*\]/g;
+  // HERESY 3504: a section tag may hold its time ([Verse 0:42-1:10], [Chorus 2 (1:10 – 1:35)]): the time is no part of its name, its minute no number
+  var TIMES = /\(?\b\d{1,3}(?::\d{2}){1,2}(?:[.,]\d+)?(?:\s*(?:[-–—~→]|to)\s*(?:\d{1,3}(?::\d{2}){1,2}(?:[.,]\d+)?|end))?(?![\d:])\)?/gi;
+  function untimed(name) { return String(name).replace(TIMES, " "); }
   function groupOf(name) {
-    var n = name.toLowerCase().replace(/\s+/g, " ").trim();
+    var n = untimed(name).toLowerCase().replace(/\s+/g, " ").trim();
     var head = n.split(/\s[–—-]\s|:|\||\/|\(/)[0].replace(/[\d#.]+/g, " ").trim();
     // HERESY 1426: «Solo Female Voice» names who sings, not an instrument's solo (Viktor 14.10.2026: «Solo не воспринимается в командах-
     // переключателях полов»); a section's own head (Chorus: Deep Female Vocal) still names its section
@@ -478,7 +481,7 @@
   // instrumental part opens the cycle again; an Intro only before the song; nothing sung after an Outro
   var ARC_RANK = { verse: 1, pre: 2, chorus: 3, post: 4 }, ARC_NAME = { verse: "Verse", pre: "Pre-Chorus", chorus: "Chorus", post: "Post-Chorus" };
   function arcKind(name) {
-    var n = name.toLowerCase().replace(/\s+/g, " ").trim(), head = n.split(/\s[–—-]\s|:|\||\/|\(/)[0].trim();
+    var n = untimed(name).toLowerCase().replace(/\s+/g, " ").trim(), head = n.split(/\s[–—-]\s|:|\||\/|\(/)[0].trim();
     if (groupOf(name) === null) return null;                  // who sings, what the song is: no section
     if (/\bpre[\s-]?chorus\b|^пред/.test(head)) return "pre";
     if (/\bpost[\s-]?chorus\b/.test(head)) return "post";
@@ -501,7 +504,7 @@
         else if (k) {
           if (after && k !== "inter") slip("{0} after the Outro ({1})", [name, after]);
           if (k === "verse") {
-            var num = /(\d+)/.exec(name), v = num ? +num[1] : null, last = verses.length ? verses[verses.length - 1] : null;
+            var num = /(\d+)/.exec(untimed(name)), v = num ? +num[1] : null, last = verses.length ? verses[verses.length - 1] : null;
             if (v === null) { if (numbered) slip("an unnumbered Verse among numbered ones"); plain = true; }
             else {
               if (plain && !numbered) slip("Verse {0} after an unnumbered Verse", [v]);
@@ -1061,5 +1064,5 @@
   }
 
   window.HeresyLyrics = { stressApply: stressApply, stressAuto: stressAuto, stressCarry: carry,   // HERESY 2637
-    attach: attach, aids: aids, lint: lint, arc: arc, arcSays: arcSays, measure: measure, syllables: syllables, consonantBeats: consonantBeats, groupOf: groupOf, stressFaults: stressFaults, latinOf: latinOf };
+    attach: attach, aids: aids, lint: lint, arc: arc, arcSays: arcSays, measure: measure, syllables: syllables, consonantBeats: consonantBeats, groupOf: groupOf, untimed: untimed, stressFaults: stressFaults, latinOf: latinOf };
 })();

@@ -2193,6 +2193,8 @@ def _tr_work(d, meta, job):
             if p.returncode != 0 or not out.is_file():
                 raise RuntimeError("Whisper failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][:300])
         w = _json(out, {})
+        if gpu != "cpu" and w.get("device") == "cpu":     # HERESY 3532: the card given could not be used: where it was heard, and why
+            meta.update(where="the processor", note="on the CPU: " + str(w.get("why") or "the card could not be used"))
         segs = w.get("segments") or []
         text = _tr_text(segs)
         if not text.strip():

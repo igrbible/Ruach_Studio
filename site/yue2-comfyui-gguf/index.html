@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Run YuE2-RS-FTW-4.6B in ComfyUI and as GGUF · Ruach Studio</title>
-<meta name="description" content="How to run YuE2-RS-FTW-4.6B, an open-source lyrics-to-song model, locally in ComfyUI (the checkpoints, the depth patch, the YuE2-ComfyUI nodes) and as GGUF with yue2.cpp: files, quants, memory.">
+<meta name="description" content="How to run YuE2-RS-FTW-4.6B, an open-source lyrics-to-song model, locally in ComfyUI (the checkpoints, ComfyUI 0.48.0 and later, the YuE2-ComfyUI nodes) and as GGUF with yue2.cpp: files, quants, memory.">
 <link rel="canonical" href="https://ruachstudio.art/yue2-comfyui-gguf/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Ruach Studio">
@@ -24,12 +24,12 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Run YuE2-RS-FTW-4.6B in ComfyUI and as GGUF",
-  "description": "How to run YuE2-RS-FTW-4.6B, an open-source lyrics-to-song model, locally in ComfyUI and as GGUF with yue2.cpp: the files, the quants, the depth patch and the memory.",
+  "description": "How to run YuE2-RS-FTW-4.6B, an open-source lyrics-to-song model, locally in ComfyUI and as GGUF with yue2.cpp: the files, the quants, the ComfyUI versions that load it and the memory.",
   "url": "https://ruachstudio.art/yue2-comfyui-gguf/",
   "mainEntityOfPage": "https://ruachstudio.art/yue2-comfyui-gguf/",
   "inLanguage": "en",
   "datePublished": "2026-12-04",
-  "dateModified": "2026-12-15",
+  "dateModified": "2026-12-26",
   "image": "https://ruachstudio.art/assets/og.jpg",
   "proficiencyLevel": "Beginner",
   "author": { "@type": "Organization", "name": "Ruach Studio", "url": "https://ruachstudio.art/" },
@@ -104,7 +104,7 @@
 <main class="wrap">
 <article>
 <h1>Run YuE2-RS-FTW-4.6B in ComfyUI and as GGUF</h1>
-<p class="lead">YuE2-RS-FTW-4.6B is an open-source lyrics-to-song model: m-a-p's YuE2-3B grown in depth from 28 to 38 layers. It runs locally in three ways: in <a href="https://github.com/igrbible/Ruach_Studio">Ruach Studio</a>, where it is the default and needs no setup; in ComfyUI; and as GGUF from the command line. This page covers the last two. Checked on 4 December 2026 with v1; v2 (13 December 2026) has the same files and layout in its own repository.</p>
+<p class="lead">YuE2-RS-FTW-4.6B is an open-source lyrics-to-song model: m-a-p's YuE2-3B grown in depth from 28 to 38 layers. It runs locally in three ways: in <a href="https://github.com/igrbible/Ruach_Studio">Ruach Studio</a>, where it is the default and needs no setup; in ComfyUI; and as GGUF from the command line. This page covers the last two. Brought up to date on 26 December 2026 for v2, whose files and layout are v1's, in its own repository. ComfyUI itself loads the model without a patch since 0.48.0.</p>
 
 <h2 id="files">The files</h2>
 <p>All in one repository, <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2">goldhub/YuE2-RS-FTW-4.6B_v2</a> on Hugging Face (CC BY-NC-SA 4.0, non-commercial).</p>
@@ -123,25 +123,25 @@
 <p>Nothing below Q6_K is made. The ComfyUI files are single checkpoints in Comfy-Org's own layout, the same shape as <code>yue2_3b_bf16.safetensors</code> in <a href="https://huggingface.co/Comfy-Org/YuE2">Comfy-Org/YuE2</a>: each holds the score tower, the sound tower, YuE2's standard VAE and the tokenizer.</p>
 
 <h2 id="comfyui-nodes">ComfyUI with the YuE2-ComfyUI nodes</h2>
-<p>The <a href="https://github.com/pytraveler/YuE2-ComfyUI">YuE2-ComfyUI</a> node pack supports the 4.6B in BF16 since <a href="https://github.com/pytraveler/YuE2-ComfyUI/releases/tag/v0.18.0">version 0.18.0</a> (3 December 2026); its loader reads the layer count from the checkpoint and loads all 38 layers in both towers.</p>
+<p>The <a href="https://github.com/pytraveler/YuE2-ComfyUI">YuE2-ComfyUI</a> node pack supports the 4.6B since 0.18.0, and since <a href="https://github.com/pytraveler/YuE2-ComfyUI/releases/tag/v0.21.0">version 0.21.0</a> (17 December 2026) its author has verified v2, in BF16 and in int8 ConvRot. It needs no patch of ComfyUI: its loader reads the layer count from the checkpoint and loads all 38 layers in both towers.</p>
 <ol>
-<li>Update YuE2-ComfyUI to 0.18.0 or later.</li>
-<li>Download <code>comfyui/yue2_rs_ftw_4.6b_bf16.safetensors</code> into <code>ComfyUI/models/checkpoints/</code>.</li>
-<li>In the <b>YuE2 Options</b> node, select it under <code>checkpoint</code> and set <code>vae</code> to <code>standard</code>, the decoder the file carries.</li>
+<li>Update YuE2-ComfyUI to 0.21.0 or later.</li>
+<li>Download <code>comfyui/yue2_rs_ftw_4.6b_bf16.safetensors</code>, or the int8 file for a smaller download, into <code>ComfyUI/models/checkpoints/</code>. v1 and v2 share their file names: keep them in separate folders.</li>
+<li>In the <b>YuE2 Options</b> node, select it under <code>checkpoint</code> and set <code>vae</code>: <code>rs_256_v1</code> is our 256 chain (U1 + D256), the decoder we recommend for v2 and Ruach Studio's default on an NVIDIA card; <code>rs_x3_v2</code> is the lighter choice; <code>standard</code> is the one the file carries. The pack fetches ours when you choose them.</li>
 <li>Disconnect LoRA: the pack's YuE2-3B adapters do not fit the 4.6B, whose original layers sit at other indices, and the pack refuses them.</li>
 </ol>
 
-<h2 id="comfyui-core">ComfyUI's own YuE2 workflow and the depth patch</h2>
-<p>ComfyUI's built-in YuE2 support builds both towers with 28 layers whatever the checkpoint holds, and loads with <code>strict=False</code>. Given the 38-layer file, it silently drops ten layers of each tower and runs the wrong network: in our measurement on ComfyUI master 501d2bc, the score logits were 38 % off the trained network's and the sound tower's output had a cosine of 0.16 with the right one. Until ComfyUI merges the fix, which we proposed as <a href="https://github.com/Comfy-Org/ComfyUI/pull/18125">pull request #18125</a>, apply the patch:</p>
+<h2 id="comfyui-core">ComfyUI's own YuE2 workflow</h2>
+<p><b>Since <a href="https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.48.0">ComfyUI 0.48.0</a> (9 December 2026) nothing needs patching</b>: ComfyUI merged our <a href="https://github.com/Comfy-Org/ComfyUI/pull/18125">pull request #18125</a> on 6 December, and its built-in YuE2 support reads the number of layers from the checkpoint.</p>
 <ol>
-<li>Download <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/blob/main/comfyui/comfyui-yue2-depth-from-checkpoint.patch"><code>comfyui/comfyui-yue2-depth-from-checkpoint.patch</code></a> (17 lines in five files) and apply it in your ComfyUI folder:
-<pre><code>cd ComfyUI
-git apply comfyui-yue2-depth-from-checkpoint.patch</code></pre></li>
+<li>Update ComfyUI to 0.48.0 or later.</li>
 <li>Put one of the two checkpoints in <code>ComfyUI/models/checkpoints/</code>.</li>
 <li>Open the official YuE2 workflow (<code>audio_yue2_text2music</code>) and, in <b>Load Checkpoint</b>, choose our file where it loads <code>yue2_3b_bf16.safetensors</code>.</li>
 </ol>
-<p>With the patch, the 4.6B builds 38 + 38 layers through Load Checkpoint, Load Diffusion Model and Load CLIP alike, and matches the trained network to float32 rounding. Comfy-Org's own 3B files load exactly as before. Other node packs that load YuE2 through ComfyUI's checkpoint loader need the same patch; packs that read m-a-p's Hugging Face layout can take the repository's root as it is, since its <code>config.json</code> says 38 layers.</p>
-<p><b>Memory in ComfyUI.</b> Weights in BF16: 5.3 GB for the score tower, 3.9 GB for the sound tower, 0.5 GB for the VAE; in int8 ConvRot 2.7, 2.0 and 0.3 GB. The score tower's cache adds about 0.23 GB per minute of song in BF16, twice that with its guidance above 1.0. ComfyUI moves each tower onto the card when it needs it. Not yet measured on a GPU inside ComfyUI.</p>
+<p>The 4.6B then builds 38 + 38 layers through Load Checkpoint, Load Diffusion Model and Load CLIP alike, and matches the trained network to float32 rounding. Comfy-Org's own 3B files load exactly as before. Node packs that load YuE2 through ComfyUI's checkpoint loader gain the same with the same update; packs that read m-a-p's Hugging Face layout can take the repository's root as it is, since its <code>config.json</code> says 38 layers.</p>
+<p><b>An older ComfyUI (0.47.0 and before)</b> builds both towers with 28 layers whatever the checkpoint holds and loads with <code>strict=False</code>: given the 38-layer file, it silently drops ten layers of each tower and runs the wrong network (in our measurement on master 501d2bc the score logits were 38 % off, and the sound tower's output had a cosine of 0.16 with the right one). If you cannot update, apply <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/blob/main/comfyui/comfyui-yue2-depth-from-checkpoint.patch">the same 17 lines as a patch</a>: <code>git apply comfyui-yue2-depth-from-checkpoint.patch</code> in your ComfyUI folder.</p>
+<p><b>The decoder.</b> The checkpoint carries YuE2's standard VAE. ComfyUI does not load our decoders by itself yet (<a href="https://github.com/Comfy-Org/ComfyUI/issues/17697">issue #17697</a>): use YuE2-ComfyUI above, or the two nodes of our <a href="https://huggingface.co/goldhub/YuE2-VAE-RS-x3/tree/main/VAE-RS/kit/comfyui-yue2-vae-rs">decoder kit</a> for the x3 decoders.</p>
+<p><b>Memory in ComfyUI.</b> Weights in BF16: 5.3 GB for the score tower, 3.9 GB for the sound tower, 0.5 GB for the VAE; in int8 ConvRot 2.7, 2.0 and 0.3 GB. The score tower's cache adds about 0.23 GB per minute of song in BF16, twice that with its guidance above 1.0. ComfyUI moves each tower onto the card when it needs it. These are the files' sizes and the cache's formula; we have not measured the peak on a GPU inside ComfyUI ourselves.</p>
 
 <h2 id="gguf">GGUF from the command line, with yue2.cpp</h2>
 <p>The GGUF files run on yue2.cpp, the ggml-based C++ engine for YuE2 by ServeurpersoCom (MIT), as Ruach Studio carries it with its patches in the <code>build/</code> folder of its repository. NVIDIA (CUDA), AMD and others (Vulkan), Intel Arc (SYCL), Apple Silicon (Metal) and the processor alone are all supported.</p>
@@ -149,7 +149,7 @@ git apply comfyui-yue2-depth-from-checkpoint.patch</code></pre></li>
 <li>Download the model and a decoder:
 <pre><code>pip install -U huggingface_hub
 hf download goldhub/YuE2-RS-FTW-4.6B_v2 YuE2-RS-FTW-4.6B-Q8_0.gguf --local-dir models
-hf download goldhub/YuE2-VAE-RS-x3 VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf --local-dir models</code></pre></li>
+hf download goldhub/YuE2-VAE-RS-x3 VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf --local-dir models</code></pre></li>
 <li>Build the engine (NVIDIA shown; the other configure lines are in the guide below):
 <pre><code>git clone https://github.com/igrbible/Ruach_Studio.git
 cd Ruach_Studio/build
@@ -157,11 +157,14 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_CU
 cmake --build build -j --target yue-synth yue-server quantize</code></pre></li>
 <li>Write a <code>request.json</code> with the style, the lyrics and the settings, and sing it:
 <pre><code>./build/yue-synth --model models/YuE2-RS-FTW-4.6B-Q8_0.gguf \
-    --vae models/VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf \
+    --vae models/VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf \
     --request request.json --device CUDA0 --out out.wav</code></pre></li>
 </ol>
 <p>The full walk-through, with a ready request, our preset «Music · up to 8:00», the server and every flag, is <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/blob/main/INFERENCE.md">INFERENCE.md</a> on the model card.</p>
 <p><b>Length and memory.</b> One take is up to 7:05–7:59, depending on how long the prompt is. Which file for which card: 16 GB and more, BF16 or Q8_0 at any length; 12 GB, Q8_0; 8 to 10 GB, Q6_K, with <code>--kv-q8</code> for long songs. The processor runs any file, slowly.</p>
+
+<h2 id="elsewhere">Other programs that run it</h2>
+<p>By their own documents, which we have read and not run: <a href="https://github.com/0xShug0/audio.cpp/blob/main/docs/models/yue2.md#rs-ftw-46b">audio.cpp</a> since 0.9.9 (21 December 2026), v1 and v2, with our x3 decoders and the 256 chain; <a href="https://github.com/T8mars/Comfyui-YuE2-T8">Comfyui-YuE2-T8</a>, a ComfyUI pack with a workflow for v2; <a href="https://github.com/timoncool/YuE2-Studio">Ultimate Music Studio</a> by timoncool (YuE2 Studio before), for Windows, with experimental Linux and macOS builds, v1 and v2 since 6.0.</p>
 
 <h2 id="easiest">The easiest way</h2>
 <p><a href="https://github.com/igrbible/Ruach_Studio">Ruach Studio</a> does all of this for you: it is a free, open-source, local AI music generator with the 4.6B as its default model, and it picks the copy by your card (Q8_0 from 7 GB of video memory, Q6_K from 4.5 GB). How it compares with SUNO: <a href="/open-source-suno-alternative/">an open-source SUNO alternative, side by side</a>.</p>

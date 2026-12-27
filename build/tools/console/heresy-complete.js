@@ -115,7 +115,8 @@
     text.split("\n").forEach(function (line, i) {
       var t = line.match(/^\s*\[([^\]]+)\]\s*$/);
       if (!t) return;
-      var low = t[1].replace(/\s+/g, " ").trim().toLowerCase();
+      var name = window.HeresyLyrics && window.HeresyLyrics.untimed ? window.HeresyLyrics.untimed(t[1]) : t[1];   // HERESY 3504: [Verse 0:42-1:10] is no Verse 0
+      var low = name.replace(/\s+/g, " ").trim().toLowerCase();
       var head = low.split(/\s[–—-]\s|:|\||\/|\(/)[0].replace(/[\d#.]+/g, " ").trim();
       ONCE.forEach(function (o) { if (once[o] === undefined && ONCE_HEAD[o].test(head)) once[o] = i; });
       if (named[low] === undefined) named[low] = i;

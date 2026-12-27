@@ -41,7 +41,7 @@ PARTS = {"extras": "1.6 GB", "whisper": "3.1 GB", "stems": "1.0 GB", "upscale": 
 # 08.11.2026 (Viktor: «Пересмотри, чтобы ничего лишнего не скачивалось при первой установке»): the transcriber, SheetSage2 with MERT-v2-FullSong
 # beside it (1.0 GB), no longer comes with every install; a part of its own, for covers from a recording
 PARTS["transcriber"] = "1.0 GB"
-PARTS["extras"] = "2.5 GB"   # HERESY 3437: with the 256 chain (U1 39 MB, D256 813 MB) beside x3 v1 and v2
+PARTS["extras"] = "4.1 GB"   # HERESY 3437: with the 256 chain (U1 39 MB, D256 813 MB) beside x3 v1 and v2; 3537: and v3.1 and v3.2 (3326), four of 803 MB, by the pinned lists
 # HERESY 2994: the Refiner's Amp (NAM, 2987): ten captures by their authors (MIT) with captures.json and README.md, from v2 under nam/ at its
 # own pin into models/refiner/nam/ (2 961 589 bytes); small enough to come with every install, so the step has captures out of the box
 PARTS["nam"] = "3.0 MB"

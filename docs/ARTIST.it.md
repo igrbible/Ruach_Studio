@@ -346,4 +346,4 @@ Il filtro dei contenuti (Falconsai) e chi scrive il prompt (Qwen3-4B): Apache-2.
 
 ## 21. Che cosa viene dopo
 
-Le versioni dell'immagine di un take, e SeedVR come upscaler (nella 2.1.0, con la fase del DAW).
+Ciò che qui era promesso è arrivato. Le copertine precedenti di un take stanno sotto **Copertine**, nella sua **Scheda tecnica** (nel menu del take), ognuna con **Rimettila**; SeedVR2 ingrandisce un'immagine come uno dei **Passaggi…**, accanto a 2K e 4K, appena i suoi file sono qui.

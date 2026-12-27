@@ -47,7 +47,8 @@ import winx                                        # HERESY 3456: replace
 FORMAT = "ruach.backup/1"
 EVERY = ("user/settings.json", "user/presets.json", "user/collection.json", "user/playback.json", "user/refiner_profiles.json", "user/writer.json",
          "user/access.json", "user/audio.json", "user/analog_loop.json", "user/c2pa.json", "user/gpus.json", "user/llm.json", "user/vocab/*.json",
-         "user/videos/*.json", "user/plugins/*/plugin.json", "writer/*.json", "writer-versions/*.json")
+         "user/videos/*.json", "user/plugins/*/plugin.json", "writer/*.json", "writer-versions/*.json",
+         "user/radio/station.json", "user/radio/channels/*/channel.json")   # HERESY 3519: the Radio's settings; its tokens and its sound never
 DAILY = ("outputs/*/meta.json",)
 PERIOD = {"hourly": 3600, "daily": 86400}
 DEFAULTS = {"hourly": True, "daily": True, "keep_hourly": 24, "keep_daily": 30}

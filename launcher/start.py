@@ -14,7 +14,8 @@ native Windows Studio (and any machine without bash). Linux keeps start.sh; this
                 or cuda chooses); else engine/ itself (the Mac package, an engine unpacked by hand), else what was built here (build/build).
                 HERESY 3109 (issue #19): lab/engine_kind.py decides, as for start.sh: YUE2_ENGINE, else Engine → GPUs → Compute engine, else Auto;
                 a package with engine\\vulkan (AMD and other Vulkan GPUs, a beta) tries it before engine\\cpu where no NVIDIA card answers
-                and the Vulkan engine's own look finds a GPU
+                and the Vulkan engine's own look finds a GPU. HERESY 3540: AMD's new, experimental paths go to that engine as YUE2_AMD_NEW,
+                off unless Engine → GPUs → «AMD: new paths» (user/gpus.json «amd_new») or YUE2_AMD_NEW=1 turned them on
 
     python launcher/start.py            run the engine (its log in this window)
     python launcher/start.py --dry-run  print the command only (YUE2CPP_DRY_RUN=1 too)
@@ -189,6 +190,9 @@ def main(argv):
     elif vulkan and env.get("GGML_BACKEND", "") and not env["GGML_BACKEND"].startswith(("Vulkan", "CPU")):
         env.pop("GGML_BACKEND")                         # a CUDAn left from another start names no Vulkan device
     env["YUE2_ENGINE"] = kind or env.get("YUE2_ENGINE", "")   # the engine's environment says what it is (lab/gpu_roles.py reads it)
+    amd_new = vulkan and hasattr(engine_kind, "amd_new") and engine_kind.amd_new(ROOT, env)   # HERESY 3540: as start.sh hands it over
+    if vulkan:
+        env["YUE2_AMD_NEW"] = "1" if amd_new else "0"
     if not env.get("YUE2CPP_GPU") and s and not cpu_engine and not vulkan:
         r = subprocess.run([py, str(ROOT / "lab" / "gpu_guard.py"), "--pick", studio_gpu or "0", "8000"], capture_output=True, text=True, encoding="utf-8", errors="replace")
         pick, told = r.stdout.strip(), r.stderr.strip()
@@ -325,6 +329,8 @@ def main(argv):
     if vulkan and not env.get("GGML_BACKEND", "").startswith("CPU"):   # HERESY 3109: issue #19, the beta a tester reports from
         say("  gpu          " + (vk_gpus[0] if vk_gpus else "no Vulkan GPU seen: the processor") +
             " · Vulkan (beta, no guarantees; reports to github.com/igrbible/Ruach_Studio/issues/19)")
+        if amd_new:                                     # HERESY 3540; «gpu» first, so the Tester's report takes the line too
+            say("  gpu          AMD's new paths are on (experimental; Engine → Hardware → GPUs turns them off)")
     elif gpu_name and on_gpu:
         say(f"  gpu          {gpu_name} · {gpu_used / 1024:.1f} of {gpu_total / 1024:.1f} GiB in use · compute {cc}")
     elif gpu_name:

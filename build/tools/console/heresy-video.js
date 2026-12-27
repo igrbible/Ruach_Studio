@@ -15,7 +15,7 @@
     var opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
     return fetch("/lab" + path, opt).then(function (r) {
       return r.json().catch(function () { var x = new Error(tr("The lab does not answer: {0}").replace("{0}", "HTTP " + r.status)); x.status = r.status; throw x; })   // HERESY 2265: a door's 502 page is no JSON
-        .then(function (b) { if (!r.ok && r.status !== 202) { var e = new Error(b.error || r.status); e.status = r.status; e.busy = b.busy; throw e; } b.__status = r.status; return b; });   // 2346: its status kept, a 404 is «not here»; HERESY 3020: the lab's offer when the cards are busy
+        .then(function (b) { if (!r.ok && r.status !== 202) { var e = new Error(b.error || r.status); e.status = r.status; e.busy = b.busy; e.why = b.why; throw e; } b.__status = r.status; return b; });   // 2346: its status kept, a 404 is «not here»; HERESY 3020: the lab's offer when the cards are busy
     });
   }
   // HERESY 2590 (UIX audit №82: no take, or a take without a plan, left a black field at 1920 and 2560 without a word): said in the room's middle
@@ -26,12 +26,18 @@
     box.hidden = has;
     if (has) return;
     var go = $("vdEmptyGo"), make = !!t && !t.session;
+    if ($("vdEmptyFilm")) { $("vdEmptyFilm").hidden = !make; $("vdEmptyFilm").disabled = $("vdMake").disabled; }   // HERESY 3514
+    Array.prototype.forEach.call(box.querySelectorAll(".row-hint"), function (h) { h.hidden = !make; });   // what tells the two ways apart
     $("vdEmptySay").textContent = !t ? "Choose a take first" : "No plan yet";
     go.textContent = make ? "Make the plan" : "Find a take";
     go.dataset.how = make ? "make" : "find";
     go.hidden = !!t && !!t.session;
     go.disabled = make && $("vdMake").disabled;
   }
+  // HERESY 3513: the small door for the room's newer parts, each a file of its own (heresy-video-reel.js, heresy-video-worlds.js): what they need of the
+  // room (kit, at the foot), and a place in its life: {wire, load(take), paint}
+  var PLUS = [];
+  function plus(k, a) { PLUS.forEach(function (m) { if (m[k]) m[k](a); }); }
   function vdIco(n, glyph) { return window.HeresyIcons && window.HeresyIcons.ui ? window.HeresyIcons.ui(n) || glyph : glyph; }   // HERESY 2588
   function say(t, bad) { var el = $("vdStatus"); if (el) { el.textContent = t || ""; el.classList.toggle("bad", !!bad); } }
 
@@ -112,8 +118,12 @@
     var has = !!(p && p.exists);
     $("vdBody").hidden = !has;
     emptyPaint(t, has);                                   // HERESY 2590
+    if ($("vdFilmStop")) $("vdFilmStop").hidden = !(state.clip === "running" || state.reel === "running");   // HERESY 3513
+    srcPaint();                                           // HERESY 3514: the empty viewer says what goes on now
+    plus("paint");
     if (!has) { $("vdStrip").innerHTML = ""; $("vdShots").innerHTML = ""; if ($("vdEdit")) $("vdEdit").hidden = true; return; }   // HERESY 1864
     LOOK.forEach(function (k) { var el = $("vdLook-" + k); if (el && document.activeElement !== el) el.value = (p.look || {})[k] || ""; });
+    shapeFit(p);                                          // HERESY 3514
     if ($("vdPlaces") && !state.dirty) $("vdPlaces").value = p.places === "one" ? "one" : "slices";   // HERESY 2356: slices unless one place was chosen
     if ($("vdSplitLong")) $("vdSplitLong").disabled = state.busy || !p.shots.some(function (s) { return s.t1 - s.t0 > LONG_S; });   // HERESY 2356
     if ($("vdBrief") && document.activeElement !== $("vdBrief")) $("vdBrief").value = p.brief || "";   // HERESY 1913
@@ -137,7 +147,7 @@
         '<button type="button" class="btn ghost small icon-only vd-shoot' + (s.video ? " has-video" : "") + '" data-vdshoot="' + i + '" data-tip="' + esc(tr("Shoot this shot with MiniMax H3: a draft (8 steps) or the final (28 steps); its picture, when it has one, is its first frame")) + '" aria-label="' + esc(tr("Shoot this shot with MiniMax H3: a draft (8 steps) or the final (28 steps); its picture, when it has one, is its first frame")) + '">' + vdIco("clapperboard", "\ud83c\udfac") + '</button><span class="vd-h3" translate="no" data-vdh3="' + i + '"></span>' +   // HERESY 1868; 2588: icons; 2591: the chips speak through tr(), their raw words in the tip
         '<span class="vd-h3 vd-sr" translate="no" data-vdsr="' + i + '"></span>' + (s.video_up ? '<span class="vd-up" data-tip="' + esc(tr("Upscaled by SeedVR2 to {0}p").replace("{0}", (s.video_up_from && s.video_up_from.res) || "")) + '">' +
         esc(String((s.video_up_from && s.video_up_from.res) || "") + "p") + "</span>" : "") +   // HERESY 1876b
-        '<button type="button" class="btn ghost small icon-only" data-vdcopy="' + i + '" data-tip="' + esc(tr("Copy this shot's prompt for a video model")) + '" aria-label="' + esc(tr("Copy this shot's prompt for a video model")) + '">' + vdIco("copy", "⧉") + "</button></span>" + "</header>" +
+        '<button type="button" class="btn ghost small icon-only" data-vdcopy="' + i + '" data-tip="' + esc(tr("Copy this shot's prompt for a video model")) + '" aria-label="' + esc(tr("Copy this shot's prompt for a video model")) + '">' + vdIco("copy", "⧉") + "</button></span>" + (window.HeresyVideo && window.HeresyVideo.lips ? window.HeresyVideo.lips.chip(s, i) : "") + "</header>" +
         '<div class="vd-row">' + picSlot(s, i) + vidSlot(s) + '<div class="vd-scene">' + SCENE.map(function (k) {
           return '<label class="field"><span class="label">' + esc(tr(LABEL[k])) + '</span><textarea rows="2" data-vdi="' + i + '" data-vdk="' + k + '" translate="no">' + esc(sc[k] || "") + "</textarea></label>";
         }).join("") + "</div></div></article>";
@@ -201,26 +211,30 @@
     state.plan = null; state.dirty = false; state.cur = 0;   // HERESY 1940: a new take from its first shot
     state.busy = false; state.h3 = null; state.sr = null; state.frames = null;   // HERESY 3463: the last take's wait and its jobs not carried over
     clearTimeout(state.h3timer); clearTimeout(state.srtimer); clearTimeout(state.frtimer);
+    state.clipOthers = [];                            // HERESY 3514
     state.readErr = "";                               // HERESY 2346: what of this take could not be read, kept over the shots' count
     TRK.rowsOf = "";                                  // HERESY 2432: its timing asked again (a take opened before Whisper timed it kept K1 empty after)
     lookPaint();                                      // HERESY 2010: the take's own look on its button
-    if (!t || t.session) { paint(); return; }
+    if (!t || t.session) { plus("load", null); paint(); return; }
     animLoad();                                       // HERESY 1837: its animatic, if it has one
+    plus("load", t);                                  // HERESY 3513
     clipLoad();                                       // HERESY 1838: its clip
-    api("/video/plan?name=" + encodeURIComponent(t.name)).then(function (p) { if (state.take === t) { state.plan = p; paint(); h3Load(); srLoad(); framesLoad(); say(state.readErr || (p.exists ? tr("{0} shots").replace("{0}", p.shots.length) : ""), !!state.readErr); } })
+    api("/video/plan?name=" + encodeURIComponent(t.name)).then(function (p) { if (state.take === t) { state.plan = p; state.can = p.can || state.can || {}; paint(); h3Load(); srLoad(); framesLoad(); say(state.readErr || (p.exists ? tr("{0} shots").replace("{0}", p.shots.length) : ""), !!state.readErr); } })
       .catch(function (e) { say(e.message, true); });
   }
-  function make() {
+  function make() {                                       // HERESY 3514: a promise: true once the plan stands («Film it for me» goes on from there)
     var t = state.take;
-    if (!t) return;
+    if (!t) return Promise.resolve(false);
     state.busy = true; paint(); say(tr("hearing the take: its lines in time…"));
-    (function ask(n) {
-      api("/video/plan", { name: t.name }).then(function (p) {
-        if (state.take !== t) { state.busy = false; paint(); return; }   // HERESY 3463 (the audit of 17.12.2026): another take opened meanwhile: the room not held
-        if (p.__status === 202) { if (n > 240) throw new Error(tr("the timing did not come")); return setTimeout(function () { ask(n + 1); }, 2500); }
-        state.busy = false; state.plan = p; state.dirty = false; paint(); say(tr("{0} shots").replace("{0}", p.shots.length));
-      }).catch(function (e) { state.busy = false; paint(); say(e.message, true); });
-    })(0);
+    return new Promise(function (done) {
+      (function ask(n) {
+        api("/video/plan", { name: t.name }).then(function (p) {
+          if (state.take !== t) { state.busy = false; paint(); return done(false); }   // HERESY 3463 (the audit of 17.12.2026): another take opened meanwhile: the room not held
+          if (p.__status === 202) { if (n > 240) throw new Error(tr("the timing did not come")); return setTimeout(function () { ask(n + 1); }, 2500); }
+          state.busy = false; state.plan = p; state.dirty = false; paint(); say(tr("{0} shots").replace("{0}", p.shots.length)); done(true);
+        }).catch(function (e) { state.busy = false; paint(); say(e.message, true); done(false); });
+      })(0);
+    });
   }
   function collect() {
     var p = state.plan, look = {}, scenes = p.shots.map(function (s) { return Object.assign({}, s.scene || {}); });
@@ -257,7 +271,9 @@
     "When a brief is given, it is the maker's idea of the clip: the look and every scene serve it.",
     "When a hero is given, the words are his as his own picture was drawn from them: write him with exactly those words in the look's characters.",
     "Answer with JSON only: {\"look\": {\"characters\": \"…\", \"setting\": \"…\", \"palette\": \"…\", \"notes\": \"…\"}, \"scenes\": [{\"i\": 1, \"shot\": \"…\", \"camera\": \"…\", \"motion\": \"…\", \"light\": \"…\"}]}",
-    "look: who is in the clip (each person as they look, the same in every shot), where it happens, its colours, and how it moves through the song. Keep the look you are given; write one only when it is empty."
+    "look: who is in the clip (each person as they look, the same in every shot), where it happens, its colours, and how it moves through the song. Keep the look you are given; write one only when it is empty.",
+    // HERESY 3514: a clip nobody described must not turn into a neon street by itself
+    "Take the world from the song's own words, time and land. No neon city, no cyberpunk, no holograms, unless the brief, the look or the lyrics ask for it."
   ];
   var SYSTEM_TAIL = [
     "Follow the words of each shot without illustrating them word for word; let the clip have a line from shot to shot. A shot without words is music alone: show the place, the hands on the instruments, the light.",
@@ -269,6 +285,12 @@
     one: ["setting: ONE place, the clip's main location, in one phrase. Never a list of places or a journey (no «then», no «finally»): where a shot happens somewhere else, its own shot says where.",
       "scenes: one for every shot you are given, by its number i. shot: what is seen, concrete and visual, in one or two sentences: one moment in one place, never two scenes, a split screen or a before and after in one shot. camera: the framing and lens (wide, close-up, low angle…). motion: how the camera or the people move within the shot. light: light and colour."]
   };
+  // HERESY 3514 (its first real run, 26.12.2026: one answer of two from the Studio's own writer was no JSON, and four minutes of his work were thrown away):
+  // the answer's form asked with the question, and a chat server that can holds him to it (the Studio's writer does); one that refuses it is asked without
+  var SCENES_SCHEMA = (function () {
+    var of = function (keys, more) { var o = { type: "object", properties: Object.assign({}, more), required: Object.keys(more || {}).concat(keys), additionalProperties: false }; keys.forEach(function (k) { o.properties[k] = { type: "string" }; }); return o; };
+    return { type: "object", properties: { look: of(LOOK), scenes: { type: "array", minItems: 1, items: of(SCENE, { i: { type: "integer" } }) } }, required: ["look", "scenes"], additionalProperties: false };
+  })();
   function placesOf(p) { var el = $("vdPlaces"); return el && el.value ? el.value : (p && p.places === "one" ? "one" : "slices"); }
   function systemOf(places) { return SYSTEM_HEAD.concat(SYSTEM_PLACES[places === "one" ? "one" : "slices"], SYSTEM_TAIL).join("\n"); }
   function loose(text) {
@@ -280,15 +302,17 @@
   // Writer wrote (settled() again, then the plan as the lab has it) and fills only its own shots, and only what is still empty in them and in the look;
   // the lab merges the part (videographer.save: a shot sent as null, a field left out, stays as it was); another take opened meanwhile ends it
   function written(sc) { return SCENE.some(function (k) { return (sc || {})[k]; }); }
-  function write() {
+  // HERESY 3515: {sameStep: true} after a ready look: its scenes are one step of the history with it. HERESY 3514: {only: [i], alive()}: these shots alone,
+  // and no longer than alive() says; a promise: true once they are written, false when they could not be (said in the bar)
+  function write(how) {
     var p0 = state.plan, chat = window.ruachChat, t = state.take;
-    if (!p0 || !p0.exists || !chat || state.busy) return;
-    var c0 = collect(), todo = [];
-    p0.shots.forEach(function (s, i) { if (!written(c0.scenes[i])) todo.push(i); });
-    if (!todo.length) { say(tr("every shot has its scene: empty one to have it written again")); return; }
+    if (!p0 || !p0.exists || !chat || state.busy) return Promise.resolve(false);
+    var c0 = collect(), todo = [], joined = !!(how && how.sameStep), only = how && how.only;
+    p0.shots.forEach(function (s, i) { if (!written(c0.scenes[i]) && (!only || only.indexOf(i) >= 0)) todo.push(i); });
+    if (!todo.length) { say(tr("every shot has its scene: empty one to have it written again")); return Promise.resolve(true); }
     var started = Date.now(), done = 0;
     var mine = function () { return state.take === t && state.plan && state.plan.exists && state.plan.name === p0.name; };
-    settled().then(function () {
+    return settled().then(function () {
       if (state.dirty) throw new Error(tr("what you changed could not be kept, so the Writer did not start"));
       state.busy = true; paint();
       return chat.refresh();
@@ -298,20 +322,24 @@
       var next = function () {
         if (!todo.length) return Promise.resolve();
         if (!mine()) throw new Error(tr("another take was opened: the Writer stopped"));
+        if (how && how.alive && !how.alive()) throw new Error(tr("the Writer stopped: what he wrote stays"));   // HERESY 3514
         var p = state.plan, c = collect();               // as the page stands now: what he typed meanwhile is the Writer's look too
         var part = todo.splice(0, BATCH).filter(function (i) { return !written(c.scenes[i]); });   // a shot he wrote meanwhile is his
         if (!part.length) return next();
         say(tr("writing the scenes: {0} of {1}").replace("{0}", done).replace("{1}", done + part.length + todo.length) + " · " + Math.round((Date.now() - started) / 1000) + " s");
         var msg = { title: p.title, style: p.style, brief: c.brief || "", look: c.look, shots: part.map(function (i) { var s = p.shots[i]; return { i: i + 1, time: clock(s.t0) + "–" + clock(s.t1), section: s.section, words: s.words || "(music alone)" }; }) };
         if (c.hero_words) msg.hero = c.hero_words;          // HERESY 2356: the hero in his picture's own words
-        return chat.complete([{ role: "system", content: systemOf(c.places) }, { role: "user", content: JSON.stringify(msg) }], model, 4096, null, 0.8).then(function (r) {
+        if (p.hero && p.hero.photos && p.hero.child) msg.hero_is = "the hero is a child: plain everyday scenes, ordinary clothes, by day, with family or friends";   // HERESY 3516: as lab/hero_rules.py says it
+        var bare = p.film && p.film.hero === "none" && !p.hero && !c.look.characters;   // HERESY 3514: «Nobody» was the answer
+        if (bare) msg.people = "Nobody is in this clip: places and things alone, in every shot. Leave the look's characters empty.";
+        return chat.complete([{ role: "system", content: systemOf(c.places) }, { role: "user", content: JSON.stringify(msg) }], model, 4096, SCENES_SCHEMA, 0.8).then(function (r) {
           var got = loose((((r.choices || [])[0] || {}).message || {}).content);
           if (!got) throw new Error(tr("The Writer did not answer in JSON. Try again, or load another model."));
           if (!mine()) throw new Error(tr("another take was opened: the Writer stopped"));
           return settled().then(function () {             // what he typed while the Writer wrote, kept before the part comes in
             if (state.dirty) throw new Error(tr("what you changed could not be kept, so the Writer stopped"));
             var now = state.plan, look = {}, scenes = now.shots.map(function () { return null; }), n = 0;
-            if (got.look) LOOK.forEach(function (k) { if (!(now.look || {})[k] && got.look[k]) look[k] = String(got.look[k]); });
+            if (got.look) LOOK.forEach(function (k) { if (!(now.look || {})[k] && got.look[k] && !(bare && k === "characters")) look[k] = String(got.look[k]); });
             (got.scenes || []).forEach(function (sc) {
               var i = (+sc.i || 0) - 1;
               if (part.indexOf(i) < 0 || !now.shots[i] || written(now.shots[i].scene) || scenes[i]) return;
@@ -321,7 +349,7 @@
             });
             done += part.length;
             if (!n && !Object.keys(look).length) return next();
-            return api("/video/save", { name: now.name, look: look, scenes: scenes }).then(function (q) {
+            return api("/video/save", Object.assign({ name: now.name, look: look, scenes: scenes }, joined ? { same_step: true } : {})).then(function (q) {
               if (!mine()) return;
               state.plan = q;
               if (!state.dirty) return paint();
@@ -333,8 +361,8 @@
         });
       };
       return next();
-    }).then(function () { state.busy = false; paint(); say(tr("the scenes are written ({0} s)").replace("{0}", Math.round((Date.now() - started) / 1000))); })
-      .catch(function (e) { state.busy = false; paint(); say(e.message, true); });
+    }).then(function () { state.busy = false; paint(); say(tr("the scenes are written ({0} s)").replace("{0}", Math.round((Date.now() - started) / 1000))); return true; })
+      .catch(function (e) { state.busy = false; paint(); say(e.message, true); return false; });
   }
   // HERESY 1946: the plan as an editor's project: the lab gathers it (OTIO, EDL, SRT, the shots' media, the sound) into a zip, the page saves it
   function editExport() {
@@ -490,23 +518,32 @@
   // playing comes into sight. One sound in the room: whatever starts playing in it pauses every other player of the page, the Studio's own too,
   // and the Studio's player starting pauses the room's films
   var MON = { src: "clip", one: "src", light: false, heavy: false, view: false, stalls: [] };
-  try { MON.src = localStorage.getItem("yue2.vdSrc") === "animatic" ? "animatic" : "clip"; } catch (e) { /* private window */ }
+  // HERESY 3513: a third film, the reel, its tab in sight only once there is one: {its box, its player, its download}
+  var FILMS = { animatic: ["vdAnim", "vdAnimVideo", "vdAnimGet"], clip: ["vdClipBox", "vdClipVideo", "vdClipGet"], reel: ["vdReelBox", "vdReelVideo", "vdReelGet"] };
+  try { MON.src = FILMS[localStorage.getItem("yue2.vdSrc")] ? localStorage.getItem("yue2.vdSrc") : "clip"; } catch (e) { /* private window */ }
+  function filmHas(k) { var b = $(FILMS[k][0]); return !!(b && b.dataset.has); }
+  function srcNow() { return MON.src === "reel" && !filmHas("reel") ? "clip" : MON.src; }   // a take with no reel: its clip
   function srcPaint() {
-    var a = $("vdAnim"), c = $("vdClipBox");
-    if (!a || !c || !$("vdMonSrc")) return;
-    var hasA = !!a.dataset.has, hasC = !!c.dataset.has, k = MON.src;
-    a.hidden = !(hasA && k === "animatic"); c.hidden = !(hasC && k === "clip");
+    if (!$("vdAnim") || !$("vdClipBox") || !$("vdMonSrc")) return;
+    var hasA = filmHas("animatic"), hasC = filmHas("clip"), k = srcNow();
+    Object.keys(FILMS).forEach(function (f) {
+      var b = $(FILMS[f][0]), g = $(FILMS[f][2]), on = filmHas(f) && k === f;
+      if (b) b.hidden = !on;
+      if (g) g.hidden = !on;
+    });
     Array.prototype.forEach.call(document.querySelectorAll("#vdMonSrc [data-vdsrc]"), function (b) {
-      var on = b.dataset.vdsrc === k, has = b.dataset.vdsrc === "clip" ? hasC : hasA;
+      var f = b.dataset.vdsrc, on = f === k, has = filmHas(f);
+      if (f === "reel") b.hidden = !has;
       b.setAttribute("aria-selected", on ? "true" : "false"); b.classList.toggle("is-empty", !has);
     });
+    if ($("vdReelBar")) $("vdReelBar").hidden = k !== "reel";
+    // MiniMax H3's licence, V.4 and Exhibit A.12, said where the film to be posted stands
+    if ($("vdH3Say")) $("vdH3Say").hidden = !(k !== "animatic" && filmHas(k) && $(FILMS[k][0]).dataset.h3);
     var none = $("vdSrcNone");
     if (none) {
-      none.hidden = k === "clip" ? hasC : hasA;
-      none.textContent = tr(k === "clip" ? "No clip yet: «Clip» in «Animatic and clip» cuts it" : "No animatic yet: «Animatic» in «Animatic and clip» makes it");
+      none.hidden = filmHas(k);
+      if (!none.hidden) nonePaint(none, k);
     }
-    if ($("vdAnimGet")) $("vdAnimGet").hidden = !(hasA && k === "animatic");
-    if ($("vdClipGet")) $("vdClipGet").hidden = !(hasC && k === "clip");
     var lb = $("vdLight");
     if (lb) {                                              // HERESY 2395: the light copy's switch, for a heavy clip
       lb.hidden = !(hasC && k === "clip" && (MON.heavy || MON.view));
@@ -514,12 +551,32 @@
       lb.textContent = tr(MON.making ? "Light copy: making…" : "Light copy");
     }
     var fn = document.querySelector(".vd-films-none");
-    if (fn) fn.hidden = hasA || hasC;
+    if (fn) fn.hidden = hasA || hasC || filmHas("reel");
+  }
+  // HERESY 3514 (the walk as a user): what the empty viewer says. A film being made is not «press Clip»; and a clip of another shape (or its draft) is on the
+  // disk still when the list goes to a shape that has none: it is named here and one press away, never as if it were lost
+  function nonePaint(none, k) {
+    var going = window.HeresyVideo && window.HeresyVideo.film && window.HeresyVideo.film.filming(), more = k === "clip" ? state.clipOthers || [] : [], same = more.some(function (o) { return o.shape === clipShape(); });
+    var say = k !== "clip" ? "No animatic yet: «Animatic» in «Animatic and clip» makes it" : going ? "The film is being made: the line above says where it stands." : state.clip === "running" ? "The clip is being cut: the bar above says how far it is."
+      : more.length && !same ? "No clip in this shape yet." : "No clip yet: «Clip» in «Animatic and clip» cuts it";
+    var html = "<span>" + esc(tr(say)) + "</span>" + (more.length ? '<span class="vd-others"><span>' + esc(tr("There is another one:")) + "</span>" + more.map(function (o) {
+      var op = $("vdClipShape") && $("vdClipShape").querySelector('option[value="' + o.shape + '"]');
+      return '<button type="button" class="btn small" data-vdother="' + esc(o.shape) + '" data-vddraft="' + (o.draft ? 1 : "") + '">' + esc((op ? op.textContent : o.shape) + (o.draft ? " · " + tr("draft") : "")) + "</button>";
+    }).join("") + "</span>" : "");
+    if (none.dataset.sig !== html) { none.dataset.sig = html; none.innerHTML = html; }   // the button in hand stays under it
+  }
+  function otherShow(shape, draft) {                       // the clip there is, in sight: the list and the draft's button go to it
+    var s = $("vdClipShape"), d = $("vdClipDraft");
+    if (!s) return;
+    if (!!state.clipDraft !== draft) { state.clipDraft = draft; if (d) d.setAttribute("aria-pressed", draft ? "true" : "false"); sideKeep("yue2.vdClipDraft", draft ? "1" : ""); }
+    s.value = shape;
+    if (window.HeresyChoices && window.HeresyChoices.refresh) window.HeresyChoices.refresh(s);
+    s.dispatchEvent(new Event("change", { bubbles: true }));
   }
   function srcShow(kind) {
-    kind = kind === "animatic" ? "animatic" : "clip";
+    kind = FILMS[kind] ? kind : "clip";
     if (kind !== MON.src) {
-      var was = $(MON.src === "clip" ? "vdClipVideo" : "vdAnimVideo");
+      var was = $(FILMS[MON.src][1]);
       if (was && !was.paused) was.pause();               // the film switched away from stops
       MON.src = kind; sideKeep("yue2.vdSrc", kind === "clip" ? "" : kind);
     }
@@ -622,8 +679,8 @@
     return '<button type="button" class="vd-pic' + (s.frame ? " is-set" : "") + '" data-vdpic="' + i + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' +
       (s.frame ? '<img src="' + esc(picUrl(s.frame)) + '" alt="" loading="lazy" />' : '<span aria-hidden="true">🖼</span>') + "</button>";
   }
-  var pickAt = -1;
-  function pickClose() { var el = $("vdPick"); if (el) el.hidden = true; pickAt = -1; }
+  var pickAt = -1, pickThen = null;                       // HERESY 3514: pickThen(run, file): the picture chosen handed to who asked, not set
+  function pickClose() { var el = $("vdPick"); if (el) { el.hidden = true; el.classList.remove("is-over"); } pickAt = -1; pickThen = null; }
   function pickPlace(el, anchor) {
     var r = anchor.getBoundingClientRect(), w = Math.min(600, window.innerWidth - 24), below = window.innerHeight - r.bottom;
     el.style.width = w + "px";
@@ -631,14 +688,15 @@
     if (below > 360 || below > r.top) { el.style.top = (r.bottom + 6) + "px"; el.style.bottom = ""; }
     else { el.style.bottom = (window.innerHeight - r.top + 6) + "px"; el.style.top = ""; }
   }
-  function pickOpen(i, anchor) {
-    var hero = i === HERO_PICK, el = $("vdPick"), s = hero ? (state.plan && state.plan.exists ? {} : null) : state.plan && state.plan.shots[i];   // HERESY 1913: the hero's picture too
+  function pickOpen(i, anchor, then) {
+    var hero = i === HERO_PICK, el = $("vdPick"), s = hero ? (then || (state.plan && state.plan.exists) ? {} : null) : state.plan && state.plan.shots[i];   // HERESY 1913: the hero's picture too
     if (!s) return;
     if (!el) {
       el = document.createElement("div"); el.id = "vdPick"; el.className = "vd-pick"; el.hidden = true; el.setAttribute("role", "dialog");
       $("view-video").appendChild(el);
     }
-    pickAt = i;
+    pickAt = i; pickThen = then || null;
+    el.classList.toggle("is-over", !!then);
     el.innerHTML = '<div class="vd-pick-head"><b>' + esc(tr(hero ? "The hero: a picture of the Artist" : "Pictures of the Artist")) + "</b>" +
       (hero ? "" : '<button type="button" class="btn ghost small" data-vdpickdisk="1">' + esc(tr("From disk…")) + "</button>") +
       (s.frame ? '<button type="button" class="btn ghost small" data-vdpickoff="1">' + esc(tr("Take the picture off")) + "</button>" : "") +
@@ -655,7 +713,8 @@
       $("vdPickGrid").innerHTML = pics.length ? pics.map(function (p) {
         return '<button type="button" class="vd-pick-it" data-vdrun="' + esc(p.run) + '" data-vdfile="' + esc(p.file) + '" data-tip="' + esc(p.shape + " · " + p.file) + '">' +
           '<img src="/lab/artist/file?id=' + encodeURIComponent(p.run) + "&file=" + encodeURIComponent(p.thumb) + '" alt="" loading="lazy" /><span class="tag">' + esc(p.shape) + "</span></button>";
-      }).join("") : '<span class="vd-none">' + esc(tr("No pictures in the Artist yet: draw them there, or take one from disk")) + "</span>";
+      }).join("") : '<span class="vd-none">' + esc(tr(hero ? "No pictures in the Artist yet: draw the hero there first" : "No pictures in the Artist yet: draw them there, or take one from disk")) + "</span>" +
+        (hero ? '<button type="button" class="btn small" data-vdpickgo="1">' + esc(tr("Open the Artist")) + "</button>" : "");   // HERESY 3514: the hero has no «From disk…»
     }).catch(function (e) { if (pickAt === i) $("vdPickGrid").innerHTML = '<span class="vd-none">' + esc(e.message) + "</span>"; });
   }
   function settled() { return state.dirty ? save() : Promise.resolve(); }   // the scenes being written are kept before the plan comes back
@@ -663,8 +722,9 @@
     return function (q) { if (state.take !== t) return; state.plan = q; paint(); say(tr(said).replace("{0}", i + 1)); };
   }
   function pickRun(run, file) {
-    var i = pickAt, t = state.take;
+    var i = pickAt, t = state.take, then = pickThen;
     pickClose();
+    if (then) return then(run, file);                     // HERESY 3514
     if (i === HERO_PICK) {                                // HERESY 1913: the clip's hero
       settled().then(function () { return api("/video/hero", { name: t.name, run: run, file: file }); })
         .then(function (q) { if (state.take !== t) return; state.plan = q; paint(); say(tr("the hero is set")); }).catch(function (e) { say(e.message, true); });
@@ -705,6 +765,8 @@
     var box = $("vdClipBox"), v = $("vdClipVideo"), get = $("vdClipGet"), t = state.take;
     if (!box) return;
     box.dataset.has = info && info.exists && t ? "1" : "";   // HERESY 2392
+    state.clipOthers = (info && !info.exists && info.others) || [];   // HERESY 3514: its clips of other shapes, when this one has none
+    box.dataset.h3 = info && info.settings && info.settings.live ? "1" : "";   // HERESY 3513: a shot of it filmed by MiniMax H3
     MON.heavy = !!(info && info.heavy); MON.view = !!(info && info.view && info.view.exists);   // HERESY 2395
     if (!MON.view) MON.light = false;
     if (!box.dataset.has) { if (!v.paused) v.pause(); return srcPaint(); }
@@ -718,9 +780,9 @@
   }
   // HERESY 2326 (Viktor 10.11.2026: the render showed no progress): «the clip: 63 % · 12 of 40» while the shots are cut, «· the final pass 2:31 / 5:37»
   // while the last pass writes the song's length, and the time left once a few percent are done
-  function clipSay(b) {
+  function clipSay(b, words) {                             // HERESY 3513: words: the reel's own «the reel: {0} %»
     var mss = function (t) { t = Math.max(0, Math.round(+t || 0)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); };
-    var p = +b.progress || 0, msg = tr("the clip: {0} %").replace("{0}", Math.round(p * 100));
+    var p = +b.progress || 0, msg = tr(words || "the clip: {0} %").replace("{0}", Math.round(p * 100));
     if (b.stage === "shots" && b.of) msg += " · " + tr("{0} of {1}").replace("{0}", b.at || 0).replace("{1}", b.of);
     else if (b.stage === "melt") msg += " · " + tr("the dissolves");
     else if (b.stage === "final" && b.of) msg += " · " + tr("the final pass") + " " + mss(b.at) + " / " + mss(b.of);
@@ -735,10 +797,11 @@
     api("/video/clip?name=" + encodeURIComponent(t.name) + clipQuery(sh)).then(function (b) {
       if (state.take !== t || clipShape() !== sh) return;
       if (b.__status === 202) {
-        state.clip = "running"; paint(); say(clipSay(b));   // HERESY 2326: where the render is, and the time left
+        state.clip = "running"; state.clipRun = { shape: sh, draft: !!state.clipDraft }; paint(); say(clipSay(b));   // HERESY 2326: where the render is, and the time left
         return setTimeout(clipLoad, 2000);
       }
       var was = state.clip; state.clip = ""; clipShow(b); paint();
+      if (b.stopped) return say(tr("stopped: nothing half made is left"));   // HERESY 3513
       if (was === "running" && b.exists) {
         srcShow("clip");                                  // HERESY 2392: the clip just cut in sight
         var shots = (state.plan && state.plan.shots) || [];
@@ -1000,17 +1063,41 @@
       return '<button type="button" class="vdl-tile' + (on ? " is-on" : "") + '" role="option" aria-selected="' + on + '" data-tlk-id="' + x.id + '">' + pic + '<span class="vdl-name">' + esc(tr(x.name)) + "</span></button>";
     }).join("");
   }
-  function clipMake() {
-    var t = state.take, labels = {};
+  // HERESY 3513: Stop for the film being cut, the clip or the reel (a clip had none: eighteen minutes to wait out); what stood there before stays
+  function filmStop() {
+    var t = state.take;
     if (!t) return;
+    api("/video/clip-stop", Object.assign({ name: t.name }, state.reel === "running" ? { reel: true } : state.clipRun || { shape: clipShape(), draft: !!state.clipDraft }))
+      .then(function () { say(tr("stopping…")); }).catch(function (e) { say(e.message, true); });
+  }
+  function clipMake() {
+    var t = state.take;
+    if (!t) return;
+    state.clip = "running"; state.clipRun = { shape: clipShape(), draft: !!state.clipDraft }; paint(); say(tr("the clip: {0} %").replace("{0}", 0));
+    settled().then(function () { return api("/video/clip", clipBody(t)); }).then(function () { setTimeout(clipLoad, 1200); })
+      .catch(function (e) { state.clip = ""; paint(); say(e.message, true); });
+  }
+  function clipBody(t) {                                  // HERESY 3514: the clip as the room's pickers stand, for «Clip» and for «Film it for me»
+    var labels = {};
     SCENE.forEach(function (k) { labels[k] = tr(LABEL[k]); });   // a shot with nothing to show, in a take with no cover, shows its scene
-    state.clip = "running"; paint(); say(tr("the clip: {0} %").replace("{0}", 0));
     var lyr = !!state.clipLyrics, btw = $("vdClipBetween") ? $("vdClipBetween").value : "cut";   // HERESY 1916
     var more = { every: clipVal("vdClipEvery", "sections") === "every", reframe: clipVal("vdClipReframe", "hand"), draft: !!state.clipDraft, title_style: clipVal("vdClipTitleStyle", "centre"),   // HERESY 2243–2246
                  words: clipVal("vdClipWords", "lines") === "words", match: clipVal("vdClipMatch", "none") === "cur" ? (state.cur || 0) : null,   // HERESY 2248, 2249
                  upscale: clipVal("vdClipUp", "lanczos") };   // HERESY 2356: Lanczos unless SeedVR2 is chosen
-    settled().then(function () { return api("/video/clip", Object.assign({ name: t.name, labels: labels, lyrics: lyr, between: btw, shape: clipShape(), titles: !!state.clipTitles, look: lookSent(t.name) }, more)); }).then(function () { setTimeout(clipLoad, 1200); })
-      .catch(function (e) { state.clip = ""; paint(); say(e.message, true); });
+    return Object.assign({ name: t.name, labels: labels, lyrics: lyr, between: btw, shape: clipShape(), titles: !!state.clipTitles, look: lookSent(t.name) }, more);
+  }
+  // HERESY 3514: a plan with a shape of its own opens with the clip's list on it, for that plan alone; one without keeps this browser's choice
+  function ownShape(p) { return (p && (p.format || (p.film && p.film.scope === "song" ? "16:9" : ""))) || ""; }   // a wide film has no format of its own: 16:9 is none
+  function shapeFit(p) {
+    var s = $("vdClipShape"), k = p.name + "|" + ownShape(p), kept = "";
+    if (!s || state.shapeOf === k) return;
+    state.shapeOf = k;
+    try { kept = localStorage.getItem("yue2.vdClipShape") || ""; } catch (e) { /* private window */ }
+    var want = ownShape(p) || kept || "16:9";
+    if (s.value === want) return;
+    s.value = want;
+    if (window.HeresyChoices && window.HeresyChoices.refresh) window.HeresyChoices.refresh(s);
+    clipLoad();
   }
   // HERESY 2325: the look's setting as a shot's prompt carries it: one place, as written; several one after another («…, then …, and finally …», or
   // parts split by «;»): left out, the shot's own words saying where (a look written before 2325 made 2512 paint diptychs of its three places)
@@ -1062,7 +1149,9 @@
   }
   function toArtist(i) {
     if (!state.plan || !state.plan.shots[i] || !window.HeresyArtist || !window.HeresyArtist.form) return;
-    window.HeresyArtist.form(picturePromptOf(i), "16:9", tr("In the form: shot {0}'s picture, wide. Once drawn, give it to the shot from its slot in the Videographer").replace("{0}", i + 1));
+    var f = state.plan.format || "16:9";                  // HERESY 3514
+    window.HeresyArtist.form(picturePromptOf(i), f, tr(f === "16:9" ? "In the form: shot {0}'s picture, wide. Once drawn, give it to the shot from its slot in the Videographer"
+      : "In the form: shot {0}'s picture, in the clip's shape. Once drawn, give it to the shot from its slot in the Videographer").replace("{0}", i + 1));
     var tab = document.querySelector('.topbar [data-tab="artist"]');
     if (tab) tab.click();
   }
@@ -1114,8 +1203,8 @@
   function vpBtn(k, label) { return '<button type="button" class="vp-btn" data-vp="' + k + '" aria-label="' + esc(tr(label)) + '" data-tip="' + esc(tr(label)) + '">' + vpSvg(k) + "</button>"; }
   function vpClock(t) { t = Math.max(0, Math.floor(t || 0)); var m = Math.floor(t / 60), s = t % 60; return m + ":" + (s < 10 ? "0" : "") + s; }
   function vpShots() { var p = state.plan; return p && p.exists && p.shots ? p.shots : []; }
-  function vpShotAt(t) {
-    var sh = vpShots();
+  function vpShotAt(t, of) {                              // HERESY 3513: of: a player's own shots (the reel's, in its time)
+    var sh = of || vpShots();
     for (var i = 0; i < sh.length; i++) if (t >= sh[i].t0 && t < sh[i].t1) return i;
     return sh.length && t >= sh[sh.length - 1].t1 ? sh.length - 1 : -1;
   }
@@ -1147,6 +1236,7 @@
         vpBtn("theatre", "Theatre (t)") + vpBtn("full", "Full screen (f)") + "</div></div>");
     var q = function (s) { return box.querySelector(s); }, rail = q(".vp-rail"), idle = 0, drag = false;
     var label = function (b, text) { b.setAttribute("aria-label", tr(text)); b.dataset.tip = tr(text); };
+    var shotsOf = function () { return v.vpShots ? v.vpShots() : vpShots(); }, num = function (s, i) { return (s.i != null ? s.i : i) + 1; };   // HERESY 3513
     function paint() {
       var d = isFinite(v.duration) ? v.duration : 0, t = v.currentTime || 0, f = d ? Math.min(1, t / d) : 0, pb = q('.vp-row [data-vp="play"]');
       box.classList.toggle("is-paused", v.paused);
@@ -1156,8 +1246,8 @@
       for (var i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= t + 0.5) got = Math.max(got, v.buffered.end(i));
       q(".vp-buf").style.width = (d ? Math.min(100, 100 * got / d) : 0).toFixed(3) + "%";
       q(".vp-time").textContent = vpClock(t) + " / " + vpClock(d);
-      var at = mini ? -1 : vpShotAt(t), sh = vpShots()[at];
-      q(".vp-chap").textContent = sh ? "· " + (at + 1) + " · " + (sh.section || "") + (sh.words ? " · " + sh.words : "") : "";
+      var at = mini ? -1 : vpShotAt(t, shotsOf()), sh = shotsOf()[at];
+      q(".vp-chap").textContent = sh ? "· " + num(sh, at) + " · " + (sh.section || "") + (sh.words ? " · " + sh.words : "") : "";
       var hush = v.muted || v.volume === 0, vb = q('[data-vp="vol"]');
       vb.innerHTML = vpSvg(hush ? "mute" : "vol"); label(vb, hush ? "Unmute (m)" : "Mute (m)");
       if (document.activeElement !== q(".vp-volr")) q(".vp-volr").value = hush ? 0 : v.volume;
@@ -1167,12 +1257,12 @@
       label(q('[data-vp="theatre"]'), th ? "Default view (t)" : "Theatre (t)");
     }
     function chaps() {
-      var d = isFinite(v.duration) ? v.duration : 0, sh = mini ? [] : vpShots();
+      var d = isFinite(v.duration) ? v.duration : 0, sh = mini ? [] : shotsOf();
       q(".vp-chaps").innerHTML = d && sh.length > 1 ? sh.slice(1).map(function (s) { return '<i style="left:' + (100 * s.t0 / d).toFixed(3) + '%"></i>'; }).join("") : "";
     }
     function seek(t) { var d = isFinite(v.duration) ? v.duration : 0; if (d) v.currentTime = Math.max(0, Math.min(d - 0.05, t)); paint(); }
     function shot(dir) {
-      var sh = vpShots(), at = vpShotAt(v.currentTime);
+      var sh = shotsOf(), at = vpShotAt(v.currentTime, sh);
       if (!sh.length) return seek(v.currentTime + dir * 10);
       if (dir < 0 && at >= 0 && v.currentTime - sh[at].t0 > 2) return seek(sh[at].t0);   // as YouTube: back to this shot's start first
       seek(sh[Math.max(0, Math.min(sh.length - 1, at + dir))].t0 + 0.01);
@@ -1215,9 +1305,9 @@
     q(".vp-volr").addEventListener("input", function () { v.volume = +this.value; v.muted = +this.value === 0; });
     rail.addEventListener("pointerdown", function (e) { drag = true; box.classList.add("is-dragging"); try { rail.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } seek(at(e) * (v.duration || 0)); });
     rail.addEventListener("pointermove", function (e) {
-      var d = isFinite(v.duration) ? v.duration : 0, t = at(e) * d, i = mini ? -1 : vpShotAt(t), sh = vpShots()[i], tip = q(".vp-tip"), r = rail.getBoundingClientRect();
+      var d = isFinite(v.duration) ? v.duration : 0, t = at(e) * d, i = mini ? -1 : vpShotAt(t, shotsOf()), sh = shotsOf()[i], tip = q(".vp-tip"), r = rail.getBoundingClientRect();
       tip.querySelector("b").textContent = vpClock(t);
-      tip.querySelector("span").textContent = sh ? (i + 1) + " · " + (sh.words || sh.section || "") : "";
+      tip.querySelector("span").textContent = sh ? num(sh, i) + " · " + (sh.words || sh.section || "") : "";
       tip.style.left = Math.max(60, Math.min(r.width - 60, at(e) * r.width)) + "px";
       if (drag) seek(t);
     });
@@ -1279,7 +1369,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("#vdSideTabs [data-vdside]"), function (b) { b.setAttribute("aria-pressed", b.dataset.vdside === SIDE.filter ? "true" : "false"); });
     var words = SIDE.q.toLowerCase().split(/\s+/).filter(Boolean), cur = state.take && state.take.name;
     var plans = SIDE.plans.filter(function (p) { var hay = String(p.title || p.name).toLowerCase(); return words.every(function (w) { return hay.indexOf(w) >= 0; }); });
-    if (SIDE.filter === "clips") plans = plans.filter(function (p) { return (p.clip && p.clip.exists) || (p.animatic && p.animatic.exists); });
+    if (SIDE.filter === "clips") plans = plans.filter(function (p) { return (p.clip && p.clip.exists) || (p.animatic && p.animatic.exists) || (p.reel && p.reel.exists); });
     var unknown = SIDE.err && !SIDE.plans.length;          // HERESY 2208: not 0 when the list could not be read
     // HERESY 2221: the plans kept from before a failed read stand under the failure's own line
     var stale = SIDE.err && SIDE.plans.length ? '<p class="row-hint vd-side-none">' + esc(tr("The plans could not be read: {0}").replace("{0}", SIDE.err)) + "</p>" : "";
@@ -1299,6 +1389,7 @@
       var fr = (p.frames || [])[0], img = fr ? frameUrl(p.name, fr.f) : artOf(p.name);
       var films = (p.clip && p.clip.exists ? '<button type="button" class="vd-film-btn" data-vdside-play="clip" data-tip="' + esc(tr("Play the clip")) + '">▶ ' + esc(tr("Clip")) + "</button>" : "") +
         (p.animatic && p.animatic.exists ? '<button type="button" class="vd-film-btn" data-vdside-play="animatic" data-tip="' + esc(tr("Play the animatic")) + '">▶ ' + esc(tr("Animatic")) + "</button>" : "");
+      if (p.reel && p.reel.exists) films += '<button type="button" class="vd-film-btn" data-vdside-play="reel" data-tip="' + esc(tr("Play the reel")) + '">▶ ' + esc(tr("Reel")) + "</button>";   // HERESY 3513
       return '<div class="vd-tile' + (p.name === cur ? " is-on" : "") + '" data-vdside-take="' + esc(p.name) + '" role="button" tabindex="0">' +
         '<span class="vd-tile-pic"><img src="' + esc(img) + '" alt="" loading="lazy"></span>' +
         '<span class="vd-tile-name" translate="no">' + esc(p.title || p.name) + "</span>" +
@@ -1319,7 +1410,7 @@
   // HERESY 2392 (Viktor 11.11.2026: «Клип» in the Clips tab played the clip but left it out of sight): the film asked for comes into the left viewer
   // (and, under 1600 px, the left viewer into sight) before it plays
   function sidePlay(kind) {                               // the room's own film, once it is the take's
-    var v = $(kind === "clip" ? "vdClipVideo" : "vdAnimVideo"), box = $(kind === "clip" ? "vdClipBox" : "vdAnim"), src = v ? v.getAttribute("src") || "" : "";
+    var v = $(FILMS[kind][1]), box = $(FILMS[kind][0]), src = v ? v.getAttribute("src") || "" : "";
     if (!v || !box || !box.dataset.has || !state.take || src.indexOf("name=" + encodeURIComponent(state.take.name) + "&") < 0) return false;
     srcShow(kind); monOne("src");
     var mon = $("vdMonSrc"); if (mon) mon.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -1612,7 +1703,7 @@
       if (tv.dataset.src !== vsrc) { tv.dataset.src = vsrc; if (vsrc) tv.src = vsrc; else tv.removeAttribute("src"); }
       tv.hidden = !vsrc;
       if (vsrc) {
-        var want = Math.max(0, t - s.t0), playing = tlMine() && au && !au.paused;
+        var want = Math.max(0, window.HeresyVideo.lips ? window.HeresyVideo.lips.late(s, t) : t - s.t0), playing = tlMine() && au && !au.paused;
         if (playing && tv.paused) { try { tv.currentTime = want; } catch (e) { /* not ready */ } tv.play().catch(function () {}); }
         else if (playing && Math.abs(tv.currentTime - want) > 0.3) { try { tv.currentTime = want; } catch (e) { /* not ready */ } }
         else if (!playing) { if (!tv.paused) tv.pause(); if (Math.abs((tv.currentTime || 0) - want) > 0.05) { try { tv.currentTime = want; } catch (e) { /* not ready */ } } }
@@ -1953,7 +2044,7 @@
       if (state.take !== t) return;
       var active = (b.jobs || []).filter(function (j) { return j.state === "queued" || j.state === "running"; }).length;
       var fewer = state.h3 && state.h3.active > active;
-      state.h3 = { jobs: b.jobs || [], active: active, ready: b.ready, missing: b.missing || [] };
+      state.h3 = { jobs: b.jobs || [], active: active, ready: b.ready, missing: b.missing || [], voice: b.voice };   // HERESY 3517
       h3Paint();
       if (fewer) api("/video/plan?name=" + encodeURIComponent(t.name)).then(function (p) { if (state.take === t && !state.dirty) { state.plan = p; paint(); } });   // a shot came
       if (active) state.h3timer = setTimeout(h3Load, 5000);
@@ -2007,11 +2098,13 @@
   function shootMenu(i, anchor) {
     var s = state.plan && state.plan.shots[i], r = anchor.getBoundingClientRect();
     if (!s || !window.HeresyMenu) return shoot([i], "draft");
+    var fmt = state.plan.format, turned = function (w) {   // HERESY 3514: the size said as it is filmed
+      return fmt === "9:16" ? w.replace("1280 × 704", "704 × 1280").replace("832 × 480", "480 × 832") : fmt === "1:1" ? w.replace("1280 × 704", "896 × 896").replace("832 × 480", "640 × 640") : w; };
     window.HeresyMenu.open(r.left, r.bottom + 4, [
       { label: "Draft · 8 steps, 1280 × 704", icon: "🎬", action: function () { shoot([i], "draft"); } },   // HERESY 2356: 704p, the faces' own cells
       { label: "Fast · 8 steps, 832 × 480", icon: "🎬", action: function () { shoot([i], "fast"); } },
       { label: "Final · 28 steps, 1280 × 704", icon: "🎞", action: function () { shoot([i], "final"); } }   // HERESY 2361: the draft's size, 28 steps
-    ].concat(s.video ? [{ sep: true },
+    ].map(function (x) { x.label = turned(tr(x.label)); x.raw = true; return x; }).concat(window.HeresyVideo.lips ? window.HeresyVideo.lips.items(i) : []).concat(s.video ? [{ sep: true },
       { label: "Upscale · 7B sharp, 1080p", icon: "\u21ee", action: function () { upscale([i], "7b", 1080); } },   // HERESY 1876b
       { label: "Upscale · 7B sharp, 1440p", icon: "\u21ee", action: function () { upscale([i], "7b", 1440); } },
       { label: "Upscale · 7B sharp fp8, 1080p (faster)", icon: "\u21ee", action: function () { upscale([i], "7b-fp8", 1080); } },   // HERESY 2324
@@ -2116,9 +2209,10 @@
     if (!box || !ta) return;
     box.hidden = !h;
     if (!h) return;
-    var key = h.run + "/" + h.file;
+    var key = h.photos ? "photos/" + h.agreed : h.run + "/" + h.file;   // HERESY 3516
     if (document.activeElement !== ta && !(state.dirty && box.dataset.hero === key)) ta.value = h.words || "";
     box.dataset.hero = key;
+    if (sk) sk.hidden = !!h.photos;                       // HERESY 3516: a person's own photographs: a person's skin
     var human = state.heroHuman !== undefined ? state.heroHuman : (typeof h.human === "boolean" ? h.human : !NOT_SKIN.test(ta.value));
     if (sk) sk.setAttribute("aria-pressed", human ? "true" : "false");
   }
@@ -2126,10 +2220,11 @@
     var el = $("vdHero"), h = state.plan && state.plan.hero;
     heroWordsPaint(h);                                    // HERESY 2356
     if (!el) return;
-    el.innerHTML = (h ? '<img class="vd-hero-pic" src="/lab/artist/file?id=' + encodeURIComponent(h.run) + "&file=" + encodeURIComponent("thumbs/" + String(h.file).replace(/\.png$/, ".jpg")) + '" alt="" />'
+    var ph = window.HeresyVideo && window.HeresyVideo.photos ? window.HeresyVideo.photos.row() : { pics: "", more: "", gone: "" };   // HERESY 3516: from his own photographs
+    el.innerHTML = (h && h.photos ? ph.pics : h ? '<img class="vd-hero-pic" src="/lab/artist/file?id=' + encodeURIComponent(h.run) + "&file=" + encodeURIComponent("thumbs/" + String(h.file).replace(/\.png$/, ".jpg")) + '" alt="" />'
       : '<span class="vd-none">' + esc(tr("No hero yet: every shot is drawn from its words")) + "</span>") +
-      '<button type="button" class="btn ghost small" data-vdheropick="1">' + esc(tr(h ? "Another hero" : "Pick the hero")) + "</button>" +
-      (h ? '<button type="button" class="btn ghost small" data-vdherooff="1">' + esc(tr("Take the hero off")) + "</button>" : "");
+      '<button type="button" class="btn ghost small" data-vdheropick="1">' + esc(tr(h ? "Another hero" : "Pick the hero")) + "</button>" + ph.more +
+      (h ? '<button type="button" class="btn ghost small" data-vdherooff="1">' + esc(tr("Take the hero off")) + "</button>" : "") + ph.gone;
   }
   function heroOff() {
     var t = state.take;
@@ -2238,9 +2333,11 @@
     if (!$("view-video") || wire.done) return;
     wire.done = true;
     vpAttach($("vdAnimVideo")); vpAttach($("vdClipVideo"));   // HERESY 1860
+    plus("wire");                                         // HERESY 3513
+    if ($("vdFilmStop")) $("vdFilmStop").addEventListener("click", filmStop);
     // HERESY 2592 (UIX audit №80, №97: eight lists of the system's own in «Animatic and clip», the cuts' list in the bar): the Studio's overlay picker
     // (heresy-menu.js HeresyChoices), the select kept as what the code reads and writes, a button standing for it; the shots' own lists stay as they are
-    if (window.HeresyChoices) ["vdCutsOn", "vdPlaces", "vdClipWords", "vdClipTitleStyle", "vdClipBetween", "vdClipEvery", "vdClipShape", "vdClipReframe", "vdClipMatch", "vdClipUp"].forEach(function (id) {
+    if (window.HeresyChoices) ["vdCutsOn", "vdPlaces", "vdFormat", "vdClipWords", "vdClipTitleStyle", "vdClipBetween", "vdClipEvery", "vdClipShape", "vdClipReframe", "vdClipMatch", "vdClipUp"].forEach(function (id) {
       var s = $(id);
       if (s) { s.dataset.hcPick = "1"; window.HeresyChoices.enhance(s); }
     });
@@ -2337,7 +2434,7 @@
       if (t) window.HeresyVideo.take(t);
     });
     $("vdMake").addEventListener("click", make);
-    $("vdWrite").addEventListener("click", write);
+    $("vdWrite").addEventListener("click", function () { write(); });
     $("vdSave").addEventListener("click", save);
     $("vdExport").addEventListener("click", storyboard);
     if ($("vdCutsOn")) $("vdCutsOn").addEventListener("change", function () { cutsOn(this.value); });   // HERESY 1947; 2262: how strictly
@@ -2365,7 +2462,7 @@
     }
     if ($("vdClipBetween")) $("vdClipBetween").addEventListener("change", function () { sideKeep("yue2.vdClipBetween", this.value === "cut" ? "" : this.value); });
     try { if ($("vdClipShape")) $("vdClipShape").value = localStorage.getItem("yue2.vdClipShape") || "16:9"; } catch (e) { /* private window */ }   // HERESY 1917
-    if ($("vdClipShape")) $("vdClipShape").addEventListener("change", function () { sideKeep("yue2.vdClipShape", this.value === "16:9" ? "" : this.value); clipLoad(); });
+    if ($("vdClipShape")) $("vdClipShape").addEventListener("change", function () { if (!ownShape(state.plan)) sideKeep("yue2.vdClipShape", this.value === "16:9" ? "" : this.value); clipLoad(); });   // HERESY 3514: a shaped plan's list is its own
     [["vdClipEvery", "yue2.vdClipEvery", "sections"], ["vdClipReframe", "yue2.vdClipReframe", "hand"], ["vdClipTitleStyle", "yue2.vdClipTitleStyle", "centre"], ["vdClipWords", "yue2.vdClipWords", "lines"], ["vdClipMatch", "yue2.vdClipMatch", "none"], ["vdClipUp", "yue2.vdClipUp", "lanczos"]].forEach(function (x) {   // HERESY 2356: the upscale   // HERESY 2243, 2244, 2246; 2248, 2249
       var el = $(x[0]);
       if (!el) return;
@@ -2393,6 +2490,13 @@
       if (e.target.closest("[data-vdpickdisk]")) { pickDisk(); return; }
       if (e.target.closest("[data-vdpickoff]")) { pickOff(); return; }
       if (e.target.closest("[data-vdpickx]")) { pickClose(); return; }
+      if (e.target.closest("[data-vdpickgo]")) {             // HERESY 3514
+        pickClose();
+        if (window.HeresyVideo.film) window.HeresyVideo.film.close();
+        var at = document.querySelector('.topbar [data-tab="artist"]');
+        if (at) at.click();
+        return;
+      }
       var hp = e.target.closest("[data-vdheropick]"), ho = e.target.closest("[data-vdherooff]"), ht = e.target.closest("[data-vdherotg]");   // HERESY 1913
       if (hp) { if (pickAt === HERO_PICK) pickClose(); else pickOpen(HERO_PICK, hp); return; }
       if (ho) { heroOff(); return; }
@@ -2413,6 +2517,8 @@
     document.addEventListener("play", owner, true);        // HERESY 1860; 2392: one sound in the room, every player of the page heard (play does not bubble)
     $("vdMonitors").addEventListener("click", function (e) {   // HERESY 2392: the left viewer's switch, the one-viewer switch, the light copy
       var s = e.target.closest("[data-vdsrc]"), o = e.target.closest("[data-vdone]");
+      var x = e.target.closest("[data-vdother]");          // HERESY 3514: a clip of another shape
+      if (x) return otherShow(x.dataset.vdother, !!x.dataset.vddraft);
       if (s) return srcShow(s.dataset.vdsrc);
       if (o) return monOne(o.dataset.vdone);
       if (e.target.closest("#vdLight")) lightSet(!MON.light);
@@ -2424,6 +2530,12 @@
     monOne("src"); srcPaint();
   }
   window.HeresyVideo = {
+    kit: { state: state, api: api, say: say, tr: tr, esc: esc, settled: settled, paint: paint, write: write, collect: collect, attach: vpAttach, show: srcShow, srcPaint: srcPaint, one: monOne,
+      clipVal: clipVal, clipSay: clipSay, lookSent: lookSent, now: tlNow, clock: vpClock, side: sideSoon, plus: function (m) { PLUS.push(m); },   // HERESY 3513
+      make: make, clipBody: clipBody, clipLoad: clipLoad, heroIn: heroIn, picture: picturePromptOf, prompt: promptOf, written: written, pane: paneShow, shot: shotCur,   // HERESY 3514
+      pick: function (a, then) { pickOpen(HERO_PICK, a, then); }, unpick: pickClose,
+      films: function () { var el = document.activeElement; if (!(el && $("vdBody") && $("vdBody").contains(el) && el.matches("input, textarea"))) paneShow("films"); },   // where a film just made stands large enough to be seen
+      jobs: function () { framesLoad(); h3Load(); } },
     reload: function () { wire(); sideLoad(); var t = window.ruachCurrentTake ? window.ruachCurrentTake() : null; if (t !== state.take) { state.take = t; load(); } else paint(); },
     take: function (t) { wire(); if (t === state.take) return; if (state.dirty) save(); state.take = t; load(); },
     prompt: function (i) { return promptOf(i); }, follow: function (t) { follow(t); },   // HERESY 1830: for the checks

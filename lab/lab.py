@@ -40,6 +40,8 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
                                    preset a style asks for · GET /autoeq/plan?name=&preset= the gain it would have · POST /autoeq/make {names, preset,
                                    workspace} · POST /autoeq/watch {job, preset}; a version is deleted and restored by /derived/delete and /derived/restore
   GET /tail/marks                   HERESY 2056: the takes whose tail guard found the sound back after a silence (kept words only)
+  GET /voice?name=TAKE&run=1       HERESY 3530: a voice looked for in an instrumental (voiceguard.py), the lowest of the jobs; GET /voice/marks
+                                   the takes one was heard in; POST /voice/off lets the waiting ones go
   GET /tail?name=TAKE              HERESY 1836: where the take's sound comes back after a silence in its last half minute (tailguard.py):
                                    {seconds, suggest, gap, back, why}, suggest null when its end is clean
   GET /arts                        HERESY 1120: every take that has artwork (name -> its key, HERESY 2139), the ones being drawn;
@@ -95,7 +97,12 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   POST /derived/delete             {name, id, with_children}: a branch into its take's derived/.trash/ (409: the children it has) (1527)
   POST /derived/restore · /empty   {name, id} back to the tree · {name} the take's trash gone for good (1527)
   GET /audio/devices               the audio interfaces, physical and virtual, and the gateway's choice (1512)
-  POST /audio/gateway              {out, in, rate}: the analog gateway's devices (user/audio.json) (1512)
+  POST /audio/gateway              {out, in, rate, kind, out_ch, in_ch, tail_s, gear}: the analog gateway's devices (user/audio.json) (1512); what the gear is
+                                   (stereo, mono, send) and the interface's channels it hangs on (3518)
+  GET /audio/gateway               HERESY 3518: the gateway kept, its loop as last found, the gain a print kept, the passports, the queue, the test that runs
+  POST /audio/find {top}           «Find the loop»: two quiet chirps, from −48 dBFS up to top at most; 202, the answer in GET /audio/gateway's job (3518)
+  POST /audio/passport {top, gear} the gear's own passport, tones up to top at most · GET /audio/passport?id=[&picture=1] (3518)
+  POST /audio/stop                 what goes through the gear now ended at once: a test, or a step's pass (3518)
   POST /audio/probe                {device, rate, seconds}: an input's floor, dBFS per channel (1512)
   POST /audio/loop                 {out, in, rate, level}: a 1 kHz tone out and back: answered, gain, noise, THD (1514)
   GET /banks[?fresh=1]             the shelf of banks, each its card: kind, licence, may ship, author, its .sfz, its size (2006)
@@ -108,13 +115,15 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
                                    Generate, one file per base title in KIT/writer-versions/ (1519)
   POST /refiner/profiles           {op: save|delete, name, setup} (1515)
   GET /file?name=TAKE&path=derived/…     a derived file, with Range (the page's players seek)
+  GET /radio/state … · POST /radio/air …       HERESY 3519: the Radio's orders and state (radio.py lists them; the room's own port 7780 has the same under
+                                   /api/radio/, radio_room.py); its sound is a system service of its own (radio_keeper.py)
   GET /history · POST /history     what was played and downloaded, the last 30 and 90 days (play_history.py, HERESY 2912)
   GET /settings · POST /settings   the page's own settings (its yue2.* keys) kept on disk in the
                                    studio's user/ folder (user/settings.json), so a cleared
                                    browser or another device gets them back
   GET /catalog · POST /collection   the Collection: every take with what is made from it, hidden,
                                    workspaces (user/collection.json); ops hide/show/ws-*/trash-days
-  GET /trash · POST /trash         takes in KIT/trash/DATE/: list; move, restore, empty (asked first)
+  GET /trash · POST /trash         takes in KIT/trash/DATE/: list; move, restore, empty (asked first); gone {names}: takes deleted past it, what was made for them too (3514)
   GET /catalog/sizes               each take's room on disk and the trash's (take_sizes.py, HERESY 3341): the last count at once, the next in a thread
   POST /export · GET /export?id · GET /exportfile?id    a ZIP of chosen takes, built as a job
   POST /dawproject {name, midi, marks}   the take as a DAWproject in its derived/ (the engine serves it): mix + stems; a GET answers 405 (HERESY 2338);
@@ -287,6 +296,7 @@ import peakedge  # noqa: E402   HERESY 2022: the family tree's wave and the old 
 import gpu_roles  # noqa: E402   HERESY 1091
 import gpu_guard  # noqa: E402   HERESY 1112
 import cards_busy  # noqa: E402   HERESY 3020: the cards busy, said in words and offered as a choice
+import card_needs  # noqa: E402   HERESY 3533: what each model job asks of a card, measured or marked as documented
 import api  # noqa: E402   HERESY 1116
 import dawbridge  # noqa: E402   HERESY 1102
 import rpp  # noqa: E402   HERESY 1104
@@ -325,7 +335,10 @@ import autoeq  # noqa: E402   HERESY 3476: a take's equalized versions B
 import eqlib  # noqa: E402   HERESY 3307: the players' equalizer's bands and ranges, for the curves kept in the library of presets
 import daw_play  # noqa: E402   HERESY 2865: the DAW's Forge way, the mix rendered in pieces and played as a file
 import note_lanes  # noqa: E402   DAW Ф3 · 08: a lane of notes played by an instrument of the Studio
+import analog_desk  # noqa: E402   HERESY 3518: the analog gateway's desk: find the loop, the gear's passport, Stop
 import audio_io  # noqa: E402   HERESY 1512: the audio interfaces, physical and virtual, and the analog gateway's choice
+import radio  # noqa: E402   HERESY 3519: the Radio's settings, plan and routes; its sound is a system service of its own (radio_keeper.py)
+import radio_room  # noqa: E402   HERESY 3519: its room at an address of its own (7780)
 import refiner_profiles  # noqa: E402   HERESY 1515: the Refiner's setups by name
 import creator_versions  # noqa: E402   HERESY 1519: the Creator's words on each Generate, apart from the takes
 import derived_trash  # noqa: E402   HERESY 1527: a branch into its take's trash and back
@@ -336,6 +349,8 @@ import h3_shots  # noqa: E402   HERESY 1868: the Videographer's shots made alive
 import vram  # noqa: E402   HERESY 2899: everything the Studio holds in a card's memory, in any room, listed and let go from the bar
 import frames_job  # noqa: E402   HERESY 1913: the Artist draws a plan's shots
 import upscale_shots  # noqa: E402   HERESY 1876b: and made larger by SeedVR2
+import hero_photos  # noqa: E402   HERESY 3516: a hero from two photographs
+import vg_film  # noqa: E402   HERESY 3514: «Film it for me», four answers to a draft
 import vg_night  # noqa: E402   HERESY 2982: a clip's whole render as one order, tonight or now
 import file_tags  # noqa: E402   HERESY 1635: the song's tags on the downloads, before the signature
 import take_card  # noqa: E402   HERESY 3186: a take's card inside its WAV or FLAC, and a take made whole from one (2.2.0, asked only behind Engine → Defaults' switch)
@@ -369,8 +384,11 @@ import takeloop  # noqa: E402   HERESY 1325: a loop from a take
 import perf  # noqa: E402   HERESY 1821: the Studio over time (Engine → Performance)
 import videographer  # noqa: E402   HERESY 1824: the Videographer's plan of a take
 import luts  # noqa: E402   HERESY 2010: the clip's looks (3D LUTs)
+import video_gone  # noqa: E402   HERESY 3514: a take deleted for good takes its films with it
 import video_fonts  # noqa: E402   HERESY 2394: the Videographer's own fonts
 import video_looks  # noqa: E402   HERESY 3475: the titles' designed looks
+import video_reel  # noqa: E402   HERESY 3513: which part of a song makes its reel
+import video_worlds  # noqa: E402   HERESY 3515: the ready looks of the whole clip
 import muscriptor  # noqa: E402   HERESY 1834: a take, a stem or any sound into multi-instrument MIDI (MuScriptor)
 import midi_export  # noqa: E402   HERESY 2913: a take's transcription as one MIDI file on its own beats
 muscriptor.BESIDE = lambda: training_now()   # HERESY 2914: its program behind a training (nice 19, 8 threads)
@@ -378,6 +396,7 @@ import orchestra  # noqa: E402   HERESY 1881–1884: the MIDI orchestra: a stem'
 import byte_ranges  # noqa: E402   HERESY 2088: the lab's files sent as a file server sends them
 import debugbundle  # noqa: E402   HERESY 2054: the debug journal's bundle (scrubbed, guarded; sent only on the user's word)
 import tailguard  # noqa: E402   HERESY 1836: where a take's sound comes back after a silence at its end
+import voiceguard  # noqa: E402   HERESY 3530: a voice heard in an instrumental
 import takeedit  # noqa: E402   HERESY 1356: a take cropped, a section taken out, its speed changed: a new take
 import takechanges  # noqa: E402   HERESY 1358: where a take's music changes; a slice of its spectrogram
 import civitai_fetch  # noqa: E402   HERESY 1360: an adapter from Civitai on the user's word, with their own key
@@ -666,6 +685,12 @@ def free_gpu(need=None, role="jobs", why="a lab job", only=None, claim=True, unl
         if only is not None:                            # HERESY 1370b: that card or none (a kept painter's)
             allowed, back = [c for c in allowed if c == only] if allowed else [only], False
         card, cards = _pick(allowed, back, need, claim, held)
+        if not card:
+            # HERESY 3533: a card too small is not a busy one, no waiting and no unloading ends it: said so, before the idle engine is asked for its
+            # models (3354's lesson at the Trainer's start). With spill any card may take it
+            most, limited = gpu_guard.ceiling(cards, () if back else allowed)
+            if most and need > most:
+                raise cards_busy.CardTooSmall(need, most, limited, why if why != "a lab job" else "this")
         if not card and only is None and unload and engine_unload(why):   # HERESY 1297: the idle engine's models make room, then the guard again
             card, cards = _pick(allowed, back, need, claim, held)
     except (OSError, subprocess.SubprocessError) as e:
@@ -699,18 +724,65 @@ def torch_sees_cards():
     return _TORCH_CARDS[0]
 
 
-def card_or_processor(need):
+def card_or_processor(need, why=""):
     """HERESY 2984 (the Windows VM's run of every model, 25.11.2026: the Refiner's stems and upscale refused with «no nvidia-smi here»): a
     card for a model job as free_gpu gives it, or (None, None) on a machine with no NVIDIA card at all, where the processor is the one way
     there is (as 2677's split of a backing). Cards that are there but busy are refused aloud, as before."""
     if not torch_sees_cards():                        # HERESY 2986: torch here reads on the processor: no card named, held or emptied for it
         return None, None
     try:
-        return free_gpu(need)
+        return free_gpu(need, **({"why": why} if why else {}))
     except RuntimeError as e:
-        if str(e) != winx.NO_NVSMI:
+        if not winx.no_card(e):                       # HERESY 3534: nvidia-smi here and no card listed is no card too
             raise
         return None, None
+
+
+_TORCH_HERE = {"at": 0.0, "v": None}
+
+
+def torch_here():
+    """HERESY 3537: whether the lab's Python has PyTorch at all (the AppImage carries none): asked of it once, a «no» again after a minute (it may be
+    installed meanwhile). When it cannot be asked: True, and the job itself says what fails."""
+    if _TORCH_HERE["v"] or (_TORCH_HERE["v"] is False and time.time() - _TORCH_HERE["at"] < 60):
+        return _TORCH_HERE["v"]
+    try:
+        p = subprocess.run([str(LAB_PY), "-c", "import importlib.util as u; print(bool(u.find_spec('torch')))"], capture_output=True, text=True, timeout=60,
+                           stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+        said = (p.stdout or "").strip().splitlines()[-1:]
+    except (OSError, subprocess.SubprocessError):
+        said = []
+    if said not in (["True"], ["False"]):
+        return True
+    _TORCH_HERE.update(at=time.time(), v=said == ["True"])
+    return _TORCH_HERE["v"]
+
+
+def job_ceiling():
+    """HERESY 3533: (MB, limited), the most a job of the lab could have on a card given to it, however empty (gpu_guard.ceiling); (0, False) with no
+    card and where the cards cannot be read."""
+    try:
+        return gpu_guard.ceiling(gpu_guard.snapshot(), gpu_roles.load(KIT, training.gpus()).get("jobs") or [])
+    except (OSError, subprocess.SubprocessError, RuntimeError, ValueError):
+        return 0, False
+
+
+def needs_card(what, need=0, kind="", name=""):
+    """HERESY 3534: a room that runs on an NVIDIA card alone, asked before anything is queued: NoCard on a computer with none (what does work there
+    named), CardTooSmall, its offer made, where no card here holds NEED even empty. Cards there and busy, or not read now, pass: the room's own way
+    says those."""
+    try:
+        cards = gpu_guard.snapshot()
+    except RuntimeError as e:
+        if winx.no_card(e):
+            raise cards_busy.no_card(what)
+        return
+    except (OSError, ValueError, subprocess.SubprocessError):   # a card that says «[N/A]» for its memory is there
+        return
+    if need:
+        most, limited = gpu_guard.ceiling(cards, gpu_roles.load(KIT, training.gpus()).get("jobs") or [])
+        if most and need > most:
+            raise cards_busy.CardTooSmall(need, most, limited, what).offer(kind or "job", name)
 
 
 CARDS_UNREAD = ""     # HERESY 3464 (the audit, 17.12.2026): why more_gpus could not read the cards last time (nvidia-smi failed), "" when it could
@@ -761,15 +833,19 @@ def wait_card(job, need, what, held=None, offer=None, until=None):
     try:                                               # HERESY 1331: a job no card here could take even empty is refused at once
         allowed = gpu_roles.load(KIT, training.gpus()).get("jobs") or []
         # HERESY 1386: a card's VRAM limit is its ceiling for good (a job above it waited for ever, and a painter that could stream
-        # from RAM never did): the largest card is the largest ceiling, its size or its limit
-        cards = [c for c in gpu_guard.snapshot() if c["ok"] and (c["index"] in allowed or not allowed)]
-        biggest = max([min(c["total_mb"], c["limit_mb"]) if c.get("limit_mb") else c["total_mb"] for c in cards] or [0])
-        limited = any(c.get("limit_mb") and c["limit_mb"] < c["total_mb"] for c in cards)
-    except (OSError, subprocess.SubprocessError, RuntimeError):
-        biggest, limited = 0, False
-    if biggest and need > biggest - gpu_guard.SPARE_MB:
-        raise RuntimeError(f"no card here can take this (it needs {need} MB; the largest card holds {biggest} MiB" + (" under its limit" if limited else "") +
-                           f", {gpu_guard.SPARE_MB} of them the CUDA runtime's): fewer adapters, a smaller quant, or a larger card")
+        # from RAM never did): the largest card is the largest ceiling, its size or its limit. HERESY 3533: a card a stranger's service holds counts
+        # too (it is busy, not small: the service may leave)
+        most, limited = gpu_guard.ceiling(gpu_guard.snapshot(), allowed)
+    except RuntimeError as e:
+        if winx.no_card(e):                            # HERESY 3534: no card at all: three hours in the queue would bring none
+            raise cards_busy.no_card(what.split(" \u00b7 ")[0])
+        most, limited = 0, False
+    except (OSError, subprocess.SubprocessError):
+        most, limited = 0, False
+    if most and need > most:
+        raise cards_busy.CardTooSmall(need, most, limited, words=f"no card here can take this (it needs {need} MB; the largest card holds {most + gpu_guard.SPARE_MB} MiB"
+                                      + (" under its limit" if limited else "") + f", {gpu_guard.SPARE_MB} of them the CUDA runtime's): fewer adapters, a smaller quant, or a larger card")
+    unread = 0                                         # HERESY 3534: looks in a row that could not read the cards at all
     while True:
         if job.get("cancel"):
             raise Cancelled(OFF_QUEUE)
@@ -783,6 +859,13 @@ def wait_card(job, need, what, held=None, offer=None, until=None):
             job.pop("busy", None)
             return got
         except RuntimeError as e:
+            if isinstance(e, cards_busy.CardTooSmall):    # HERESY 3533: a limit set meanwhile, or the large card gone: no wait ends it
+                raise
+            if winx.no_card(e):
+                raise cards_busy.no_card(what.split(" \u00b7 ")[0])
+            unread = 0 if isinstance(e, cards_busy.CardsBusy) else unread + 1
+            if unread >= UNREAD_LOOKS:                 # a driver that does not answer frees no card: said after a minute, not after three hours
+                raise RuntimeError(f"the cards could not be read {unread} times in a row, so nothing here waits for them: {e}")
             if time.time() - t0 > ART_WAIT_S:
                 raise RuntimeError(f"no card came free in {ART_WAIT_S // 3600} hours: {e}")
             job["waiting"] = str(e)
@@ -795,6 +878,7 @@ def wait_card(job, need, what, held=None, offer=None, until=None):
 
 
 CARD_LOOK_S = 10                   # HERESY 3020: how often a job that waits for a card asks the guard again
+UNREAD_LOOKS = 6                   # HERESY 3534: so many looks in a row that cannot read the cards end a wait
 
 
 @contextlib.contextmanager
@@ -806,16 +890,19 @@ def card_turn(job, need, kind, name, what, cpu=False, mode=""):
     hw = job.get("hw") or ""
     while True:
         if hw == "wait":
-            wait_card(job, need, what)
+            try:
+                wait_card(job, need, what)
+            except cards_busy.CardTooSmall as e:       # HERESY 3533: said at once, with what this job can do instead
+                raise e.offer(kind, name, cpu, mode)
         with turn(job):
             job["status"] = "running"
             if hw == "cpu" and cpu:
                 gpu = None
             else:
                 try:
-                    gpu, _free = card_or_processor(need)
+                    gpu, _free = card_or_processor(need, ACT_SAY.get(kind, ""))
                 except cards_busy.CardsBusy as e:
-                    if hw == "wait":                   # taken meanwhile: back to waiting
+                    if hw == "wait" and not isinstance(e, cards_busy.CardTooSmall):   # taken meanwhile: back to waiting
                         job["status"] = "queued"
                         continue
                     raise e.offer(kind, name, cpu, mode)
@@ -889,20 +976,22 @@ def cards_ask(kind, name, mode=""):
     """HERESY 3020: GET /cards/ask: whether a job of that kind would find a card now, asked before it is sent (a look: nothing claimed, the engine's
     models left where they are): {"free": true}, or {"busy": the offer} for the page's dialog. The idle engine's models on a card make room when the
     job asks itself: then free, and the job says it if they did not."""
-    need, cpu = CARD_KINDS.get(kind, (None, False))
-    if not need:
+    if kind not in CARD_KINDS:
         raise ValueError("kind is " + ", ".join(CARD_KINDS))
+    need, cpu = CARD_KINDS[kind][0](mode), CARD_KINDS[kind][1]
     if not torch_sees_cards():
         return {"free": True, "processor": True}
     try:
         gpu, _free = free_gpu(need, why=kind, claim=False, unload=False)
         return {"free": True, "gpu": gpu}
+    except cards_busy.CardTooSmall as e:               # HERESY 3533: the engine's models leaving would not make it larger
+        return {"busy": e.offer(kind, name, cpu, mode).busy}
     except cards_busy.CardsBusy as e:
         if engine_room(need):                          # HERESY 3020 (the review): only when its models leaving would make room
             return {"free": True, "engine": True}
         return {"busy": e.offer(kind, name, cpu, mode).busy}
     except RuntimeError as e:
-        if str(e) == winx.NO_NVSMI:
+        if winx.no_card(e):
             return {"free": True, "processor": True}
         raise
 
@@ -936,7 +1025,9 @@ def engine_room(need):
     return any(i in allowed and i in cards and i not in other and int(cards[i].get("room_mb") or 0) - less.get(i, 0) + mb >= need for i, mb in engine.items())
 
 
-CARD_KINDS = {"stems": (8000, True), "upscale": (11000, True)}   # HERESY 3020: (MB, runs on the processor too) of the jobs the page asks about first
+# HERESY 3020: (MB by its mode, runs on the processor too) of the jobs the page asks about first; HERESY 3533: by card_needs.py, as the jobs themselves ask
+CARD_KINDS = {"stems": (lambda mode: card_needs.stems(mode if mode in ("vocals", "four", "six", "eight") else "vocals"), True),
+              "upscale": (lambda mode: card_needs.upscale(job_ceiling()[0])[0], True)}
 
 
 LORA_LOCK = threading.Lock()
@@ -955,6 +1046,19 @@ def lora_cache(save=None):
         return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def heard_on(raw, name, gpu, why):
+    """HERESY 3532: (card, words) a Whisper job's answer was really heard on: the processor, though a card was given, where the card could not be used
+    (its libraries, its driver, its memory); said in the activity, so the wait has its reason. raw: the answer's file, or the answer read."""
+    try:
+        w = raw if isinstance(raw, dict) else json.loads(Path(raw).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return gpu, why
+    if gpu == "cpu" or w.get("device") != "cpu":
+        return gpu, why
+    act_say(f"Whisper · {name} · heard on the processor: {w.get('why') or 'the card could not be used'}")
+    return "cpu", "on the CPU: " + (w.get("why") or "the card could not be used")
 
 
 def whisper_env(gpu=None):
@@ -1046,6 +1150,7 @@ def gpus_now():
             "studio_training": live.get(studio),
             "arc": [{"index": i, "bdf": b, "name": n, "total_mb": t} for i, b, h, n, t in gpu_live._xe_cards()],   # HERESY 1680: the Intel cards
             "engine_now": gpu_roles.engine_now(), "engines": gpu_roles.engines(KIT),   # HERESY 3109: the compute engine running and those here
+            "amd_new_now": gpu_roles.amd_new_now(),   # HERESY 3540: whether it was started with AMD's new paths (roles.amd_new is the choice saved)
             # HERESY 3114: the cards nvidia-smi and the Intel reader do not see (an AMD card, any card on Windows, a Vulkan GPU of the engine's),
             # where no NVIDIA card answers or the engine runs on Vulkan, and which of them the engine computes on
             "others": others, "studio_vk": next((c["index"] for c in others if c["engine"]), None)}
@@ -1246,6 +1351,7 @@ def gloss(name, force=False, cached_only=False, source="", job=None):
         if p.returncode != 0:
             raise RuntimeError("Whisper failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1])
     w = json.loads(Path(raw).read_text(encoding="utf-8"))
+    gpu, why = heard_on(w, name, gpu, why)               # HERESY 3532
     result = gloss_core.measure(w, req.get("lyrics", ""))
     result.update(name=name, source=source, language=lang, gpu=gpu, took=round(time.time() - t0, 1), device_note=why,
                   load_s=w.get("load_s"), listen_s=w.get("listen_s"), model="whisper-large-v3 (float16)",
@@ -1338,11 +1444,14 @@ def timing_async(name, force=False, cached_only=False, auto=False):
                     if auto and gpu == "cpu":            # HERESY 2056: the automatic check never takes the processor
                         raise RuntimeError("no card had room for the automatic check; its button runs it")
                     job["gpu"] = gpu
+                    if auto:                             # HERESY 3532: nor where the card turns out to be of no use to it
+                        env = dict(env, WHISPER_NO_CPU="1")
                     part = Path(str(words) + ".part")
                     p = subprocess.run([str(WHISPER_PY), str(HERE / "whisper_job.py"), str(audio), str(part), lang or "",
                                         str(WHISPER_DIR), "words"], env=env, capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
                     if p.returncode != 0:
                         raise RuntimeError("Whisper failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                    job["gpu"] = heard_on(part, name, gpu, why)[0]   # HERESY 3532
                     os.replace(part, words)
             job["status"] = "running"
             rows = timing.align(json.loads(Path(words).read_text(encoding="utf-8")), lyrics)
@@ -1365,6 +1474,7 @@ def timing_async(name, force=False, cached_only=False, auto=False):
                                                 str(WHISPER_DIR), "words"], env=env, capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
                             if p.returncode != 0:
                                 raise RuntimeError((p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                            heard_on(part, name, gpu, why)   # HERESY 3532
                             os.replace(part, words2)
                     rows = timing.merge(rows, timing.align(json.loads(Path(words2).read_text(encoding="utf-8")), lyrics))
                     hinted = sum(1 for r in rows if r.get("hinted"))
@@ -1427,6 +1537,7 @@ def timing_recording(data):
                                            env=env, capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
                         if r.returncode != 0:
                             raise RuntimeError("Whisper failed: " + (r.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                        job["gpu"] = heard_on(part, "a recording", gpu, why)[0]   # HERESY 3532
                         os.replace(part, words)
             rows = timing.align(json.loads(Path(words).read_text(encoding="utf-8")), lyrics)
             job.update(status="done", rows=rows, language=lang or "auto", heard=round(sum(not x["guessed"] for x in rows) / len(rows), 3))
@@ -2062,7 +2173,8 @@ def stems_async(name, mode, source="", hw="", engines=""):
         try:
             need_stems(mode, eng) if eng else need_stems(mode)   # HERESY 2986: before its turn, in words; 3085: the engines' too
             # BS-Roformer and htdemucs_ft; HERESY 2984: with no card here, the processor; HERESY 3020: busy cards offer the processor or a wait
-            with card_turn(job, 8000, "stems", name, f"{ACT_SAY['stems']} · {name}", cpu=True, mode=mode) as gpu:
+            need = card_needs.stems(mode, eng)      # HERESY 3533: this split's hungriest stage
+            with card_turn(job, need, "stems", name, f"{ACT_SAY['stems']} · {name}", cpu=True, mode=mode) as gpu:
                 env = dict(os.environ, CUDA_VISIBLE_DEVICES="" if gpu is None else str(gpu), CUDA_DEVICE_ORDER="PCI_BUS_ID")
                 tmp = d / "derived" / (did + ".part")
                 shutil.rmtree(tmp, ignore_errors=True)
@@ -2070,6 +2182,8 @@ def stems_async(name, mode, source="", hw="", engines=""):
                 if gpu is None:
                     env, cmd = behind_training(env, cmd)
                 p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=3600 * (12 if gpu is None else 1), encoding="utf-8", errors="replace")
+                if p.returncode != 0 and gpu is not None and cards_busy.ran_out(p.stderr):   # HERESY 3533
+                    raise cards_busy.OutOfRoom(need, ACT_SAY["stems"]).offer("stems", name, True, mode)
                 if p.returncode != 0:
                     raise RuntimeError("stems failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                 r = json.loads(p.stdout.strip().splitlines()[-1])
@@ -2084,7 +2198,7 @@ def stems_async(name, mode, source="", hw="", engines=""):
         except Exception as e:
             job.update(status="failed", error=str(e), **cards_busy.busy_of(e))   # HERESY 3020: the offer with it
     _spawn(work)                                        # HERESY 1962: owned as its starter
-    return dict(job, name=name)
+    return _begun(key, job, name)
 
 
 # HERESY 2677 (Viktor 18.11.2026: «Голос поверх своей минусовки … строй, раз сам предложил, и строй основательно, чтобы не возвращаться к
@@ -2115,7 +2229,7 @@ def _backing_card(why):
     except (OSError, ValueError):
         pass
     try:
-        gpu, _free = free_gpu(8000, why=why, unload=unload)
+        gpu, _free = free_gpu(card_needs.stems("vocals"), why=why, unload=unload)   # HERESY 3533: the split of the voice alone
     except RuntimeError:
         return None
     return None if gpu in held else gpu
@@ -2890,9 +3004,186 @@ def clip_async(name, labels=None, lyrics=False, between="cut", shape="16:9", tit
                               words=bool(words), match=match, primary=primary, upscale=upscale, voice=voice)   # HERESY 2248–2250; 2356; 2963
             with jobs_lock:
                 jobs.pop(key, None)
+        except videographer.Stopped:                        # HERESY 3513: by hand: the clip before it stands
+            job.update(status="cancelled", error="stopped", stage="")
         except Exception as e:
             job.update(status="failed", error=str(e))
     _spawn(work)                                        # HERESY 1962: owned as its starter
+    return dict(job, name=name)
+
+
+def film_stop(name, data):
+    """HERESY 3513: Stop for the film being cut: {reel: true} the reel, {shape, draft} the clip of that shape. It ends at the shot in hand and leaves
+    nothing half made; the film that stood there stands."""
+    key = f"video:{name}:reel"
+    if not data.get("reel"):
+        shape = str(data.get("shape") or "16:9")
+        key = f"video:{name}:clip" + ("" if shape == "16:9" else f":{shape}") + (":draft" if data.get("draft") else "")
+    with jobs_lock:
+        job = jobs.get(key)
+        if not job or job.get("status") not in ("queued", "running"):
+            return {"stopping": False}
+        job["cancel"] = True
+    return {"stopping": True}
+
+
+def film_state(key, info):
+    """HERESY 3513: a film's job as its poller reads it, (status code, body): running 202; failed 500, said for ten seconds (a second page open on the
+    take, looking a moment later, is not told «ready» of the film before it); stopped by hand, its film as it stands with `stopped`; none, info()."""
+    with jobs_lock:
+        job = jobs.get(key)
+        over = bool(job) and job.get("status") in ("failed", "cancelled")
+        if over and time.time() - job.setdefault("told", time.time()) > 10:
+            jobs.pop(key, None)
+            job, over = None, False
+    if over and job["status"] == "failed":
+        return 500, dict(job)
+    if job and not over:
+        return 202, dict(job)
+    return 200, dict(info(), **({"stopped": True} if over else {}))
+
+
+# ---- HERESY 3513: a reel of the chorus: which part of the song (video_reel.py) and the film of it (videographer.clip, span)
+REEL_HEARD, REEL_EAR = {}, []                        # {take: (its files' times, the parts, the bars, why no bars)}; the last sound heard: (its time, Ear)
+
+
+def reel_song(name):
+    """(the timing's rows, the lyrics, the take's sound, its length, what they are of) for a take whose plan is made; a ValueError says what is missing."""
+    d = take_dir(name)
+    plan = videographer.get(KIT, name)
+    if not plan.get("exists"):
+        raise ValueError("no plan for this take yet: Make the plan first")
+    audio = source_of(name, "")[0]
+    if not audio:
+        raise FileNotFoundError(f"no audio in {name}")
+    try:
+        rows = timing_async(name, cached_only=True).get("rows") or []
+    except (NotYet, ValueError):
+        rows = []
+    if not rows:
+        raise ValueError("this take's lines have no times yet: cut the plan again first")
+    lyrics = json.loads(Path(d / "request.json").read_text(encoding="utf-8")).get("lyrics", "")
+    st = os.stat(str(audio))
+    return rows, lyrics, audio, float(plan.get("seconds") or plan["shots"][-1]["t1"]), [st.st_mtime_ns, st.st_size, hash(json.dumps(rows, sort_keys=True)), hash(lyrics)]
+
+
+def reel_hear(name):
+    """The song's parts for a reel, heard once and kept while its sound, its timing and its words are the same: {parts, why, bars_error}, the bars, the ear."""
+    rows, lyrics, audio, seconds, of = reel_song(name)
+    ear = next((e for k, e in REEL_EAR if k == of[:2]), None)
+    if ear is None:
+        ear = video_reel.listen(audio)
+        REEL_EAR[:] = [(of[:2], ear)]
+    kept = REEL_HEARD.get(name)
+    if kept and kept[0] == of:
+        return kept[1], kept[2], ear
+    bars, why = [], ""
+    try:
+        bars = [float(b) for b in take_grid(name).get("bars") or []]
+    except Exception as e:                               # the breath decides then, and it is said
+        why = str(e) or e.__class__.__name__
+    out = dict(video_reel.pick(rows, lyrics, seconds, bars, ear), bars_error=why[:300], bars=len(bars))
+    REEL_HEARD[name] = (of, out, bars)
+    return out, bars, ear
+
+
+REEL_WHY = {"guessed": "the words' times are guesses: put the playhead where the reel should start",
+            "none": "no part of 15 to 30 seconds fits this song's lines: put the playhead where the reel should start"}
+
+
+def reel_parts(name, start=None):
+    """GET /video/reel?parts=1: the parts, 202 while the song is heard for the first time. HERESY 3514: &from=S, the part from there as well (`at`)."""
+    rows, words, _, seconds, of = reel_song(name)
+    kept = REEL_HEARD.get(name)
+    if kept and kept[0] == of:
+        ear = next((e for k, e in REEL_EAR if k == of[:2]), None)
+        return 200, dict(kept[1], **({"at": video_reel.at(rows, words, seconds, kept[2], ear, max(0.0, min(float(start), seconds)))} if start is not None else {}))
+    key = f"video:{name}:reelparts"
+    with jobs_lock:
+        job = jobs.get(key)
+        if job and job["status"] == "failed":
+            jobs.pop(key)
+            return 500, dict(job)
+        if job:
+            return 202, dict(job)
+        job = jobs[key] = {"status": "running", "started": time.time(), "kind": "video", "stage": "hear"}
+
+    def work():
+        try:
+            reel_hear(name)
+            with jobs_lock:
+                jobs.pop(key, None)
+        except Exception as e:
+            job.update(status="failed", error=str(e))
+    _spawn(work)
+    return 202, dict(job)
+
+
+def reel_ask(name, data, check=False):
+    """POST /video/reel {name, pick?: {t0, t1, how, section, n}, from?: s, again?, shape?, lyrics?} with the room's look, passes and upscale: the reel's job.
+    No part named: the one the reel in place shows, else the song's best. HERESY 3514: check, only checked, when «Film it for me» gives its order."""
+    old = videographer.get(KIT, name).get("reel") or {}
+    shape = videographer.reel_shape(data.get("shape") or old.get("shape"))
+    lyrics = bool(data["lyrics"]) if isinstance(data.get("lyrics"), bool) else bool(old.get("lyrics", True))
+    between, up = str(data.get("between") or "cut"), str(data.get("upscale") or "lanczos")
+    if between not in videographer.BETWEEN or up not in videographer.UPSCALE:
+        raise ValueError("the reel's passes and upscale: as the clip's")
+    look = data.get("look") if isinstance(data.get("look"), dict) else {}
+    lid = str(look.get("id") or "none")
+    if lid != "none":
+        luts.cube(KIT, lid)
+    film = {k: max(0.0, min(1.0, float(look.get(k) or 0))) for k in ("grain", "vignette", "halation", "jitter")}
+    pr = look.get("primary") if isinstance(look.get("primary"), dict) else {}
+    pr = {k: max(-1.0, min(1.0, float(pr.get(k) or 0))) for k in ("lift", "gamma", "gain", "contrast", "saturation")}
+    rows, words, audio, seconds, _ = reel_song(name)
+    part, start = None, data.get("from")
+    if isinstance(data.get("pick"), dict) or (old.get("t1") and start is None and not data.get("again")):
+        q = data["pick"] if isinstance(data.get("pick"), dict) else old
+        part = {"t0": float(q.get("t0") or 0), "t1": float(q.get("t1") or 0), "how": str(q.get("how") or "hand")[:12], "section": str(q.get("section") or "")[:60],
+                "n": int(q.get("n") or 0)}
+        if not 0 <= part["t0"] < part["t1"] <= seconds + 0.1 or not min(video_reel.LEAST, seconds) - 0.1 <= part["t1"] - part["t0"] <= video_reel.MOST + 0.1:
+            raise ValueError("the reel's part: 15 to 30 seconds inside the song")
+    elif start is not None:
+        start = max(0.0, min(float(start), seconds))
+    if check:
+        return None
+    d = take_dir(name)
+    cover = d / "artwork.jpg"
+    key = f"video:{name}:reel"
+    with jobs_lock:
+        job = jobs.get(key)
+        if job and job["status"] in ("queued", "running"):
+            return dict(job, name=name)
+        job = {"status": "running", "started": time.time(), "kind": "video", "progress": 0.0, "stage": "hear", "label": "reel"}
+        jobs[key] = job
+
+    def work():
+        try:
+            it = part
+            if it is None:
+                heard, bars, ear = reel_hear(name)
+                if start is not None:
+                    it = video_reel.at(rows, words, seconds, bars, ear, start)
+                elif heard["parts"]:
+                    it = heard["parts"][0]
+                else:
+                    job["why"] = heard["why"]
+                    raise ValueError(REEL_WHY.get(heard["why"], "no part of this song could be chosen"))
+            if job.get("cancel"):
+                raise videographer.Stopped("stopped")
+            job["reel"] = {k: it.get(k) for k in ("t0", "t1", "how", "section", "n")}
+            r = videographer.clip(KIT, name, audio, cover if cover.is_file() else None, job, rows=rows, lyrics=lyrics, words=True, titles=True, between=between,
+                                  every=bool(data.get("every")), shape=shape, look=lid, look_strength=float(look.get("strength", 1) or 0), reframe="subject",
+                                  primary=pr if any(pr.values()) else None, upscale=up, span=it, **film)
+            videographer.reel_kept(KIT, name, r["reel"])
+            act_say(f"{ACT_SAY['video']} · {name} · a reel of {r['seconds']:.0f} s ({r['reel']['shape']})")
+            with jobs_lock:
+                jobs.pop(key, None)
+        except videographer.Stopped:
+            job.update(status="cancelled", error="stopped", stage="")
+        except Exception as e:
+            job.update(status="failed", error=str(e))
+    _spawn(work)
     return dict(job, name=name)
 
 
@@ -2952,6 +3243,55 @@ def clip_job(name, data):
     shape = str(data.get("shape") or "16:9")
     with jobs_lock:
         return jobs.get(f"video:{name}:clip" + ("" if shape == "16:9" else f":{shape}") + (":draft" if data.get("draft") else ""))
+
+
+def reel_job(name):
+    """HERESY 3514: the reel's job while the lab keeps it."""
+    with jobs_lock:
+        return jobs.get(f"video:{name}:reel")
+
+
+FILM_OPS = {"clip_job": clip_job, "reel_job": reel_job, "check_clip": lambda c: clip_ask("", c, check=True)}
+
+
+def video_can(name=""):
+    """HERESY 3516, 3517: what is open in the room: a hero from two photographs (and which of them lie there now); lips to the voice. Closed until each has
+    been through a card."""
+    return {"photos": hero_photos.OPEN, "here": hero_photos.here(KIT, name), "lips": h3_shots.LIPS_OPEN}
+
+
+def lips_shoot(name, data, cards=()):
+    """HERESY 3517: POST /video/shoot {name, i | shots, prompts, lips: true, tries}: a shot filmed to its own voice."""
+    t = timing_async(name, cached_only=True)
+    out = []
+    for i in data.get("shots") or [data.get("i")]:
+        out += h3_shots.shoot_lips(KIT, name, int(i), (data.get("prompts") or {}).get(str(i)) or data.get("prompt") or "", t.get("rows") or [], t.get("language"),
+                                   h3_shots.vocal(take_dir(name)), cards, int(data.get("tries") or h3_shots.LIPS_TRIES))
+    return {"queued": out}
+
+
+def film_view(name, window=False):
+    """HERESY 3514: GET /video/film: where it stands; window: what its window asks before anything starts (the times of each way, whether the take has words,
+    whether MiniMax H3 and the painters are here)."""
+    out = vg_film.status(KIT, name, FILM_OPS)
+    if window:
+        d = take_dir(name)
+        try:
+            words = json.loads(Path(d / "request.json").read_text(encoding="utf-8")).get("lyrics", "")
+            seconds = float(json.loads(Path(d / "meta.json").read_text(encoding="utf-8")).get("seconds") or 0)
+        except (OSError, ValueError):
+            words, seconds = "", 0
+        out.update(lyrics=bool(videographer.sections_of(words)), estimate=vg_film.estimate(KIT, name, seconds), per={"words": vg_film.WORDS_S, "hero": vg_film.HERO_S, "draft": vg_film.took(KIT)}, h3=h3_shots.ready(KIT),
+                   can=video_can(name), painters={"words": vg_film.painters_missing(False), "hero": vg_film.painters_missing(True)})
+    return out
+
+
+def film_ask(name, data):
+    """HERESY 3514: POST /video/film {name, answers[, frames, shoot, clip | reel]}: the answers kept, or the order given."""
+    out = vg_film.start(KIT, name, data, dict(FILM_OPS, check_reel=lambda r: reel_ask(name, r, check=True)))
+    if data.get("frames"):
+        act_say(f"{ACT_SAY['video']} \u00b7 {name} \u00b7 «Film it for me»: the pictures" + (", MiniMax H3" if out["film"]["motion"] == "draft" else "") + f", the {'reel' if out['film']['scope'] == 'reel' else 'clip'}")
+    return out
 
 
 def clip_voice(name):
@@ -3781,17 +4121,23 @@ def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None, hw
 
     def work():
         try:
-            # UniverSR on 20 s chunks peaks near 10 GB; HERESY 2984: with no card here, the processor; HERESY 3020: busy cards offer the processor or a wait
-            with card_turn(job, 11000, "upscale", name, f"{ACT_SAY['upscale']} · {name}", cpu=True, mode=mode) as gpu:
+            # UniverSR on 20 s chunks peaks near 10 GB; HERESY 2984: with no card here, the processor; HERESY 3020: busy cards offer the processor or a wait;
+            # HERESY 3533: shorter pieces where no card here could ever hold those
+            need, chunk = card_needs.upscale(job_ceiling()[0])
+            with card_turn(job, need, "upscale", name, f"{ACT_SAY['upscale']} · {name}", cpu=True, mode=mode) as gpu:
                 tmp = d / "derived" / (did + ".part")
                 tmp.mkdir(parents=True, exist_ok=True)
                 env = dict(os.environ, CUDA_VISIBLE_DEVICES="" if gpu is None else str(gpu), CUDA_DEVICE_ORDER="PCI_BUS_ID", HF_HOME=str(HF_HOME))
+                if gpu is not None and chunk != card_needs.UPSCALE_S[0]:
+                    env["UPSCALE_CHUNK_S"] = str(chunk)
                 seeds = ",".join(str(1000 + i) for i in range(max(1, min(int(variants), 4))))
                 cmd = [str(LAB_PY), str(HERE / "upscale_job.py"), str(audio), str(tmp), mode, seeds,
                        "keep" if keep else "all"] + ([str(float(ceiling))] if ceiling is not None else [])
                 if gpu is None:
                     env, cmd = behind_training(env, cmd)
                 p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=7200 * (12 if gpu is None else 1), encoding="utf-8", errors="replace")
+                if p.returncode != 0 and gpu is not None and cards_busy.ran_out(p.stderr):   # HERESY 3533
+                    raise cards_busy.OutOfRoom(need, ACT_SAY["upscale"]).offer("upscale", name, True, mode)
                 if p.returncode != 0:
                     raise RuntimeError("upscale failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                 r = json.loads(p.stdout.strip().splitlines()[-1])
@@ -3823,14 +4169,23 @@ VAE256_NAME, VAE256_LABEL = "rs-256", "RS 256 · U1 165K · D256 60K"
 
 
 def vae256_status():
-    """whether this Studio can decode with the 256 chain: its two files, their sizes, the version's name and label"""
+    """whether this Studio can decode with the 256 chain: its two files, their sizes, the version's name and label. HERESY 3537: ok asks for PyTorch too
+    (the AppImage carries none). cuda: a card here can really run it (3533: one large enough, and a PyTorch that reads on it), so it is the Studio's
+    decoder; why, when it is not: «none» no NVIDIA card, «torch» no PyTorch, «small» no card large enough (need and card, MB), «cpu» PyTorch for the
+    processor beside the card (an old one)"""
     files = {k: VAE256_DIR / f for k, f in VAE256_FILES.items()}
     have = {k: f.is_file() for k, f in files.items()}
     try:
-        cuda = bool(gpus_state().get("cards"))        # HERESY 3437: an NVIDIA card here: the chain is the Studio's decoder (x3 v2 on the processor)
+        cards = gpus_state().get("cards")             # HERESY 3437: an NVIDIA card here: the chain is the Studio's decoder (x3 v2 on the processor)
+        cards = isinstance(cards, list) and bool(cards)
     except Exception:
-        cuda = False
-    return {"name": VAE256_NAME, "label": VAE256_LABEL, "ok": all(have.values()), "have": have, "cuda": cuda,
+        cards = False
+    torch = torch_here()
+    most = job_ceiling()[0] if cards and torch else 0
+    need = card_needs.decode256(most)[0]
+    why = "torch" if not torch else "none" if not cards else "small" if most and need > most else "" if torch_sees_cards() else "cpu"
+    return {"name": VAE256_NAME, "label": VAE256_LABEL, "ok": all(have.values()) and torch, "have": have, "torch": torch, "cuda": not why, "why": why,
+            "need": need, "card": most,
             "bytes": {k: (f.stat().st_size if f.is_file() else 0) for k, f in files.items()}, "dir": paths.ENGINE_VAE256}
 
 
@@ -3843,6 +4198,8 @@ def decode256_async(name, hw="", force=False):
     if lineage.bad_take(name) or not (OUTPUTS / name).is_dir():
         raise FileNotFoundError(f"no take {name!r}")
     st = vae256_status()
+    if not st["torch"]:                               # HERESY 3537
+        raise FileNotFoundError("the 256 chain runs on PyTorch, which this Studio's Python does not have (the AppImage carries none): the engine's own decoders sing here")
     if not st["ok"]:
         raise FileNotFoundError("the 256 chain's weights are not here: " + ", ".join(f"{paths.ENGINE_VAE256}/{VAE256_FILES[k]}" for k, v in st["have"].items() if not v))
     lat = OUTPUTS / name / "latents.f32"
@@ -3865,13 +4222,18 @@ def decode256_async(name, hw="", force=False):
     def work():
         tmp = OUTPUTS / (out.name + ".part")
         try:
-            with card_turn(job, 6000, "decode256", name, f"{ACT_SAY['decode256']} · {name}", cpu=True) as gpu:
+            need, core = card_needs.decode256(job_ceiling()[0])   # HERESY 3533: smaller tiles where the card is small
+            with card_turn(job, need, "decode256", name, f"{ACT_SAY['decode256']} · {name}", cpu=True) as gpu:
                 shutil.rmtree(tmp, ignore_errors=True)
                 tmp.mkdir(parents=True)
                 env = dict(os.environ, CUDA_VISIBLE_DEVICES="" if gpu is None else str(gpu), CUDA_DEVICE_ORDER="PCI_BUS_ID")
+                if gpu is not None and core != card_needs.DECODE256_FRAMES[0]:
+                    env["DECODE256_CORE"] = str(core)
                 cmd = [str(LAB_PY), str(HERE / "decode256_job.py"), str(lat), str(tmp / "audio.wav"),
                        str(VAE256_DIR / VAE256_FILES["u1"]), str(VAE256_DIR / VAE256_FILES["d256"])]
                 p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=3600 * (8 if gpu is None else 1), encoding="utf-8", errors="replace")
+                if p.returncode != 0 and gpu is not None and cards_busy.ran_out(p.stderr):   # HERESY 3533
+                    raise cards_busy.OutOfRoom(need, ACT_SAY["decode256"]).offer("decode256", name, True)
                 if p.returncode != 0:
                     raise RuntimeError("the 256 decode failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                 r = json.loads(p.stdout.strip().splitlines()[-1])
@@ -3900,7 +4262,7 @@ def decode256_async(name, hw="", force=False):
             shutil.rmtree(tmp, ignore_errors=True)
             job.update(status="failed", error=str(e), **cards_busy.busy_of(e))
     _spawn(work)
-    return dict(job, name=name)
+    return _begun(key, job, name)
 
 
 # HERESY 3476: a take's equalized versions (autoeq.py): the take is A, untouched; a B a preset, made from A on the processor, kept under A's card
@@ -4116,6 +4478,48 @@ def land_mixed(name, did, source, manifest, takes_in):
     return take_dir(home)
 
 
+# HERESY 3518: the steps whose sound goes through the gear now. /jobs/cancel takes only a waiting job off; a song in a compressor had to play to its end
+HARDWARE, HARDWARE_LOCK = set(), threading.Lock()
+HARDWARE_OFF = "stopped by hand: nothing was written, the source stays as it was"
+
+
+def hardware_run(cmd, **kw):
+    """subprocess.run for a step on the gear, its process kept where Stop finds it."""
+    timeout = kw.pop("timeout", None)
+    kw.pop("capture_output", None)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw, **winx.group_kwargs())
+    with HARDWARE_LOCK:
+        HARDWARE.add(p)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except BaseException:
+        try:
+            winx.kill_group(p.pid)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        raise
+    finally:
+        with HARDWARE_LOCK:
+            HARDWARE.discard(p)
+        winx.end_proc(p)
+    if getattr(p, "off", False):
+        err = HARDWARE_OFF
+    return subprocess.CompletedProcess(cmd, p.returncode if p.returncode or not getattr(p, "off", False) else 143, out, err)
+
+
+def hardware_stop():
+    """Every pass through the gear this lab has on, ended at once; True when there was one."""
+    with HARDWARE_LOCK:
+        ps = [p for p in HARDWARE if p.poll() is None]
+    for p in ps:
+        p.off = True
+        try:
+            winx.kill_group(p.pid)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return bool(ps)
+
+
 def plugin_async(name, pid, sid, source="", given=None, versions=None, history=None, hw="", lane=None, insert=None):
     plugin, step = plugin_kit.find(plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)[0], pid, sid)
     who = str(given.get("_lamp_who") or "")[:40] if isinstance(given, dict) else ""   # HERESY 2301: a guest's run, as a proxy in front of the Studio names it
@@ -4136,6 +4540,8 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
         if d.resolve() not in lp.parents or not lp.is_file():
             raise ValueError("the lane's file is not a file of this take")
         one = {"name": str(lane.get("name")), "title": str(lane.get("title") or lane.get("name")), "file": str(lp), "source": str(lane.get("source") or "")}
+    if step["gpu"]:                                  # HERESY 3534: no card at all, or none large enough: said now, not after a turn in the queue
+        needs_card(step["label"], step["need_mb"], "plugin", name)
     if step["input"] == "stems":                     # HERESY 1464: a set of stems, its folder with its manifest
         sd = (d / source).resolve() if source else None
         man = sd / "manifest.json" if sd else None
@@ -4168,8 +4574,9 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
         if one:                                         # HERESY 3122
             told["_lane"] = one
         Path(pfile).write_text(json.dumps(told), encoding="utf-8")
-        p = subprocess.run(plugin_kit.command(plugin, step, audio, tmp, pfile, LAB_PY), cwd=plugin["folder"], env=env,
-                           capture_output=True, text=True, timeout=4 * 3600, encoding="utf-8", errors="replace")
+        p = (hardware_run if step.get("hardware") else subprocess.run)(   # HERESY 3518: a pass through the gear can be stopped
+            plugin_kit.command(plugin, step, audio, tmp, pfile, LAB_PY), cwd=plugin["folder"], env=env,
+            capture_output=True, text=True, timeout=4 * 3600, encoding="utf-8", errors="replace")
         if p.returncode != 0:
             raise RuntimeError(step["label"] + " failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
         r = plugin_kit.result(p.stdout)
@@ -4199,7 +4606,7 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
                 # HERESY 2301: the lamp for the whole step, one stream on the machine; who waits stands in its line and says its place
                 with lamp.turn(job, who=who, eta=lamp.seconds_of(audio, step.get("rate") or 1.0), label=step["label"],
                                owner_first=lambda: lamp.owner_first(config_dir()), off=OFF_QUEUE):
-                    tmp, r = run()
+                    tmp, r = run(dict(os.environ, RUACH_USER_DIR=str(config_dir())))   # HERESY 3518: the gateway's choice and its memory, read from this Studio's own
             else:
                 with cpu:
                     tmp, r = run()
@@ -4364,7 +4771,9 @@ def textend_async(name, force=False, cached_only=False):
                 if p.returncode != 0:
                     raise RuntimeError("textend failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
                 r = json.loads(p.stdout.strip().splitlines()[-1])
-                r["device"] = device
+                if r.get("device") == "cpu" and device == "cuda":   # HERESY 3532
+                    job["gpu"] = heard_on(r, name, job.get("gpu"), "")[0]
+                r.setdefault("device", device)
                 Path(out).write_text(json.dumps(r), encoding="utf-8")
             with jobs_lock:
                 jobs.pop(key, None)
@@ -4443,6 +4852,15 @@ class _OwnedPopen(_Popen):
 
 
 subprocess.Popen = _OwnedPopen                        # subprocess.run starts its process through this name
+
+
+def _begun(key, job, name):
+    """A job just begun, as its asker gets it. HERESY 3533 (its check): one already refused (a card too small says so in no time) is said here and let go,
+    as a poll would: left in the table, the next ask, with the processor chosen, was answered with the old refusal."""
+    with jobs_lock:
+        if job.get("status") == "failed" and jobs.get(key) is job:
+            jobs.pop(key)
+        return dict(job, name=name)
 
 
 def _spawn(fn):
@@ -5110,6 +5528,8 @@ def art_refusal(painter, table=None, where="choose it in Engine → Artwork"):
     painter that fits is chosen there."""
     table = table or ART_NEED
     cards = training.gpus()
+    if isinstance(cards, dict) and winx.no_card(cards.get("error")):   # HERESY 3534: it waited three hours here and then failed
+        return str(cards_busy.no_card("The Artist"))
     if not isinstance(cards, list) or not cards or painter not in table:
         return ""
     lim = {int(k): int(v) for k, v in (gpu_roles.load(KIT, cards).get("limits") or {}).items()}
@@ -5293,6 +5713,7 @@ ACT_SAY = {"art": "artwork", "stems": "stems (BS-Roformer, htdemucs)", "midi": "
            "inspect": "inspection", "train": "LoRA training", "listen": "listener (Omni)", "artist": "the Artist"}
 ACT_SAY["backing"] = "a voice over a backing"   # HERESY 2677
 ACT_SAY["eqb"] = "the equalized version B"   # HERESY 3476
+ACT_SAY["voice"] = "a voice looked for in an instrumental (BS-Roformer)"   # HERESY 3530
 ACT_SAY["decode256"] = "the 256 decode (U1 → D256-W)"   # HERESY 3421
 ACT_SAY["midiexport"] = "MIDI export (MuScriptor)"   # HERESY 2913: the stage it is at in its label
 if reader:
@@ -5864,6 +6285,7 @@ def _regen_watch(job, old):
                 if d["ratings"].get(old, 0) > 0:
                     step({"op": "rate", "names": new, "value": 1})
                 step({"op": "regen-of", "names": new, "from": old})
+                voiceguard.follow(old, new)              # HERESY 3530: sung again for a voice in it: the new one is heard too
                 try:
                     if json.loads(Path(OUTPUTS / old / "meta.json").read_text(encoding="utf-8")).get("favorite"):
                         for n in new:
@@ -6001,6 +6423,10 @@ def turn_holder():
 
 cards_busy.setup(kit=KIT, outputs=OUTPUTS, jobs=jobs, lock=jobs_lock, act_names=ACT_SAY, take_secs=take_secs, expect=act_expect, training=training,
                  training_now=training_now)   # HERESY 3020
+voiceguard.setup(kit=KIT, outputs=OUTPUTS, cache=CACHE, py=LAB_PY, jobs=jobs, lock=jobs_lock, take_dir=take_dir, own_part=collection._own_part, ready=lambda: need_stems("vocals"),
+                 need=lambda: card_needs.stems("vocals", {}), roles=lambda: gpu_roles.load(KIT, training.gpus()).get("jobs") or [], claimed=claimed, claims_lock=claims_lock,
+                 engine_card=gpu_roles.studio_now, engine=lambda: _engine_ask("/hardware", timeout=5), training_now=training_now, heavy=heavy, sees_cards=torch_sees_cards,
+                 collection=collection, config_dir=config_dir, say=act_say)   # HERESY 3530
 waitguard.setup(kit=KIT, jobs=jobs, lock=jobs_lock, act_now=act_now, turn_holder=turn_holder, studio_now=gpu_roles.studio_now, reader=reader,
                 free_gpu=free_gpu, job_roles=lambda: gpu_roles.load(KIT, training.gpus()).get("jobs") or [])
 
@@ -6197,6 +6623,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path.startswith("/api/"):
             return self.api("GET", url, q, None)
         try:
+            if url.path.startswith("/radio/"):               # HERESY 3519: the Radio (lab/radio.py)
+                return radio.http(self, "GET", url.path, q, None)
             if url.path == "/perf":                         # HERESY 1821: Engine → Performance
                 return self.send(200, perf.report())
             if url.path == "/listen":                       # HERESY 1851: the player's stream in Opus 128 (codec=opus), with Range; 3289: or 192 (opus192)
@@ -6241,11 +6669,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_file(f, "application/zip", download=f"ruach-debug-{q.get('id')}.zip")
             if url.path == "/tail/marks":                   # HERESY 2056: the takes whose tail guard heard the sound come back
                 return self.send(200, tail_marks())
+            if url.path == "/voice/marks":                  # HERESY 3530: the instrumentals a voice was heard in, those that wait, whether a card can hear them
+                return self.send(200, voiceguard.marks())
+            if url.path == "/voice":                        # HERESY 3530: ?name=&run=1: a voice looked for in an instrumental, behind everything
+                r = voiceguard.ask(q.get("name", ""), q.get("run") == "1")
+                return self.send(202 if r.get("waiting") else 200, r)
             if url.path == "/sung":                         # HERESY 1842: whether the take's lyrics are sung to their end (its timing)
                 r = sung_end(q.get("name", ""), q.get("run") == "1", q.get("auto") == "1")   # HERESY 2056: auto, on a free card only
                 return self.send(202 if r.get("running") else 200, r)
             if url.path == "/video/plan":                   # HERESY 1824: a take's plan, if it has one; 2356: a hero of before with his own words
-                return self.send(200, frames_job.hero_fill(KIT, q.get("name", "")))
+                return self.send(200, dict(frames_job.hero_fill(KIT, q.get("name", "")), can=video_can(q.get("name", ""))))   # HERESY 3516, 3517
+            if url.path == "/video/hero-child":             # HERESY 3516: whether the line about the hero speaks of a child
+                return self.send(200, {"child": hero_photos.hero_rules.is_child(q.get("words", ""))})
+            if url.path == "/video/hero-photo":             # HERESY 3516: a photograph of the hero, for the page of its own Studio
+                return self.send_file(hero_photos.path(KIT, q.get("name", ""), q.get("which", "")), "image/jpeg", cache="private, no-store")
             if url.path == "/video/plans":
                 return self.send(200, videographer.listing(KIT))
             if url.path == "/video/animatic":               # HERESY 1837: the animatic's job while it is drawn, else whether one is there
@@ -6270,11 +6707,27 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/video/clip":                   # HERESY 1838: the clip's job while it is cut, else whether one is there
                 shape = q.get("shape") or "16:9"               # HERESY 1917
                 draft = q.get("draft") == "1"                  # HERESY 2245
-                with jobs_lock:
-                    job = jobs.get(f"video:{q.get('name', '')}:clip" + ("" if shape == "16:9" else f":{shape}") + (":draft" if draft else ""))
-                if job:
-                    return self.send(500 if job["status"] == "failed" else 202, dict(job))
-                return self.send(200, videographer.clip_info(KIT, q.get("name", ""), shape, draft))
+                key = f"video:{q.get('name', '')}:clip" + ("" if shape == "16:9" else f":{shape}") + (":draft" if draft else "")
+                return self.send(*film_state(key, lambda: videographer.clip_info(KIT, q.get("name", ""), shape, draft)))   # HERESY 3513: a stopped one too
+            if url.path == "/video/reel":                   # HERESY 3513: the reel's job, else the reel; ?parts=1 the parts a reel may show
+                name = q.get("name", "")
+                if q.get("parts") == "1":
+                    return self.send(*reel_parts(name, float(q["from"]) if q.get("from") else None))   # HERESY 3514
+                shape = q.get("shape") or (videographer.get(KIT, name).get("reel") or {}).get("shape")
+                return self.send(*film_state(f"video:{name}:reel", lambda: videographer.reel_info(KIT, name, shape)))
+            if url.path == "/video/reel.mp4":               # HERESY 3513: the reel itself, with Range; view=1 its light copy
+                f = videographer.reel_path(KIT, q.get("name", ""), q.get("shape"))
+                v = videographer.view_path(f)
+                if q.get("view") == "1" and v.is_file() and f.is_file() and v.stat().st_mtime >= f.stat().st_mtime:
+                    f = v
+                if not f.is_file():
+                    return self.send(404, {"error": "no reel for this take yet"})
+                return self.send_file(f, "video/mp4")
+            if url.path == "/video/worlds":                 # HERESY 3515: the ready looks
+                return self.send(200, video_worlds.listing())
+            if url.path in ("/video/world.jpg", "/video/world.svg"):   # HERESY 3515: a ready look's picture, the Artist's or the drawing
+                f = video_worlds.picture(q.get("id", ""))
+                return self.send_file(f, "image/jpeg" if f.suffix == ".jpg" else "image/svg+xml", cache="private, max-age=600", keyed="")
             if url.path == "/video/edit.zip":               # HERESY 1946: the editor's project, built by POST /video/edit
                 name = q.get("name", "")
                 f = videographer.edit_path(KIT, name)
@@ -6298,12 +6751,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_file(f, "video/mp4")
             if url.path == "/video/upscale":                # HERESY 1876b: a take's upscales on their way
                 return self.send(200, upscale_shots.status(KIT, q.get("name", "")))
+            if url.path == "/video/film":                   # HERESY 3514: «Film it for me»: where it stands; ?window=1 what its window asks
+                return self.send(200, film_view(q.get("name", ""), q.get("window") == "1"))
             if url.path == "/video/night":                  # HERESY 2982: the night queue, its orders and the ones finished
                 return self.send(200, vg_night.listing(KIT))
             if url.path == "/video/frames":                 # HERESY 1913: a plan's shots on their way through the Artist
                 return self.send(200, frames_job.status(KIT, q.get("name", "")))
             if url.path == "/video/shots":                  # HERESY 1868: a take's shots on their way to H3, and its workers
-                return self.send(200, h3_shots.status(KIT, q.get("name", "")))
+                st = h3_shots.status(KIT, q.get("name", ""))
+                if h3_shots.LIPS_OPEN:                      # HERESY 3517: whether the voice is split from the song
+                    st["voice"] = h3_shots.vocal(take_dir(q.get("name", ""))) is not None
+                return self.send(200, st)
             if url.path in ("/video/shot.mp4", "/video/shot.jpg"):   # HERESY 1868: a shot's own video (Range), its first frame
                 f = videographer.shot_video_path(KIT, q.get("name", ""), q.get("f", ""), thumb=url.path.endswith(".jpg"))
                 return self.send_file(f, "video/mp4" if f.suffix == ".mp4" else "image/jpeg", cache="private, max-age=600")
@@ -6835,6 +7293,13 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/refiner/profiles":         # HERESY 1515: the Refiner's setups by name
                 plugs = plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)[0]
                 return self.send(200, dict(refiner_profiles.load(config_dir()), pipelines=refiner_profiles.pipelines(HERE, plugs)))   # HERESY 1553
+            if url.path == "/audio/gateway":            # HERESY 3518: the analog gateway's desk
+                return self.send(200, analog_desk.state(config_dir()))
+            if url.path == "/audio/passport":           # HERESY 3518: ?id=[&picture=1]
+                f = analog_desk.passport_file(config_dir(), q.get("id"), "png" if q.get("picture") else "json")
+                if not f:
+                    return self.send(404, {"error": "no such passport"})
+                return self.send_file(f, "image/png" if q.get("picture") else "application/json", None, None, "")
             if url.path == "/audio/devices":            # HERESY 1512: the machine's audio interfaces and the gateway's choice
                 return self.send(200, audio_io.devices(user_dir=config_dir()))
             if url.path == "/models/merges":           # HERESY 1494: what each merged backbone carries, from its file
@@ -7031,6 +7496,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, {"error": "unknown path"})
         except NotYet as e:                  # HERESY 2103: not made yet, said as such
             self.not_yet(e)
+        except cards_busy.CardTooSmall as e:              # HERESY 3533: said with its offer, as busy cards are
+            self.send(409, {"error": str(e), **cards_busy.busy_of(e)})
         except FileNotFoundError as e:
             self.send(404, {"error": winx.said(e)})   # HERESY 2934: no «[Errno 2]» nor «[WinError 2]» in an answer
         except ValueError as e:
@@ -7085,6 +7552,8 @@ class Handler(BaseHTTPRequestHandler):
             no = lease.refusal(url.path, q)
             if no:
                 return self.send(409, no)
+            if url.path.startswith("/radio/"):               # HERESY 3519: the Radio's orders, the owner's key asked there
+                return radio.http(self, "POST", url.path, q, body)
             if url.path == "/lease":                     # HERESY 2081: the page's claim, beat, take and release
                 return self.send(200, lease.post(q, body))
             if url.path == "/plugins/call":                 # HERESY 2261: a plugin's panel asks the plugin's own script
@@ -7223,10 +7692,12 @@ class Handler(BaseHTTPRequestHandler):
                         act_say(f"the Artist · the adapter {Path(rel).stem} fetched from Civitai into {rel.split('/')[0]}")
                     return self.send(202, civitai_fetch.start(KIT, data, q.get("scope", ""), fetched))
                 if url.path == "/artist/draw":
+                    needs_card("The Artist")                 # HERESY 3534: before the painter's files are looked for: fetching 20 GB would not help
                     return self.send(202, artist.draw(data))
                 if url.path == "/artist/cover":
                     return self.send(200, artist.cover(data))
                 if url.path == "/artist/upscale":            # HERESY 1322: a picture upscaled, as a run of its own
+                    needs_card("The Artist's upscale")        # HERESY 3534
                     return self.send(202, artist.upscale(data))
                 if url.path == "/artist/aside":              # HERESY 1321: pictures put aside or brought back, one or many
                     return self.send(200, artist.aside(data))
@@ -7344,6 +7815,8 @@ class Handler(BaseHTTPRequestHandler):
                                                                     take_dir(str(data["name"])) if data.get("name") else None)})
                 except (ValueError, FileNotFoundError) as e:
                     return self.send(400, {"error": str(e)})
+            if url.path == "/voice/off":                     # HERESY 3530: the switch turned off: the takes that wait are let go
+                return self.send(200, {"dropped": voiceguard.drop()})
             if url.path in ("/collection", "/trash", "/export"):     # HERESY 1041
                 data = json.loads(body.decode("utf-8"))
                 if url.path == "/collection":
@@ -7369,7 +7842,13 @@ class Handler(BaseHTTPRequestHandler):
                     if out["emptied"]:
                         forget_gone(out["emptied"])      # HERESY 2866: its Narrator run and the Artist's run drawn for it go with it
                     return self.send(200, out)
-                raise ValueError("move, restore, restore-all or empty")
+                if op == "gone":                       # HERESY 3514: takes the engine deleted for good, past the trash (the Library's own Delete)
+                    there = collection.trash_names(KIT)
+                    names = [str(n) for n in data.get("names") or [] if OUTPUTS.is_dir() and re.fullmatch(r"[\w.-]{1,160}", str(n)) and str(n) not in there and not (OUTPUTS / str(n)).exists()]
+                    if names:
+                        forget_gone(names)
+                    return self.send(200, {"gone": names})
+                raise ValueError("move, restore, restore-all, empty or gone")
             if url.path == "/score":                         # HERESY 1131: keep what the transcriber wrote
                 d = take_dir(q.get("name", ""))
                 abc = str(json.loads(body.decode("utf-8")).get("abc") or "")
@@ -7385,6 +7864,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, meta)
             if url.path == "/gpus/engine":                   # HERESY 3109: Engine → GPUs → Compute engine, saved alone (a machine without CUDA cards too)
                 gpu_roles.save_engine(KIT, json.loads(body.decode("utf-8") or "{}").get("engine"))
+                return self.send(200, gpus_state(fresh=True))
+            if url.path == "/gpus/amd":                      # HERESY 3540: Engine → GPUs → «AMD: new paths (experimental)», saved alone
+                gpu_roles.save_amd_new(KIT, json.loads(body.decode("utf-8") or "{}").get("on"))
                 return self.send(200, gpus_state(fresh=True))
             if url.path == "/gpus":                          # HERESY 1091
                 saved = gpu_roles.save(KIT, json.loads(body.decode("utf-8")), training.gpus(), [c[0] for c in gpu_live._xe_cards()])   # HERESY 2029: an Arc may hold the Studio
@@ -7486,11 +7968,31 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/video/clip":                   # HERESY 1838: cut the take's clip from its shots' pictures
                 data = json.loads(body.decode("utf-8") or "{}")
                 return self.send(202, clip_ask(str(data.get("name", "")), data))   # HERESY 2982: read as the night queue reads it
+            if url.path == "/video/reel":                   # HERESY 3513: make the take's reel
+                data = json.loads(body.decode("utf-8") or "{}")
+                return self.send(202, reel_ask(str(data.get("name", "")), data))
+            if url.path == "/video/clip-stop":              # HERESY 3513: Stop for the clip or the reel being cut
+                data = json.loads(body.decode("utf-8") or "{}")
+                return self.send(200, film_stop(str(data.get("name", "")), data))
+            if url.path in ("/video/film", "/video/film-off"):   # HERESY 3514: four answers and the Studio goes on by itself
+                data = json.loads(body.decode("utf-8") or "{}")
+                name = str(data.get("name", ""))
+                if url.path == "/video/film-off":
+                    return self.send(200, vg_film.off(KIT, name, FILM_OPS))
+                return self.send(202, film_ask(name, data))
             if url.path in ("/video/night", "/video/night-off"):   # HERESY 2982: a clip's whole render as one order {name, at, frames, shoot, upscale, clip}
                 data = json.loads(body.decode("utf-8") or "{}")
                 name = str(data.get("name", ""))
                 if url.path == "/video/night-off":
                     return self.send(200, vg_night.drop(KIT, name))
+                # HERESY 3533, 3534: a night whose stage no card here can take looked for one every minute until the morning
+                if data.get("frames"):
+                    needs_card("The Artist")
+                if data.get("shoot"):
+                    needs_card("MiniMax H3", h3_shots.need_mb(str((data["shoot"] if isinstance(data["shoot"], dict) else {}).get("mode") or "draft")), "video-shoot", name)
+                if data.get("upscale"):
+                    u = data["upscale"] if isinstance(data["upscale"], dict) else {}
+                    needs_card("SeedVR2", upscale_shots.need_mb(int(u.get("res") or 1080), str(u.get("model") or "7b")), "video-upscale", name)
                 out = vg_night.add(KIT, name, data, check_clip=lambda c: clip_ask(name, c, check=True))
                 act_say(f"{ACT_SAY['video']} · {name} · the night render: " + ", ".join(k for k in vg_night.STAGES if data.get(k))
                         + (f" at {data['at']}" if data.get("at") else " now"))
@@ -7520,6 +8022,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/video/frame-upload":           # HERESY 1838: a shot's picture from the user's disk, its bytes the body (?name=&i=)
                 i = q.get("i", "")
                 return self.send(200, videographer.frame_set(KIT, q.get("name", ""), int(i) if i.isdigit() else -1, body, "disk"))
+            if url.path == "/video/hero-photo":             # HERESY 3516: the hero's face or full figure, its bytes the body (?name=&which=)
+                return self.send(200, hero_photos.put(KIT, q.get("name", ""), q.get("which", ""), body))
             if url.path in ("/video/upscale", "/video/upscale-cancel"):   # HERESY 1876b: {name, shots, model 7b|3b, res 1080|1440}
                 data = json.loads(body.decode("utf-8") or "{}")
                 name = str(data.get("name", ""))
@@ -7529,6 +8033,8 @@ class Handler(BaseHTTPRequestHandler):
                 if gone:
                     raise FileNotFoundError(gone)
                 need = upscale_shots.need_mb(int(data.get("res") or 1080), str(data.get("model") or "7b"))   # HERESY 2324: 720p asks less; 2356: a batch of 45 more
+
+                needs_card("SeedVR2", need, "video-upscale", name)   # HERESY 3533, 3534: no card, or none large enough: no «busy» and no wait
 
                 def up_cards():
                     cards = more_gpus(need, most=3, role="jobs")
@@ -7553,19 +8059,24 @@ class Handler(BaseHTTPRequestHandler):
                 name = str(data.get("name", ""))
                 if url.path == "/video/frames-cancel":
                     return self.send(200, frames_job.cancel(KIT, name))
+                if url.path == "/video/hero" and (data.get("photos") or data.get("delete_photos")):   # HERESY 3516
+                    return self.send(200, hero_photos.delete(KIT, name) if data.get("delete_photos") else hero_photos.lay(KIT, name, data))
                 if url.path == "/video/hero":
                     return self.send(200, frames_job.hero_off(KIT, name) if data.get("off") else frames_job.hero_set(KIT, name, data.get("run", ""), data.get("file", "")))
+                needs_card("The Artist")                     # HERESY 3534
                 out = frames_job.start(KIT, name, data.get("shots") or [], data.get("prompts") or {}, data.get("heroes") or [],
                                        data.get("refine", frames_job.REFINE), data.get("seed"), data.get("cards"))   # G10-3: «all», every free card
                 act_say(f"{ACT_SAY['video']} · {name} · the Artist draws {out['total']} shot(s)")
                 return self.send(202, out)
-            if url.path in ("/video/shoot", "/video/shoot-cancel", "/video/shot-off", "/video/h3-stop"):   # HERESY 1868
+            if url.path in ("/video/shoot", "/video/shoot-cancel", "/video/shot-off", "/video/shot-try", "/video/h3-stop"):   # HERESY 1868
                 data = json.loads(body.decode("utf-8") or "{}")
                 name = str(data.get("name", ""))
                 if url.path == "/video/shoot-cancel":
                     return self.send(200, h3_shots.cancel(KIT, name, data.get("i")))
                 if url.path == "/video/shot-off":
                     return self.send(200, videographer.shot_video_off(KIT, name, data.get("i")))
+                if url.path == "/video/shot-try":           # HERESY 3517: another of the shot's tries in sight {name, i, file}
+                    return self.send(200, videographer.shot_try(KIT, name, data.get("i"), str(data.get("file") or "")))
                 if url.path == "/video/h3-stop":
                     return self.send(200, h3_shots.stop_workers(KIT))
                 mode = str(data.get("mode") or "draft")     # HERESY 2356: draft at 1280 × 704, fast at 832 × 480, final; each its card's room
@@ -7575,18 +8086,30 @@ class Handler(BaseHTTPRequestHandler):
                 if gone:
                     raise FileNotFoundError(gone)
                 def h3_start(cards):
-                    out = []
+                    if data.get("lips"):                    # HERESY 3517: lips to the voice, three tries
+                        out = lips_shoot(name, data, cards)["queued"]
+                        act_say(f"{ACT_SAY['video']} · {name} · H3, lips to the voice: {len(out)} tries queued")
+                        return out
+                    out, no, plan = [], [], videographer.get(KIT, name)
                     for i in data.get("shots") or [data.get("i")]:
-                        sh = videographer._shot_of(videographer.get(KIT, name), int(i))
+                        sh = videographer._shot_of(plan, int(i))
                         prompt = (data.get("prompts") or {}).get(str(i)) or data.get("prompt") or ""
+                        why = hero_photos.hero_rules.refusal(plan.get("hero"), prompt)
+                        if why:                             # HERESY 3516: one shot refused holds up no other
+                            no.append(f"shot {int(i) + 1}: {why}")
+                            continue
                         out.append(h3_shots.shoot(KIT, name, int(i), prompt, str(data.get("mode") or "draft"), cards, data.get("seed"), bool(data.get("first", True)),
-                                                  str(data.get("size") or "16:9")))
+                                                  str(data["size"]) if data.get("size") else None))   # HERESY 3514: none, the plan's own shape
                         del sh
-                    act_say(f"{ACT_SAY['video']} · {name} · H3 {data.get('mode') or 'draft'}: {len(out)} shot(s) queued")
+                    if out:
+                        act_say(f"{ACT_SAY['video']} · {name} · H3 {data.get('mode') or 'draft'}: {len(out)} shot(s) queued")
+                    if no:
+                        raise ValueError(no[0] + (f" · refused: {len(no)}, queued: {len(out)}" if len(no) + len(out) > 1 else ""))
                     for said in dict.fromkeys(q["said"] for q in out if q.get("said")):   # HERESY 2995: a plan that asked 2361's last frame, told so
                         act_say(f"{ACT_SAY['video']} · {name} · {said}")
                     return out
                 need = h3_shots.need_mb(mode)
+                needs_card("MiniMax H3", need, "video-shoot", name)   # HERESY 3533, 3534
                 # HERESY 3020 (the review): no card and no worker of H3 alive to queue on: the holders said and a wait offered
                 if data.get("hw") == "wait":
                     return self.send(202, dict(video_wait(name, "MiniMax H3", need, lambda: more_gpus(need, most=3, role="jobs"), h3_start), **h3_shots.status(KIT, name)))
@@ -7674,7 +8197,9 @@ class Handler(BaseHTTPRequestHandler):
                             return self.send(202, training.train(KIT, data, free_gpu, more_gpus))   # HERESY 1631: and more cards
                         return self.send(202, training.resume_run(KIT, str(data.get("name", "")), free_gpu, more_gpus))
                     except cards_busy.CardsBusy as e:
-                        return self.send(409, {"error": str(e), "busy": cards_busy.offer("train", str(data.get("name", "")), e.need, e.holders, wait=False)})
+                        small = isinstance(e, cards_busy.CardTooSmall)   # HERESY 3533
+                        return self.send(409, {"error": str(e), "busy": e.offer("train", str(data.get("name", ""))).busy if small else
+                                               cards_busy.offer("train", str(data.get("name", "")), e.need, e.holders, wait=False)})
                 if url.path == "/train/pause":               # HERESY 1659: a stop the run is called paused by
                     return self.send(200, training.stop(KIT, str(data.get("name", "")), pause=True))
                 if url.path == "/train/resume":              # HERESY 1659: the paused run again, from its last save
@@ -7697,7 +8222,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(202, chain_async(str(data.get("name", "")), data))
             if url.path == "/audio/gateway":                 # HERESY 1512: {out, in, rate}: the analog gateway's devices, kept in user/audio.json
                 data = json.loads(body.decode("utf-8"))
-                return self.send(200, {"gateway": audio_io.set_gateway(config_dir(), str(data.get("out") or ""), str(data.get("in") or ""), data.get("rate") or 0)})
+                return self.send(200, {"gateway": audio_io.set_gateway(config_dir(), str(data.get("out") or ""), str(data.get("in") or ""), data.get("rate") or 0,
+                                                                         {k: data.get(k) for k in ("kind", "out_ch", "in_ch", "tail_s", "gear")})})
+            if url.path in ("/audio/find", "/audio/passport"):   # HERESY 3518: {top[, gear]}: a test of the loop, in the gear's own queue
+                return self.send(202, {"job": analog_desk.start(url.path.rsplit("/", 1)[-1], json.loads(body.decode("utf-8") or "{}"), config_dir(), LAB_PY)})
+            if url.path == "/audio/stop":                    # HERESY 3518: the sound that goes through the gear now, ended
+                return self.send(200, {"stopped": analog_desk.stop() | hardware_stop()})
             if url.path == "/refiner/profiles":              # HERESY 1515: {op: save|delete, name, setup}: the profiles back
                 data = json.loads(body.decode("utf-8"))
                 if data.get("op") == "delete":
@@ -7705,7 +8235,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, refiner_profiles.save(config_dir(), data.get("name"), data.get("setup")))
             if url.path == "/audio/loop":                    # HERESY 1514: {out, in, rate, level}: a tone out and back, measured
                 data = json.loads(body.decode("utf-8"))
-                return self.send(200, audio_io.loop(str(data.get("out") or ""), str(data.get("in") or ""), int(data.get("rate") or 48000), float(data.get("level") or -20)))
+                with lamp.brief(6, "Loop test"):             # HERESY 3518: never between two passes of a print
+                    return self.send(200, audio_io.loop(str(data.get("out") or ""), str(data.get("in") or ""), int(data.get("rate") or 48000), float(data.get("level") or -20)))
             if url.path == "/audio/balance":                 # HERESY 2002: {balance: [l, r], level}: the gateway's channel balance
                 data = json.loads(body.decode("utf-8") or "{}")
                 return self.send(200, {"gateway": audio_io.set_balance(config_dir(), data.get("balance"), data.get("level"))})
@@ -7724,7 +8255,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, audio_io.monitor_play(config_dir(), path, float(data.get("at") or 0), str(data.get("label") or "") or None))
             if url.path == "/audio/probe":                   # HERESY 1512: {device, rate, seconds}: an input's floor in dBFS per channel
                 data = json.loads(body.decode("utf-8"))
-                return self.send(200, audio_io.probe(str(data.get("device") or ""), int(data.get("rate") or 48000), int(data.get("seconds") or 2)))
+                with lamp.brief(6, "The input's floor"):     # HERESY 3518
+                    return self.send(200, audio_io.probe(str(data.get("device") or ""), int(data.get("rate") or 48000), int(data.get("seconds") or 2)))
             if url.path == "/autoeq/make":                  # HERESY 3476: {names, preset («»: by each one's style), workspace}
                 data = json.loads(body.decode("utf-8"))
                 return self.send(202, eqb_many(data.get("names"), str(data.get("preset") or ""), q.get("scope", ""), str(data.get("workspace") or "")))
@@ -7907,6 +8439,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/lyrics":
                 return self.send(200, set_lyrics(q.get("name", ""), body.decode("utf-8")))
             self.send(404, {"error": "unknown path"})
+        except cards_busy.CardTooSmall as e:              # HERESY 3533
+            self.send(409, {"error": str(e), **cards_busy.busy_of(e)})
         except FileNotFoundError as e:
             self.send(404, {"error": winx.said(e)})   # HERESY 2934: no «[Errno 2]» nor «[WinError 2]» in an answer
         except ValueError as e:
@@ -7942,6 +8476,15 @@ def prune_cache():
     return gone
 
 
+def films_stopped(name):
+    """HERESY 3514: the clip, the reel or a light copy being cut for a take deleted for good told to stop; whether one still runs."""
+    with jobs_lock:
+        mine = [j for k, j in jobs.items() if k.startswith(f"video:{name}:") and j.get("status") in ("queued", "running")]
+        for j in mine:
+            j["cancel"] = True
+    return bool(mine)
+
+
 # HERESY 2866 (the disk inventory of 19.11.2026): a take emptied from the trash left behind its Narrator run (reader/runs/<id>/: its pieces
 # and its joined take), the Artist's run drawn for it, and its marks in collection.json (ratings, notes, 🔥, 💎, played…). Now they go with
 # it: at once when the trash is emptied, and every hour (once at the lab's start) for whatever no take in the library or in the trash names.
@@ -7966,6 +8509,14 @@ def forget_gone(emptied=None):
             said.append(f"{len(ids)} Artist run(s) drawn for them to the Artist's trash ({', '.join(ids[:4])}{'…' if len(ids) > 4 else ''})")
     except Exception as e:  # noqa: BLE001
         said.append(f"the Artist's runs not pruned: {e}")
+    try:                                               # HERESY 3514, 3516: its plan, pictures, videos, clips and reels, and its hero's photographs
+        r = video_gone.forget(KIT, emptied, present, films_stopped)
+        if r["gone"]:
+            said.append(f"the films of {len(r['gone'])} take(s) deleted ({', '.join(r['gone'][:4])}{'…' if len(r['gone']) > 4 else ''})")
+        if r["left"]:
+            said.append(f"the films of {len(r['left'])} take(s) not all deleted yet, something still holds them; tried again within the hour ({', '.join(r['left'][:4])})")
+    except Exception as e:  # noqa: BLE001
+        said.append(f"the films not deleted: {e}")
     if emptied is None:
         try:
             got = collection.tidy_marks(KIT, config_dir(), OUTPUTS)
@@ -8025,6 +8576,12 @@ if __name__ == "__main__":
     except Exception as e:  # noqa: BLE001 - the lab starts all the same; the log says what stopped it
         print(f"[lab] the workspaces' emoji upgrade stopped: {e}", file=sys.stderr, flush=True)
     modartt.sweep(KIT)               # HERESY 1977, 2036: a Modartt server's folder left by a crash (its copy of the preferences) goes
+    radio.setup(KIT, OUTPUTS, config_dir)     # HERESY 3519
+    try:
+        if radio.start().shown():               # Engine → Defaults → Broadcaster: off as shipped, and then no port is opened
+            radio_room.start(KIT)
+    except Exception as e:  # noqa: BLE001 - the lab starts all the same; the log says what stopped it
+        print(f"[lab] the Radio did not start: {e}", file=sys.stderr, flush=True)
     https_door.start(KIT)            # HERESY 1985: the https door beside the lab, unless something answers on its port already
     threading.Thread(target=lambda: training.datasets(KIT), daemon=True).start()   # HERESY 2034: the raw folders counted once, ahead of the Trainer
     take_sizes.answer(OUTPUTS, collection.trash_dir(KIT))   # HERESY 3341: the takes' sizes counted once in their own thread, ready for the first tip
@@ -8041,5 +8598,5 @@ if __name__ == "__main__":
                      kwargs={"cards": lambda most, exclude: more_gpus(h3_shots.NEED_MB, exclude=exclude, most=min(3, most), role="jobs")}).start()   # free card given a worker
     threading.Thread(target=upscale_shots.collector, args=(KIT,), daemon=True).start()   # HERESY 1876b: and the upscales
     vg_night.start(KIT, {"more_gpus": lambda need, most, exclude: more_gpus(need, exclude=exclude, most=most, role="jobs"),   # HERESY 2982: the night queue
-                         "clip": clip_ask, "clip_job": clip_job, "say": act_say})
+                         "clip": clip_ask, "clip_job": clip_job, "reel": reel_ask, "reel_job": reel_job, "say": act_say})   # HERESY 3514: the reel
     ThreadingHTTPServer((os.environ.get("LAB_HOST", "127.0.0.1"), PORT), Handler).serve_forever()

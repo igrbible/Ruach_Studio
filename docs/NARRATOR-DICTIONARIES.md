@@ -8,7 +8,7 @@ For every word of a text, in this order:
 
 1. **Your own mark.** A word you wrote with an acute (U+0301, «моло́ко») or, in Russian and Belarusian, with ё is left as you wrote it. Always.
 2. **Your own small dictionary** of that language, edited in the room (Stress dictionary). It overrides everything below.
-3. **The language's big dictionary**, when one is here: a word form with one stress gets it; a form the dictionary stresses two ways (за́мок / замо́к) is a homograph, left as it is and named in Check, so you pick its stress in place. The Narrator never guesses a homograph.
+3. **The language's big dictionary**, when one is here: a word form with one stress gets it; a form the dictionary stresses two ways (за́мок / замо́к) is a homograph, left as it is and named in Check, so you pick its stress in place. The Narrator does not guess between two living readings. Since 2.2.3, in Russian, the words around decide where they leave no doubt («с утра́», «два часа́»), and a word whose other reading is rare («пе́ред» beside «перёд», «пошло́» beside «по́шло») gets the usual one.
 4. A word of one vowel needs no mark. A word found nowhere is read as written and counted («not found»).
 
 Check (beside Read) shows the text exactly as the engine will read it, with every mark, the homographs and the words found nowhere.

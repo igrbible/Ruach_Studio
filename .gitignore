@@ -3,6 +3,7 @@
 # The scripts fill them: download-models.sh, lab/install-venv.sh, heresy/fetch-heresy.sh, kit/install.sh.
 
 # ---- the user's work: songs, readings, notes, the trash
+/amd-hour/
 /outputs/*
 !/outputs/.gitkeep
 /trash/*

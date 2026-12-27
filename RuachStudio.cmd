@@ -29,6 +29,8 @@ if "%RUACH_INSTALL%"=="1" (
 )
 powershell -NoProfile -Command "try { Invoke-WebRequest http://127.0.0.1:41870/health -UseBasicParsing -TimeoutSec 2 | Out-Null; exit 0 } catch { exit 1 }"
 if errorlevel 1 start "Ruach Studio - lab" /min "%~dp0.venv\Scripts\python.exe" "%~dp0lab\lab.py"
+rem HERESY 3519: the Radio's keeper, a process of its own: idle until a channel is switched on, and a second one goes away by itself
+start "Ruach Studio - radio" /min "%~dp0.venv\Scripts\python.exe" "%~dp0lab\radio_keeper.py"
 powershell -NoProfile -Command "try { Invoke-WebRequest http://127.0.0.1:7777/hardware -UseBasicParsing -TimeoutSec 2 | Out-Null; exit 0 } catch { exit 1 }"
 if errorlevel 1 start "Ruach Studio - engine" "%~dp0.venv\Scripts\python.exe" "%~dp0launcher\start.py"
 echo Waiting for the Studio on http://127.0.0.1:7777 ...

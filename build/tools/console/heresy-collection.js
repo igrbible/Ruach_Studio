@@ -462,6 +462,7 @@
       state.tail = both[2] && both[2].failed ? state.tail || {} : (both[2] && both[2].marks) || {};
       if (bad.length && !state.marksBad) toast("The sung marks could not be read: " + ((bad[0].failed && bad[0].failed.message) || bad[0].failed) + ". The cards keep the ones read before", true);
       state.marksBad = bad.length > 0;
+      if (window.HeresyVoice) window.HeresyVoice.refresh();   // HERESY 3530
       if (window.ruachPaintUnsung) window.ruachPaintUnsung();   // HERESY 1854
       state.rows = fresh(d.takes || [], asked); state.ws = d.workspaces || []; state.wsRealm = d.ws_realm || {}; /* HERESY 2294 */ state.trashDays = d.trash_days || 0; state.loaded = true; state.locks = d.locks || {}; state.pins = d.pins || {};
       state.loadStatus = 200;                      // HERESY 1434
@@ -697,13 +698,14 @@
     if (v === "__instrumental") return function (r) { return !!r.instrumental; };   // HERESY 3119: 2058 and 2170's instrumental
     if (v === "__book") return function (r) { return !!r.book; };   // HERESY 3119: a part of a Narrator's book (2402)
     if (v === "__fire" || v === "__gem") return function (r) { return markOf(r.name, v.slice(2)); };   // HERESY 1802
+    if (v.slice(0, 7) === "__radio") return function (r) { return !!window.HeresyBroadcaster && window.HeresyBroadcaster.has(r.name, v.slice(8)); };   // HERESY 3519
     if (v === "__art") return function (r) { return !!(window.HeresyArt && window.HeresyArt.url(r.name)); };
     return function (r) { return r.kind === v; };
   }
   // HERESY 3119b (Viktor 29.11.2026: «„не для обучения“ удали из фильтров или деактивируй по умолчанию и в дефолты юзера в Движке добавь эту опцию»): the
   // tick is offered only when Engine → Defaults turns it on (yue2.filterNoTrain); off, a tick left from before joins nothing
   function notrainOffered() { return recall("yue2.filterNoTrain") === "1"; }
-  function filterOn() { return Object.keys(state.kinds).concat(Object.keys(state.derived)).filter(function (v) { return v !== "__notrain" || notrainOffered(); }); }
+  function filterOn() { return Object.keys(state.kinds).concat(Object.keys(state.derived)).filter(function (v) { return (v !== "__notrain" || notrainOffered()) && (v.slice(0, 7) !== "__radio" || !!(window.HeresyBroadcaster && window.HeresyBroadcaster.on())); }); }   // 3519: with the radio off its ticks join nothing
   function passes(r, on, logic) {
     if (!on.length) return true;
     var hits = on.filter(function (v) { return filterTest(v)(r); }).length;
@@ -1006,6 +1008,7 @@
     return '<span class="coll-badge tail" data-tip="' + esc(tr("The sound comes back at {0} after {1} s of silence; End at… offers to end it there").replace("{0}", clk(t.gap[1]))
       .replace("{1}", (t.gap[1] - t.gap[0]).toFixed(1))) + '">' + esc(tr("tail after the end")) + "</span>";
   }
+  function voiceBadge(name) { return window.HeresyVoice ? window.HeresyVoice.badge(name) : ""; }   // HERESY 3530: a voice heard in an instrumental, with its two buttons
   function unsungBadge(name) {                       // HERESY 1846: its timing heard its lyrics stop before their end
     return (state.sung || {})[name] === false ? '<span class="coll-badge unsung" data-tip="' + esc(tr("The end not sung: its last lines were not heard; Sung to the end? in its datasheet says which")) + '">' + esc(tr("end not sung")) + "</span>" : "";
   }
@@ -1049,7 +1052,7 @@
       '<button type="button" class="coll-act fav" data-lfav="1" data-name="' + esc(name) + '" aria-pressed="' + favOf(name, r) + '" aria-label="Favourite" data-tip="Favourite">' + ico("star") + "</button>" +
       protBtn(r, 'data-lprot="1" data-name="' + esc(name) + '"', true) +
       (window.HeresyAutoEq && !r.blind ? window.HeresyAutoEq.cardBtn(r) : "") +   // HERESY 3476
-      noteBtn(r, 'data-lnote="' + esc(name) + '"') + "</span></div>";   // HERESY 1825: on every card, grey without a note
+      noteBtn(r, 'data-lnote="' + esc(name) + '"') + "</span>" + voiceBadge(name) + "</div>";   // HERESY 1825: on every card, grey without a note
   }
   function favOf(name, r) { var t = state.hooks && state.hooks.findTake ? state.hooks.findTake(name) : null; return t ? !!t.favorite : !!r.favorite; }
   // HERESY 1802 (Viktor 27.10.2026: «Может давай повсюду в Студии прикрутим к картам треков 🔥 и 💎? После кнопки thumbup?»): two marks of a take's own
@@ -1385,7 +1388,7 @@
         '<div class="coll-badges">' + realmBadge(r) /* HERESY 2294 */ + (r.no_train ? badge("never for training", "k-notrain") : "") /* HERESY 2333: the Reader's takes, never for training */ + r.derived.map(dbadge).join("") +
         // HERESY 2872: the workspaces are one button in the bottom bar now (one per line, they swelled the card)
         // HERESY 1162: what it was made again from, on its card
-        (r.regen_of ? '<span class="coll-badge rg' + (rowOf(r.regen_of) ? "" : " is-gone") + '" data-tip="Regenerated with a new seed from ' + esc(r.regen_of) + (rowOf(r.regen_of) ? "" : " \u00b7 \ud83d\uddd1") + '">regen</span>' : "") + unsungBadge(r.name) + tailBadge(r.name) + "</div>" +
+        (r.regen_of ? '<span class="coll-badge rg' + (rowOf(r.regen_of) ? "" : " is-gone") + '" data-tip="Regenerated with a new seed from ' + esc(r.regen_of) + (rowOf(r.regen_of) ? "" : " \u00b7 \ud83d\uddd1") + '">regen</span>' : "") + unsungBadge(r.name) + tailBadge(r.name) + voiceBadge(r.name) + "</div>" +
         (idQuery(state.q) ? foundAt(r) : "") +            // HERESY 2058: where a take found by its ID lives, each place a button
         "</div>" +
         // HERESY 1155 (Viktor: «Не уходим из студии в другие окна и вкладки, если не нужно»): the whole picture over the page
@@ -1394,6 +1397,7 @@
         '<div class="coll-acts"><button type="button" class="coll-act" data-crate="1" aria-pressed="' + (r.rating > 0) + '" aria-label="Like">' + ico("like") + '</button>' +
         markBtns(r.name) +                             // HERESY 1802: 🔥 💎 after 👍
         '<button type="button" class="coll-act fav" data-cfav="1" aria-pressed="' + r.favorite + '" aria-label="Favourite" data-tip="Favourite">' + ico("star") + "</button>" +
+        (window.HeresyBroadcaster && !blindRow ? window.HeresyBroadcaster.cardBtn(r) : "") +   // HERESY 3519: the headphones, on which channels of the radio it is
         protBtn(r, 'data-cprot="1"') +
         // HERESY 1900 (Viktor 29.10.2026: «дизлайк вынеси из общей полосы реакций и тоже обособь… после щита защиты, чтобы ненароком не кликнуть пальцем вниз»)
         '<button type="button" class="coll-act coll-dis" data-crate="-1" aria-pressed="' + (r.rating < 0) + '" aria-label="Dislike" data-tip="' + DIS_TIP + '">' + ico("dislike") + '</button>' +
@@ -1415,11 +1419,11 @@
     clipWire();
     var clock = state.hooks.clock;
     return cs.map(function (c) {
-      var key = r.name + "|" + c.shape, go = tr("Open in the Videographer");
+      var reel = c.kind === "reel", key = r.name + "|" + c.shape + (reel ? "|reel" : ""), go = tr("Open in the Videographer");
       return '<article class="coll-card coll-clip" data-clipof="' + esc(r.name) + '">' +
-        '<button type="button" class="coll-play" data-cclip="' + esc(key) + '" aria-label="' + esc(tr("Play the clip")) + '">' + ico("play") + "</button>" +
+        '<button type="button" class="coll-play" data-cclip="' + esc(key) + '" aria-label="' + esc(tr(reel ? "Play the reel" : "Play the clip")) + '">' + ico("play") + "</button>" +   // HERESY 3513: a reel, its own card
         '<div class="coll-body"><div class="coll-title"><span class="coll-title-text" data-cclip="' + esc(key) + '">\ud83c\udfac ' + esc(c.title || r.title) + "</span></div>" +
-        '<div class="coll-meta"><span>' + esc(tr("Video clip")) + '</span> · <span translate="no">' + esc(c.shape) + "</span>" + (c.seconds ? " · <span>" + clock(c.seconds) + "</span>" : "") +
+        '<div class="coll-meta"><span>' + esc(tr(reel ? "Reel" : "Video clip")) + '</span> · <span translate="no">' + esc(c.shape) + "</span>" + (c.seconds ? " · <span>" + clock(c.seconds) + "</span>" : "") +
         " · <span>" + Math.max(1, Math.round((c.bytes || 0) / 1048576)) + " MB</span></div>" +
         '<div class="coll-badges">' + realmBadge(r) + "</div></div>" +
         '<div class="coll-acts"><button type="button" class="coll-act" data-cclipgo="' + esc(r.name) + '" data-tip="' + esc(go) + '" aria-label="' + esc(go) + '">\ud83c\udfa5</button></div></article>';
@@ -1443,7 +1447,7 @@
   }
   function clipPlay(key) {
     var k = String(key).split("|"), name = k[0], shape = k[1] || "16:9";
-    var src = "/lab/video/clip.mp4?name=" + encodeURIComponent(name) + (shape !== "16:9" ? "&shape=" + encodeURIComponent(shape) : "");
+    var src = (k[2] === "reel" ? "/lab/video/reel.mp4?name=" : "/lab/video/clip.mp4?name=") + encodeURIComponent(name) + (k[2] === "reel" || shape !== "16:9" ? "&shape=" + encodeURIComponent(shape) : "");   // HERESY 3513
     Array.prototype.forEach.call(document.querySelectorAll("audio, video"), function (m) { if (!m.paused) m.pause(); });   // one sound at a time (1860)
     var o = document.createElement("div");
     o.className = "coll-clip-over";
@@ -1696,7 +1700,7 @@
   }
   function openFilter() {
     var inPlace = placeRows();
-    var groups = FILTERS.map(function (g) {
+    var groups = FILTERS.concat(window.HeresyBroadcaster ? window.HeresyBroadcaster.filters() : []).map(function (g) {   // HERESY 3519: on the air, and one a channel
       return { label: g.label, items: g.items.filter(function (it) { return it[0] !== "__notrain" || notrainOffered(); }).map(function (it) {   // HERESY 3119b
         return { value: it[0], label: it[1], icon: ico(it[2]), note: String(inPlace.filter(filterTest(it[0])).length), checked: !!(state.kinds[it[0]] || state.derived[it[0]]) };
       }) };
@@ -1914,6 +1918,7 @@
     cb.disabled = n < (one ? 1 : 2);
     cb.classList.toggle("is-over", over);
     cb.setAttribute("aria-disabled", String(over));
+    if (window.HeresyBroadcaster) window.HeresyBroadcaster.bulk(names());   // HERESY 3519
     if (window.HeresyVirtualDJ) window.HeresyVirtualDJ.bar(names());   // HERESY 3483: two checked, deck A and deck B
     cb.dataset.tip = over ? tr("24 at most to compare: uncheck {0}").replace("{0}", n - 24) : one && n === 1 ? "Open this one in the compare window: its full spectrum as it plays and its harmonics" : "Compare the checked ones, 2 to 24, in one player from the same second";
   }
@@ -2931,7 +2936,7 @@
         state.sel = {};
       });
     });
-    $("collCompare").addEventListener("click", function () {   // HERESY 1415; 2043: over twelve, a word instead
+    $("collCompare").addEventListener("click", function () {   // HERESY 1415; 2043: over the most it takes, a word instead
       var n = names();
       if (n.length > 24) return toast(tr("24 at most to compare: uncheck {0}").replace("{0}", n.length - 24), true);
       if (window.HeresyCompare) window.HeresyCompare.takes(n);
@@ -3007,6 +3012,8 @@
         }
         return;
       }
+      var chp = e.target.closest("[data-chp]");        // HERESY 3519
+      if (chp) { window.HeresyBroadcaster.click(cname, chp); return; }
       if (e.target.closest("[data-cws]")) { wsList(cname); return; }   // HERESY 2872
       var cgo = e.target.closest("[data-cgo]");
       if (cgo) { hooks.openTake(cname, cgo.dataset.cgo); return; }

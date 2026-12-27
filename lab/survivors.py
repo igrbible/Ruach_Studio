@@ -16,7 +16,7 @@ import signal
 import time
 from pathlib import Path
 
-KEEP = ("h3_worker.py", "shot_upscale_job.py")   # HERESY 2646: the SeedVR2 runner's own name          # the survivors: the first words of their command name one of these scripts
+KEEP = ("h3_worker.py", "shot_upscale_job.py", "radio_keeper.py", "onair.py", "radio_tower.py", "radio_feed.py", "radio_send.py")   # HERESY 3519: the Radio, where no unit keeps it   # HERESY 2646: the SeedVR2 runner's own name          # the survivors: the first words of their command name one of these scripts
 GRACE_S = 3.0
 
 
@@ -118,7 +118,7 @@ def install(say=print):
         end(gone)
         say(f"[lab] an earlier lab's processes ended: {len(gone)}")
     if left_kept:
-        say(f"[lab] lived through the restart: {len(left_kept)} process(es) of MiniMax H3 or SeedVR2; their shots are taken up from their folders")
+        say(f"[lab] lived through the restart: {len(left_kept)} process(es) of MiniMax H3, SeedVR2 or the Radio; their work is taken up from their folders")
 
     def on_term(signum, frame):
         signal.signal(signal.SIGTERM, signal.SIG_IGN)

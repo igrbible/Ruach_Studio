@@ -58,6 +58,9 @@ def _run(cmd, timeout=10):
     return r.stdout if r.returncode == 0 else None
 
 
+ASOUND = "/proc/asound"             # HERESY 3518: ALSA's own files: who holds a card (analog_io, on Linux alone)
+
+
 def cards(root="/proc/asound"):
     try:
         txt = Path(root, "cards").read_text(encoding="utf-8")
@@ -88,6 +91,15 @@ def streams(root, card):
         res[key] = {"channels": int(ch.group(1)) if ch else None, "bits": int(bits.group(1)) if bits else None,
                     "rates": [int(x) for x in rates.group(1).replace(" ", "").split(",") if x] if rates else []}
     return res
+
+
+def card_formats(dev, way, root="/proc/asound"):
+    """HERESY 3518: the channels, bits and rates the card of this ALSA name says one way (a USB interface's stream0); {} when it says nothing."""
+    card = card_of(dev)
+    for c in cards(root) if card else []:
+        if card in (c["id"], str(c["card"])):
+            return streams(root, c["card"]).get(way) or {}
+    return {}
 
 
 def pcms(root="/proc/asound"):
@@ -185,6 +197,38 @@ _WIN_NONE = ("CmdletizationQuery_NotFound", "No matching Win32_PnPEntity objects
 _WIN_VIRTUAL = re.compile(r"virtual|vb-audio|voicemeeter|steam streaming|\bcable\b", re.I)   # the usual virtual cables, by their drivers' names
 
 
+# HERESY 3518: the analog gateway came to Windows and macOS through PortAudio (the sounddevice package: lab/analog_io.py). Where the package is not
+# in the Studio's environment, the sentences above stay true; where it is, these take their place: the gateway's devices are PortAudio's, «pa:HOST/NAME»
+PA_HERE = ("the analog gateway's outputs and inputs are listed as PortAudio reaches them; the loop test, the input's floor and the monitor run on "
+           "Linux for now, «Find the loop» runs here")
+KINDS = ("stereo", "mono", "send")                        # an insert of two channels, one box of one channel, an effect that gives back only itself
+
+
+def pa_devices():
+    """HERESY 3518: the PortAudio devices of Windows and macOS, asked of a process of their own each time (PortAudio reads its list once in a process's
+    life, and an interface may be plugged in later): (rows, "") or ([], why)."""
+    try:
+        r = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "analog_io.py"), "devices"], capture_output=True, timeout=40,
+                           encoding="utf-8", errors="replace")
+        d = json.loads((r.stdout or "").strip().splitlines()[-1])
+        if not isinstance(d, dict):
+            raise ValueError("no list")
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return [], "failed"
+    return d.get("devices") or [], d.get("code") or ""
+
+
+def _with_pa(d):
+    """The list of a system without ALSA with the gateway's choices in it, when PortAudio answers there."""
+    rows, why = pa_devices()
+    d["portaudio"] = why or "here"
+    if rows:
+        # linux_only stays: what ALSA does (the monitor, the floor, the loop test) does not run here; the gateway's choices are these
+        d["said"] = [PA_HERE] + [s for s in d["said"] if s not in (NOT_HERE, NOT_HERE_WIN)]
+        d["gate_devices"] = [{"id": x["id"], "label": x["name"] + " · " + x["host"], "out": x["out"], "in": x["in"]} for x in rows]
+    return d
+
+
 def _linux_only():
     if not sys.platform.startswith("linux"):
         raise ValueError(NOT_HERE_WIN if sys.platform == "win32" else NOT_HERE)
@@ -247,8 +291,8 @@ def _devices_windows(user_dir, run=None):
             physical.append({"id": cid, "card_name": e["card"], "driver": "Windows", "name": e["name"], "out": e["way"] == "out",
                              "in": e["way"] == "in", "formats": {}, "alsa": ""})
     said = [NOT_HERE_WIN] + ([WIN_UNHEARD] if eps is None else [])
-    return {"physical": physical, "virtual": virtual, "said": said, "gateway": gateway(user_dir) if user_dir else {},
-            "monitor": monitor(user_dir) if user_dir else {}, "playing": monitor_state(), "linux_only": True}
+    return _with_pa({"physical": physical, "virtual": virtual, "said": said, "gateway": gateway(user_dir) if user_dir else {},
+                     "monitor": monitor(user_dir) if user_dir else {}, "playing": monitor_state(), "linux_only": True})
 
 
 def _which(b):
@@ -259,8 +303,8 @@ def devices(root="/proc/asound", user_dir=None):
     if sys.platform == "win32":                         # HERESY 3016: Windows' own names
         return _devices_windows(user_dir)
     if not sys.platform.startswith("linux"):           # HERESY 2934
-        return {"physical": [], "virtual": [], "said": [NOT_HERE], "gateway": gateway(user_dir) if user_dir else {},
-                "monitor": monitor(user_dir) if user_dir else {}, "playing": monitor_state(), "linux_only": True}
+        return _with_pa({"physical": [], "virtual": [], "said": [NOT_HERE], "gateway": gateway(user_dir) if user_dir else {},
+                         "monitor": monitor(user_dir) if user_dir else {}, "playing": monitor_state(), "linux_only": True})
     cs = {c["card"]: c for c in cards(root)}
     physical, virtual, said = [], [], []
     for p in pcms(root):
@@ -307,6 +351,35 @@ def gateway(user_dir):
     b = g.get("balance_db")                               # HERESY 2002: the channels' balance, when one is kept
     if isinstance(b, list) and len(b) == 2 and any(float(v or 0) for v in b):
         out.update(balance_db=[round(float(v or 0), 2) for v in b], balance_level_db=g.get("balance_level_db"), balance_at=g.get("balance_at", ""))
+    out.update({k: g[k] for k in ("kind", "out_ch", "in_ch", "tail_s", "gear") if g.get(k)})   # HERESY 3518: said only when it is not the usual
+    return out
+
+
+def _shape(more):
+    """HERESY 3518: what the gear is and which of the interface's channels it hangs on, checked; only what is not the usual is kept."""
+    out, more = {}, more or {}
+    kind = str(more.get("kind") or "stereo")
+    if kind not in KINDS:
+        raise ValueError(f"{kind} is no kind of gear: " + ", ".join(KINDS))
+    if kind != "stereo":
+        out["kind"] = kind
+    for k in ("out_ch", "in_ch"):
+        v = more.get(k)
+        if v in (None, "", []):
+            continue
+        try:
+            v = [int(c) for c in v]
+        except (TypeError, ValueError):
+            raise ValueError("the channels are numbers, from 1")
+        need = 1 if kind == "mono" else 2
+        if len(v) < need or any(not 1 <= c <= 64 for c in v) or len(set(v[:need])) != need:
+            raise ValueError("the channels are two different numbers, from 1" if need == 2 else "the channel is a number, from 1")
+        if v[:need] != [1, 2][:need]:
+            out[k] = v[:need]
+    if kind == "send" and more.get("tail_s"):
+        out["tail_s"] = max(0.5, min(20.0, float(more["tail_s"])))
+    if str(more.get("gear") or "").strip():
+        out["gear"] = re.sub(r"\s+", " ", str(more["gear"])).strip()[:80]   # its own name for it, on the passport
     return out
 
 
@@ -477,13 +550,15 @@ def monitor_tone(user_dir):
     return {"played": r is not None, "out": m["out"], "rate": rate}
 
 
-def set_gateway(user_dir, out, inp, rate):
-    _linux_only()                                         # HERESY 2934
+def set_gateway(user_dir, out, inp, rate, more=None):
+    if not (str(out).startswith("pa:") and str(inp).startswith("pa:")):   # HERESY 3518: PortAudio's devices are Windows' and macOS's own
+        _linux_only()                                     # HERESY 2934
+    more = _shape(more)
     rate = int(rate or 0)
     if rate and rate not in (44100, 48000, 88200, 96000, 176400, 192000):
         raise ValueError(f"{rate} Hz is no rate a converter runs at")
     for d in (out, inp):
-        if d and not re.fullmatch(r"[\w.:=,@-]+", d):
+        if d and not (re.fullmatch(r"[\w.:=,@-]+", d) or re.fullmatch(r"pa:[^\x00-\x1f]{1,200}", d)):
             raise ValueError(f"{d} is no device name")
     p = Path(user_dir, "audio.json")
     try:
@@ -491,7 +566,7 @@ def set_gateway(user_dir, out, inp, rate):
     except (OSError, ValueError):
         cfg = {}
     was = cfg.get("gateway") or {}
-    cfg["gateway"] = {"out": out or "", "in": inp or "", "rate": rate}
+    cfg["gateway"] = {"out": out or "", "in": inp or "", "rate": rate, **more}
     if (was.get("out"), was.get("in"), int(was.get("rate") or 0)) == (out or "", inp or "", rate):   # HERESY 2002: the same devices keep their balance
         for k in ("balance_db", "balance_level_db", "balance_at"):
             if k in was:

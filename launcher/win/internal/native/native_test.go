@@ -661,3 +661,43 @@ func TestReportLabCards(t *testing.T) {
 		t.Errorf("the notice does not say the cards are read: %s", ReportNotice)
 	}
 }
+
+// HERESY 3519: the Radio's keeper is a third service: started with the two, kept through a Restart (and an update), ended by a Stop; a package
+// without it runs two, as before.
+func TestRadioOutlivesARestart(t *testing.T) {
+	f, ui := newFake(), &fakeUI{}
+	f.roles["radio"] = role{say: "[keeper] on"}
+	s := studio(t, f, ui, false)
+	if n := len(s.Services()); n != 2 {
+		t.Fatalf("%d services without lab/radio_keeper.py", n)
+	}
+	s2 := studio(t, f, ui, false)
+	if err := os.WriteFile(s2.Cfg.Layout.Radio(), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s2.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 200 && f.count("radio") == 0; i++ {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err := s2.Restart(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if f.count("radio") != 1 || f.count("lab") != 2 || !s2.Services()[2].Running() {
+		t.Fatalf("after a Restart: radio started %d time(s), lab %d", f.count("radio"), f.count("lab"))
+	}
+	if on := s2.OnAir(); on != nil {
+		t.Fatalf("on the air with no keeper's word: %v", on)
+	}
+	run := s2.Cfg.Layout.at("user", "radio", "run")
+	_ = os.MkdirAll(run, 0o755)
+	_ = os.WriteFile(filepath.Join(run, "keeper.json"), []byte(`{"kids": {"tower": {}, "air:rock": {}, "air:hall": {}}}`), 0o644)
+	if on := s2.OnAir(); strings.Join(on, " ") != "hall rock" {
+		t.Fatalf("on the air: %v", on)
+	}
+	s2.Stop()
+	if s2.Services()[2].Running() {
+		t.Fatal("a Stop left the Radio")
+	}
+}

@@ -30,3 +30,10 @@ tools/public/manifest.webmanifest
 /muscriptor-build.log
 # HERESY 3266: the Studio's own CLAP host, built apart (clap-host/build.sh): never in the release tree
 /build-clap-host/
+# HERESY 3519: the Broadcaster and what makes it an app (build_radio.py)
+tools/public/radio.html
+tools/public/radio.webmanifest
+tools/public/radio-sw.js
+tools/public/pwa/
+# HERESY 3527: LunarG's glslc and Vulkan headers, fetched by vulkan-compiler.sh where the system's are too old
+/vulkan-sdk/

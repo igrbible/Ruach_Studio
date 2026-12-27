@@ -11,6 +11,7 @@
 #   YUE2CPP_FP16_MATMUL=0 ./start.sh   keep BF16 maths on an RTX 20 / Volta card (the matmul block below)
 #   YUE2_ENGINE=sycl ./start.sh     the engine for Intel Arc (beta; ./build.sh --sycl builds it)
 #   YUE2_ENGINE=vulkan ./start.sh   the Vulkan engine, for AMD and other Vulkan GPUs (beta; ./build.sh --vulkan builds it; Engine → GPUs → Compute engine)
+#   YUE2_AMD_NEW=1 ./start.sh       an AMD card's new, experimental paths in the Vulkan engine (Engine → GPUs → «AMD: new paths»; 0 keeps them off)
 #   YUE2_ENGINE=cuda|cpu ./start.sh the CUDA engine, or the processor only
 #
 # Extra arguments go to yue-server (for example --keep-loaded).
@@ -72,6 +73,13 @@ if [ "$KIND" = sycl ]; then
 fi
 # HERESY 3109: the Vulkan engine computes on ggml's first Vulkan GPU (GGML_BACKEND=Vulkan1 names another); the processor is any engine told CPU
 if [ "$KIND" = vulkan ]; then case "${GGML_BACKEND:-}" in Vulkan*|CPU*|"") ;; *) unset GGML_BACKEND ;; esac; fi
+# HERESY 3540 (Viktor 26.12.2026: «предусмотри экспериментальный переключатель в движке»): AMD's new paths, handed to the Vulkan engine as
+# YUE2_AMD_NEW: what it says already, else Engine → GPUs → «AMD: new paths» (user/gpus.json «amd_new»), else off
+AMD_NEW=0
+if [ "$KIND" = vulkan ]; then
+    [ "$("$HPY" "$ROOT/lab/engine_kind.py" --root "$ROOT" --amd 2>/dev/null || true)" = 1 ] && AMD_NEW=1
+    export YUE2_AMD_NEW="$AMD_NEW"
+fi
 [ "$KIND_BACKEND" = CPU ] && export GGML_BACKEND=CPU
 # HERESY 1091: the Studio's card (Engine -> GPUs in the page writes user/gpus.json); YUE2CPP_GPU overrides; 0 by default
 STUDIO_GPU="${YUE2CPP_GPU:-}"
@@ -250,6 +258,7 @@ if [ $SYCL = 1 ]; then
     row gpu "${B}${ARC:-an Intel GPU}${X} ${D}· SYCL, Intel Arc (beta, no guarantees)${X}"
 elif [ "$KIND" = vulkan ] && [ "$ON_GPU" = 1 ]; then          # HERESY 3109: issue #19, the beta a tester reports from
     row gpu "${B}${KIND_GPU:-no Vulkan GPU seen: the processor}${X} ${D}· Vulkan (beta, no guarantees; reports to github.com/igrbible/Ruach_Studio/issues/19)${X}"
+    if [ "$AMD_NEW" = 1 ]; then row "" "${Y}AMD's new paths are on${X} ${D}(experimental; Engine → Hardware → GPUs turns them off)${X}"; fi   # HERESY 3540
 elif [ -n "$GPU_NAME" ] && [ "$ON_GPU" = 1 ]; then
     row gpu "${B}$(printf '%s' "$GPU_NAME" | sed 's/^ *//')${X} ${D}·${X} $(awk -v u="$GPU_USED" -v t="$GPU_TOTAL" 'BEGIN { printf "%.1f of %.1f GiB in use", u / 1024, t / 1024 }') ${D}· compute $CC${X}"
 elif [ -n "$GPU_NAME" ]; then

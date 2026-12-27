@@ -12,6 +12,7 @@
 #include "asset-cache.h"   // HERESY 2139: the assets' keys and validators
 #include "audio-io.h"
 #include "upload-guard.h"   // HERESY 2659: the gate before a sent sound is decoded
+#include "take-name.h"   // HERESY 3501: which name is a take's folder
 #include "flac-enc.h"
 #include "backend.h"
 #include "httplib.h"
@@ -849,17 +850,23 @@ static bool load_slider_catalog(const std::string & dir) {
     return true;
 }
 
-// A library name is one folder directly under the outputs directory
+// A library name is one folder directly under the outputs directory: a plain name in any letters (HERESY 3501, src/take-name.h) and a folder there.
+// A name longer than the disk takes is no folder, not an error thrown
 static bool library_name_ok(const std::string & name) {
-    if (name.empty() || name.size() > 200 || name[0] == '.') {
-        return false;
-    }
-    for (char c : name) {
-        if (!(isalnum((unsigned char) c) || c == '-' || c == '_' || c == '.')) {
-            return false;
+    std::error_code ec;
+    return take_name_plain(name) && std::filesystem::is_directory(g_outputs_dir + "/" + name, ec);
+}
+
+// HERESY 3501: the folder is listed under this very name. A disk that takes other letters for the same name (upper case for lower on Windows and
+// macOS, é in one sign or in two on macOS) would open the take while its protection, kept by the name (library_delete_refusal), was not found
+static bool library_holds(const std::string & name) {
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(g_outputs_dir, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().filename().string() == name) {
+            return true;
         }
     }
-    return name.find("..") == std::string::npos && std::filesystem::is_directory(g_outputs_dir + "/" + name);
+    return false;
 }
 
 static std::string slugify(const std::string & title) {
@@ -1068,7 +1075,10 @@ static std::string library_list_json() {
     std::error_code          ec;
     for (const auto & d : std::filesystem::directory_iterator(g_outputs_dir, ec)) {
         if (d.is_directory() && std::filesystem::is_regular_file(d.path() / "meta.json")) {
-            names.push_back(d.path().filename().string());
+            std::string n = d.path().filename().string();
+            if (utf8_whole(n)) {   // HERESY 3501: one folder whose name is no UTF-8 made the whole list unwritable: an empty Library
+                names.push_back(n);
+            }
         }
     }
     std::sort(names.begin(), names.end(), std::greater<std::string>());
@@ -2601,9 +2611,10 @@ static bool validate(const std::string & json, httplib::Response & res, Yue2Requ
         return fail("end_at must be 0 or a second of the take, fade_in and fade_out 0 to 30 seconds");
     }
     if (!r->decode_from.empty()) {   // HERESY 1168: a take of the library that kept its latents
-        const std::string & n = r->decode_from;
-        if (n == "." || n == ".." || n.find('/') != std::string::npos || n.find('\\') != std::string::npos ||
-            g_outputs_dir.empty() || !std::filesystem::is_regular_file(g_outputs_dir + "/" + n + "/latents.f32")) {
+        if (g_outputs_dir.empty() || !library_name_ok(r->decode_from)) {   // HERESY 3501: the one rule of the library's names
+            return fail("no such take in the library to decode again");
+        }
+        if (!std::filesystem::is_regular_file(g_outputs_dir + "/" + r->decode_from + "/latents.f32")) {
             return fail("this take keeps no latents (made before HERESY 1168): its sound has to be rendered again");
         }
     }
@@ -3695,7 +3706,7 @@ int main(int argc, char ** argv) {
             std::string from_take;
             if (req.has_param("take")) {
                 std::string name = req.get_param_value("take");
-                if (g_outputs_dir.empty() || name.empty() || name.find('/') != std::string::npos || name.find("..") != std::string::npos) {
+                if (g_outputs_dir.empty() || !take_name_plain(name)) {   // HERESY 3501: the one rule of the library's names
                     res.status = 400;
                     res.set_content(json_string("error", "bad take name"), "application/json");
                     return;
@@ -4278,7 +4289,7 @@ int main(int argc, char ** argv) {
         });
         svr.Post("/library/delete", [](const httplib::Request & req, httplib::Response & res) {
             std::string name = req.get_param_value("name");
-            if (!library_name_ok(name)) {
+            if (!library_name_ok(name) || !library_holds(name)) {   // HERESY 3501
                 res.status = 404;
                 res.set_content(json_string("error", "no such take"), "application/json");
                 return;

@@ -3,11 +3,11 @@
 // several scores before any sound. The score button's sibling asks the engine for 2 to 4 plans of the form at once (as many as Probes, 3 when it
 // is 1), each on a score seed of its own (HERESY 3169: the score's, no longer the music's): the form's seed and the next ones when it is fixed, drawn here when not. They stand in the take column
 // side by side: each its bars, its sections with their bars (the instrumental ones marked), whether it sings every section of the lyrics, its
-// shortest instrumental; the longest that sings them all is offered. One into the form with its seed: Generate sings exactly that score on the
+// shortest instrumental; the longest that sings them all is offered (3509: when none does, the one that sings the most). One into the form with its seed: Generate sings exactly that score on the
 // seed that planned it.
 (function () {
   "use strict";
-  var H = null, st = { open: false, set: null, timer: 0 };
+  var H = null, watcher = null, st = { open: false, set: null, timer: 0 };
   function $(id) { return document.getElementById(id); }
   function tr(s) { return window.RuachI18n && window.RuachI18n.t ? window.RuachI18n.t(s) : s; }
   function fmt(s) { var a = arguments; return tr(s).replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1] != null ? a[+i + 1] : m; }); }
@@ -54,10 +54,13 @@
   function judge(set) {
     var done = set.items.filter(function (x) { return x.r; }), want = set.lyricSecs;
     done.forEach(function (x) { x.short = want > 0 && x.r.sungSecs < want; x.shortIns = x.r.inst.filter(function (s) { return s.rest < SHORT; }); });
-    var whole = done.filter(function (x) { return !x.short; }), pool = whole.length ? whole : done;
-    set.offer = null;
-    pool.forEach(function (x) { if (!set.offer || x.r.sungSecs > set.offer.r.sungSecs || (x.r.sungSecs === set.offer.r.sungSecs && x.r.bars > set.offer.r.bars)) set.offer = x; });
-    if (set.offer && done.length < 2) set.offer = null;      // one alone is offered nothing against
+    // HERESY 3509: what is offered is what its words say: the longest of those that sing every section; none does (one was named so all the same), the one that
+    // sings the most of them (the longest of equals), said as that; lyrics with no section to count, the longest. Two as good as each other are both marked;
+    // where all are alike, or none sings anything, there is nothing to choose by and none is
+    var whole = done.filter(function (x) { return !x.short; }), top = function (list, of) { var m = Math.max.apply(null, list.map(of)); return list.filter(function (x) { return of(x) === m; }); };
+    var best = top(whole.length ? whole : top(done, function (x) { return x.r.sungSecs; }), function (x) { return x.r.bars; });
+    set.offers = done.length < 2 || best.length === done.length || (!whole.length && !best[0].r.sungSecs) ? [] : best;   // one alone is offered nothing against
+    set.offerSay = !whole.length ? "sings the most sections, though not all" : want > 0 ? "the longest that sings every section" : "the longest";
   }
 
   // ---- the panel in the take column
@@ -84,11 +87,11 @@
     }).join("");
     var flags = (x.short ? '<span class="sc-flag is-bad">' + esc(fmt("sings {0} of the lyrics' {1} sections", x.r.sungSecs, set.lyricSecs)) + "</span>" : "") +
       x.shortIns.map(function (s) { return '<span class="sc-flag is-warn">' + esc(fmt("a short instrumental: {0}, {1} bars", s.name, s.rest)) + "</span>"; }).join("");
-    var offered = set.offer === x;
+    var offered = set.offers.indexOf(x) >= 0;
     return '<div class="sc-item' + (offered ? " is-offer" : "") + '"><div class="sc-line">' + head + '<span class="sc-bars">' + esc(fmt("{0} bars · {1} sections", x.r.bars, x.r.secs.length)) + (x.r.seconds ? " · ≈" + H.clock(x.r.seconds) : "") + "</span>" +
       '<span class="spacer"></span>' +
       '<button type="button" class="btn ghost small icon-btn" data-sc="use" data-i="' + x.i + '" aria-label="' + esc(fmt("Score {0} into the form", x.i + 1)) + '" data-tip="' + esc(fmt("Score {0} into the form with its score seed {1}: Generate then sings exactly this score", x.i + 1, x.seed)) + '">' + ico("corner-up-left") + "</button></div>" +
-      (offered ? '<div class="sc-offer-line"><span class="sc-offer">' + esc(tr("the longest that sings every section")) + "</span></div>" : "") +
+      (offered ? '<div class="sc-offer-line"><span class="sc-offer">' + esc(tr(set.offerSay)) + "</span></div>" : "") +
       '<div class="sc-strip">' + strip + "</div>" + (flags ? '<div class="sc-flags">' + flags + "</div>" : "") + "</div>";
   }
   function paint() {
@@ -155,19 +158,23 @@
   function open() {
     var box = host();
     if (!box) return;
-    if (window.HeresySongHist && window.HeresySongHist.isOpen()) window.HeresySongHist.close();
+    if (window.HeresySongHist && window.HeresySongHist.isOpen()) window.HeresySongHist.close("swap");
     st.open = true;
     $("view-take").classList.add("is-scores");
     box.hidden = false;
     paint();
+    H.column.show(box);                                      // HERESY 3507: into sight, from Setup too, where its button is
+    if (watcher) watcher.takeRecords();
     $("view-take").scrollTop = 0;
   }
-  function close() {
+  // HERESY 3507: why, as the song's history has it: "over", "swap", or none: the person closed it and is where they opened it
+  function close(why) {
     if (!st.open) return;
     st.open = false;
     var box = $("scoreSet");
     if (box) { box.hidden = true; box.innerHTML = ""; }
     $("view-take").classList.remove("is-scores");
+    if (why !== "swap") H.column.leave(why !== "over");
   }
   function init(hooks) {
     H = hooks;
@@ -178,7 +185,7 @@
       new MutationObserver(mirror).observe(plan, { attributes: true, attributeFilter: ["disabled"] }); mirror();
     }
     var chain = $("chain");
-    if (chain) new MutationObserver(function () { if (st.open && !chain.hidden) close(); }).observe(chain, { attributes: true, attributeFilter: ["hidden"] });
+    if (chain) { watcher = new MutationObserver(function () { if (st.open && !chain.hidden) close("over"); }); watcher.observe(chain, { attributes: true, attributeFilter: ["hidden"] }); }
   }
   // for the checks: a set of the given scores as if planned on these seeds, the engine left out
   function feed(abcs, seeds, lyrics) {

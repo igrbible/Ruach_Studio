@@ -1,0 +1,17 @@
+{
+ "what": "HERESY 3533. What each model job of the lab takes of a card, one row a stage. peak_mb: the process's peak as nvidia-smi gives it (CUDA's own share in it), measured; lab/card_needs.py asks a card for it with a margin. Where no peak was measured, need_mb is the documented number, how says whose, and measured is false. measure_small.sh measures every row on one card and writes the peaks here (--apply).",
+ "rows": {
+  "stems.voice.ep317": {"peak_mb": 3244, "measured": true, "how": "RTX 3090, a take of 4 minutes, twice, 04.12.2026 (HERESY 3258)"},
+  "stems.voice.leapxe": {"peak_mb": 4692, "measured": true, "how": "RTX 3090, a take of 4 minutes, twice, 04.12.2026 (HERESY 3258)"},
+  "stems.htdemucs_ft": {"need_mb": 7168, "measured": false, "how": "Demucs's own README: about 7 GB with the default arguments"},
+  "stems.band.sw": {"need_mb": 8000, "measured": false, "how": "the split's ask since HERESY 1021, never measured apart"},
+  "stems.band.6s": {"need_mb": 7168, "measured": false, "how": "Demucs's own README: about 7 GB with the default arguments"},
+  "stems.lead.becruily": {"need_mb": 8000, "measured": false, "how": "the split's ask since HERESY 1021, never measured apart"},
+  "stems.lead.aufr33": {"need_mb": 8000, "measured": false, "how": "the split's ask since HERESY 1021, never measured apart"},
+  "stems.winds": {"need_mb": 8000, "measured": false, "how": "the split's ask since HERESY 1021, never measured apart"},
+  "stems.drums.kit": {"need_mb": 8000, "measured": false, "how": "the split's ask since HERESY 1021, never measured apart"},
+  "upscale.20": {"need_mb": 11000, "measured": false, "how": "pieces of 20 s: near 10 GB on an RTX 3090 (HERESY 1024)"},
+  "upscale.5": {"need_mb": 3900, "measured": false, "how": "pieces of 5 s: 2,776 MB in torch, measured by jplenio's Plenio-Music-Production-System on the same weights and code, with CUDA's own share and a margin added"},
+  "decode256.750": {"need_mb": 6000, "measured": false, "how": "tiles of 750 frames: about 6 GB on an RTX 3090 (HERESY 3421)"}
+ }
+}

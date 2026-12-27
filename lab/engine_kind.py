@@ -13,10 +13,15 @@ launcher/start.py (Windows, macOS), so the two never pick differently.
   the probe    the Vulkan engine run with --device RuachProbe: it lists its devices and exits before loading anything. ggml leaves a
                Vulkan device of the CPU type out (Mesa's lavapipe), so only a real GPU answers; a driver that crashes on its first
                call answers nothing, and auto goes on to the processor instead of starting the Studio on it
+  AMD's new    HERESY 3540 (Viktor 26.12.2026: «Внедряй все заплаты по AMD, и предусмотри экспериментальный переключатель в движке»): what
+  paths        changes an AMD card's speed or its bits in the Vulkan engine (3525, 3526, 3528) is off unless YUE2_AMD_NEW=1, else
+               user/gpus.json's «amd_new» (Engine → GPUs → «AMD: new paths»); the starts hand it to the Vulkan engine as YUE2_AMD_NEW
 
     python lab/engine_kind.py --root ROOT [--arc-pick] [--package]
         one line, its fields split by the unit separator (\x1f, so an empty one stays a field for bash's read): kind, engine binary,
         GGML_BACKEND to set (CPU for cpu, else empty), the Vulkan GPU it found, what to say
+    python lab/engine_kind.py --root ROOT --amd
+        1 or 0: AMD's new paths, for start.sh's Vulkan engine (asked apart, so a start.sh or a lab older than the other reads its line as before)
 """
 import argparse
 import json
@@ -45,6 +50,19 @@ def wanted(root, env=None):
         except (OSError, ValueError, AttributeError):
             w = ""
     return w if w in KINDS else "auto"
+
+
+def amd_new(root, env=None):
+    """HERESY 3540: AMD's new paths in the Vulkan engine, on or off: YUE2_AMD_NEW where it says 1 or 0, else user/gpus.json's «amd_new», else off
+    (only true turns it on: anything else in a file written by hand is off)."""
+    env = os.environ if env is None else env
+    e = str(env.get("YUE2_AMD_NEW") or "").strip()
+    if e in ("0", "1"):
+        return e == "1"
+    try:
+        return json.loads((Path(root) / "user" / "gpus.json").read_text(encoding="utf-8")).get("amd_new") is True
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 def binaries(root, package=False):
@@ -168,7 +186,11 @@ def main(argv):
     a.add_argument("--root", required=True)
     a.add_argument("--arc-pick", action="store_true", help="Engine → GPUs gave the Studio an Intel card (start.sh reads user/gpus.json)")
     a.add_argument("--package", action="store_true", help="the Windows package's engine/<kind> folders")
+    a.add_argument("--amd", action="store_true", help="only say whether AMD's new paths are on: 1 or 0 (HERESY 3540)")
     o = a.parse_args(argv)
+    if o.amd:
+        print(int(amd_new(o.root)))
+        return 0
     kind, exe, backend, gpus, say = pick(o.root, arc_pick=o.arc_pick, package=o.package)
     clean = lambda s: str(s).replace(SEP, " ").replace("\n", " ")  # noqa: E731
     print(SEP.join(clean(x) for x in (kind, exe or "", backend, gpus[0] if gpus else "", say)))

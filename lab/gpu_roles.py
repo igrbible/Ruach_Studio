@@ -15,7 +15,10 @@ it is the only one (then synthesis waits while it trains); jobs on every card.
 HERESY 3109 (issue #19; Viktor 28.11.2026: «Можем как бета поддержку закоммитить в main и пусть чел потестит для следующего среза»): "engine",
 the Studio's compute engine as Engine → GPUs → Compute engine chose it (auto, cuda, sycl, vulkan, cpu; lab/engine_kind.py reads it for start.sh
 and launcher/start.py); kept by a save of the cards that does not name it, and saved alone by save_engine (a machine with no CUDA card has no roles
-to save)."""
+to save).
+
+HERESY 3540 (Viktor 26.12.2026: «предусмотри экспериментальный переключатель в движке»): "amd_new": true, Engine → GPUs → «AMD: new paths»: what
+changes an AMD card's speed or bits in the Vulkan engine; kept and saved as the engine is, absent when off."""
 import json
 import os
 import shutil
@@ -69,6 +72,7 @@ def load(kit, cards):
                 roles[role] = keep
     roles["limits"] = _limits(saved.get("limits"), cards)   # HERESY 1294
     roles["engine"] = _engine(saved.get("engine"))           # HERESY 3109
+    roles["amd_new"] = saved.get("amd_new") is True          # HERESY 3540
     return roles
 
 
@@ -78,12 +82,13 @@ def _engine(v):
     return v if v in engine_kind.KINDS else "auto"
 
 
-def _saved_engine(kit):
+def _saved(kit, key):
+    """What user/gpus.json has under a key; a broken file: what it had when it was last read whole."""
     try:
         got = json.loads(Path(path(kit)).read_text(encoding="utf-8"))
-        return _engine(got.get("engine") if isinstance(got, dict) else None)
+        return got.get(key) if isinstance(got, dict) else None
     except (OSError, ValueError):
-        return _engine(_LAST.get("engine"))
+        return _LAST.get(key)
 
 
 def _write(kit, out):
@@ -102,6 +107,17 @@ def save_engine(kit, engine):
     v = str(engine or "").strip().lower()
     if v != "auto" and v not in engine_kind.KINDS:
         raise ValueError(f"engine: one of auto, {', '.join(engine_kind.KINDS)}")
+    return _engine(_save_alone(kit, "engine", None if v == "auto" else v, "the compute engine").get("engine"))
+
+
+def save_amd_new(kit, on):
+    """HERESY 3540: AMD's new paths on or off, alone into user/gpus.json as the engine is; off takes the key out. From the next start."""
+    if not isinstance(on, bool):
+        raise ValueError("on: true or false")
+    return _save_alone(kit, "amd_new", on or None, "AMD's new paths").get("amd_new") is True
+
+
+def _save_alone(kit, key, value, what):
     try:
         out = json.loads(Path(path(kit)).read_text(encoding="utf-8"))
         if not isinstance(out, dict):
@@ -109,14 +125,14 @@ def save_engine(kit, engine):
     except FileNotFoundError:
         out = {}
     except (OSError, ValueError) as e:
-        print(f"[lab] {path(kit)} unreadable ({e}): the compute engine saved alone", file=sys.stderr, flush=True)
+        print(f"[lab] {path(kit)} unreadable ({e}): {what} saved alone", file=sys.stderr, flush=True)
         out = {}
-    if v == "auto":
-        out.pop("engine", None)
+    if value is None:
+        out.pop(key, None)
     else:
-        out["engine"] = v
+        out[key] = value
     _write(kit, out)
-    return _engine(out.get("engine"))
+    return out
 
 
 def engines(kit):
@@ -155,9 +171,11 @@ def save(kit, data, cards, arc=()):
             raise ValueError(f"{role}: give it at least one card of {ids}")
         out[role] = sorted(set(got))
     out["limits"] = _limits(data.get("limits"), cards)       # HERESY 1294: a card's VRAM limit, MiB
-    eng = _engine(data["engine"]) if "engine" in data else _saved_engine(kit)   # HERESY 3109: kept when the page does not name it
+    eng = _engine(data["engine"]) if "engine" in data else _engine(_saved(kit, "engine"))   # HERESY 3109: kept when the page does not name it
     if eng != "auto":
         out["engine"] = eng
+    if _saved(kit, "amd_new") is True:                       # HERESY 3540: kept too
+        out["amd_new"] = True
     _write(kit, out)
     return out
 
@@ -209,6 +227,18 @@ def studio_now():
 def engine_now():
     """HERESY 3109: the compute engine the running Studio is (cuda, sycl, vulkan, cpu; metal on a Mac), or None when it is not running: what
     start.sh or launcher/start.py put in its YUE2_ENGINE, else read from its binary's folder."""
+    env, exe = _running()
+    return None if env is None else kind_of(env, exe)
+
+
+def amd_new_now():
+    """HERESY 3540: whether the running Studio's Vulkan engine was started with AMD's new paths; None when it is not running or not that engine."""
+    env, exe = _running()
+    return None if env is None or kind_of(env, exe) != "vulkan" else str(env.get("YUE2_AMD_NEW") or "").strip() not in ("", "0")
+
+
+def _running():
+    """The running Studio's environment and its binary's path, or (None, "")."""
     try:
         if shutil.which("systemctl"):
             pid = subprocess.run(["systemctl", "--user", "show", "-p", "MainPID", "--value", "ruach-studio"],
@@ -216,15 +246,15 @@ def engine_now():
         else:
             pid = str(winx.listener_pid(int(os.environ.get("YUE2CPP_PORT") or 7777)) or "")
         if not pid or pid == "0":
-            return None
+            return None, ""
         env = winx.proc_environ(pid)
         try:
             exe = os.readlink(f"/proc/{pid}/exe") if winx.PROC else winx.proc_exe(pid)
         except OSError:
             exe = ""
     except (OSError, ValueError, subprocess.SubprocessError):
-        return None
-    return kind_of(env, exe)
+        return None, ""
+    return env or {}, exe
 
 
 def kind_of(env, exe):

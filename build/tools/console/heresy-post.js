@@ -1671,7 +1671,7 @@
                    derivedPanel: "rows-2", dawPanel: "sliders", gatePanel: "activity", remasterPanel: "gauge", spectrumPanel: "spectrum", inspectPanel: "scope",
                    glossPanel: "spell-check", midiPanel: "music", madePanel: "folder", treePanel: "folder", comparePanel: "git-compare" };   // 2949
   var STEP_ICO = { lead: "ear", tamer: "shield", shape: "activity", duck: "vol-lo", ambient: "sparkles", pianoteq: "music", organteq: "music", airteq: "music", vupscale: "chevrons-up",
-                   report: "cols-2", match: "swap", lift: "text-larger", mono: "scaling", glue: "layers", ceiling: "gauge" };
+                   report: "cols-2", match: "swap", lift: "text-larger", mono: "scaling", glue: "layers", ceiling: "gauge", analog: "plug-zap", "analog-stems": "plug-zap" };   // 3518
   var GROUP_ICO = { mend: "eraser", finish: "sparkles", look: "eye", setup: "cog" };
   function nodeIco(nd) {
     var id = nd.clone || nd.id, st = nd.step, n = NODE_ICO[id] || (st && st.builtin && STEP_ICO[st.pstep]) || (st && GROUP_ICO[st.group || "finish"]) || "";
@@ -2788,7 +2788,8 @@
       '<button type="button" class="btn ghost small" id="auLoop" data-tip="A 1 kHz tone at −20 dBFS out through the output and back from the input: did it come back, its gain, the noise before it, its THD">Loop test</button>' +
       '<span class="row-hint mono" id="auState"></span></div>' +
       '<div class="au-bal" id="auBal"></div>' +   // HERESY 2002: the channels' balance, asked after the loop test
-      '<p class="row-hint">A plugin\'s analog step plays through the output chosen here and records from the input, at this rate.</p></div>' +
+      '<p class="row-hint">Experimental. The Analog Gateway plays a take through the output chosen here, to your own gear, and records it back from the input, at this rate.</p>' +
+      '<div id="auDesk"></div></div>' +                 // HERESY 3518: what the gear is, find the loop, its passport (heresy-analog.js)
       // HERESY 1548: the monitor, a second output on Forge
       '<div class="au-gate au-mon"><div class="peek-cap">The monitor</div>' +
       '<p class="row-hint">A second output on Forge, to listen there: the analog gateway\'s return plays through it live while it prints, and any file of the tree plays through it from its «On Forge». The browser\'s own output stays as it is.</p><div class="rm-grid">' +
@@ -2804,10 +2805,12 @@
     $("auKeep").addEventListener("click", auKeep);
     $("auProbe").addEventListener("click", auProbe);
     $("auLoop").addEventListener("click", auLoop);   // HERESY 1514
+    if (window.HeresyAnalog) window.HeresyAnalog.mount($("auDesk"));   // HERESY 3518
     $("auMonKeep").addEventListener("click", monKeep);   // HERESY 1548
     $("auMonTone").addEventListener("click", monTone);
     $("auMonStop").addEventListener("click", function () { monCall("/lab/audio/monitor/stop", {}).then(function () { monSay(tr("Stopped")); monPaintRows(false); }); });
     $("auMon").addEventListener("change", function () { monRates(0); });
+    ["auOut", "auIn"].forEach(function (id) { $(id).addEventListener("change", function () { if (window.HeresyAnalog) window.HeresyAnalog.sockets(); }); });   // 3518
     $("auOut").addEventListener("change", function () { auRates(); monFill($("auMon") && $("auMon").value, 0, false); });   // HERESY 1568
     $("auIn").addEventListener("change", function () { auRates(); monFill($("auMon") && $("auMon").value, 0, false); });
     window.addEventListener("heresy-post-step", function (e) { if (e.detail && e.detail.panel === "audioPanel") auLoad(false); });
@@ -2905,6 +2908,9 @@
     // HERESY 3016: Windows' devices are shown by their own names, but the gateway and the monitor are Linux's: no choice is made of them
     if (!d.linux_only) (d.physical || []).forEach(function (p) { var lab = p.card_name + " \u00b7 " + p.name; if (p.out) outs.push([p.alsa, lab, p.formats && p.formats.out]); if (p.in) ins.push([p.alsa, lab, p.formats && p.formats.in]); });
     if (!d.linux_only) v.forEach(function (x) { var a = x.alsa || x.name, lab = x.kind + " \u00b7 " + a; if (x.out) outs.push([a, lab]); if (x.in) ins.push([a, lab]); });   // 1514: by its ALSA address
+    // HERESY 3518: Windows and macOS: the gateway's choices are PortAudio's devices; the tone, the floor and the monitor stay ALSA's
+    (d.gate_devices || []).forEach(function (x) { if (x.out) outs.push([x.id, x.label, { channels: x.out, rates: [] }]); if (x.in) ins.push([x.id, x.label, { channels: x.in, rates: [] }]); });
+    ["auProbe", "auLoop", "auMonKeep", "auMonTone", "auMonStop"].forEach(function (id) { if ($(id)) $(id).disabled = !!d.linux_only; });
     var g = d.gateway || {};
     function fill(sel, list, want) {
       sel.innerHTML = '<option value="">\u2014 none \u2014</option>' + list.map(function (o) { return '<option value="' + esc(o[0]) + '" translate="no">' + esc(o[1]) + "</option>"; }).join("");
@@ -2914,10 +2920,11 @@
     }
     fill($("auOut"), outs, g.out); fill($("auIn"), ins, g.in);
     var mo = d.monitor || {};                         // HERESY 1548
-    au.outs = outs;
+    au.outs = d.linux_only ? [] : outs;
     if ($("auMon")) { monFill(mo.out, mo.rate, true); monRates(mo.rate); }
     monSet(mo.out || "");
     auRates(g.rate);
+    if (window.HeresyAnalog) window.HeresyAnalog.paint(d);   // HERESY 3518
     auSay(g.out || g.in ? tr("Kept: {0}").replace("{0}", [g.out || "\u2014", g.in || "\u2014", g.rate ? khz(g.rate) : ""].filter(Boolean).join(" \u00b7 ")) : "");
   }
   function auRates(want) {
@@ -2929,9 +2936,10 @@
   }
   function auKeep() {
     var body = { out: $("auOut").value, in: $("auIn").value, rate: +$("auRate").value || 0 };
+    if (window.HeresyAnalog) Object.assign(body, window.HeresyAnalog.shape());   // HERESY 3518: what is not the usual insert on sockets 1 and 2
     fetch("/lab/audio/gateway", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); })
-      .then(function (j) { if (au.data) au.data.gateway = j.gateway; auSay(tr("Kept: {0}").replace("{0}", [j.gateway.out || "\u2014", j.gateway.in || "\u2014", j.gateway.rate ? khz(j.gateway.rate) : ""].filter(Boolean).join(" \u00b7 "))); },
+      .then(function (j) { if (au.data) { au.data.gateway = j.gateway; if (window.HeresyAnalog) window.HeresyAnalog.paint(au.data); } auSay(tr("Kept: {0}").replace("{0}", [j.gateway.out || "\u2014", j.gateway.in || "\u2014", j.gateway.rate ? khz(j.gateway.rate) : ""].filter(Boolean).join(" \u00b7 "))); },
             function (e) { auSay(tr("Not kept: {0}").replace("{0}", e.message), true); });
   }
   // HERESY 1514: the gateway's loop: a tone out and back, measured by the lab; a physical output asked first (somebody's monitors)

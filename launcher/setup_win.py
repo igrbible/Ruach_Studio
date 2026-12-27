@@ -106,7 +106,8 @@ def waiting(env):
 # HERESY 2933 (the 2.1.0-rc1 Windows soak: no gguf, no mido in the VM's venv): what lab/install-venv.sh puts in beside lab/requirements.txt
 # on Linux, the same pins (lab/test_win_extras_2933.py holds the two lists equal): gguf for the LoRA's measure (lora_alchemy) and the painter's
 # GGUF, pretty_midi (mido with it) for the score's MIDI (2927), mir_eval for the transcriber's measures
-EXTRA = ["gguf==0.19.0", "mir_eval==0.8.2", "pretty_midi==0.2.10"]
+EXTRA = ["gguf==0.19.0", "mir_eval==0.8.2", "pretty_midi==0.2.10",
+         "sounddevice==0.5.6"]                                # HERESY 3518: the analog gateway (MIT; PortAudio is in its wheels; Linux goes by ALSA)
 # HERESY 2986 (the check of 2984: the upscale ended «No module named 'universr'» on Windows while Engine → Models said it was here): what UniverSR's
 # inference imports that only its own «pip install -e vendor/UniverSR» brings on Linux (lab/install-venv.sh), pinned as lab/requirements-lock.txt;
 # its code is read where Engine → Models puts it, vendor/UniverSR (lab/upscale_job.py), with no editable install (fetch_heresy.py brings these too)
@@ -201,7 +202,7 @@ def main(argv):
     print("── the models a song needs", flush=True)
     # HERESY 3302: --in-install, so a «no» to the models says how to get them from here (the Studio does not start without them)
     rc = subprocess.call([sys.executable, str(ROOT / "launcher" / "fetch_models.py"), "--in-install"] + (["--yes"] if a.yes else []) +
-                         (["--quant", "Q5_K_M"] if a.cpu else []))
+                         (["--no-nvidia"] if a.cpu else []))   # HERESY 3535: Q5_K_M was forced here, whatever AMD card the Vulkan engine sings on
     # HERESY 2879, 3000: the model cards (licences and credits, a few KB) into models/misc/cards/, said card by card; one that does not come stops
     # nothing (Install again fetches it). Only Pinokio's install.js fetched them until rc3
     print("── the model cards: the models' licences and credits", flush=True)

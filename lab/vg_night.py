@@ -9,6 +9,12 @@ over every free card by the room's own machinery:
     upscale   the shots with a video and no upscale made larger by SeedVR2 (upscale_shots: dealt over the free cards, idle H3 workers sent away)
     clip      the clip cut with the room's settings as they were when the order was given (the lab's clip job); after an upscale stage it takes
               SeedVR2's videos, as the room's «Upscale» sets it to
+    reel      HERESY 3514: the reel of one part of the song in the clip's place (the lab's reel job); then only the shots under that part are drawn
+              and filmed
+
+HERESY 3514, «Film it for me» (vg_film.py) is an order of this queue: `film`, whose plan is told how it ended; `cards_max` 1, one card for every stage;
+frames.again, a picture of another shape than the plan's painted anew; shoot.need_frame, no shot filmed from its words alone (its picture tried twice,
+then it stays a still); `waiting`, what the stage waits for now.
 
 The page sends what its own buttons would send (the prompts it writes for the Artist and for H3, the hero's shots, the mode, the clip's
 settings); what each stage has to do is counted when it begins, from the plan as it is then, so an order run again does only what is missing.
@@ -18,7 +24,7 @@ stage that fails is said in the order's log and the next ones go on with what th
 an order off while it runs stops its stage as the room's own Stop does.
 
     add(kit, name, order) · drop(kit, name) · listing(kit)
-    start(kit, ops)   the runner, a thread; ops: more_gpus(need, most, exclude), clip(name, body), clip_job(name, body), say(text)
+    start(kit, ops)   the runner, a thread; ops: more_gpus(need, most, exclude), clip(name, body), clip_job(name, body), reel(name, body), reel_job(name), say(text)
     run_one(kit, ops) one pass of the runner (the tests)"""
 import json
 import os
@@ -30,12 +36,13 @@ from pathlib import Path
 import frames_job
 import h3_shots
 import upscale_shots
+import video_reel
 import videographer as vg
 
 POLL = float(os.environ.get("VG_NIGHT_POLL_S") or 15)    # how often a stage's progress is looked at, s
 CARDS_WAIT = float(os.environ.get("VG_NIGHT_CARDS_S") or 60)   # how long to wait before asking again for a card the night's other jobs hold
 KEEP_DONE = 20                                           # finished orders kept for the room's list
-STAGES = ("frames", "shoot", "upscale", "clip")
+STAGES = ("frames", "shoot", "upscale", "clip", "reel")
 AT_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 LOCK = threading.RLock()
 RUN = {"name": None, "cancel": False}                    # the order going now and whether it was taken off
@@ -92,15 +99,29 @@ def _prompts(d):
     return out
 
 
-def clean(plan, order, check_clip=None):
+def under(plan, part):
+    """HERESY 3514: the shots under a part of the song {t0, t1}: [i]."""
+    return [s["i"] for s in video_reel.shots_in(plan["shots"], float(part["t0"]), float(part["t1"]))]
+
+
+def clean(plan, order, check_clip=None, check_reel=None):
     """The order as kept: only the stages asked, each checked against the plan and the room's own choices (ValueError says what is wrong)."""
     if not plan.get("exists"):
         raise ValueError("no plan for this take yet: Make the plan first")
     n = len(plan["shots"])
-    out = {}
+    out, mine = {}, set(range(n))
+    r = order.get("reel")
+    if r:                                                # HERESY 3514
+        if not isinstance(r, dict) or not isinstance(r.get("pick"), dict):
+            raise ValueError("the reel's stage: which part of the song it shows")
+        if check_reel:
+            check_reel(r)
+        mine = set(under(plan, r["pick"]))
+        if not mine:
+            raise ValueError("the reel's part: 15 to 30 seconds inside the song")
     f = order.get("frames")
     if f:
-        p = {k: v for k, v in _prompts(f).items() if int(k) < n}
+        p = {k: v for k, v in _prompts(f).items() if int(k) in mine}
         if not p:
             raise ValueError("the Artist's stage: no shot's words to draw from")
         heroes = sorted({int(i) for i in f.get("heroes") or [] if str(i).isdigit() and str(int(i)) in p})
@@ -109,17 +130,21 @@ def clean(plan, order, check_clip=None):
         out["frames"] = {"prompts": p, "heroes": heroes, "refine": float(f["refine"]) if f.get("refine") is not None else frames_job.REFINE}
         if frames_job.every_card(f.get("cards")):          # G10-3: the room's «Every free card», kept with the order
             out["frames"]["cards"] = "all"
+        if f.get("again"):                               # HERESY 3514
+            out["frames"]["again"] = True
+        if f.get("since"):
+            out["frames"]["since"] = float(f["since"])
     s = order.get("shoot")
     if s:
-        p = {k: v for k, v in _prompts(s).items() if int(k) < n}
-        mode, size = str(s.get("mode") or "draft"), str(s.get("size") or "16:9")
+        p = {k: v for k, v in _prompts(s).items() if int(k) in mine}
+        mode, size = str(s.get("mode") or "draft"), str(s.get("size") or vg.format_of(plan))
         if mode not in h3_shots.MODES:
             raise ValueError("H3's stage: draft, fast or final")
         if size not in h3_shots.SIZES[mode]:
             raise ValueError("H3's stage: 16:9, 9:16 or 1:1")
         if not p:
             raise ValueError("H3's stage: no shot's words to shoot from")
-        out["shoot"] = {"prompts": p, "mode": mode, "size": size}
+        out["shoot"] = {"prompts": p, "mode": mode, "size": size, **({"need_frame": True} if s.get("need_frame") else {})}
     u = order.get("upscale")
     if u:
         model, res = str(u.get("model") or "7b"), int(u.get("res") or 1080)
@@ -136,15 +161,22 @@ def clean(plan, order, check_clip=None):
         if check_clip:
             check_clip(c)
         out["clip"] = c
+    if r:
+        out["reel"] = dict(r)
     if not out:
         raise ValueError("nothing to do: choose at least one stage")
+    if order.get("film"):                                # HERESY 3514
+        out["film"] = True
+    if order.get("cards_max") == 1:
+        out["cards_max"] = 1
+        out.get("frames", {}).pop("cards", None)
     return out
 
 
-def add(kit, name, order, check_clip=None, now=None):
+def add(kit, name, order, check_clip=None, now=None, check_reel=None):
     """An order for a take's plan into the queue (one a take: a waiting one is replaced, a running one refused). The queue."""
     plan = vg.get(kit, name)
-    stages = clean(plan, order or {}, check_clip)
+    stages = clean(plan, order or {}, check_clip, check_reel)
     # HERESY 3157: a stage whose model is not here refused when the order is given, with the room's words, not failed at its hour
     gone = [w for w in (h3_shots.not_here(kit) if stages.get("shoot") else "",
                         upscale_shots.not_here(kit, stages["upscale"]["model"]) if stages.get("upscale") else "") if w]
@@ -175,6 +207,8 @@ def drop(kit, name):
         else:
             q["orders"] = [x for x in q["orders"] if x["name"] != name]
             _write(kit, q)
+            if o.get("film"):                            # HERESY 3514
+                vg.film_state(kit, name, "stopped")
     return listing(kit)
 
 
@@ -200,6 +234,9 @@ def _finish(kit, order):
         q["orders"] = [o for o in q["orders"] if o["name"] != order["name"]]
         q["done"] = ([order] + q["done"])[:KEEP_DONE]
         _write(kit, q)
+    if order.get("film"):                                # HERESY 3514: done when its film was cut, else to go on with
+        cut = [x for x in order.get("log") or [] if x.get("stage") in ("clip", "reel")]
+        vg.film_state(kit, order["name"], "done" if order.get("state") == "done" and cut and cut[-1].get("did") else "stopped")
 
 
 class Stopped(Exception):
@@ -212,6 +249,33 @@ def _nap(s):
         if RUN.get("cancel"):
             raise Stopped()
         time.sleep(min(1.0, max(0.0, end - time.time())))
+
+
+def _waits(kit, o, why=""):
+    """HERESY 3514: what the order waits for now, said once ("" when it goes on)."""
+    if str(why or "") != str(o.get("waiting") or ""):
+        if why:
+            o["waiting"] = str(why)[:300]
+        else:
+            o.pop("waiting", None)
+        _save(kit, o)
+
+
+def before(plan, since):
+    """HERESY 3514: the shots whose picture was put there before this moment (its file is named by its time): [i]. Made for another hero or another look, they
+    are painted again, and an order run again paints none twice."""
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(float(since)))
+    return [i for i, s in enumerate(plan["shots"]) if s.get("frame") and str(s["frame"])[:15] < stamp]
+
+
+def _bare(kit, name, s):
+    """HERESY 3514: a shot with no picture, or whose picture's file is gone from the disk."""
+    try:
+        return not s.get("frame") or not vg.frame_path(kit, name, s["frame"])
+    except OSError:
+        return True
+    except ValueError:                                   # no name of a picture's file: as the plan says
+        return False
 
 
 def _shots(kit, name):
@@ -228,29 +292,48 @@ def stage_frames(kit, o, ops):
     while frames_job.status(kit, name).get("state") == "running":
         _nap(POLL)
     shots = _shots(kit, name)
-    todo = [i for i, s in enumerate(shots) if not s.get("frame") and str(i) in f["prompts"]]
+    plan = vg.get(kit, name)
+    anew = set(vg.other_shape(plan)) if f.get("again") else set()   # HERESY 3514: seen in the picture itself, so an order run again paints none twice
+    old = lambda: set(before(vg.get(kit, name), f["since"])) if f.get("since") else set()   # noqa: E731
+    anew |= old()
+    todo = [i for i, s in enumerate(shots) if (_bare(kit, name, s) or i in anew) and str(i) in f["prompts"]]
     if not todo:
         return {"did": 0, "todo": 0}
-    plan = vg.get(kit, name)
     heroes = [i for i in f["heroes"] if i in todo] if plan.get("hero") else []
     said = [] if plan.get("hero") or not f["heroes"] else ["the hero's picture was taken off: his shots drawn from their words"]
-    frames_job.start(kit, name, todo, {str(i): f["prompts"][str(i)] for i in todo}, heroes, f.get("refine", frames_job.REFINE),
-                     **({"cards": f["cards"]} if f.get("cards") else {}))   # G10-3: asked only with the option, else the call as before
-    try:
-        while frames_job.status(kit, name).get("state") == "running":
-            _nap(POLL)
-    except Stopped:
-        frames_job.cancel(kit, name)
-        raise
-    s = frames_job.status(kit, name)
-    return {"did": s.get("done", 0), "todo": len(todo), "errors": s.get("errors") or [], "said": said, "took_s": s.get("elapsed")}
+
+    def draw(these, **k):
+        frames_job.start(kit, name, these, {str(i): f["prompts"][str(i)] for i in these}, [i for i in heroes if i in these], f.get("refine", frames_job.REFINE), **k)
+        try:
+            while True:
+                s = frames_job.status(kit, name)
+                if s.get("state") != "running":
+                    return s
+                _waits(kit, o, s.get("waiting"))
+                _nap(POLL)
+        except Stopped:
+            frames_job.cancel(kit, name)
+            raise
+        finally:
+            _waits(kit, o)
+    s = draw(todo, **({"cards": f["cards"]} if f.get("cards") else {}))   # G10-3: asked only with the option, else the call as before
+    out = {"did": s.get("done", 0), "todo": len(todo), "errors": s.get("errors") or [], "said": said, "took_s": s.get("elapsed")}
+    if (o.get("shoot") or {}).get("need_frame"):         # HERESY 3514: a shot left without its picture, once more by another seed
+        shots = _shots(kit, name)
+        late = old()
+        left = [i for i in todo if (_bare(kit, name, shots[i]) or i in late) and i not in {e.get("i") for e in out["errors"] if e.get("refused")}]
+        if left:
+            s = draw(left, seed=int(vg.get(kit, name).get("seed") or 0) + 1000)
+            out.update(did=out["did"] + s.get("done", 0), took_s=(out["took_s"] or 0) + (s.get("elapsed") or 0),
+                       errors=[e for e in out["errors"] if e.get("i") not in left] + (s.get("errors") or []))
+    return out
 
 
 def _h3_busy(kit, name):
     """The plan's shots queued for H3, or being shot by a worker still alive (a shot left «running» by a worker that died is not waited for)."""
     st = h3_shots.status(kit, name)
     alive = {w["gpu"] for w in st.get("workers") or [] if w.get("alive")}
-    return {j["i"] for j in st["jobs"] if j["state"] == "queued" or (j["state"] == "running" and j.get("gpu") in alive)}
+    return {j["i"] for j in st["jobs"] if j["state"] == "queued" or (j["state"] == "running" and j.get("gpu") in alive)} | set(h3_shots.landing(kit, name))   # HERESY 3514
 
 
 def stage_shoot(kit, o, ops):
@@ -260,18 +343,37 @@ def stage_shoot(kit, o, ops):
     busy = _h3_busy(kit, name)
     shots = _shots(kit, name)
     todo = [i for i, x in enumerate(shots) if not x.get("video") and str(i) in s["prompts"] and i not in busy]
-    t0, left, said = time.time(), list(todo), []
+    t0, said, one = time.time(), [], {"cards_max": 1} if o.get("cards_max") == 1 else {}   # HERESY 3514: one card, asked only then
+    if s.get("need_frame"):                              # HERESY 3514: from words alone H3 would draw another face
+        since = (o.get("frames") or {}).get("since")
+        late = set(before(vg.get(kit, name), since)) if since else set()   # still the picture of the hero before: his face is not filmed
+        bare = [i for i in todo if _bare(kit, name, shots[i]) or i in late]
+        todo = [i for i in todo if i not in bare]
+        if bare:
+            said.append(f"{len(bare)} shot(s) without a picture stay stills")
+    left, no = list(todo), {}
     try:
         while left:
-            cards = ops["more_gpus"](h3_shots.need_mb(s["mode"]), 3, ())
+            cards = ops["more_gpus"](h3_shots.need_mb(s["mode"]), 1 if one else 3, ())
             try:
                 while left:
-                    j = h3_shots.shoot(kit, name, left[0], s["prompts"][str(left[0])], s["mode"], cards, None, True, s["size"])
+                    try:
+                        j = h3_shots.shoot(kit, name, left[0], s["prompts"][str(left[0])], s["mode"], cards, None, True, s["size"], **one)
+                    except ValueError as e:              # HERESY 3514: one shot refused (its words, its picture lost): said, the others are filmed
+                        no[left.pop(0)] = str(e)[:300]
+                        continue
                     if j.get("said") and j["said"] not in said:   # HERESY 2995: a plan that asked 2361's last frame, told so in the order's log
                         said.append(j["said"])
                     left.pop(0)
-            except RuntimeError:                         # no card free for H3 now (the night's other jobs): asked again
+            except RuntimeError as e:                    # no card free for H3 now (the night's other jobs): asked again
+                _waits(kit, o, e)
                 _nap(CARDS_WAIT)
+            except FileNotFoundError:                    # HERESY 3514: H3's files gone since the order was given: said, the rest stay stills
+                if not s.get("need_frame"):
+                    raise
+                said.append(H3_GONE)
+                break
+        _waits(kit, o)
         while _h3_busy(kit, name):
             _nap(POLL)
     except Stopped:
@@ -279,9 +381,12 @@ def stage_shoot(kit, o, ops):
         raise
     shots = _shots(kit, name)
     made = [i for i in todo if shots[i].get("video")]
-    errs = {j["i"]: j.get("error") or "failed" for j in h3_shots.status(kit, name)["jobs"] if j["state"] == "failed" and j["i"] in todo and j["i"] not in made}
+    errs = {**{j["i"]: j.get("error") or "failed" for j in h3_shots.status(kit, name)["jobs"] if j["state"] == "failed" and j["i"] in todo and j["i"] not in made}, **no}
     return {"did": len(made), "todo": len(todo), "errors": [{"i": i, "error": errs.get(i, "no video came")} for i in todo if i not in made],
             "took_s": round(time.time() - t0), **({"said": said} if said else {})}
+
+
+H3_GONE = "MiniMax H3 is not here any more: the shots left stay moving stills"
 
 
 def _up_busy(kit, name):
@@ -326,22 +431,30 @@ def stage_upscale(kit, o, ops):
             "took_s": round(time.time() - t0)}
 
 
-def stage_clip(kit, o, ops):
-    """The clip cut with the room's settings (the lab's clip job), waited for to its end."""
-    name, body = o["name"], o["clip"]
+def stage_clip(kit, o, ops, kind="clip"):
+    """The clip cut with the room's settings (the lab's clip job), waited for to its end; HERESY 3514: or the reel, by its own."""
+    name, body = o["name"], o[kind]
     t0 = time.time()
-    ops["clip"](name, dict(body))
-    while True:
-        j = ops["clip_job"](name, body)
-        if not j or j.get("status") not in ("queued", "running"):
-            break
-        _nap(POLL)
-    if j and j.get("status") == "failed":
-        return {"did": 0, "todo": 1, "errors": [{"i": -1, "error": str(j.get("error") or "the clip failed")}], "took_s": round(time.time() - t0)}
+    ops[kind](name, dict(body))
+    last = None
+    try:
+        while True:
+            j = ops["clip_job"](name, body) if kind == "clip" else ops["reel_job"](name)
+            last = j or last                              # HERESY 3513: stopped by hand and read by the room before this look: still seen
+            if not j or j.get("status") not in ("queued", "running"):
+                break
+            _nap(POLL)
+    except Stopped:                                       # HERESY 3514: the order's Stop is this stage's own: nothing half made, the film before it stands
+        if o.get("film") and last is not None:
+            last["cancel"] = True
+        raise
+    if last and last.get("status") in ("failed", "cancelled"):
+        return {"did": 0, "todo": 1, "errors": [{"i": -1, "error": str(last.get("error") or f"the {kind} failed")}], "took_s": round(time.time() - t0)}
     return {"did": 1, "todo": 1, "took_s": round(time.time() - t0)}
 
 
-RUNNERS = {"frames": stage_frames, "shoot": stage_shoot, "upscale": stage_upscale, "clip": stage_clip}
+RUNNERS = {"frames": stage_frames, "shoot": stage_shoot, "upscale": stage_upscale, "clip": stage_clip,
+           "reel": lambda kit, o, ops: stage_clip(kit, o, ops, "reel")}
 
 
 def run_order(kit, o, ops):
@@ -372,6 +485,7 @@ def run_order(kit, o, ops):
         o["state"] = "stopped"
         say(f"the night render · {o['name']} · taken off: its stage stopped, what was made kept")
     o.pop("stage", None)
+    o.pop("waiting", None)                               # HERESY 3514
     o["ended"] = time.time()
     _finish(kit, o)
     return o
@@ -385,6 +499,8 @@ def run_one(kit, ops, now=None):
         o = next((x for x in q["orders"] if x.get("state") == "waiting" and x.get("due", 0) <= now), None)
         if o is None:
             return None
+        o["state"] = "running"                           # HERESY 3514: under the lock: a Stop between the two took it off the list and it went on unseen
+        _write(kit, q)
         RUN.update(name=o["name"], cancel=False)
     try:
         return run_order(kit, o, ops)

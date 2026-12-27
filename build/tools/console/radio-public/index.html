@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- HERESY 3519 · the Radio's public page: one HTML, one CSS, one JS, no request to any other site, nothing kept on the listener's machine -->
+<html lang="en" data-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<title>Radio</title>
+<link rel="icon" href="/icon.png" type="image/png">
+<link rel="stylesheet" href="/page.css">
+<script src="/scenes.js" defer></script>
+<script src="/page.js" defer></script>
+</head>
+<body>
+<main>
+<header><h1 id="station"></h1><nav id="tabs" role="tablist"></nav></header>
+<section id="stage">
+<div class="cover"><img id="cover" alt="" hidden><div id="nocover"></div></div>
+<div class="what"><h2 id="title" aria-live="polite"></h2><p id="line"></p></div>
+<div class="keys">
+<button id="heart" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.4 2.6 12 2.6 8.6 2.6 5.8 4.7 4 7 4c2 0 3.8 1.1 5 3 1.2-1.9 3-3 5-3 2.3 0 4.4 1.8 4.4 4.6 0 3.4-2.4 6.8-9.4 11.900z"/></svg><span id="hearts"></span></button>
+<button id="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M7 4.200v15.600L20 12z"/><path class="st" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg></button>
+<span id="count"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14v3.500A1.5 1.5 0 0 0 5.5 19H8v-6H4zM20 14v3.500a1.5 1.5 0 0 1-1.5 1.500H16v-6h4z"/></svg><span id="listeners"></span></span>
+</div>
+<p id="say" role="status"></p>
+</section>
+<details id="wordsbox" hidden><summary></summary><p id="words"></p></details>
+<section id="past"><h3></h3><ul id="last"></ul></section>
+<a id="give" target="_blank" rel="noopener noreferrer" hidden></a>
+<footer><p id="hours"></p><p hidden><span id="reachw"></span><a id="reach" rel="noopener noreferrer"></a></p><p><a id="credit" href="https://ruachstudio.art" target="_blank" rel="noopener noreferrer"></a></p><p id="ai"></p>
+<details id="about"><summary></summary><p id="model"></p><p id="privacy"></p><p id="stream"><a id="m3u"></a> · <a id="pls">.pls</a><br><code id="address"></code></p><p id="fish"></p></details></footer>
+</main>
+<noscript><p>This page needs JavaScript. A player can open the stream itself: /CHANNEL/listen.m3u</p></noscript>
+</body>
+</html>

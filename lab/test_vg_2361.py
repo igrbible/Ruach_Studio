@@ -90,7 +90,7 @@ try:
     check("the save leaves hero_last alone: the plan stays as it was written", q["hero"].get("last") is True, q.get("hero"))
     import vg_night as vn
     real = vn.h3_shots
-    vn.h3_shots = types.SimpleNamespace(need_mb=lambda m: 1, shoot=lambda *a, **k: {"said": h.HERO_LAST_GONE},
+    vn.h3_shots = types.SimpleNamespace(need_mb=lambda m: 1, landing=lambda *a: [], shoot=lambda *a, **k: {"said": h.HERO_LAST_GONE},
                                         status=lambda k, n: {"jobs": [], "workers": []}, cancel=lambda *a, **k: None)
     try:
         r = vn.stage_shoot(kit, {"name": name, "shoot": {"prompts": {"0": "a", "1": "b", "2": "c"}, "mode": "draft", "size": "16:9"}},

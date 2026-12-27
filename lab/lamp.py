@@ -110,7 +110,8 @@ class turn:
     the run (the step's params._lamp_who), '' for Viktor's own;
     eta the step's expected seconds. Taken off while it waits (job["cancel"]) it raises RuntimeError(off) and leaves the line."""
 
-    def __init__(self, job, who="", eta=0.0, label="", owner_first=lambda: False, off="taken off the queue", poll=POLL_S):
+    def __init__(self, job, who="", eta=0.0, label="", owner_first=lambda: False, off="taken off the queue", poll=POLL_S, patience=0.0):
+        self.patience = float(patience)              # HERESY 3518: seconds a quick test waits before it says Busy; 0: as long as it takes
         self.job, self.who, self.eta, self.label, self.first, self.off, self.poll = job, who or "", float(eta or 0), label, owner_first, off, poll
         self.me = f"{os.getpid()}-{threading.get_ident()}-{time.time():.6f}"
         self.fd = None
@@ -133,10 +134,13 @@ class turn:
                             "label": self.label})
             q.save()
         self.fd = _open(where() / "ruach-lamp.lock")
+        came = time.monotonic()
         try:
             while True:
                 if self.job.get("cancel"):
                     raise RuntimeError(self.off)
+                if self.patience and time.monotonic() - came > self.patience:
+                    raise Busy("the gear is busy")
                 now = time.time()
                 with _Queue() as q:
                     line = ordered(q.items, self.first())
@@ -177,6 +181,20 @@ class turn:
             self.fd = None
             self._leave()
         return False
+
+
+class Busy(ValueError):
+    """The lamp is held, or waited for: a quick test says so instead of standing in the line."""
+
+
+def brief(eta, label):
+    """HERESY 3518: a turn for Audio I/O's quick tests (a tone, an input's floor), which slipped between the two passes of a stems print: the lamp
+    for these seconds, and when anybody has it or waits for it, a refusal with whose it is."""
+    line = snapshot()
+    if line:
+        left = round(sum(_left(e, time.time()) for e in line))
+        raise Busy(f"the gear is busy: {line[0].get('label') or 'a pass'}, about {left // 60}:{left % 60:02d} more")
+    return turn({}, eta=eta, label=label, poll=0.1, patience=10)   # two that saw an empty line at once, or a holder who stands in no line
 
 
 def seconds_of(audio, rate=1.0):

@@ -464,7 +464,7 @@
   // HeresyDialog.cardsBusy(busy, {what}) -> Promise<"cpu"|"arc"|"wait"|null>; null: Cancel
   function tr(s) { return window.RuachI18n ? window.RuachI18n.t(s) : s; }
   var BUSY_WHAT = { stems: "The stems (BS-Roformer, htdemucs)", midiexport: "The stems for the MIDI export", upscale: "The upscale (UniverSR)",
-    "video-upscale": "SeedVR2", "video-shoot": "MiniMax H3", train: "The training", plugin: "This step", reader: "Narrator", chain: "The way's card step" };   // HERESY 3020 (the review)
+    decode256: "The 256 chain (U1 + D256)", "video-upscale": "SeedVR2", "video-shoot": "MiniMax H3", train: "The training", plugin: "This step", reader: "Narrator", chain: "The way's card step" };   // HERESY 3020 (the review)
   // HERESY 3020 (the review: «здесь около 52 min»): the time in the language's own units, as the catalogs write them ({#0} h {#1} min, {#0} min, {#0} s)
   function spanOf(s) {
     s = Math.max(1, Math.round(+s || 0));
@@ -481,8 +481,13 @@
   function cardsBusy(busy, opts) {
     busy = busy || {}; opts = opts || {};
     var held = (busy.holders || []).map(heldBy);
-    var text = tr("The cards are busy") + "\n\n" + tr("{0} needs {1} GB of a card, and none has it now.").replace("{0}", tr(opts.what || BUSY_WHAT[busy.kind] || "This job"))
-      .replace("{1}", (Math.round((+busy.need || 0) / 102.4) / 10).toString()) + (held.length ? "\n" + tr("They are held by:") + "\n" + held.join("\n") : "");
+    // HERESY 3533: a card too small (busy.small: what the largest here can give, MB, and whether a limit holds it) and one whose memory ran out in the job
+    // (busy.ranout) are not busy cards: no wait ends either, so none is offered, and the words say which it is
+    var small = busy.small, gb = function (mb) { return (Math.round((+mb || 0) / 102.4) / 10).toString(); };
+    var text = tr(small ? "The card is too small" : busy.ranout ? "The card ran out of memory" : "The cards are busy") + "\n\n" +
+      tr(small ? "{0} needs {1} GB of a card, and the largest here can give {2} GB." : busy.ranout ? "{0} was given {1} GB of the card, and this time it was not enough."
+        : "{0} needs {1} GB of a card, and none has it now.").replace("{0}", tr(opts.what || BUSY_WHAT[busy.kind] || "This job"))
+      .replace("{1}", gb(busy.need)).replace("{2}", small ? gb(small.card) : "") + (small && small.limited ? "\n" + tr("A limit set in Engine \u2192 GPUs holds it there.") : "") + (held.length ? "\n" + tr("They are held by:") + "\n" + held.join("\n") : "");
     if (opts.more) text += "\n\n" + opts.more;           // HERESY 3074: what the choice goes for (a batch: the take refused and those after it)
     var items = (busy.choices || []).map(function (c) {
       var q = c.quant ? c.quant + " \u00b7 " : "";        // HERESY 3073: the Reader's tier there, by its quant
@@ -502,8 +507,8 @@
       if (c.way === "wait") return { value: "wait", label: tr("Wait for a card"), note: tr("said in the bar with a Stop; it starts by itself when a card frees"), words: true };
       return null;
     }).filter(Boolean);
-    if (!items.length) text += "\n\n" + tr("It can run only on a card: try again when the cards are free.");   // HERESY 3020 (the review): the Trainer's start
-    return queued("choose", text, items, { cancel: tr(opts.cancel || "Cancel") });
+    if (!items.length) text += "\n\n" + tr(small ? "It runs on a card alone, so it cannot run on this computer." : "It can run only on a card: try again when the cards are free.");   // HERESY 3020 (the review): the Trainer's start
+    return queued("choose", text, items, { cancel: tr(opts.cancel || (small && !items.length ? "Close" : "Cancel")) });
   }
   // HERESY 3020 (the review, 26.11.2026: the Artist, the Reader and a step that waits for a card said «waits for a card» and offered no choice): a lab
   // job that waits in the queue for a card the user did not choose to wait for (the bar's activity carries its offer: who holds the cards, a wait) is

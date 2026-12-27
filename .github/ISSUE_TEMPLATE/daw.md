@@ -1,6 +1,6 @@
 ---
 name: DAW
-about: Into your DAW: REAPER, Waveform, Bitwig; the score editor
+about: Into your DAW (REAPER, Bitwig and what opens a DAWproject), the DAW in the Refiner, the piano roll
 title: "DAW: "
 labels: daw
 ---

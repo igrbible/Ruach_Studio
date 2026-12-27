@@ -17,13 +17,16 @@ Everything planned, wished for and put off, in one place: gathered from Viktor's
 - ✅ **2.0.6**, a major bugfix release, cut and published 06.11.2026 (Viktor: «Добро, дорезай и пушь 2.0.6»; release commit acfc2a2, tag v2.0.6, the release Latest with its tarball, the card on 2.0.6 at https://ruachstudio.art, the HF cards on the new address).
 - ✅ **2.0.7**, cut and published 11.11.2026 (tag v2.0.7, the release Latest with its tarball and the AppImage): our VAE-RS x3 decoders the Studio's sound, the Narrator, eight rooms, Hebrew.
 - ✅ **2.0.8, the all-in-one release**, cut and published 13.11.2026 (Viktor 12.11.2026: «И без меня, когда посчитаешь, что стоит этого, делай срез 2.0.8 и публикуй»; release commit 4b509e98, tag v2.0.8, the release Latest with its tarball, the AppImage, its .sha256 and .zsync, HERESY 2392–2604; the clean clone's page suite 1919/0/7 with 0 page errors; the Wiki article and Discussions #8; the card on 2.0.8).
-- ☐ **2.0.x** (out of 2.0.0 by the briefing of 25.10.2026): REAPER's lyrics as MIDI events, Bitwig's crash test, the transcriber's first bar, Viktor's fresh Pinokio install and the registry (✖ dropped 25.11.2026 with Pinokio, HERESY 2988), Windows through WSL2 (✖ dropped 25.11.2026, HERESY 2990: Windows runs natively from RuachStudio.exe).
+- **2.0.x** (out of 2.0.0 by the briefing of 25.10.2026): ✅ REAPER's lyrics as MIDI events (2226, 2227), ✅ the transcriber's first bar (2228, 2229), ☐ Bitwig's crash test (its own DAWproject library reads our project since 2.2.0; Bitwig itself has not opened one), Viktor's fresh Pinokio install and the registry (✖ dropped 25.11.2026 with Pinokio, HERESY 2988), Windows through WSL2 (✖ dropped 25.11.2026, HERESY 2990: Windows runs natively from RuachStudio.exe).
 - ✅ **2.1.0-rc1**, cut and published 21.11.2026 (Viktor: «Гони полный срез 2.1.0-rc1 … как предрелиз 2.1.0»; release commit dda0c2e5, tag v2.1.0-rc1, the pre-release with the AppImage, the Windows and Mac zips and the tarball, the card on 2.1.0-rc1), after four rounds in the Win11 VM (HERESY 2928, 2930–2933).
-- ☐ **2.1.0**: the Videographer room (below) and what SUNO's interface teaches us (below); the working release once issues and pull requests settle.
+- ✅ **2.1.0** (December 2026): YuE2-RS-FTW-4.6B, our own model, the default; the Videographer room as a beta; then **2.1.1** (the score right again on RTX 50 cards) and **2.1.2** (a LoRA on the 4.6B).
+- ✅ **2.2.0** (14.12.2026): YuE2-RS-FTW-4.6B v2 and the 256 chain; **2.2.1** (20.12.2026); **2.2.2** (25.12.2026).
+- ☐ **2.2.3**, in the making: the Guided Tour as an experiment (3488), and mended things; `CHANGELOG.md` keeps its list.
+- ☐ **Windows out of beta** (the Writer, the Narrator, the Artist and the Videographer proven there on a card, the Trainer brought there) and **the Mac out of its experiment** (a whole song heard from the package; [#41](https://github.com/igrbible/Ruach_Studio/issues/41)).
 - ❓→2.1.0 (Viktor 12.10.2026: the DAW phase of the Refiner «нужно досконально обсудить и обмозговать», with SeedVR). The closing pass of 2.0.0 together, by RC6. Proposed for his choice: Extend from a position (2.0.0), Replace a section and an instrumental layer on the take's score (2.1.0).
 - 💡 YuE3 → Ruach Studio 3.
 
-## Creator
+## Musician
 
 - ✅ rc3: Full plan by default, Create ABC Score, the lyrics box as a code editor (numbers, Alt+K marks, Alt+J, mcedit's keys, «[» tags along a song's arc, brackets checked), End at…, Recite the lyrics on a score, lifted frames (Shift+Tab between them), the lyrics over everything, the text's size, LoRA strengths over the pointer.
 - ✅ 1268–1269 (live, rc4 in the making): the Alt+K marks come back with their text after a reload; Alt+E lifts the lyrics and puts them back; Shift+Tab from the lifted lyrics into the lifted form; Ctrl+S and Ctrl+Shift+S keep everything, never the browser's Save page; F5 asks only after something was typed; Recite in sixteenths where eighths would leave lines out; the Writer's document in hand a chip of its own; the Score's full screen stays on its row; the LoRA tip at 14 pt.
@@ -37,7 +40,7 @@ Everything planned, wished for and put off, in one place: gathered from Viktor's
 - 💡 Stems straight from the score: the Vocal and the Ins voices of a Full plan rendered apart (Viktor's first list).
 - 💡 A grid render over adapter weights (style × score × sound strengths), on the batch we already have.
 - ✖ 2845: **a negative prompt, rejected** (Viktor 18.11.2026: «Времена негативных промптов ушли из DiT архитектур»): a blind probe of 75 takes found no tail keeping out what the plain style lets in, and the singing suffering; the guide teaches the positive way instead.
-- ❓ The Creator's MIDI import and a chord track: the lab leaves a chord track out of the Ins line (an instrument took the tune in 2 of 3 takes with it); the same rule in the page?
+- ❓ The Musician's MIDI import and a chord track: the lab leaves a chord track out of the Ins line (an instrument took the tune in 2 of 3 takes with it); the same rule in the page?
 - ✅ 1768: **the decode ladder as a Creator option** (Viktor 24.10.2026: «Делай это опцией Sampling блоке Творца… А этот в тултипе подсказки пометь как экспериментальный и отличающийся выхлопом»): «Sound decode» in Sampling › Sound and output, *Whole song · standard* by default, *Ladder · experimental* (pieces of about 20 s hearing 2 s past their edges, his «отлично» of the probes); the standard decode everywhere else in the Studio. ☐ Still to come: the pieces solved while the music half sings on (a second KV slot), the VAE piece by piece, streaming.
 - ❓ **Sing a window anew** (1757, live since 23.10.2026): sung end to end on a take of the 2.0 probes; outside the window the codes are the take's own and the sound is decoded again (correlation 0.93 and 0.87). Viktor 24.10: the three A/B files noisy as the take itself is; in «as sung» and «spliced» drums come in about 58 s into the song, inside the window, where the original has none; «нужно ещё тестить». No verdict on splicing the window into the original sound yet.
 
@@ -53,7 +56,7 @@ Everything planned, wished for and put off, in one place: gathered from Viktor's
 - ☐ (2.0.x) The DAW over the whole window after its set came with the drawer shut: the console measured 0 px then (--mx-dock-h), so the lanes keep their height and the console stands under the window's edge until it is painted again (its button twice does); setFull asking it to paint did not change it (1797, 25.10.2026).
 - ✅ 2226, 2227: REAPER: the lyrics as MIDI lyric events, a word each at the time it was sung; a «Chords» track of the score's chord symbols, a named item a chord with its MIDI text event.
 - ☐ (2.0.x) REAPER: the sections from the score where they are not timed.
-- ☐ (2.0.x) Bitwig: our DAWproject opened by it, the crash test.
+- ☐ (2.0.x) Bitwig: our DAWproject opened by it, the crash test (its schema and its own library pass it).
 - ✅ 2228, 2229: the transcriber's first bar: in 5 of 16 takes the score written from the sound began about a bar early. The grid began at the first beat the tracker decoded; the first tempo is now carried back to the recording's start, with an engine test of bar 1 (the 16 takes of 1145 are gone, so it is proven by the test).
 - ☐ Viktor's own test pass of the room.
 - 💡 Seed-VC (singing voice conversion) and AudioSR-class restoration as Refiner steps.
@@ -219,13 +222,13 @@ Viktor's screenshots of SUNO's newest interface, 09.10.2026 (its Studio, a DAW, 
 **2.1.0, weighty:**
 
 - ☐ **Exclude styles**: what the song must not have (SUNO's «drones, beats, drums…») as the guidance's negative condition in the engine (yue2.cpp's CFG takes its unconditional pass from an empty style today).
-- ☐ **The Song Editor**: the take on a timeline of its score's sections; replace a section (its words or its music), extend, remove; saved as a new take.
-- ☐ **Simple and Advanced** in the Creator: three knobs for a newcomer (SUNO's Weirdness, Style Influence, Variety) mapped onto our sampling, the whole form behind Advanced.
+- ✅ **The Song Editor**: the Section editor (2.1.0-rc1): the take as a strip of its sections; a section replaced (its words or its music), extended, removed; saved as a new take.
+- ☐ **Simple and Advanced** in the Musician: three knobs for a newcomer (SUNO's Weirdness, Style Influence, Variety) mapped onto our sampling, the whole form behind Advanced.
 - ☐ **Speech** and **Sounds** beside Songs: a script with its tone and a background on or off (our Speech profile behind it); short samples, one-shots and loops with BPM and key.
-- ☐ **More stems**: up to twelve instruments, one instrument against the rest, MIDI from each stem, matched to the project's tempo (SUNO's Extract Stems and MIDI).
+- ☐ **More stems**: ✅ six and eight, each stage's engine chosen (3085, 3091), ✅ MIDI from a stem (MuScriptor, Basic Pitch); ☐ up to twelve instruments, one instrument against the rest.
 - ☐ **The Studio's assistant**: one line to ask the Studio in words («a gritty delay on this track», «an 8-bar drum loop here», «remaster it brighter»), answered by the Writer's model calling our own API (the MCP server has the tools already).
 - ☐ **Mashup**, **Song radio**, **Use as inspiration** (an audio prompt), **Personalize** (my taste, from my likes).
-- ☐ **The DAW timeline** with Plenio: takes and stems as clips, split, duplicate, heal edits, MIDI from a clip.
+- ✅ **The DAW timeline**: ours instead of Plenio's (1795, a beta): stems on lanes, cut, copied, a version a lane, MIDI from a lane; ☐ clips of several takes on one timeline.
 
 ## The far shelf
 

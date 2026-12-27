@@ -8,7 +8,7 @@
 // Versions window of 1519 (every Generate kept, the unsung too, stars, labels, locks) is one click away in its head.
 (function () {
   "use strict";
-  var H = null;
+  var H = null, watchers = [];
   var st = { open: false, base: "", shown: "", picks: [], tab: "lyrics", book: null, scores: {}, sig: "", timer: 0, n: 0, takeName: "" };
   function $(id) { return document.getElementById(id); }
   function tr(s) { return window.RuachI18n && window.RuachI18n.t ? window.RuachI18n.t(s) : s; }
@@ -78,7 +78,7 @@
       box.addEventListener("click", onClick);
       box.addEventListener("dblclick", function (e) {
         var c = e.target.closest(".sh-take[data-take]");
-        if (c) { e.preventDefault(); close(); H.open(c.dataset.take); }
+        if (c) { e.preventDefault(); close("over"); H.open(c.dataset.take); }
       });
       box.addEventListener("keydown", function (e) {
         var row = e.target.closest(".sh-row[data-n]");
@@ -231,36 +231,55 @@
     paint();
   }
 
+  // HERESY 3507: opened, it is brought into sight wherever the canvas stands (app.js colShow), and what that changed in the column is no news to the watchers
   function open(where) {
     var box = host();
     if (!box) return;
+    if (window.HeresyScores && window.HeresyScores.isOpen()) window.HeresyScores.close("swap");   // one list at a time, as the scores put this one away
     var col = $("view-take"), f = H.form(), t = H.take();
     var title = (where && where.title) || (f.title || !t ? H.songTitle() : H.title(t));   // the form's title; none there, the take in hand's
     st.base = H.base(title); st.shown = H.shown(title) || title;
-    st.open = true; st.picks = []; st.tab = "lyrics"; st.takeName = t ? t.name : "";
+    st.open = true; st.picks = []; st.tab = "lyrics";
     col.classList.add("is-hist");
     box.hidden = false;
     paint();
+    inSight(box);
     col.scrollTop = 0;
     clearInterval(st.timer);
     st.timer = setInterval(function () { if (st.open && sig() !== st.sig) paint(); }, 1500);   // a take landed, the form changed, another language
   }
-  function close() {
+  function inSight(box) {
+    H.column.show(box);
+    watchers.forEach(function (w) { w.takeRecords(); });
+    var t = H.take();
+    st.takeName = t ? t.name : "";
+  }
+  // HERESY 3507: why: "over", a run or a take came into the column; "swap", the scores took its place; none, the person closed it and is where they opened it
+  function close(why) {
     if (!st.open) return;
     st.open = false;
     clearInterval(st.timer);
     var box = $("songHist");
     if (box) { box.hidden = true; box.innerHTML = ""; }
     $("view-take").classList.remove("is-hist");
+    if (why !== "swap") H.column.leave(why !== "over");
   }
   function init(hooks) {
     H = hooks;
     var cb = $("crVersions");
-    if (cb) cb.addEventListener("click", function () { if (st.open) close(); else open(); });
+    if (cb) cb.addEventListener("click", function () {
+      if (!st.open) return open();
+      if (H.column.seen($("songHist"))) close(); else inSight($("songHist"));   // HERESY 3507: open and out of sight (Setup over it, the page scrolled up): shown, not closed
+    });
     // a run shown or another take opened puts the history away: what the column was for comes back
     var chain = $("chain"), body = $("takeBody");
-    if (chain) new MutationObserver(function () { if (st.open && !chain.hidden) close(); }).observe(chain, { attributes: true, attributeFilter: ["hidden"] });
-    if (body) new MutationObserver(function () { var t = H.take(); if (st.open && t && t.name !== st.takeName) close(); }).observe(body, { attributes: true, attributeFilter: ["class"] });
+    var watch = function (el, attr, gone) {
+      var w = new MutationObserver(function () { if (st.open && gone()) close("over"); });
+      w.observe(el, { attributes: true, attributeFilter: [attr] });
+      watchers.push(w);
+    };
+    if (chain) watch(chain, "hidden", function () { return !chain.hidden; });
+    if (body) watch(body, "class", function () { var t = H.take(); return t && t.name !== st.takeName; });
   }
   window.HeresySongHist = { init: init, open: open, close: close, isOpen: function () { return st.open; }, book: function () { return st.book; }, picks: function () { return st.picks.slice(); } };
 })();

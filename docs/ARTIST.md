@@ -346,4 +346,4 @@ The content filter (Falconsai) and the prompt writer (Qwen3-4B): Apache-2.0; the
 
 ## 21. What Comes Next
 
-The versions of a take's picture, and SeedVR as an upscaler (in 2.1.0, with the DAW phase).
+What was promised here has come. A take's earlier covers stand under **Covers** in its **Datasheet** (in the take's menu), each with **Put it back**; SeedVR2 upscales a picture as one of the **Passes…** beside 2K and 4K, once its files are here.

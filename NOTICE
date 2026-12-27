@@ -27,7 +27,15 @@ Third-party code, assets, model weights and adapters retain their own
 copyrights, licenses and notices. The kit's license does not replace them.
 ----------------------------------------------------------------------
 
+The engine's Vulkan path (build/) carries the work of others for AMD cards, all under the MIT licence (HERESY 3525, 3526). From Richard Lavigne (engival), Copyright (c) 2026 Richard Lavigne, LICENSES/engival-MIT.txt: the padding of the sound stage's keys (build/src/nar.h, after https://github.com/engival/yue2.cpp, commit 9b0c92bb) and flash attention in wave32 on RDNA 3 (build/ggml-patches/0005, from https://github.com/engival/llama.cpp, commit e9957584). From llama.cpp and ggml, Copyright (c) 2023-2026 The ggml authors, build/ggml/LICENSE, by pull requests of https://github.com/ggml-org/llama.cpp: #31587 (Alex-JP-93), #31658 and #33123 (0cc4m), in build/ggml-patches/0005.
+
+Where a Linux system's shader compiler is too old, build.sh fetches LunarG's Vulkan SDK 1.4.313.0 from https://sdk.lunarg.com and keeps glslc and the Vulkan and SPIR-V headers with their LICENSE.txt in build/vulkan-sdk/ (HERESY 3527). They are not shipped here.
+
 The Windows package brings two programs of others beside the Studio (HERESY 2989; launcher/win_tools.py pins each by its SHA-256). The Studio runs them as programs of their own, which links nothing of theirs into it; each keeps its own licence, given in its folder with SOURCE.txt, which says where its source is:
 
 - runtime/ffmpeg: FFmpeg 9.0.2 (ffmpeg.exe, ffprobe.exe), Gyan.dev's release essentials build, under the GNU General Public License, version 3 or later (its LICENSE beside it; its README.txt names the source commit and every library built in). FFmpeg's source: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz.
 - runtime/fluidsynth: FluidSynth 2.5.7 (fluidsynth.exe and its DLLs), its makers' Windows build, under the GNU Lesser General Public License, version 2.1 or later (LGPL-2.1.txt beside it, and in LICENSES/). Its source: https://github.com/FluidSynth/fluidsynth/archive/refs/tags/v2.5.7.tar.gz.
+
+The macOS package brings one, run in the same way (HERESY 3536; launcher/mac_tools.py pins it by its SHA-256):
+
+- runtime/ffmpeg: FFmpeg 9.1 (ffmpeg, ffprobe), Martin Riedl's static build for Apple Silicon, under the GNU General Public License, version 3 or later (GPL-3.0.txt beside it, and in LICENSES/). FFmpeg's source: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz; the build's recipe and the libraries built in: https://git.martin-riedl.de/ffmpeg/build-script.

@@ -1,0 +1,28 @@
+# The Radio of Ruach Studio (HERESY 3519): the third system service, beside ruach-studio.service and heresy-lab.service. A template:
+# systemd/install-units.sh writes it into ~/.config/systemd/user/ with @ROOT@ replaced by where the studio is.
+#   systemctl --user enable --now ruach-radio      an idle keeper until a channel is switched on; then the air of each channel, the tower, the feed
+#   journalctl --user -u ruach-radio -f            its log (each child's own: user/radio/run/log/)
+# It wants neither the lab nor the engine, and nothing here names them: their restart, their stop or their end touches nothing on the air. The lab
+# writes orders into user/radio/ and reads the state there. After a reboot a station comes back by itself only with «Start with the Studio» on.
+[Unit]
+Description=Ruach Studio's Radio (the air of each channel, the tower for listeners)
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=@ROOT@
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@ROOT@/.venv/bin/python @ROOT@/lab/radio_keeper.py --wait
+Restart=always
+RestartSec=1
+# a stop is said to the keeper, which ends the airs, the tower and the feed; a keeper that fell leaves them on the air, and the next one takes them up
+# by their beats (a restart of the whole service: a second or two without an air, which the listeners' buffers carry)
+KillMode=process
+TimeoutStopSec=10
+# the air wants its milliseconds when a training or a build has taken every core
+CPUWeight=900
+IOWeight=900
+
+[Install]
+WantedBy=default.target

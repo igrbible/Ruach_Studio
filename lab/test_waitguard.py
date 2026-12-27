@@ -163,6 +163,12 @@ r = wg.hold({"kind": "reader", "label": "Chapter 2"})
 wg.ref({"id": r["id"], "ref": "R2"})
 JOBS["reader:R2"] = {"status": "running"}
 check("the Reader run began: the later ones go", wg.held_for("music") is None)
+was, STUDIO[0] = (list(ACT), dict(JOBS)), 2                # HERESY 3530 (its check): the guard of instrumentals splits on the Studio's own card
+ACT[:] = [{"key": "voice:t", "kind": "voice", "what": "a voice looked for", "name": "t", "status": "running", "gpu": 2}]
+r = wg.estimate("music", {})
+check("a song never waits for the guard of instrumentals, nor is anyone asked: it leaves the card by itself", not [w for w in r["behind"] if "voice" in json.dumps(w)] and
+      "voice:t" not in {w["key"] for w in wg.works()}, r)
+ACT[:], STUDIO[0] = was[0], 100
 try:
     wg.estimate("other", {})
     check("an unknown kind refused", False)

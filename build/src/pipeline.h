@@ -121,7 +121,7 @@ struct Yue2Song {
     int                T_audio;    // samples per channel
     int                T_lat;      // semantic frames
     bool               truncated;  // a stage hit its budget before its end token
-    std::string        score_warning;  // HERESY 2433: sung by its score as written with this to say (no key line), "" when whole
+    std::string        score_warning;  // HERESY 2433: sung by its score as written with this to say (no key line; 3502: cut short), "" when whole
     bool                     planned_here = false;   // HERESY 3108: its score planned in this run (not supplied)
     std::vector<Yue2PlanTry> plan_retried;           // HERESY 3108: its broken plans, planned again (empty: the first came whole)
     int64_t                  plan_seed    = -1;      // HERESY 3108: the seed of the plan it sang, when not its own
@@ -438,6 +438,36 @@ static void pipeline_kv_fit(Yue2Pipeline * p, const std::vector<std::vector<int>
     }
 }
 
+// HERESY 3528: --fp16-matmul by itself on an AMD card that has matrix units but none for BF16 (an RX 7000 with Mesa older than 26.1, or an engine
+// built by a shader compiler that does not know BF16), with the AMD switch on (HERESY 3540, yue2_amd_new). There ggml runs the batched BF16
+// products on the ordinary cores in FP32; cast to FP16 they go to the matrix units. A card without matrix units is left alone (nobody measured
+// it), as are other makers' cards, CUDA (the launcher knows its compute version) and SYCL. YUE2CPP_FP16_MATMUL, the launchers' own switch: 0
+// never, 1 always, on any Vulkan card
+static bool pipeline_vulkan_wants_fp16(ggml_backend_t backend) {
+    const uint32_t t = backend_vulkan_traits(backend);
+    if (!(t & VK_TRAIT_HERE)) {
+        return false;
+    }
+    const char * e = getenv("YUE2CPP_FP16_MATMUL");
+    if (e && (strcmp(e, "0") == 0 || strcmp(e, "1") == 0)) {
+        return *e == '1';
+    }
+    return yue2_amd_new(backend) && (t & VK_TRAIT_MATRIX) && !(t & VK_TRAIT_MATRIX_BF16);
+}
+
+// HERESY 3528: whether the sums of FP16 products stay in FP32 on Vulkan: with the AMD switch on (3540), else ggml's own FP16 sums as 2.2.2 had them.
+// YUE2_FP16_SUM16 says it by hand: 0 FP32 sums, 1 FP16 sums
+static bool pipeline_vulkan_fp16_sum32(ggml_backend_t backend) {
+    if (!(backend_vulkan_traits(backend) & VK_TRAIT_HERE)) {
+        return false;
+    }
+    const char * e = getenv("YUE2_FP16_SUM16");
+    if (e && (strcmp(e, "0") == 0 || strcmp(e, "1") == 0)) {
+        return *e == '0';
+    }
+    return yue2_amd_new(backend);
+}
+
 static bool pipeline_configure(Yue2Pipeline *             p,
                                const char *               model_path,
                                const char *               vae_path,
@@ -486,6 +516,13 @@ static bool pipeline_configure(Yue2Pipeline *             p,
         cfg.max_seq_len = params.max_seq;
     }
     p->kv_backend = backend_init("KV");
+    g_qwen3_fp16_sum32 = pipeline_vulkan_fp16_sum32(p->kv_backend.backend);           // HERESY 3528
+    if (!params.fp16_matmul && pipeline_vulkan_wants_fp16(p->kv_backend.backend)) {   // HERESY 3528
+        g_qwen3_fp16_matmul = true;
+        const bool asked    = getenv("YUE2CPP_FP16_MATMUL") && strcmp(getenv("YUE2CPP_FP16_MATMUL"), "1") == 0;
+        fprintf(stderr, "[Pipeline] FP16 matmul enabled on %s: %s, BF16 weights are multiplied as FP16 (YUE2CPP_FP16_MATMUL=0 leaves them BF16)\n",
+                ggml_backend_name(p->kv_backend.backend), asked ? "YUE2CPP_FP16_MATMUL=1" : "AMD's new paths are on and its matrix units do not take BF16 with this engine");
+    }
     qw3lm_kv_init(&p->kv, cfg, p->kv_backend.backend);
     pipeline_kv_q8_set(p, params.kv_q8);   // HERESY 2633
     p->configured = true;
@@ -1340,6 +1377,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
     std::vector<std::string>      score_warn(B);   // HERESY 2433
     std::vector<std::vector<Yue2PlanTry>> plan_tries(B);   // HERESY 3108
     std::vector<int64_t>          plan_seeds(B, -1);
+    std::vector<size_t>           plan_cut(B, 0);   // HERESY 3502: the tokens a plan wrote before its ceiling cut it (0: it ended by itself)
     bool                          has_score = cot != YUE2_COT_OFF;
     bool                          planned   = has_score && (r.abc.empty() || r.abc_continue);   // HERESY 1608: an opening is planned on from
 
@@ -1392,6 +1430,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
             return false;
         }
         for (int i = 0; i < B; i++) {
+            plan_cut[i] = plans[i].truncated ? plans[i].tokens.size() : 0;   // HERESY 3502
             if (!opening.empty()) {   // HERESY 1608: the opening first, then what the model wrote on from it
                 plans[i].tokens.insert(plans[i].tokens.begin(), opening.begin(), opening.end());
             }
@@ -1428,6 +1467,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
                                    r.harmony.active() ? &harmony : nullptr) || again.empty()) {
                     return false;
                 }
+                plan_cut[i] = again[0].truncated ? again[0].tokens.size() : 0;   // HERESY 3502: the plan it sings, not the one before
                 if (!opening.empty()) {
                     again[0].tokens.insert(again[0].tokens.begin(), opening.begin(), opening.end());
                 }
@@ -1446,6 +1486,10 @@ static bool pipeline_generate(Yue2Pipeline *          p,
                 fprintf(stderr, "[Pipeline] WARNING: the score of song %d has no key line (K:): sung as written\n", i);
             } else if (score_warn[i].find(YUE2_SCORE_NO_NOTE) != std::string::npos) {   // HERESY 2832
                 fprintf(stderr, "[Pipeline] WARNING: the score of song %d: %s: sung as written, the music follows no plan\n", i, score_warn[i].c_str());
+            }
+            if (plan_cut[i] > 0) {   // HERESY 3502: it was cut in silence; said in the take's meta and the job's status, beside what else there is to say
+                yue2_score_warn_add(&score_warn[i], yue2_score_cut_said(plan_cut[i]));
+                fprintf(stderr, "[Pipeline] WARNING: song %d: %s: its end is missing, sung as written\n", i, yue2_score_cut_said(plan_cut[i]).c_str());
             }
             if (r.score_guard && !why.empty()) {
                 fprintf(stderr, "[Pipeline] FATAL: the score of song %d is broken: %s\n", i, why.c_str());
@@ -1473,7 +1517,7 @@ static bool pipeline_generate(Yue2Pipeline *          p,
                 fprintf(stderr, "[Score] Instrumental: song %d, %d notes of the vocal line moved to the instrument, its section tags as lyrics, cot=%s\n", i,
                         sung[i].vocal_moved, sung[i].cot.c_str());
             } else if (!sung[i].refused.empty()) {
-                score_warn[i] += (score_warn[i].empty() ? "" : "; ") + std::string(YUE2_SCORE_VOCAL_KEPT) + " (" + sung[i].refused + ")";
+                yue2_score_warn_add(&score_warn[i], std::string(YUE2_SCORE_VOCAL_KEPT) + " (" + sung[i].refused + ")");
                 fprintf(stderr, "[Pipeline] WARNING: song %d is an instrumental, and %s: %s\n", i, YUE2_SCORE_VOCAL_KEPT, sung[i].refused.c_str());
             }
         }

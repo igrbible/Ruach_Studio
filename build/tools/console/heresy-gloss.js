@@ -77,8 +77,14 @@
     sum.className = "gloss-sum";
     sum.textContent = [tr(r.reached ? "Reached lyric line " + r.reached.line + " of " + r.lines + " at " + clock(r.reached.at) : "No lyric line matched"),
       tr("returns back: " + r.backs), tr(r.distinct + " distinct of " + r.total + " heard segments"),
-      r.model + ", GPU" + r.gpu + ", " + r.took + " s"].concat(r.at ? [r.at] : []).join(" · ");
+      r.model + ", " + (r.gpu === "cpu" ? tr("heard on the processor") : "GPU" + r.gpu) + ", " + r.took + " s"].concat(r.at ? [r.at] : []).join(" · ");   // HERESY 3532: it said «GPUcpu»
     box.appendChild(sum);
+    if (r.gpu === "cpu" && r.device_note) {            // HERESY 3532: why not on the card (none free, too small, its libraries not here)
+      var note = document.createElement("p");
+      note.className = "hint";
+      note.textContent = r.device_note;
+      box.appendChild(note);
+    }
 
     var list = document.createElement("ol");
     list.className = "gloss-list";

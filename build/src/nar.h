@@ -37,6 +37,7 @@
 #define YUE2_TIME_EMBED_DIM  256
 #define YUE2_NAR_MASK_PAD    64
 #define YUE2_NAR_KV_PAD      256  // Local addition: see nar_kv_pad()
+#define YUE2_NAR_KV_PAD_AMD  64   // HERESY 3525: an AMD card through Vulkan, see nar_kv_pad_of()
 #define YUE2_NAR_ATTN_BYTES  ((size_t) 512 * 1024 * 1024)  // scores one step of nar_attn_rows() holds
 
 // Named probes of the velocity graph, read by the cossim harness: the key
@@ -47,7 +48,7 @@ struct Yue2NAR {
     Qwen3LMConfig cfg;  // the backbone config, shared with the AR half
     bool          use_flash_attn;
     bool          clamp_fp16;
-    bool          pad_kv;  // Local addition: pad the attention keys to a multiple of 256 (CUDA)
+    int           pad_kv;  // Local addition: pad the attention keys to a multiple of this, 0 not at all (nar_kv_pad_of)
     size_t        attn_bytes;  // without flash attention on Vulkan: the scores held at a time, 0 all (nar_attn_rows)
 
     int   latent_dim;
@@ -130,6 +131,27 @@ static void nar_load_layer(WeightCtx *         wctx,
     ly->down_proj = gf_load_tensor(wctx, gf, prefix + ".nar_mlp.down_proj.weight");
 }
 
+// HERESY 3525: what the sound half's keys are padded to a multiple of. 256 on CUDA (nar_kv_pad). 64 on an AMD card through Vulkan, after
+// engival/yue2.cpp 9b0c92bb (Richard Lavigne, MIT): ggml Vulkan's flash attention reads K and V in tiles of 64 keys and checks the bounds of
+// every tile, not only of the last, unless the keys are a multiple of 64. He measured on an RX 7900 XTX, RADV, 164 s of audio, 16 steps:
+// attention 17.6 -> 12.6 ms a call, the sound stage 23.3 -> 19.2 s; padded against unpadded 41 to 47 dB. Only with the AMD switch on (HERESY
+// 3540, yue2_amd_new). 0 elsewhere (SYCL, other Vulkan cards, the processor: byte for byte as before; nobody measured them).
+// YUE2_NAR_KV_PAD=<n> says it by hand, 0 not at all, for a test
+static int nar_kv_pad_of(ggml_backend_t backend) {
+    if (const char * e = getenv("YUE2_NAR_KV_PAD")) {
+        char *     end = NULL;
+        const long v   = strtol(e, &end, 10);
+        if (end != e && !*end && v >= 0 && v <= 4096) {
+            return (int) v;
+        }
+    }
+    const char * name = ggml_backend_name(backend);
+    if (strncmp(name, "CUDA", 4) == 0) {
+        return YUE2_NAR_KV_PAD;
+    }
+    return yue2_amd_new(backend) ? YUE2_NAR_KV_PAD_AMD : 0;
+}
+
 // Load the NAR half, the adapters merged into its projections and the latent
 // projections
 static bool nar_load(Yue2NAR * n, const char * gguf_path, const std::vector<AdapterUse> & adapters) {
@@ -150,7 +172,7 @@ static bool nar_load(Yue2NAR * n, const char * gguf_path, const std::vector<Adap
     n->cpu_backend    = bp.cpu_backend;
     n->sched          = backend_sched_new(bp, YUE2_NAR_GRAPH_NODES);
     n->use_flash_attn = bp.has_gpu;
-    n->pad_kv         = strncmp(ggml_backend_name(bp.backend), "CUDA", 4) == 0;
+    n->pad_kv         = nar_kv_pad_of(bp.backend);
     n->attn_bytes     = strncmp(ggml_backend_name(bp.backend), "Vulkan", 6) == 0 ? YUE2_NAR_ATTN_BYTES : 0;
     if (const char * mb = getenv("YUE2_NAR_ATTN_MB")) {   // for the test: MiB of scores at a time, 0 all rows at once as before
         n->attn_bytes = n->attn_bytes && atoi(mb) > 0 ? (size_t) atoi(mb) * 1024 * 1024 : 0;
@@ -245,11 +267,11 @@ static struct ggml_tensor * nar_linear_bias(struct ggml_context * ctx,
 // head reads K and V again. The mask hides the extra rows. Measured: on an RTX
 // 2070 the same bytes, attention per layer 55 -> 29 ms; on an RTX 5090 a step
 // 690 -> 443 ms on a 242 s song, and not the same bytes (that path adds up in
-// another order): spectrum similarity 0.99998 to before. Only on CUDA: other
-// backends would just attend over more masked keys.
-static int nar_kv_pad(int ar_len, int N) {
+// another order): spectrum similarity 0.99998 to before. Which backends pad and
+// to what: nar_kv_pad_of().
+static int nar_kv_pad(int ar_len, int N, int multiple) {
     int kv = ar_len + N;
-    return (kv + YUE2_NAR_KV_PAD - 1) / YUE2_NAR_KV_PAD * YUE2_NAR_KV_PAD - kv;
+    return (kv + multiple - 1) / multiple * multiple - kv;
 }
 
 // The attention of --no-fa-nar (HERESY 2450) in blocks of rows: its scores are [keys, rows, heads], so scored at once they grow with the
@@ -441,7 +463,7 @@ static bool nar_build_graph(Yue2NAR * n, const Qw3lmKvCache * kv, int T_lat, int
     const Qwen3LMConfig & c         = n->cfg;
     int                   H         = c.hidden_size;
     int                   N         = T_lat + 2;
-    const int             kv_pad    = n->pad_kv && n->use_flash_attn ? nar_kv_pad(ar_len, N) : 0;  // Local addition
+    const int             kv_pad    = n->pad_kv > 0 && n->use_flash_attn ? nar_kv_pad(ar_len, N, n->pad_kv) : 0;  // Local addition
 
     if (ar_len < 1 || ar_len + N > kv->cfg.max_seq_len) {
         fprintf(stderr, "[NAR] FATAL: prefix %d plus latent block %d exceeds the context %d\n", ar_len, N,

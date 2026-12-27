@@ -31,6 +31,7 @@ H3_RATE = {"draft": 33.0, "final": 225.0}      # seconds of work a second of vid
                                                # final: ~45 min for a 12 s shot, 10.11)
 IDLE_S = 600                                   # h3_shots._spawn's --idle: an idle worker leaves its card after it
 TALK = ("reader", "section", "regen")          # music and speech themselves: never a «long work» another music or speech job waits behind
+GIVES_WAY = ("voice",)                         # HERESY 3530 (its check): the guard of instrumentals leaves a card the moment another asks: nothing waits behind it
 HOLD_IDLE_S = 90                               # a hold its page no longer asks about is let go
 HOLDS, CANCELLED, LOCK = {}, {}, threading.Lock()
 
@@ -186,7 +187,7 @@ def job_works():
     holder = H["turn_holder"]() if H.get("turn_holder") else None
     for r in H["act_now"]():
         kind = r.get("kind") or r["key"].split(":", 1)[0]
-        if kind in TALK:
+        if kind in TALK or kind in GIVES_WAY:
             continue
         eta = None
         if kind == "train":

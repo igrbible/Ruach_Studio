@@ -40,8 +40,8 @@
       '<section class="dw-way"><h3>The mixed track</h3><p class="row-hint">As the Studio made it (and the Refiner finished it), no DAW in between.' +
       (title ? " The take in hand: <b>" + esc(title) + "</b>" : "") + "</p>" +
       (links ? '<div class="dw-links">' + links + "</div>" : '<p class="row-hint">Open a take, play one, or check one in the Librarian: its WAV, FLAC and MP3 come here.</p>') + "</section>" +
-      '<section class="dw-way"><h3>Into your DAW <span class="dw-exp" data-tip="It works and was checked, but it still needs crash tests on other machines and projects, and more work">experimental</span></h3><p class="row-hint">The whole take as a project of your DAW: the stems on their tracks, the score as MIDI, ' +
-      "the tempo, the sections as regions, the lyrics on the timeline. Which DAW do you use?</p>";   // HERESY 1148: experimental, said
+      '<section class="dw-way"><h3>Into your DAW <span class="dw-exp" data-tip="It works and was checked, but it still needs crash tests on other machines and projects, and more work">beta</span></h3><p class="row-hint">The whole take as a project of your DAW: the stems on their tracks, the score as MIDI, ' +
+      "the tempo, the sections as regions, the lyrics on the timeline. Which DAW do you use?</p>";   // HERESY 1148: experimental, said; 3531: a beta, REAPER opens the project and Bitwig's own library reads the DAWproject
     if (!d) html += '<p class="row-hint">Asking the lab…</p>';
     else if (d.error) html += '<p class="tr-warn">The lab does not answer: ' + esc(d.error) + "</p>";
     else html += '<div class="dw-daws">' + d.daws.map(function (x) {

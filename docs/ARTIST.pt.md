@@ -346,4 +346,4 @@ O filtro de conteúdo (Falconsai) e o redator de prompts (Qwen3-4B): Apache-2.0;
 
 ## 21. O que vem depois
 
-As versões da imagem de um take, e o SeedVR como upscaler (na 2.1.0, com a fase do DAW).
+O que aqui se prometia já chegou. As capas anteriores de um take ficam em **Capas**, na **Ficha técnica** dele (no menu do take), cada uma com **Devolver**; o SeedVR2 amplia uma imagem como uma das **Passagens…**, ao lado de 2K e 4K, assim que os arquivos dele estão aqui.

@@ -17,7 +17,11 @@ waited for. What a run made is put into the shot by videographer.frame_set (the 
 
 G10-3 (Viktor 28.11.2026 on 2322's row «Ключевые кадры на всех картах сразу»: «оставить опцией (по умолчанию выключено)»): a plan's shots go
 over every free card only when asked (start(..., cards="all"), the room's «Every free card»); unasked, each batch run keeps to one card (cards 1),
-its painter still loaded once for all its shots, so the drawing leaves the other cards to the songs, the trainings and the rest."""
+its painter still loaded once for all its shots, so the drawing leaves the other cards to the songs, the trainings and the rest.
+
+HERESY 3514: the pictures are painted in the plan's own shape (its `format`: 16:9 when it has none, 9:16 or 1:1), the run asked for it only then.
+HERESY 3516: a hero from two photographs (hero.photos): 2.1 is given both, whole, then 2512 over it as over any hero's shot; a scene that is not painted of
+a living person, or of a child, is refused with its reason, here, where the button, the night queue and «Film it for me» all pass."""
 import json
 import random
 import re
@@ -26,6 +30,8 @@ import time
 from pathlib import Path
 
 import artist
+import hero_photos                           # HERESY 3516: a hero from his own photographs
+import hero_rules
 import paths                                 # HERESY 2330: where the weights live
 import videographer as vg
 
@@ -174,11 +180,12 @@ def _follow(rid, job, got):
             if n and n not in seen:
                 seen.add(n)
                 got(n, p)
+        why = artist.waiting(rid) if r.get("status") == "queued" else ""
         with LOCK:
             job["painted"] = len(seen)
             job["cards"] = r.get("gpus") or ([r["gpu"]] if r.get("gpu") is not None else [])
-            if r.get("status") == "queued" and r.get("waiting"):
-                job["waiting"] = r["waiting"]
+            if why:                                    # HERESY 3514: the run's job says why it waits, its run.json never did
+                job["waiting"] = why
             else:
                 job.pop("waiting", None)
         if r.get("status") in ("done", "failed", "stopped"):
@@ -208,6 +215,11 @@ def _cards(job):
     return {} if job.get("every") else {"cards": 1}
 
 
+def _shaped(job):
+    """HERESY 3514: the plan's shape, asked of the run when it is not 16:9."""
+    return {} if job.get("shape", "16:9") == "16:9" else {"shapes": [job["shape"]]}
+
+
 def _phase(job, step, painter, items, extra, put):
     """One step of the drawing: items [(shot, words, seed, reference or None)] as batch runs of one painter (BATCH at most each), every picture
     handed to put(shot, run, row) as it comes; a picture the content filter kept back, or a run that failed, said for its shots."""
@@ -218,7 +230,7 @@ def _phase(job, step, painter, items, extra, put):
         with LOCK:
             job.update(step=step, of=len(part), painted=0, drawing=[x[0] for x in part], cards=[])
         try:
-            rid = _run(dict(extra, painter=painter, by="videographer", **_cards(job),
+            rid = _run(dict(extra, painter=painter, by="videographer", **_cards(job), **_shaped(job),
                             batch=[{"prompt": w[:artist.PROMPT_MAX], "seed": s, "ref": ref} for _, w, s, ref in part]), job)
         except Exception as e:  # noqa: BLE001
             with LOCK:
@@ -227,7 +239,8 @@ def _phase(job, step, painter, items, extra, put):
             continue
         if rid is None:
             return
-        job["run"] = rid
+        with LOCK:                                      # HERESY 3514: status() walks the job meanwhile
+            job["run"] = rid
         made = set()
 
         def got(n, row, part=part, rid=rid, made=made):
@@ -270,12 +283,15 @@ def _batch(kit, name, job):
             else:
                 _set(kit, name, job, i, rid, row, True)
         if heroes:                                      # HERESY 2356: the hero's picture edited into each scene, his likeness kept
-            _phase(job, "hero", HERO, [(i, EDIT_LEAD + words(i), seed + i, {"id": h["run"], "file": h["file"]}) for i in heroes],
+            photos = hero_photos.refs(kit, name, h) if h.get("photos") else None   # HERESY 3516
+            _phase(job, "hero", HERO, [(i, hero_photos.lead(h) + words(i), seed + i, photos) if photos else
+                                       (i, EDIT_LEAD + words(i), seed + i, {"id": h["run"], "file": h["file"]}) for i in heroes],
                    {"ref_as": "edit", "strength": 0.6}, from_hero)
         second = sorted(polish) + [(i, words(i), seed + i, None) for i in plain]
         if second and not job.get("cancel"):
             hero_of = {x[0] for x in polish}
-            job["skin"] = human(h) if h else True       # HERESY 2356: no Skin Detailer over a hero without a person's skin
+            with LOCK:
+                job["skin"] = human(h) if h else True   # HERESY 2356: no Skin Detailer over a hero without a person's skin
             _phase(job, "paint", POLISH, second, {"strength": refine or 0.6, "loras": _real(kit, job["skin"])},
                    lambda i, rid, row: _set(kit, name, job, i, rid, row, i in hero_of))
     except Exception as e:  # noqa: BLE001
@@ -316,6 +332,14 @@ def start(kit, name, shots, prompts, heroes, refine=REFINE, seed=None, cards=Non
                 plan.pop("exists", None)
                 vg._write(kit, name, plan)
             plan = vg.get(kit, name)
+    if isinstance(plan.get("hero"), dict) and plan["hero"].get("photos"):   # HERESY 3516: his words are in every prompt, so every shot is looked at
+        no = {i: hero_rules.refusal(plan["hero"], prompts.get(str(i)) or prompts.get(i)) for i in shots}
+        shots = [i for i in shots if not no[i]]
+        no = [{"i": i, "error": w, "refused": True} for i, w in no.items() if w]
+        if not shots:
+            raise ValueError(f"shot {no[0]['i'] + 1}: {no[0]['error']}")
+    else:
+        no = []
     heroes = {int(i) for i in heroes or []}
     if heroes & set(shots) and not plan.get("hero"):
         raise ValueError("the hero's picture first: pick it in «The look of the clip»")
@@ -323,10 +347,10 @@ def start(kit, name, shots, prompts, heroes, refine=REFINE, seed=None, cards=Non
         old = JOBS.get(name)
         if old and old["state"] == "running":
             raise ValueError("this plan's shots are being drawn already")
-        job = {"state": "running", "todo": list(shots), "total": len(shots), "done": 0, "drawing": [], "errors": [], "step": "", "of": 0, "painted": 0,
+        job = {"state": "running", "todo": list(shots), "total": len(shots) + len(no), "done": 0, "drawing": [], "errors": no, "step": "", "of": 0, "painted": 0,
                "prompts": {int(i): str(prompts.get(str(i)) or prompts.get(i)) for i in shots}, "heroes": heroes,
                "refine": float(refine) if refine else 0.0, "seed": int(seed) if seed is not None else int(plan["seed"]),
-               "started": time.time(), "every": every}
+               "started": time.time(), "every": every, "shape": vg.format_of(plan)}   # HERESY 3514
         JOBS[name] = job
     threading.Thread(target=_batch, args=(kit, name, job), daemon=True).start()   # HERESY 2322: batch runs over every card, not two runs at a time
     return status(kit, name)

@@ -13,6 +13,7 @@
 //                         One source for all languages; a room without steps is listed as not told yet
 //   <lang>/<room>.vtt     WebVTT: under WEBVTT the lines «Title:» and, once recorded, «Voice: file»; a «NOTE title: …» names the step that follows;
 //                         a cue's id is its step's, then .2, .3 for the next lines of the same step; the times are the voice's, or estimates before it
+//                         «Silent: step step» (3541): steps added after the recording and not read yet; it is quiet there for the time it takes to read them, and the panel says so
 // A language without a file reads the English and says so; one without a voice of its own hears the English voice, its own text moving with it by the ids.
 // No voice at all: the same tour in text; Play goes on by itself in the time it takes to read. The voice is fetched only when it is played.
 //
@@ -26,6 +27,7 @@
   // what a step's thing waits for, said in the panel while it is not on the page; the page stays bright and open to the hand then, and the light comes with the thing
   var NEEDS = {
     song: "There is no song here yet. Make one in the Musician, and it will show.",
+    take: "Choose a song here first, and it will show.",
     doc: "No page is open. Open one, or begin a new one, and it will show.",
     voice: "The Narrator's engine is not on this computer yet. Once it is, this will show.",
     picture: "No picture has been painted yet. The first one will bring it.",
@@ -97,7 +99,7 @@
     var l = lang(), en = file(id, "en");
     return (l === "en" ? en : file(id, l).catch(function () { return en; })).then(function (t) {
       return en.catch(function () { return t; }).then(function (e) {
-        var own = t === e ? "en" : l, out = { lang: own, voice: "", voiceLang: "", steps: t.steps };
+        var own = t === e ? "en" : l, out = { lang: own, voice: "", voiceLang: "", steps: t.steps, silent: ((t.head.voice ? t : e).head.silent || "").split(/\s+/) };
         if (t.head.voice) { out.voice = BASE + own + "/" + t.head.voice; out.voiceLang = own; }
         else if (e.head.voice) { out.voice = BASE + "en/" + e.head.voice; out.voiceLang = "en"; out.steps = onto(t.steps, e.steps); }
         return out;
@@ -183,8 +185,9 @@
 
   // ---- the light: a ring round the thing spoken of, a hole in the veil under it (what is lit can be pressed), the panel where it covers it least
   // what of an element its frames let be seen, or null for nothing. reach: what a scroll could bring counts too (all but a node of the canvas moved out of sight)
-  function shown(e, reach) {
-    var r = e.getBoundingClientRect(), v = { l: r.left, t: r.top, r: r.right, b: r.bottom }, fixed = getComputedStyle(e).position === "fixed";
+  // wide: what hangs out of it sideways too
+  function shown(e, reach, wide) {
+    var r = e.getBoundingClientRect(), v = { l: wide ? -1e5 : r.left, t: r.top, r: wide ? 1e5 : r.right, b: r.bottom }, fixed = getComputedStyle(e).position === "fixed";
     for (var p = e.parentElement; p && !fixed && p !== document.body; p = p.parentElement) {
       var c = getComputedStyle(p), q = p.getBoundingClientRect();
       if (c.overflowX !== "visible") { var x = reach && /auto|scroll/.test(c.overflowX); v.l = x ? q.left : Math.max(v.l, q.left); v.r = x ? q.right : Math.min(v.r, q.right); }
@@ -209,6 +212,110 @@
     for (var i = from === undefined ? S.from || 0 : from; i < (s.on || []).length; i++) { var e = seen(s.on[i]); if (e) return e; }
     return null;
   }
+  // Viktor 26.12.2026: «паддинг сверху и вроде бы с правой стороны немного шире, чем снизу и с левой стороны»: a thing's box is not always what is seen of it (a tick in a label with
+  // a join on its right, a row of three chips as wide as its card), so the light stands round what is painted: the thing's own box when it paints one, else what it holds
+  var INK = 400, inks = {}, dot = null, count = 0;       // INK: the most elements looked through; a thing of more is taken by its box
+  function ink(c) {                                      // a colour as the page writes it, in numbers
+    if (inks[c]) return inks[c];
+    if (!dot) { dot = document.createElement("canvas"); dot.width = dot.height = 1; dot = dot.getContext("2d", { willReadFrequently: true }); }
+    dot.clearRect(0, 0, 1, 1); dot.fillStyle = "#000"; dot.fillStyle = c; dot.fillRect(0, 0, 1, 1);
+    var d = dot.getImageData(0, 0, 1, 1).data;
+    return (inks[c] = [d[0], d[1], d[2], d[3] / 255]);
+  }
+  function onTo(c, g) { return [0, 1, 2].map(function (i) { return c[i] * c[3] + g[i] * (1 - c[3]); }); }
+  function stands(c, g) { var a = ink(c), o; if (!a[3]) return false; o = onTo(a, g); return Math.max(Math.abs(o[0] - g[0]), Math.abs(o[1] - g[1]), Math.abs(o[2] - g[2])) > 2; }   // told from the ground it lies on
+  function ground(e) {                                   // the colour under it
+    var up = [], g = [255, 255, 255];
+    for (var p = e.parentElement; p; p = p.parentElement) { var c = ink(getComputedStyle(p).backgroundColor); if (c[3]) up.push(c); if (c[3] === 1) break; }
+    while (up.length) g = onTo(up.pop(), g);
+    return g;
+  }
+  var EDGES = ["Left", "Top", "Right", "Bottom"];
+  function edges(c, g) { return EDGES.map(function (s) { return c["border" + s + "Style"] !== "none" && stands(c["border" + s + "Color"], g) ? parseFloat(c["border" + s + "Width"]) : 0; }); }
+  function paints(e, c, g) {                             // its whole box is to be seen: a ground of its own, a frame, a shadow, a picture, a field, a scrollbar
+    if (/^(IMG|CANVAS|VIDEO|INPUT|SELECT|TEXTAREA|PROGRESS|METER|svg)$/.test(e.tagName) || c.backgroundImage !== "none" || stands(c.backgroundColor, g)) return true;
+    if (c.boxShadow !== "none" && c.boxShadow.indexOf("inset") < 0) return true;
+    if (/auto|scroll/.test(c.overflowY) && e.scrollHeight > e.clientHeight + 1 && e.offsetWidth - e.clientWidth - parseFloat(c.borderLeftWidth) - parseFloat(c.borderRightWidth) > 3) return true;
+    return edges(c, g).every(Boolean);
+  }
+  function holds(e, v, g) {                              // the box round all that is painted in it, or null when that is nothing, or too much to look through
+    var u = null, full = false, words = document.createRange();
+    function add(l, t, r, b, m) {
+      l = Math.max(l, m.l); t = Math.max(t, m.t); r = Math.min(r, m.r); b = Math.min(b, m.b);
+      if (r - l < 1 || b - t < 1 || (r - l) * (b - t) < 4) return;          // a line for a screen reader alone is one pixel
+      if (!u) u = { l: l, t: t, r: r, b: b }; else { u.l = Math.min(u.l, l); u.t = Math.min(u.t, t); u.r = Math.max(u.r, r); u.b = Math.max(u.b, b); }
+    }
+    function mark(x, q, c, m, g, which) {                // a mark drawn by the stylesheet: the bar before a heading, the line under a room's name
+      var s = getComputedStyle(x, which), w, h, l, t, k, tr, o, z;
+      if (s.content === "none" || s.content === "normal" || s.display === "none" || s.visibility !== "visible" || +s.opacity === 0) return;
+      if (!/[^"\s]/.test(s.content) && s.backgroundImage === "none" && !stands(s.backgroundColor, g) && !edges(s, g).some(Boolean)) return;
+      k = x.offsetWidth ? q.width / x.offsetWidth : 1; w = parseFloat(s.width) * k; h = parseFloat(s.height) * k;
+      if (!(w > 0 && h > 0) || w > q.width + 8) return;  // wider than its owner: a glow behind it, not a mark
+      if (s.position === "absolute") {
+        if (c.position === "static") return;
+        l = q.left + (parseFloat(c.borderLeftWidth) + parseFloat(s.left)) * k; t = q.top + (parseFloat(c.borderTopWidth) + parseFloat(s.top)) * k;
+        if ((tr = /^matrix\((.+)\)$/.exec(s.transform))) {
+          tr = tr[1].split(",").map(parseFloat); o = s.transformOrigin.split(" ").map(parseFloat);
+          l += (o[0] * (1 - tr[0]) + tr[4]) * k; t += (o[1] * (1 - tr[3]) + tr[5]) * k; w *= tr[0]; h *= tr[3];
+        }
+        return add(l, t, l + w, t + h, m);
+      }
+      z = (which === "::before") === (c.direction !== "rtl");                // in the line: at its head, or right after what was seen of it last
+      t = (q.top + q.bottom - h) / 2;
+      if (which === "::before") l = z ? q.left + (parseFloat(c.borderLeftWidth) + parseFloat(c.paddingLeft)) * k : q.right - (parseFloat(c.borderRightWidth) + parseFloat(c.paddingRight)) * k - w;
+      else if (!u) return;
+      else l = z ? u.l - parseFloat(s.marginRight) * k - w : u.r + parseFloat(s.marginLeft) * k;
+      add(l, t, l + w, t + h, m);
+    }
+    function look(x, m, g) {
+      if (full) return;
+      if (++count > INK) { full = true; return; }
+      var c = getComputedStyle(x), q, d, own, k, n, i, z;
+      if (c.display === "none" || +c.opacity === 0) return;
+      q = x.getBoundingClientRect(); own = c.visibility === "visible";
+      if (own) {
+        if (x !== e && paints(x, c, g)) return add(q.left, q.top, q.right, q.bottom, m);
+        d = edges(c, g);                                 // an edge of two pixels and more is a mark of its own (a tab's line); a hairline only parts the thing from its neighbour
+        if (d[0] >= 2) add(q.left, q.top, q.left + d[0], q.bottom, m); if (d[1] >= 2) add(q.left, q.top, q.right, q.top + d[1], m);
+        if (d[2] >= 2) add(q.right - d[2], q.top, q.right, q.bottom, m); if (d[3] >= 2) add(q.left, q.bottom - d[3], q.right, q.bottom, m);
+      }
+      d = c.overflowX !== "visible"; k = c.overflowY !== "visible";
+      if (d || k) m = { l: d ? Math.max(m.l, q.left) : m.l, r: d ? Math.min(m.r, q.right) : m.r, t: k ? Math.max(m.t, q.top) : m.t, b: k ? Math.min(m.b, q.bottom) : m.b };
+      if (ink(c.backgroundColor)[3]) g = onTo(ink(c.backgroundColor), g);
+      if (own) mark(x, q, c, m, g, "::before");
+      for (n = x.firstChild; n && !full; n = n.nextSibling) {
+        if (n.nodeType === 1) { if (x.tagName !== "DETAILS" || x.open || n.tagName === "SUMMARY") look(n, m, g); }
+        else if (n.nodeType === 3 && own && /\S/.test(n.data)) { words.selectNodeContents(n); for (z = words.getClientRects(), i = 0; i < z.length; i++) add(z[i].left, z[i].top, z[i].right, z[i].bottom, m); }
+      }
+      if (own) mark(x, q, c, m, g, "::after");
+    }
+    count = 0;
+    look(e, v, g);
+    return full ? null : u;
+  }
+  // the box the light stands round: the thing's own when it paints it, or when what it holds stands even in a padding of its own (the ⋯ of a card); else round what it holds
+  function body(e, v, W, H) {
+    var g = ground(e), c = getComputedStyle(e), m = { l: Math.max(v.l, 0), t: Math.max(v.t, 0), r: Math.min(v.r, W), b: Math.min(v.b, H) }, u = paints(e, c, g) ? null : holds(e, m, g);
+    if (!u) return v;
+    if (u.l <= m.l + 1 || u.r >= m.r - 1) {              // a row wider than its column at a zoomed page: what hangs out of it is in the light too, as far as the column shows it (up and down it is the row alone: a tick on a card's corner sits on its edge)
+      var far = shown(e, false, true);
+      if (far) u = holds(e, { l: Math.max(far.l, 0), t: m.t, r: Math.min(far.r, W), b: m.b }, g) || u;
+    }
+    if (e.parentElement.matches(".topbar .tabs")) { u.b = Math.min(H, Math.max(u.b, v.b + 2)); return u; }   // a room's name with the line under it, which the bar draws outside the button
+    var a = [u.l - m.l, u.t - m.t, m.r - u.r, m.b - u.b];
+    return Math.abs(a[0] - a[2]) <= 1.5 && Math.abs(a[1] - a[3]) <= 1.5 && Math.min.apply(null, a) >= 3 && Math.max.apply(null, a) <= 16 ? v : u;
+  }
+  // on the timer: while the thing itself stands still it is looked through twice in a second at most, and a small change in it has to last two looks: what beats with the music does not shake the light
+  var kept = null;
+  function lit(e, v, W, H) {
+    var key = [v.l, v.t, v.r, v.b, W, H].join(), t = performance.now(), n, k = kept;
+    var far = function (a, b) { return b ? Math.max(Math.abs(a.l - b.l), Math.abs(a.t - b.t), Math.abs(a.r - b.r), Math.abs(a.b - b.b)) : 1e9; };
+    if (!laid || !k || k.e !== e || k.key !== key) { kept = { e: e, key: key, at: t, u: body(e, v, W, H), next: null }; return kept.u; }
+    if (t - k.at < 500) return k.u;
+    k.at = t; n = body(e, v, W, H);
+    if (far(n, k.u) > 4 || far(n, k.next) < 0.5) { k.u = n; k.next = null; } else k.next = n;
+    return k.u;
+  }
   function place() {
     if (!box || !S.open) return;
     var W = document.documentElement.clientWidth, H = window.innerHeight, e = target(), r = null, st = S.view === "step" && step();
@@ -218,16 +325,18 @@
       else if (S.gone) { var came = !miss.hidden; S.gone = 0; miss.hidden = true; if (came) { reveal(st); return light(); } }   // it has come: into the light
     }
     var made = box.querySelector(".tour-made");
-    if (made) made.hidden = !seen(st.run);
+    if (made && st) made.hidden = !seen(st.run);          // no step for a moment while another room's words are read
     var q = e && shown(e);
-    if (q) {
-      var p = 6;
-      r = { x: Math.max(2, q.l - p), y: Math.max(2, q.t - p) };
-      r.w = Math.min(W - 2, q.r + p) - r.x; r.h = Math.min(H - 2, q.b + p) - r.y;
+    if (q) {                                             // as wide on every side, in whole pixels of the screen; by the window's edge the side across from it as narrow as that one
+      q = lit(e, q, W, H);
+      var d = window.devicePixelRatio || 1, at = function (n) { return Math.round(n * d) / d; }, x0 = at(q.l), y0 = at(q.t), x2 = at(q.r), y2 = at(q.b);
+      var px = at(Math.max(0, Math.min(6, x0 - 2, W - 2 - x2))), py = at(Math.max(0, Math.min(6, y0 - 2, H - 2 - y2)));
+      r = { x: Math.max(2, x0 - px), y: Math.max(2, y0 - py) };
+      r.w = Math.min(W - 2, x2 + px) - r.x; r.h = Math.min(H - 2, y2 + py) - r.y;
       if (r.w < 8 || r.h < 8) r = null;                  // out of the window: no light rather than a sliver
     }
     var panel = box.querySelector(".tour-panel"), pw = panel.offsetWidth, ph = panel.offsetHeight;
-    var key = [W, H, pw, ph, S.view, st ? st.id : "", r ? [r.x, r.y, r.w, r.h].map(Math.round) : "-"].join();
+    var key = [W, H, pw, ph, S.view, st ? st.id : "", r ? [r.x, r.y, r.w, r.h].map(function (n) { return n.toFixed(1); }) : "-"].join();
     if (key === laid) return;
     laid = key;
     box.classList.toggle("is-self", !!st && !(st.on || []).length);   // a step about the guide itself: its own window stands in the light
@@ -312,6 +421,7 @@
   }
   function light(from) {
     S.from = from || 0;
+    S.wide = document.documentElement.clientWidth;
     var e = target(), n = S.view === "step" && step() ? (step().on || []).length : 0;
     if (e) {
       var r = e.getBoundingClientRect(), H = window.innerHeight, foot = ($("playbar") || {}).offsetHeight || 0;
@@ -394,12 +504,13 @@
       var t = said(), notes = [];
       if (S.say) notes.push(S.say);
       if (S.text.lang !== lang()) notes.push("This part is not in your language yet: it is in English.");
-      else if (S.text.voice && S.text.voiceLang !== lang() && soundOn()) notes.push("The voice is in English for now; the text is in your language.");
+      else if (S.text.voice && S.text.voiceLang !== lang() && soundOn() && S.text.silent.indexOf(s.id) < 0) notes.push("The voice is in English for now; the text is in your language.");
+      if (voiced() && S.text.silent.indexOf(s.id) >= 0) notes.push("This step is new: its voice is not recorded yet.");   // HERESY 3541: the recording is quiet here, as long as it takes to read
       S.gone = 0;
       if ((s.on || []).length) h = '<p class="tour-note tour-miss" role="status" hidden>' + esc(tr(NEEDS[s.needs] || NEEDS.other)) + "</p>";
       if (s.run) h += '<p class="tour-note tour-made" role="status" hidden>' + esc(tr(MADE)) + "</p>";
       h += notes.map(function (n) { return '<p class="tour-note" role="status">' + esc(tr(n)) + "</p>"; }).join("") + '<div class="tour-text" translate="no" lang="' + S.text.lang + '" dir="' + dir(S.text.lang) + '"' + (voiced() && S.playing ? "" : ' aria-live="polite" aria-atomic="true"') + ">" +
-        "<h3>" + esc(t.title) + "</h3><p>" + t.cues.map(function (c) { return '<span data-cue="' + esc(c.id) + '">' + esc(c.text) + "</span>"; }).join(" ") + "</p></div>";
+        "<h3>" + esc(t.title) + "</h3><p>" + t.cues.map(function (c) { return '<span data-cue="' + esc(c.id) + '">' + esc(c.text) + "</span>"; }).join(/^(ja|zh)$/.test(S.text.lang) ? "" : " ") + "</p></div>";   // no space between sentences there
     } else if (S.view === "again" && r) {
       var got = m.rooms[r.id] || {}, st = titleOf(r.id, got.at), go = !got.done && got.at;
       h = "<p>" + esc(got.done ? tr("You have heard this room to its end.") : st ? tr("You stopped at “{0}”.").replace("{0}", st) : tr("You have begun this room.")) + '</p><div class="tour-acts">' +
@@ -442,8 +553,8 @@
   function lines(t) {                                    // the line spoken now, and how far the step has gone
     var s = said();
     if (!s || !box) return;
-    s.cues.forEach(function (c) {
-      var e = box.querySelector('[data-cue="' + c.id + '"]'), on = S.playing && t >= c.a - 0.05 && t < c.b;
+    s.cues.forEach(function (c, i) {                     // a line stays marked through the breath after it, until the next one begins: no blinking between two lines
+      var e = box.querySelector('[data-cue="' + c.id + '"]'), on = S.playing && t >= c.a - 0.05 && t < (s.cues[i + 1] ? s.cues[i + 1].a - 0.05 : c.b);
       if (e) e.classList.toggle("is-now", on);
     });
     var i = box.querySelector(".tour-line i");
@@ -608,11 +719,14 @@
     else if (e.key === " " && document.activeElement === p) { e.preventDefault(); if (S.playing) halt(); else play(); }
   }, true);
   document.addEventListener("focusin", function (e) { if (S.open && S.playing && box && !box.contains(e.target)) halt(); });   // you press what is lit: the guide waits
+  var resized = 0;
   window.addEventListener("resize", function () {
     if (!S.open) return;
     var r = room(S.room);
     if (S.view === "step" && r && !opens(r)) return narrow();   // narrowed in a wide room: the page has left it for another
     laid = ""; place();
+    clearTimeout(resized);                               // the page zoomed or the window made narrower: what was in the light may be half behind the edge of its list now; brought into sight again (a phone's keyboard changes the height alone)
+    if (S.view === "step" && document.documentElement.clientWidth !== S.wide) resized = setTimeout(function () { if (S.open && S.view === "step") light(); }, 250);
   });
   window.addEventListener("ruach-lang", function () {
     if (!S.open || !S.room) return;

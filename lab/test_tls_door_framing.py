@@ -107,6 +107,7 @@ REFUSALS = [
     ("a Transfer-Encoding other than chunked (gzip, chunked)", b"POST /api HTTP/1.1\r\n" + H + b"Transfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n"),
     ("a space before a header's colon (X-Ruach-Peer : 127.0.0.1)", b"GET /api HTTP/1.1\r\n" + H + b"X-Ruach-Peer : 127.0.0.1\r\n\r\n"),
     ("a line folded onto the one above", b"GET /api HTTP/1.1\r\n" + H + b"X-Note: a\r\n Transfer-Encoding: chunked\r\n\r\n"),
+    ("a bare LF inside the request's own line, a name of its own after it (3519)", b"GET /api HTTP/1.1\nX-Ruach-Peer: 127.0.0.1\r\n" + H + b"\r\n"),
     ("a bare LF inside a header line", b"GET /api HTTP/1.1\r\n" + H + b"X-Note: a\nX-Ruach-Peer: 127.0.0.1\r\n\r\n"),
 ]
 for what, data in REFUSALS:

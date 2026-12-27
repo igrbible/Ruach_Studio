@@ -4,7 +4,8 @@
 
 The latents file is the engine's (int32 2, int32 frames, int32 64, then frames × 64 float32). The chain is lab/vae256/yue2_vae_rs256.py (the
 public kit of goldhub/YuE2-VAE-RS-x3, float32, its tiled decode exact to the whole one). On a card when CUDA_VISIBLE_DEVICES names one, else
-the processor. The sound is written as the engine writes a take's (48 kHz stereo, 24-bit); a peak over full scale is brought down to −0.1 dBFS
+the processor. DECODE256_CORE (HERESY 3533), the frames of a tile where the card is small: the halo is the decoder's whole reach
+whatever the tile, so the sound is the same. The sound is written as the engine writes a take's (48 kHz stereo, 24-bit); a peak over full scale is brought down to −0.1 dBFS
 by one gain for the song, said in the reply (the decoders are unclipped; a take is not). Prints one JSON line."""
 import json
 import os
@@ -39,7 +40,8 @@ def main():
     dev = "cuda" if torch.cuda.is_available() and os.environ.get("CUDA_VISIBLE_DEVICES", "") != "" else "cpu"
     z = torch.from_numpy(read_latents(lat).T.copy())[None]
     chain = C.load_chain(u1, d256, dev)
-    y = chain.decode_tiled(z)[0].numpy().T.astype(np.float64)        # [n, 2]
+    core = os.environ.get("DECODE256_CORE")
+    y = chain.decode_tiled(z, **({"core_frames": max(64, int(core))} if core else {}))[0].numpy().T.astype(np.float64)        # [n, 2]
     peak = float(np.abs(y).max()) if y.size else 0.0
     gain = 1.0
     if peak > 1.0:

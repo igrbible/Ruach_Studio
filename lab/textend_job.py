@@ -6,10 +6,16 @@ many were heard in order, the frames to keep (+1.5 s), the take's length.
 
     textend_job.py TAKE_DIR DEVICE        DEVICE: cuda or cpu
 """
-import json, re, sys, unicodedata, difflib
+import json, os, re, sys, unicodedata, difflib
+from pathlib import Path
+import cuda_libs                                   # HERESY 3532: the CUDA libraries before CTranslate2, the processor where the card cannot be used
+if __name__ == "__main__":
+    if os.environ.get("WHISPER_DEVICE", sys.argv[2]) == "cuda" and (WHY := cuda_libs.ready()):
+        os.environ.update(WHISPER_DEVICE="cpu", WHISPER_WHY=WHY)
+    if (code := cuda_libs.guard(__file__, sys.argv[1:], os.environ.get("WHISPER_DEVICE", sys.argv[2]))) is not None:
+        sys.exit(code)
 import soundfile as sf, torch, torchaudio
 from faster_whisper import WhisperModel
-from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 K = HERE.parent
@@ -70,13 +76,22 @@ def end_of_text(model, take, lyrics):
 
 
 if __name__ == "__main__":
-    take, device = Path(sys.argv[1]), sys.argv[2]
-    model = WhisperModel(str(paths.at(paths.WHISPER, K) / "whisper-large-v3-ct2-float16"), device=device,
-                         compute_type="float16" if device == "cuda" else "int8", cpu_threads=10)
+    take, device, why = Path(sys.argv[1]), os.environ.get("WHISPER_DEVICE", sys.argv[2]), os.environ.get("WHISPER_WHY", "")
+
+    def load(dev):
+        return WhisperModel(str(paths.at(paths.WHISPER, K) / "whisper-large-v3-ct2-float16"), device=dev,
+                            compute_type="float16" if dev == "cuda" else "int8", cpu_threads=10)
     req = json.loads(Path(take / "request.json").read_text(encoding="utf-8"))
     toks = [t for t in (req.get("semantic_tokens") or "").split(",") if t.strip()]
-    last, found, total, secs = end_of_text(model, take, req.get("lyrics") or "")
-    out = {"seconds": round(secs, 2), "units": total, "heard": found, "frames_total": len(toks)}
+    try:
+        last, found, total, secs = end_of_text(load(device), take, req.get("lyrics") or "")
+    except (RuntimeError, ValueError) as e:            # HERESY 3532: CTranslate2's refusals (its libraries, the memory, float16 on an old card): the processor
+        if device != "cuda":
+            raise
+        device, why = "cpu", cuda_libs.note(e)
+        print(why, file=sys.stderr, flush=True)
+        last, found, total, secs = end_of_text(load("cpu"), take, req.get("lyrics") or "")
+    out = {"seconds": round(secs, 2), "units": total, "heard": found, "frames_total": len(toks), "device": device, **({"why": why} if why else {})}
     # HERESY 1034 fix (01.10.2026): where Whisper hears a language badly (Greek), a stray early
     # match passed for "the last line" and the trim cut live text (197 s -> 80 s). The end is
     # trusted only when half the units were heard in order and the last one heard is in the last

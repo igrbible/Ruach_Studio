@@ -66,6 +66,7 @@ RECIPE = {"title": S, "style": S, "lyrics": S, "cot": S, "abc": S, "abc_continue
 # how it came out (the passport's rows); the listener's marks (favorite) and the provenance's «by» stay home
 META = {"model": S, "stages": D, "plan_seconds": N, "render_seconds": N, "provided_score": B, "truncated": B, "song": I, "variation": I,
         "score_warning": S, "kv_fit": D, "floor_lowered": D, "floor_bound": D, "window_held": N, "seconds": N, "format": S, "no_train": B,
+        "vocal_moved": I,                               # HERESY 3503: an instrumental's notes moved to the instrument (3499)
         "rtf": D}                                       # HERESY 3361: the run that made it (its audio, its seconds, the device, what ran)
 TOP = ("schema", "studio", "take", "title", "made", "meta", "recipe", "file", "source", "masked", "left_out")
 SIGNS = ("#!/bin/", "#!/usr/bin/", "%PDF-1.", "This program cannot be run in DOS mode")   # upload_guard._SIGNS that JSON text could spell («<» apart)
@@ -412,7 +413,7 @@ def accept(text):
 
 
 KEEP_META = ("model", "stages", "plan_seconds", "render_seconds", "provided_score", "truncated", "song", "variation", "score_warning", "kv_fit",
-             "floor_lowered", "floor_bound", "window_held", "rtf")
+             "floor_lowered", "floor_bound", "window_held", "vocal_moved", "rtf")
 
 
 def made_here(card, title, filename, nbytes, at):

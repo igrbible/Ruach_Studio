@@ -34,7 +34,7 @@ const mockOutputs = await (async () => {
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
   try {
     for (const d of listDir(root)) {
-      const m = d.match(/^cdp-(\d+)$/);
+      const m = d.match(/^cdp-(\d+)(?:-tour)?$/);   // -tour: the Guided Tour's own mock (3488)
       const p = root + "/" + d;
       if (m ? Number(m[1]) !== process.pid && !alive(Number(m[1])) : d === "cdp" && Date.now() - statOf(p).mtimeMs > 3600e3) rmSync(p, { recursive: true, force: true });
     }
@@ -4035,7 +4035,7 @@ check("  each take's 👍 🔥 💎 👎 ★ the cards' own; a take's name shows
 check("  a Refiner version asks first («no» keeps the window, «yes» goes); from the Refiner each take has «Show in the Librarian» (the window stays) and a version is found at once; thirty takes all shown; a parent gone and no family said; Esc closes",
   ln88.keptOnNo && ln88.closedOnYes && ln88.libBtnsRefiner === 5 && /a version is found in the Refiner's tree$/.test(ln88.hintRefiner) && ln88.stays2 && ln88.closedRefiner &&
   ln88.called.join(",") === "open:a-vla,play:c,rate:c=1,fav:c=true,compare:a,a-trim,b,c,a-vla,ask:true/true,ask:true/true,refine:a/rm-1,library:a-trim,refine:b/up-1" &&
-  ln88.many === 31 && ln88.manyCompare === "Compare these (12)" && ln88.heads &&
+  ln88.many === 31 && ln88.manyCompare === "Compare these (24)" && ln88.heads &&
   ln88.lone === "Its first parent is no longer in the library.|No family yet: made from no other take, and nothing made from it." && ln88.esc,
   JSON.stringify({ no: ln88.keptOnNo, yes: ln88.closedOnYes, lib: ln88.libBtnsRefiner, hint: ln88.hintRefiner, stays: ln88.stays2, rf: ln88.closedRefiner, called: ln88.called, many: ln88.many, mc: ln88.manyCompare, heads: ln88.heads, lone: ln88.lone, esc: ln88.esc }));
 
@@ -12787,6 +12787,19 @@ check("  the meter says it amber («Arc to look at: 2»), each line in its tip; 
   am36.text === "Arc to look at: 2" && am36.near && /line 5: \[?Pre-Chorus/.test(am36.tip) && /line 7: Verse 3 after Verse 1: Verse 2 is missing/.test(am36.tip) &&
   am36.sel1 === "[Pre-Chorus]" && am36.sel2 === "[Verse 3]" && am36.gone, JSON.stringify(am36));
 
+// HERESY 3504: a section tag may hold its time; the minute of [Verse 0:42-1:10] was read as Verse 0
+const tm04 = await ev(`(() => {
+  const L = window.HeresyLyrics, say = (t) => L.arc(t).map((f) => (f.line + 1) + ":" + L.arcSays(f)).join(" | ");
+  return {
+    plain: say("[Intro 0:00-0:14]\\n[Verse 0:14-0:42]\\na\\n[Chorus 0:42-1:10]\\nb\\n[Verse 1:10-1:38]\\nc\\n[Chorus 1:38 – 2:05]\\nd\\n[Outro 2:05-end]"),
+    numbered: say("[Verse 1 0:14-0:42]\\na\\n[Pre-Chorus (0:42)]\\nb\\n[Verse 2 (1:10 – 1:38)]\\nc\\n[Verse 3 1:02:03.5-1:03:00]\\nd"),
+    missing: say("[Verse 1 0:14-0:42]\\na\\n[Verse 3 1:10-1:38]\\nb"),
+    before: L.groupOf("0:42-1:10 Verse") === L.groupOf("Verse"),
+    next: window.HeresyComplete.offer("[Verse 0:14-0:42]\\na\\n", "Ver").map((x) => x.tag)[0],
+    next2: window.HeresyComplete.offer("[Verse 2 1:14-1:42]\\na\\n", "Ver").map((x) => x.tag)[0] }; })()`);
+check("section tags with their times ([Verse 0:42-1:10], 3504): the minute is no verse's number, numbered verses keep theirs, a missing one is still said, the time first too; the tag offered next counts the verses the same",
+  tm04.plain === "" && tm04.numbered === "" && tm04.missing === "3:Verse 3 after Verse 1: Verse 2 is missing" && tm04.before && tm04.next === "[Verse]" && tm04.next2 === "[Verse 3]", JSON.stringify(tm04));
+
 section("letters other than Latin in the Style said under it; ✦ Suggest reads the lyrics whole");
 const st36 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), s = document.getElementById("style"), was = s.value, w = document.getElementById("styleNonLatin");
@@ -16437,6 +16450,48 @@ check("  the gateway: outputs and inputs from both kinds; the rates both of the 
   au12.kept === '{"out":"hw:CARD=S24,DEV=0","in":"hw:CARD=S24,DEV=0","rate":96000}' && au12.keptSay &&
   au12.probe === '{"device":"hw:CARD=S24,DEV=0","rate":96000,"seconds":2}' && /L -103\.2 \/ -90\.1 · R -101\.5 \/ -89\.7/.test(au12.floor), JSON.stringify(au12));
 
+// HERESY 1169 · 3518 (Viktor 26.12.2026: «За аналоговый шлюз по рукам»)
+section("The analog gateway's desk in Audio I/O: what the gear is and its sockets kept, the loop's answer in one line of the page's language, Stop while a test runs, the passport's picture asked once");
+const an3518 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, sent = [];
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const S24 = "hw:CARD=S24,DEV=0", F = { channels: 4, bits: 24, rates: [48000] };
+  let gate = { out: S24, in: S24, rate: 48000 }, found = null, job = null, one = false, pass = [];
+  window.fetch = (u, opt) => { u = String(u).split("?")[0]; const b = opt && opt.body ? JSON.parse(opt.body) : null;
+    if (u === "/lab/audio/devices") return json({ physical: [{ card: 4, device: 0, name: "USB Audio", out: true, in: true, id: "S24", card_name: "Studio 24", driver: "USB-Audio", alsa: S24, formats: { out: F, in: F } }],
+      virtual: [], said: [], gateway: gate, monitor: {} });
+    if (u === "/lab/audio/gateway" && b) { sent.push(b); gate = b; return json({ gateway: gate }); }
+    if (u === "/lab/audio/gateway") return json({ gateway: gate, found, loop: null, passports: pass, queue: [], job, outs: 4, one_pair: one });
+    if (u === "/lab/audio/find") { sent.push(["find", b]); job = { op: "find", status: "running", started: Date.now() / 1000 }; return json({ job }, 202); }
+    if (u === "/lab/audio/stop") { sent.push(["stop"]); job = { op: "find", status: "failed", error: "stopped by hand", ended: 5 }; return json({ stopped: true }); }
+    return real(u, opt); };
+  const $ = (id) => document.getElementById(id), play = async () => { for (let i = 0; i < 40; i++) { const b = document.querySelector(".hd-back.is-on .hd-yes"); if (b) { o.asked = b.closest(".hd-box").textContent; b.click(); return; } await wait(50); } };
+  try {
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    if (HeresyPost.canvas.on()) { HeresyPost.canvas.set(false); await wait(150); }
+    o.was = ((document.querySelector("#postSteps .ps-step.is-active") || {}).dataset || {}).stepPanel || "";
+    HeresyPost.select("audioPanel"); HeresyPost.audio.load(); await wait(500);
+    o.sockets = [...$("anOut").options].map((x) => x.value).join("|");
+    $("auKeep").click(); await wait(200); o.usual = Object.keys(sent.pop()).join();
+    $("anKind").value = "send"; $("anKind").dispatchEvent(new Event("change")); $("anOut").value = "3,4"; $("anTail").value = 2; $("auKeep").click(); await wait(200);
+    o.kept = JSON.stringify(sent.pop()); o.tail = !$("anTailBox").hidden;
+    $("anFind").click(); await play(); await wait(300); o.run = !$("anStop").hidden && $("anFind").disabled;
+    $("anStop").click(); await wait(900); o.stop = sent.some((x) => x[0] === "stop") && $("anStop").hidden && /stopped by hand|Stopped/.test($("anState").textContent);
+    found = { codes: [["one_missing", { channel: 2 }]], gain_db: [-1, null], noise_dbfs: [-97, -97], level_db: -24, at: "x" }; job = null; one = true; await HeresyAnalog.refresh();
+    o.en = $("anFound").textContent; o.bad = !!document.querySelector("#anFound .is-bad"); o.pair = $("anWarn").classList.contains("is-one");
+    await window.RuachI18n.set("es"); await wait(300); o.es = $("anFound").textContent; await window.RuachI18n.set("en"); await wait(300);
+    pass = [{ id: "passport-20261226-120000", at: "2026-12-26 12:00", gear: "A box", picture: true }]; await HeresyAnalog.refresh(); const im = document.querySelector("#anPassports img"); await HeresyAnalog.refresh();
+    o.once = !!im && im === document.querySelector("#anPassports img");
+  } finally {
+    window.fetch = real; if (window.RuachI18n.lang() !== "en") await window.RuachI18n.set("en");
+    if (o.was) HeresyPost.select(o.was); document.querySelector('.topbar [data-tab="create"]').click(); await wait(250);
+  }
+  return o; })()`);
+check("the analog gateway's desk: four outputs are two pairs; the usual insert kept with no field more; an effect send on 3 and 4 kept with its tail",
+  an3518.sockets === "1,2|3,4" && an3518.usual === "out,in,rate" && /"kind":"send","out_ch":\[3,4\],"tail_s":2/.test(an3518.kept) && an3518.tail, JSON.stringify(an3518));
+check("  the loop: asked first with its level, Stop ends it; a missing side in one line, in Spanish too; one pair of outputs said; the picture not asked again",
+  /48 dBFS/.test(an3518.asked || "") && an3518.run && an3518.stop && /Channel 2 does not come back/.test(an3518.en) && an3518.bad && an3518.pair && /El canal 2 no vuelve/.test(an3518.es) && an3518.once, JSON.stringify(an3518));
+
 // HERESY 1169 · 1513 (Viktor 16.10.2026: «в равномерную ширину оформи все волны, чтобы они не бегали вправо-влево»)
 section("Made from This Take: every wave from one x to one x, whatever the row's indent or its buttons (a voice's Lyrics check)");
 const tw13 = await ev(`(async () => {
@@ -16807,6 +16862,30 @@ const tr20 = await ev(`(() => {
   return { lacks: lacks.join(" | "), es: es.slice(0, 40), vae }; })()`);
 check("The harvest's fifteen have their own keys in all eleven languages; the regions tip is whole Spanish, the VAE toast Russian with its pattern",
   tr20.lacks === "" && /^Hasta tres partes del cuadro/.test(tr20.es) && /^VAE для будущих песен: /.test(tr20.vae), JSON.stringify(tr20));
+// HERESY 3488: the Guided Tour's own words (heresy-tour.js, its row in ☰ and its switch): each in all twelve catalogs, its {0} kept; the key itself, too, in the catalog's file: a line
+// lost would be answered by another's pattern («The list of rooms» by one with a hole in it), half English
+const TOUR_SAYS = [
+    "The Musician, in depth",
+    "Guided Tour", "The Guided Tour: a guide walks with you through the room you are in, step by step, and remembers where you stopped", "The list of rooms",
+    "The list of rooms: what you have heard, and where you stopped", "Close the tour", "Close the tour (Esc): it remembers where you stopped", "Welcome",
+    "The voice could not be played: the tour goes on in text.", "Press Play to hear the voice.", "This part is not in your language yet: it is in English.",
+    "The voice is in English for now; the text is in your language.", "You have heard this room to its end.", "You stopped at “{0}”.", "You have begun this room.", "Hear this room again",
+    "All rooms", "That is the whole room. Look around as long as you like.", "Go on: {0}", "not told yet", "heard to the end", "Play the voice from here",
+    "Go on by itself, in the time it takes to read", "The voice", "This room has no voice yet: the tour is in text", "The voice is on: press for text alone",
+    "Text alone: press for the voice", "A song is playing. Play here pauses it and starts the voice.", "The tour's words could not be read. The written guide is under F1.",
+    "This room is not told yet. These are:", "Shall I show you round?",
+    "I am the Studio's guide. I walk with you from room to room, show what is where, and say what each room is for. A few minutes a room; you can stop at any moment, and I remember where.",
+    "Later I am under ☰ › Guided Tour, or Shift+F1.", "Show me round", "needs a wider window", "This room needs a wider window. These open here:", "Guided Tour (experimental)",
+    "Experimental: a guide walks with you through the Studio, room by room: it lights the thing it speaks of and says aloud what it is for, in English and in Russian. Once on: ☰ › Guided Tour, or Shift+F1. Off, the Studio neither shows it nor reads its files",
+    "There is no song here yet. Make one in the Musician, and it will show.", "Choose a song here first, and it will show.", "This step is new: its voice is not recorded yet.", "No page is open. Open one, or begin a new one, and it will show.",
+    "The Narrator's engine is not on this computer yet. Once it is, this will show.", "No picture has been painted yet. The first one will bring it.",
+    "The song in hand is not split into stems yet. Once it is, this will show.", "There is no plan yet. Choose a song and press the wand, and it will show.",
+    "It is not on the page now, so I only tell of it.", "A training is open now, so this page only shows how it was made. Press New run, and the form I speak of opens."];
+const tr88 = await ev(`(() => { const K = ${JSON.stringify(TOUR_SAYS)}, L = RuachI18n.langs.map((x) => x.code).filter((c) => c !== "en"), lacks = [];
+  L.forEach((l) => K.forEach((k) => { const v = RuachI18n.look(k, l); if (!v || v === k || v.includes("{0}") !== k.includes("{0}")) lacks.push(l + ": " + k.slice(0, 30)); }));
+  return { langs: L, lacks }; })()`);
+for (const l of tr88.langs) { const cat = readFileSync(`${ROOT}/build/tools/console/heresy-i18n-${l}.js`, "utf8"); for (const k of TOUR_SAYS) if (!cat.includes(JSON.stringify(k) + ": ")) tr88.lacks.push(l + ", no key: " + k.slice(0, 30)); }
+check("  the Guided Tour's " + TOUR_SAYS.length + " (3488) in all twelve languages", tr88.langs.length === 12 && !tr88.lacks.length, tr88.lacks.slice(0, 12).join(" | "));
 
 // HERESY 1169 · 1522 (the Creator's versions in the Writer's Export all and back)
 section("The Writer's Export all carries the Musician's versions and says so; Import brings a title's versions back and says how many");
@@ -21689,6 +21768,7 @@ const r24 = await ev(`(async () => {
   // the voice: the lyrics' vowels, one phrase each breath (мо ре ни | ла ду на: the octave's leap starts the second)
   document.querySelector('[data-roll-part="Vocal"]').click(); document.querySelector('[data-roll-sing="lyrics"]').click(); HeresyRoll.cursor(0); await wait(60);
   document.getElementById("rollPlay").click(); await wait(1700);
+  for (let i = 0; i < 60; i++) { const q = HeresyRoll.lastPhrase(); if (q && q.samples.map((n) => n.charAt(1)).join("") === "aua") break; await wait(100); }   // 27.12.2026: on a loaded machine the second breath came after 1.7 s
   const P = HeresyRoll.lastPhrase();
   o.phrase = P ? P.samples.join(",") : null; o.noise = P ? P.noise : null;
   o.vowelsSung = P ? P.samples.map((n) => n.charAt(1)).join("") : "";
@@ -27376,8 +27456,8 @@ check("the pick survives a reload, in the menu too", (await ev(`document.querySe
 section("info tips");
 // HERESY 1168: the VAE's words are the ☰ menu's tip now (the Composer's block and its (i) are gone from sight)
 const vaeTip = await ev(`document.getElementById("vaePick").dataset.tip`);
-check("the menu's tip names the three as 2378 has them (RS x3 v1 the default, RS x3 v2, Standard), described and never judged, Legacy and Blend gone; a take decodes again from its card",
-  /RS x3 v1 · ours: Standard grown three times and trained on music, the default/.test(vaeTip) && /RS x3 v2 · its second branch/.test(vaeTip) && /Standard · m-a-p's decoder/.test(vaeTip) &&
+check("the menu's tip names them as they stand since 3437 and 3449 (3531: the 256 chain on an NVIDIA card, RS x3 v2 the default elsewhere, v1 with the install, Standard), described and never judged, Legacy and Blend gone; a take decodes again from its card",
+  /RS 256 · ours: the 256 chain, the Studio's decoder on an NVIDIA card/.test(vaeTip) && /RS x3 v2 · ours: Standard grown three times.*the default elsewhere/.test(vaeTip) && /RS x3 v1 · its first branch, comes with the install/.test(vaeTip) && /Standard · m-a-p's decoder/.test(vaeTip) &&
   !/Legacy|Blend|blind|by ear|first choice/i.test(vaeTip) && /decodes again with another one from its card, in seconds/.test(vaeTip), vaeTip);
 // HERESY 1449: no slider chips, no Sliders (i)
 await ev(`(() => { const d = document.getElementById("advDrawer"); d.open = true; d.querySelector('[data-tip-ref="tip-seeds"]').scrollIntoView({ block: "center" }); return true; })()`);
@@ -30182,6 +30262,164 @@ check("  the take's card: a row «Music cache», marked, «fitted to the card: t
 check("  still over is said too; a sentence of another form is shown as it came, never guessed; no sentence, no row",
   kvc.over === "still over: the card may have spilled into the computer's memory" && kvc.odd === JSON.stringify({ did: "", why: "", said: "the cache did something new" }) && kvc.none, JSON.stringify(kvc));
 check("  in Russian: the row in the page's words (its parts and its why have their translations)", !!kvc.ru && kvc.ru === kvc.ruWant && kvc.ru !== kvc.text && kvc.ruWhy !== "The music's cache, {0} GB in F16 for {1} sets, did not fit the {2} GB the card had left of {3} GB", JSON.stringify(kvc));
+// HERESY 3502, 3503: what the engine says of a score it sang (score_warning, one thing or more) and an instrumental's vocal line it moved (vocal_moved)
+section("A score cut short at its ceiling and a vocal line moved to the instrument (3502, 3503): said as the take lands and on its card, each beside the other warnings, in the page's language; Compare's 24 and the Narrator's one word (3505, 3506)");
+const sw02 = (o) => fetch(BASE + "mock/flags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) });
+await mockClear(); await sw02({ score_warning: "no key line in the score; the score was cut short at its ceiling of 6144 tokens", vocal_moved: 292 });
+await ev(`(() => { const $ = (id) => document.getElementById(id), set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
+  window.ruachCv && window.ruachCv("setup", "plan"); document.querySelectorAll(".toast").forEach((t) => t.remove());
+  set("title", "Cut Score Song"); set("style", "dark synthwave, 100 BPM"); set("lyrics", "[Verse]\\nneon rain on the glass\\n\\n[Chorus]\\nwe run"); set("abc", ""); set("versions", "1");
+  document.querySelector('input[name="cot"][value="full"]').click(); $("instrumental").checked = false; $("allModes").checked = false;
+  window.ruachFreeTempo(false); document.querySelectorAll(".hd-back").forEach((b) => b.remove()); return true; })()`);
+await ev(`(document.getElementById("generateBtn").click(), true)`);
+const cutToast = await toastSays("/^The score was cut short at its ceiling of 6144 tokens: its end is missing/", 40000), keyToast = await toastSays("/^No key line in the score: sung as written/", 3000);
+await sw02({ score_warning: "", vocal_moved: 0 });
+const cut02 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+  let take = null;
+  for (let i = 0; i < 100 && !take; i++) { take = (window.ruachTakes() || []).find((t) => t.title === "Cut Score Song"); if (!take) await wait(100); }
+  if (!take) return { missing: true };
+  const rows = (k) => [...document.querySelectorAll("#metaGrid [data-field='" + k + "'] dd")], says = (k) => rows(k).map((d) => d.textContent + (d.classList.contains("warn") ? "!" : ""));
+  window.ruachOpenTake(take.name);
+  for (let i = 0; i < 80 && !rows("Vocal line").length; i++) await wait(100);
+  o.score = says("Score").join(" | "); o.vocal = says("Vocal line").join(" | ");
+  const box = rows("Vocal line")[0]; o.seen = !!box && box.getBoundingClientRect().height > 8;
+  await window.RuachI18n.set("ru"); await wait(400);
+  o.ru = says("Score").join(" | "); o.ruVocal = says("Vocal line").join(" | ");
+  o.compareTip = document.getElementById("collCompare").dataset.tip;
+  o.narration = window.RuachI18n.t("Narration") + "=" + (document.querySelector('#rdMode option[value="narration"]') || {}).textContent;
+  const K = ["cut short at its ceiling of 6144 tokens", "moved to the instrument, notes: 292",
+    "The score was cut short at its ceiling of {0} tokens: its end is missing, and the music has no plan there. Raise the score's Max tokens (8,192 at most) or shorten the lyrics.",
+    "The family's takes in the compare player, played from the same second (24 at most)", "Compare the checked ones, 2 to 24, in one player from the same second"], lacks = [];
+  for (const l of window.RuachI18n.langs.map((x) => x.code).filter((c) => c !== "en")) { await window.RuachI18n.set(l); K.forEach((k) => { if (window.RuachI18n.t(k) === k) lacks.push(l + ": " + k.slice(0, 40)); }); }
+  o.lacks = lacks; await window.RuachI18n.set("en"); await wait(300);
+  return o; })()`);
+check("a planned score cut at its ceiling is said as the take lands, with the tokens and the way to a longer one; the missing key line beside it said too", !!cutToast && !!keyToast, JSON.stringify({ cutToast, keyToast }));
+check("  its card has a line for each, marked, and one quiet line for the vocal line moved to the instrument",
+  !cut02.missing && cut02.score === "no key line in the score! | cut short at its ceiling of 6144 tokens!" && cut02.vocal === "moved to the instrument, notes: 292" && cut02.seen, JSON.stringify(cut02));
+check("  in Russian the same, and every one of the twelve languages has the words", cut02.ru === "в партитуре нет строки тональности! | обрезана на своём потолке: 6144 токенов!" &&
+  cut02.ruVocal === "перенесена в инструмент, нот: 292" && cut02.lacks && !cut02.lacks.length, JSON.stringify(cut02));
+check("  the Librarian's Compare says 2 to 24 before a take is checked too (3505); the Writer's reading task and the Narrator's mode are one word (3506)",
+  /24/.test(cut02.compareTip || "") && !/двенадцат/.test(cut02.compareTip || "") && cut02.narration === "Начитка=Начитка", JSON.stringify({ tip: cut02.compareTip, n: cut02.narration }));
+await mockClear(); await sw02({ score_warning: "the score was cut short at its ceiling of 8192 tokens" });
+await ev(`(() => { document.querySelectorAll(".toast").forEach((t) => t.remove()); const a = document.getElementById("abc"); a.value = ""; a.dispatchEvent(new Event("input", { bubbles: true })); document.getElementById("planBtn").click(); return true; })()`);
+check("  a plan asked alone (Score) that was cut says so as it lands", !!(await toastSays("/^The score was cut short at its ceiling of 8192 tokens/", 40000)), "");
+await sw02({ score_warning: "" });
+await ev(`(() => { const a = document.getElementById("abc"); a.value = ""; a.dispatchEvent(new Event("input", { bubbles: true })); document.querySelectorAll(".toast").forEach((t) => t.remove()); return true; })()`);
+
+// HERESY 3507 to 3510: the four faults the tour's second chapter found in the Musician's page
+section("The song's history and Several scores come into sight where they are opened (3507); the round arrow only beside «changed» (3508); the offered score said as it is (3509); Max length's hint (3510)");
+const COL07 = `const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), H = window.HeresySongHist, S = window.HeresyScores;
+  const set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); };
+  const seen = (id) => { const e = $(id), b = e.getBoundingClientRect(); if (b.width < 50 || b.height < 40) return false;
+    const y = Math.max(b.top, 0) + 14, at = document.elementFromPoint(b.left + 24, y); return y < innerHeight && !!at && e.contains(at); };
+  const now = () => { const c = window.ruachCv(); return [H.isOpen() ? (seen("songHist") ? "history" : "history unseen") : "", S.isOpen() ? (seen("scoreSet") ? "scores" : "scores unseen") : "", c.tab, c.sub, document.body.dataset.frame || ""].filter(Boolean).join(" "); };
+  const cv = (t) => document.querySelector('#canvas .cv-tab[data-cv="' + t + '"]').click(), clock = () => { $("crVersions").focus({ preventScroll: true }); $("crVersions").click(); };
+  const esc = () => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  const score = (secs) => "X:1\\nM:4/4\\nL:1/8\\nQ:1/4=120\\nV: Vocal\\nV: Ins\\nK:C\\n" + secs.map((s) => "% " + s[0] + "\\nV: Vocal\\n" + (s[2] ? "z8|" : "C8|").repeat(s[1]) + "\\n").join("");
+  const words = "[Verse]\\nneon rain on the glass\\n\\n[Chorus]\\nwe run\\n\\n[Bridge]\\nand on";`;
+await ev(`(() => { document.querySelectorAll(".toast, .hd-back").forEach((t) => t.remove()); ${COL07}
+  document.querySelector('input[name="cot"][value="full"]').click(); $("allModes").checked = false; $("instrumental").checked = false;
+  set("title", "City Lights"); set("style", "dark synthwave, 100 BPM"); set("lyrics", words); set("abc", ""); H.close("over"); S.close("over"); window.ruachCv("setup", "plan"); return true; })()`);
+const col07 = {};
+for (const [w, h, fold] of [[1920, 1080, 0], [1920, 1080, 1], [1366, 768, 0], [390, 844, 0]]) {
+  await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+  await sleep(500);
+  col07[w + (fold ? " folded" : "")] = await ev(`(async () => { ${COL07}
+    const o = [], step = async (f) => { f(); await wait(250); o.push(now()); }, foldBtn = ${fold} ? $("libFold") : null;
+    if (foldBtn && !$("library").classList.contains("is-folded")) foldBtn.click();
+    window.ruachCv("setup", "plan"); window.scrollTo(0, 0);
+    const y = scrollY;
+    await step(clock); await step(clock);                                       // shown, and closed: Setup's Plan again
+    await step(clock); await step(esc);                                         // Esc closes it from the first moment
+    o.push(scrollY === y && document.activeElement === $("crVersions") ? "back" : "elsewhere " + scrollY + " " + (document.activeElement || {}).id);
+    await step(clock); await step(() => cv("setup")); await step(clock);        // open under Setup: shown again, not closed unseen
+    await step(() => document.querySelector('#songHist [data-sh="close"]').click());
+    window.ruachCv("setup", "score");
+    await step(() => S.feed([score([["verse", 8]]), score([["verse", 4]])], [11, 12], words));
+    await step(clock);                                                          // the history over the scores, never both unseen
+    await step(() => document.querySelector('#songHist [data-sh="close"]').click());
+    if (${fold} && $("library").classList.contains("is-folded")) $("libUnfold").click();
+    return o.join(" | "); })()`);
+}
+const walk07 = "history run plan | setup plan | history run plan | setup plan | back | history run plan | setup plan | history run plan | setup plan | scores run score | history run score | setup score";
+const say07 = (s) => String(s).replace(/history unseen setup/g, "setup");           // open under Setup it is unseen, as it should be
+check("the clock beside the title and Several scores, opened from Setup, show their list on the canvas's Generation page; closed by the clock, Esc or the cross, the page they were opened from is back, and the keys (1920, Takes folded, 1366, a phone's 390)",
+  Object.keys(col07).length === 4 && Object.values(col07).every((x) => say07(x) === walk07), JSON.stringify(Object.fromEntries(Object.entries(col07).filter(([, x]) => say07(x) !== walk07))));
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+await sleep(400);
+const more07 = await ev(`(async () => { ${COL07}
+  const o = {}, step = async (f, ms) => { f(); await wait(ms || 250); return now(); };
+  window.ruachCv("setup", "plan");
+  o.lifted = [await step(() => document.querySelector('.frame-big[data-frame="compose"]').click()), await step(clock), await step(esc), await step(() => document.querySelector('.frame-big[data-frame="compose"]').click())].join(" | ");
+  const t = (window.ruachTakes() || []).find((x) => !x.session && x.title === "City Lights");
+  window.ruachOpenTake(t.name); await wait(300);
+  o.pass = [await step(clock), await step(clock), $("takeTitle").textContent, await step(clock), await step(() => cv("pass"))].join(" | ");
+  cv("setup"); clock(); await wait(250);
+  o.dbl = [now(), await step(() => [...document.querySelectorAll("#songHist .sh-take")].find((x) => x.dataset.take === t.name).dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true })), 400)].join(" | ");
+  window.ruachCv("setup", "score"); S.feed([score([["verse", 8]]), score([["verse", 4]])], [11, 12], words); await wait(250);
+  o.use = [now(), await step(() => document.querySelector('#scoreSet [data-sc="use"]').click(), 400), $("abc").value.length > 40, await step(() => cv("run"))].join(" | ");
+  o.take = await step(() => window.ruachOpenTake(t.name), 400);
+  S.close("over"); set("abc", ""); window.ruachCv("setup", "plan");
+  return o; })()`);
+check("  with the form over the room the column comes over it, and Esc gives the form back; in Passport the history stands where the take was, which a click on Passport shows; a take opened from it is its Passport; a score put in the form shows the form, the list waiting on Generation; a take opened puts the scores away",
+  more07.lifted === "setup plan compose | history run plan take | setup plan compose | setup plan" && more07.pass === "history pass plan | pass plan | City Lights | history pass plan | pass plan" &&
+  more07.dbl === "history run plan | pass plan" && more07.use === "scores run score | scores unseen setup score | true | scores run score" && more07.take === "pass score", JSON.stringify(more07));
+await mockClear();
+await ev(`(() => { ${COL07} set("title", "Run Over The List"); set("style", "dark synthwave, 100 BPM"); set("lyrics", words); set("versions", "1"); clock(); return true; })()`);
+const open07 = await ev(`(() => { ${COL07} return now(); })()`);
+await ev(`(document.getElementById("generateBtn").click(), true)`);
+const ran07 = await waitFor(`!HeresySongHist.isOpen() && ruachCv().tab === "run" && !!document.getElementById("runState").getClientRects().length`, 15000, 100);
+check("  a song started puts the list away and shows its run", open07 === "history run plan" && !!ran07, open07 + " " + ran07);
+await waitFor(`(window.ruachTakes() || []).some((t) => t.title === "Run Over The List")`, 40000, 200);
+await waitFor(`!document.querySelector("#libList .is-running-row")`, 15000, 100);
+const arrow08 = await ev(`(async () => { ${COL07}
+  const vis = (id) => { const b = $(id).getBoundingClientRect(); return getComputedStyle($(id)).display !== "none" && b.width > 8 && b.height > 8; };
+  const right = () => Math.round($("setupDel").getBoundingClientRect().right - $("setupLibRow").getBoundingClientRect().right);
+  window.ruachCv("setup", "smp");
+  const pick = window.HeresyPresets, o = {}, was = $("cfg").value;
+  await wait(200);
+  if (!$("presetMod").hidden) { $("presetBack").click(); await wait(200); const y = document.querySelector(".hd-back.is-on .hd-yes"); if (y) y.click(); await wait(400); }
+  const base = $("cfg").value;
+  o.plain = [vis("presetBack"), vis("presetMod"), right()];
+  set("cfg", String(Math.round((+base + 0.2) * 10) / 10)); $("cfg").dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+  o.changed = [vis("presetBack"), vis("presetMod"), right()];
+  set("cfg", base); $("cfg").dispatchEvent(new Event("change", { bubbles: true })); await wait(250);
+  o.again = [vis("presetBack"), vis("presetMod"), right()];
+  o.others = [...document.querySelectorAll(".btn[hidden]")].filter((b) => getComputedStyle(b).display !== "none").map((b) => b.id || b.className);
+  return o; })()`);
+check("the round arrow stands beside «changed» only, the row filled to its edge with it and without; no button the page hides is drawn (3508)",
+  JSON.stringify(arrow08) === JSON.stringify({ plain: [false, false, 0], changed: [true, true, 0], again: [false, false, 0], others: [] }), JSON.stringify(arrow08));
+const offer09 = await ev(`(async () => { ${COL07}
+  const o = {}, say = async (abcs, lyr) => { S.feed(abcs, abcs.map((x, k) => 20 + k), lyr); await wait(60); const r = [...document.querySelectorAll("#scoreSet .sc-item")].map((x, k) => (x.classList.contains("is-offer") ? k + 1 + ": " + x.querySelector(".sc-offer").textContent : "")).filter(Boolean).join(" ") || "none"; S.close("over"); return r; };
+  const all3 = [["verse", 8], ["chorus", 8], ["bridge", 8]], more = [["verse", 4], ["chorus", 4], ["bridge", 4], ["chorus", 4]], two = [["verse", 8], ["chorus", 8]], twoLong = [["verse", 12], ["chorus", 12]], one = [["verse", 64]], rest = [["intro", 8, 1]];
+  o.whole = await say([score(two), score(all3), score(more)], words);        // the longest of the two that sing all three sections, not the one with a section more
+  o.none = await say([score(one), score(two), score(twoLong)], words);       // none sings all three: the most, the longest of equals
+  o.silent = await say([score(rest), score([["intro", 4, 1]])], words);
+  o.untagged = await say([score(one), score(two)], "words with no tag");
+  o.alike = await say([score(all3), score(all3)], words); o.pair = await say([score(all3), score(two), score(all3)], words);
+  return o; })()`);
+check("Several scores: the longest of those that sing every section is named so; where none does, the one that sings the most, said so; lyrics without tags, the longest; two as long are both marked, and none where all are alike or none sings (3509)",
+  offer09.whole === "2: the longest that sings every section" && offer09.none === "3: sings the most sections, though not all" && offer09.silent === "none" && offer09.untagged === "1: the longest" &&
+  offer09.alike === "none" && offer09.pair === "1: the longest that sings every section 3: the longest that sings every section", JSON.stringify(offer09));
+const hint10 = await ev(`(() => { const i = document.querySelector('.knobs input[data-group="semantic"][data-key="max_tokens"]').closest(".knob").querySelector(".info"); return i ? i.dataset.tip : ""; })()`);
+const says10 = (() => {                               // each string in the twelve catalogs, translated, the old advice gone from them
+  const bad = [], old = "The longest song: it follows Max length in Sound and output";
+  for (const l of ["ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja", "zh", "he"]) {
+    const t = readFileSync(resolve(ROOT, "build/tools/console/heresy-i18n-" + l + ".js"), "utf-8");
+    for (const k of [hint10, "the longest", "sings the most sections, though not all"]) {
+      const at = t.indexOf("\n" + JSON.stringify(k) + ": "), v = at < 0 ? "" : t.slice(at + JSON.stringify(k).length + 3, t.indexOf("\n", at + 1));
+      if (!v || v.includes(JSON.stringify(k)) || (["ru", "uk", "be"].includes(l) && /раб|роб/i.test(v))) bad.push(l + ": " + k.slice(0, 40));
+    }
+    if (t.includes(old)) bad.push(l + ": the old hint");
+  }
+  return bad;
+})();
+check("Max length's hint: with a score leave it, the song ends with its score; Direct has none to end by, there a little past what the lyrics need; in the twelve catalogs (3510)",
+  /With a score \(Full plan, Melody only\) leave it at 8:00: the song ends by itself where its score ends/.test(hint10) && /Direct has no score to end by/.test(hint10) && !/close to the length the lyrics need/.test(hint10) && !says10.length, says10.join("; ") || hint10);
+await ev(`(() => { ${COL07} document.querySelectorAll(".toast, .hd-back").forEach((t) => t.remove()); set("title", ""); set("abc", ""); H.close("over"); S.close("over"); window.ruachCv("setup", "plan"); window.scrollTo(0, 0); return true; })()`);
+await mockClear();
+
 // HERESY 3042 (PLAN «ALL MODES», its «Дальше»: «слова в родословной, по семье на версию»): All modes with more than one probe, each probe a family of its
 // own: with no score a plan per probe on the probe's own music seed, each sung as Full and followed by its own Melody and Minus on its seeds, naming its
 // own Full's take their parent; with a score of your own, Full sung as so many probes and each probe's Melody and Minus under it; the family tree says
@@ -44474,9 +44712,9 @@ section("Our decoders as the install promises them (3215): v1 here and v2 option
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, now = Math.floor(Date.now() / 1000);
     const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
     const last = { mode: "check", at: now - 60, counts: { here: 1, unknown: 0, differs: 0, fetched: 0, missing: 0, failed: 0 }, parts: [
-      { part: "extras", label: "Our decoders: YuE2-VAE-RS x3 v1, the Studio's default, and v2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)", size: "1.6 GB",
-        rows: [{ state: "here", text: "models/engine/vae/YuE2-VAE-RS-x3_v1-F32.gguf (our default decoder) (goldhub/YuE2-RS-Finetunes @ 1a2b3c4)" },
-               { state: "missing", text: "models/engine/vae/YuE2-VAE-RS-x3_v2-F32.gguf (our second decoder) (goldhub/YuE2-RS-Finetunes @ 1a2b3c4): not here, optional: the Studio sings with v1, its default; this part's Fetch brings v2" }] }] };
+      { part: "extras", label: "Our decoders: YuE2-VAE-RS x3 v2, the Studio's default, and v1, v3.1, v3.2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)", size: "4.1 GB",
+        rows: [{ state: "here", text: "models/engine/vae/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder) (goldhub/YuE2-RS-Finetunes @ 1a2b3c4)" },
+               { state: "missing", text: "models/engine/vae/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder) (goldhub/YuE2-RS-Finetunes @ 1a2b3c4): not here, optional: the Studio sings with v1 until v2, its default, is here; this part's Fetch brings v2" }] }] };
     window.fetch = (u, opt) => { const s = String(u); if (s.startsWith("/lab/weights/fetch")) return json({ ok: false }); if (s.startsWith("/lab/weights")) return json({ script: true, last, extras: [], parts: {}, job: null, now }); return real(u, opt); };
     try {
       window.ruachOpenEngineAt("models");
@@ -44496,8 +44734,8 @@ section("Our decoders as the install promises them (3215): v1 here and v2 option
     return JSON.stringify(o); })()`);
   const res3215 = JSON.parse(r3215);
   check("«1 here · 1 optional», the part whole and its Fetch kept, no «Fetch what is missing»; v2's row «optional» and its why", res3215.en && res3215.en.sum === "1 here · 1 optional" && res3215.en.whole && res3215.en.fetch && !res3215.en.all &&
-    res3215.en.rows.join() === "optional · the Studio sings with v1, its default; this part's Fetch brings v2" && !res3215.err, r3215);
-  check("  in Russian", res3215.ru && res3215.ru.sum === "есть 1 · по желанию 1" && res3215.ru.rows.join() === "по желанию · Студия поёт с v1, своим декодером по умолчанию; «Скачать» этой части приносит v2", r3215);
+    res3215.en.rows.join() === "optional · the Studio sings with v1 until v2, its default, is here; this part's Fetch brings v2" && !res3215.err, r3215);
+  check("  in Russian", res3215.ru && res3215.ru.sum === "есть 1 · по желанию 1" && res3215.ru.rows.join() === "по желанию · Студия поёт с v1, пока нет v2, её декодера по умолчанию; «Скачать» этой части приносит v2", r3215);
 }
 
 // HERESY 3217 (the 2.1.0 Windows soak, round 7; the lab's half 3206: a fetch ended from outside is the job's «stopped»): the line and the toast say stopped
@@ -46676,14 +46914,14 @@ const dfs = await ev(`(() => {
     fam: F ? [F({ name: "rs-x3-v3", label: "rs-x3-v3" }), F({ name: "rs-x3-v3s", label: "rs-x3-v3s" }), F({ name: "rs-x3-v1", label: "RS x3 v1" }), F({ name: "standard", label: "Standard" })] : null };
 })()`);
 const dfu = (k) => (dfs.under && dfs.under[k]) || [];
-check("Defaults in mini sections: Player, Playback · Decoders, Expert settings, Experimental (2.2.0) (that one only beside Expert sampling) · Library, System, Hints (3333: System in the Library's part)",
-  !dfs.none && JSON.stringify(dfs.heads) === JSON.stringify([["Player", "Playback"], ["Decoders", "Expert settings", "Experimental (2.2.0)"], ["Library", "System", "Hints"]]) && dfs.hidOff && dfs.shownOn, JSON.stringify(dfs.heads) + " " + dfs.hidOff + " " + dfs.shownOn);
-check("  the decoders apart, alone under their heading; each row under its own: playback's six (3487's among them), the system's three, Expert sampling, the four experiments (the Guided Tour, 3488); a take's reaction in the Library's part",
-  JSON.stringify(dfu("Decoders")) === JSON.stringify(["vaeActive"]) && ["yue2.clickPlay", "yue2.playNew", "yue2.dblPlay", "yue2.tailGuard", "yue2.singAgain", "yue2.liveSpectrum"].every((k) => dfu("Playback").indexOf(k) >= 0) && dfu("Playback").length === 6
+check("Defaults in mini sections: Player, Playback · Decoders, Expert settings, Radio (3519), Experimental (2.2.0) (that one only beside Expert sampling) · Library, System, Hints (3333: System in the Library's part)",
+  !dfs.none && JSON.stringify(dfs.heads) === JSON.stringify([["Player", "Playback"], ["Decoders", "Expert settings", "Radio", "Experimental (2.2.0)"], ["Library", "System", "Hints"]]) && dfs.hidOff && dfs.shownOn, JSON.stringify(dfs.heads) + " " + dfs.hidOff + " " + dfs.shownOn);
+check("  the decoders apart, alone under their heading; each row under its own: playback's seven (3487's and 3530's among them), the system's three, Expert sampling, the four experiments (the Guided Tour, 3488); a take's reaction in the Library's part",
+  JSON.stringify(dfu("Decoders")) === JSON.stringify(["vaeActive"]) && ["yue2.clickPlay", "yue2.playNew", "yue2.dblPlay", "yue2.tailGuard", "yue2.singAgain", "yue2.voiceGuard", "yue2.liveSpectrum"].every((k) => dfu("Playback").indexOf(k) >= 0) && dfu("Playback").length === 7
     && ["yue2.sysbar", "yue2.waitAsk", "yue2.pwaPulse"].every((k) => dfu("System").indexOf(k) >= 0) && dfu("System").length === 3 && JSON.stringify(dfu("Expert settings")) === JSON.stringify(["yue2.samplingExpert"])
     && JSON.stringify(dfu("Experimental (2.2.0)")) === JSON.stringify(["yue2.daw.next", "yue2.takeCards", "yue2.cmpOne", "yue2.guidedTour"]) && dfs.react, JSON.stringify(dfs.under));
-check("  nothing lost: the 20 switches (Sing again, 3487; the Guided Tour, 3488) and 9 choices of Defaults still there, each once; a decoder the engine labels by its folder shown by its family's name (RS x3 v3, RS x3 v3s), a label of its own kept",
-  dfs.n === 20 && dfs.defs === 9 && dfs.dup.length === 0 && JSON.stringify(dfs.fam) === JSON.stringify(["RS x3 v3", "RS x3 v3s", "RS x3 v1", "Standard"]), JSON.stringify({ n: dfs.n, defs: dfs.defs, dup: dfs.dup, fam: dfs.fam }));
+check("  nothing lost: the 21 switches (Sing again, 3487; Listen for a voice, 3530; the Guided Tour, 3488) and 9 choices of Defaults still there, each once; a decoder the engine labels by its folder shown by its family's name (RS x3 v3, RS x3 v3s), a label of its own kept",
+  dfs.n === 21 && dfs.defs === 9 && dfs.dup.length === 0 && JSON.stringify(dfs.fam) === JSON.stringify(["RS x3 v3", "RS x3 v3s", "RS x3 v1", "Standard"]), JSON.stringify({ n: dfs.n, defs: dfs.defs, dup: dfs.dup, fam: dfs.fam }));
 
 // HERESY 3333 (Viktor 08.12.2026 ~12:20: «В движке в умолчаниях перенеси в правую колонку перед подсказками блок СИСТЕМА. По вертикали нужно сбалансировать
 // правую и левую колонки. Или вообще даже три колонки сделать, потому как есть много места для этого, и тогда всё будет без прокрутки здесь.»): Engine → Defaults
@@ -46742,8 +46980,8 @@ check("  1920 × 1080 too: three columns, nothing to scroll with Expert's rows o
   check("  under 1200 px (1400 × 900) two columns: the player's part over the engine's on the left, the Library's with System and Hints on the right from the top; in a narrow card (800 × 900) one column, the three one under another",
     !!c && m2.card < 1200 && a.x === b.x && b.y >= a.y + a.h && c.x >= a.x + a.w && Math.abs(c.y - a.y) <= 1 && m1.parts.length === 3 && m1.parts.every((p) => p.x === m1.parts[0].x)
       && m1.parts[1].y >= m1.parts[0].y + m1.parts[0].h && m1.parts[2].y >= m1.parts[1].y + m1.parts[1].h, "1400: " + dflCols(m2) + " · 800: " + dflCols(m1)); }
-check("  nothing past the card's edge nor scrolled sideways at any of the four sizes; the 20 switches and 9 choices each once, #defTrashDays, #vaeActive, #pbRestSay and #defaultsReset once in the card",
-  Object.values(dfl).every((m) => m && m.spill.length === 0 && m.scrollX <= 0) && dflOrder.defs === 29 && dflOrder.dup.length === 0 && dflOrder.ids.every(Boolean),
+check("  nothing past the card's edge nor scrolled sideways at any of the four sizes; the 21 switches and 9 choices each once, #defTrashDays, #vaeActive, #pbRestSay and #defaultsReset once in the card",
+  Object.values(dfl).every((m) => m && m.spill.length === 0 && m.scrollX <= 0) && dflOrder.defs === 30 && dflOrder.dup.length === 0 && dflOrder.ids.every(Boolean),
   JSON.stringify({ spill: Object.fromEntries(Object.entries(dfl).map(([k, m]) => [k, m && m.spill])), defs: dflOrder.defs, dup: dflOrder.dup, ids: dflOrder.ids }));
 
 // HERESY 3334 (the verifier of 3333, 09.12.2026: a card of 1200 to about 1520 px in three columns cut the longest choices mid-word, «sofort, gestreamt mit
@@ -46880,6 +47118,56 @@ check("  the text at +4 pt (the ☰'s largest), set at 1280 × 800 with no resiz
     && dfgWhole(dfg["1280+0"], ["en"]) && dfg["1280+0"].en.cols === 2 && !dfg["1280+0"].en.one && !!dfg["1280+0"].en.give && dfg["1280+0"].en.font === dfg["1280"].en.font,
   "+4: " + dfgSay(dfg["1280+4"]) + " · 0: " + dfgSay(dfg["1280+0"]));
 
+// HERESY 3519: the radio in the Studio's own page. Off (as it comes): no room in the bar, no headphones on a card, no row in a take's menu, no button in the checked
+// takes' bar. On: the Broadcaster stands right of the Librarian and opens a window of its own with the page's language and light; the headphones put a take on a channel
+// and off it, the dots say which; one that may not go out is said and stays off; several at once; the filter finds them. The room itself: check-radio-room.mjs
+section("The Broadcaster (3519): off as it comes; on, its name right of the Librarian and the headphones on every take: on a channel, off it, never, several at once, the filter; what may not go out is refused in words");
+{
+  const { readdirSync: ls19, copyFileSync: cp19, writeFileSync: wf19, mkdirSync: md19, existsSync: ex19, rmSync: rm19 } = await import("node:fs");
+  const A19 = "20261226-190001-radio-one-3519", B19 = "20261226-190002-radio-two-3519", P19 = "20261226-190003-radio-private-3519";
+  const src19 = ls19(mockOutputs).find((n) => ex19(mockOutputs + "/" + n + "/meta.json") && ex19(mockOutputs + "/" + n + "/audio.wav"));
+  [A19, B19, P19].forEach((n, i) => {
+    const d = mockOutputs + "/" + n, sm = JSON.parse(readFileSync(mockOutputs + "/" + src19 + "/meta.json", "utf8"));
+    md19(d, { recursive: true });
+    cp19(mockOutputs + "/" + src19 + "/audio.wav", d + "/audio.wav");
+    wf19(d + "/meta.json", JSON.stringify(Object.assign(sm, { title: "Radio 3519 " + i, created: Math.floor(Date.now() / 1000) - 60 + i, favorite: false })));
+    wf19(d + "/request.json", JSON.stringify({ title: "Radio 3519 " + i, style: "pop", lyrics: "[Verse]\nla" }));
+  });
+  const r19 = (part) => ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), HB = window.HeresyBroadcaster, $ = (id) => document.getElementById(id), o = {};
+    const menu = async (name) => { window.ruachTakeMenu(name, 300, 200); await wait(200); return [...document.querySelectorAll(".hm-menu .hm-item")].find((b) => /^Radio/.test(b.querySelector(".hm-label").textContent)) || null; };
+    const shut = async () => { document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); await wait(150); };
+    const face = (name) => { const d = document.createElement("div"); d.innerHTML = HB.cardBtn({ name }); const b = d.firstChild; return b ? [b.getAttribute("aria-pressed"), b.querySelectorAll(".hp-dot").length, b.classList.contains("is-no"), b.dataset.tip].join("|") : ""; };
+    const flip = async (v) => { $("radioOn").checked = v; $("radioOn").dispatchEvent(new Event("change", { bubbles: true })); await wait(900); };
+    try { ${part} } catch (e) { o.err = String(e && e.stack || e); }
+    return o; })()`);
+  const names19 = JSON.stringify([A19, B19, P19]);
+  const off19 = await r19(`await window.ruachRefreshLibrary(); await HB.load(); const N = ${names19};
+    o.tab = !!$("tabRadio"); o.face = face(N[0]); o.row = !!(await menu(N[0])); await shut(); o.bar = $("collRadio").hidden; o.filters = HB.filters().length; o.free = !$("radioOn").disabled && !$("radioOn").checked;`);
+  const on19 = await r19(`const N = ${names19}; await flip(true);
+    const t = $("tabRadio"); o.tab = !!t && t.previousElementSibling && t.previousElementSibling.dataset.tab; o.air = t.classList.contains("is-air");
+    const was = window.open; let url = ""; window.open = (u, n) => { url = u + " " + n; return null; }; t.click(); window.open = was; o.url = url;
+    o.none = face(N[0]);
+    const it = await menu(N[0]); o.row = !!it; if (it) { it.click(); await wait(200); const s = [...document.querySelectorAll(".hm-menu")].pop(); o.sub = [...s.querySelectorAll(".hm-label")].map((x) => x.textContent).join("|"); s.querySelector(".hm-item").click(); await wait(500); }
+    o.one = face(N[0]); o.has = HB.has(N[0]) + "," + HB.has(N[0], "psalms") + "," + HB.has(N[0], "rock"); o.filters = HB.filters().map((g) => g.items.map((x) => x[0]).join(",")).join(";");`);
+  const many19 = await r19(`const N = ${names19}; const rows = HB.item(N); o.label = rows.label;
+    rows.items.find((x) => x.label === "Red Line 3519").action(); await wait(600);
+    o.a = face(N[0]); o.b = face(N[1]); o.p = face(N[2]); o.said = [...document.querySelectorAll("#toasts .toast")].map((x) => x.textContent).filter((x) => /3519|private/.test(x)).join(" / ");
+    HB.item([N[0]]).items.find((x) => x.label === "Never on the air").action(); await wait(600); o.never = face(N[0]); o.hasNever = HB.has(N[0]);
+    HB.item([N[1]]).items.find((x) => x.label === "Leave it to its marks").action(); await wait(600); o.left = face(N[1]); await flip(false); o.gone = !$("tabRadio") && face(N[1]) === "";`);
+  const sent19 = (await (await fetch(BASE + "mock/requests")).json()).filter((x) => /^\/lab\/radio\//.test(x.path || ""));
+  check("off as it comes: no room in the bar, no headphones, no menu row, no button, no filter; the switch waits in Engine \u2192 Defaults", !off19.err && !off19.tab && off19.face === "" && !off19.row && off19.bar && off19.filters === 0 && off19.free, JSON.stringify(off19));
+  check("on: the Broadcaster right of the Librarian, lit while a channel is on the air", !on19.err && on19.tab === "collection" && on19.air, JSON.stringify(on19));
+  check("  its button opens a window of its own, with the page's language and light", /:17999\/\?.*lang=en.*theme=(night|day).* ruach-broadcaster$/.test(on19.url || ""), on19.url);
+  check("  a take on no channel: grey headphones; the menu's Radio names the channels", /^false\|0\|false/.test(on19.none || "") && /^Living Water 3519\|Red Line 3519\|Next on the air/.test(on19.sub || ""), on19.none + " " + on19.sub);
+  check("  a channel chosen: one dot, there and not on the other; the filter has all and each channel", /^true\|1\|false/.test(on19.one || "") && on19.has === "true,true,false" && on19.filters === "__radio,__radio:psalms,__radio:rock", JSON.stringify(on19));
+  check("three at once: two go on, the one with a private name stays off and the page says why", !many19.err && many19.label === "Radio: 3" && /^true\|2/.test(many19.a) && /^true\|1/.test(many19.b) && /^false\|0\|true/.test(many19.p) && /private/i.test(many19.said), JSON.stringify(many19));
+  check("  Never on the air takes it off every channel; Leave it to its marks takes only the tag", /^false\|0/.test(many19.never) && many19.hasNever === false && /^false\|0/.test(many19.left), JSON.stringify(many19));
+  check("  off again: the button and the headphones go; every order went by POST with the takes named", many19.gone && sent19.filter((x) => x.path === "/lab/radio/tag").length === 4 && sent19.filter((x) => x.path === "/lab/radio/switch").length === 2, JSON.stringify(sent19).slice(0, 400));
+  [A19, B19, P19].forEach((n) => rm19(mockOutputs + "/" + n, { recursive: true, force: true }));
+  await ev("window.ruachRefreshLibrary()");
+}
+
 // HERESY 3483 (after Fixou's prototype, PR #44): Send to VirtualDJ. The lab's own virtualdj.py behind the mock; a UDP socket of the suite's own stands for
 // VirtualDJ. Off (as it comes): no row in a take's menu, no button in the checked takes' bar, its fields not shown. On: the row sends the take to deck A and
 // the take it was made from to deck B; two checked go in the order they were checked; the page says «commands sent», never that a deck loaded
@@ -46976,6 +47264,548 @@ section("Send to VirtualDJ (3483): off as it comes, no menu row, no button, its 
     /^\/vdj\/deck\/2\/load\/.*minus-original\.wav"$/.test(pair83[1]) && files83.filter((f) => /-original\./.test(f)).length === 2, JSON.stringify({ pair: pair83.map((x) => x.split("/").pop()), files: files83, two: two83 }));
   check("  its words in all twelve catalogs, a refusal inside «Not saved» too; the status line follows the page's language",
     !words83.err && words83.n === 12 && words83.missing.length === 0 && /^Не сохранено: Папки экспорта/.test(words83.ru || "") && /^Befehle gehen an/.test(words83.de || "") && /^Commands go to/.test(words83.back || ""), JSON.stringify(words83));
+}
+
+// HERESY 3488: the Guided Tour, in a browser and a mock of its own (a fresh page is what it speaks to, and nothing it opens, remembers or stubs is left to the sections round it; both are
+// stopped at its end). The mock serves /lab/guide/ from the tree's docs/ (--guide); the words are the tree's own, their «Voice:» lines left out, for the checks tell a room in text first and
+// then with a tone for its voice, whatever has been recorded. Then every step of every room, in a Studio lived in, has its thing in the light, at three widths
+section("The Guided Tour (3488): its words from the tree's own docs/tour, as the lab serves them");
+{
+const { stopProcess } = await import("./cdp-common.mjs");
+const chk = (name, ok, detail) => check(name, ok, ok || detail === undefined ? "" : typeof detail === "string" ? detail : JSON.stringify(detail));
+const DOCS = ROOT + "/docs/tour/", OUT88 = mockOutputs + "-tour", mock88 = await startMock(OUT88, ["--guide"]), BASE = mock88.base;
+const prof88 = process.env.YUE2_CHROME_PROFILE; delete process.env.YUE2_CHROME_PROFILE;   // a wrapper's named profile is the suite's own browser's: two do not share one
+const cdp88 = await launchChrome("profile-tour", ["--autoplay-policy=no-user-gesture-required"]), { send, ev, waitFor, on, errors } = cdp88;
+if (prof88 !== undefined) process.env.YUE2_CHROME_PROFILE = prof88;
+const ROOMS = JSON.parse(readFileSync(DOCS + "rooms.json", "utf8")).rooms;
+{ const u = BASE + "lab/guide/tour/rooms.json", all = await fetch(u), body = await all.text(), part = await fetch(u, { headers: { Range: "bytes=2-9" } }), bit = await part.text(), vtt = await fetch(BASE + "lab/guide/tour/en/welcome.vtt");
+  const out = await fetch(BASE + "lab/guide/%2e%2e/VERSION"), none = await fetch(BASE + "lab/guide/tour/en/none.vtt");
+  chk("rooms.json whole and by a Range (206), a room's words as WebVTT; nothing outside docs/, no file that is not there", all.status === 200 && JSON.parse(body).rooms.length === ROOMS.length && part.status === 206 && bit === body.slice(2, 10)
+    && part.headers.get("content-range") === `bytes 2-9/${Buffer.byteLength(body)}` && vtt.status === 200 && /^text\/vtt/.test(vtt.headers.get("content-type")) && out.status === 404 && none.status === 404, [all.status, part.status, bit, vtt.status, out.status, none.status]); }
+await send("Page.enable"); await send("Runtime.enable"); await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+const LINKS = +/\nlinks\r?\n\d+:\d+:([\d.]+)/.exec(readFileSync(DOCS + "en/musician.vtt", "utf8"))[1];   // where the Musician's second step begins
+// a voice for the check alone: a quiet tone, as WAV, half a minute longer than the step it is asked for
+const wav = (() => { const sr = 8000, n = sr * Math.ceil(LINKS + 30), b = Buffer.alloc(44 + n * 2); b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(800 * Math.sin(i / 6)), 44 + i * 2); return b; })();
+let voiced = false, real = false, broken = "", asked = [];   // real: the files as they ship, with their own recordings (3541); else a tour in text, and a tone where the check needs a voice
+on(async (d) => {
+  if (d.method !== "Fetch.requestPaused") return;
+  const { requestId, request } = d.params, p = decodeURIComponent(new URL(request.url).pathname).replace(/^\/lab\/guide\/tour\//, "");
+  asked.push(p);
+  let body = null, code = 200, type = "text/vtt; charset=utf-8";
+  if (p === "en/probe.wav") { body = wav; type = "audio/wav"; }
+  else if (broken === p) { body = Buffer.from("none"); code = 404; }
+  else if (!real && /\.vtt$/.test(p) && existsSync(DOCS + p)) {
+    const was = readFileSync(DOCS + p, "utf8"); let now = was.replace(/^Voice:.*\r?\n/m, "");
+    if (voiced && p === "en/musician.vtt") now = now.replace(/^Silent:.*\r?\n/m, "").replace(/^Title: .*$/m, "$&\nVoice: probe.wav\nSilent: style");
+    if (now !== was) body = Buffer.from(now);
+  }
+  if (!body) return void await send("Fetch.continueRequest", { requestId }).catch(() => {});   // the mock's own answer
+  const heads = [{ name: "Content-Type", value: type }, { name: "Accept-Ranges", value: "bytes" }], range = /bytes=(\d+)-(\d*)/.exec(request.headers.Range || request.headers.range || "");
+  if (code === 200 && range) { const a = +range[1], z = range[2] ? +range[2] : body.length - 1; heads.push({ name: "Content-Range", value: `bytes ${a}-${z}/${body.length}` }); body = body.subarray(a, z + 1); code = 206; }
+  await send("Fetch.fulfillRequest", { requestId, responseCode: code, responseHeaders: heads, body: body.toString("base64") }).catch(() => {});
+});
+await send("Fetch.enable", { patterns: [{ urlPattern: "*/lab/guide/tour/*" }] });
+// the switch of Engine → Defaults, off as shipped: on for the checks before the page reads anything, but for its own section (sessionStorage tourOff)
+await send("Page.addScriptToEvaluateOnNewDocument", { source: `try { if (sessionStorage.getItem("tourOff") !== "1") localStorage.setItem("yue2.guidedTour", "1"); } catch (e) {}` });
+const width = (w, h = 1000) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+const load = async () => { await send("Page.navigate", { url: BASE }); await sleep(300); await waitFor(`document.readyState === "complete" && document.querySelectorAll("#libList .take").length >= 1 && !!window.HeresyTour`, 30000); await sleep(300); };
+const key = async (k, mods = 0, code = k) => { const vk = { F1: 112, Escape: 27, Tab: 9, ArrowRight: 39, ArrowLeft: 37, Enter: 13, " ": 32 }[k] || 0; for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk, modifiers: mods, ...(type === "keyDown" && (k === " " || k === "Enter") ? { text: k === " " ? " " : "\r" } : {}) }); await sleep(120); };
+const st = () => ev(`HeresyTour.state()`), press = (s) => ev(`(document.querySelector(${JSON.stringify(s)}) || { click() {} }).click(); true`);
+const until = async (js, ms = 6000) => !!(await waitFor(js, ms));
+const mem = () => ev(`JSON.parse(localStorage.getItem("yue2.tour") || "{}")`);
+await width(1920, 1080);
+await load();
+
+section("The Guided Tour (3488): the switch");
+await ev(`sessionStorage.setItem("tourOff", "1"); localStorage.removeItem("yue2.guidedTour"); true`); asked = []; await load();
+await press("#headMore"); await sleep(200);
+chk("off, as shipped: no line in ☰", await ev(`document.getElementById("tourOpenMenu").getClientRects().length === 0 && document.getElementById("guideOpenMenu").getClientRects().length > 0`)); await press("#headMore");
+await key("F1", 8); await until(`!!document.querySelector(".hg-back.is-on")`);
+chk("  Shift+F1 opens the written guide, as it did before", !(await st()).open && await ev(`!!document.querySelector(".hg-back.is-on")`)); await ev(`HeresyGuide.close(); true`);
+await ev(`HeresyTour.open("musician"); true`); await sleep(400);
+chk("  it does not open, offers nothing, and not one file of it is asked for", !(await st()).open && (await ev(`HeresyTour.offer()`)) === false && !asked.length && !(await ev(`document.querySelector(".tour-back, .hd-back")`)), asked);
+await ev(`localStorage.setItem("yue2.samplingExpert", "1"); true`); await load(); await press("#headMore"); await sleep(150); await press("#engineToggle"); await sleep(500); await press('#engineTabs [data-etab="defaults"]'); await sleep(400);
+const sw = `document.querySelector('#defaultsCard [data-def-check="yue2.guidedTour"]')`;
+chk("  Engine → Defaults has it among the experimental ones, unticked", await ev(`!${sw}.checked && ${sw}.getClientRects().length > 0 && ${sw}.closest("label").textContent.trim() === "Guided Tour (experimental)" && !!${sw}.closest(".look-checks").querySelector("#vdjOn")`));
+await ev(`${sw}.closest("label").scrollIntoView({ block: "center" }); true`);
+await ev(`${sw}.click(); true`); await sleep(200);
+chk("  ticked: kept with the settings, the line in ☰, the tour opens", await ev(`localStorage.getItem("yue2.guidedTour") === "1" && !document.getElementById("tourRow").hidden`));
+await ev(`HeresyTour.open("engine", "habits"); true`); const wentOn = await until(`HeresyTour.state().step === "habits"`); await ev(`${sw}.click(); true`); await sleep(300);
+chk("  unticked with the tour open: it closes, the line goes, the key is forgotten", wentOn && !(await st()).open && await ev(`localStorage.getItem("yue2.guidedTour") === null && document.getElementById("tourRow").hidden`), [wentOn, await st()]);
+await ev(`${sw}.click(); true`); await sleep(100); await ev(`document.getElementById("defaultsReset").click(); true`); await sleep(300);
+chk("  «The Studio's defaults» turns it off too", await ev(`localStorage.getItem("yue2.guidedTour") === null && !${sw}.checked`));
+await ev(`sessionStorage.removeItem("tourOff"); localStorage.removeItem("yue2.tour"); localStorage.removeItem("yue2.samplingExpert"); document.getElementById("engineBack").click(); true`); await sleep(200); await load();
+
+section("The Guided Tour (3488): the way in");
+chk("nothing is offered to a test browser by itself, and no tour is open", !(await st()).open && !(await mem()).offered);
+await press("#headMore"); await sleep(200);
+chk("☰ has Guided Tour with its key under the Guide's row", await ev(`(() => { const b = document.getElementById("tourOpenMenu"), g = document.getElementById("guideOpenMenu"); return b.getClientRects().length > 0 && b.textContent.includes("Guided Tour") && b.querySelector("kbd").textContent === "Shift+F1" && !!b.querySelector("svg") && b.getBoundingClientRect().top > g.getBoundingClientRect().top; })()`));
+ await press("#headMore");
+const offered = ev(`HeresyTour.offer()`); await until(`!!document.querySelector(".hd-back.is-on")`);
+chk("the offer: a window with «Show me round» and «Not now»", await ev(`document.querySelector(".hd-back .hd-no").textContent === "Not now" && document.querySelector(".hd-back .hd-yes").textContent === "Show me round"`));
+await press(".hd-back .hd-no");
+chk("  «Not now» is the last word: remembered, nothing opened", (await offered) === false && (await mem()).offered === 1 && !(await st()).open);
+
+section("The Guided Tour (3488): the keys");
+await key("F1"); const guided = await until(`!!document.querySelector(".hg-back.is-on .hg-doc")`, 8000);
+chk("F1 opens the written guide, not the tour", guided && !(await st()).open, [guided, await st()]);
+await ev(`HeresyGuide.close(); true`);
+await key("F1", 8);
+chk("Shift+F1 opens the tour, the first time at the welcome", await until(`HeresyTour.state().step === "hello"`), await st());
+chk("  no guide under it; the focus is in the tour's window, on Next", await ev(`!document.querySelector(".hg-back.is-on") && document.activeElement.dataset.tour === "next"`));
+
+await key("ArrowRight"); await key("ArrowRight"); await key("ArrowRight");
+let s = await st();
+chk("→ goes on: the rooms, the bar lit", s.step === "rooms" && s.lit, s);
+await key("ArrowLeft"); chk("← goes back", (await st()).step === "language");
+for (let i = 0; i < 9; i++) await key("Tab");
+chk("Tab stays in the window, nine times round", await ev(`!!document.activeElement.closest(".tour-panel")`));
+await key("Tab", 8); chk("  Shift+Tab too (in the Musician it is the frames' key)", await ev(`!!document.activeElement.closest(".tour-panel") && !document.body.dataset.frame`));
+
+await ev(`document.querySelector("#libList .take").click(); true`); await sleep(500); await ev(`document.getElementById("audio").pause(); true`);   // a take in the Passport
+
+section("The Guided Tour (3488): what it opened is put back");
+await ev(`HeresyTour.close(); document.querySelector('.topbar [data-tab="create"]').click(); document.querySelector('#canvas .cv-tab[data-cv="pass"]').click(); true`); await sleep(200);
+await ev(`HeresyTour.open("musician", "plan"); true`); await until(`HeresyTour.state().step === "plan"`); await sleep(400);
+chk("the plan's step opens Setup › Plan", await ev(`document.querySelector('#canvas .cv-tab[data-cv="setup"]').getAttribute("aria-selected") === "true"`) && (await st()).lit);
+await press('[data-tour="next"]'); await sleep(200);
+chk("  the next step wants it too: it stays", await ev(`document.querySelector('#canvas .cv-tab[data-cv="setup"]').getAttribute("aria-selected") === "true"`));
+await press('[data-tour="next"]'); await sleep(200);
+chk("  after it the Passport is back as it was", await ev(`document.querySelector('#canvas .cv-tab[data-cv="pass"]').getAttribute("aria-selected") === "true"`));
+await ev(`document.getElementById("libFold").click(); true`); await sleep(200);
+await ev(`HeresyTour.open("musician", "takes"); true`); await until(`HeresyTour.state().step === "takes"`); await sleep(400);
+const unfolded = await ev(`!!document.querySelector("#libList .take").getClientRects().length`); await press('[data-tour="next"]'); await sleep(500);
+chk("a folded Takes column is unfolded for its two steps", unfolded && (await st()).step === "menu" && (await st()).lit);
+await press('[data-tour="next"]'); await sleep(400);
+chk("  and folded again after them", await ev(`document.querySelector("#libUnfold").getClientRects().length > 0`)); await ev(`document.getElementById("libUnfold").click(); true`);
+await ev(`HeresyTour.open("welcome", "more"); true`); await until(`HeresyTour.state().step === "more"`); await sleep(300);
+chk("the welcome's last step opens ☰", await ev(`document.getElementById("headMore").getAttribute("aria-expanded") === "true"`));
+await key("Escape");
+chk("Esc closes the tour and ☰ with it", !(await st()).open && await ev(`document.getElementById("headMore").getAttribute("aria-expanded") === "false"`));
+
+section("The Guided Tour (3488): what it remembers");
+await ev(`HeresyTour.open("musician", "style"); true`); await until(`HeresyTour.state().step === "style"`); await key("Escape");
+await key("F1", 8); await until(`HeresyTour.state().view === "again"`);
+chk("called again in a room begun: «You stopped at “The style”», go on or hear it again, no welcome", await ev(`document.querySelector(".tour-body").textContent.includes("You stopped at “The style”.") && !!document.querySelector('.tour-acts [data-step="style"]')`), await ev(`document.querySelector(".tour-body").textContent`));
+
+await press('.tour-acts [data-step="style"]'); chk("  Go on goes to that step", await until(`HeresyTour.state().step === "style"`));
+await ev(`HeresyTour.open("musician", "bye"); true`); await until(`HeresyTour.state().step === "bye"`); await press('[data-tour="next"]'); await sleep(200);
+chk("the room's end: done, and the room its last words lead to is offered", (await mem()).rooms.musician.done === 1 && await ev(`document.querySelector('.tour-acts .primary').textContent === "Go on: The Musician, in depth"`), await ev(`document.querySelector(".tour-body").textContent`));
+
+await press('.tour-head [data-tour="rooms"]'); await sleep(150);
+const list = await ev(`[...document.querySelectorAll(".tour-rooms button")].map(b => [b.querySelector("span").textContent, b.querySelector("small").textContent, b.disabled].join("|"))`);
+chk("the list: twelve rooms by the bar's names, the Musician's second chapter after the first, the DAW after the Refiner, the Engine last; heard and not yet", JSON.stringify(list) === JSON.stringify(["Welcome|10|false", "Musician|heard to the end|false", "The Musician, in depth||false", "Narrator||false", "Writer||false", "Refiner||false", "DAW||false", "Artist||false", "Videographer||false", "Trainer||false", "Librarian||false", "Engine||false"].map((x) => x.replace("Welcome|10|", list[0].replace(/false$/, "")))), list);
+await press('.tour-acts [data-room="librarian"], .tour-rooms [data-room="librarian"]'); await until(`document.body.dataset.tab === "collection"`);
+chk("  a press opens that room and goes on where it stopped", (await st()).room === "librarian" || await until(`HeresyTour.state().room === "librarian"`));
+await key("Escape"); await load();
+chk("a reload keeps it all", (await mem()).rooms.musician.done === 1);
+
+section("The Guided Tour (3488): on by itself, and the hands of the reader");
+await ev(`document.querySelector('.topbar [data-tab="create"]').click(); HeresyTour.open("musician", "example"); true`); await until(`HeresyTour.state().step === "example"`);
+chk("no voice yet: it waits in text, the voice's button off", !(await st()).playing && await ev(`document.querySelector('[data-tour="sound"]').disabled`));
+await press('[data-tour="play"]'); await sleep(700);
+chk("Play goes on by itself, the line in hand marked", (await st()).playing && await ev(`document.querySelectorAll(".tour-text .is-now").length === 1`));
+await ev(`document.getElementById("title").focus(); true`); await sleep(150);
+chk("  a press on the page: the guide waits", !(await st()).playing);
+await key("Tab"); chk("  Tab comes back to the tour's window", await ev(`!!document.activeElement.closest(".tour-panel")`));
+const hole = await ev(`(() => { HeresyTour.close(); return HeresyTour.open("musician", "title").then(() => new Promise(r => setTimeout(() => { const b = document.getElementById("title").getBoundingClientRect(), n = document.getElementById("lyrics").getBoundingClientRect(); r([document.elementFromPoint(b.x + 20, b.y + 10).id, document.elementFromPoint(n.x + 40, n.y + 40).className]); }, 700))); })()`);
+chk("what is lit can be pressed, the rest cannot", hole[0] === "title" && /tour-veil/.test(hole[1]), hole);
+await key("Escape");
+
+section("The Guided Tour (3488): with a voice (a tone for the check)");
+voiced = true; await load(); asked = [];
+await ev(`HeresyTour.open("musician"); true`); await until(`HeresyTour.state().playing && HeresyTour.state().t > 0.4`);
+s = await st();
+chk("the voice starts with the room, from its first line", s.playing && s.step === "room" && s.voice.endsWith("en/probe.wav"), s);
+chk("  fetched only now: this room's file and no other's", asked.filter((x) => x.endsWith(".wav")).every((x) => x === "en/probe.wav") && asked.some((x) => x.endsWith(".wav")), asked);
+await press('[data-tour="next"]'); await sleep(500); s = await st();
+chk("  Next takes the voice to that step's time", s.step === "links" && s.t > LINKS && s.t < LINKS + 2 && s.playing, s);
+chk("  the caption follows the voice by its times", await ev(`document.querySelector(".tour-text .is-now")?.dataset.cue === "links"`));
+await press('[data-tour="sound"]'); await sleep(400); s = await st();
+chk("  sound off: the voice stops, the text goes on, and it is remembered", s.playing && (await mem()).sound === 0 && s.t > LINKS + 0.6, s);
+await press('[data-tour="sound"]'); await sleep(300);
+await ev(`document.querySelector("#libList .take").click(); true`); await until(`!document.getElementById("audio").paused`, 4000); await sleep(200);
+const song = () => ev(`(() => { const a = document.getElementById("audio"); return { paused: a.paused, t: a.currentTime, d: a.duration, src: a.getAttribute("src") }; })()`);
+chk("a song started: the voice pauses itself", !(await st()).playing && !(await song()).paused, [await st(), await song()]);
+await ev(`HeresyTour.close(); true`); await ev(`HeresyTour.open("musician", "links"); true`); await until(`HeresyTour.state().step === "links"`); await sleep(300);
+chk("opened over a song: it says so and waits for Play", !(await st()).playing && await ev(`document.querySelector(".tour-note:not(.tour-miss)").textContent.startsWith("A song is playing.") && !document.getElementById("audio").paused`), await ev(`document.querySelector(".tour-body").textContent`));
+await press('[data-tour="play"]'); await sleep(600);
+chk("  Play there pauses the song and starts the voice", (await st()).playing && (await song()).paused, [await st(), await song()]);
+await ev(`RuachI18n.set("ru"); true`); await until(`(document.querySelector(".tour-text") || {}).lang === "ru"`); await sleep(500);
+chk("in Russian: the Russian text at the same step, the voice still English and said so", await ev(`document.querySelector(".tour-text").lang === "ru" && document.querySelector(".tour-text h3").textContent === "Что приходит и что уходит" && document.querySelectorAll(".tour-note:not(.tour-miss)").length === 1`), await ev(`[document.querySelector(".tour-text").lang, document.querySelector(".tour-text h3").textContent, document.querySelectorAll(".tour-note:not(.tour-miss)").length]`));
+await press('[data-tour="next"]'); await press('[data-tour="next"]'); await sleep(300);
+const fresh = `[...document.querySelectorAll(".tour-note:not(.tour-miss)")].filter((x) => x.textContent === RuachI18n.t("This step is new: its voice is not recorded yet.")).length`;
+chk("a step added after the recording says that it is new, in the page's language; the others do not", (await st()).step === "style" && await ev(fresh) === 1 && await ev(`!/[A-Za-z]{4,}/.test(RuachI18n.t("This step is new: its voice is not recorded yet."))`), [await st(), await ev(fresh)]);
+await press('[data-tour="next"]'); await sleep(200); chk("  not on the next one", (await st()).step === "lyrics" && await ev(fresh) === 0, [await st(), await ev(fresh)]);
+await key("Escape"); voiced = false;
+
+section("The Guided Tour (3488): the recordings that ship (3541)");
+{
+  const told = readdirSync(DOCS, { withFileTypes: true }).filter((x) => x.isDirectory()).flatMap((l) => readdirSync(DOCS + l.name).filter((x) => x.endsWith(".vtt")).map((f) => ({ l: l.name, r: f.slice(0, -4), t: readFileSync(DOCS + l.name + "/" + f, "utf8") })));
+  const secs = (t) => t.split(":").reduce((a, v) => a * 60 + parseFloat(v), 0), ends = (t) => secs([...t.matchAll(/--> ([\d:.]+)/g)].at(-1)[1]), at = (t, id) => secs(new RegExp("\\n" + id + "\\n([\\d:.]+)").exec(t)[1]);
+  const kept = told.filter((x) => /^Voice:/m.test(x.t)).map((x) => ({ ...x, v: /^Voice:\s*(.+?)\s*$/m.exec(x.t)[1] })), off = [];
+  for (const x of kept) {
+    const g = await ev(`new Promise((done) => { const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => done(a.duration); a.onerror = () => done(-1); setTimeout(() => done(-2), 8000); a.src = ${JSON.stringify(`/lab/guide/tour/${x.l}/${x.v}`)}; })`);
+    if (!(g >= ends(x.t) - 0.05 && g <= ends(x.t) + 2)) off.push([x.l + "/" + x.r, g, ends(x.t)]);
+  }
+  chk(`each room's recording is served, can be played, and is as long as its words' times (${kept.length} recordings)`, kept.length > 0 && !off.length, off);
+  const mine = kept.find((x) => x.l === "ru" && x.r === "welcome") || kept[0];
+  if (mine) {
+    real = true; await load(); await ev(`RuachI18n.set(${JSON.stringify(mine.l)}); localStorage.removeItem("yue2.tour"); true`); await sleep(400);
+    await ev(`HeresyTour.open(${JSON.stringify(mine.r)}); true`); await until(`HeresyTour.state().playing && HeresyTour.state().t > 0.4`, 9000); let s9 = await st();
+    chk("  the room begins to speak in the page's language, with no note about the voice", s9.playing && s9.voice.endsWith(mine.l + "/" + mine.v) && s9.lang === mine.l && await ev(`document.querySelectorAll(".tour-note:not(.tour-miss)").length`) === 0, [s9, await ev(`document.querySelector(".tour-body").textContent.slice(0, 120) + document.activeElement.outerHTML.slice(0, 80)`)]);
+    const ids = ROOMS.find((r) => r.id === mine.r).steps.map((x) => x.id), wrong = [];
+    for (const id of ids.slice(1)) { await press('[data-tour="next"]'); await sleep(450); s9 = await st(); if (s9.step !== id || !s9.playing || s9.t < at(mine.t, id) - 0.05 || s9.t > at(mine.t, id) + 2.5) wrong.push([id, s9.step, s9.t, at(mine.t, id)]); }
+    chk(`  Next through all ${ids.length} steps: the voice stands at each one's first word`, !wrong.length, wrong);
+    await key("Escape"); await ev(`RuachI18n.set("ru"); localStorage.removeItem("yue2.tour"); true`); real = false; await load();
+  }
+}
+
+section("The Guided Tour (3488): a language with some of its rooms (3541)");
+await ev(`RuachI18n.set("uk"); true`); await sleep(300); await ev(`HeresyTour.open("videographer", "film"); true`); await until(`HeresyTour.state().step === "film"`); await sleep(1000);
+chk("the Videographer's room in Ukrainian, no word of English about it; with no song in hand it says to choose one", await ev(`document.querySelector(".tour-text").lang === "uk" && document.querySelector(".tour-text").textContent.includes("Зняти за мене") && document.querySelectorAll(".tour-note:not(.tour-miss)").length === 0
+  && (document.querySelector(".tour-ring:not([hidden])") ? true : !document.querySelector(".tour-miss").hidden && document.querySelector(".tour-miss").textContent === RuachI18n.t("Choose a song here first, and it will show."))`), await ev(`document.querySelector(".tour-body").textContent`));
+await key("Escape"); await ev(`RuachI18n.set("ru"); true`); await sleep(200);
+
+section("The Guided Tour (3488): other languages, other widths");
+await load();
+await ev(`HeresyTour.open("musician", "style"); true`); await until(`HeresyTour.state().step === "style"`);
+await ev(`HeresyTour.open("musician", "plan"); true`); await until(`HeresyTour.state().step === "plan"`);
+await ev(`HeresyTour.open("welcome", "more"); true`); await until(`HeresyTour.state().step === "more"`);
+await press('[data-tour="rooms"]'); await sleep(100);
+await key("Escape");
+const ruOffer = ev(`HeresyTour.offer()`); await until(`!!document.querySelector(".hd-back.is-on")`);
+chk("no English left in the Russian offer", await ev(`!/[A-Za-z]{3,}/.test(document.querySelector(".hd-box").textContent.replace(/Shift|F1/g, ""))`), await ev(`document.querySelector(".hd-box").textContent`));
+await press(".hd-back .hd-no"); await ruOffer;
+await ev(`RuachI18n.set("he"); true`); await sleep(400);
+await ev(`HeresyTour.open("musician", "style"); true`); await until(`HeresyTour.state().step === "style"`); await sleep(400);
+
+chk("in Hebrew, with no Hebrew text yet: English, left to right, said in one line; the panel's own words right to left", await ev(`document.querySelector(".tour-text").dir === "ltr" && document.querySelector(".tour-text").lang === "en" && document.querySelectorAll(".tour-note:not(.tour-miss)").length === 1 && getComputedStyle(document.querySelector(".tour-panel")).direction === "rtl"`));
+
+await key("ArrowLeft"); chk("  ← goes on there, → goes back", (await st()).step === "lyrics"); await key("ArrowRight");
+await press('[data-tour="rooms"]'); await sleep(100); await key("Escape");
+await width(390, 844); await sleep(300);
+await ev(`HeresyTour.open("musician", "style"); true`); await until(`HeresyTour.state().step === "style"`); await sleep(500); await key("Escape");
+await ev(`RuachI18n.set("ru"); true`); await sleep(300);
+await ev(`HeresyTour.open("musician", "generate"); true`); await until(`HeresyTour.state().step === "generate"`); await sleep(500); await key("Escape");
+await ev(`RuachI18n.set("en"); true`); await sleep(300);
+section("The Guided Tour (3488): a phone's three rooms");
+await key("F1", 8); await until(`HeresyTour.state().open`); await sleep(200); if ((await st()).view !== "rooms") await press('.tour-head [data-tour="rooms"]'); await sleep(200);
+const small = await ev(`[...document.querySelectorAll(".tour-rooms button")].filter(b => b.disabled).map(b => b.dataset.room + "|" + b.querySelector("small").textContent)`);
+chk("390: the rooms that do not open there are greyed, with why", JSON.stringify(small) === JSON.stringify(["narrator", "refiner", "daw", "artist", "videographer", "trainer"].map((x) => x + "|needs a wider window")), small);
+await ev(`HeresyTour.open("refiner"); true`); await sleep(400);
+chk("  asked for one: said in a line, the Studio stays where it was", (await st()).view === "rooms" && await ev(`document.querySelector(".tour-note:not(.tour-miss)").textContent.startsWith("This room needs a wider window.") && !document.querySelector(".hd-back.is-on") && document.body.dataset.tab === "create"`), await ev(`document.querySelector(".tour-body").textContent`));
+await key("Escape"); await width(1920, 1080); await sleep(300);
+await ev(`HeresyTour.open("artist", "words"); true`); await until(`HeresyTour.state().step === "words"`); await width(390, 844); await sleep(600);
+chk("  the window narrowed in the midst of a wide room: the list, not a light on nothing", (await st()).view === "rooms", await st());
+await key("Escape"); await width(1920, 1080); await sleep(300);
+
+section("The Guided Tour (3488): the Engine, a panel over the room in hand");
+const eng = () => ev(`!document.getElementById("view-engine").classList.contains("is-hidden")`), etab = () => ev(`document.querySelector('#engineTabs [aria-selected="true"]').dataset.etab`);
+await ev(`document.querySelector('.topbar [data-tab="create"]').click(); true`); const tab0 = await etab();
+await ev(`HeresyTour.open("engine", "folders"); true`); await until(`HeresyTour.state().step === "folders"`); await sleep(500);
+chk("the tour opens it, on the tab the step wants, under the name Engine", (await eng()) && (await etab()) === "places" && (await st()).lit && await ev(`document.querySelector(".tour-name").textContent === "Engine" && document.body.dataset.tab === "create"`), [await eng(), await etab(), await st()]);
+await key("Escape"); await sleep(300);
+chk("  Esc in the midst of it: the panel shut, its tab as it was, the Musician behind it", !(await eng()) && (await etab()) === tab0 && await ev(`document.body.dataset.tab === "create"`), [await eng(), await etab(), tab0]);
+await ev(`HeresyTour.open("engine", "bye"); true`); await until(`HeresyTour.state().step === "bye"`); await sleep(300); await press('[data-tour="next"]'); await sleep(200);
+chk("  heard to its end: it stays open to look round in", (await st()).view === "end" && (await eng())); await key("Escape"); chk("    and after the tour is closed there too", await eng());
+await key("F1", 8); await sleep(500); chk("  Shift+F1 with the Engine open is the Engine's tour, not the room's under it", (await st()).room === "engine", await st());
+await press('.tour-head [data-tour="rooms"]'); await sleep(200); await ev(`document.querySelector('.tour-rooms [data-room="writer"]').click(); true`); await until(`HeresyTour.state().room === "writer" && HeresyTour.state().step`); await sleep(400);
+chk("  on to another room: the panel is shut and that room opened", !(await eng()) && await ev(`document.body.dataset.tab === "write"`)); await key("Escape");
+await ev(`document.getElementById("engineToggle").click(); true`); await sleep(300); await ev(`HeresyTour.open("engine", "cards"); true`); await until(`HeresyTour.state().step === "cards"`); await sleep(300); await key("Escape"); await sleep(200);
+chk("  opened by hand before the tour: closing the tour leaves it open", await eng()); await ev(`document.getElementById("engineBack").click(); true`); await sleep(200);
+
+section("The Guided Tour (3488): the DAW, a room of the Refiner's");
+await ev(`document.querySelector('.topbar [data-tab="post"]').click(); true`); await sleep(1200);
+const node = () => ev(`document.body.dataset.node || ""`);
+await ev(`HeresyTour.open("daw", "split"); true`); await until(`HeresyTour.state().step === "split"`); await sleep(700);
+chk("it opens the DAW's box, under its own name", (await node()) === "dawPanel" && (await st()).lit && await ev(`document.querySelector(".tour-name").textContent === "DAW"`), [await node(), await st(), await ev(`document.querySelector(".tour-name").textContent`)]);
+await ev(`HeresyTour.open("daw", "bye"); true`); await until(`HeresyTour.state().step === "bye"`); await sleep(500);
+chk("  its last step shows the button on the Refiner's page, the box shut", (await node()) === "" && (await st()).lit, [await node(), await st()]);
+await ev(`HeresyTour.open("daw", "split"); true`); await until(`HeresyTour.state().step === "split"`); await sleep(400); await key("Escape"); await sleep(300); chk("  Esc shuts the box", (await node()) === "");
+await ev(`HeresyTour.open("refiner", "debuzz"); true`); await until(`HeresyTour.state().step === "debuzz"`); await sleep(500); const one = await node(); await press('[data-tour="next"]'); await sleep(700); const two = await node(); await key("Escape"); await sleep(300);
+chk("the Refiner's steps open their own boxes one after another, and none is left", one === "debuzzPanel" && two === "derivedPanel" && (await node()) === "", [one, two, await node()]);
+await ev(`document.querySelector('#postCanvas .pcv-node[data-node="dawPanel"]').click(); true`); await sleep(600); await key("F1", 8); await sleep(800); s = await st();
+chk("Shift+F1 with the DAW open is the DAW's tour", s.room === "daw", s); if (s.view === "again") { await ev(`document.querySelector('.tour-acts [data-room="daw"]').click(); true`); await until(`HeresyTour.state().step`); await sleep(400); } await key("Escape"); await sleep(300);
+chk("  and the box opened by hand is still open after it", (await node()) === "dawPanel", await node()); await ev(`document.querySelector('#ndBox [data-nd="close"]').click(); true`); await sleep(300);
+await ev(`(() => { const w = document.querySelector("#postCanvas .pcv-world"); w.dataset.was = w.style.transform; w.style.transform = "translate(-4000px, 0px) scale(1)"; })(); HeresyTour.open("refiner", "bye"); true`); await until(`HeresyTour.state().step === "bye"`); await sleep(500);
+chk("a canvas moved so that the DAW's box is out of sight: the canvas is lit, and nothing of it is scrolled", await ev(`(() => { const r = document.querySelector(".tour-ring").getBoundingClientRect(), c = document.getElementById("postCanvas"), q = c.getBoundingClientRect(); return !document.querySelector(".tour-ring").hidden && Math.abs(r.width - q.width - 12) < 14 && c.scrollLeft === 0 && c.scrollTop === 0; })()`), await ev(`[document.querySelector(".tour-ring").hidden, document.querySelector(".tour-ring").style.cssText, document.getElementById("postCanvas").scrollLeft]`));
+await key("Escape"); await ev(`(() => { const w = document.querySelector("#postCanvas .pcv-world"); w.style.transform = w.dataset.was; document.querySelector('.topbar [data-tab="create"]').click(); })(); true`); await sleep(300);
+
+section("The Guided Tour (3488): a bar too narrow for its rooms");
+await width(900, 800); await sleep(300); await ev(`HeresyTour.open("trainer", "bye"); true`); await until(`HeresyTour.state().step === "bye"`); await sleep(600);
+chk("900: the Trainer's last step brings the Musician's name back into the bar, whole, and lights it", await ev(`(() => { const n = document.getElementById("tabs"), q = n.getBoundingClientRect(), b = n.querySelector('[data-tab="create"]').getBoundingClientRect(); return n.scrollWidth > n.clientWidth && b.left >= q.left - 1 && b.right <= q.right + 1 && !document.querySelector(".tour-ring").hidden; })()`));
+await key("Escape"); await ev(`document.querySelector('.topbar [data-tab="write"]').click(); true`); await sleep(400);
+chk("  and the Writer's pages take the window's width there, not a strip of it", await ev(`document.getElementById("wrActs").getBoundingClientRect().width > 600`), await ev(`document.getElementById("wrActs").getBoundingClientRect().width`));
+await ev(`document.querySelector('.topbar [data-tab="create"]').click(); true`); await width(1366, 900); await sleep(400);
+const side = () => ev(`document.getElementById("view-compose").scrollLeft`); await ev(`document.getElementById("view-compose").scrollLeft = 0; HeresyTour.open("musician", "example"); true`); await until(`HeresyTour.state().step === "example"`); await sleep(500);
+const moved = await side(); await press('[data-tour="next"]'); await sleep(500); const back = await side();
+chk("1366: the Musician's form moved sideways for the button of examples stands as it stood at the next step", moved > 0 && back === 0, [moved, back]);
+await key("Escape"); await width(1920, 1080); await sleep(300);
+
+section("The Guided Tour (3488): when something is missing");
+await width(1920, 1080); broken = "en/librarian.vtt"; await load();
+await ev(`HeresyTour.open("librarian"); true`); await sleep(1200);
+chk("a file that cannot be read: said, with the way to F1, the page whole", await ev(`document.querySelector(".tour-note:not(.tour-miss)").textContent.startsWith("The tour's words could not be read.")`), await ev(`document.querySelector(".tour-body").textContent`));
+await key("Escape"); broken = ""; await load();
+const note = () => ev(`(() => { const m = document.querySelector(".tour-miss"), v = document.querySelector(".tour-veil"); return { said: m && !m.hidden ? m.textContent : "", dark: getComputedStyle(v).backgroundColor !== "rgba(0, 0, 0, 0)", open: getComputedStyle(v).pointerEvents === "none" }; })()`);
+await ev(`HeresyTour.open("writer", "page"); true`); await until(`HeresyTour.state().step === "page"`); await sleep(1200);
+let nt = await note();
+chk("nothing to light yet (no page open in the Writer): said in the panel, the page bright and open to the hand", !(await st()).lit && nt.said.startsWith("No page is open.") && !nt.dark && nt.open, nt);
+await ev(`document.getElementById("wrNew").click(); true`); await until(`HeresyTour.state().lit`, 6000); await sleep(600); nt = await note();
+chk("  a page begun meanwhile: it comes into the light, the words about its absence go", (await st()).lit && !nt.said && !nt.open && (await st()).step === "page", [await st(), nt]);
+await key("Escape");
+await ev(`localStorage.setItem("yue2.refinerOpens", "list"); true`); await load();
+await ev(`HeresyTour.open("refiner", "tree"); true`); await until(`HeresyTour.state().step === "tree"`); await sleep(500); const of = (await st()).of; await press('[data-tour="next"]'); await sleep(500);
+chk("the Refiner as a list: the step of the wires is passed over", of === 13 && (await st()).step === "bye", [of, await st()]);
+await key("Escape"); await ev(`localStorage.removeItem("yue2.refinerOpens"); true`); await load();
+await ev(`(() => { const p = document.createElement("p"); p.id = "fishProbe"; p.textContent = "Narration: Drama 3 \u00b7 Built with Fish Audio"; document.getElementById("view-compose").prepend(p); return true; })()`);
+await ev(`HeresyTour.open("musician", "title"); true`); await until(`HeresyTour.state().step === "title"`); await sleep(500);
+chk("the Narrator's engine's credit stands nowhere on the page while the tour is open", await ev(`document.getElementById("fishProbe").textContent === "Narration: Drama 3" && !document.body.innerText.includes("Built with Fish Audio")`), await ev(`document.getElementById("fishProbe").textContent`));
+await key("Escape"); chk("  and is back, word for word, when it closes", await ev(`document.getElementById("fishProbe").textContent === "Narration: Drama 3 \u00b7 Built with Fish Audio"`));
+await ev(`document.querySelector("#composeForm .title-row").classList.remove("title-row"); HeresyTour.open("musician", "title"); true`); await until(`HeresyTour.state().step === "title"`); await sleep(900);
+chk("an element renamed in the page: its text without a light, and said", !(await st()).lit && await ev(`document.querySelector(".tour-text h3").textContent === "A name and a key" && !document.querySelector(".tour-miss").hidden`), await st());
+await key("Escape");
+await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+const slide = await ev(`getComputedStyle(document.querySelector(".tour-ring")).transitionDuration`);
+chk("less motion asked: nothing slides", slide.split(", ").every((x) => parseFloat(x) < 0.001), slide);
+
+// ---- every step of every room, opened by HeresyTour.open, in a Studio lived in: the lab's answers the mock has none of are put in before the page's own scripts, so that every step has its
+// thing (songs in the Librarian, the Narrator's engine and a reading, a take in stems, a painted picture, a clip's plan, a folder, a set and a training run); nothing is written
+const HOUSE = `(() => {
+  const real = window.fetch, J = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+  const NOW = Date.now() / 1000, WS = ["First album", "Rainy days"];
+  const wav = (secs) => { const sr = 8000, n = Math.round(secs * sr), b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+    v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return new Response(b, { headers: { "Content-Type": "audio/wav" } }); };
+  const png = (w, h) => new Promise((done) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#233a5e"); g.addColorStop(1, "#c98b3b");
+    x.fillStyle = g; x.fillRect(0, 0, w, h); c.toBlob((b) => done(new Response(b, { headers: { "Content-Type": "image/png" } }))); });
+  const own = () => (window.ruachTakes ? window.ruachTakes() : []).map((t) => t.name).filter((n, i, a) => a.indexOf(n) === i);
+  const row = (n, i) => ({ name: n, title: ["Lighthouse", "Rain on the roof", "Old friend"][i] || "Song " + (i + 1), created: Math.floor(NOW) - 600 * i, seconds: 180, favorite: i === 0, kind: "generated", cot: "full", derived: i === 0 ? ["stems"] : [], hidden: false,
+    workspaces: [WS[i % 2]], rating: i === 0 ? 1 : 0, note: "", seeds: null, fresh: i > 0, regen_of: "", frozen: false, protected: false, fire: false, gem: false });
+  const catalog = () => { const a = own(); while (a.length < 4) a.push("house-take-" + a.length); return { takes: a.map(row), workspaces: WS, trash_days: 0, locks: {}, pins: {}, frozen: [] }; };
+  const STEMS = ["vocals", "drums", "bass", "other"], DIR = "derived/stems-four/", cap = (n) => n[0].toUpperCase() + n.slice(1);
+  const set = { id: "stems-four", kind: "stems", mode: "four", source: "the take", created: "2026-12-25 08:00", files: STEMS.map((n) => ({ name: n, title: cap(n), file: n + ".flac", path: DIR + n + ".flac", seconds: 20 })) };
+  const strips = STEMS.map((n) => ({ name: n, title: cap(n), path: DIR + n + ".flac", versions: [{ id: "", label: "as split", path: DIR + n + ".flac" }] }));
+  const pic = (n, shape, w, h) => { const f = "0" + n + "-" + shape.replace(":", "x") + "-s100"; return { n, shape, seed: 100, w, h, nsfw: 0, took: 30, kept: true, file: f + ".png", thumb: "thumbs/" + f + ".jpg" }; };
+  const runs = [{ id: "20261225-080000-aaaa", prompt: "An old lighthouse in a storm, one warm window, soft oils, no text.", shapes: ["1:1", "16:9"], seed: 100, count: 1, painter: "qwen2512-q4", created: Math.floor(NOW) - 900, status: "done", of: 2,
+    took: 90, pictures: [pic(1, "1:1", 1280, 1280), pic(2, "16:9", 1920, 1080)] }];
+  const D3 = { id: "drama3", label: "Fish Audio Drama 3", own: false, devices: ["cuda"], ready: { cuda: true }, need_mb: 22500, langs: ["en", "ru"], max_chars: 300, note: "", stress: "acute", seed: true, style: { kind: "bracket", max: 160 },
+    license: { name: "Fish Audio Community License", credit: "Built with Fish Audio" }, first_run: "", top_k: false, top_p: true, tags: { open: "[", close: "]", groups: [{ id: "sounds", place: "inline", items: ["sighs", "laughs", "humming"] }, { id: "moods", place: "sentence", items: ["whispering", "calm"] }] } };
+  const reading = { id: "20261225-090000-read", title: "A bedtime story", status: "done", take: "house-reading", of: 2, done: 2, created: Math.floor(NOW) - 300, seconds: 62, engine: "drama3", engine_label: "Fish Audio Drama 3",
+    request: { text: "Once upon a time.", engine: "drama3", credit: "Built with Fish Audio" }, pieces: [{ i: 0, text: "Once upon a time.", at: [0, 2] }] };
+  const curve = (a, b) => ({ curve: Array.from({ length: 60 }, (_, i) => [10 * (i + 1), +(a * Math.exp(-i / 8) + b).toFixed(5)]), first: a + b, last: b, min: b, max: a + b });
+  const trun = { name: "my-first-style", dataset: "my-songs-set", kind: "music", engine: "ruach", status: "done", steps: 600, step: 600, tracks: 20, started: NOW - 9000, ended: NOW - 60, gpus: [0], loras: [], gone: [], options: { engine: "ruach", rank: 32, lr: 0.0001, cot: "off" },
+    series: { loss: curve(3, 2), flow: curve(2, 0.8), ar_ce: curve(3, 4), lr: curve(0, 0.0001), sec_per_step: 7 },
+    checkpoints: [1, 2, 3].map((e) => ({ file: "output/my-first-style/my-first-style_00000" + e * 200 + ".safetensors", step: e * 200, epoch: e, bytes: 2e8 })) };
+  const datasets = { raw: [{ name: "my-songs", tracks: 3, bytes: 3e8, captions: 3, voice: null }], prepared: [{ name: "my-songs-set", tracks: 3, from: "my-songs", made: "2026-12-24", seconds: 540 }], runs: [trun],
+    gpus: [{ index: 0, name: "NVIDIA GeForce RTX 3090", total_mb: 24576, free_mb: 20000 }], own: {}, aitk_ready: true };
+  const plan = (name) => ({ name, title: "Lighthouse", style: "folk", seconds: 24, exists: true, look: { characters: "a keeper in a wool coat", setting: "a lighthouse", palette: "blue and amber", notes: "" },
+    shots: [0, 1, 2, 3, 4, 5].map((k) => ({ t0: k * 4, t1: k * 4 + 4, words: "line " + (k + 1), section: k < 3 ? "verse" : "chorus", sung: true, scene: { shot: "the keeper on the stairs" } })) });
+  window.fetch = (u, o) => {
+    const s = String((u && u.url) || u), post = !!(o && o.method === "POST"), q = new URL(s, location.href), p = q.pathname;
+    if (p === "/lab/catalog") return J(catalog());
+    if (p === "/lab/plugins") return real(u, o);
+    if (p.startsWith("/lab/reader/")) { const r = p.slice(11);
+      if (r === "/engines") return J({ engines: [D3] });
+      if (r === "/voices") return J({ voices: [{ id: "stock-en", name: "Ellis", lang: "en", kind: "stock", gender: "male", seconds: 9, group: "male-middle" }], groups: [{ id: "male-middle", n: 1, voices: ["stock-en"] }], sets: {} });
+      if (r === "/cards") return J({ cuda: [{ index: 0, name: "RTX 3090" }], arc: [], studio: null });
+      if (r === "/runs") return J({ runs: [reading] });
+      return J({ error: "no such route" }, 404); }
+    if (p === "/lab/derived" && !post) return J({ name: q.searchParams.get("name"), derived: [set], marks: {}, running: [] });
+    if (p === "/lab/daw/set") return J({ set: "derived/stems-four", mode: "four", source: "audio.wav", seconds: 20, rate: 8000, channels: 2, strips, rest: "rest" });
+    if (p === "/lab/daw/peaks") return J({ peaks: Array.from({ length: 1200 }, (_, i) => Math.abs(Math.sin(i / 30)) * 0.8), seconds: 20 });
+    if (p === "/lab/daw/chunk") return Promise.resolve(wav(8));
+    if (p === "/lab/daw/ir") return Promise.resolve(wav(0.2));
+    if (p === "/lab/daw/mixes") return J({ named: [], working: null });
+    if (p === "/lab/artist/runs") return J({ runs });
+    if (p === "/lab/artist/file") return png(320, 320);
+    if (p === "/lab/train/datasets") return J(datasets);
+    if (p === "/lab/train/scan") return J({ name: "my-songs", tracks: ["one", "two", "three"].map((n) => ({ file: n + ".wav", seconds: 180, lyrics: "[Verse]\\nla la", hints: [] })) });
+    if (p === "/lab/train/trash") return J({ trash: [] });
+    if (p === "/lab/train/log") return Promise.resolve(new Response("done", { headers: { "Content-Type": "text/plain" } }));
+    if (p === "/lab/video/plan") return J(plan(q.searchParams.get("name") || (post ? JSON.parse(o.body).name : "")));
+    if (p === "/lab/video/plans") return J({ plans: own().slice(0, 1).map((n) => ({ name: n, title: "Lighthouse", shots: 6, written: 6, frames: [], clip: {}, animatic: {} })) });
+    if (p === "/lab/video/animatic" || p === "/lab/video/clip") return J({ exists: false });
+    return real(u, o);
+  };
+})();`;
+await ev(`localStorage.clear(); true`);
+await send("Page.addScriptToEvaluateOnNewDocument", { source: HOUSE });
+const tab88 = (t) => `document.querySelector('.topbar [data-tab="${t}"]').click(); true`;
+const ready = {   // what a room is given in hand before its walk, by the page's own ways
+  writer: async () => { await ev(tab88("write")); await sleep(300); await ev(`document.getElementById("wrNew").click(); true`); return until(`!document.getElementById("wrDoc").hidden`, 5000); },
+  videographer: async () => { await ev(tab88("video")); await sleep(400); await ev(`HeresyVideo.take(window.ruachFindTakeFull(document.querySelector("#libList .take").dataset.name)); true`); return until(`!document.querySelector("#vdBody").hidden`, 8000); },
+  trainer: async () => { await ev(tab88("train")); await ev(`HeresyTrain.reload(); true`); await until(`!!document.querySelector("#trRaw [data-raw]")`, 6000); await ev(`document.querySelector('#trPills [data-pane="raw"]').click(); document.querySelector("#trRaw [data-raw]").click(); true`); return until(`!!document.querySelector("#trRunList [data-open]")`, 4000); },
+  librarian: async () => { await ev(tab88("collection")); await ev(`HeresyCollection.reload(); true`); return until(`document.querySelectorAll("#collGrid .coll-card").length > 0`, 6000); },
+  narrator: async () => { await ev(tab88("read")); await sleep(300); await ev(`HeresyReader.reload().then(() => true)`); return true; },
+  artist: async () => { await ev(tab88("artist")); await until(`!!document.querySelector("#arRuns .ar-run")`, 6000); await ev(`(document.querySelector("#arRuns .ar-run img, #arRuns .ar-run button") || { click() {} }).click(); true`); return true; },
+  refiner: async () => { await ev(tab88("post")); await sleep(500); return true; },
+};
+ready.daw = ready.refiner;
+// one room: each step opened and its thing waited for, 3 s at most. Lit: the guide stands at that step, a ring is drawn round a thing it names and nothing says the thing is missing; a step of a
+// box of the Refiner's in that box and no other; a step that names nothing (it speaks of the guide's own window) with that window in the light
+const bare88 = (x) => x.replace(/:has\((?:[^()]|\([^()]*\))*\)|\[hidden\]|\[aria-(?:pressed|checked)="\w+"\]/g, "");   // a name as it stands in either of its states
+const names88 = (r, s) => [].concat(r.here || [], s.on || [], s.run || [], s.unless || [], (s.show || []).flatMap((x) => x.split(" | "))).map(bare88);
+// Viktor 26.12.2026: «паддинг сверху и вроде бы с правой стороны немного шире, чем снизу и с левой стороны… чтобы была симметричность»: how far the ring stands on its four sides from what is
+// painted in it, measured here by its own rule, not by heresy-tour.js's: the thing's box when it paints one (a ground told from what is behind it, a frame, a shadow, a picture, a field, a
+// scrollbar), else the box round the words, pictures, fields and marks in it; a hairline on one side parts it from its neighbour and is not counted. By the window's edge what is outside is cut off
+const EVEN = `(on) => { const cs = getComputedStyle, back = document.querySelector(".tour-back"), ring = document.querySelector(".tour-ring"), W = document.documentElement.clientWidth, H = innerHeight, S4 = ["Left", "Top", "Right", "Bottom"];
+  const n = (x) => parseFloat(x) || 0, R = [n(ring.style.left), n(ring.style.top), n(ring.style.left) + n(ring.style.width), n(ring.style.top) + n(ring.style.height)];
+  const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, meet = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])], some = (a) => a[2] - a[0] >= 1 && a[3] - a[1] >= 1 && (a[2] - a[0]) * (a[3] - a[1]) >= 4;
+  const cut = (a, c, q) => [c.overflowX !== "visible" ? Math.max(a[0], q[0]) : a[0], c.overflowY !== "visible" ? Math.max(a[1], q[1]) : a[1], c.overflowX !== "visible" ? Math.min(a[2], q[2]) : a[2], c.overflowY !== "visible" ? Math.min(a[3], q[3]) : a[3]];
+  const sight = (e, wide) => { const b = box(e); let v = meet(wide ? [0, b[1], W, b[3]] : b, [0, 0, W, H]), fixed = cs(e).position === "fixed"; for (let p = e.parentElement; p && !fixed && p !== document.body; p = p.parentElement) { v = cut(v, cs(p), box(p)); fixed = cs(p).position === "fixed"; } return v; };
+  const e = on.flatMap((s) => [...document.querySelectorAll(s)]).find((x) => !back.contains(x) && x.getClientRects().length && some(sight(x)) && some(meet(sight(x), R)));
+  if (ring.hidden || !e) return null;
+  const dot = (window.__dot88 = window.__dot88 || Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })), seen = (window.__ink88 = window.__ink88 || {});
+  const ink = (c) => { if (!seen[c]) { dot.clearRect(0, 0, 1, 1); dot.fillStyle = "#000"; dot.fillStyle = c; dot.fillRect(0, 0, 1, 1); const d = dot.getImageData(0, 0, 1, 1).data; seen[c] = [d[0], d[1], d[2], d[3] / 255]; } return seen[c]; };
+  const lay = (c, g) => [0, 1, 2].map((i) => c[i] * c[3] + g[i] * (1 - c[3])), told = (c, g) => { const a = ink(c); return a[3] > 0 && lay(a, g).some((x, i) => Math.abs(x - g[i]) > 2); };
+  const under = (x) => { const up = []; for (let p = x.parentElement; p; p = p.parentElement) { const c = ink(cs(p).backgroundColor); if (c[3]) up.push(c); if (c[3] === 1) break; } return up.reduceRight((g, c) => lay(c, g), [255, 255, 255]); };
+  const frame = (c, g) => S4.map((k) => c["border" + k + "Style"] !== "none" && told(c["border" + k + "Color"], g) ? n(c["border" + k + "Width"]) : 0);
+  const whole = (x, c, g) => /^(IMG|CANVAS|VIDEO|INPUT|SELECT|TEXTAREA|PROGRESS|METER|svg)$/.test(x.tagName) || c.backgroundImage !== "none" || told(c.backgroundColor, g) || (c.boxShadow !== "none" && !c.boxShadow.includes("inset")) || frame(c, g).every(Boolean)
+    || (/auto|scroll/.test(c.overflowY) && x.scrollHeight > x.clientHeight + 1 && x.offsetWidth - x.clientWidth - n(c.borderLeftWidth) - n(c.borderRightWidth) > 3);
+  let u = null; const add = (a, m) => { a = meet(a, m); if (some(a)) u = u ? [Math.min(u[0], a[0]), Math.min(u[1], a[1]), Math.max(u[2], a[2]), Math.max(u[3], a[3])] : a; };
+  const look = (x, m) => { const c = cs(x); if (c.display === "none" || +c.opacity === 0) return; const q = box(x), g = under(x), own = c.visibility === "visible";
+    if (own && x !== e && whole(x, c, g)) return add(q, m);
+    if (own) { const f = frame(c, g).map((w) => w >= 2 ? w : 0); if (f[0]) add([q[0], q[1], q[0] + f[0], q[3]], m); if (f[1]) add([q[0], q[1], q[2], q[1] + f[1]], m); if (f[2]) add([q[2] - f[2], q[1], q[2], q[3]], m); if (f[3]) add([q[0], q[3] - f[3], q[2], q[3]], m);
+      const s = cs(x, "::before"), w = n(s.width), h = n(s.height);                 // the bar before a heading, the line under a name
+      if (!/^(none|normal)$/.test(s.content) && s.visibility === "visible" && +s.opacity && w && h && w <= q[2] - q[0] + 8 && (s.content !== '""' || s.backgroundImage !== "none" || ink(s.backgroundColor)[3])) {
+        const l = s.position === "absolute" ? q[0] + n(c.borderLeftWidth) + n(s.left) : c.direction === "rtl" ? q[2] - n(c.paddingRight) - w : q[0] + n(c.paddingLeft), t = s.position === "absolute" ? q[1] + n(c.borderTopWidth) + n(s.top) : (q[1] + q[3] - h) / 2;
+        if (s.position !== "absolute" || c.position !== "static") add([l, t, l + w, t + h], m); } }
+    m = cut(m, c, q);
+    for (const k of x.childNodes) { if (k.nodeType === 1) { if (x.tagName !== "DETAILS" || x.open || k.tagName === "SUMMARY") look(k, m); }
+      else if (k.nodeType === 3 && own && k.data.trim()) { const r = document.createRange(); r.selectNodeContents(k); for (const z of r.getClientRects()) add([z.left, z.top, z.right, z.bottom], m); } } };
+  const v = sight(e), d = devicePixelRatio;
+  if (whole(e, cs(e), under(e))) u = v.map((x) => Math.round(x * d) / d); else { look(e, sight(e, true)); if (u && e.parentElement.matches(".topbar .tabs")) u[3] = Math.max(u[3], v[3] + 2); }   // a room's name and the line the bar draws under it
+  return u && [u[0] - R[0], u[1] - R[1], R[2] - u[2], R[3] - u[3]].map((x) => Math.round(x * 10) / 10); }`;
+const UNEVEN = {};   // "room/step": why its ring may stand unevenly at 1920 or at 125 % (none does)
+const WALK = (r, even) => `(async () => { const out = { dark: [], hits: [], odd: [], n: 0 }, EVEN = ${EVEN}, FREE = ${JSON.stringify(Object.keys(UNEVEN))}, wait = (ms) => new Promise((f) => setTimeout(f, ms)), hit = new Set(), T = HeresyTour;
+  const there = (s) => { try { return !!document.querySelector(s); } catch (e) { return false; } };
+  for (const [s, names] of ${JSON.stringify(r.steps.map((s) => [s, names88(r, s)]))}) {
+    if (s.id === "progress") { const run = document.querySelector("#trRunList [data-open]"); if (run) run.click(); }
+    const note = () => names.forEach((x) => { if (!hit.has(x) && there(x)) hit.add(x); });
+    note();
+    await T.open(${JSON.stringify(r.id)}, s.id);
+    let why = "", node = (/data-node="(\\w+)"/.exec((s.show || [])[0] || "") || [])[1];
+    for (const t0 = performance.now(); performance.now() - t0 < 3000; await wait(40)) {
+      const t = T.state(), ring = document.querySelector(".tour-ring"), miss = document.querySelector(".tour-miss"); note();
+      why = !t.open || t.view !== "step" || t.room !== ${JSON.stringify(r.id)} || t.step !== s.id ? "not opened (" + [t.view, t.room, t.step].join(" ") + ")"
+        : !(s.on || []).length ? (document.querySelector(".tour-back").classList.contains("is-self") ? "" : "its own window not in the light")
+        : !t.lit ? "not on the page: " + s.on.join(" or ") : ring.hidden ? "no ring round it" : miss && !miss.hidden ? "said to be missing"
+        : node && document.getElementById("postCanvas").getClientRects().length && document.body.dataset.node !== node ? "in the box " + (document.body.dataset.node || "of none") + ", not " + node : "";
+      if (!why) break;
+    }
+    if (why) out.dark.push(s.id + ": " + why);
+    else if (${!!even} && (s.on || []).length && !FREE.includes(${JSON.stringify(r.id)} + "/" + s.id)) {   // the ring as wide on the left as on the right, above as below, within 2 px; a thing still coming to its place is waited for
+      let g = null; const off = () => { g = EVEN(s.on); return !g || Math.abs(g[0] - g[2]) > 2 || Math.abs(g[1] - g[3]) > 2; };
+      for (const t0 = performance.now(); off() && performance.now() - t0 < 2000;) await wait(60);
+      out.n++; if (off()) out.odd.push(s.id + " " + (g ? "left " + g[0] + ", top " + g[1] + ", right " + g[2] + ", bottom " + g[3] : "nothing painted in it"));
+    }
+  }
+  T.close(); out.hits = [...hit]; return out; })()`;
+const found = new Set(), NARROW = ["welcome", "musician", "writer", "librarian", "engine"];   // the rooms a phone opens
+for (const [w, h, zoom = 1] of [[1920, 1080], [1536, 864, 1.25], [1280, 800], [390, 844]]) {   // 1536 × 864: the browser at 125 % on a 1920 × 1080 screen
+  section(`The Guided Tour (3488): every step's thing in the light, ${w} × ${h}`);
+  const t1 = Date.now();
+  await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: zoom, mobile: false }); await load();
+  await ev(`document.querySelector("#libList .take").click(); true`); await sleep(500); await ev(`document.getElementById("audio").pause(); true`);   // a take in the Passport
+  let odd = [], rings = 0;
+  for (const r of ROOMS.filter((x) => x.steps.length && (w > 760 || NARROW.includes(x.id)))) {
+    const given = !ready[r.id] || await ready[r.id](), g = await ev(WALK(r, w >= 1536));
+    odd = odd.concat(g.odd.map((x) => r.id + "/" + x)); rings += g.n;
+    g.hits.forEach((x) => found.add(x));
+    chk(`${w}: ${r.name}, ${r.steps.length} steps`, given && !g.dark.length, (given ? "" : "what the room is given did not come; ") + g.dark.join("; "));
+  }
+  if (w >= 1536) chk(`${w}${zoom > 1 ? " at " + zoom * 100 + " %" : ""}: the light stands evenly, left as right and top as bottom within 2 px, round what is painted, at all ${rings} steps that light something`, rings > 140 && !odd.length, odd);
+  console.log(`  3488 the walk at ${w}: ${((Date.now() - t1) / 1000).toFixed(1)} s`);
+}
+const named = [...new Set(ROOMS.flatMap((r) => r.steps.flatMap((s) => names88(r, s))))];
+const lost = named.filter((x) => !found.has(x));
+chk(`every name rooms.json gives a thing (${named.length} of them, what a step opens first too) was met on the page at least once`, !lost.length, lost);
+chk("no error in the page through all of it", !errors.length, errors.slice(0, 4));
+await stopProcess(cdp88.chrome); await stopProcess(mock88.proc); rmSync(OUT88, { recursive: true, force: true });
+}
+
+// HERESY 3533, 3534 (26.12.2026: on 8 GB the stems were «busy» for ever, on 6 GB each new song's 256 decode failed in the browser's console alone): a card
+// too small told apart from a busy one, with no wait offered; a new song's failed decode said on the page once for its reason, its button the lab's offer
+section("a card too small is not a busy one (3533, 3534): the dialog's own words, no wait; the 256 chain that could not decode a new song says so on the page, once for a reason; the scan names Q6_K of the 4.6B on 6 GB; the refusal without an NVIDIA card in Russian");
+{
+  const sm = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, real = window.fetch, warn = console.warn, L = window.RuachI18n, was = L.lang();
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+    const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+    const box = () => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-choose, .hd-back.is-on:not(.is-leaving) .hd-box");
+    const read = (d) => d ? { title: d.querySelector(".hd-title").textContent, body: d.querySelector(".hd-body").textContent, no: d.querySelector(".hd-no").textContent.trim(),
+      items: [...d.querySelectorAll(".hd-item .hd-item-label")].map((x) => x.textContent) } : null;
+    const ask = async (busy) => { const p = window.HeresyDialog.cardsBusy(busy), d = await until(box, 3000), r = read(d); if (d) d.querySelector(".hd-no").click(); await p; await until(() => !box(), 2000); return r; };
+    const toasts = () => [...document.querySelectorAll("#toasts .toast")].filter((t) => /256/.test(t.textContent));
+    const name = [...document.querySelectorAll("#libList .take[data-name]:not(.is-running-row)")].map((x) => x.dataset.name)[0], take = window.ruachFindTakeFull(name);
+    try {
+      if (was !== "en") { await Promise.resolve(L.set("en")); await wait(400); }
+      o.small = await ask({ kind: "stems", need: 8000, holders: [], choices: [{ way: "cpu" }], small: { card: 7680, limited: false } });
+      o.limit = await ask({ kind: "video-shoot", need: 23500, holders: [], choices: [], small: { card: 15872, limited: true } });
+      o.ran = await ask({ kind: "upscale", need: 3900, holders: [], choices: [{ way: "cpu" }], ranout: true });
+      const P = window.ruachMachinePlan, card = (gb) => ({ cards: [{ index: 0, name: "c", total_mb: gb * 1024, compute: "8.6", limit_mb: null, bf16_cores: true }], studio: 0, painter: {} });
+      const have = ["BF16", "Q8_0", "Q6_K", "RS-FTW-4.6B-Q8_0", "RS-FTW-4.6B-Q6_K"];
+      o.scan = [6, 8].map((g) => { const p = P(card(g), have); return p.model + " " + p.knobs.max_seq; });
+      o.scan3b = P(card(6), ["Q8_0", "Q6_K"]).model;
+      // the chain on a new song: refused as too small, refused again, then a chain that works
+      let asks = [], mode = "small"; const warned = []; console.warn = (...a) => { warned.push(a.join(" ")); };
+      const props0 = await (await real("/props")).json();
+      window.fetch = (u, opt) => { const s = String(u);
+        if (s.startsWith("/props")) return json(Object.assign({}, props0, { vaes: props0.vaes.concat([{ name: "mock-3533", label: "M", repo: "m" }]) }));   /* the props changed, so the page asks the lab for the chain again */
+        if (s.startsWith("/lab/vae256")) return json({ name: "rs-256", label: "RS 256", ok: true, cuda: true, why: "" });
+        if (s.startsWith("/lab/decode256")) { asks.push(s); return mode === "done" || /hw=cpu/.test(s) ? json({ status: "done", take: name + "-rs256", name: name })
+          : json({ status: "failed", error: "the card is too small for it", busy: { kind: "decode256", need: 6000, holders: [], choices: [{ way: "cpu" }], small: { card: 5632, limited: false } } }, 500); }
+        return real(u, opt); };
+      window.dispatchEvent(new Event("ruach-wake")); await wait(1500);
+      document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+      window.ruachDecode256(take, true);
+      const t1 = await until(() => toasts()[0], 3000);
+      o.said = t1 ? t1.textContent : ""; o.warned = warned.filter((w) => /256/.test(w)).length;
+      const b = t1 && t1.querySelector(".toast-act"); o.act = b ? b.textContent : "";
+      if (b) b.click();
+      const d = await until(box, 3000); o.dialog = read(d);
+      const it = d && d.querySelector(".hd-item"); if (it) it.click();
+      await until(() => asks.some((s) => /hw=cpu/.test(s)), 3000); o.sent = asks.slice(-1)[0]; await until(() => !box(), 2000); await wait(1500);
+      document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+      window.ruachDecode256(take, true); await until(() => toasts()[0], 3000); const n1 = toasts().length;
+      window.ruachDecode256(take, true); await wait(900); o.once = [n1, toasts().length];
+      await Promise.resolve(L.set("ru")); await wait(600);
+      o.ru = L.t("The Artist runs on an NVIDIA card only, and this computer has none (nvidia-smi names no card). What works here: songs, their stems and upscale, Whisper, the Refiner's other steps and the Library");
+      o.ruSmall = L.t("the card is too small for MiniMax H3: it needs 23500 MB, and the largest card here can give 7680 MB under its limit (Engine \u2192 GPUs)");
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { window.fetch = real; console.warn = warn; await Promise.resolve(L.set(was || "en")); window.dispatchEvent(new Event("ruach-wake")); await wait(1000); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); }
+    return o; })()`);
+  // HERESY 3532 (its check, 26.12.2026: a comment in the middle of the line took the join with it, and the line read «function concat() { [native code] }»)
+  const gl = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, row = document.querySelector("#libList .take.is-active"), back = row && window.ruachFindTakeFull(row.dataset.name);
+    const heard = { minutes: [0.8], backs: 0, distinct: 4, total: 4, lines: 4, reached: { line: 4, at: 50 }, rows: [], heard: [], model: "whisper-large-v3 (float16)", took: 12.3, at: "26.12.2026" };
+    try {
+      for (const [k, more] of [["cpu", { gpu: "cpu", device_note: "on the CPU: the card could not be used for Whisper: x" }], ["card", { gpu: 1 }]]) {
+        window.fetch = (u, x) => /^\\/lab\\/gloss\\?/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify(Object.assign({}, heard, more)), { headers: { "Content-Type": "application/json" } })) : real(u, x);
+        window.HeresyGloss.setTake({ name: "zz-3532-" + k, label: k }); window.HeresyGloss.useSource("", true);
+        for (let i = 0; i < 60 && !document.querySelector("#glossResult .gloss-sum"); i++) await wait(50);
+        o[k] = (document.querySelector("#glossResult .gloss-sum") || {}).textContent; o[k + "Why"] = [...document.querySelectorAll("#glossResult p.hint")].map((x) => x.textContent).join("~");
+      }
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { window.fetch = real; window.HeresyGloss.setTake(back ? { name: back.name, label: back.title || back.name } : null); await wait(200); }
+    return o; })()`);
+  check("the lyrics check heard on the processor: said so, with why the card was not used; on a card its number, as before",
+    !gl.err && /Reached lyric line 4 of 4/.test(gl.cpu || "") && /heard on the processor, 12\.3 s · 26\.12\.2026$/.test(gl.cpu || "") && /could not be used for Whisper/.test(gl.cpuWhy || "") &&
+    /GPU1, 12\.3 s/.test(gl.card || "") && !/on the CPU/.test(gl.cardWhy || ""), JSON.stringify(gl));
+  check("too small: «The card is too small», the need beside what the largest here can give, the processor alone among the choices, never «busy» nor a wait",
+    !sm.err && sm.small && /The card is too small/.test(sm.small.title + sm.small.body) && /needs 7\.8 GB of a card, and the largest here can give 7\.5 GB/.test(sm.small.body) &&
+    sm.small.items.join() === "On the processor" && !/busy|Wait/.test(sm.small.title + sm.small.body), JSON.stringify([sm.err, sm.small]));
+  check("  a VRAM limit named; with nothing to choose it says the computer cannot run it, and closes", sm.limit && /A limit set in Engine → GPUs/.test(sm.limit.body) &&
+    /cannot run on this computer/.test(sm.limit.body) && !/try again/.test(sm.limit.body) && sm.limit.items.length === 0 && sm.limit.no === "Close", JSON.stringify(sm.limit));
+  check("  a card whose memory ran out in the job: said so", sm.ran && /ran out of memory/.test(sm.ran.title + sm.ran.body) && sm.ran.items.join() === "On the processor", JSON.stringify(sm.ran));
+  check("a new song the 256 chain could not decode: said on the page with its reason, nothing left to the console alone", /did not decode/.test(sm.said || "") && /too small/.test(sm.said || "") && sm.warned === 0, JSON.stringify([sm.said, sm.warned]));
+  check("  its button asks the lab's offer, the processor chosen decodes that song there", /What can be done/.test(sm.act || "") && sm.dialog && sm.dialog.items.join() === "On the processor" && /hw=cpu/.test(sm.sent || ""), JSON.stringify([sm.act, sm.dialog, sm.sent]));
+  check("  the same reason for the next song: not said again", sm.once && sm.once[0] === 1 && sm.once[1] === 1, JSON.stringify(sm.once));
+  check("the scan with the 4.6B here: Q6_K at 8,192 rows on 6 GB, Q8_0 at 12,288 on 8 GB; with the 3B alone Q8_0 on 6 GB, as measured",
+    sm.scan && sm.scan.join("|") === "RS-FTW-4.6B-Q6_K 8192|RS-FTW-4.6B-Q8_0 12288" && sm.scan3b === "Q8_0", JSON.stringify([sm.scan, sm.scan3b]));
+  check("in Russian: the refusal without an NVIDIA card, and the size with its limit", /^Художник идёт только на карте NVIDIA/.test(sm.ru || "") && /^карта мала: MiniMax H3 просит 23500 МБ.*7680 МБ под своим пределом/.test(sm.ruSmall || ""), JSON.stringify([sm.ru, sm.ruSmall]));
 }
 
 section("page health");

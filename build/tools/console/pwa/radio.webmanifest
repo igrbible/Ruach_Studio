@@ -1,0 +1,16 @@
+{
+  "id": "/radio-room",
+  "name": "Ruach Broadcaster",
+  "short_name": "Broadcaster",
+  "description": "Your own radio: the channels of your Ruach Studio, their songs and their sound.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1e1e1e",
+  "theme_color": "#151515",
+  "launch_handler": {"client_mode": "focus-existing"},
+  "icons": [
+    {"src": "/pwa/radio-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/pwa/radio-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}

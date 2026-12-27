@@ -23,6 +23,7 @@ is None, and why is said beside it; never a 0 that only means «not read».
     OTHER_BASE                         the lab's index of the first such card (CUDA's from 0, the Arcs' from 100)
     amd_cards(sysfs, pci_ids) · amd_sample(card) · drm_holders(bdfs, proc)    Linux
     WIN_PS_LOOP · WIN_PS_ONCE · parse_ps_line(text) · parse_typeperf(text) · wddm(sample, reg, engine) · registry(reg)    Windows
+    windows_cards() · vulkan_card(root)    HERESY 3535: the cards by the registry alone; the one the Vulkan engine will sing on (the install's quant)
     engine_devices(hw) · vendor_of(text) · match(cards, devices)    the engine's own report
 """
 from pathlib import Path
@@ -253,6 +254,8 @@ _PS_HEAD = (
 WIN_PS_LOOP = _PS_HEAD + "while ($true) { RuachLook @('eng', 'mem', 'proc'); Start-Sleep -Seconds 2 }"
 # one look (the list of cards, the tester's report): the memory alone, a load needs two looks
 WIN_PS_ONCE = _PS_HEAD + "RuachLook @('mem', 'proc')"
+# HERESY 3535: the registry alone, its line and nothing after it (the install asks before any lab is up; no counter is touched)
+WIN_PS_REG = _PS_HEAD
 TYPEPERF_PATHS = ["\\GPU Engine(*)\\Utilization Percentage", "\\GPU Adapter Memory(*)\\Dedicated Usage", "\\GPU Process Memory(*)\\Dedicated Usage"]
 
 _INST = re.compile(r"^(?:pid_(\d+)_)?luid_0x([0-9a-f]+)_0x([0-9a-f]+)_phys_(\d+)(?:_eng_(\d+)_engtype_(.*))?$", re.I)
@@ -395,6 +398,41 @@ def registry(reg):
         if not e["total_mb"]:
             e["total_mb"] = next((d["total_mb"] for d in display if d["name"] == e["name"] and d["total_mb"]), None)
     return out, display
+
+
+def windows_cards(run=None):
+    """HERESY 3535: the adapters of this Windows with a memory of their own, by the registry alone: [{name, vendor, total_mb}], the largest first; [] when
+    PowerShell does not answer. An adapter that has gone but is still named by the DirectX key is left out (the display class key no longer has it)."""
+    import subprocess
+    try:
+        r = (run or subprocess.run)(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", WIN_PS_REG], capture_output=True, text=True, timeout=60,
+                                    stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return []
+    reg = next((o for o in map(parse_ps_line, (r.stdout or "").splitlines()) if o), {})
+    named, display = registry(reg)
+    here = {d["name"]: d for d in display if not d["basic"]}
+    out = {}
+    for e in list(named.values()) + display:
+        if e.get("total_mb") and (not here or e["name"] in here) and e.get("vendor") != "Microsoft":
+            out[e["name"]] = {"name": e["name"], "vendor": e["vendor"], "total_mb": max(e["total_mb"], out.get(e["name"], {}).get("total_mb") or 0)}
+    return sorted(out.values(), key=lambda e: -e["total_mb"])
+
+
+def vulkan_card(root, nt=None, probe=None, cards=None):
+    """HERESY 3535: the AMD or Intel card the Studio's own Vulkan engine will sing on: {name, vendor, total_mb}, or None where no such engine is here, it sees
+    no GPU, or nobody can say the card's memory (never a guess). Windows by the registry, Linux by amdgpu's sysfs."""
+    import engine_kind
+    nt = os.name == "nt" if nt is None else nt
+    exe = engine_kind.binaries(root, package=nt).get("vulkan")
+    if not exe:
+        return None
+    seen = [clean_name(d.split(" |")[0]) for d in (probe or engine_kind.probe_vulkan)(exe) or []]
+    if not seen:
+        return None
+    have = [c for c in (cards() if cards else windows_cards() if nt else amd_cards()) if c.get("total_mb") and c.get("vendor") in ("AMD", "Intel")]
+    vendors = {vendor_of(s) for s in seen}
+    return max((c for c in have if c["vendor"] in vendors), key=lambda c: c["total_mb"], default=None)
 
 
 def wddm(sample, reg=None, engine=None, engine_pid=None):

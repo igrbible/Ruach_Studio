@@ -211,9 +211,9 @@ with tempfile.TemporaryDirectory() as d:
     check(any(v.startswith(f"missing   {paths.REFINER_SEPARATION}/roformer") for v in verdicts) and any(v.startswith("missing   vendor/UniverSR") for v in verdicts),
           "--check: the stems' ep317 and UniverSR's code said missing, nothing fetched")
     check(not f.guarded_args, "--check downloads nothing")
-    check(any(v.startswith(f"missing   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our default decoder)") for v in verdicts) and
-          any(ln.startswith(f"optional  {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our second decoder)") and "not here, optional" in ln for ln in lines) and
-          not any("x3_v2" in v for v in verdicts), "HERESY 3207: --check: our default decoder v1 a row of its own, counted; v2 said as optional, not counted missing")
+    check(any(v.startswith(f"missing   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder)") for v in verdicts) and
+          any(ln.startswith(f"optional  {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder)") and "not here, optional" in ln for ln in lines) and
+          not any("x3_v2" in v for v in verdicts), "HERESY 3207: --check: v1, what every install brings, a row of its own, counted; v2 said as optional, not counted missing")
     last = weights._last_run(k)
     check(last and [p["part"] for p in last["parts"]] == ["extras", "transcriber", "whisper", "stems", "stemmers", "upscale", "nam", "fw", "loras"] and last["mode"] == "check",   # HERESY 3085: stemmers
           "the list the Models card reads: every part, in fetch-heresy.sh's order")
@@ -238,8 +238,8 @@ with tempfile.TemporaryDirectory() as d:
     v1 = k / paths.ENGINE_VAE / "YuE2-VAE-RS-x3_v1-F32.gguf"
     check(v1.is_file() and (k / paths.ENGINE_VAE / "YuE2-VAE-RS-x3_v2-F32.gguf").is_file(), "fetch: our decoders landed in their room, settled from the download's own folder")
     check(not any(p.is_file() for p in (k / paths.INCOMING).rglob("*") if ".cache" not in p.parts), "fetch: nothing left in the download's own folder")
-    check(f"fetched   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our default decoder) (goldhub/YuE2-RS-Finetunes @ " in out.getvalue() and
-          f"fetched   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our second decoder) (goldhub/YuE2-RS-Finetunes @ " in out.getvalue(),
+    check(f"fetched   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder) (goldhub/YuE2-RS-Finetunes @ " in out.getvalue() and
+          f"fetched   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder) (goldhub/YuE2-RS-Finetunes @ " in out.getvalue(),
           "fetch: «fetched» and the engine's folder, the line the lab asks the engine's restart after (HERESY 3207: v1 and v2 each, the part fetching both)")
     check(f.guarded_args and f.guarded_args[0][:2] == ["--quiet", "goldhub/YuE2-RS-Finetunes"] and "--revision" in f.guarded_args[0] and
           re.fullmatch(r"[0-9a-f]{40}", f.guarded_args[0][f.guarded_args[0].index("--revision") + 1]), "fetch: through tools/hf_guard.py, at the pin")

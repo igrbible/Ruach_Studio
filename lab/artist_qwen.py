@@ -461,7 +461,9 @@ def kw21(x, ask, ref, gw, gh, steps, g):
     prompt = str(x["prompt"])
     kw = {"prompt": STYLE_ASK.format(prompt=prompt.rstrip(" .")) if ask.get("ref_as") == "style" and ref is not None else prompt,
           "width": gw, "height": gh, "num_inference_steps": steps, "generator": g}
-    if ref is not None:
+    if isinstance(ref, list):                        # HERESY 3516: the hero's photographs whole: a full figure cut to 16:9 has no head
+        kw["image"] = ref
+    elif ref is not None:
         kw["image"] = cover(ref, gw, gh)
     return kw
 
@@ -612,7 +614,7 @@ def aside21(pipe, run, held, torch):
 def batch(run, ask, painter):
     """HERESY 2322 (Viktor 10.11.2026: «держать художника загруженным… максимальная оптимизация ресурсов, а не просто на одной карте все херачить
     и перезагружать модели»): a run of pictures each with its own words, seed and reference (ask «batch»: [{n, prompt, seed, ref}], the
-    Videographer's key frames), 16:9 each, the painter loaded once on this card (or kept from the run before) for this card's share of them
+    Videographer's key frames), 16:9 each (HERESY 3514: or the run's one shape), the painter loaded once on this card (or kept from the run before) for this card's share of them
     (ART_ONLY, the lab dealing the run over its cards). Qwen-Image 2.1 paints from its reference by its style (ref_as «style») or edits it by the
     words; 2512 paints from its reference at «strength» (the hero's picture gone over), from the words alone where an item has none, the prompts
     read once before the painter comes; HERESY 2985: 2.1's too (read21), its transformer then kept on the card for the share (keep21). Its lines
@@ -635,13 +637,16 @@ def batch(run, ask, painter):
             KEPT.update(key=key, pipe=pipe, own=OWN.get("sched"), said=said)
     if said:
         print(json.dumps({"loras": said}), flush=True)
-    (gw, gh), (w, h) = SHAPES["16:9"]
+    shape = (ask.get("shapes") or ["16:9"])[0]       # HERESY 3514
+    (gw, gh), (w, h) = SHAPES[shape]
     strength = float(ask.get("strength") or 0.6)
     refs = {}
 
     def ref_of(x):
         if not x.get("ref"):
             return None
+        if isinstance(x["ref"], list):               # HERESY 3516
+            return [ref_of({"ref": r}) for r in x["ref"]]
         if x["ref"] not in refs:
             refs[x["ref"]] = Image.open(run / x["ref"]).convert("RGB")
         return refs[x["ref"]]
@@ -710,13 +715,13 @@ def batch(run, ask, painter):
         if (img.width, img.height) != (w, h):
             img = cover(img, w, h)
         score = flagged(img)
-        row = {"n": n, "shape": "16:9", "seed": sk, "w": w, "h": h, "nsfw": score, "took": round(time.time() - t1, 1)}
+        row = {"n": n, "shape": shape, "seed": sk, "w": w, "h": h, "nsfw": score, "took": round(time.time() - t1, 1)}
         if ref is not None:
             row["ref"] = strength if not is21(painter) else 1.0
         if score is not None and score >= 0.5:
             row["kept"] = False
         else:
-            name = f"{n:02d}-16x9-s{sk}"
+            name = f"{n:02d}-{shape.replace(':', 'x')}-s{sk}"
             img.save(run / (name + ".png"))
             small = img.copy()
             small.thumbnail((THUMB, THUMB), resample=3)

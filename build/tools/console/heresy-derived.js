@@ -691,7 +691,7 @@
       .then(function (a) {
         if (!a || !a.busy || !window.HeresyDialog || !window.HeresyDialog.cardsBusy) return sendUpscale(q);
         return window.HeresyDialog.cardsBusy(a.busy).then(function (hw) {
-          if (!hw) { $("upState").textContent = tt("Not sent: the cards are busy"); $("upRun").disabled = false; return; }
+          if (!hw) { $("upState").textContent = tt(a.busy.small ? "Not sent: the card is too small" : "Not sent: the cards are busy"); $("upRun").disabled = false; return; }
           return sendUpscale(q + "&hw=" + hw);
         });
       });

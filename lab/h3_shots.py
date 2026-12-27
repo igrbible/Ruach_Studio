@@ -9,12 +9,15 @@ asked for keeps its video aside, not set."""
 import json
 import os
 import random
+import re
 import signal
 import subprocess
 import threading
 import time
 from pathlib import Path
 
+import hero_rules                  # HERESY 3516: what is not filmed of a living person
+import h3_queue                    # HERESY 3514: a shot that keeps to one card
 import paths                       # HERESY 2330: where the weights live
 import winx                        # HERESY 2934: the workers' processes on Windows too
 import videographer as vg
@@ -52,6 +55,17 @@ def pass_frames(width, height):
     lat = 5 * max(1, (33000 // per - 2) // 5) + 2
     return 17 * (lat - 2) // 5 + 5
 LOCK = threading.Lock()
+
+# HERESY 3517 (Viktor 26.12.2026, the five things for the Videographer, the fifth: lips to the voice): MiniMax H3 makes picture and sound in one sequence;
+# with the song's own clean voice held there, unchanged from the first step to the last, only the picture is made, and the lips go with what is heard. It
+# is no lip-sync by phonemes and no seed is certain, so three are filmed and one is chosen. LIPS_OPEN: hidden until lips_probe.py has passed on a card;
+# VG_LIPS=1 opens it for a trial
+LIPS_OPEN = os.environ.get("VG_LIPS") == "1"
+LIPS_CLOSED = "lips to the voice are not open yet: their trial on a card comes first"
+LIPS_FRAMES, LIPS_TRIES, VOICE_RATE = 124, 3, 32000
+LIPS_LEAD = "Close-up of one singer, the mouth clearly visible, filmed at real-time speed, not slow motion, singing: "
+TONGUES = {"en": "English", "ru": "Russian", "uk": "Ukrainian", "be": "Belarusian", "he": "Hebrew", "el": "Greek", "es": "Spanish", "it": "Italian", "fr": "French", "pt": "Portuguese",
+           "de": "German", "ja": "Japanese", "zh": "Chinese", "ko": "Korean", "pl": "Polish"}
 
 
 def _py(kit):
@@ -133,9 +147,112 @@ def has_worker(kit, mode):
     return any(x["alive"] and x["kind"] == _kind(mode) for x in workers(kit))
 
 
-def shoot(kit, name, i, prompt, mode="draft", free_cards=(), seed=None, first=True, size="16:9"):
+def first_of(src, out, w, h, focus=None):
+    """HERESY 3514: the shot's picture as H3's first frame at w x h: the file itself when it is of that shape, else cropped (never squashed: the runtime
+    stretches what it is given to its canvas) into a file of its own beside the video to come; the prompt's encoder and the first frame see the same one."""
+    from PIL import Image
+    with Image.open(src) as im:
+        if not vg.off_shape(im.width, im.height, w, h):
+            return str(src)
+    to = Path(out).with_name(Path(out).stem + "-first.jpg")
+    to.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        vg.cropped(src, w, h, focus).save(to, quality=95)
+    except BaseException:                                # a full disk: no half a picture for the first frame
+        to.unlink(missing_ok=True)
+        raise
+    return str(to)
+
+
+def vocal(take):
+    """The take's own voice split from the song: the lead alone, else the voices; the newest set of stems first. None without one."""
+    for what in ("lead_vocal", "vocals"):
+        got = [p for ext in ("flac", "wav") for p in Path(take).glob(f"derived/stems-*/{what}.{ext}") if p.is_file()]
+        if got:
+            return max(got, key=lambda p: p.stat().st_mtime)
+    return None
+
+
+def tongue(language, words):
+    """The language's name for the prompt: as the timing heard it, else by its letters; "" when neither says."""
+    if TONGUES.get(str(language or "")[:2]):
+        return TONGUES[str(language)[:2]]
+    for pat, name in (("[ўЎ]", "Belarusian"), ("[іїєґІЇЄҐ]", "Ukrainian"), ("[а-яА-Я]", "Russian"), ("[\u05d0-\u05ea]", "Hebrew"), ("[\u0370-\u03ff]", "Greek"), ("[\u3040-\u30ff]", "Japanese"),
+                      ("[\uac00-\ud7af]", "Korean"), ("[\u4e00-\u9fff]", "Chinese")):
+        if re.search(pat, words or ""):
+            return name
+    return ""
+
+
+def words_between(rows, t0, t1):
+    """The very words sung in t0..t1: word by word where they are timed, else the lines whose middle falls there."""
+    out = []
+    for r in sorted((r for r in rows or [] if r.get("start") is not None and r.get("end") is not None), key=lambda r: r["start"]):
+        if r["end"] <= t0 or r["start"] >= t1:
+            continue
+        ws, tt = str(r.get("text") or "").split(), r.get("tt") or []
+        if len(ws) == len(tt) and all(tt):
+            out += [w for w, (a, b) in zip(ws, tt) if t0 <= (a + b) / 2 < t1]
+        elif t0 <= (r["start"] + r["end"]) / 2 < t1:
+            out += ws
+    return " ".join(out)
+
+
+def cut_voice(stem, t0, out, frames=LIPS_FRAMES):
+    """The voice from t0 for these frames of picture: a WAV of 16 bits, stereo, 32 kHz, cut at the sample, silence past the song's end."""
+    import soundfile as sf
+    rate, n = sf.info(str(stem)).samplerate, round(frames / 24 * VOICE_RATE)
+    a = round(float(t0) * rate)
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(stem), "-af", f"atrim=start_sample={a}:end_sample={a + round(frames / 24 * rate) + rate},asetpts=PTS-STARTPTS,aresample={VOICE_RATE},"
+                        f"apad=whole_len={n},atrim=end_sample={n}", "-ac", "2", "-c:a", "pcm_s16le", str(out)], capture_output=True, text=True, timeout=300, encoding="utf-8", errors="replace")
+    if p.returncode != 0 or not out.is_file():
+        raise RuntimeError("ffmpeg, the voice: " + (p.stderr.strip()[-300:] or "no output"))
+    return out
+
+
+def lips_no(shot, stem):
+    """Why this shot's lips cannot go to the voice, "" when they can."""
+    if not shot.get("frame"):
+        return "this shot has no picture yet: its face comes from it"
+    if not (shot.get("sung") and str(shot.get("words") or "").strip()):
+        return "nothing is sung in this shot"
+    if float(shot["t1"]) - float(shot["t0"]) > LIPS_FRAMES / 24 + 0.02:
+        return "longer than one pass of MiniMax H3 (5.17 s): cut it first"
+    if stem is None:
+        return "the voice is not split from the song yet: its stems first"
+    return ""
+
+
+def shoot_lips(kit, name, i, prompt, rows, language, stem, cards=(), tries=LIPS_TRIES, seeds=None):
+    """A shot filmed to its own voice, `tries` times, each with a seed of its own, on one card; what comes goes into the shot's tries
+    (videographer._shot_video_set)."""
+    if not LIPS_OPEN:
+        raise ValueError(LIPS_CLOSED)
+    s = vg._shot_of(vg.get(kit, name), i)
+    no = lips_no(s, stem)
+    if no:
+        raise ValueError(f"shot {i + 1}: {no}")
+    said = words_between(rows, float(s["t0"]), float(s["t1"])) or str(s["words"]).replace(" / ", " ")
+    lang = tongue(language, said)
+    voice = _root(kit) / "voice" / f"{name}--{i:03d}--{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns() % 10 ** 6:06d}.wav"
+    cut_voice(stem, s["t0"], voice)
+    lead = f"{LIPS_LEAD}<d>{'[' + lang + '] ' if lang else ''}{said}</d>\n"      # first: the prompt is cut at 512 tokens
+    out = []
+    for k in range(max(1, min(6, int(tries)))):
+        out.append(shoot(kit, name, i, lead + str(prompt or "").strip(), "draft", cards, (seeds or [None] * 6)[k], True, None, 1,
+                         lips={"voice": str(voice), "stem": f"{Path(stem).parent.name}/{Path(stem).name}"}))
+        time.sleep(0.002)                                 # a file's name is its millisecond
+    return out
+
+
+def shoot(kit, name, i, prompt, mode="draft", free_cards=(), seed=None, first=True, size=None, cards_max=None, lips=None):
     """A shot into a card's queue: the card already running a worker of this mode's kind with the shortest queue, else a free card (its worker started).
-    HERESY 2995: a plan that asked the hero's picture as the last frame (2361's hero.last) is shot without it, the job saying so (said)."""
+    HERESY 2995: a plan that asked the hero's picture as the last frame (2361's hero.last) is shot without it, the job saying so (said).
+    HERESY 3514: size, none for the plan's own shape; its picture of another shape is cropped to it (first_of). cards_max 1: every shot
+    of this take goes to one card, the one its others already wait on, and none is spread (h3_queue).
+    HERESY 3517: lips {voice, stem}: one pass of 124 frames to that voice (shoot_lips)."""
     if mode not in MODES:
         raise ValueError("draft, fast or final")
     gone = not_here(kit)                            # HERESY 3157: its words in one place
@@ -146,10 +263,16 @@ def shoot(kit, name, i, prompt, mode="draft", free_cards=(), seed=None, first=Tr
     prompt = str(prompt or "").strip()
     if not prompt:
         raise ValueError("no prompt for this shot: write its scene first")
-    w, h = SIZES[mode].get(size, SIZES[mode]["16:9"])
+    no = hero_rules.refusal(plan.get("hero"), prompt)    # HERESY 3516
+    if no:
+        raise ValueError(f"shot {i + 1}: {no}")
+    w, h = SIZES[mode].get(size or vg.format_of(plan), SIZES[mode]["16:9"])
     with LOCK:
         mine = [x for x in workers(kit) if x["alive"] and x["kind"] == _kind(mode)]
         cards = sorted(mine, key=lambda x: x["queued"] + x["running"])
+        if cards_max == 1:                              # HERESY 3514: where this take's others wait or are being made
+            own = [x for x in cards if any(h3_queue.capped(j) for j in (_root(kit) / f"gpu{x['gpu']}-{x['kind']}").glob(f"{name}--*") if j.suffix in (".json", ".run"))]
+            cards, free_cards = own or cards, () if own else free_cards
         gpu = cards[0]["gpu"] if cards and (cards[0]["queued"] + cards[0]["running"] == 0 or not free_cards) else None
         busy = {x["gpu"] for x in workers(kit) if x["alive"]}
         fresh = [g for g in free_cards if g not in busy]
@@ -168,18 +291,24 @@ def shoot(kit, name, i, prompt, mode="draft", free_cards=(), seed=None, first=Tr
         pic = ""
         if first and s.get("frame"):
             try:
-                pic = str(vg.frame_path(kit, name, s["frame"]))
-            except (OSError, ValueError):
+                pic = first_of(vg.frame_path(kit, name, s["frame"]), out, w, h, s.get("focus"))   # HERESY 3514
+            except (OSError, ValueError) as e:
+                if cards_max == 1:                      # HERESY 3514, 3517: never from its words alone there: H3 would draw another face
+                    raise ValueError(f"shot {i + 1}: its picture cannot be read ({e})")
                 pic = ""
         job = {"name": name, "i": i, "t0": s["t0"], "t1": s["t1"], "prompt": prompt, "seconds": round(max(4.0, min(15.0, s["t1"] - s["t0"])), 2),
                "width": w, "height": h, "steps": MODES[mode]["steps"], "seed": int(seed or random.randint(1000, 999999999)), "first": pic, "out": str(out),
                "mode": mode, "gpu": gpu, "queued": now}
+        if cards_max:                                   # HERESY 3514
+            job["cards_max"] = int(cards_max)
         said = hero_last_gone(plan)                     # HERESY 2995: 2361's last frame no more, a plan that asked it told so
         if said:
             job["said"] = said
         pf, want = pass_frames(w, h), int(round(job["seconds"] * 24))   # HERESY 2356: a little past one pass: one pass, no seam (the clip stretches it)
         if pf < want <= pf * STRETCH:
             job["frames"] = pf
+        if lips:                                        # HERESY 3517
+            job.update(frames=LIPS_FRAMES, voice=lips["voice"], lips={"t0": s["t0"], "stem": lips["stem"]})
         f = sp / f"{name}--{i:03d}--{stamp}.json"
         tmp = f.with_suffix(".part")
         tmp.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
@@ -188,6 +317,19 @@ def shoot(kit, name, i, prompt, mode="draft", free_cards=(), seed=None, first=Tr
 
 
 COLLECTING = threading.Lock()   # HERESY 2308
+
+
+def landing(kit, name):
+    """HERESY 3514: the take's shots that are made and not yet set into the plan (a collect in another thread is at them): [i]. The night queue took the
+    last one of a stage for «no video came»."""
+    out = []
+    for f in _root(kit).glob(f"gpu*-*/{name}--*.done") if _root(kit).is_dir() else []:
+        try:
+            out.append(int(f.name[len(name) + 2:].split("--")[0]))
+        except ValueError:
+            continue
+    return out
+
 
 
 def collect(kit):
@@ -213,6 +355,8 @@ def _collect(kit):
             vg.shot_video_set(kit, job["name"], job)
             f.replace(f.with_suffix(".set"))
             done.append(job["name"])
+            if job.get("lips"):                         # HERESY 3517
+                _voices(kit, job["name"])
         except vg.Moved:
             f.replace(f.with_suffix(".aside"))
         except (OSError, ValueError, KeyError):
@@ -236,7 +380,7 @@ def status(kit, name):
                 continue
             job = {"i": j.get("i"), "state": {".json": "queued", ".run": "running", ".failed": "failed"}[f.suffix], "mode": j.get("mode"),
                    "gpu": j.get("gpu"), "since": round(time.time() - (f.stat().st_mtime if f.suffix == ".run" else j.get("queued", time.time()))),
-                   "error": j.get("error", ""), "file": f.name}
+                   "error": j.get("error", ""), "file": f.name, **({"lips": True} if j.get("lips") else {})}   # HERESY 3517
             if f.suffix == ".run" and w.get("job") == f.stem and w.get("steps"):      # HERESY 1870: the step it is at
                 job.update(step=w.get("step"), steps=w.get("steps"))
             jobs.append(job)
@@ -261,9 +405,32 @@ def cancel(kit, name, i=None):
     n = 0
     for f in _root(kit).glob(f"gpu*-*/{name}--*.json") if _root(kit).is_dir() else []:
         if i is None or f.name.startswith(f"{name}--{int(i):03d}--"):
+            try:                                         # HERESY 3514: the picture cropped for it goes with it (made here from the shot's own)
+                out = Path(json.loads(f.read_text(encoding="utf-8"))["out"])
+                out.with_name(out.stem + "-first.jpg").unlink(missing_ok=True)
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
             f.unlink(missing_ok=True)
             n += 1
+    _voices(kit, name)                                   # HERESY 3517
     return {"cancelled": n}
+
+
+def _voices(kit, name):
+    """HERESY 3517: the voices cut for a take's shots that no shot waiting or being filmed needs any more."""
+    d = _root(kit) / "voice"
+    left = {}
+    for f in list(d.glob(f"{name}--*.wav")) if d.is_dir() else []:
+        if not left:
+            left = {"": ""}
+            for j in _root(kit).glob(f"gpu*-*/{name}--*"):
+                if j.suffix in (".json", ".run"):
+                    try:
+                        left[str(json.loads(j.read_text(encoding="utf-8")).get("voice") or "")] = 1
+                    except (OSError, ValueError):
+                        return                          # being written: at the next look
+        if str(f) not in left and time.time() - f.stat().st_mtime > 30:   # a voice just cut, its shots on their way into the queue
+            f.unlink(missing_ok=True)
 
 
 def stop_workers(kit):
@@ -330,9 +497,10 @@ def spread(kit, cards):
     waiting = [j for j in root.glob("gpu*-h3/*.json") if j.name != "worker.json"]
     if not waiting:
         return []
+    kept = [j for j in waiting if h3_queue.capped(j)]    # HERESY 3514: shots that keep to one card start none beside it; with no worker left at all, one
     with LOCK:
         alive = [x["gpu"] for x in workers(kit) if x["alive"]]
-        want = len(waiting) - len(alive)
+        want = max(len(waiting) - len(kept) - len(alive), 1 if kept and not alive else 0)
         got = list(cards(want, alive) or []) if want > 0 else []
         for g in got:
             _spawn(kit, g, "draft")

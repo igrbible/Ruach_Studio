@@ -81,7 +81,7 @@ REQ = {"title": f"Песня · {TERM} demo", "style": "Russian, male vocal, hea
        "parent": "20261201-010101-another-take", "source_tokens": "1,2,3", "private_voice": "voice-testsinger-full-r32",
        "decode_from": f"{HOME}/Documents/secret.wav"}
 META = {"title": REQ["title"], "created": 1796259632, "seconds": 2.0, "format": "wav24", "favorite": True, "truncated": False, "render_seconds": 753.47,
-        "song": 0, "variation": 0, "provided_score": False, "model": "RS-FTW-4.6B-Q8_0", "plan_seconds": 347.5,
+        "song": 0, "variation": 0, "provided_score": False, "model": "RS-FTW-4.6B-Q8_0", "plan_seconds": 347.5, "vocal_moved": 42,
         "stages": {"score": {"tokens": 2739, "seconds": 57.5}, "music": {"tokens": 8572, "guidance": 1.6}},
         "provenance": {"no_train": False, "by": "Someone Private"}, "private_voice": "voice-testsinger-full-r32"}
 json.dump(META, open(d / "meta.json", "w", encoding="utf-8"), ensure_ascii=False)
@@ -102,6 +102,8 @@ try:
           {k: rec.get(k) for k in ("lm_seed", "abc_seed", "preset")})
     check("how it came out: the model, the stages, the plan's length, the render's time",
           card["meta"].get("model") == META["model"] and card["meta"].get("stages") == META["stages"] and card["meta"].get("plan_seconds") == 347.5)
+    check("HERESY 3503: an instrumental's notes moved to the instrument go with the card, and into the take made of it",
+          card["meta"].get("vocal_moved") == 42 and take_card.made_here(take_card.accept(text)[0], "", "x.wav", 1, "")[1].get("vocal_moved") == 42)
     check("what stays home: the parent, the source codes, private_voice, decode_from, the favourite, the provenance's «by»",
           not any(k in rec for k in ("parent", "source_tokens", "private_voice", "decode_from")) and not any(k in card["meta"] for k in ("favorite", "provenance", "private_voice"))
           and "Someone Private" not in flat and "secret.wav" not in flat, sorted(rec))

@@ -9,6 +9,7 @@ A file Hugging Face does not give comes from the second channels (heresy/hf-chan
                                                      RS-TW 2.0x0.75 before) and m-a-p's own at this card's quant, m-a-p's Standard decoder and ours
                                                      (RS x3 v1), the transcriber (SheetSage2
                                                      with MERT, F32) and its Refined mode (anime-song's, CC BY-NC 4.0)
+                                                     (HERESY 3535: an AMD or Intel card's, by its memory, where the Vulkan engine sees it)
     python launcher/fetch_models.py --quant Q8_0     another quant: BF16, Q8_0, Q6_K, Q5_K_M (m-a-p's own: no fine-tune at it)
     python launcher/fetch_models.py --transcriber-only   the transcriber and its Refined mode alone (Engine -> Models on Windows without
                                                      Git for Windows); --transcriber is kept and changes nothing: the transcriber always comes
@@ -61,8 +62,32 @@ def mac_quant():
     return "Q8_0" if gb >= 15 else "Q6_K" if gb >= 7.5 else "Q5_K_M"
 
 
-def card_quant():
-    """launcher/env.sh's ruach_quant: BF16 from 23 GB of the first card, Q8_0 from 7, Q6_K from 4.5, else Q5_K_M (no card too)."""
+def card_quant(nvidia=True):
+    """launcher/env.sh's ruach_quant: BF16 from 23 GB of the first card, Q8_0 from 7, Q6_K from 4.5, else Q5_K_M (no card too). HERESY 3535 (a 24 GB
+    Radeon began with the smallest 3B, as nvidia-smi was the only one asked): with no NVIDIA card (or nvidia False, the install for one without it) the
+    memory of the AMD or Intel card the Studio's Vulkan engine sees, by the same steps up to Q8_0."""
+    vram = nvidia_vram() if nvidia else 0
+    if vram:
+        return "BF16" if vram >= 23000 else quant_for(vram)
+    card = None
+    try:
+        import gpu_other
+        card = gpu_other.vulkan_card(ROOT)
+    except Exception as e:  # noqa: BLE001 - the install goes on: the smallest, as before
+        print(f"the graphics card could not be asked for its memory ({type(e).__name__}: {e})")
+    if not card:
+        return "Q5_K_M"
+    q = quant_for(card["total_mb"])
+    print(f"the card: {card['name']}, {card['total_mb'] / 1024:.1f} GB, on the Vulkan engine (beta): the models at {q}")
+    return q
+
+
+def quant_for(vram):
+    return "Q8_0" if vram >= 7000 else "Q6_K" if vram >= 4500 else "Q5_K_M"
+
+
+def nvidia_vram():
+    """MiB of the first NVIDIA card, 0 when none answers"""
     smi = shutil.which("nvidia-smi") or (str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "nvidia-smi.exe") if NT else None)
     vram = 0
     if smi and os.path.isfile(smi) if NT else smi:
@@ -71,7 +96,7 @@ def card_quant():
             vram = int(float(out.split()[0]))
         except (OSError, ValueError, IndexError, subprocess.SubprocessError):
             vram = 0
-    return "BF16" if vram >= 23000 else "Q8_0" if vram >= 7000 else "Q6_K" if vram >= 4500 else "Q5_K_M"
+    return vram
 
 
 def env():
@@ -172,9 +197,10 @@ def main(argv):
     ap.add_argument("--transcriber-only", action="store_true")
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--yes", "-y", action="store_true")
+    ap.add_argument("--no-nvidia", action="store_true")          # HERESY 3535: the install without an NVIDIA card: the AMD or Intel card's memory asked
     ap.add_argument("--in-install", action="store_true")         # HERESY 3302: asked by the install (setup_win.py), for the words of a «no»
     a = ap.parse_args(argv)
-    quant = a.quant or (mac_quant() if sys.platform == "darwin" else card_quant())
+    quant = a.quant or (mac_quant() if sys.platform == "darwin" else card_quant(not a.no_nvidia))
     v2r, ftr, ftwr = rev(V2), rev(FT), rev(FTW)
     entries = []
     # HERESY 2952 (Viktor 23.11.2026, after a tester's «Cover or Remix» stayed dead on Windows: «и под Линь и под наши форки Винды и мака в базовые скачивания включи полный набор всех моделей бекбона YuE2»; asked what the whole set is, «Весь YuE2»):

@@ -29,7 +29,7 @@
   "sameAs": ["https://github.com/igrbible/Ruach_Studio", "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2"],
   "applicationCategory": "MultimediaApplication",
   "applicationSubCategory": "AI music generator",
-  "operatingSystem": "Linux; Windows 11 (beta); macOS on Apple Silicon (beta)",
+  "operatingSystem": "Linux; Windows 11 (beta); macOS on Apple Silicon (experimental)",
   "softwareRequirements": "A GPU with 4.5 GB of video memory or more for YuE2-RS-FTW-4.6B (NVIDIA CUDA; Intel Arc and Vulkan as betas)",
   "downloadUrl": "https://github.com/igrbible/Ruach_Studio/releases",
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
@@ -113,11 +113,11 @@
 <tr><th scope="row">Price</th><td>A subscription and credits; today's plans are on SUNO's pricing page.</td><td>Free. No credits, no plans, no daily limits: your hardware and its electricity.</td></tr>
 <tr><th scope="row">Account and cloud</th><td>An account; songs are made in SUNO's cloud.</td><td>No account. Runs on your own computer and needs no internet once installed.</td></tr>
 <tr><th scope="row">Privacy</th><td>Your lyrics, prompts and songs go to SUNO's servers.</td><td>Your lyrics, settings and songs never leave your machine.</td></tr>
-<tr><th scope="row">What you need</th><td>A browser or SUNO's app.</td><td>A GPU. The Studio picks the model copy by your card: the 4.6B at Q8_0 from 7 GB of video memory, at Q6_K from 4.5 GB; under that, or on the processor alone, it keeps m-a-p's YuE2-3B (short songs). NVIDIA with CUDA; Intel Arc and AMD (Vulkan) as betas. Linux, with Windows 11 and macOS on Apple Silicon as native betas. About 29–36 GB of disk.</td></tr>
+<tr><th scope="row">What you need</th><td>A browser or SUNO's app.</td><td>A GPU. The Studio picks the model copy by your card: the 4.6B at Q8_0 from 7 GB of video memory, at Q6_K from 4.5 GB; under that, or on the processor alone, it keeps m-a-p's YuE2-3B (short songs). NVIDIA with CUDA; Intel Arc and AMD (Vulkan; a user's Radeon RX 7900 XTX has sung on it since 2.1.0) as betas. Linux, with Windows 11 as a native beta and macOS on Apple Silicon as an experiment. 30.4 to 33.7 GB of disk for the install.</td></tr>
 <tr><th scope="row">Song length</th><td>Set by SUNO's model and plan.</td><td>Up to about 8 minutes in one take: 7:05 to 7:59, depending on how long the style, lyrics and score are.</td></tr>
 <tr><th scope="row">Languages</th><td>Many.</td><td>As many as YuE2 sings. Our Ring tests nine: English, Russian, Ukrainian, French, Italian, Greek, Japanese, Chinese and Portuguese.</td></tr>
 <tr><th scope="row">The model</th><td>Closed.</td><td>Open weights on Hugging Face: BF16, GGUF Q8_0 and Q6_K, and ComfyUI checkpoints. How it was grown and every measurement are in <a href="https://ftw.ruachstudio.art/#the-paper">the paper</a>.</td></tr>
-<tr><th scope="row">The score</th><td>Hidden.</td><td>Written first, shown and editable (ABC, MIDI), with a piano roll over the whole song.</td></tr>
+<tr><th scope="row">The score</th><td>Hidden.</td><td>Written first, shown and editable (ABC, MIDI), with a piano roll over the whole song; choose some bars, say what should happen there, and the Studio writes them anew (2.2.2).</td></tr>
 <tr><th scope="row">Repeat a take</th><td>No.</td><td>Exactly: two seeds you keep.</td></tr>
 <tr><th scope="row">Your own sound</th><td>No training; Personas reuse a song's voice and style.</td><td>Train a LoRA on your own songs, in the Studio.</td></tr>
 <tr><th scope="row">After the render</th><td>Stems and a remaster, in the cloud.</td><td>Stems, debuzz, remaster, a lyrics check, a DAW and a master to a loudness target, all local.</td></tr>
@@ -126,7 +126,7 @@
 </tbody>
 </table>
 </div>
-<p class="note">«No» and «hidden» mean we did not find it in more than half a year on SUNO's paid plans. SUNO moves fast; this page was checked on 4 December 2026.</p>
+<p class="note">«No» and «hidden» mean we did not find it in more than half a year on SUNO's paid plans. SUNO moves fast: its column was checked on 4 December 2026, ours on 26 December.</p>
 
 <h2 id="where-suno-is-better">Where SUNO is better</h2>
 <ul>
@@ -139,7 +139,7 @@
 <ul>
 <li><b>It is yours.</b> Open code, open weights, songs that never leave your machine, and no subscription that can change under you.</li>
 <li><b>You can see and steer the music.</b> The score comes first and can be edited; two guidances apart (the style's pull and the lyrics' hold); a section can be sung anew with the rest of the take kept to the sample.</li>
-<li><b>It is a whole studio.</b> Eight rooms on one page in twelve languages: the Musician, the Narrator, the Writer, the Refiner with its DAW, the Artist for covers, the Videographer, the Trainer and the Librarian.</li>
+<li><b>It is a whole studio.</b> Eight rooms on one page in thirteen languages: the Musician, the Narrator, the Writer, the Refiner with its DAW, the Artist for covers, the Videographer, the Trainer and the Librarian.</li>
 </ul>
 
 <h2 id="the-model">The model behind it</h2>

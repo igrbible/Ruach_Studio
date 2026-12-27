@@ -128,19 +128,86 @@
       "保存しました。ここでは Studio はサービスではありません: 通知領域のアイコンから再起動するか、停止してもう一度起動してください",
       "已保存。此处 Studio 不是服务:请从通知区域的图标重启它,或停止后再启动",
       "נשמר. ה-Studio אינו שירות כאן: הפעל אותו מחדש מהסמל שלו באזור ההודעות, או עצור והפעל שוב"],
-    beta: ["Vulkan is a beta, not yet tried on an AMD card: how it went (the Tester's report, or the engine's log) to issue #19 helps",
-      "Vulkan — бета, на карте AMD ещё не опробован: как прошло (отчёт тестировщика или лог движка), напиши в issue #19, это поможет",
-      "Vulkan — бета, на картці AMD ще не випробуваний: як пройшло (звіт тестувальника або лог рушія), напиши в issue #19, це допоможе",
-      "Vulkan — бэта, на карце AMD яшчэ не выпрабаваны: як прайшло (справаздача тэсціроўшчыка або лог рухавіка), напішы ў issue #19, гэта дапаможа",
-      "Το Vulkan είναι beta, δεν έχει δοκιμαστεί ακόμη σε κάρτα AMD: πώς πήγε (η αναφορά δοκιμαστή ή το αρχείο καταγραφής της μηχανής) στο issue #19 βοηθά",
-      "Vulkan es una beta, aún sin probar en una tarjeta AMD: cómo fue (el informe de pruebas o el registro del motor) en el issue #19 ayuda",
-      "Vulkan è una beta, non ancora provata su una scheda AMD: com'è andata (il rapporto del tester o il log del motore) nell'issue #19 aiuta",
-      "Vulkan est une bêta, pas encore essayée sur une carte AMD : comment ça s'est passé (le rapport de test ou le journal du moteur) dans l'issue #19 aide",
-      "Vulkan é um beta, ainda não testado numa placa AMD: como foi (o relatório de teste ou o log do motor) na issue #19 ajuda",
-      "Vulkan ist eine Beta, noch nicht auf einer AMD-Karte erprobt: wie es lief (der Testerbericht oder das Log der Engine) in Issue #19 hilft",
-      "Vulkan はベータ版で、AMD カードではまだ試されていません: 結果 (テスターレポートまたはエンジンのログ) を issue #19 に送っていただけると助かります",
-      "Vulkan 为测试版,尚未在 AMD 显卡上试过:请把结果(测试报告或引擎日志)发到 issue #19,这很有帮助",
-      "Vulkan היא גרסת בטא שטרם נוסתה על כרטיס AMD: איך זה הלך (דוח הבודק או יומן המנוע) ב-issue #19 עוזר"]
+    beta: ["Vulkan is a beta. A user has sung with it on an AMD Radeon RX 7900 XTX; how it went on your card (the Tester's report, or the engine's log) to issue #19 helps",
+      "Vulkan — бета. Один пользователь уже пел на нём на AMD Radeon RX 7900 XTX; как прошло на твоей карте (отчёт тестировщика или лог движка), напиши в issue #19, это поможет",
+      "Vulkan — бета. Один користувач уже співав на ньому на AMD Radeon RX 7900 XTX; як пройшло на твоїй картці (звіт тестувальника або лог рушія), напиши в issue #19, це допоможе",
+      "Vulkan — бэта. Адзін карыстальнік ужо спяваў на ім на AMD Radeon RX 7900 XTX; як прайшло на тваёй карце (справаздача тэсціроўшчыка або лог рухавіка), напішы ў issue #19, гэта дапаможа",
+      "Το Vulkan είναι beta. Ένας χρήστης έχει ήδη τραγουδήσει με αυτό σε AMD Radeon RX 7900 XTX· πώς πήγε στη δική σου κάρτα (η αναφορά δοκιμαστή ή το αρχείο καταγραφής της μηχανής) στο issue #19 βοηθά",
+      "Vulkan es una beta. Un usuario ya ha cantado con ella en una AMD Radeon RX 7900 XTX; cómo fue en tu tarjeta (el informe de pruebas o el registro del motor) en el issue #19 ayuda",
+      "Vulkan è una beta. Un utente ci ha già cantato su una AMD Radeon RX 7900 XTX; com'è andata sulla tua scheda (il rapporto del tester o il log del motore) nell'issue #19 aiuta",
+      "Vulkan est une bêta. Un utilisateur a déjà chanté avec sur une AMD Radeon RX 7900 XTX ; comment ça s'est passé sur ta carte (le rapport de test ou le journal du moteur) dans l'issue #19 aide",
+      "Vulkan é um beta. Um usuário já cantou com ele numa AMD Radeon RX 7900 XTX; como foi na sua placa (o relatório de teste ou o log do motor) na issue #19 ajuda",
+      "Vulkan ist eine Beta. Ein Nutzer hat damit schon auf einer AMD Radeon RX 7900 XTX gesungen; wie es auf deiner Karte lief (der Testerbericht oder das Log der Engine) in Issue #19 hilft",
+      "Vulkan はベータ版です。あるユーザーが AMD Radeon RX 7900 XTX で歌わせています。あなたのカードでの結果 (テスターレポートまたはエンジンのログ) を issue #19 に送っていただけると助かります",
+      "Vulkan 为测试版。已有用户在 AMD Radeon RX 7900 XTX 上用它唱歌;请把你的显卡上的结果(测试报告或引擎日志)发到 issue #19,这很有帮助",
+      "Vulkan היא גרסת בטא. משתמש אחד כבר שר איתה על AMD Radeon RX 7900 XTX; איך זה הלך על הכרטיס שלך (דוח הבודק או יומן המנוע) ב-issue #19 עוזר"],
+    // HERESY 3540 (Viktor 26.12.2026: «Внедряй все заплаты по AMD, и предусмотри экспериментальный переключатель в движке»): what changes an AMD card's
+    // speed or its bits in the Vulkan engine (3525, 3526, 3528), off until turned on; user/gpus.json «amd_new», the starts hand it over as YUE2_AMD_NEW
+    amd: ["AMD: new paths (experimental)",
+      "AMD: новые пути (экспериментально)",
+      "AMD: нові шляхи (експериментально)",
+      "AMD: новыя шляхі (эксперыментальна)",
+      "AMD: νέες διαδρομές (πειραματικό)",
+      "AMD: caminos nuevos (experimental)",
+      "AMD: percorsi nuovi (sperimentale)",
+      "AMD : nouvelles voies (expérimental)",
+      "AMD: novos caminhos (experimental)",
+      "AMD: neue Wege (experimentell)",
+      "AMD: 新しい経路 (実験的)",
+      "AMD:新路径(实验性)",
+      "AMD: נתיבים חדשים (ניסיוני)"],
+    amdTip: ["What the Vulkan engine can do in an AMD card's own ways: the sound stage's attention laid out and run to suit such a card, the larger matrix kernels of AMD's newer Windows drivers, a BF16 model multiplied as FP16 where the card's matrix units do not take BF16. Experimental: we have no AMD card and have tried it on none, and a seed's song can differ slightly with it. Off, none of this is used; other makers' cards are not touched either way. The Studio takes it at its next start. A report is welcome: the tester's hour (tools/amd-hour) writes one, for issue #19.",
+      "Что движок Vulkan умеет по-своему для карты AMD: внимание звуковой стадии уложено и считается так, как удобно такой карте, крупные матричные ядра новых драйверов AMD для Windows, модель BF16 умножается как FP16 там, где матричные блоки карты не берут BF16. Экспериментально: карты AMD у нас нет, ни на одной мы это не проверяли, и песня с тем же сидом может слегка отличаться. Выключено — ничего из этого не идёт в ход; карт других марок не касается никак. Студия берёт выбор при следующем запуске. Отчёт очень кстати: его пишет час тестировщика (tools/amd-hour), для issue #19.",
+      "Що рушій Vulkan уміє по-своєму для картки AMD: увага звукової стадії вкладена й рахується так, як зручно такій картці, великі матричні ядра нових драйверів AMD для Windows, модель BF16 множиться як FP16 там, де матричні блоки картки не беруть BF16. Експериментально: картки AMD у нас немає, на жодній ми цього не перевіряли, і пісня з тим самим сидом може трохи відрізнятися. Вимкнено — нічого з цього не йде в хід; карток інших марок не торкається ніяк. Студія бере вибір під час наступного запуску. Звіт дуже до речі: його пише година тестувальника (tools/amd-hour), для issue #19.",
+      "Што рухавік Vulkan умее па-свойму для карты AMD: увага гукавой стадыі ўкладзена і лічыцца так, як зручна такой карце, буйныя матрычныя ядры новых драйвераў AMD для Windows, мадэль BF16 множыцца як FP16 там, дзе матрычныя блокі карты не бяруць BF16. Эксперыментальна: карты AMD у нас няма, ні на адной мы гэтага не правяралі, і песня з тым самым сідам можа крыху адрознівацца. Выключана — нічога з гэтага не ідзе ў ход; карт іншых марак не датычыць ніяк. Студыя бярэ выбар пры наступным запуску. Справаздача вельмі дарэчы: яе піша гадзіна тэсціроўшчыка (tools/amd-hour), для issue #19.",
+      "Τι μπορεί να κάνει η μηχανή Vulkan με τον τρόπο μιας κάρτας AMD: η προσοχή του σταδίου ήχου στρώνεται και υπολογίζεται όπως βολεύει μια τέτοια κάρτα, οι μεγαλύτεροι πυρήνες πινάκων των νεότερων οδηγών της AMD για Windows, ένα μοντέλο BF16 πολλαπλασιάζεται ως FP16 όπου οι μονάδες πινάκων της κάρτας δεν δέχονται BF16. Πειραματικό: δεν έχουμε κάρτα AMD και δεν το δοκιμάσαμε σε καμία, και το τραγούδι ενός seed μπορεί να διαφέρει λίγο. Κλειστό, τίποτα από αυτά δεν χρησιμοποιείται· οι κάρτες άλλων κατασκευαστών δεν αλλάζουν σε καμία περίπτωση. Το Studio το παίρνει στην επόμενη εκκίνησή του. Μια αναφορά είναι ευπρόσδεκτη: τη γράφει η ώρα του δοκιμαστή (tools/amd-hour), για το issue #19.",
+      "Lo que el motor Vulkan sabe hacer a la manera de una tarjeta AMD: la atención de la etapa de sonido dispuesta y calculada como le conviene a esa tarjeta, los núcleos de matrices más grandes de los controladores nuevos de AMD para Windows, un modelo BF16 multiplicado como FP16 donde las unidades de matrices de la tarjeta no aceptan BF16. Experimental: no tenemos ninguna tarjeta AMD y no lo hemos probado en ninguna, y la canción de una semilla puede variar un poco. Apagado, nada de esto se usa; las tarjetas de otras marcas no cambian en ningún caso. El Studio lo toma en su próximo arranque. Un informe es bienvenido: lo escribe la hora del probador (tools/amd-hour), para el issue #19.",
+      "Quello che il motore Vulkan sa fare alla maniera di una scheda AMD: l'attenzione dello stadio del suono disposta e calcolata come conviene a una scheda così, i kernel di matrici più grandi dei driver AMD recenti per Windows, un modello BF16 moltiplicato come FP16 dove le unità di matrici della scheda non accettano BF16. Sperimentale: non abbiamo una scheda AMD e non l'abbiamo provato su nessuna, e la canzone di un seed può cambiare leggermente. Spento, niente di questo viene usato; le schede di altre marche non cambiano in nessun caso. Lo Studio lo prende al prossimo avvio. Un rapporto è benvenuto: lo scrive l'ora del tester (tools/amd-hour), per l'issue #19.",
+      "Ce que le moteur Vulkan sait faire à la manière d'une carte AMD : l'attention de l'étape du son disposée et calculée comme il convient à une telle carte, les plus grands noyaux de matrices des pilotes AMD récents pour Windows, un modèle BF16 multiplié en FP16 là où les unités matricielles de la carte ne prennent pas le BF16. Expérimental : nous n'avons pas de carte AMD et ne l'avons essayé sur aucune, et la chanson d'une graine peut différer légèrement. Désactivé, rien de cela ne sert ; les cartes d'autres marques ne changent dans aucun cas. Le Studio le prend à son prochain démarrage. Un rapport est le bienvenu : l'heure du testeur (tools/amd-hour) l'écrit, pour l'issue #19.",
+      "O que o motor Vulkan sabe fazer à maneira de uma placa AMD: a atenção da etapa de som disposta e calculada como convém a uma placa dessas, os núcleos de matrizes maiores dos drivers novos da AMD para Windows, um modelo BF16 multiplicado como FP16 onde as unidades de matrizes da placa não aceitam BF16. Experimental: não temos nenhuma placa AMD e não testamos isto em nenhuma, e a música de uma seed pode variar um pouco. Desligado, nada disto é usado; as placas de outras marcas não mudam em nenhum caso. O Studio o adota no próximo início. Um relatório é bem-vindo: a hora do testador (tools/amd-hour) o escreve, para a issue #19.",
+      "Was die Vulkan-Engine auf die eigene Art einer AMD-Karte kann: die Attention der Klangstufe so angelegt und gerechnet, wie es einer solchen Karte liegt, die größeren Matrix-Kernel neuerer AMD-Treiber für Windows, ein BF16-Modell als FP16 multipliziert, wo die Matrix-Einheiten der Karte kein BF16 nehmen. Experimentell: Wir haben keine AMD-Karte und haben es auf keiner ausprobiert, und der Song eines Seeds kann damit leicht abweichen. Aus: nichts davon wird benutzt; Karten anderer Hersteller bleiben so oder so unberührt. Das Studio übernimmt es beim nächsten Start. Ein Bericht ist willkommen: Die Stunde des Testers (tools/amd-hour) schreibt ihn, für Issue #19.",
+      "Vulkan エンジンが AMD カードに合わせてできること: サウンド段階のアテンションをそのカードに合う並びと幅で計算し、Windows 用の新しい AMD ドライバーの大きな行列カーネルを使い、カードの行列ユニットが BF16 を受け付けない所では BF16 モデルを FP16 として掛け算します。実験的: 私たちは AMD カードを持っておらず、どの実機でも試していません。同じシードの曲がわずかに変わることがあります。オフならどれも使いません。他社のカードはどちらでも変わりません。Studio は次の起動時に反映します。レポートを歓迎します: テスターの一時間 (tools/amd-hour) が issue #19 用に書き出します。",
+      "Vulkan 引擎能为 AMD 显卡采用的专门做法:声音阶段的注意力按这类显卡合适的方式排布和计算,使用 AMD 新版 Windows 驱动的大矩阵内核,在显卡的矩阵单元不接受 BF16 时把 BF16 模型按 FP16 相乘。实验性:我们没有 AMD 显卡,从未在任何一块上试过,同一种子的歌曲可能略有不同。关闭时这些都不使用;其他厂商的显卡无论如何都不受影响。Studio 在下次启动时采用。欢迎提交报告:测试者的一小时(tools/amd-hour)会写好一份,发到 issue #19。",
+      "מה שמנוע ה-Vulkan יודע לעשות בדרכו של כרטיס AMD: הקשב של שלב הצליל מסודר ומחושב כפי שנוח לכרטיס כזה, גרעיני המטריצות הגדולים של מנהלי ההתקן החדשים של AMD ל-Windows, ומודל BF16 שמוכפל כ-FP16 היכן שיחידות המטריצה של הכרטיס אינן מקבלות BF16. ניסיוני: אין לנו כרטיס AMD ולא ניסינו זאת על אף אחד, והשיר של אותו seed יכול להיות מעט שונה. כבוי: דבר מזה אינו בשימוש; בכרטיסים של יצרנים אחרים אין שינוי בשום מקרה. ה-Studio מאמץ זאת בהפעלה הבאה. דוח יתקבל בברכה: שעת הבודק (tools/amd-hour) כותבת אותו, עבור issue #19."],
+    amdOn: ["Saved: AMD's new paths are on from the Studio's next start",
+      "Сохранено: новые пути AMD включены со следующего запуска Студии",
+      "Збережено: нові шляхи AMD увімкнено з наступного запуску Студії",
+      "Захавана: новыя шляхі AMD уключаны з наступнага запуску Студыі",
+      "Αποθηκεύτηκε: οι νέες διαδρομές AMD ισχύουν από την επόμενη εκκίνηση του Studio",
+      "Guardado: los caminos nuevos de AMD están activos desde el próximo arranque del Studio",
+      "Salvato: i percorsi nuovi AMD sono attivi dal prossimo avvio dello Studio",
+      "Enregistré : les nouvelles voies AMD sont actives dès le prochain démarrage du Studio",
+      "Salvo: os novos caminhos AMD ficam ligados a partir do próximo início do Studio",
+      "Gespeichert: Die neuen AMD-Wege gelten ab dem nächsten Start des Studio",
+      "保存しました: AMD の新しい経路は Studio の次の起動から有効です",
+      "已保存:AMD 新路径从 Studio 下次启动起开启",
+      "נשמר: הנתיבים החדשים של AMD פעילים מההפעלה הבאה של ה-Studio"],
+    amdOff: ["Saved: AMD's new paths are off from the Studio's next start",
+      "Сохранено: новые пути AMD выключены со следующего запуска Студии",
+      "Збережено: нові шляхи AMD вимкнено з наступного запуску Студії",
+      "Захавана: новыя шляхі AMD выключаны з наступнага запуску Студыі",
+      "Αποθηκεύτηκε: οι νέες διαδρομές AMD είναι κλειστές από την επόμενη εκκίνηση του Studio",
+      "Guardado: los caminos nuevos de AMD están apagados desde el próximo arranque del Studio",
+      "Salvato: i percorsi nuovi AMD sono spenti dal prossimo avvio dello Studio",
+      "Enregistré : les nouvelles voies AMD sont désactivées dès le prochain démarrage du Studio",
+      "Salvo: os novos caminhos AMD ficam desligados a partir do próximo início do Studio",
+      "Gespeichert: Die neuen AMD-Wege sind ab dem nächsten Start des Studio aus",
+      "保存しました: AMD の新しい経路は Studio の次の起動から無効です",
+      "已保存:AMD 新路径从 Studio 下次启动起关闭",
+      "נשמר: הנתיבים החדשים של AMD כבויים מההפעלה הבאה של ה-Studio"],
+    amdWait: ["from the next start",
+      "со следующего запуска",
+      "з наступного запуску",
+      "з наступнага запуску",
+      "από την επόμενη εκκίνηση",
+      "desde el próximo arranque",
+      "dal prossimo avvio",
+      "dès le prochain démarrage",
+      "a partir do próximo início",
+      "ab dem nächsten Start",
+      "次の起動から",
+      "从下次启动起",
+      "מההפעלה הבאה"]
   };
   var I18N = window.RuachI18n;
   if (I18N) {
@@ -163,7 +230,14 @@
     var now = d.engine_now ? '<span class="row-hint">' + esc(tr(W.now[0])) + ": " + esc(engineName(d.engine_now)) + "</span>" : "";
     var beta = cur === "vulkan" || d.engine_now === "vulkan" ? '<p class="row-hint">' + esc(tr(W.beta[0])) + "</p>" : "";
     return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><b data-tip="' + esc(tr(W.tip[0])) + '">' + esc(tr(W.head[0])) + "</b>" +
-      '<select id="gpuEngine" data-hc-pick="1" aria-label="' + esc(tr(W.head[0])) + '" data-tip="' + esc(tr(W.tip[0])) + '">' + opts + "</select>" + now + "</div>" + beta;
+      '<select id="gpuEngine" data-hc-pick="1" aria-label="' + esc(tr(W.head[0])) + '" data-tip="' + esc(tr(W.tip[0])) + '">' + opts + "</select>" + now + "</div>" + amdRow(d, cur) + beta;
+  }
+  // HERESY 3540: shown where the Studio runs the Vulkan engine or is to run it at its next start; a lab older than this names no amd_new: no row
+  function amdRow(d, cur) {
+    if (!d.roles || typeof d.roles.amd_new !== "boolean" || (d.engine_now !== "vulkan" && cur !== "vulkan")) return "";
+    var on = d.roles.amd_new, waits = on !== !!d.amd_new_now;
+    return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><label class="check" data-tip="' + esc(tr(W.amdTip[0])) + '"><input type="checkbox" id="gpuAmdNew"' +
+      (on ? " checked" : "") + " /> <span>" + esc(tr(W.amd[0])) + "</span></label>" + (waits ? '<span class="row-hint" id="gpuAmdWait">' + esc(tr(W.amdWait[0])) + "</span>" : "") + "</div>";
   }
   function paintEngine() { var b = $("gpuEngineBox"); if (b && state.data) b.innerHTML = engineRow(state.data); }
   function saveEngine(v) {
@@ -174,6 +248,14 @@
       toast(tr(W.saved[0]).split("{0}").join(name), "good");
       paintEngine();
       if (d.engine_now && v !== before && v !== d.engine_now) restartOn(name);   // already running on it (Auto's pick): nothing to restart
+    }).catch(function (e) { toast(e.message, "bad"); paintEngine(); });
+  }
+  function saveAmdNew(on) {      // HERESY 3540: saved by itself, as the engine is
+    lab("/gpus/amd", { on: on }).then(function (d) {
+      state.data = d;
+      toast(tr(on ? W.amdOn[0] : W.amdOff[0]), "good");
+      paintEngine();
+      if (d.engine_now === "vulkan" && on !== !!d.amd_new_now) restartOn(engineName("vulkan"));
     }).catch(function (e) { toast(e.message, "bad"); paintEngine(); });
   }
   function restartOn(name) {
@@ -263,6 +345,7 @@
     return '<td class="gpu-guard is-closed" data-tip="' + esc(g.why) + '"><span class="gpu-dot"></span>closed: ' +
       esc(heavy.map(function (f) { return f.name + " " + gb(f.mb); }).join(", ")) + "</td>";
   }
+  var ROLE_INPUTS = "#gpuRoles input:not(#gpuAmdNew)";      // the cards' roles and limits; HERESY 3540's box is saved by itself and is none of them
   function chosen() {
     var pick = function (role) { return Array.prototype.map.call(document.querySelectorAll('#gpuRoles input[data-role="' + role + '"]:checked'), function (x) { return +x.value; }); };
     var s = document.querySelector('#gpuRoles input[name="gpuStudio"]:checked'), limits = {};
@@ -302,7 +385,7 @@
   // HERESY 1166: the boxes put back as the lab keeps them, at once (a change ignored), then read afresh
   function reset() {
     var r = state.data && state.data.roles;
-    if (r) Array.prototype.forEach.call(document.querySelectorAll("#gpuRoles input"), function (x) {
+    if (r) Array.prototype.forEach.call(document.querySelectorAll(ROLE_INPUTS), function (x) {
       if (x.dataset.limit !== undefined) { x.value = Math.min(+x.max, limitOf(r, +x.dataset.limit) || +x.max); paintLimit(x); return; }   // HERESY 1294
       x.checked = x.name === "gpuStudio" ? +x.value === r.studio : (r[x.dataset.role] || []).indexOf(+x.value) >= 0;
     });
@@ -312,7 +395,7 @@
   // HERESY 1166: the roles on the page differ from the ones the lab keeps: a change not saved yet
   function unsaved() {
     var d = state.data;
-    if (!d || !d.roles || !document.querySelector("#gpuRoles input")) return false;
+    if (!d || !d.roles || !document.querySelector(ROLE_INPUTS)) return false;
     var c = chosen(), r = d.roles, same = function (a, b) { return a.slice().sort().join() === (b || []).slice().sort().join(); };
     var lims = function (o) { return Object.keys(o || {}).sort().map(function (k) { return k + ":" + o[k]; }).join(); };   // HERESY 1294
     return c.studio !== r.studio || !same(c.train, r.train) || !same(c.jobs, r.jobs) || lims(c.limits) !== lims(r.limits);
@@ -357,6 +440,7 @@
     $("gpuRestart").addEventListener("click", restart);
     $("gpuRoles").addEventListener("change", hint);
     $("gpuRoles").addEventListener("change", function (e) { if (e.target && e.target.id === "gpuEngine") saveEngine(e.target.value); });   // HERESY 3109
+    $("gpuRoles").addEventListener("change", function (e) { if (e.target && e.target.id === "gpuAmdNew") saveAmdNew(e.target.checked); });   // HERESY 3540
     $("gpuRoles").addEventListener("input", function (e) { if (e.target.dataset && e.target.dataset.limit !== undefined) paintLimit(e.target); });   // HERESY 1294
     var open = $("engineToggle");
     if (open) open.addEventListener("click", function () { setTimeout(paint, 60); });

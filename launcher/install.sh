@@ -75,4 +75,4 @@ bash fetch-models.sh ${Q:+--quant "$Q"} $YES; r=$?
 echo
 echo "${G}Ruach Studio is installed.${X} Start it: ./lab/start-lab.sh, then ./start.sh (or as two services: INSTALL.md › Install)."
 echo "${D}$(du -sb --exclude=outputs "$ROOT" 2>/dev/null | awk '{printf "%.1f", $1/1e9}') GB on this disk now (your songs not counted).${X}"   # HERESY 1292
-echo "${D}More models when you want them, each asked first with its size: bash launcher/extras.sh, or Engine → Models and LoRAs → By room (the Musician's other parts 8.8 GB, the Writer's 5.5 or 6.7 GB, the Narrator's 26 to 42 GB, the Artist's 39 to 43 GB, the Videographer's 86 GB, the trainer's base 6.7 or 10.5 GB and the style listener 6 to 22 GB, the BF16 backbone 7.2 GB beside a Q8_0 one).${X}"
+echo "${D}More models when you want them, each asked first with its size: bash launcher/extras.sh, or Engine → Models and LoRAs → By room (the Musician's other parts 10.3 GB, the Writer's 5.5 or 6.7 GB, the Narrator's 26 to 42 GB, the Artist's 39 to 43 GB, the Videographer's 86 GB, the trainer's base 6.7 or 10.5 GB and the style listener 6 to 22 GB, the BF16 backbone 7.2 GB beside a Q8_0 one).${X}"

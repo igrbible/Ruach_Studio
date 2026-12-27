@@ -417,7 +417,7 @@ def no_cuda():
 ns = lab_funcs({"machine_state", "live_roles", "gpus_now", "gpus_state"}, {
     "machine": types.SimpleNamespace(cards=no_cuda, has_bf16_cores=lambda c: True), "gpu_live": types.SimpleNamespace(others=lambda: [AMDC], _xe_cards=lambda: []),
     "artist": types.SimpleNamespace(qwen_ready=lambda q: False), "ART_NEED": {"qwen2512-q6": 20480, "qwen2512-q4": 15872}, "ART_STREAM_NEED": {"qwen2512-q4": 6144},
-    "gpu_roles": types.SimpleNamespace(studio_now=lambda: None, engine_now=lambda: "vulkan", engines=lambda k: ["vulkan", "cpu"], load=lambda k, c: {"studio": 0, "train": [0], "jobs": [0]},
+    "gpu_roles": types.SimpleNamespace(studio_now=lambda: None, engine_now=lambda: "vulkan", amd_new_now=lambda: False, engines=lambda k: ["vulkan", "cpu"], load=lambda k, c: {"studio": 0, "train": [0], "jobs": [0]},
                                        path=lambda k: Path("/nonexistent")),
     "training": types.SimpleNamespace(gpus=lambda: {"error": winx.NO_NVSMI}, RUNS={}), "gpu_guard": types.SimpleNamespace(snapshot=no_cuda, HEAVY_MB=2048),
     "KIT": "/nonexistent", "subprocess": __import__("subprocess"), "sys": sys, "time": time, "threading": __import__("threading"),

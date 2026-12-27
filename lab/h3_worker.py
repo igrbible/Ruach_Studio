@@ -5,7 +5,7 @@ the card's spool folder, the worker takes it (renamed .run), makes it the take's
 times. Its state (loading, ready, busy with the step it is at, gone) is in the spool's worker.json. It leaves the card when no job has come
 for a while (--idle), so the card is free for the other rooms.
 A job: {"prompt", "seconds", "width", "height", "steps", "seed", "first" (a picture for the first frame, FL2VA), "last" (HERESY 2361: one for the
-last frame, the hero's own), "out" (an .mp4)}.
+last frame, the hero's own), "voice" (HERESY 3517: a WAV held in the shot's sound, the lips made to it), "out" (an .mp4)}.
     .venv-art/bin/python lab/h3_worker.py --gpu 1 --spool user/videos/.h3/gpu1-h3 [--partition fl2va_pruned] [--offload 0.7] [--idle 600] [--fast]"""
 import argparse
 import json
@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 KIT = HERE.parent
 sys.path.insert(0, str(HERE))
+import h3_queue  # noqa: E402   HERESY 3514: a shot that keeps to its card
 import paths  # noqa: E402   HERESY 2330: where the weights live
 H3 = paths.at(paths.VIDEO_H3, KIT)
 FPS = 24
@@ -80,7 +81,7 @@ def steal():
     for sp in spool.parent.glob(f"gpu*-{KIND}"):
         if sp.resolve() == spool.resolve():
             continue
-        q = [j for j in sp.glob("*.json") if j.name != "worker.json"]
+        q = [j for j in sp.glob("*.json") if j.name != "worker.json" and not h3_queue.held(j)]   # HERESY 3514
         if len(q) > len(best):
             best = q
     for j in sorted(best, key=_mtime):
@@ -109,6 +110,10 @@ while True:
         job.replace(run)
     except OSError:
         continue                                            # taken by another
+    try:
+        os.utime(run)                                       # HERESY 3514: its time is when it was taken: a rename keeps the old one, and the last of nine shots
+    except OSError:                                         # would say on its card that it had been filmed for an hour
+        pass
     spec = json.loads(run.read_text(encoding="utf-8"))
     if spec.get("gpu") != a.gpu:                            # HERESY 2323: taken from another card's queue: its card is this one now
         spec["gpu"] = a.gpu
@@ -127,7 +132,8 @@ while True:
         torch.cuda.reset_peak_memory_stats(dev)
         h3.shoot(str(spec["prompt"]), part, width=int(spec.get("width") or 1344), height=int(spec.get("height") or 768), frames=frames,
                  steps=int(spec.get("steps") or 28), seed=int(spec.get("seed") or 1), first=None if a.fast else (spec.get("first") or None),
-                 last=None if a.fast else (spec.get("last") or None))   # HERESY 2361
+                 last=None if a.fast else (spec.get("last") or None),   # HERESY 2361
+                 **({"voice": spec["voice"]} if spec.get("voice") else {}))   # HERESY 3517
         part.replace(out)
         done = dict(spec, status="done", seconds_made=round((frames - 1) / FPS, 3), took_s=round(time.time() - t1, 1),
                     peak_gb=round(torch.cuda.max_memory_allocated(dev) / 2**30, 2), gpu=a.gpu)

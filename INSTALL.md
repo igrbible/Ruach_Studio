@@ -1,16 +1,16 @@
 # Installing Ruach Studio
 
-One Linux machine with an NVIDIA card. The Studio runs there; you use it from a browser on that machine or on any other machine of your home network. Nothing goes to a cloud unless you ask (OpenRouter for the Writer, if you choose it). On Windows 11 the Studio runs natively from its own zip and `RuachStudio.exe` ([INSTALL_WINDOWS.md](INSTALL_WINDOWS.md)); on a Mac with Apple Silicon from its own zip too ([README › Windows and macOS](README.md#windows-and-macos-native-beta)).
+One Linux machine with an NVIDIA card. The Studio runs there; you use it from a browser on that machine or on any other machine of your home network. Nothing goes to a cloud unless you ask (OpenRouter for the Writer, if you choose it). On Windows 11 the Studio runs natively from its own zip and `RuachStudio.exe` ([INSTALL_WINDOWS.md](INSTALL_WINDOWS.md)); on a Mac with Apple Silicon there is a zip too, as an experiment ([README › Windows and macOS](README.md#windows-and-macos-native-beta)).
 
 ## What it needs
 
 | | |
 |---|---|
 | system | Linux x86_64. Made and tested on **Ubuntu 24.04** (kernel 7.0, driver 595). |
-| GPU | NVIDIA, **24 GB** runs everything at full precision; **8 to 16 GB** run songs with the Q8_0 model (measured: 5.1 GB with a context of 12 288 rows, 7.7 GB with the whole); **6 GB** Q8_0 with shorter songs, less Q6_K. LoRA training: 16 GB for YuE2 3B at rank 16, 24 GB for the 4.6B; the int8 weights halve the download, not the memory. |
+| GPU | NVIDIA, **24 GB** runs everything at full precision; **7 to 16 GB** run songs with the Q8_0 model (measured: 5.1 GB with a context of 12 288 rows, 7.7 GB with the whole); **6 GB** Q8_0 with shorter songs, less Q6_K. LoRA training: 16 GB for YuE2 3B at rank 16, 24 GB for the 4.6B; the int8 weights halve the download, not the memory. |
 | CUDA | the **CUDA toolkit 12.8** (`nvcc`), in `/usr/local/cuda-12.8` or on the `PATH`; a driver that supports it |
 | tools | `git`, `cmake` 3.24 or newer, `ninja` (optional, faster), `gcc`/`g++` 13, `python3.12` with `python3.12-venv`, `ffmpeg`, `curl` |
-| disk | **29.3 GB** for the install on a 12–16 GB or 8 GB card, **36.0 GB** on a 24 GB card, measured file by file (the models by the pinned lists 12.11.2026, the base set of 2.1.0 23.11.2026, the program and its Pythons on a fresh install 01.11.2026): the program 0.9 GB, its two Pythons 16.5 GB (8.7 GB downloaded), the models 11.9 or 18.6 GB (the whole of YuE2: Ruach Studio's own fine-tune and m-a-p's backbone at the card's quant, two decoders, the transcriber with its Refined mode); the Musician's other parts (7.8 GB) and each other room only when you take it (the Writer's 6 to 7 GB, the Refiner's 6 GB, the Narrator's 26 to 42 GB, the Artist's 39 to 43 GB, the Videographer's 86 GB, the Trainer's 13 to 20 GB): [README › What It Downloads](README.md#what-it-downloads); and room for your songs |
+| disk | **30.4 GB** for the install on a 12–16 GB or 8 GB card, **33.7 GB** on a 24 GB card, measured file by file (the models by the pinned lists, the program and its Pythons on a fresh install 01.11.2026): the program 0.9 GB, its two Pythons 16.5 GB (8.7 GB downloaded), the models 13.0 or 16.3 GB (YuE2-RS-FTW-4.6B v2, the Studio's default, m-a-p's backbone at the card's quant, two decoders, the transcriber with its Refined mode); the Musician's other parts (10.3 GB, the 256 chain that decodes on an NVIDIA card among them) and each other room only when you take it (the Writer's 6 to 7 GB, the Refiner's 6 GB, the Narrator's 26 to 42 GB, the Artist's 39 to 43 GB, the Videographer's 86 GB, the Trainer's 13 to 20 GB): [README › What It Downloads](README.md#what-it-downloads); and room for your songs |
 | tests only | `flac` and `metaflac` (`sudo apt install flac`) for the FLAC test; Node.js 22+ and Chrome or Chromium for the page tests. The Studio itself needs none of them: FLAC is made by the engine and by ffmpeg |
 
 On Ubuntu 24.04, everything but CUDA in one line:
@@ -27,10 +27,10 @@ CUDA 12.8: NVIDIA's own repository for Ubuntu 24.04 (developer.nvidia.com → CU
 git clone https://github.com/igrbible/Ruach_Studio.git Ruach_Studio && cd Ruach_Studio
 
 ./lab/install-venv.sh      # Python: torch for CUDA 12.8 and the Studio's packages, in .venv and the Artist's .venv-art (16.5 GB together, 8.7 GB of it downloaded), a few minutes
-./fetch-models.sh          # every model the Studio uses, pinned and checked (asks before the big ones)
+./fetch-models.sh          # the models the Musician needs, pinned and checked, each said with its size and asked first (the other rooms' come from Engine → Models)
 ./build.sh --server        # the page and the engine (the first build of the engine: a few minutes)
-./systemd/install-units.sh # the two services
-systemctl --user enable --now heresy-lab ruach-studio
+./systemd/install-units.sh # the three services
+systemctl --user enable --now heresy-lab ruach-studio ruach-radio
 ```
 
 **The Studio's port is 7777.** Open **http://127.0.0.1:7777** (on the same machine), or **http://THE-MACHINE'S-ADDRESS:7777** from another one on your network: `start.sh` prints it. The Studio answers this machine and private networks only (10.x, 172.16–31.x, 192.168.x, Tailscale's 100.64.x), never the internet (opened by a Tailscale address, it wants that address named: `RUACH_HOSTS=100.101.102.103`); its first start asks who may open it (this computer only, private networks, or the networks you list), and Engine → Security changes it.
@@ -38,6 +38,8 @@ systemctl --user enable --now heresy-lab ruach-studio
 To have it running after a reboot without logging in: `sudo loginctl enable-linger $USER` (once).
 
 Without systemd: `./lab/start-lab.sh` and then `./start.sh` (it stays in the terminal).
+
+The third service, `ruach-radio`, is the Radio's: it stays idle until a channel is switched on in the Radio's room, then it keeps each channel's air, the page for listeners and the line to a server of yours. It needs neither the lab nor the engine, so restarting or stopping them, or updating the Studio, is not heard on the air. Without systemd the lab starts it by itself, as a process that outlives the lab. Off, with no lab at all: `.venv/bin/python lab/radio_keeper.py --stop` (`--now`: at once). After a reboot a station comes back by itself only with *Start with the Studio* on.
 
 ### More, when you want it
 
@@ -54,7 +56,7 @@ heresy/fetch-heresy.sh --fw 3.4x0.75-Q8_0   # another merge of Ruach Studio's ow
 
 ## In one script
 
-`bash launcher/install.sh` does the steps above in one go, in the Studio's folder: it checks the machine, makes the Python environments, builds the engine and fetches the models with the backbone your card takes (BF16 from 24 GB, Q8_0 from 7, Q6_K below). Each step says what it does, and a step that fails ends the install with its reason on the last line; run it again and it goes on from there. Beside it, `bash launcher/extras.sh` brings the Artist's painter, the style listener, the trainer's base and, where the install took Q8_0, the BF16 backbone, each asked first with its size; `bash launcher/update.sh` takes the newest release (the code, the Pythons, the page, the engine when its code changed, the models it pins); `bash launcher/reset.sh` takes away the Python environments and the engine's build, never your songs, models or settings. Then start the Studio as above: the two services, or `./lab/start-lab.sh` and `./start.sh`.
+`bash launcher/install.sh` does the steps above in one go, in the Studio's folder: it checks the machine, makes the Python environments, builds the engine and fetches the models with the backbone your card takes (BF16 from 24 GB, Q8_0 from 7, Q6_K below). Each step says what it does, and a step that fails ends the install with its reason on the last line; run it again and it goes on from there. Beside it, `bash launcher/extras.sh` brings the Artist's painter, the style listener, the trainer's base and, where the install took Q8_0, the BF16 backbone, each asked first with its size; `bash launcher/update.sh` takes the newest release (the code, the Pythons, the page, the engine when its code changed, the models it pins); `bash launcher/reset.sh` takes away the Python environments and the engine's build, never your songs, models or settings. Then start the Studio as above: the three services, or `./lab/start-lab.sh` and `./start.sh`.
 
 Pinokio (Linux only, unsupported): its menu runs `bash launcher/install.sh --yes` (`--yes`: the models without their question), then the lab and `./start.sh`; on Windows and macOS it points to the Studio's own packages.
 
@@ -71,7 +73,7 @@ bash launcher/install.sh                            # the Pythons, the engine an
 
 ## Intel Arc (beta)
 
-An Intel Arc card runs the engine too, as a beta with no guarantees: songs in every mode, adapters, Extend and going on from kept music. Measured on an Arc Pro B50 (16 GB): a song of 30 s in 43 s (BF16) to 60 s (Q8_0, Full with an adapter), where an RTX 3090 takes about 12 s. On Arc, BF16 is the fastest copy; Q8_0 and Q5_K_M save memory, not time. Training, the Artist and the Refiner's GPU steps still want an NVIDIA card, and `launcher/install.sh` installs the NVIDIA way only.
+An Intel Arc card runs the engine too, as a beta with no guarantees: songs in every mode, adapters, Extend and going on from kept music. Our own Studio sings on an Arc Pro B50 (16 GB) every day; nobody else has told us yet how theirs does, so a word in the [Discussions](https://github.com/igrbible/Ruach_Studio/discussions) is welcome. Measured there in December 2026 with YuE2-RS-FTW-4.6B v2 (BF16, Full plan, Multistep · AB2 at 64 steps): about 2.2 s for a second of song, a 4:00 song in about 9 minutes, where an RTX 3090 takes two and a half; Heun, the default, takes two network calls a step and so longer. On Arc, BF16 is the fastest copy; Q8_0 and Q5_K_M save memory, not time. Training, the Artist and the Refiner's GPU steps still want an NVIDIA card, and `launcher/install.sh` installs the NVIDIA way only.
 
 It needs Intel's GPU driver with Level Zero (the compute runtime) and Intel's **oneAPI Base Toolkit** in `/opt/intel/oneapi` (icpx and the SYCL runtime). Then, in the steps above, instead of `./build.sh --server`:
 
@@ -85,9 +87,9 @@ With systemd and both kinds of engine on one machine: `systemctl --user edit rua
 
 ## AMD (beta, Vulkan)
 
-An AMD Radeon card runs the engine through ggml's Vulkan backend, as a beta with no guarantees: no ROCm, only the card's Vulkan driver (Mesa's RADV, or AMD's own) and the Vulkan loader. It is built and run on the Forge (on an Intel Arc, where since 2.2.2 the sound decoder stays on the card too, and on Mesa's lavapipe, Vulkan on the processor), but **not yet on an AMD card**. What such a card can do was measured by [engival](https://github.com/engival) on an engine of their own, [yue2.cpp](https://github.com/engival/yue2.cpp) (ggml and Vulkan too, but not the engine shipped here): our x3 decoder on a Radeon RX 7900 XTX decodes a song of 155 s in 5.0 s ([STATUS_X3.md](https://github.com/engival/yue2.cpp/blob/HEAD/src/STATUS_X3.md)). The Studio's Vulkan engine runs on an Intel or NVIDIA card too, slower there than their own engines. Training, the Artist and the Refiner's GPU steps still want an NVIDIA card.
+An AMD Radeon card runs the engine through ggml's Vulkan backend, as a beta with no guarantees: no ROCm, only the card's Vulkan driver (Mesa's RADV, or AMD's own) and the Vulkan loader. We have no AMD card: here it is built and run on an Intel Arc and on Mesa's lavapipe (Vulkan on the processor). **It has sung on one**: [PrEzi3](https://github.com/PrEzi3) ran 2.1.0 and 2.1.1 on a Radeon RX 7900 XTX under Windows 10 (Adrenalin 26.11.2), a song of 5:26 in 5:43 and one of 4:29 in about 4:10, the sound fine ([#19](https://github.com/igrbible/Ruach_Studio/issues/19)). Since then the sound decoder stays on the card (2.2.2) and the sound stage learned AMD's own ways, behind an experimental switch (2.2.3, below); neither has been measured on an AMD card yet, nor has anybody told us of one under Linux. What such a card can do was measured by [engival](https://github.com/engival) on an engine of their own, [yue2.cpp](https://github.com/engival/yue2.cpp) (ggml and Vulkan too, but not the engine shipped here): our x3 decoder on a Radeon RX 7900 XTX decodes a song of 155 s in 5.0 s ([STATUS_X3.md](https://github.com/engival/yue2.cpp/blob/HEAD/src/STATUS_X3.md)). The Studio's Vulkan engine runs on an Intel or NVIDIA card too, slower there than their own engines. Training, the Artist and the Refiner's GPU steps still want an NVIDIA card.
 
-It needs the Vulkan headers and loader, the shader compiler and the SPIR-V headers: on Ubuntu and Debian `sudo apt install libvulkan-dev glslc spirv-headers mesa-vulkan-drivers vulkan-tools`, then `vulkaninfo --summary` lists your card. Then, in the steps above, instead of `./build.sh --server`:
+It needs the Vulkan headers and loader, the shader compiler and the SPIR-V headers: on Ubuntu and Debian `sudo apt install libvulkan-dev glslc spirv-headers mesa-vulkan-drivers vulkan-tools`, then `vulkaninfo --summary` lists your card. The shader compiler of Ubuntu 24.04 is too old to know BF16 in a card's matrix units or the integer path of quantised models, so where the system's is, `./build.sh --vulkan` fetches LunarG's Vulkan SDK 1.4.313.0 once (326 MB, checked by its SHA-256) and keeps its compiler and headers, 36 MB, in `build/vulkan-sdk/`: no sudo, nothing outside the Studio's folder. `RUACH_VULKAN_SDK=system` forbids it, and without it the engine sings all the same, slower with a BF16 model. Then, in the steps above, instead of `./build.sh --server`:
 
 ```bash
 ./build.sh --vulkan             # the Vulkan engine, in build/build-vulkan (a CUDA or SYCL engine beside it stays as it is)
@@ -96,6 +98,20 @@ YUE2_ENGINE=vulkan ./start.sh   # or chosen by hand; Engine → Hardware → GPU
 ```
 
 What is known so far: one song a pass by default (`YUE2CPP_BATCH=2` for two on a card with room); with several Vulkan GPUs the first one sings, and `GGML_BACKEND=Vulkan1` names another; a GPU that fails the engine's self-test at start leaves the song to the processor, said in the log. On the Intel Arc the sound stage was faster through Vulkan with its flash attention off: `./start.sh --no-fa-nar` tries that; since 2.2.2 its memory no longer grows with the length of the song.
+
+What helps an AMD card, from others' measurements and AMD's and Mesa's own notes:
+
+- **Resizable BAR (Smart Access Memory) on in the BIOS.** The engine's log says whether it is (`[Load] Vulkan0: … Resizable BAR: yes`). Without it others saw their tokens come two to six times slower in llama.cpp; since 2.2.3 the engine keeps the model out of that small window, as llama.cpp does now, which mended most of it there.
+- **A new driver.** Windows: Adrenalin 26.10.1 or newer, whose large matrix kernels are fast (used with the switch below). Linux: Mesa 26.1 or newer has BF16 in the matrix units of an RX 7000, 25.2 of an RX 9000.
+- **The matrix units came with the RX 7000.** An RX 6000 or 5000 sings without them, slower in the sound stage; how much nobody has measured.
+- **The first song after an install or a driver's update is slower**: the driver compiles the kernels. On Linux engival saw this take about 16 minutes once.
+- A seed gives another song on another card, driver or version of the engine: keep the take, not the seed.
+
+**AMD: new paths (experimental)**, since 2.2.3 (HERESY 3540): a box beside Engine → Hardware → GPUs → Compute engine, there where the Studio runs its Vulkan engine, off until you turn it on. On, from the Studio's next start, an AMD card gets what others measured to be faster on such cards: the sound stage's keys padded to 64 and its attention in wave32 on an RX 7000, the large matrix kernels on Adrenalin 26.10.1 and newer, and a BF16 model multiplied as FP16 where the card's matrix units do not take BF16. We have tried it on no real AMD card, only on Mesa's lavapipe made to look like one, which proves what the engine chooses and not how fast it is; a seed's song can differ slightly with it. Off, an AMD card sings as in 2.2.2, but for the mends every card has: no model behind the small window without Resizable BAR, an RX 5000 known for what it is on Windows, the newer shader compiler on Linux, the card's line in the log. Other makers' cards are not touched either way. The choice stands in `user/gpus.json` (`"amd_new": true`), so `./start.sh`, the service and the Windows package take it alike; `YUE2_AMD_NEW=1 ./start.sh` or `YUE2_AMD_NEW=0 ./start.sh` says it for one start. The log says it too: `AMD's new paths (experimental): on`.
+
+Each path by itself, for one start and whatever the box says: `YUE2_NAR_KV_PAD=64` (0: not padded), `GGML_VK_AMD_WAVE32=1` (0: the driver's own wave size), `GGML_VK_AMD_LARGE_TILE=1` (0: the medium kernels, on Mesa too), `YUE2CPP_FP16_MATMUL=1` with `YUE2_FP16_SUM16=0` (FP16 products added up in FP32). And `GGML_VK_PREC_F32_ON_CPU=1` puts the decoder's products back on the processor, as before 2.2.2.
+
+**An hour of your card.** `python3 tools/amd-hour.py` (the Studio stopped first) sings a few pieces of one song that comes with it, the switch off, each of its paths by itself and all of them together, whatever the page's box says, and writes one text file, `amd-hour/amd-hour-report.txt`: the card, the driver, the times and how near the results are to each other. Nothing is sent and none of your songs, names or folders is in it; read it, then attach it to [#19](https://github.com/igrbible/Ruach_Studio/issues/19) if you like. `--quick` takes about 25 minutes. With several Vulkan GPUs it takes an AMD card first; `--device Vulkan1` names another.
 
 **What the monitors show** (3114). Engine → GPUs, the server log's column, the system bar, Engine → Performance, the first start's scan and Topology read an AMD card from amdgpu's own files under `/sys`, with nothing to install (no amd-smi, no rocm-smi): its load (`gpu_busy_percent`), its memory in use and its size (`mem_info_vram_used`, `mem_info_vram_total`), its temperature (hwmon's edge sensor) and its power (`power1_average`, or `power1_input` on newer kernels), and the programs that hold it (the kernel's DRM fdinfo); its name from the board, else from the engine's own Vulkan device on it, else from pci.ids. A file that a kernel or a card does not have (no hwmon on an APU, no `gpu_busy_percent` on an old kernel) shows as a dash with its reason in the tip, never 0 %. A Vulkan GPU that amdgpu does not drive shows the engine's own report of its memory (from the driver's VK_EXT_memory_budget: a driver without it says that all of its memory is free, and that is shown as not told), with no load, temperature or power. These readers run only where no NVIDIA card answers or the Studio runs its Vulkan engine: a machine with a working `nvidia-smi` keeps its monitors as they were. `curl -s localhost:41870/gpus/read` shows what each reader read and saw.
 
@@ -114,13 +130,13 @@ The page is read from disk at every load: `./build.sh` and a reload of the brows
 
 ```bash
 tools/test-real.sh                         # the engine on the CPU, its page and a 1-second song, in a library of its own (1–4 minutes)
-node tools/cdp-console.mjs                 # the page against a stand-in server (about 2 minutes)
+node tools/cdp-console.mjs                 # the page against a stand-in server (more than an hour)
 node heresy/tools/check-player.mjs         # the player: a click plays, play-on goes to the next take
 tools/test_downloaders.sh                  # the model downloaders, offline
 .venv/bin/python tools/test_flac.py        # the engine's FLAC against the reference flac (needs flac and metaflac)
 ```
 
-Measured on the machine it was made on: 6 passed (the page part 14), 470 passed and 7 skipped, 3, 14 and 18 passed. None of them touches your songs, your settings or your services; the real-server test proves it at its end. The page tests take Chrome from `YUE2_CHROME` when it is not on the `PATH`; on Ubuntu 24.04, Playwright's *Chrome for Testing* needs `--no-sandbox` there (AppArmor), Google Chrome's own package does not.
+On the machine it was made on each ends with `0 failed`: 6 passed, about 2,880 passed and 7 skipped (December 2026, 67 minutes), 3, 14 and 18 passed. None of them touches your songs, your settings or your services; the real-server test proves it at its end. The page tests take Chrome from `YUE2_CHROME` when it is not on the `PATH`; on Ubuntu 24.04, Playwright's *Chrome for Testing* needs `--no-sandbox` there (AppArmor), Google Chrome's own package does not.
 
 ## When something is wrong
 

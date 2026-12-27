@@ -73,3 +73,13 @@ link_ggml_backends(test-kv-keep)
 add_executable(test-wav test-wav.cpp)
 target_include_directories(test-wav PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR})
 target_link_libraries(test-wav PRIVATE Threads::Threads)
+
+# Local addition: test-take-name, which name asked of the engine is a take's folder (HERESY 3501), pure CPU, no model; test-take-name.py asks the
+# lab's rule of the same names, test-library-names.sh the server itself.
+add_executable(test-take-name test-take-name.cpp)
+target_include_directories(test-take-name PRIVATE ${CMAKE_SOURCE_DIR}/src)
+
+# Local addition: test-vulkan-traits, what the engine decides from a card (HERESY 3525, 3528), no model, no kernel; with a card made up by
+# fake-amd.c on Mesa's lavapipe where there is none.
+add_executable(test-vulkan-traits test-vulkan-traits.cpp ${CMAKE_SOURCE_DIR}/src/request.cpp ${CMAKE_SOURCE_DIR}/src/model-store.cpp)
+link_ggml_backends(test-vulkan-traits)

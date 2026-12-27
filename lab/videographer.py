@@ -11,8 +11,11 @@ import json
 import re
 import subprocess
 import threading                                  # HERESY 2308
+import hero_rules                                 # HERESY 3516
 import video_fonts                                # HERESY 2394
 import video_looks                                # HERESY 3475
+import video_reel                                 # HERESY 3513
+import video_worlds                               # HERESY 3515
 import time
 import zipfile                                     # HERESY 1946
 from pathlib import Path
@@ -40,6 +43,7 @@ PASS_S, STRETCH = 124 / 24, 1.12
 SCENE_KEYS = ("shot", "camera", "motion", "light")
 PLACES = ("slices", "one")                         # HERESY 2356: the look's places in a frame (the Writer's slices his taste) or one place a frame
 LOOK_KEYS = ("characters", "setting", "palette", "notes")
+FORMATS = ("16:9", "9:16", "1:1")                   # HERESY 3514: the shape of a plan's pictures and videos (plan["format"]; none: 16:9, as before it)
 
 
 def _dir(kit):
@@ -55,7 +59,9 @@ def _file(kit, name):
 
 
 def sections_of(lyrics):
-    """Each sung line's section, in order ([Verse], [Chorus]…; before any tag, the song's start)."""
+    """Each sung line's section, in order ([Verse], [Chorus]…; before any tag, the song's start). HERESY 3513: the lines the timing has rows for, and no
+    other: a choir's «(ooh)» counted here moved every section after it one line on (438 of the Library's 4587 songs)."""
+    import timing
     out, tag = [], "intro"
     for line in (lyrics or "").splitlines():
         s = line.strip()
@@ -65,7 +71,8 @@ def sections_of(lyrics):
         if m:
             tag = m.group(1).strip().lower()
             continue
-        out.append(tag)
+        if timing.rows_of(s):
+            out.append(tag)
     return out
 
 
@@ -193,7 +200,7 @@ def make(kit, name, meta, request, timing_rows):
     if not old.get("exists"):                             # HERESY 3478: a new plan starts with the default look of the words; one cut again keeps its own, the plain words too
         plan["titles_look"] = video_looks.LOOK0
     plan.update({k: old[k] for k in ("hero", "brief", "seed", "rhythm", "places", "voice", "titles_look", "titles_parts", "clip_title", "credits", "author", "verse",
-                                     "font_titles", "font_lyrics") if old.get(k) or old.get(k) == []})   # HERESY 1913: the clip's hero, its brief and its seed stay; 2262: the beats heard; 2356: the places; 2963: the voice; 3475: the titles as written, their look and fonts
+                                     "font_titles", "font_lyrics", "reel", "world", "format", "film") if old.get(k) or old.get(k) == []})   # HERESY 1913: the clip's hero, its brief and its seed stay; 2262: the beats heard; 2356: the places; 2963: the voice; 3475: the titles as written, their look and fonts; 3513: the reel's part; 3515: the ready look; 3514: the shape, the film's answers
     if old.get("exists"):                                 # HERESY 2268: cut again, a step of the history: the plan before it one Undo away
         plan["undo"] = (old.get("undo") or [])[-(UNDO - 1):] + [_state(old, "remake")]
     _write(kit, name, plan)
@@ -218,9 +225,17 @@ def save(kit, name, data):
         plan["brief"] = str(data.get("brief") or "")[:2000]
     if data.get("places") in PLACES:                     # HERESY 2356: several places in a frame (slices) or one place a frame
         plan["places"] = data["places"]
+    if "format" in data:                                 # HERESY 3514: the shape the pictures are painted and filmed in
+        if data["format"] not in FORMATS:
+            raise ValueError("the shape of the pictures: 16:9, 9:16 or 1:1")
+        plan["format"] = data["format"]
+        if plan["format"] == "16:9":                     # none is 16:9: a plan that never asked stays as it was, to the byte
+            plan.pop("format")
     if isinstance(plan.get("hero"), dict):               # HERESY 2356: the hero's own words, the one character line of every prompt, and his skin
         if isinstance(data.get("hero_words"), str):
             plan["hero"]["words"] = " ".join(data["hero_words"].split())[:1000]
+            if plan["hero"].get("photos") and hero_rules.is_child(plan["hero"]["words"]):   # HERESY 3516: known now, and not unknown again by itself
+                plan["hero"]["child"] = True
         if "hero_human" in data and data["hero_human"] in (True, False, None):
             if data["hero_human"] is None:
                 plan["hero"].pop("human", None)
@@ -238,6 +253,15 @@ def save(kit, name, data):
                 plan[k] = fid
             else:
                 plan.pop(k, None)
+    if "world" in data:                                 # HERESY 3515: the ready look the three fields came from
+        w = str(data.get("world") or "")
+        if w and w not in video_worlds.WORLDS:
+            raise ValueError("no such ready look")
+        plan["world"] = w
+    if plan.get("world") and not video_worlds.holds(plan["world"], plan["look"]):   # his own words in one of them: the look is his now
+        plan["world"] = ""
+    if not plan.get("world"):
+        plan.pop("world", None)
     if "titles_look" in data:                           # HERESY 3475: the titles' designed look («» the plain ones) and the parts it shows
         lk = str(data.get("titles_look") or "")
         if lk and lk not in video_looks.LOOKS:
@@ -274,7 +298,10 @@ def save(kit, name, data):
             plan.pop("exists", None)
             _write(kit, name, plan)
         return _auto(dict(plan, exists=True))            # HERESY 2268: nothing changed, nothing written, no step
-    _step(plan, prev)
+    if data.get("same_step") and plan.get("undo"):       # HERESY 3515: the Writer's parts after a ready look: one step with it, one Undo away
+        plan.pop("redo", None)
+    else:
+        _step(plan, prev)
     plan["edited"] = time.time()
     plan.pop("exists", None)
     _write(kit, name, plan)
@@ -290,7 +317,7 @@ def listing(kit):
             continue
         name = p.get("name")
         try:                                              # HERESY 1861: the mini library's row: its films and its pictures
-            films = {"clip": clip_info(kit, name), "animatic": animatic_info(kit, name)}
+            films = {"clip": clip_info(kit, name), "animatic": animatic_info(kit, name), "reel": reel_info(kit, name, (p.get("reel") or {}).get("shape"))}   # HERESY 3513
         except (ValueError, OSError):
             films = {}
         out.append(dict({"name": name, "title": p.get("title"), "shots": len(p.get("shots", [])), "videos": sum(1 for s in p.get("shots", []) if s.get("video")),
@@ -633,9 +660,103 @@ def clips_index(kit):
             continue
         out.setdefault(m["name"], []).append({"shape": shape_of.get(m["suf"] or "", "16:9"), "made": st.st_mtime, "bytes": st.st_size,
                                              "seconds": p.get("seconds"), "title": p.get("clip_title") or p.get("title") or ""})
+    for f in _dir(kit).glob("*.reel*.mp4"):              # HERESY 3513: the reels too, each a card of its own
+        m = REEL_RE.match(f.name)
+        if not m:
+            continue
+        try:
+            st = f.stat()
+            p = json.loads(Path(_file(kit, m["name"])).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        part = (_kept(f).get("reel") or p.get("reel") or {})
+        out.setdefault(m["name"], []).append({"kind": "reel", "shape": {v: k for k, v in REEL_SUFFIX.items()}[m["suf"] or ""], "made": st.st_mtime, "bytes": st.st_size,
+                                             "seconds": round(float(part.get("t1") or 0) - float(part.get("t0") or 0), 1), "title": p.get("clip_title") or p.get("title") or ""})
     for v in out.values():
-        v.sort(key=lambda c: list(SUFFIX).index(c["shape"]) if c["shape"] in SUFFIX else 9)
+        v.sort(key=lambda c: (c.get("kind") == "reel", list(SUFFIX).index(c["shape"]) if c["shape"] in SUFFIX else 9))
     return out
+
+
+# ---- HERESY 3513: the reel, a part of the song upright, ready to post: a film of its own beside the clip (NAME.reel.mp4 upright, -16x9 and -1x1), never the
+# 9:16 clip's file. The plan's `reel` says which part it shows: {t0, t1, how, section, n, shape, lyrics}. A reel of another part does not write over the
+# one before it: that one goes to NAME.reels/, its settings with it
+REEL_SUFFIX = {"9:16": "", "1:1": "-1x1", "16:9": "-16x9"}
+REEL_RE = re.compile(r"^(?P<name>[\w.-]+?)\.reel(?P<suf>-1x1|-16x9)?\.mp4$")
+REEL_TITLE = (0.4, 3.6)                                  # the title and the author, once, as a lower third
+
+
+def reel_shape(shape):
+    shape = str(shape or "9:16")
+    if shape not in REEL_SUFFIX:
+        raise ValueError("the reel's shape: 9:16, 1:1 or 16:9")
+    return shape
+
+
+def reel_path(kit, name, shape=None):
+    return _file(kit, name).with_name(name + ".reel" + REEL_SUFFIX[reel_shape(shape)] + ".mp4")
+
+
+def _kept(film):
+    """The settings a film was made with ({} when none were kept)."""
+    try:
+        return json.loads(settings_path(film).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def reel_info(kit, name, shape=None):
+    """The reel's file as clip_info says a clip's, with the part it shows."""
+    shape = shape if shape in REEL_SUFFIX else "9:16"
+    out = _film_info(reel_path(kit, name, shape), name)
+    out["shape"] = shape
+    if out["exists"]:
+        out["reel"] = (out.get("settings") or {}).get("reel")
+    return out
+
+
+def _reel_aside(kit, name, f, part):
+    """The reel standing at f put into NAME.reels/ when it shows another part of the song."""
+    old = _kept(f).get("reel") or {}
+    if not f.is_file() or all(abs(float(old.get(k) or 0) - float(part[k])) < 0.05 for k in ("t0", "t1")):
+        return
+    d = f.with_name(name + ".reels")
+    d.mkdir(exist_ok=True)
+    stem = time.strftime("%Y%m%d-%H%M%S", time.localtime(f.stat().st_mtime)) + f.name[len(name) + 5:-len(".mp4")]
+    n = 1
+    while (d / (stem + (f"-{n}" if n > 1 else "") + ".mp4")).exists():
+        n += 1
+    to = d / (stem + (f"-{n}" if n > 1 else "") + ".mp4")
+    winx.replace(f, to)
+    if settings_path(f).is_file():
+        winx.replace(settings_path(f), settings_path(to))
+
+
+@_setting
+def reel_kept(kit, name, reel):
+    """The part a finished reel shows, kept with the plan (never a step of its history)."""
+    plan = get(kit, name)
+    if plan.get("exists"):
+        plan.pop("exists")
+        plan["reel"] = reel
+        _write(kit, name, plan)
+
+
+@_setting
+def film_state(kit, name, state=None, **more):
+    """HERESY 3514: «Film it for me»'s answers and where it stands, kept with the plan (never a step of its history): {hero, world, scope, lyrics, motion, at,
+    state: writing | sent | stopped | done, pick}. state None and film={}: written anew."""
+    plan = get(kit, name)
+    if not plan.get("exists"):
+        return None
+    plan.pop("exists")
+    film = dict(more.pop("film", None) or plan.get("film") or {}, **more)
+    if not film:
+        return None
+    if state:
+        film["state"] = state
+    plan["film"] = film
+    _write(kit, name, plan)
+    return film
 
 
 def settings_path(clip_file):
@@ -689,11 +810,19 @@ def make_view(clip_file, force=False):
 
 
 def clip_info(kit, name, shape="16:9", draft=False):
-    f = clip_path(kit, name, shape, draft)
+    """The take's clip of this shape; HERESY 3514: where there is none, the ones there are (`others`), so the page never says «no clip» over a finished one."""
+    out = dict(_film_info(clip_path(kit, name, shape, draft), name), shape=shape, draft=bool(draft))
+    if not out["exists"]:
+        out["others"] = [{"shape": sh, "draft": d} for d in (False, True) for sh in SUFFIX if clip_path(kit, name, sh, d).is_file()]
+    return out
+
+
+def _film_info(f, name):
+    """A film's file (a clip's; HERESY 3513: a reel's): when it was made, its size, its light copy, what it was made with."""
     if not f.is_file():
-        return {"name": name, "exists": False, "shape": shape, "draft": bool(draft)}
+        return {"name": name, "exists": False}
     st = f.stat()
-    out = {"name": name, "exists": True, "made": st.st_mtime, "bytes": st.st_size, "shape": shape, "draft": bool(draft)}
+    out = {"name": name, "exists": True, "made": st.st_mtime, "bytes": st.st_size}
     v = view_path(f)                                     # HERESY 2395: the light copy, when there is one of this very clip
     if v.is_file() and v.stat().st_mtime >= st.st_mtime:
         out["view"] = {"exists": True, "bytes": v.stat().st_size, "made": v.stat().st_mtime}
@@ -827,6 +956,36 @@ def subject_focus(src, W, H):
     return round(min(1.0, max(0.0, left / (sw - W))), 3)
 
 
+# HERESY 3514: a plan of another shape: its pictures of the shape before are cropped to it (the clip, H3's first frame), or painted again
+OFF_SHAPE = 0.05                                         # an aspect this far off is another shape (1664 x 928 and 1280 x 704 are both 16:9)
+
+
+def format_of(plan):
+    f = (plan or {}).get("format")
+    return f if f in FORMATS else "16:9"
+
+
+def off_shape(w, h, W, H):
+    return bool(w and h) and abs((w / h) / (W / H) - 1) > OFF_SHAPE
+
+
+def other_shape(plan):
+    """The shots whose picture is of another shape than the plan's: [i]."""
+    W, H = SHAPES[format_of(plan)]
+    return [i for i, s in enumerate(plan.get("shots") or []) if s.get("frame") and off_shape(*(s.get("frame_wh") or (0, 0)), W, H)]
+
+
+def cropped(src, W, H, focus=None):
+    """A picture cut to W x H, nothing stretched: around its subject, or at the place across it the shot was given (focus). A PIL image."""
+    from PIL import Image, ImageOps
+    fx, fy = subject_focus(src, W, H) if focus is None else min(1.0, max(0.0, float(focus))), subject_focus_y(src, W, H)
+    im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
+    k = max(W / im.width, H / im.height)
+    im = im.resize((max(W, round(im.width * k)), max(H, round(im.height * k))), Image.LANCZOS)
+    x, y = round((im.width - W) * fx), round((im.height - H) * fy)
+    return im.crop((x, y, x + W, y + H))
+
+
 BETWEEN = ("cut", "black", "flash", "dissolve", "white", "push", "zoom")   # HERESY 1949: «dissolve»; 2243: through white, a push, a zoom
 # HERESY 2243 (the note of 02.11.2026, §2 item 6): the passes that lay two shots over each other, as ffmpeg's xfade names them
 XFADE = {"dissolve": "fade", "white": "fadewhite", "push": "slideleft", "zoom": "zoomin"}
@@ -883,9 +1042,9 @@ def edit_timeline(kit, name, audio, title="", rows=None, fps=EDIT_FPS):
     def gap(d):
         v1.append({"OTIO_SCHEMA": "Gap.1", "name": "", "source_range": span(0, d), "effects": [], "markers": [], "metadata": {}})
 
-    def put(key, src, d, avail, i, still):
+    def put(key, src, d, avail, i, still, at=0):
         media[key] = src
-        v1.append({"OTIO_SCHEMA": "Clip.1", "name": f"{i + 1:03d} · {Path(key).name}", "source_range": span(0, d), "effects": [], "markers": [],
+        v1.append({"OTIO_SCHEMA": "Clip.1", "name": f"{i + 1:03d} · {Path(key).name}", "source_range": span(at, d), "effects": [], "markers": [],
                    "metadata": {"ruach": {"shot": i + 1, "still": still}},
                    "media_reference": {"OTIO_SCHEMA": "ExternalReference.1", "target_url": key, "available_range": span(0, avail), "metadata": {}}})
         events.append((key, d, still))
@@ -901,10 +1060,13 @@ def edit_timeline(kit, name, audio, title="", rows=None, fps=EDIT_FPS):
         vid = next((sdir / f for f in (s.get("video_up"), s.get("video")) if f and (sdir / f).is_file()), None)
         pic = fdir / s["frame"] if s.get("frame") and (fdir / s["frame"]).is_file() else None
         if vid is not None:
-            have = fr(_secs(vid) or 0)
-            used = min(d, have) if have > 0 else 0
+            have, late = fr(_secs(vid) or 0), 0
+            if lips_of(s):                                   # HERESY 3517: from its own second of the song, as the clip takes it
+                late = lips_late(s, have / fps)
+                have, late = (0, 0) if late is None else (have, fr(late))
+            used = min(d, have - late) if have > 0 else 0
             if used:
-                put(f"media/shot-{i + 1:03d}{vid.suffix}", vid, used, have, i, False)
+                put(f"media/shot-{i + 1:03d}{vid.suffix}", vid, used, have, i, False, late)
         if d - used > 0:
             if pic is not None:
                 put(f"media/shot-{i + 1:03d}.jpg", pic, d - used, d - used, i, True)
@@ -1345,12 +1507,13 @@ def _ass_font(font):
     return font or "DejaVu Sans"
 
 
-def titles_ass(out, end, w=CW, h=CH, title="", credits="", author="", verse="", style="centre", font="DejaVu Sans"):
+def titles_ass(out, end, w=CW, h=CH, title="", credits="", author="", verse="", style="centre", font="DejaVu Sans", at=None, lift=0.0):
     """HERESY 1948: the clip's title over its first seconds (from 0.4 s to 5 s, or half a short clip; large, in the picture's middle) and the credits
     over its last 7 s (a line each, smaller), white with a dark edge, faded in and out; DejaVu Sans. The lines written: 0, 1 or 2.
     HERESY 2246: the author and the verse's address in a smaller line under the title; style, the title's template: «centre» (as it was), «lower»
     (a lower third: on a dark band at the left of the foot, from 1 s to 8 s), «corner» (small at the top left over the first 6 s).
-    HERESY 2394: font, the family every style of it names."""
+    HERESY 2394: font, the family every style of it names. HERESY 3513: at, the lower third's own (from, to); lift, how much higher it stands (of the
+    height: a reel's sung lines are at its foot)."""
     font = _ass_font(font)
     title, credits = " ".join(str(title or "").split()), str(credits or "").strip()
     sub_line = " · ".join(x for x in (" ".join(str(author or "").split()), " ".join(str(verse or "").split())) if x)
@@ -1360,15 +1523,15 @@ def titles_ass(out, end, w=CW, h=CH, title="", credits="", author="", verse="", 
             "Alignment, MarginL, MarginR, MarginV", f"Style: Title,{font},{big},&H00FFFFFF,&H00101010,&H80000000,1,0,1,3,2,5,{side},{side},0",
             f"Style: Credits,{font},{small},&H00FFFFFF,&H00101010,&H80000000,0,0,1,2,1,5,{side},{side},0",
             f"Style: Lower,{font},{round(min(w, h) * 0.05)},&H00FFFFFF,&H64000000,&H00000000,1,0,3,{max(6, round(min(w, h) * 0.014))},0,1,"
-            f"{round(w * 0.05)},{side},{round(h * (0.16 if h > w else 0.1))}",
+            f"{round(w * 0.05)},{side},{round(h * ((0.16 if h > w else 0.1) + lift))}",
             f"Style: Corner,{font},{round(min(w, h) * 0.04)},&H00FFFFFF,&H00101010,&H80000000,1,0,1,2,1,7,{round(w * 0.04)},{side},{round(h * 0.05)}", "", "[Events]",
             "Format: Layer, Start, End, Style, Text"]
     clean = lambda t: t.replace("\\", "/").replace("{", "(").replace("}", ")")   # noqa: E731
     lines, title_end = [], min(5.0, max(1.5, end * 0.5))
     sub_line = clean(sub_line)
     if title and style == "lower":                       # HERESY 2246: a lower third
-        title_end = min(8.0, max(2.0, end * 0.6))
-        lines.append(f"Dialogue: 0,{_ass_time(1.0)},{_ass_time(title_end)},Lower,{{\\fad(400,500)}}{clean(title)}"
+        title_from, title_end = at or (1.0, min(8.0, max(2.0, end * 0.6)))
+        lines.append(f"Dialogue: 0,{_ass_time(title_from)},{_ass_time(title_end)},Lower,{{\\fad(400,500)}}{clean(title)}"
                      + (f"\\N{{\\b0\\fs{round(min(w, h) * 0.034)}}}{sub_line}" if sub_line else ""))
     elif title and style == "corner":
         title_end = min(6.0, max(1.5, end * 0.5))
@@ -1452,10 +1615,16 @@ def _melt(tmp, parts, lens, melts, xd, nice=(), threads="2", enc=("-preset", "ve
     return out
 
 
+class Stopped(Exception):
+    """HERESY 3513: the film's job was stopped by hand (job["cancel"]): nothing of it is kept, the film before it stands."""
+
+
 def _tick(job, share, **kw):
     """HERESY 2326 (Viktor 10.11.2026: the clip's render showed no progress while its last pass ran): the clip job's progress (share of 1), its stage
     («shots» with the shot at and of, «melt», «final» with the seconds written and the song's) and the seconds it has run, as the page reads them."""
     if job is not None:
+        if job.get("cancel") and kw.get("stage") not in ("view", "done"):   # HERESY 3513: Stop, until the film stands whole
+            raise Stopped("stopped")
         job.update(progress=round(min(1.0, max(0.0, share)), 3), elapsed=round(time.time() - float(job.get("started") or time.time())), **kw)
 
 
@@ -1492,9 +1661,20 @@ def _watched(cmd, cwd, job, end, base, timeout=1800):
     return p.returncode, "".join(err)
 
 
-def clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics=False, between="cut", shape="16:9", titles=False, look="none", look_strength=1.0,
-         grain=0.0, vignette=0.0, every=False, halation=0.0, jitter=0.0, reframe="hand", draft=False, title_style="centre", words=False, match=None,
-         match_strength=MATCH, primary=None, native=False, upscale="lanczos", voice=None):
+def clip(*a, **k):
+    """HERESY 3513: _clip, its working folder gone when it was stopped or fell (a full disk stayed full by its half-made pieces)."""
+    tmps = []
+    try:
+        return _clip(*a, tmps=tmps, **k)
+    except BaseException:
+        for t in tmps:
+            shutil.rmtree(t, ignore_errors=True)
+        raise
+
+
+def _clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics=False, between="cut", shape="16:9", titles=False, look="none", look_strength=1.0,
+          grain=0.0, vignette=0.0, every=False, halation=0.0, jitter=0.0, reframe="hand", draft=False, title_style="centre", words=False, match=None,
+          match_strength=MATCH, primary=None, native=False, upscale="lanczos", voice=None, span=None, tmps=None):
     """The clip cut from the shots' pictures in the song's time, with its sound; {file, shots, own, seconds}. A shot with no picture of its own
     shows the take's cover; in a take with none, its words and scene (the animatic's card, held still: what is still to picture).
     HERESY 1916: lyrics burns the sung lines in (rows: the take's Whisper timing); between: «cut», «black» or «flash» where a section changes;
@@ -1508,7 +1688,10 @@ def clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics=
     HERESY 2356 (Viktor 10.11.2026: «Видеографа лечи так, как качественнее, а не быстрее»): 24 fps, H3's own; upscale «lanczos» (a shot's video as
     H3 drew it, brought to the clip's size by Lanczos: no detail invented, no new face at a batch's seam) or «seedvr2» (SeedVR2's upscale where a shot
     has one); a shot's video shorter than its shot by at most STRETCH stretched to it (its frames evenly repeated), else its last frame held;
-    jitter at most JITTER_MAX; the settings written beside the clip (NAME.clip.settings) and into its own metadata (comment)."""
+    jitter at most JITTER_MAX; the settings written beside the clip (NAME.clip.settings) and into its own metadata (comment).
+    HERESY 3513: span, a part of the song ({t0, t1, …}, video_reel.pick): the film is that part alone, a reel in a file of its own (reel_path): its shots
+    cut to it, each playing on from where the part finds it, its lines and words in the part's own time, the title once as a lower third, the song's
+    sound from there with a short fade at each end."""
     if upscale not in UPSCALE:
         raise ValueError("the upscale: lanczos or seedvr2")
     jitter = min(JITTER_MAX, max(0.0, float(jitter or 0)))
@@ -1533,15 +1716,26 @@ def clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics=
     if not plan.get("exists"):
         raise ValueError("no plan for this take yet: Make the plan first")
     shots = plan["shots"]
-    out = clip_path(kit, name, shape, draft)
+    out = reel_path(kit, name, shape) if span else clip_path(kit, name, shape, draft)
     tmp = out.with_suffix(".part")
+    if tmps is not None:
+        tmps.append(tmp)
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
     end = max(float(plan.get("seconds") or 0), shots[-1]["t1"])
+    ground, fade = None, None
+    if span:                                             # HERESY 3513
+        t0, t1 = max(0.0, float(span["t0"])), min(end, float(span["t1"]))
+        if t1 - t0 < 1:
+            raise ValueError("the reel's part: a second of the song at least")
+        fade = video_reel.fades({"t0": t0, "t1": t1}, rows)
+        rows = video_reel.rows_in(rows, t0, t1)
+        shots = [dict(s, move=move_of(s, s["i"])) for s in video_reel.shots_in(shots, t0, t1)]
+        end = t1 - t0
     cuts = [0] + [round(s["t0"] * FPS) for s in shots[1:]] + [round(end * FPS)]   # in frames: the cuts land on whole frames, the sum is the song
     nice = ["nice", "-n", "10"] if shutil.which("nice") else []
     threads = str(max(2, min(8, (os.cpu_count() or 4) // 4)))
-    stills, parts, own, live, used = {}, [], 0, 0, []
+    stills, parts, own, live, used, moved = {}, [], 0, 0, [], []   # HERESY 3517: moved, the shots whose lips no longer fit their cut
     # HERESY 2326: the shots' share of the progress, the rest the last pass's (with words, a look, the film or a scaling it is encoded again whole)
     share = 0.45 if (lyrics or titles or (look and look != "none") or grain or vignette or halation or jitter or primary or (OW, OH) != (W, H)) else 0.9
     _tick(job, 0, stage="shots", at=0, of=len(shots))
@@ -1549,9 +1743,9 @@ def clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics=
     lens = [cuts[i + 1] - cuts[i] for i in range(len(shots))]
     melts = _melts_by(shots, lens, xd, lambda b: into(shots, b, between, every))   # HERESY 2243: each laid-over pass by its own kind
     ref, gains, spread = None, {}, []                   # HERESY 2249: the reference's palette, each picture's gains, the palettes before and after
-    if match is not None and 0 <= int(match) < len(shots) and shots[int(match)].get("frame"):
+    if match is not None and 0 <= int(match) < len(plan["shots"]) and plan["shots"][int(match)].get("frame"):   # HERESY 3513: the plan's shot, in the reel or not
         try:
-            ref = palette_of(frame_path(kit, name, shots[int(match)]["frame"]))
+            ref = palette_of(frame_path(kit, name, plan["shots"][int(match)]["frame"]))
         except (OSError, ValueError):
             ref = None
 
@@ -1590,6 +1784,12 @@ def clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics=
                     vid = None
                 if vid is not None:
                     break
+        late = 0.0
+        if vid is not None and lips_of(s):                  # HERESY 3517: it plays from the very second of the song it was filmed to; the cut moved off it: its picture
+            late = lips_late(s, (_secs(vid) or 0.0), plan["shots"][s["i"]]["t0"] if span else None)
+            if late is None:
+                vid = None
+                moved.append(s["i"] if span else i)
         if vid is not None:
             part = f"{i:04d}.mp4"
             thumb = None
@@ -1603,11 +1803,17 @@ def clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics=
             except (OSError, ValueError):
                 gv = ""
             have, k = _secs(vid) or 0.0, 1.0                 # HERESY 2356: a little short of the shot (one H3 pass), stretched to it
-            if 0 < have < n / FPS <= have * STRETCH + 1e-3:
-                k = n / FPS / have
+            full = max(n / FPS, float(s.get("whole") or 0)) if span else n / FPS   # HERESY 3513: stretched as its whole shot is in the clip
+            if 0 < have < full <= have * STRETCH + 1e-3 and not lips_of(s):   # HERESY 3517: lips are never stretched
+                k = full / have
+            skip = round((float(s.get("skip") or 0) if span else 0.0) * FPS + late * FPS)
+            if skip and have > 0:                            # HERESY 3513: a part begun past the end of a short video: its last frame, held, as the clip holds it there
+                skip = min(skip, max(0, int(have * k * FPS) - 2))
+            early = round(float(s.get("early") or 0) * FPS) if span and lips_of(s) else 0   # HERESY 3517: its shot stands sooner, its lips not before their second
             used.append({"i": i, "video": vid.name, "stretch": round(k, 4)})
             vf = (f"setpts={k:.5f}*PTS," if k > 1.0005 else "") + \
-                f"fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H}:(iw-{W})*{fx}:(ih-{H})*{fy},tpad=stop_mode=clone:stop_duration=15,format=yuv420p"
+                f"fps={FPS}," + (f"trim=start_frame={skip},setpts=PTS-STARTPTS," if skip else "") + f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H}:(iw-{W})*{fx}:(ih-{H})*{fy}," + \
+                (f"tpad=start_mode=clone:start_duration={early / FPS:.4f}," if early else "") + "tpad=stop_mode=clone:stop_duration=15,format=yuv420p"
             vf = ",".join(x for x in (gv, vf) if x)
             vf = ",".join(x for x in (vf, *_edges(shots, i, between, every)) if x).replace("{T}", f"{max(0.0, n / FPS - DIP):.3f}")   # HERESY 1916
             p = subprocess.run(nice + ["ffmpeg", "-v", "error", "-y", "-i", str(vid), "-an", "-vf", vf, "-frames:v", str(m), "-c:v", "libx264", *enc,
@@ -1626,6 +1832,9 @@ def clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics=
             except (OSError, ValueError):
                 src = None
         src, move = src or cover, move_of(s, i)
+        if src is None and span:                             # HERESY 3513: a reel is for showing: a quiet ground, never the storyboard's card
+            ground = ground or _quiet(tmp / "ground.jpg")
+            src = ground
         if src is None:
             card, move = tmp / f"card{i:04d}.jpg", "still"
             _frame(_ground(None), i, len(shots), s, plan.get("title") or name, labels or {}).resize((2 * CW, 2 * CH), Image.LANCZOS).save(card, quality=90)
@@ -1662,15 +1871,16 @@ def clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics=
         mine = {k: video_looks.user_face(video_fonts.path(kit, plan["font_" + k]), video_fonts.family(kit, plan["font_" + k]))
                 for k, on in (("titles", titles), ("lyrics", lyrics)) if on and plan.get("font_" + k)}
         styled = video_looks.build(style_id, OW, OH, end, plan.get("clip_title") or plan.get("title") or "", plan.get("author") or "", plan.get("verse") or "",
-                                   plan.get("credits") or "", rows, video_looks.sections_of(shots), plan.get("titles_parts", video_looks.PARTS0), bool(titles),
-                                   bool(lyrics), bool(words), mine)
+                                   plan.get("credits") or "", rows, video_looks.sections_of(shots), ("lower",) if span else plan.get("titles_parts", video_looks.PARTS0), bool(titles),
+                                   bool(lyrics), bool(words), mine, at={"lower": REEL_TITLE} if span else None)   # HERESY 3513
         (tmp / "look.ass").write_text(styled["ass"], encoding="utf-8")
         video_looks.lay(styled["faces"], tmp / "fonts")
         sung, heard, shown = styled["lines"], styled["heard"], len(styled["titles"])
     else:
         sung, heard = lyrics_ass(rows, tmp / "lyrics.ass", end, OW, OH, True, font=f_lyr) if lyrics and words else (lyrics_ass(rows, tmp / "lyrics.ass", end, OW, OH, font=f_lyr) if lyrics else 0, 0)   # HERESY 1916; 1917: in the clip's shape; 2248
-        shown = titles_ass(tmp / "titles.ass", end, OW, OH, plan.get("clip_title") or plan.get("title") or "", plan.get("credits") or "",
-                           plan.get("author") or "", plan.get("verse") or "", title_style, font=f_tit) if titles else 0   # HERESY 1948; 2246: the template, the author, the verse
+        shown = titles_ass(tmp / "titles.ass", end, OW, OH, plan.get("clip_title") or plan.get("title") or "", "" if span else plan.get("credits") or "",
+                           plan.get("author") or "", plan.get("verse") or "", "lower" if span else title_style, font=f_tit,
+                           **(dict(at=REEL_TITLE, lift=0.1 if sung else 0.0) if span else {})) if titles else 0   # HERESY 1948; 2246: the template, the author, the verse
     # HERESY 3475: how many sung lines are lit word by word; the others, Whisper timed no word of, are shown whole, and the page says so
     by_word = (styled["timed"] if styled else sum(1 for l in (tmp / "lyrics.ass").read_text(encoding="utf-8").splitlines() if "{\\k" in l)) if lyrics and words else None
     # HERESY 2394: libass finds the user's fonts there, the system's as before. HERESY 3005: the Studio's own DejaVu Sans laid beside them every
@@ -1703,13 +1913,21 @@ def clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics=
             "match": int(match) if ref is not None else None, "match_strength": round(float(match_strength), 3) if ref is not None else None,
             "fonts": {"titles": f_tit if shown else None, "lyrics": f_lyr if sung else None},   # HERESY 2394
             "voice": {"take": voice.get("take"), "at": voice.get("at"), "duck": voice.get("duck"), "lines": said} if voice else None,   # HERESY 2963
-            "shots": len(shots), "own": own, "live": live, "videos": used}
+            "shots": len(shots), "own": own, "live": live, "videos": used, **({"lips_moved": moved} if moved else {})}
+    if span:                                             # HERESY 3513
+        kept["reel"] = dict({k: span.get(k) for k in ("how", "section", "n")}, t0=round(t0, 2), t1=round(t1, 2), shape=shape, lyrics=bool(lyrics))
     meta = ["-metadata", "comment=" + json.dumps(kept, ensure_ascii=False, separators=(",", ":"))]
     ins, amap = voice_mix(voice) if voice else ([], ["-map", "1:a"])   # HERESY 2963: the song down under the voice and back, the voice over it
-    rc, err = _watched(nice + ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "list.txt", "-i", str(audio), *ins, "-map", "0:v", *amap,
+    cut = []
+    if span:                                             # HERESY 3513: the song from the part's start, its two fades
+        cut = ["-ss", f"{t0:.3f}", "-t", f"{end:.3f}"]
+        amap += ["-af", f"afade=t=in:st=0:d={fade[0]},afade=t=out:st={fade[1]}:d={fade[2]},apad", "-t", f"{cuts[-1] / FPS:.4f}"]
+    rc, err = _watched(nice + ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "list.txt", *cut, "-i", str(audio), *ins, "-map", "0:v", *amap,
                                *video, "-c:a", "aac", "-b:a", abr, *meta, "-shortest", "-movflags", "+faststart", "out.mp4"], str(tmp), job, end, share)   # HERESY 2326
     if rc != 0 or not (tmp / "out.mp4").is_file():
         raise RuntimeError("ffmpeg: " + (err.strip()[-300:] or "no output"))
+    if span:                                             # HERESY 3513: the reel of another part stays, aside; until here it stood in its place
+        _reel_aside(kit, name, out, kept["reel"])
     (tmp / "out.mp4").replace(out)
     part = settings_path(out).with_suffix(".settings-part")   # HERESY 2356: the settings beside the clip, whole or not at all
     part.write_text(json.dumps(kept, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -1727,9 +1945,19 @@ def clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics=
     return {"file": out.name, "shots": len(shots), "own": own, "live": live, "seconds": round(end, 2), "lines": sung, "between": between, "shape": shape,
             "titles": shown, "look": look if graded else "none", "film": {"grain": grain, "vignette": vignette, "halation": halation, "jitter": jitter} if film else None,
             "every": bool(every), "reframe": reframe, "draft": bool(draft), "size": [OW, OH], "title_style": title_style if shown else None,
+            "reel": kept.get("reel"),                    # HERESY 3513
             "words": heard if lyrics and words else None, "by_word": by_word, "titles_look": style_id if styled else None, "primary": bool(prim), "made_at": [W, H],   # HERESY 2248, 2250, 2252
             "fps": FPS, "upscale": upscale, "settings": settings_path(out).name,   # HERESY 2356
             "match": {"ref": int(match), "spread_before": _spread([a for a, _ in spread]), "spread_after": _spread([b for _, b in spread])} if ref is not None else None}
+
+
+def _quiet(out):
+    """HERESY 3513: the ground under a reel's words in a take with no picture and no cover: a soft dark light, nothing written on it."""
+    from PIL import Image
+    g = Image.new("RGB", (2, 3))
+    g.putdata([(74, 62, 52), (46, 48, 60), (96, 74, 58), (62, 54, 58), (34, 32, 40), (22, 22, 30)])
+    g.resize((1080, 1920), Image.BICUBIC).save(out, quality=92)
+    return out
 
 
 def _spread(ms):
@@ -1751,9 +1979,18 @@ def _words_in(rows, secs, t0, t1):
     rows = sorted((r for r in rows or [] if r.get("start") is not None and r.get("end") is not None), key=lambda r: r["start"])
     got, sec = [], ""
     for i, r in enumerate(rows):
-        mid = (float(r["start"]) + float(r["end"])) / 2
-        if t0 <= mid < t1:
-            got.append(r.get("text", ""))
+        a, b = float(r["start"]), float(r["end"])
+        mine, ws, tt = t0 <= (a + b) / 2 < t1, str(r.get("text") or "").split(), r.get("tt") or []
+        if (a < t0 < b or a < t1 < b) and len(ws) == len(tt) and any(tt):   # HERESY 3514: a cut inside a line whose words were timed: each piece its own words (the
+            at, here = a, []                                                # second had none: «music alone» to the Writer, and no hero in it)
+            for w, x in zip(ws, tt):
+                at = (float(x[0]) + float(x[1])) / 2 if x else at           # a dash was not timed: it goes with the word before it
+                here += [w] if t0 <= at < t1 else []
+            mine, text = any(re.search(r"\w", w) for w in here), " ".join(here)
+        else:
+            text = r.get("text", "")
+        if mine:
+            got.append(text)
             if not sec and i < len(secs):
                 sec = secs[i]
     return " / ".join(g for g in got if g), sec
@@ -1804,18 +2041,17 @@ def recut(kit, name, cuts, parents, rows=None, lyrics=""):
                     f = None
             if f:
                 s.update(frame=f, frame_from=src.get("frame_from"), frame_wh=src.get("frame_wh"))
-        if src.get("video") and p not in seen and abs(a - src["t0"]) < 0.01:   # HERESY 1868: its video with the piece that starts where it did
-            s["video"], s["video_from"] = src["video"], src.get("video_from")
-            if src.get("video_up"):                         # HERESY 1876b: and its upscale
-                s["video_up"], s["video_up_from"] = src["video_up"], src.get("video_up_from")
+        if src.get("video") and p not in seen and (abs(a - src["t0"]) < 0.01 or lips_of(src)):   # HERESY 1868: its video with the piece that starts where it did
+            s.update({k: src[k] for k in MADE if k in src})   # HERESY 1876b: and its upscale; 3517: its tries; one filmed to the voice knows its own second of the song
         seen.add(p)
         out.append(s)
-    kept = {s.get("video") for s in out}
+    kept = {f for s in out for f in videos_of(s)}           # HERESY 3517: every try
     for i, s in enumerate(old):                             # a shot no piece came of: its picture goes off, kept
         if i not in seen and s.get("frame"):
             _put_off(kit, name, s["frame"])
-        if s.get("video") and s["video"] not in kept:          # HERESY 1868: and a video no piece took
-            _put_video_off(kit, name, s["video"])
+        for f in videos_of(s):                               # HERESY 1868: and a video no piece took
+            if f not in kept:
+                _put_video_off(kit, name, f)
     _step(plan, _state(plan, "split" if len(out) > len(old) else "join" if len(out) < len(old) else "move"))   # HERESY 2268
     plan.update(shots=out, edited=time.time())
     plan.pop("exists", None)
@@ -1875,8 +2111,8 @@ def split_long(kit, name, rows=None, lyrics=""):
 # as a step, named, with the plan (so it outlives a reload, a restart, another browser): Undo goes a step back, Redo forward again, a new edit
 # drops the steps undone. What the machines made since (a shot's video and its upscale, a picture the Artist drew for a shot) is never taken back
 # by an undo of something else: it is carried into the state brought back by the shot's times. The clip's hero stays as chosen
-HIST = ("shots", "look", "brief", "clip_title", "credits", "author", "verse", "beats", "places", "font_titles", "font_lyrics", "titles_look", "titles_parts")   # HERESY 3475; 2356: the places; 2394: the fonts
-MADE = ("video", "video_from", "video_up", "video_up_from")
+HIST = ("shots", "look", "brief", "clip_title", "credits", "author", "verse", "beats", "places", "font_titles", "font_lyrics", "titles_look", "titles_parts", "world", "format")   # HERESY 3514: the shape; 3515: the ready look; 3475; 2356: the places; 2394: the fonts
+MADE = ("video", "video_from", "video_up", "video_up_from", "tries", "tries_from")   # HERESY 3517: the tries of a shot filmed to its voice
 
 
 def _state(plan, what):
@@ -1923,6 +2159,8 @@ def history(kit, name, redo=False):
             s.update({k: c[k] for k in MADE if k in c})
         elif c.get("video_up") and c.get("video") == s.get("video") and not s.get("video_up"):
             s.update({k: c[k] for k in ("video_up", "video_up_from") if k in c})
+        if s.get("video") in (c.get("tries") or []):       # HERESY 3517: the tries that came since stay beside the one in sight
+            s.update({k: c[k] for k in ("tries", "tries_from") if k in c})
         if c.get("frame") and not s.get("frame") and i != pic and (c.get("frame_from") or {}).get("by") == "frames":
             s.update({k: c[k] for k in ("frame", "frame_from", "frame_wh") if k in c})
     off = frames_dir(kit, name) / "off"                   # the pictures it brings back, from where they were put off
@@ -1934,15 +2172,15 @@ def history(kit, name, redo=False):
         if s.get("frame") and s["frame"] not in kept:
             _put_off(kit, name, s["frame"])
     sd = shots_dir(kit, name)                             # its shots' videos too, with their first frames and upscales
-    for f in {s.get("video") for s in shots if s.get("video")}:
+    for f in {f for s in shots for f in videos_of(s)}:    # HERESY 3517
         if f and SHOT_RE.fullmatch(f) and not (sd / f).is_file() and (sd / "off" / f).is_file():
             for q in [sd / "off" / f, (sd / "off" / f).with_suffix(".jpg")] + sorted((sd / "off").glob(Path(f).stem + "-up*.mp4")):
                 if q.is_file():
                     q.replace(sd / q.name)
-    vids = {s.get("video") for s in shots}
-    for s in plan["shots"]:
-        if s.get("video") and s["video"] not in vids:
-            _put_video_off(kit, name, s["video"])
+    vids = {f for s in shots for f in videos_of(s)}
+    for f in {f for s in plan["shots"] for f in videos_of(s)}:
+        if f not in vids:
+            _put_video_off(kit, name, f)
     plan["shots"] = shots
     if whole:
         for k in HIST[1:]:
@@ -1991,10 +2229,49 @@ def shot_video_path(kit, name, f, thumb=False):
 def _put_video_off(kit, name, f):
     if f and SHOT_RE.fullmatch(f):
         d = shots_dir(kit, name)
-        for p in [d / f, (d / f).with_suffix(".jpg")] + sorted(d.glob(Path(f).stem + "-up*.mp4")):   # HERESY 1876b: its upscales with it
+        for p in [d / f, (d / f).with_suffix(".jpg")] + sorted(d.glob(Path(f).stem + "-up*.mp4")) + [d / (Path(f).stem + "-first.jpg")]:   # HERESY 1876b: its upscales with it; 3514: the picture cropped for it
             if p.is_file():
                 (d / "off").mkdir(exist_ok=True)
                 p.replace(d / "off" / p.name)
+
+
+# ---- HERESY 3517: a shot filmed to its voice: three tries, one of them the shot's video. A shot's `tries` are their files in the order they came, `tries_from`
+# what is known of each; every one stays until the shot's video is taken off or filmed anew without the voice
+def lips_of(s):
+    """{t0, seed, stem}: where in the song a video filmed to the voice begins; None for any other."""
+    return (s.get("video_from") or {}).get("lips") if s.get("video") else None
+
+
+def videos_of(s):
+    return list(dict.fromkeys([f for f in [s.get("video")] + list(s.get("tries") or []) if f]))
+
+
+def lips_late(s, have, t0=None):
+    """How far into its video a shot filmed to the voice stands now, s: 0 as filmed, more when its cut has moved on; None when the shot is not wholly inside
+    it any more (the lips would sing something else)."""
+    late = float(s["t0"] if t0 is None else t0) - float(lips_of(s)["t0"])
+    long = float(s.get("whole") or float(s["t1"]) - float(s["t0"]))
+    return max(0.0, late) if late > -0.03 and late + long <= have + 0.1 else None
+
+
+@_setting
+def shot_try(kit, name, i, f):
+    """Another of the shot's tries in sight: the one the clip takes. No step of the history, as a video made is none."""
+    plan = get(kit, name)
+    s = _shot_of(plan, i)
+    if f not in (s.get("tries") or []):
+        raise ValueError("no such try of this shot")
+    shot_video_path(kit, name, f)
+    if s.get("video") != f:
+        known = s.setdefault("tries_from", {})
+        if s.get("video") in s["tries"]:
+            known[s["video"]] = {k: s[k] for k in MADE[1:4] if k in s}
+        for k in MADE[1:4]:
+            s.pop(k, None)
+        s.update(video=f, **(known.get(f) or {}))
+        plan.pop("exists", None)
+        _write(kit, name, plan)
+    return _auto(dict(plan, exists=True))
 
 
 def shot_video_set(kit, name, job):
@@ -2014,15 +2291,30 @@ def _shot_video_set(kit, name, job):
     if not hit:
         raise Moved("the shot's times changed")
     s = hit[0]
+    info = {k: job.get(k) for k in ("mode", "steps", "seed", "width", "height", "took_s", "gpu", "seconds_made", "first", "last")}   # 2361: its last frame
+    info["model"] = "MiniMax H3"
+    if job.get("lips"):                                  # HERESY 3517: into the shot's tries; the first to come is seen, the others wait beside it
+        info["lips"] = {"t0": float(job["lips"]["t0"]), "seed": job.get("seed"), "stem": job["lips"].get("stem")}
+        if out.name not in s.setdefault("tries", []):
+            s["tries"].append(out.name)
+        s.setdefault("tries_from", {})[out.name] = {"video_from": info}
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(out), "-frames:v", "1", "-vf", "scale=480:-2", str(out.with_suffix(".jpg"))], capture_output=True, timeout=120)
+    if job.get("lips") and s.get("video") in s["tries"]:
+        plan.pop("exists", None)
+        _write(kit, name, plan)
+        return _auto(dict(plan, exists=True))
+    if not job.get("lips"):                              # filmed anew without the voice: the tries off, kept
+        for f in s.pop("tries", None) or []:
+            if f != out.name:
+                _put_video_off(kit, name, f)
+        s.pop("tries_from", None)
     if s.get("video") and s["video"] != out.name:
         _put_video_off(kit, name, s["video"])
     if s.get("video") != out.name:                       # HERESY 1876b: a new video, no upscale of it yet
         s.pop("video_up", None)
         s.pop("video_up_from", None)
     s["video"] = out.name
-    s["video_from"] = {k: job.get(k) for k in ("mode", "steps", "seed", "width", "height", "took_s", "gpu", "seconds_made", "first", "last")}   # 2361: its last frame
-    s["video_from"]["model"] = "MiniMax H3"
+    s["video_from"] = info
     plan.pop("exists", None)
     _write(kit, name, plan)
     return _auto(dict(plan, exists=True))
@@ -2057,10 +2349,10 @@ def _shot_up_set(kit, name, video, up, info):
 def shot_video_off(kit, name, i):
     plan = get(kit, name)
     s = _shot_of(plan, i)
-    _put_video_off(kit, name, s.pop("video", None))
-    s.pop("video_from", None)
-    s.pop("video_up", None)                              # HERESY 1876b
-    s.pop("video_up_from", None)
+    for f in videos_of(s):                               # HERESY 3517: its tries with it
+        _put_video_off(kit, name, f)
+    for k in MADE:                                       # HERESY 1876b: its upscale too
+        s.pop(k, None)
     plan.pop("exists", None)
     _write(kit, name, plan)
     return _auto(dict(plan, exists=True))

@@ -195,7 +195,7 @@
     <button type="button" data-tab="write" data-tip="The Writer: lyrics and documents, with a language model beside you to write them">Writer</button>
     <button type="button" data-tab="post" data-tip="The Refiner: a take on a canvas of nodes: stems, remaster, upscale, MIDI and the mix">Refiner</button>
     <!-- HERESY 1255 (Viktor 08.10.2026: «RC3 завтра или послезавтра с Artist Early Preview»): the Artist's room opens -->
-    <button type="button" data-tab="artist" id="tabArtist" translate="no" data-tip="The Artist: pictures for your songs from a prompt of your own, square, wide and tall from one seed (an early preview)">Artist</button>
+    <button type="button" data-tab="artist" id="tabArtist" translate="no" data-tip="The Artist: pictures for your songs from a prompt of your own, square, wide and tall from one seed (beta)">Artist</button>
     <button type="button" data-tab="video" id="tabVideo" data-tip="The Videographer (beta): a take cut into shots at its sung lines, the look and every shot's scene written with the Writer; the moving pictures come with MiniMax H3">Videographer</button>   <!-- HERESY 1824 -->
     <button type="button" data-tab="train" data-tip="The Trainer: a LoRA for YuE2 from your own songs">Trainer</button>   <!-- HERESY 1167 (Viktor: «Просто "Trainer"»); 1849: last of the rooms, after the Videographer -->
   </nav>
@@ -244,10 +244,11 @@ Q6_K · 2.9 GB, Q5_K_M · 2.6 GB · smaller, less VRAM"></select></label>
         <!-- HERESY 1168 (Viktor 07.10.2026: «Может к хуям убираем из Композера VAE блок… Выбор VAE переносим в бар в спадающее меню
              прямо под выбор модели»): the decoder is the machine's, as the model is -->
         <label class="head-more-row"><span>VAE</span><select id="vaePick" class="theme-pick" aria-label="VAE" data-tip="The sound decoder for the songs to come. A take already made decodes again with another one from its card, in seconds.
-RS x3 v1 · ours: Standard grown three times and trained on music, the default
-RS x3 v2 · its second branch, trained with a gentler weight on the highs
+RS 256 · ours: the 256 chain, the Studio's decoder on an NVIDIA card
+RS x3 v2 · ours: Standard grown three times and trained on music, its second branch; the default elsewhere
+RS x3 v1 · its first branch, comes with the install
 Standard · m-a-p's decoder, released with YuE2
-Ours run in float32 only, slower than Standard"></select></label>
+RS x3 runs in float32 only, slower than Standard"></select></label>
         <!-- HERESY 2625 (Viktor 15.11.2026: «можешь прикрутить селектор прямо в бар Студии под VAE»): the transcriber's precision, F32 the default -->
         <label class="head-more-row" id="ssPrecRow" hidden><span>Ear</span><select id="ssPrecPick" class="theme-pick" aria-label="Transcriber precision" data-tip="SheetSage2 and MERT, the ear that writes a score from a recording (covers, the Library's sheet, the Trainer's set): F32 as m-a-p made them, the default; Q8_0 is 1.6 GB lighter on the card, its notes 95 % alike on our Ring of twenty, the tempo a beat apart at times. Refined always reads on F32"><option value="f32">F32</option><option value="q8">Q8_0 · lighter</option></select></label>
         <div class="head-more-items">
@@ -617,6 +618,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <label class="check"><input type="checkbox" data-def-check="yue2.dblPlay" data-def-off="off" /> <span>A double-click on a card plays or stops it</span></label>
           <label class="check"><input type="checkbox" data-def-check="yue2.tailGuard" data-def-on="on" /> <span>New takes have their end checked (tail guards)</span></label>   <!-- HERESY 2056 -->
           <label class="check" data-tip="Whisper listens to each new song with lyrics. When it does not hear two lines or more, the song is sung once more with the same score and settings and new seeds. Both takes stay; a second singing takes as long as the first. Whisper mishears dense rap, so such songs may be sung again for nothing"><input type="checkbox" data-def-check="yue2.singAgain" data-def-on="on" /> <span>Sing a new song once more when its words are lost</span></label>   <!-- HERESY 3487 -->
+          <label class="check" data-tip="When a new instrumental is ready, its voice is split off as the Refiner does it (BS-Roformer) and measured; where one is heard, the take says so and asks whether to sing it again. It is the last of the Studio's jobs: it waits for a card with room, and leaves it as soon as a song or another job needs it. It can be wrong: of 120 clean instrumentals it named 10, and of 72 with a voice it missed 1. By itself it is on only where a card the Studio does not sing on has room for it. Turned on elsewhere, it works between the songs on the Studio's own card, if about 17 GB are free there, or else on the processor, tens of minutes a song, and stands still while a song is sung"><input type="checkbox" id="voiceGuard" data-def-check="yue2.voiceGuard" data-def-on="on" /> <span>Listen for a voice in new instrumentals</span></label>   <!-- HERESY 3530 -->
           <label class="check" data-tip="A live spectrum of what plays, faint behind the player's buttons: the lows on the left (25 Hz), the highs on the right (20 kHz), rising from the player's foot; drawn from the take's own spectrum in step with the playhead, it never touches the sound; it rests when nothing plays"><input type="checkbox" data-def-check="yue2.liveSpectrum" data-def-off="off" /> <span>Live spectrum behind the player</span></label>   <!-- HERESY 2354 -->
         </div>
       </section>
@@ -624,10 +626,14 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
         <h4 class="mini def-h">Decoders</h4>
         <!-- HERESY 2307: the decoders the Studio offers, at most three, ours by default -->
         <div class="field"><span class="label">Decoders offered (up to three)</span>
-          <div class="look-checks" id="vaeActive" data-tip="Which VAE decoders the Studio offers wherever a VAE is chosen: up to three, at least one. Ours by default, RS x3 v1 and v2; Standard (m-a-p) can be added"></div></div>
+          <div class="look-checks" id="vaeActive" data-tip="Which VAE decoders the Studio offers wherever a VAE is chosen: up to three, at least one. Ours by default, the RS x3 that are here; Standard (m-a-p) can be added"></div></div>
         <h4 class="mini def-h">Expert settings</h4>
         <div class="look-checks">
           <label class="check" data-tip="The Musician's Sampling in full: the wide ranges of every number and the knobs a preset leaves alone (Top-k, the repetition penalty and its window, the tokens under their locks, Also render with, the sound decode, long songs). The same switch stands at the Sampling's foot"><input type="checkbox" data-def-check="yue2.samplingExpert" data-def-on="1" /> <span>Expert sampling in the Musician</span></label>   <!-- HERESY 3124 -->
+        </div>
+        <h4 class="mini def-h">Radio</h4>   <!-- HERESY 3519: kept by the lab (user/radio/switch.json), heresy-broadcaster.js; in plain sight, for it is a room and no expert's knob -->
+        <div class="look-checks">
+          <label class="check" data-tip="Your own radio: up to eight channels play your songs day and night, on a page of their own for listeners and in any radio player. A room of its own opens from the bar, right of the Librarian, and every take gets headphones: on the air or off it. Off, neither shows; a channel that is on the air plays on until you switch it off in its room"><input type="checkbox" id="radioOn" disabled /> <span>Broadcaster (experimental)</span></label>
         </div>
         <h4 class="mini def-h def-x">Experimental (2.2.0)</h4>
         <div class="look-checks">
@@ -635,7 +641,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <label class="check def-x" data-tip="Expert: a WAV or FLAC you download or export carries its take's card inside (the passport and the recipe: title, style, lyrics, the score, the seeds, the model, the decoder, the sampling, the preset, the adapters by name), and a WAV or FLAC with such a card, imported, becomes a take with its card whole, ready to be sung again. Nothing of your folders goes in, and an unpublished voice goes by a neutral name. Off, downloads, exports and imports are as 2.1.0 has them"><input type="checkbox" data-def-check="yue2.takeCards" data-def-on="1" /> <span>Take cards in WAV and FLAC (2.2.0, experimental)</span></label>
           <label class="check def-x" data-tip="Experimental: the compare window opens on one checked take too, what compares versions put away. Off, the compare window wants two takes as before. Its spectrum and harmonics stand in every compare window, one take or many"><input type="checkbox" data-def-check="yue2.cmpOne" data-def-on="1" /> <span>Compare window with one take (2.2.0, experimental)</span></label>   <!-- HERESY 3313: shown with Expert sampling on, beside 3172's and 3186's -->   <!-- HERESY 3186 (2.2.0): shown with Expert sampling on, beside 3172's -->
           <label class="check def-x" data-tip="Experimental: adds «Send to VirtualDJ» to a take's menu, and a button while two takes are checked. The Studio copies the take and the one it was made from into the export folder, then asks VirtualDJ to load them on deck A and deck B. It never starts playback. VirtualDJ's own OSC receiver must be on, on the same port"><input type="checkbox" id="vdjOn" disabled /> <span>Send to VirtualDJ (experimental)</span></label>   <!-- HERESY 3483 -->
-          <label class="check def-x" data-tip="Experimental: a guide walks with you through the Studio, room by room: it lights the thing it speaks of and says what it is for, in English and in Russian, in text for now. Once on: ☰ › Guided Tour, or Shift+F1. Off, the Studio neither shows it nor reads its files"><input type="checkbox" data-def-check="yue2.guidedTour" data-def-on="1" /> <span>Guided Tour (experimental)</span></label>   <!-- HERESY 3488 -->
+          <label class="check def-x" data-tip="Experimental: a guide walks with you through the Studio, room by room: it lights the thing it speaks of and says aloud what it is for, in English and in Russian. Once on: ☰ › Guided Tour, or Shift+F1. Off, the Studio neither shows it nor reads its files"><input type="checkbox" data-def-check="yue2.guidedTour" data-def-on="1" /> <span>Guided Tour (experimental)</span></label>   <!-- HERESY 3488 -->
         </div>
         <!-- HERESY 3483: the switch above and these fields are kept by the lab (user/virtualdj.json), heresy-virtualdj.js; shown while it is on -->
         <div class="vdj-set def-x" id="vdjSet" hidden>
@@ -904,7 +910,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
          as its last whole run found it; a part not whole fetched again from here (a download cut short goes on where it stopped);
          the extras each asked with its size (heresy-weights.js over the lab's weights.py, which runs heresy/fetch-heresy.sh) -->
     <div class="card wide eg-models" id="modelsCard">
-      <h3>Models and LoRAs <span class="info" tabindex="-1" role="img" aria-label="About models and LoRAs" data-tip="What the Studio downloads beside itself: the decoders, Whisper, the stems' models, UniverSR and the LoRAs, which the install brings, and the extras you ask for. Each file comes from Hugging Face at the revision the release pins and is checked against its size; a download cut short goes on where it stopped. Nothing is downloaded until you press Fetch."></span></h3>
+      <h3>Models and LoRAs <span class="info" tabindex="-1" role="img" aria-label="About models and LoRAs" data-tip="What the Studio downloads beside itself. The install brings the model, two decoders and the transcriber; the other decoders, Whisper, the stems' models, UniverSR, the LoRAs and the extras come when you ask. Each file comes from Hugging Face at the revision the release pins and is checked against its size; a download cut short goes on where it stopped. Nothing is downloaded until you press Fetch."></span></h3>
       <p class="upd-line wt-line" id="wtLine">Asking the lab…</p>
       <div class="wt-top-prog" id="wtProg" hidden></div>   <!-- HERESY 1302: the progress of «what is missing» -->
       <h4 class="lora-sub">What the install brings</h4>
@@ -2537,7 +2543,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
        take in hand -->
   <section class="col artist-col is-hidden" id="view-artist">
     <!-- HERESY 2584 (UIX audit №70): the room's words in its (i), the head one line -->
-    <div class="col-head post-head artist-head"><h2 id="arRoomName" translate="no">Artist</h2><span class="info ar-about" tabindex="-1" role="img" aria-label="pictures for your songs from a prompt of your own: square, wide and tall from one seed, painted by Qwen-Image" data-tip="pictures for your songs from a prompt of your own: square, wide and tall from one seed, painted by Qwen-Image"></span><span class="ar-badge" data-tip="An early preview: what is here works; a canvas with layers and the title written on the cover come in the releases after">Early preview</span>
+    <div class="col-head post-head artist-head"><h2 id="arRoomName" translate="no">Artist</h2><span class="info ar-about" tabindex="-1" role="img" aria-label="pictures for your songs from a prompt of your own: square, wide and tall from one seed, painted by Qwen-Image" data-tip="pictures for your songs from a prompt of your own: square, wide and tall from one seed, painted by Qwen-Image"></span><span class="ar-badge" data-tip="Beta: we paint our covers here, and it is still growing; what it keeps and how it looks may change in a later release.">beta</span>
       <span class="post-take" id="arTake" translate="no"></span><span class="col-note" id="arTakeNote">pick a take on the right to give it a cover</span></div>
     <!-- HERESY 1271 (Viktor 09.10.2026: «Канвас комнаты Художника можно разделить на три колонки, каждая регулируется по ширине. В левой
          промптинг с параметрами. В средней проявка изображения и активное выбранное как в InvokeAI, и ниже данные по прогону самого
@@ -2903,6 +2909,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       <div class="vd-findmain"><div class="vd-find"><input type="search" id="vdFind" autocomplete="off" data-tip="Words of a take's title or its style; a take picked opens its plan here" placeholder="Find a take: words of its title or style" aria-label="Find a take: words of its title or style" /></div>
         <div class="vd-found" id="vdFound"></div></div></div></div>
     <div class="vd-bar"><span class="vd-take" id="vdTake" translate="no"></span>
+      <button type="button" class="btn small" id="vdFilm" aria-haspopup="dialog" data-tip="Four questions, who the hero is, what look, what shape, the words on the screen or not, and the Studio goes on by itself: the plan, the scenes, the pictures, the motion and the cut, on one card">Film it for me</button>   <!-- HERESY 3514 -->
       <button type="button" class="btn small icon-only" id="vdMake" aria-label="Make the plan" data-tip="Make the plan" data-ui="wand-sparkles"></button>   <!-- HERESY 2589 (UIX audit №79): the bar's words as icons -->
       <button type="button" class="btn small icon-only" id="vdWrite" aria-label="Write the scenes" data-tip="Write the scenes" data-ui="pen-line"></button>
       <select id="vdCutsOn" class="vd-move vd-cutson" aria-label="Cuts" data-tip="How the cuts between shots meet the music: as sung, where the words fall; on the sections, each change of section where the take's music itself changes (on its bar line or beat when one is that near), else on the nearest bar; on the beat, the sections so, then every other cut on the nearest beat within 0.3 s. No shot under 1.5 s, the times as sung kept beside them; Ctrl+Z on the timeline takes a change back. The beats and the bars heard stay on the timeline's ruler, a cut on one lit"><option value="off">Cuts as sung</option><option value="sections">Cuts on the sections</option><option value="beats">Cuts on the beat</option></select>   <!-- HERESY 1947; 2262: how strictly -->
@@ -2910,8 +2917,9 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       <button type="button" class="btn ghost small icon-only" id="vdExport" data-ui="file-text" aria-label="Storyboard (.md)"></button>
       <button type="button" class="btn ghost small icon-only" id="vdEditZip" data-tip="The plan as an editor's project in one zip: an OpenTimelineIO timeline and an EDL for DaVinci Resolve or Kdenlive, the sung lines as subtitles, every shot's video or picture and the take's sound" data-ui="file-archive" aria-label="Editor (.zip)"></button>   <!-- HERESY 1946 -->
       <span class="vd-status mono" id="vdStatus"></span></div>
+    <div class="vd-filmline" id="vdFilmLine" role="status" hidden></div>   <!-- HERESY 3514: where «Film it for me» stands -->
     <!-- HERESY 2590 (UIX audit №82): no take or no plan said in the middle, with its one next step -->
-    <div class="vd-empty" id="vdEmpty" hidden><p class="vd-empty-say" id="vdEmptySay"></p><button type="button" class="btn primary" id="vdEmptyGo"></button></div>
+    <div class="vd-empty" id="vdEmpty" hidden><p class="vd-empty-say" id="vdEmptySay"></p><div class="vd-empty-ways"><span class="vd-empty-way"><button type="button" class="btn primary" id="vdEmptyGo"></button><span class="row-hint" hidden>the shots by hand, step by step</span></span><span class="vd-empty-way"><button type="button" class="btn" id="vdEmptyFilm" hidden>Film it for me</button><span class="row-hint" hidden>four questions, then the Studio does it all</span></span></div></div>
     <div id="vdBody" hidden>
       <!-- HERESY 1940 («Всё полотенце ниже канваса давай оформим как-то секционно… "кадры"… под блоком КАДРЫ в режим Tabs»): three sections, one in sight -->
       <!-- HERESY 1961 (Viktor 30.10.2026: «настаиваю на внутренних комнатах/вкладках в Видеографе, чтобы всё было на одном едином канвасе в 1080p»): four inner rooms, the edit page the first -->
@@ -2920,16 +2928,22 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
            under 1600 px one of them, a switch in each head; one sound in the room -->
       <div class="vd-monitors" id="vdMonitors" data-one="src">
         <section class="vd-mon" id="vdMonSrc" aria-label="Animatic and clip">
-          <div class="vd-mon-head"><span class="vd-seg" role="tablist" aria-label="The left viewer"><button type="button" role="tab" class="vd-segb" data-vdsrc="animatic" aria-selected="false" data-tip="The animatic in this viewer">Animatic</button><button type="button" role="tab" class="vd-segb" data-vdsrc="clip" aria-selected="true" data-tip="The clip in this viewer">Clip</button></span><span class="vd-gap"></span>
+          <div class="vd-mon-head"><span class="vd-seg" role="tablist" aria-label="The left viewer"><button type="button" role="tab" class="vd-segb" data-vdsrc="animatic" aria-selected="false" data-tip="The animatic in this viewer">Animatic</button><button type="button" role="tab" class="vd-segb" data-vdsrc="clip" aria-selected="true" data-tip="The clip in this viewer">Clip</button><button type="button" role="tab" class="vd-segb" data-vdsrc="reel" aria-selected="false" hidden data-tip="The reel in this viewer">Reel</button></span><span class="vd-gap"></span>
             <button type="button" class="btn ghost small vd-light" id="vdLight" aria-pressed="false" hidden data-tip="The clip's light copy (720 p, under 3 Mbit/s) for a slow link, as over a VPN; pressed again, the full clip. Made by itself after a heavy clip, or here on asking; the download stays the full clip">Light copy</button>
-            <a class="btn ghost small icon-only vd-get" id="vdAnimGet" download hidden aria-label="The animatic as an MP4" data-tip="The animatic as an MP4" data-ui="download"></a><a class="btn ghost small icon-only vd-get" id="vdClipGet" download hidden aria-label="The clip as an MP4, the full one" data-tip="The clip as an MP4, the full one" data-ui="download"></a>
+            <a class="btn ghost small icon-only vd-get" id="vdAnimGet" download hidden aria-label="The animatic as an MP4" data-tip="The animatic as an MP4" data-ui="download"></a><a class="btn ghost small icon-only vd-get" id="vdClipGet" download hidden aria-label="The clip as an MP4, the full one" data-tip="The clip as an MP4, the full one" data-ui="download"></a><a class="btn ghost small icon-only vd-get" id="vdReelGet" download hidden aria-label="The reel as an MP4" data-tip="The reel as an MP4" data-ui="download"></a>   <!-- HERESY 3513 -->
             <span class="vd-one" role="group" aria-label="One viewer"><button type="button" class="btn ghost small" data-vdone="src" aria-pressed="true" data-tip="The left viewer: the animatic or the clip (on a screen under 1600 px one viewer at a time)">Animatic · clip</button><button type="button" class="btn ghost small" data-vdone="prog" aria-pressed="false" data-tip="The edit's program viewer (on a screen under 1600 px one viewer at a time)">Editing</button></span></div>
           <div class="vd-mon-body" id="vdSrcBody">
             <!-- HERESY 1837: the animatic, the plan in the song's time; 1838: the clip, cut from the shots' pictures -->
             <div class="vd-anim" id="vdAnim" hidden><video id="vdAnimVideo" controls preload="metadata" playsinline></video></div>
             <div class="vd-anim" id="vdClipBox" hidden><video id="vdClipVideo" controls preload="metadata" playsinline></video></div>
+            <div class="vd-anim" id="vdReelBox" hidden><video id="vdReelVideo" controls preload="metadata" playsinline></video></div>   <!-- HERESY 3513 -->
             <p class="vd-mon-none" id="vdSrcNone" hidden></p>
           </div>
+          <!-- HERESY 3513: the part of the song the reel shows, another one, its words on or off; and MiniMax H3's licence where a film holds a shot of it -->
+          <div class="vd-reelbar" id="vdReelBar" hidden><span class="vd-reelsay mono" id="vdReelSay" translate="no"></span><span class="vd-gap"></span>
+            <button type="button" class="btn ghost small" id="vdReelPart" aria-haspopup="menu" data-tip="Another part of the song, from the playhead, or another shape: the reel is made again, the one before it kept aside">Another part ▾</button>
+            <button type="button" class="btn ghost small icon-only" id="vdReelLyrics" aria-pressed="true" data-ui="mic-vocal" aria-label="Lyrics on the reel" data-tip="The sung words on the reel, lit as they are sung; pressed again, a reel without them. It is made again at once"></button></div>
+          <p class="vd-h3say row-hint" id="vdH3Say" hidden>Filmed by MiniMax H3: say it is machine-made when you post it. Its licence does not allow showing it in the EU, the UK, South Korea or the USA.</p>
         </section>
         <section class="vd-mon" id="vdMonProg" aria-label="Editing">
           <div class="vd-mon-head"><span class="vd-mon-name">Editing</span><span class="vd-gap"></span>
@@ -2978,7 +2992,8 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <label class="field"><span class="label">Credits</span><textarea id="vdCredits" rows="2" maxlength="1000" translate="no" data-tip="The closing lines over the clip's last seconds, one a line: who sang, wrote, painted, shot"></textarea></label>
           <label class="field" data-tip="Who wrote the song, in a smaller line under the title"><span class="label">Author</span><input type="text" id="vdAuthor" maxlength="200" translate="no" autocomplete="off" /></label>
           <label class="field" data-tip="The verse's address under the title, as John 1:5"><span class="label">Bible verse</span><input type="text" id="vdVerse" maxlength="200" translate="no" autocomplete="off" /></label></div>   <!-- HERESY 1948; 2246: the author and the verse -->
-        <h4 class="mini">The look of the clip</h4>
+        <div class="vd-lookhead"><h4 class="mini">The look of the clip</h4>
+          <button type="button" class="btn ghost small" id="vdWorlds" aria-haspopup="dialog" data-tip="Twelve places with their colours and their pace, each a card with a picture: a stage, a roof, a shore, rain… One press fills Where, Colours and Through the song; who is in it stays yours">Ready looks…</button></div>   <!-- HERESY 3515 -->
         <div class="vd-look">
           <label class="field"><span class="label">Who is in it</span><textarea id="vdLook-characters" rows="2" translate="no" data-tip="Who is in the clip: each person as they look, the same in every shot"></textarea></label>
           <label class="field"><span class="label">Where</span><textarea id="vdLook-setting" rows="2" translate="no" data-tip="Where the clip happens"></textarea></label>
@@ -2988,6 +3003,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
         <div class="vd-hero-row"><span class="label">The hero</span><div class="vd-hero" id="vdHero"></div></div>   <!-- HERESY 1913: the same face through the clip -->
         <div class="vd-look">   <!-- HERESY 2356: the places in a frame; the hero in his own words, and his skin -->
           <label class="field"><span class="label">Places in a frame</span><select id="vdPlaces" aria-label="Places in a frame" data-tip="How the pictures hold the clip's places: several in one frame, as slices side by side, or one place in each frame (the Writer is asked for one place then)"><option value="slices">Several places in a frame (slices)</option><option value="one">One place per frame</option></select></label>
+          <label class="field"><span class="label">Shape of the pictures</span><select id="vdFormat" aria-label="Shape of the pictures" data-tip="The shape the Artist paints the shots in and MiniMax H3 films them in; the clip's own list opens on it. A picture of another shape is cropped around its subject, or painted again when you ask"><option value="16:9">wide 16:9</option><option value="9:16">upright 9:16</option><option value="1:1">square 1:1</option></select></label>   <!-- HERESY 3514 -->
           <div class="field" id="vdHeroWordsBox" hidden><span class="label">The hero in words</span><textarea id="vdHeroWords" rows="2" translate="no" data-tip="The hero picture's own words: the one line about him in every prompt, Qwen-Image 2.1's, 2512's and MiniMax H3's"></textarea>
             <button type="button" class="btn ghost small" id="vdHeroSkin" data-vdheroskin="1" aria-pressed="true" data-tip="Pressed: the hero has a person's skin, and 2512 lays its Skin Detailer over him; not pressed: wood, clay, a puppet or a creature, no Skin Detailer">Human skin</button></div>   <!-- HERESY 2995: 2361's «Hero as the last frame» removed -->
         </div>
@@ -2996,11 +3012,13 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
         <div class="vd-panebar">
         <button type="button" class="btn ghost small" id="vdAnimatic" data-tip="The plan seen in the song's time: a frame a shot (its words and scene) over the shot's own picture, else the take's cover, with its sound, as an MP4. Made on the processor, no picture model.">Animatic</button>
         <button type="button" class="btn ghost small" id="vdClip" data-tip="The clip cut from the shots' pictures in the song's time, each with a slow camera move as its scene's camera says; a shot without a picture of its own shows the take's cover, or its words and scene when the take has none. Made on the processor, no video model.">Clip</button>
+        <button type="button" class="btn ghost small" id="vdReel" data-tip="The strongest part of the song, a chorus first, 15 to 30 seconds upright (1080 × 1920), ready to post: the shots' pictures and videos, the sung words lit as they are sung, the title at its start. One press makes it; under its picture you choose another part, another shape or no words">Reel</button>   <!-- HERESY 3513 -->
+        <button type="button" class="btn ghost small" id="vdFilmStop" hidden data-tip="Stops the clip or the reel being made; the one before it stays">Stop</button>
         <button type="button" class="btn ghost small icon-only" id="vdClipTitles" aria-pressed="false" data-tip="The song's title over the clip's first seconds and the credits over its last ones, both as written in «The idea and the look»" data-ui="captions" aria-label="Titles on the clip"></button>   <!-- HERESY 1948 -->
         <button type="button" class="btn ghost small icon-only" id="vdClipLyrics" aria-pressed="false" data-tip="The sung lines burnt into the clip, each in its own time from the take's timing, at the foot of the picture" data-ui="mic-vocal" aria-label="Lyrics on the clip"></button>   <!-- HERESY 1916 -->
         <select id="vdClipWords" class="vd-move" aria-label="How the lyrics show" data-tip="How the sung lines show: a whole line at a time, or word by word, each word lit warm gold as it is sung (Whisper's own time for each word it heard, the rest shared between them)"><option value="lines">lyrics: whole lines</option><option value="words">lyrics: word by word</option></select>   <!-- HERESY 2248 -->
         <select id="vdClipTitleStyle" class="vd-move" aria-label="The titles' template" data-tip="Where the title stands: in the middle of the picture, as a lower third on a dark band at the left of the foot, or small in the top corner; the author and the verse go in a smaller line under it"><option value="centre">titles in the middle</option><option value="lower">a lower third</option><option value="corner">titles in the corner</option></select>   <!-- HERESY 2246 -->
-        <button type="button" class="btn ghost small" id="vdTitleLook" data-tip="How the title, the sung lines, the lower third, the section markers and the end card look: seven designed looks, each shown on this clip's own picture, or plain; kept with the clip">The look of the words</button>   <!-- HERESY 3475 -->
+        <button type="button" class="btn ghost small" id="vdTitleLook" data-tip="How the title, the sung lines, the lower third, the section markers and the end card look: five designed looks, each shown on this clip's own picture, or plain; kept with the clip">The look of the words</button>   <!-- HERESY 3475 -->
         <select id="vdClipBetween" class="vd-move" aria-label="Between sections" data-tip="How the clip passes between shots: a plain cut, through black, a flash of white, a dissolve, through white, a push (the next shot sliding the last one out) or a zoom; where, the next picker says, and a shot can choose its own on its card"><option value="cut">a cut</option><option value="black">through black</option><option value="flash">a flash</option><option value="dissolve">a dissolve</option><option value="white">through white</option><option value="push">a push</option><option value="zoom">a zoom</option></select>   <!-- HERESY 1949; 2243 -->
         <select id="vdClipEvery" class="vd-move" aria-label="Where the passes fall" data-tip="Where the passes fall: only where a section of the song changes, or at every cut"><option value="sections">at the sections</option><option value="every">at every cut</option></select>   <!-- HERESY 2243 -->
         <select id="vdClipShape" class="vd-move" aria-label="The clip's shape" data-tip="The clip's shape and where it goes: wide 16:9 (1920 × 1080) for a screen, tall 9:16 (1080 × 1920) for Shorts, Reels and stories, square 1:1 (1080 × 1080), YouTube 4K (3840 × 2160), Telegram (1280 × 720, a lighter file); each is a clip of its own, the pictures cropped to it"><option value="16:9">16:9 wide</option><option value="9:16">9:16 tall</option><option value="1:1">1:1 square</option><option value="4k">YouTube 4K</option><option value="tg">Telegram 720p</option></select>   <!-- HERESY 1917; 2244 -->
@@ -3094,9 +3112,10 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
                from a small overlay of its own, as the take's menu offers them -->
           <span class="coll-group coll-pl-wrap" role="group" aria-label="Playlist">
             <button type="button" class="btn ghost small icon-btn" id="collPlBtn" data-ui="playlist" aria-haspopup="dialog" aria-expanded="false" aria-label="Add to playlist" data-tip="Add the checked to the playlist: first, last or anywhere in it, or into an album"></button>
-            <span class="coll-pl-pop" id="collPlPop" role="dialog" aria-label="Add to playlist" hidden></span></span>
+            <span class="coll-pl-pop" id="collPlPop" role="dialog" aria-label="Add to playlist" hidden></span>
+            <button type="button" class="btn ghost small icon-btn" id="collRadio" data-ui="headphones" aria-haspopup="true" aria-label="Radio" data-tip="The checked on the air or off it: a channel of the Broadcaster, next in its queue, never" hidden></button></span>   <!-- HERESY 3519: the radio, beside the playlist -->
           <span class="coll-group" role="group" aria-label="Compare">   <!-- HERESY 1415 -->
-            <button type="button" class="btn ghost small icon-btn" id="collCompare" data-ui="cols-2" aria-label="Compare" data-tip="Compare the checked ones, two to twelve, in one player from the same second"></button>
+            <button type="button" class="btn ghost small icon-btn" id="collCompare" data-ui="cols-2" aria-label="Compare" data-tip="Compare the checked ones, 2 to 24, in one player from the same second"></button>
             <button type="button" class="btn ghost small icon-btn" id="collVdj" data-ui="disc" aria-label="Send to VirtualDJ" data-tip="Send the two checked takes to VirtualDJ: the first one checked on deck A, the second on deck B" hidden></button></span>   <!-- HERESY 3483 -->
           <span class="coll-group" role="group" aria-label="Checks">   <!-- HERESY 1843 -->
             <button type="button" class="btn ghost small icon-btn" id="collSung" data-ui="spell-check" aria-label="Sung to the end?" data-tip="Sung to the end? Whisper times the checked takes' lyrics one after another (on the processor, a minute or two each) and says, for each, whether its last lines were heard"></button></span>
@@ -3508,6 +3527,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-score.js"></script>
 <script src="heresy-presets.js"></script>
 <script src="heresy-collection.js"></script>
+<script src="heresy-broadcaster.js"></script>   <!-- HERESY 3519: the radio's button in the bar, the headphones on the takes -->
 <script src="heresy-virtualdj.js"></script>   <!-- HERESY 3483: a take and its original onto VirtualDJ's decks -->
 <script src="heresy-textprep.js"></script>
 <script src="heresy-lyrics.js"></script>
@@ -3531,6 +3551,11 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-topology.js"></script>   <!-- HERESY 2085: Engine → Hardware → Topology -->
 <script src="heresy-perf.js"></script>   <!-- HERESY 1821 -->
 <script src="heresy-video.js"></script>   <!-- HERESY 1824 -->
+<script src="heresy-video-reel.js"></script>   <!-- HERESY 3513 -->
+<script src="heresy-video-worlds.js"></script>   <!-- HERESY 3515 -->
+<script src="heresy-video-hero.js"></script>   <!-- HERESY 3516 -->
+<script src="heresy-video-lips.js"></script>   <!-- HERESY 3517 -->
+<script src="heresy-video-film.js"></script>   <!-- HERESY 3514 -->
 <script src="heresy-guide.js"></script>
 <script src="heresy-tour.js"></script>   <!-- HERESY 3488: the Guided Tour, its keys before app.js's -->
 <script src="heresy-daw.js"></script>
@@ -3542,6 +3567,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-eqlib.js"></script>   <!-- HERESY 3289: the Studio's one equalizer library (its bands, presets and arithmetic; lab/eqlib.py its twin), before the players' sound -->
 <script src="heresy-rsaudio.js"></script>   <!-- HERESY 2835 · 2837: RuachStudioAudio, the players' sound: the take, or it raised and clipped as the old Peak clip did; no Web Audio in the players -->
 <script src="heresy-eq.js"></script>   <!-- HERESY 3288 · 3289: the players' equalizer, bypassed until chosen (the player and the compare window), no Web Audio -->
+<script src="heresy-voiceguard.js"></script>   <!-- HERESY 3530: a voice heard in an instrumental: the mark on its card and its two buttons -->
 <script src="heresy-autoeq.js"></script>   <!-- HERESY 3476: the auto-EQ: the Composer's switch, the EQ Transformation Preview, the card's versions B -->
 <script src="heresy-ears.js"></script>   <!-- HERESY 3313: the compare window's «two ears», the lab's layouts played by plain <audio>, no Web Audio -->
 <script src="heresy-cmpspec.js"></script>   <!-- HERESY 3313: one version's spectrum as it plays and its harmonics, the lab's measures drawn -->
@@ -3550,6 +3576,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-pianoteq.js"></script>
 <script src="heresy-ptq-engine.js"></script>   <!-- HERESY 1986: Engine → Pianoteq -->
 <script src="heresy-nam.js"></script>   <!-- HERESY 2987: the Refiner's Amp (NAM), its list of captures -->
+<script src="heresy-analog.js"></script>   <!-- HERESY 3518: the analog gateway in Audio I/O: find the loop, the gear's passport, Stop -->
 <script src="heresy-lineage.js"></script>
 <script src="heresy-https.js"></script>   <!-- HERESY 1985: the Studio over https -->   <!-- HERESY 1988: a take's family tree -->   <!-- HERESY 1977: the Pianoteq step's own panel -->
 <script src="heresy-gate.js"></script>   <!-- HERESY 1547: the Digital Gateway's panel -->

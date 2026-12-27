@@ -346,4 +346,4 @@ Der Inhaltsfilter (Falconsai) und der Prompt-Schreiber (Qwen3-4B): Apache-2.0; d
 
 ## 21. Was als Nächstes kommt
 
-Die Versionen des Bildes eines Takes, und SeedVR als Upscaler (in 2.1.0, mit der DAW-Phase).
+Was hier versprochen war, ist da. Die früheren Cover eines Takes stehen unter **Cover** in seinem **Datenblatt** (im Menü des Takes), jedes mit **Zurücklegen**; SeedVR2 vergrößert ein Bild als einer der **Durchgänge…** neben 2K und 4K, sobald seine Dateien hier sind.

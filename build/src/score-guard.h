@@ -19,6 +19,17 @@
 // HERESY 2832: and when no bar of it holds a note (said beside the key line's when both, «; » between)
 #define YUE2_SCORE_NO_NOTE "no bar of the score holds a note"
 
+// HERESY 3502: and when the plan ran into its ceiling (the score's max_tokens, 6144 unless asked otherwise, or what the context held) before the
+// model ended it: the song is sung by a score whose end is missing. written: the tokens it wrote
+static std::string yue2_score_cut_said(size_t written) {
+    return "the score was cut short at its ceiling of " + std::to_string(written) + " tokens";
+}
+
+// one more thing to say of a score, after those said already, «; » between
+static void yue2_score_warn_add(std::string * warning, const std::string & say) {
+    *warning += (warning->empty() ? "" : "; ") + say;
+}
+
 // HERESY 2830, 2832: a bar's text without what is not its notes: chord symbols ("Am"), inline fields ([K:Dm], [Q:1/4=70]) and
 // decorations (!f!, +fermata+). An unclosed one ends the bar's notes where it opens.
 static std::string yue2_bar_notes(const std::string & bar) {

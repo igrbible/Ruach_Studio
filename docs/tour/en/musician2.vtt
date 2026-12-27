@@ -1,0 +1,281 @@
+WEBVTT
+Kind: captions
+Language: en
+Title: The Musician, in depth
+Voice: musician2.opus
+
+NOTE title: The Musician, in depth
+
+room
+00:00:00.000 --> 00:00:07.912
+We are back in the Musician. You have made a song or two by now, and you would like the next one to be better.
+
+room.2
+00:00:08.332 --> 00:00:21.812
+We go the way a song goes: the style, the lyrics, the score, the numbers. Then a tune of your own, and what to do with a song that is nearly right.
+
+room.3
+00:00:22.232 --> 00:00:32.596
+You do not need it all today. Take one thing, go and try it, and come back. I will remember where we stopped.
+
+NOTE title: Words the model knows
+
+known
+00:00:33.346 --> 00:00:44.460
+As soon as you write a style, small buttons appear under it. These are the words the Studio knows: genres, instruments, voices.
+
+known.2
+00:00:44.880 --> 00:00:55.965
+The numbers say how many songs carried that word while our models were learning. Cello was in hundreds of them, so they have met it often.
+
+known.3
+00:00:56.385 --> 00:01:06.460
+A word at the very end, pale and without a number, was never in their lessons. So plain names serve you better than poetry.
+
+known.4
+00:01:06.880 --> 00:01:15.369
+And still, a name in the style is only a request. Whether it came true, your ears will tell you.
+
+NOTE title: Say what you want, and keep it short
+
+short
+00:01:16.119 --> 00:01:29.884
+Do not write what you do not want. You write no drums, and the drums are still there. We tried it by ear, and such words only choke the singing.
+
+short.2
+00:01:30.304 --> 00:01:43.095
+Say what should sound instead: only voice and piano. If a no slips in after all, the Studio asks you before it sings.
+
+short.3
+00:01:43.515 --> 00:01:56.262
+And keep it short. The small counter beside the word Style is happiest under two hundred characters. Past eight hundred, nothing is sung until you shorten it.
+
+NOTE title: Who sings
+
+singer
+00:01:57.012 --> 00:02:06.767
+These two signs are a man's voice and a woman's. One press writes it into the style, and a second press takes it out.
+
+singer.2
+00:02:07.187 --> 00:02:21.219
+For a duet, name the voices in the lyrics. On a line of its own, in square brackets, write Vocal: Female. Lower down, where he comes in, Vocal: Male.
+
+singer.3
+00:02:21.639 --> 00:02:33.155
+Put Spoken in place of Vocal, and the lines are said, not sung. This is a request too, and now and then the model has ideas of its own.
+
+NOTE title: The square brackets
+
+tags
+00:02:33.905 --> 00:02:48.259
+You need not remember the names of the parts. Type an opening square bracket at the start of a line, and a list opens, in the order a song goes. Choose with the arrows and press Enter.
+
+tags.2
+00:02:48.679 --> 00:02:58.201
+Try it when our walk is over. The names marked TEST are a gamble, since the model may sing them as words.
+
+tags.3
+00:02:58.621 --> 00:03:08.189
+If you bring lyrics from somewhere else, look at the headings first. Chorus without its brackets is one more word to sing.
+
+tags.4
+00:03:08.609 --> 00:03:19.110
+One small surprise: under Intro the model seldom sings. If your song opens with a few words, put them under Verse.
+
+NOTE title: Reading the bars
+
+bars
+00:03:19.860 --> 00:03:34.585
+Once there are lyrics here, every line gets a bar and a number, which counts its syllables. The tall upright mark shows how long your lines usually are in that part of the song.
+
+bars.2
+00:03:35.005 --> 00:03:52.860
+Green is close to the mark, amber is a little off, red is far from it. But red is not a mistake. A long line gets hurried, so split it, or trim it, or leave it, if that is how you meant it.
+
+bars.3
+00:03:53.280 --> 00:04:08.148
+There is one warning worth obeying: Tags not closed or astray. What stands after an open bracket can be lost from the song. Press the warning, and it takes you to the place.
+
+NOTE title: When the bridge goes missing
+
+follow
+00:04:08.898 --> 00:04:21.275
+You wrote a bridge, and the song came back without one. It happens. The model plans the parts by itself, and the bridge is what it drops most often.
+
+follow.2
+00:04:21.695 --> 00:04:27.800
+Press Follow my sections, and the plan keeps the parts you wrote, in your order.
+
+follow.3
+00:04:28.220 --> 00:04:45.701
+It stays off until you ask, because every part makes the song longer. It is at its best up to about four minutes. So turn it on when something was lost, and leave it alone when nothing was.
+
+NOTE title: Look at the score before you sing it
+
+score
+00:04:46.451 --> 00:04:54.312
+A song takes minutes. Its score takes seconds. So it pays to look before you sing.
+
+score.2
+00:04:54.732 --> 00:05:10.065
+With a style and lyrics in place, press Create ABC Score. The score lands in the box below, still without a sound, and Generate song then sings exactly that one.
+
+score.3
+00:05:10.485 --> 00:05:27.916
+Or press Several scores. You usually get three, and they wait on the page Generation, one under another. The Studio marks the longest of those that sing all your parts. A small arrow puts the one you like into the box.
+
+score.4
+00:05:28.336 --> 00:05:37.614
+In the box it looks like a secret code. Press Read as notation just under it, and it is ordinary sheet music.
+
+NOTE title: The score stays in the box
+
+stays
+00:05:38.364 --> 00:05:50.479
+A score you put in this box does not leave by itself. The next song follows it too, bar by bar, even with other words and another style.
+
+stays.2
+00:05:50.899 --> 00:06:00.319
+So if a new song comes out with an old tune, look in here first. Remove score, at the bottom, empties the box.
+
+stays.3
+00:06:00.739 --> 00:06:14.149
+The Studio usually asks before it sings. On this score gives you the same tune in new clothes. A new score lets the model think it all out afresh.
+
+NOTE title: The numbers, and the way back
+
+numbers
+00:06:14.899 --> 00:06:22.486
+This is Sampling, a whole page of numbers. You can make good songs and never touch one of them.
+
+numbers.2
+00:06:22.906 --> 00:06:36.708
+If you want something different, take a ready preset from this list. The words are hard to make out? Try Words forward. The song runs wild? Try Restrained.
+
+numbers.3
+00:06:37.128 --> 00:06:48.125
+Did you move something, and now it is worse? The word changed appears here, with a round arrow beside it. The arrow puts everything back.
+
+numbers.4
+00:06:48.545 --> 00:07:00.597
+Just one warning. Lower down are two sliders, Guidance and Lyrics guidance. Never set them equal, or the words begin to drift away.
+
+NOTE title: How long the song will be
+
+length
+00:07:01.347 --> 00:07:09.625
+Max length is a ceiling, not a wish. The song ends by itself, where its score ends.
+
+length.2
+00:07:10.045 --> 00:07:17.489
+Set it to three minutes, and a song planned for five is cut off in the middle. So leave it at eight.
+
+length.3
+00:07:17.909 --> 00:07:26.951
+For a longer song, write more lyrics, or give the band an Interlude. For a shorter one, take out a verse.
+
+NOTE title: The dice
+
+seeds
+00:07:27.701 --> 00:07:40.350
+A seed is one throw of the dice. While this field is empty, every press is a new throw. So never judge a style by a single song.
+
+seeds.2
+00:07:40.770 --> 00:07:53.339
+A number in the field means the same throw again. If every press brings you the same song, look here. Press the dice, and the number is gone.
+
+seeds.3
+00:07:53.759 --> 00:08:07.474
+There are three of these: for the score, for the music, and for the sound. Keep the number for the score, roll again for the music, and the same score is performed in another way.
+
+NOTE title: A tune of your own
+
+hum
+00:08:08.224 --> 00:08:15.316
+Has a tune been following you around all day? Hum it into your phone, and bring the file here.
+
+hum.2
+00:08:15.736 --> 00:08:28.648
+Choose Vocal melody only, and press Transcribe. Your tune comes back as notes in the score box. Then the model sings it, and builds a band around it.
+
+hum.3
+00:08:29.068 --> 00:08:36.969
+If you hummed only the beginning, tick Only the opening under the score, and the model writes the rest.
+
+hum.4
+00:08:37.389 --> 00:08:48.921
+Look at the notes before you sing them, since the Studio can mishear. It takes the tune and nothing else, so the words are yours to write.
+
+NOTE title: Over your own backing
+
+backing
+00:08:49.671 --> 00:09:00.352
+Perhaps you have the music already: your guitar, or a whole band with no singer. This card, Over my backing, puts a voice on it.
+
+backing.2
+00:09:00.772 --> 00:09:15.342
+Choose the file and press Read the backing. The Studio hears its key, its tempo and its parts. If your lyrics are still empty, it writes the names of the parts there for you.
+
+backing.3
+00:09:15.762 --> 00:09:26.866
+Write your lines under them, and press Sing over it. The melody here is the model's own. If you want your own, go one step back.
+
+backing.4
+00:09:27.286 --> 00:09:33.825
+Your recording is never changed. Almost eight minutes is the longest it can take.
+
+NOTE title: Once more, in different ways
+
+again
+00:09:34.575 --> 00:09:48.827
+A song is nearly there, but not yet? Press the three dots, or the right mouse button on the song, and find Regenerate. Behind that word live several different things.
+
+again.2
+00:09:49.247 --> 00:10:04.095
+Reuse brings back the words, the style and the settings, and leaves the old score behind. You get a new song from the same idea. Most of the time, this is the one you want.
+
+again.3
+00:10:04.515 --> 00:10:20.091
+Retake is the other way round. It brings back this very music. Change the words as you like, and you still hear the same song, until you press Drop codes on the Plan page.
+
+NOTE title: Keep the good part
+
+keep
+00:10:20.841 --> 00:10:28.755
+Often a song begins beautifully, and then it loses its way. Pause it where it was still good.
+
+keep.2
+00:10:29.175 --> 00:10:47.083
+Press the right mouse button on the wave, then Regenerate, then Regenerate from. Your moment is already written there. All that came before it stays, and the rest is made anew, to the same words.
+
+keep.3
+00:10:47.503 --> 00:11:02.671
+And if a song does not know when to stop, pause it at its real end. In the same menu choose Edit, then End at. Both times you get a new take, and the old one stays with you.
+
+NOTE title: One change at a time
+
+history
+00:11:03.421 --> 00:11:17.447
+Now a habit that leads to good songs. Keep the name, change one thing, sing it, and listen. Change five things at once, and you will never know which of them helped.
+
+history.2
+00:11:17.867 --> 00:11:40.065
+This small clock remembers the whole road: every version you sang under that name. The list opens on the right, and if you do not see it there, press Generation. Click two versions, and you see the difference line by line. An older one can go back into the form.
+
+history.3
+00:11:40.485 --> 00:11:55.108
+And when you cannot choose between two, press the right mouse button on one, and take Compare with its namesakes. They play from the same second, and your ear decides quickly.
+
+NOTE title: Go and make one
+
+bye
+00:11:55.858 --> 00:12:06.926
+Plain words, and few of them. Names in square brackets. A look at the score, and one change at a time. That is most of the craft.
+
+bye.2
+00:12:07.346 --> 00:12:16.141
+The rest can wait until you miss it. This chapter stays in the list of rooms, and you can come back to any step of it.
+
+bye.3
+00:12:16.561 --> 00:12:24.893
+Now go and make one. And when there are too many to remember, the Librarian will help you find the good ones.

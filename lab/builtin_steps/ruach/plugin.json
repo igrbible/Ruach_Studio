@@ -1876,6 +1876,244 @@
    ]
   },
   {
+   "id": "analog",
+   "label": "Analog Gateway",
+   "say": "experimental: out to your own gear and back, in real time",
+   "tip": "The take goes out of the sound card to your compressor, equalizer, preamp or effect and is recorded back at once, aligned to the sample, the interfaces' drift taken out. It lasts as long as the song does. Choose the output and the input in Audio I/O first and let it find the loop. If the gear hangs on the card your monitors or headphones play from, turn them down: they play what the gear is given.",
+   "script": "analog.py",
+   "input": "file",
+   "rate": 1.12,
+   "group": "finish",
+   "after": "gatePanel",
+   "hardware": true,
+   "params": [
+    {
+     "key": "scheme",
+     "label": "Channels",
+     "type": "select",
+     "default": "lr",
+     "options": [
+      [
+       "lr",
+       "left and right"
+      ],
+      [
+       "ms",
+       "middle and side"
+      ]
+     ],
+     "tip": "Middle and side: the middle goes through channel 1, the side through channel 2, each with knobs of its own, and they come back as left and right"
+    },
+    {
+     "key": "mix",
+     "label": "Gear in the mix, %",
+     "type": "number",
+     "min": 0,
+     "max": 100,
+     "step": 5,
+     "default": 100,
+     "tip": "100 is the gear alone; less lays the source beside it, both at one loudness. For an effect that gives back only itself, 15 to 30"
+    },
+    {
+     "key": "auto_send",
+     "label": "Set the send by itself",
+     "type": "check",
+     "default": true,
+     "tip": "By the gain of the loop as last measured: the return's peaks at about \u22123 dBFS, never over the limit beside"
+    },
+    {
+     "key": "send_by",
+     "label": "By what",
+     "type": "select",
+     "default": "peaks",
+     "options": [
+      [
+       "peaks",
+       "the peaks"
+      ],
+      [
+       "lufs",
+       "the loudness, after short tries"
+      ]
+     ],
+     "tip": "The loudness: up to three short passes of the loudest 20 seconds find the send that brings the take back as loud as it went out"
+    },
+    {
+     "key": "top",
+     "label": "Never louder than, dB",
+     "type": "number",
+     "min": -40,
+     "max": 0,
+     "step": 1,
+     "default": -6,
+     "tip": "The most the send may reach by itself. Start low with gear you do not know yet"
+    },
+    {
+     "key": "send",
+     "label": "Send, dB",
+     "type": "number",
+     "min": -60,
+     "max": 0,
+     "step": 1,
+     "default": -12,
+     "tip": "How much quieter than its file the take goes out. Used as it is when the send is not set by itself, and for the first pass of a loop nobody has measured"
+    },
+    {
+     "key": "level",
+     "label": "Loudness",
+     "type": "select",
+     "default": "came",
+     "options": [
+      [
+       "came",
+       "as it came"
+      ],
+      [
+       "back",
+       "as the gear gave it back"
+      ],
+      [
+       "channels",
+       "each channel as it was sent"
+      ]
+     ],
+     "tip": "\u00abas it came\u00bb: as loud as the source, for an honest comparison by ear. \u00abeach channel as it was sent\u00bb: the difference of the knobs between the two channels undone, their compression and colour kept, then as it came"
+    },
+    {
+     "key": "flaw",
+     "label": "If the loop fails",
+     "type": "select",
+     "default": "refuse",
+     "options": [
+      [
+       "refuse",
+       "write nothing"
+      ],
+      [
+       "mark",
+       "keep the return, named FLAWED"
+      ],
+      [
+       "dry",
+       "go on with the source"
+      ]
+     ],
+     "tip": "A cable out, a dead channel, clipping, hum, samples lost: what becomes of the pass. Whatever you choose, the source stays as it was; a return without the take in it is never kept"
+    }
+   ]
+  },
+  {
+   "id": "analog-stems",
+   "label": "Analog Gateway, by stems",
+   "say": "experimental: one stem after another through your gear",
+   "tip": "A set of stems through your gear, pass after pass under one turn of its queue. One by one: every stem through both channels, back as a version of itself for the DAW, and their mix. Two passes: the voice keeps channel 1 and the music channel 2, so each channel's knobs are set once for its part.",
+   "script": "analog_stems.py",
+   "input": "stems",
+   "rate": 8.0,
+   "group": "finish",
+   "after": "gatePanel",
+   "hardware": true,
+   "params": [
+    {
+     "key": "scheme",
+     "label": "Passes",
+     "type": "select",
+     "default": "each",
+     "options": [
+      [
+       "each",
+       "one by one, both channels"
+      ],
+      [
+       "lead-backing",
+       "two: lead and music left, backing and music right"
+      ],
+      [
+       "sides",
+       "two: voice and music, lefts then rights"
+      ]
+     ],
+     "tip": "How the set is laid on the gear's two channels"
+    },
+    {
+     "key": "auto_send",
+     "label": "Set the send by itself",
+     "type": "check",
+     "default": true,
+     "tip": "By the gain of the loop as last measured: the return's peaks at about \u22123 dBFS, never over the limit beside"
+    },
+    {
+     "key": "top",
+     "label": "Never louder than, dB",
+     "type": "number",
+     "min": -40,
+     "max": 0,
+     "step": 1,
+     "default": -6,
+     "tip": "The most the send may reach by itself. Start low with gear you do not know yet"
+    },
+    {
+     "key": "send",
+     "label": "Send, dB",
+     "type": "number",
+     "min": -60,
+     "max": 0,
+     "step": 1,
+     "default": -12,
+     "tip": "How much quieter than its file the take goes out. Used as it is when the send is not set by itself, and for the first pass of a loop nobody has measured"
+    },
+    {
+     "key": "relink",
+     "label": "Link left and right",
+     "type": "check",
+     "default": true,
+     "tip": "In two passes the music's sides are compressed apart: both get the deeper of their two gains, so the picture stays still"
+    },
+    {
+     "key": "level",
+     "label": "Loudness",
+     "type": "select",
+     "default": "came",
+     "options": [
+      [
+       "came",
+       "as it came"
+      ],
+      [
+       "back",
+       "as the gear gave it back"
+      ],
+      [
+       "channels",
+       "each channel as it was sent"
+      ]
+     ],
+     "tip": "\u00abas it came\u00bb: as loud as the source, for an honest comparison by ear. \u00abeach channel as it was sent\u00bb: the difference of the knobs between the two channels undone, their compression and colour kept, then as it came"
+    },
+    {
+     "key": "flaw",
+     "label": "If the loop fails",
+     "type": "select",
+     "default": "refuse",
+     "options": [
+      [
+       "refuse",
+       "write nothing"
+      ],
+      [
+       "mark",
+       "keep the return, named FLAWED"
+      ],
+      [
+       "dry",
+       "go on with the source"
+      ]
+     ],
+     "tip": "A cable out, a dead channel, clipping, hum, samples lost: what becomes of the pass. Whatever you choose, the source stays as it was; a return without the take in it is never kept"
+    }
+   ]
+  },
+  {
    "id": "match",
    "label": "Match to a reference",
    "say": "its tone toward another's",
@@ -2340,6 +2578,87 @@
      "params": {
       "loudness": "-16",
       "ceiling": -1
+     }
+    },
+    {
+     "step": "plugin",
+     "plugin": "ruach",
+     "sid": "report"
+    }
+   ]
+  },
+  {
+   "id": "analog-level",
+   "name": "Your own gear: gentle levelling",
+   "say": "two or three decibels off the loud parts",
+   "tip": "The whole take through your compressor and back as loud as it came. On the box: a low ratio, a slow release, the threshold where its meter moves by two or three decibels in the loudest chorus. Then before and after side by side. Choose the gear in Audio I/O first.",
+   "pipeline": [
+    {
+     "step": "plugin",
+     "plugin": "ruach",
+     "sid": "analog",
+     "params": {
+      "scheme": "lr",
+      "mix": 100,
+      "auto_send": true,
+      "top": -6,
+      "send": -12,
+      "level": "came",
+      "flaw": "refuse"
+     }
+    },
+    {
+     "step": "plugin",
+     "plugin": "ruach",
+     "sid": "report"
+    }
+   ]
+  },
+  {
+   "id": "analog-warm",
+   "name": "Your own gear: warm bus",
+   "say": "half the gear beside the source",
+   "tip": "Press the box harder than you would alone, five to eight decibels: half of it is laid beside the untouched source, both at one loudness, so the body thickens and the hits stay. Choose the gear in Audio I/O first.",
+   "pipeline": [
+    {
+     "step": "plugin",
+     "plugin": "ruach",
+     "sid": "analog",
+     "params": {
+      "scheme": "lr",
+      "mix": 50,
+      "auto_send": true,
+      "top": -6,
+      "send": -12,
+      "level": "came",
+      "flaw": "refuse"
+     }
+    },
+    {
+     "step": "plugin",
+     "plugin": "ruach",
+     "sid": "report"
+    }
+   ]
+  },
+  {
+   "id": "analog-drive",
+   "name": "Your own gear: drive it",
+   "say": "pushed into its own colour",
+   "tip": "A preamp, a tube or a transformer driven: the send may climb to \u22121 dB, the loudness is given back after. Raise the gear's input until you hear it, and lower the interface's input if it clips. Choose the gear in Audio I/O first.",
+   "pipeline": [
+    {
+     "step": "plugin",
+     "plugin": "ruach",
+     "sid": "analog",
+     "params": {
+      "scheme": "lr",
+      "mix": 100,
+      "auto_send": true,
+      "top": -1,
+      "send": -6,
+      "level": "came",
+      "flaw": "refuse"
      }
     },
     {

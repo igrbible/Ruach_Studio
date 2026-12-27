@@ -9,7 +9,7 @@
 // name shows it where it is asked from and the window stays: its card in the Librarian, the take itself in the Refiner and elsewhere; ▶ plays it in the
 // player and pauses it there; its 👍 🔥 💎 👎 ★ are the cards' own. A version the Refiner made is marked so, and asks before it leaves the room: the
 // Refiner opens on its take, its tree open, the version found and lit. Back again: the take's 🌳 in its head brings this window, where each take has
-// «Show in the Librarian». «Compare these» puts the family's takes in the compare player (twelve at most there). Esc, Close or a click around it closes it.
+// «Show in the Librarian». «Compare these» puts the family's takes in the compare player (24 at most, HERESY 3505). Esc, Close or a click around it closes it.
 // HERESY 2022 (Viktor 02.11.2026: «В попапе родословного дерева добавь в самый верх на полную ширину крупную волну с линейкой как в попапе сравнения.
 // И ... вот те пики, срез которых мы удалили из движка, их можно помечать оттенком, всю waveform немного подкрасить на её пиковых краях»): at the top,
 // the whole width, a take's wave and its ruler as the compare window draws them: the take the player holds when it is of the family, else the one
@@ -259,7 +259,7 @@
     var takes = S.rows.filter(function (r) { return r.node && r.node.here; });
     var cmp = box.querySelector("[data-ln-compare]");
     cmp.hidden = !(S.hooks.compare && takes.length >= 2);
-    cmp.textContent = tr("Compare these ({0})").replace("{0}", Math.min(12, takes.length));
+    cmp.textContent = tr("Compare these ({0})").replace("{0}", Math.min(24, takes.length));
     box.querySelector(".ln-list").innerHTML = (d.gone_parent ? '<li class="row-hint ln-gone">' + esc(tr("Its first parent is no longer in the library.")) + "</li>" : "") +
       S.rows.map(function (r, i) { return rowHtml(r, i, d.focus); }).join("");
     paintState();
@@ -339,7 +339,7 @@
       if (dn && dn.then) dn.then(paintState, paintState);
       return;
     }
-    if (cmp) { var names = S.rows.filter(function (r) { return r.node && r.node.here; }).map(function (r) { return r.node.name; }); if (h.compare) h.compare(names.slice(0, 12)); return; }
+    if (cmp) { var names = S.rows.filter(function (r) { return r.node && r.node.here; }).map(function (r) { return r.node.name; }); if (h.compare) h.compare(names.slice(0, 24)); return; }   // HERESY 3505: as many as the player takes (2627), the first twelve before
     if (v) {
       var take = v.dataset.lnTake, id = v.dataset.lnDv, row = S.rows[+v.closest("[data-ln-i]").dataset.lnI], label = row && row.dv ? tr(row.dv.label || KIND[row.dv.kind] || row.dv.kind) : id;
       var t = h.find ? h.find(take) : null, title = t && t.title ? t.title : take;
@@ -360,7 +360,7 @@
     back.className = "cmp-back ln-back";
     back.innerHTML = '<div class="cmp-box ln-box" role="dialog" aria-modal="true" aria-label="' + esc(tr("Family tree")) + '" tabindex="-1">' +
       '<div class="cmp-head"><div class="ln-headtext"><div class="cmp-title">' + esc(tr("Family tree")) + '</div><div class="row-hint ln-hint">' + (window.HeresyWait ? window.HeresyWait.wave() : "") + esc(tr("Asking the lab…")) + "</div></div>" +
-      '<div class="ln-acts"><button type="button" class="btn ghost small" data-ln-compare="1" hidden data-tip="' + esc(tr("The family's takes in the compare player, played from the same second (twelve at most there)")) + '"></button>' +
+      '<div class="ln-acts"><button type="button" class="btn ghost small" data-ln-compare="1" hidden data-tip="' + esc(tr("The family's takes in the compare player, played from the same second (24 at most)")) + '"></button>' +
       '<button type="button" class="btn ghost small" data-ln-close="1">' + esc(tr("Close")) + "</button></div></div>" +
       // HERESY 2022: the wave, the whole width, and its ruler
       '<div class="ln-wavehead"><span class="ln-wavename" translate="no"></span><span class="row-hint ln-wavesay"></span></div>' +

@@ -606,9 +606,11 @@ def spans(end, parts, title=True):
     return out
 
 
-def build(look, w, h, end, title="", author="", verse="", credits="", rows=None, sections=None, parts=PARTS0, titles=True, lyrics=False, words=False, fonts=None):
+def build(look, w, h, end, title="", author="", verse="", credits="", rows=None, sections=None, parts=PARTS0, titles=True, lyrics=False, words=False, fonts=None,
+          at=None):
     """The clip's words dressed by a look: {ass, faces, boxes, titles (the parts drawn), lines, timed, whole, heard}: of the sung lines, timed were lit
-    word by word and whole were shown as lines. fonts: {titles, lyrics: Face} of the user's own."""
+    word by word and whole were shown as lines. fonts: {titles, lyrics: Face} of the user's own. HERESY 3513: at, a part's own (from, to) in place of
+    spans()'s (a reel's title stands from its first moments and goes)."""
     if look not in LOOKS:
         raise ValueError("no such look of the titles")
     sh = Sheet(w, h, look, fonts)
@@ -619,7 +621,8 @@ def build(look, w, h, end, title="", author="", verse="", credits="", rows=None,
         top, low = _bars(sh)
         sh.rect(-4, -4, w + 8, h * top + 4, 0.0, end + 1, "000000", 0, (0, 0), layer=1)
         sh.rect(-4, h * (1 - low), w + 8, h * low + 4, 0.0, end + 1, "000000", 0, (0, 0), layer=1)
-    at = spans(end, parts if titles else (), bool(title))
+    own, at = at or {}, spans(end, parts if titles else (), bool(title))
+    at = {k: own.get(k, v) for k, v in at.items()}
     if "card" in at:
         card(sh, title, sub, *at["card"], foot)
         got["titles"].append("card")

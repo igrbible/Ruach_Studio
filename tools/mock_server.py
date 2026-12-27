@@ -19,6 +19,7 @@ Test helpers that the real server does not have:
   POST /mock/flags       {"transcriber": bool, "outputs": bool, "peaks": bool, "whisper": bool} switches any off or on (whisper: GET /lab/health's, HERESY 2955); HERESY 3108:
                          {"kv_fit": "<the engine's sentence>"} (HERESY 3163): each song of the next runs says the music cache was fitted to the card, its take's meta
                          {said, cache: q8_0, streams: 2} and its job's status kv_fit, as the engine does (3121); "" stops it. HERESY 3108:
+                         {"score_warning": "<the engine's words>", "vocal_moved": N} (HERESY 3502, 3503): the next runs' songs and jobs say so; "" and 0 stop it
                          {"plan_broken": {seed: why}, "plan_scores": {seed: abc}} ("*": every seed): the music seeds whose planned score the guard refuses, and those
                          whose plan is the score given (a broken plan planned again as the engine does, plan_retries)
   POST /mock/stall       {"ms": N} every request but the checks' own waits until N ms from now (HERESY 2101: the line stalled); 0 ends it
@@ -492,6 +493,8 @@ class Mock:
         self.peaks_on = True
         self.plan_broken = {}     # HERESY 3108: music seed (a string) -> the guard's fault in the score planned on it
         self.kv_fit = ""          # HERESY 3163: the engine's sentence of the music cache fitted to the card, said by each take of the next runs
+        self.score_warning = ""   # HERESY 3502: what the engine says of a score it sang or planned, said by each take and job of the next runs
+        self.vocal_moved = 0      # HERESY 3503: an instrumental's notes moved from the vocal line to the instrument (3499), the same way
         self.plan_scores = {}     # HERESY 3108: music seed -> the score planned on it (else the usual one)
         self.whisper_on = True    # HERESY 2955: GET /lab/health says whether Whisper is here, as the lab does
         self.loaded = {}          # module -> bytes in GPU memory
@@ -789,6 +792,8 @@ class Mock:
         job["mime"] = "multipart/mixed; boundary=" + boundary
         if self.kv_fit and job["takes"]:              # HERESY 3163: the job's status says it as the engine's does
             job["kv_fit"] = self.kv_fit
+        if self.vocal_moved:                          # HERESY 3503
+            job["vocal_moved"] = self.vocal_moved
         job["status"] = "done"
 
     def run_transcribe(self, job):
@@ -828,6 +833,10 @@ class Mock:
                     "provided_score": provided_score, "model": self.settings["model"]}
             if self.kv_fit and req.get("semantic_tokens"):   # HERESY 3163: a song of a run whose music cache the engine fitted to the card (3121)
                 meta["kv_fit"] = {"said": self.kv_fit, "cache": "q8_0", "streams": 2}
+            if self.score_warning:                               # HERESY 3502
+                meta["score_warning"] = self.score_warning
+            if self.vocal_moved:                                 # HERESY 3503
+                meta["vocal_moved"] = self.vocal_moved
             if when is None or when >= time.time() - 1:   # HERESY 1168: a take made now keeps its latents (the demo ones, older, do not)
                 (folder / "latents.f32").write_bytes(b"\x02\x00\x00\x00\x01\x00\x00\x00\x40\x00\x00\x00" + b"\x00" * 256)
             write_atomic(folder / "meta.json", json.dumps(meta, indent=2))   # last: a take is listed once this exists
@@ -1214,6 +1223,20 @@ def make_handler(mock):
                 if not f or not f.is_file():
                     return self.error(404, "no " + path)
                 return self.send(200, f.read_bytes(), "application/json" if f.suffix == ".json" else "audio/mpeg")
+            if mock.args.guide and path.startswith("/lab/guide/"):   # HERESY 3488: the guide's files and the Guided Tour's words, from the tree's own docs/, as the lab serves them
+                docs = (Path(__file__).resolve().parents[1] / "docs").resolve()
+                f = (docs / urllib.parse.unquote(path[len("/lab/guide/"):])).resolve()
+                if docs not in f.parents or not f.is_file():
+                    return self.error(404, "no such page of the guide")
+                kinds = {".md": "text/markdown; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".html": "text/html; charset=utf-8",
+                         ".json": "application/json", ".vtt": "text/vtt; charset=utf-8", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".m4a": "audio/mp4"}
+                data, mime = f.read_bytes(), kinds.get(f.suffix.lower(), "application/octet-stream")
+                span = byte_range(self.headers.get("Range"), len(data))
+                if span == "unsatisfiable":
+                    return self.send(416, b"", mime, {"Accept-Ranges": "bytes", "Content-Range": "bytes */%d" % len(data)})
+                if span:
+                    return self.send(206, data[span[0]:span[1] + 1], mime, {"Accept-Ranges": "bytes", "Content-Range": "bytes %d-%d/%d" % (span[0], span[1], len(data))})
+                return self.send(200, data, mime, {"Accept-Ranges": "bytes"})
             if path == "/lab/presets" and q.get("kind") == "eq":   # HERESY 3307: the equalizer's own curves, the lab's answer's «eqs»
                 return self.send(200, {"eqs": EQ_MINE.get(q.get("scope", ""), [])})
             if path == "/lab/chain/batch" and LABMODS.get("batch"):   # HERESY 2118: the checks' batch (POST /mock/batch), as the lab answers it
@@ -1225,6 +1248,12 @@ def make_handler(mock):
             if path == "/lab/lease":   # HERESY 2081: who holds the lease, as the lab says it
                 m = self.labmod("lease")
                 return self.send(200, m.state(q.get("scope", ""), q.get("id", ""))) if m else self.error(404, "no lab/lease.py beside the mock")
+            if path in ("/lab/radio/switch", "/lab/radio/takes"):   # HERESY 3519: the radio as the Librarian sees it: two channels, the tags kept in memory
+                r = LABMODS.setdefault("radio", {"on": False, "takes": {}, "no": {}})
+                if path.endswith("switch"):
+                    return self.send(200, {"on": r["on"], "port": 17999 if r["on"] else None, "air": ["psalms"] if r["on"] else [], "key": True})
+                return self.send(200, {"channels": [{"id": "psalms", "name": "Living Water 3519", "colour": "gold", "on": True}, {"id": "rock", "name": "Red Line 3519", "colour": "red", "on": False}],
+                                       "takes": r["takes"], "no": r["no"]})
             if path == "/lab/virtualdj":   # HERESY 3483
                 return self.virtualdj(lambda m: m.state(m.USER, q.get("scope", "")))
             if path == "/lab/backups":   # HERESY 2083: the lab's own backups.py on a folder of the mock's
@@ -1405,6 +1434,10 @@ def make_handler(mock):
                         out["abc"] = job["abc"]
                 if job["status"] == "done" and job.get("kv_fit"):   # HERESY 3163
                     out["kv_fit"] = job["kv_fit"]
+                if job["status"] == "done" and job["kind"] == "synth" and mock.score_warning:   # HERESY 3502: a plan asked alone too
+                    out["score_warning"] = mock.score_warning
+                if job["status"] == "done" and job.get("vocal_moved"):   # HERESY 3503
+                    out["vocal_moved"] = job["vocal_moved"]
                 if job["status"] in ("done", "failed") and job.get("plan_retried"):   # HERESY 3108
                     out["plan_retried"] = job["plan_retried"]
                     if job["status"] == "done" and job.get("plan_seed", -1) >= 0:
@@ -1601,6 +1634,26 @@ def make_handler(mock):
                     self.body()
                     mock.requests.append({"path": path, "refused": True, "inst": q.get("inst", "")})
                     return self.send(409, no)
+            if path.startswith("/lab/radio/"):   # HERESY 3519: the switch, the headphones, a take next; a title with «private» may not go out
+                r, raw = LABMODS.setdefault("radio", {"on": False, "takes": {}, "no": {}}), json.loads(self.body() or b"{}")
+                mock.requests.append({"path": path, "query": q, "body": raw})
+                if path.endswith("/switch"):
+                    r["on"] = raw.get("on") is True
+                    return self.send(200, {"on": r["on"], "port": 17999})
+                if path.endswith("/tag"):
+                    ok, no = [], {}
+                    for t in raw.get("takes") or []:
+                        if raw.get("to") == "in" and "private" in t:
+                            no[t] = r["no"][t] = {"why": "private", "say": "A private name stands in its recipe"}
+                            continue
+                        ok.append(t)
+                        x = r["takes"].setdefault(t, {})
+                        for c in ("psalms", "rock") if raw.get("channel") == "all" else (raw.get("channel"),):
+                            x.pop(c, None)
+                            if raw.get("to"):
+                                x[c] = raw["to"]
+                    return self.send(200, {"tagged": ok, "no": no, "to": raw.get("to"), "channels": []})
+                return self.send(200, {"ok": True, "items": []})
             if path in ("/lab/virtualdj", "/lab/virtualdj/send"):   # HERESY 3483: the settings; a sending, deck B the take's «parent» when none is named
                 raw = json.loads(self.body() or b"{}")
                 mock.requests.append({"path": path, "query": q, "body": raw})
@@ -1782,6 +1835,10 @@ def make_handler(mock):
                     mock.whisper_on = flags["whisper"]
                 if isinstance(flags.get("kv_fit"), str):    # HERESY 3163
                     mock.kv_fit = flags["kv_fit"]
+                if isinstance(flags.get("score_warning"), str):   # HERESY 3502
+                    mock.score_warning = flags["score_warning"]
+                if isinstance(flags.get("vocal_moved"), int):     # HERESY 3503
+                    mock.vocal_moved = flags["vocal_moved"]
                 return self.send(200, {"transcriber": not mock.args.no_transcriber, "outputs": not mock.args.no_outputs})
             if path.startswith("/fakechat-"):
                 return self.fake_chat_post(path)
@@ -1955,6 +2012,7 @@ def main():
     parser.add_argument("--no-sliders", action="store_true")
     parser.add_argument("--no-gpu", action="store_true", help="/hardware lists no GPU, like a CPU-only run")
     parser.add_argument("--quiet", action="store_true", help="do not echo the log lines")
+    parser.add_argument("--guide", action="store_true", help="serve /lab/guide/ from the tree's docs/ (HERESY 3488); without it the lab's guide is not there, as the checks before it knew the mock")
     parser.add_argument("--props", help="a /props saved from a real server (curl .../props > tmp/x.json): its LoRAs, "
                                         "sliders, sources and version stand in for the made-up ones (for screenshots)")
     parser.add_argument("--gpu-name", default="Mock GPU (32 GB)", help="the GPU name /hardware reports")

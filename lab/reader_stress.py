@@ -6,6 +6,7 @@ blind round: «стукАють», «наспівувАв», «бармАшин�
     2. the user's dictionary of that language (word -> its stressed or respelled form, edited in the room) comes next;
     3. Russian: A. A. Zaliznyak's full accented paradigm (StarDict, 86,839 headwords, every form of each): a form with one stress gets it; a form
        the paradigm stresses two ways (замок, мука, дома) is a homograph, left to the context and named to the user, never guessed;
+       where the Russian index is wrong or knows only the rare word (перед, пошло, пришла), HERESY 3500's table and the neighbours go first;
     4. a word of one vowel needs no mark; a word found nowhere is left as it is and counted.
 The mark goes to the engine in the way it takes it (engine.json "stress": "acute", the default, an acute after the vowel; "plus", a + before it;
 "none", every mark taken out). Both tokenizers measured 08.11 keep U+0301 as its own token (their NFC normalizer leaves it), so the model sees it;
@@ -13,6 +14,7 @@ whether it heeds it is for the ear (heresy/MISC/claude-arc/reader/smoke/). The p
 on): a user who has it puts its StarDict into models/narrator/dicts/ru/zaliznyak/ (docs/NARRATOR-DICTIONARIES.md), and its forms are indexed
 once into forms.sqlite beside it, out of the lab's memory. While that index is being built the pass says so: a
 text read then is read without the paradigm, and the run's report names why (a silent «nothing found» would lie)."""
+import functools
 import json
 import re
 import sqlite3
@@ -478,6 +480,198 @@ def _name_at(m, w):
     return w[:1].isupper() and bool(before) and before[-1] not in ".!?…:;\n\"«„“—–-"
 
 
+# ---------------------------------------------------------------- HERESY 3500: where the Russian index itself is wrong, or knows the rare word only
+# (a live reading of the Guided Tour, 26.12.2026: «перед собой» read «перёд собой», «что-то пошло не так» read «по́шло».) gramdict's index is
+# Zaliznyak's dictionary unfolded by rules (2399), and a form with one reading there was always marked. Two kinds of it are wrong: a word the
+# dictionary has no stressed form of (the preposition «перед», the past of «идти») leaves its rare twin alone in the index (the noun «перёд»,
+# the short adjectives «по́шло», «при́шла»); and the unfolding misplaces some irregular forms (умёр, усёлся, понял's gerund «по́няв», происхо́дящий,
+# време́на). Found on 4.5 million words of prose, lyrics and guides, every frequent form read by eye. Three answers, never against the author's
+# mark or the user's dictionary, which come before:
+#   RU_MEND  key -> its one true form, whatever the index says;
+#   RU_TWO   key -> two living readings the index lacks one of: left bare and named, as every homograph (2475);
+#   RU_WORD  key -> a rule on the words around: (form, None) when they decide, (the frequent form, both) when they do not: marked and named.
+_E = "(ый|ая|ое|ые|ого|ому|ым|ом|ой|ою|ую|ых|ыми)"          # an adjective's endings, hard; _S after a hissing letter
+_S = "(ий|ая|ее|ие|его|ему|им|ем|ей|ею|ую|их|ими)(ся)?"
+RU_MEND = [(re.compile(a), b) for a, b in (
+    # the past of «идти»: пришло́, прошла́, ушли́; and of «расти»
+    ("(по|при|про|у|за|до|на|пере|подо|обо|ото|со|во|взо|изо|разо|снизо|низо|произо|превзо)(шл[аои])(сь)?", r"\1\2" + ACUTE + r"\3"),
+    ("(под|за|раз|от|пере|до|при|про|на|об|в|с)?(росл[ао])(сь)?", r"\1\2" + ACUTE + r"\3"),
+    # времена́, имена́, племена́, семена́; знамёна
+    ("(вре|и|пле|се|стре|те|бре|пла)мена(м|ми|х)?", r"\1мена" + ACUTE + r"\2"), ("знамен(а|ам|ами|ах)?", r"знамён\1"),
+    # у́мер, за́мерли; за́пер, за́пертый, заперта́; заме́рший left to RU_TWO
+    ("(у|по|от)мер(л[ои])?", r"\1" + ACUTE + r"мер\2"), ("(за|об)мер(л[ои])", r"\1" + ACUTE + r"мер\2"), ("перемер(л[ои])", "пе" + ACUTE + r"ремер\1"),
+    ("(за|от)пер(л[ои]|т|то|ты|т" + _E + ")?", r"\1" + ACUTE + r"пер\2"), ("(за|от)перта", r"\1перта" + ACUTE),
+    ("(за|от)пер(ла|ло|ли)сь", r"\1пер\2" + ACUTE + "сь"), ("(за|от)перш" + _S, r"\1пе" + ACUTE + r"рш\2\3"),
+    # усе́лся, рассе́лись, присе́ли, засе́ли
+    ("(у|рас|на|за|под|об|от|пере|при)сел(ся|ась|ось)", r"\1се" + ACUTE + r"л\2"), ("(у|рас)селись", r"\1се" + ACUTE + "лись"),
+    ("(при|за)сели", r"\1се" + ACUTE + "ли"),
+    # поня́в, приня́вший, нача́вши (the past itself, по́нял and при́нял, the index has right, but for these two)
+    ("((?:по|при|за|об|от|пере|до|на|у|раз|про|под|предпри|воспри|в|из|вос|(?:за|от|пере|на)?с)ня|(?:на|за|по)ча)в((?:ши)?(?:сь)?|ш" + _S + ")", r"\1" + ACUTE + r"в\2"),
+    ("(воспри|предпри)ня(л|ло|ли|т|то|ты|т" + _E + ")", r"\1" + ACUTE + r"ня\2"),
+    ("снят(о|ы|" + _E + ")", "сня" + ACUTE + r"т\1"), ("приподнят" + _E, "приподня" + ACUTE + r"т\1"), ("назван([аоы])?", "на" + ACUTE + r"зван\1"),
+    # the present participle of a verb with a moving stress takes it on the suffix: происходя́щий, держа́щий, моля́щийся; and могу́щий
+    (r"(\w*(?:держ|лов|станов|вод|брод|ход|воз|мол|молот|лом|корм|хорон|тороп|смотр|нос|прос|кат|плат|свет|колот|верт|крут|крест|шут|сад|серд|буд|клон))"
+     "([ая])щ" + _S, r"\1\2" + ACUTE + r"щ\3\4"),
+    ("могущ" + _S, "могу" + ACUTE + r"щ\1\2"), ("орущ" + _S, "ору" + ACUTE + r"щ\1\2"), ("обязующ" + _S, "обязу" + ACUTE + r"щ\1\2"),
+    (r"(\w*)дышащ" + _S, r"\1ды" + ACUTE + r"шащ\2\3"),
+    # ё only where it is said: укра́денный, стри́женый, ве́дший; and where it is: расчёсанный, преодолён, приобрёл, орёт, споём, озёрах, счёты
+    ("(у|рас|об)?краден(н" + _E + "|[аоы])?", r"\1кра" + ACUTE + r"ден\2"), ("(по|под|о|рас|со|про|пере)?стрижен(н" + _E + "|[аоы])?", r"\1стри" + ACUTE + r"жен\2"),
+    ("(на|за|у|про|от)сижен(н" + _E + "|[аоы])?", r"\1си" + ACUTE + r"жен\2"), (r"((?!вы)\w*(?:обр|цв))етш" + _S, r"\1е" + ACUTE + r"тш\2\3"),
+    (r"((?!вы)\w*(?:в|бр))едш" + _S, r"\1е" + ACUTE + r"дш\2\3"),
+    ("(рас|за|при|на|о|пере)чесан(н" + _E + "|[аоы])?", r"\1чёсан\2"), ("(по|пере|раз|из|про)жеван(н" + _E + "|[аоы])?", r"\1жёван\2"),
+    ("(о)?свежеван(н" + _E + "|[аоы])?", r"\1свежёван\2"), ("исчеркан(н" + _E + "|[аоы])?", r"исчёркан\1"),
+    ("(запечатл|преодол)ен", r"\1ён"), ("(запечатл|преодол|восхищ|сокращ|развращ|извращ|воплощ|просвещ|усеч|пересеч|прожж)ен([аоы])", r"\1ен\2" + ACUTE),
+    ("приобрел", "приобрёл"), ("(за|на|по|про|раз|пере)?оре(т|шь|м|те)", r"\1орё\2"), ("(за|на|по|про|раз|пере)?орут", r"\1ору" + ACUTE + "т"),
+    ("(с|на|вос|под|от|пере|до|рас)поем", r"\1поём"), ("озер(ам|ами|ах)?", r"озёр\1"), ("счета(м|ми|х)", "счета" + ACUTE + r"\1"),
+    ("вселенн(ая|ой|ою|ую|ые|ых|ым|ыми)", "вселе" + ACUTE + r"нн\1"), ("околесиц(а|ы|е|у|ей|ею)", r"околёсиц\1"), ("маркер(а|у|ом|е|ы|ов|ам|ами|ах)?", "ма" + ACUTE + r"ркер\1"),
+)]
+RU_ONE = {w.replace(ACUTE, "").replace("ё", "е"): w for w in (
+    "и́менно должна́ должны́ гля́дя пройду́ доведи́ остриём углём угля́ углю́ девятью́ тридцатью́ вра́ли наплаву́ до́пьяна до́сыта на́бело ме́льком дитё "
+    "фло́тов спори́тся спори́лся спори́лась спори́лось бижуте́рия бижуте́рии бижуте́рию бижуте́рией счето́в вече́ря вече́рю вече́рей вече́ри марго́").split()}
+RU_TWO = {k: v.split() for k, v in {
+    "отдали": "отда́ли о́тдали", "гоните": "гони́те го́ните", "поросли": "по́росли поросли́", "заперся": "за́перся заперся́", "отперся": "о́тперся отперся́",
+}.items()}
+_TWO_RE = [(re.compile("(за|от|об|пере)мерш" + _S), (r"\1" + ACUTE + r"мерш\2\3", r"\1ме" + ACUTE + r"рш\2\3")),
+           (re.compile("(о|об)сыпа(ть|л|ла|ло|ли|в|лся|лась|лось|лись)"), (r"\1сы" + ACUTE + r"па\2", r"\1сыпа" + ACUTE + r"\2"))]
+# рассы́пал and рассыпа́л: two verbs, the index keeps the second alone; a text means the first nearly always: marked so and named
+_POUR = re.compile("(рас|по|на|с|под|пере|у|от)сыпа(ть|л|ла|ло|ли|в)|(рас|по|на|с|пере)сыпа(лся|лась|лось|лись)")
+_FEW = {"два", "три", "четыре", "полтора", "оба", "2", "3", "4"}            # after them the old dual: два часа́, три шага́, четыре ряда́
+_HOURS = _FEW | set("час двух трех четырех пять пяти шесть шести семь семи восемь восьми девять девяти десять десяти одиннадцать двенадцать 1 5 6 7 8 9 10 11 12".split())
+_ORD = re.compile("(пол)?(перв|втор|четверт|пят|шест|седьм|восьм|девят|десят|одиннадцат|двенадцат)ого|(пол)?третьего")
+_INS = re.compile(r"\w+([оеё]м|[оеё]й|[оеё]ю|[ьыиая]ми?|ью)|мной|мною|ним|ней|ею|им|ими|кем|чем|тем|всем")
+_LOC = {k: (set(p.split()), v) for k, p, v in (               # a noun's second locative, said only after its preposition
+    ("виду", "в на", "виду́"), ("долгу", "в на", "долгу́"), ("корню", "на", "корню́"), ("духу", "на", "духу́"), ("весу", "на", "весу́"), ("слуху", "на", "слуху́"),
+    ("скаку", "на", "скаку́"), ("поводу", "на в", "поводу́"), ("дону", "на", "дону́"), ("счету", "на", "счету́"), ("плаву", "на", "плаву́"), ("илу", "в", "илу́"),
+    ("ладу", "в", "ладу́"), ("отпуску", "в", "отпуску́"), ("веку", "на", "веку́"))}
+_AFTER = re.compile("([бт])" + ACUTE)                      # the stress on a prefix от, об stands on its vowel: о́тпер
+_WORD_AT = re.compile(WORD.pattern + r"|\d+")
+_BREAK = re.compile(r"[^\w\s\u0300\u0301'’ʼ-]|\n|\s[-]\s")
+_VERB = re.compile(r"\w+(ть|ти|чь)(ся|сь)?")
+
+
+def _sides(m, n=4):
+    """The keys of the words before this one (the nearest first) and after it, none beyond a mark of punctuation or a line's end; and what
+    stands right after the word."""
+    txt = m.string
+    head = _BREAK.split(txt[max(0, m.start() - 90):m.start()])[-1]
+    tail = _BREAK.split(txt[m.end():m.end() + 90])[0]
+    left = [key(w) for w in _WORD_AT.findall(head)][::-1][:n]
+    right = [key(w) for w in _WORD_AT.findall(tail)][:n]
+    return left, right, txt[m.end():m.end() + 4]
+
+
+def _ru_word(k, m):
+    """A word whose stress its neighbours tell: (form, None) sure, (form, [both]) the frequent one, (None, [both]) neither, or None: no rule here."""
+    if k not in _RU_WORDS:
+        return None
+    left, right, after = _sides(m)
+    p, q = (left + [""])[0], (right + [""])[0]
+    if k in _LOC:
+        if m.group(0)[:1].isupper() and k != "дону":
+            return None
+        if re.fullmatch(r"\w+(о|е)м", p):                   # «на своём веку́», «в большом долгу́»
+            p = (left + ["", ""])[1]
+        return (_LOC[k][1], None) if p in _LOC[k][0] else None
+    if k == "перед":                                         # the noun: «самый перёд», «перёд и зад», or no word after it; else the preposition
+        if p in ("весь", "самый", "этот", "взад") or right[:2] == ["и", "зад"] or (not q and re.match(r"\s*[.,;:!?)»]", after) and not after.startswith("..")):
+            return "перёд", None
+        return "пе́ред", None if _INS.fullmatch((right + ["", ""])[1] if q in ("его", "ее", "их") else q) else ["пе́ред", "перёд"]
+    if k == "пошло":                                         # the adverb: «звучит пошло», «слишком пошло»; else the verb
+        if p in ("звучит", "звучало", "выглядит", "выглядело", "очень", "слишком", "довольно", "весьма", "настолько", "ужасно", "невероятно", "немного"):
+            return "по́шло", None
+        if not q and p in ("это", "как-то", "так", "было"):  # «это по́шло», nothing after it; «Это, как вы заметили, пошло.» may be either
+            return "по́шло", ["по́шло", "пошло́"]
+        if not q and (not p or _VERB.fullmatch(p)):
+            return None, ["по́шло", "пошло́"]
+        sure = p in ("что-то", "все", "дело", "то", "ход", "время") or q in ("не", "на", "по", "в", "во", "к", "от", "из", "с", "бы", "дальше", "вверх", "вниз", "прахом")
+        return "пошло́", None if sure else ["пошло́", "по́шло"]
+    if k == "должно":                                        # «как до́лжно», «до́лжно заметить»; «должно́ быть», «это должно́ случиться»
+        if p == "как" and q not in ("быть", "было", "бы") and not _VERB.fullmatch(q):
+            return "до́лжно", None
+        return "должно́", ["должно́", "до́лжно"] if not p and q in ("заметить", "отметить", "признать", "сказать", "помнить", "полагать") else None
+    if k == "судя":
+        return "су́дя", None if q == "по" else ["су́дя", "судя́"]
+    if k == "связи":                                         # «в связи́ с», «на связи́»; «в свя́зи» may be the plural
+        return ("связи́", None) if (p == "в" and q in ("с", "со")) or p == "на" else (None, ["свя́зи", "связи́"]) if p == "в" else None
+    if k in ("часа", "ряда", "шага", "шара"):                # «два часа́», «три с половиной часа́», «часа́ полтора», «часа́ в три»
+        num = next((i for i, w in enumerate(left) if w.split("-")[-1] in _FEW), None)   # «два-три часа́» too
+        few = num is not None and all(re.fullmatch(r"\w+[ыи]х|с|половиной|четвертью|или", w) for w in left[:num])
+        if few or q.split("-")[0] in _FEW or (k == "часа" and q in ("в", "через", "на") and len(right) > 1 and right[1].split("-")[0] in _HOURS and
+                               p not in ("около", "до", "с", "после", "четверть", "не", "больше", "меньше", "более", "менее")):
+            return k + ACUTE, None
+        return None
+    if k == "часу":                                          # «в первом часу́», «часу́ в третьем»; «ни ча́су», «к этому ча́су»
+        return ("часу́", None) if (re.fullmatch(r"\w+(о|е)м", p) and "к" not in left[:3]) or q == "в" else None
+    if k == "утра":                                          # «с утра́», «пять утра́»; «этого у́тра»; «свет утра» left to the ear
+        if p != "самого" and re.fullmatch(r"\w+[ое]го", p) and not _ORD.fullmatch(p):
+            return "у́тра", None
+        if p in ("с", "со", "до", "самого", "часов", "часа", "часам", "часами", "минут", "тридцать") or p.split("-")[0] in _HOURS or _ORD.fullmatch(p):
+            return "утра́", None
+        return None, ["у́тра", "утра́"]
+    if k == "следа":                                         # «ни следа́», «без следа́», «не осталось и следа́»
+        return ("следа́", None) if p in ("ни", "без", "и") or p in _FEW else None
+    if k == "счета":                                         # «в два счёта», «со счёта»; else the plural may be meant
+        if re.fullmatch(r"\w+[ыи]е|эти|все|мои|твои|свои", p):
+            return "счета́", None
+        return ("счёта", None) if p in _FEW or p in ("со", "без", "до", "из", "от", "с") or re.fullmatch(r"\w+[ое]го", p) else (None, ["счёта", "счета́"])
+    if k == "озера":
+        return ("озёра", None) if re.fullmatch(r"\w+[ыи]е|эти|все", p) else ("о́зера", None) if re.fullmatch(r"\w+[ое]го|до|из|от|у|около|возле|вокруг|стороны|берегу|дне|дна|гладь|глади", p) \
+            else ("о́зера", ["о́зера", "озёра"])
+    if k == "заросли":
+        return "за́росли", None if re.fullmatch(r"\w+[ыи]е|в|сквозь|через|эти", p) else ["за́росли", "заросли́"]
+    if k == "отсек":
+        return ("отсе́к", None) if re.fullmatch(r"\w+([ыи]й|ой)|в|весь|этот", p) and p != "который" else (None, ["отсе́к", "отсёк"])
+    if k == "замер":
+        return "за́мер", ["за́мер", "заме́р"]
+    if k == "добрел":
+        return "добрёл", ["добрёл", "добре́л"]
+    if k in ("добрела", "добрело", "добрели"):
+        return k + ACUTE, [k + ACUTE, "добре́" + k[5:]]
+    return "то́тчас", ["то́тчас", "тотча́с"]                  # either is the norm; the first is said today
+
+
+_RU_WORDS = set(_LOC) | set("перед пошло должно судя связи часа ряда шага шара часу утра следа счета озера заросли отсек замер добрел добрела добрело добрели тотчас".split())
+
+
+@functools.lru_cache(maxsize=20000)
+def _ru_form(k):
+    """RU_MEND and RU_TWO of a key: (its form, None), (the frequent form, both), (None, both) or None."""
+    if k in RU_ONE:
+        return RU_ONE[k], None
+    if k in RU_TWO:
+        return None, RU_TWO[k]
+    for r, both in _TWO_RE:
+        g = r.fullmatch(k)
+        if g:
+            return None, [_AFTER.sub(ACUTE + r"\1", g.expand(b)) for b in both]
+    g = _POUR.fullmatch(k)
+    if g:
+        a = k.index("сыпа") + 2
+        return k[:a] + ACUTE + k[a:], [k[:a] + ACUTE + k[a:], k[:a + 2] + ACUTE + k[a + 2:]]
+    for r, b in RU_MEND:
+        g = r.fullmatch(k)
+        if g:
+            return _AFTER.sub(ACUTE + r"\1", g.expand(b)), None
+    return None
+
+
+def _ru_name(k):
+    """Whether the Russian index has this key among its names."""
+    d = OWN.get("ru") or {}
+    if d.get("con") is None or not d.get("cap"):
+        return False
+    with ZLOCK:
+        return d["con"].execute("SELECT 1 FROM cap WHERE k = ?", (k,)).fetchone() is not None
+
+
+def ru_mend(k, m, name=False):
+    """HERESY 3500: this Russian word's stress where the index is not to be trusted: (form or None, its readings or None), or None: as the index
+    says. name: the index knows it as a name and it stands as one (Семёна, not семена́)."""
+    if k == "или":                                           # the index knows a name Или́, met at a sentence's start: the conjunction stays bare
+        return None, None
+    return _ru_word(k, m) or (None if name else _ru_form(k))
+
+
 # ---------------------------------------------------------------- the pass
 # HERESY 2639 (Viktor 15.11.2026: «Словарь украинских ударений не учитывает γ… Зафикси»): his soft «г» written as γ (Drama 3 reads it [ɦ])
 # is looked up as г and given back where it stood: γарний takes гарний's stress, γа́рний
@@ -556,6 +750,13 @@ def _stress_plain(text, lang, how="acute", skip=None, user=None):
             return with_case(w, u["form"])
         if vowels(w, lang) <= 1:
             return w
+        if lang == "ru" and (own or Z["con"] is not None):   # HERESY 3500: the index's known wrong and one-sided forms, the neighbours asked first
+            f = ru_mend(k, m, own and _name_at(m, w) and _ru_name(k))
+            if f:
+                if f[1]:
+                    rep["homographs"].setdefault(k, sorted(f[1]))
+                rep["marked"] += f[0] is not None
+                return with_case(w, f[0]) if f[0] else w
         if own:                                          # HERESY 2374: as Ukrainian's, names by their capital inside a sentence
             name_at = _name_at(m, w)
             forms = own_forms(lang, k, name_at, w[:1].isupper() and not name_at)
@@ -565,6 +766,8 @@ def _stress_plain(text, lang, how="acute", skip=None, user=None):
                 forms = [f for f in (zaliznyak(k) or []) if ACUTE in f or "ё" in f]
                 if not forms and "-" in w:
                     forms = [_rehyphen(w, f) for f in (zaliznyak(k.replace("-", "")) or []) if ACUTE in f or "ё" in f]
+                if name_at and len(forms) == 1 and re.search("(ов|ев)(а" + ACUTE + "|ы" + ACUTE + ")$", forms[0]):
+                    forms = []                           # HERESY 3500: a surname (Ростова, Жарова), not the short adjective «ростова́»
             if forms and len(forms) == 1 and variants(forms[0]):   # HERESY 2452: two stresses in one form, never forced
                 forms = variants(forms[0])
             if forms:

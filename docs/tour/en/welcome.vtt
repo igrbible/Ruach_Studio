@@ -2,87 +2,102 @@ WEBVTT
 Kind: captions
 Language: en
 Title: Welcome
+Voice: welcome.opus
 
 NOTE title: Welcome
 
 hello
-00:00:00.000 --> 00:00:03.357
+00:00:00.000 --> 00:00:04.430
 Welcome, dear companion in our heresy of sound.
 
 hello.2
-00:00:03.707 --> 00:00:10.564
+00:00:04.850 --> 00:00:13.103
 This is Ruach Studio. Words go in, songs come out, and the singing is done on your own computer.
 
 hello.3
-00:00:10.914 --> 00:00:17.557
+00:00:13.523 --> 00:00:21.715
 I am your guide. I will walk beside you from room to room, and tell you what each one is for.
 
 NOTE title: How we walk
 
 controls
-00:00:18.357 --> 00:00:24.286
+00:00:22.465 --> 00:00:30.512
 There is no hurry here. Next takes us one step on, and Back takes us one step back.
 
 controls.2
-00:00:24.636 --> 00:00:28.136
+00:00:30.932 --> 00:00:36.178
 Play lets me go on by myself, and Pause holds me.
 
 controls.3
-00:00:28.486 --> 00:00:36.129
+00:00:36.598 --> 00:00:44.742
 The little list at the top shows every room. Leave whenever you like, and I will remember where we stopped.
+
+NOTE title: Your own language
+
+language
+00:00:45.492 --> 00:00:53.741
+These two letters are the language of the page. Press them and choose your own. There are thirteen.
+
+language.2
+00:00:54.161 --> 00:01:01.578
+The little sign beside them turns day into night, when the page is too bright for your eyes.
+
+language.3
+00:01:01.998 --> 00:01:05.717
+I myself speak only English and Russian so far.
 
 NOTE title: The rooms
 
 rooms
-00:00:36.929 --> 00:00:40.429
+00:01:06.467 --> 00:01:10.461
 These are the rooms, in the order a song is made.
 
 rooms.2
-00:00:40.779 --> 00:00:48.350
+00:01:10.881 --> 00:01:19.746
 The Musician makes it. The Narrator reads aloud. The Writer keeps your words, and helps you find new ones.
 
 rooms.3
-00:00:48.700 --> 00:00:59.629
+00:01:20.166 --> 00:01:32.012
 The Refiner works on the finished sound. The Artist paints a cover, the Videographer plans a clip, and the Trainer teaches the model from your own songs.
 
 rooms.4
-00:00:59.979 --> 00:01:05.764
+00:01:32.432 --> 00:01:37.969
 The Librarian stands a little apart, because it keeps everything the others make.
 
 rooms.5
-00:01:06.114 --> 00:01:12.043
+00:01:38.389 --> 00:01:45.508
 On a phone you will find three of them: the Musician, the Writer and the Librarian.
 
 NOTE title: Your workspace
 
 workspace
-00:01:12.843 --> 00:01:19.486
+00:01:46.258 --> 00:01:53.497
 This is your workspace. Think of it as the shelf in front of you: every new song lands on it.
 
 workspace.2
-00:01:19.836 --> 00:01:28.050
+00:01:53.917 --> 00:02:02.852
 You can have as many shelves as you like, one for each album, or one for each mood. Press here to change the shelf.
 
 NOTE title: The small light
 
 lamp
-00:01:28.850 --> 00:01:35.779
+00:02:03.602 --> 00:02:13.889
 This small light is the engine. Green, it is ready. Amber, it is busy. Red, something went wrong.
 
 lamp.2
-00:01:36.129 --> 00:01:40.414
+00:02:14.309 --> 00:02:19.488
 Press it, and you see what runs now and what waits its turn.
 
 NOTE title: Everything else
 
 more
-00:01:41.214 --> 00:01:49.429
+00:02:20.238 --> 00:02:30.642
 Behind the three lines is everything else: the model, the engine room, the look of the page, and the written guide.
 
 more.2
-00:01:49.779 --> 00:01:54.564
+00:02:31.062 --> 00:02:37.574
 I live here too. To call me from any room, hold Shift and press F1.
 
 more.3
-00:01:54.914 --> 00:01:56.486
+00:02:37.994 --> 00:02:40.360
 And now, let us go in.

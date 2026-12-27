@@ -73,6 +73,10 @@ func (s *Studio) Summary(ctx context.Context) string {
 		row("card", "nvidia-smi does not answer ("+errOrEmpty(err)+"): no NVIDIA card or driver, so the engine runs on the processor, or on Vulkan (beta) where engine\\vulkan is here and finds a GPU; engine.log's start says which, and the lab's look at the cards below names each card it reads")
 	}
 	for _, v := range s.Services() {
+		if v.Health == "" { // HERESY 3519: the Radio's keeper opens no port
+			row(v.Spec.Name, v.State())
+			continue
+		}
 		code, body, err := s.Get(ctx, v.Health)
 		h := fmt.Sprintf("%s → %d", v.Health, code)
 		if err != nil {

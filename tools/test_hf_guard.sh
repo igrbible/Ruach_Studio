@@ -225,7 +225,7 @@ PY
   # HERESY 3207 (the 2.1.0 Windows soak, round 7): the update brought v1 alone, as every install does: the check counts v1 and says v2 as optional
   out=$(bash "$S3/heresy/fetch-heresy.sh" --check --only extras 2>&1); rc=$?
   check "our decoders checked as the install promises: v1 here, v2 said as optional, nothing counted missing" \
-    "$([ $rc = 0 ] && grep -q "^here .*x3_v1-F32.gguf (our default decoder)" <<< "$out" && grep -q "^optional .*x3_v2-F32.gguf (our second decoder).*not here, optional" <<< "$out" \
+    "$([ $rc = 0 ] && grep -q "^here .*x3_v1-F32.gguf (our first decoder)" <<< "$out" && grep -q "^optional .*x3_v2-F32.gguf (our default decoder).*not here, optional" <<< "$out" \
        && grep -q "^here 1 · unknown 0 · differs 0 · fetched 0 · missing 0 · failed 0$" <<< "$out"; echo $?)" "$out"
 
   # HERESY 2388: the transcriber's Refined mode (fetch-heresy.sh --refined F16, Engine → Models): the transcriber at the repo's pin where it is not

@@ -343,6 +343,8 @@ def gpus():
     try:
         out = subprocess.run(["nvidia-smi", "--query-gpu=index,name,memory.total,memory.free", "--format=csv,noheader,nounits"],
                              capture_output=True, text=True, timeout=20, encoding="utf-8", errors="replace").stdout
+        if out.strip().lower().startswith("no devices were found"):   # HERESY 3534: the driver's tool here, the card not
+            return {"error": winx.NO_CARDS}
         return [{"index": int(i), "name": n.strip(), "total_mb": int(t), "free_mb": int(f)}
                 for i, n, t, f in (l.split(",") for l in out.strip().splitlines())]
     except FileNotFoundError:                             # HERESY 2934: no NVIDIA card or driver, said so (the Windows soak: «[WinError 2]»)

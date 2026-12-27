@@ -7,10 +7,12 @@ package native
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -37,8 +39,11 @@ func (l Layout) Python() string {
 	}
 	return l.at(".venv", "bin", "python")
 }
-func (l Layout) Lab() string     { return l.at("lab", "lab.py") }
-func (l Layout) Start() string   { return l.at("launcher", "start.py") }
+func (l Layout) Lab() string   { return l.at("lab", "lab.py") }
+func (l Layout) Start() string { return l.at("launcher", "start.py") }
+
+// Radio: HERESY 3519, the Radio's keeper (the air of each channel, the tower), the third service; a package without it runs two
+func (l Layout) Radio() string   { return l.at("lab", "radio_keeper.py") }
 func (l Layout) Install() string { return l.at("launcher", "install.ps1") }
 func (l Layout) Logs() string    { return l.at("logs") }
 
@@ -175,6 +180,7 @@ type Studio struct {
 
 	once        sync.Once
 	lab, engine *Service
+	radio       *Service // HERESY 3519: nil when the package has no lab\radio_keeper.py
 
 	upMu   sync.Mutex // HERESY 3302: Up, one at a time
 	upNow  bool
@@ -204,6 +210,9 @@ func (s *Studio) services() (*Service, *Service) {
 		}
 		s.lab = s.newService(Spec{Name: "lab", Exe: l.Python(), Args: []string{l.Lab()}, Dir: l.Root, Env: labEnv, KeepChildren: true}, s.Cfg.LabURL()+"health")
 		s.engine = s.newService(Spec{Name: "engine", Exe: l.Python(), Args: []string{l.Start()}, Dir: l.Root, Env: engEnv}, s.Cfg.URL()+"health")
+		if isFile(l.Radio()) { // HERESY 3519: it has no health to ask (it opens no port); --wait: another keeper of this station is waited out
+			s.radio = s.newService(Spec{Name: "radio", Exe: l.Python(), Args: []string{l.Radio(), "--wait"}, Dir: l.Root, Env: append([]string{}, env...), KeepChildren: true}, "")
+		}
 	})
 	return s.lab, s.engine
 }
@@ -233,7 +242,7 @@ func (s *Studio) Up(ctx context.Context, page, restart bool) (show bool, err err
 		s.upMu.Unlock()
 	}()
 	if restart {
-		s.Stop()
+		s.StopStudio()
 	}
 	return false, s.Ensure(ctx)
 }
@@ -379,6 +388,9 @@ func (s *Studio) answers(ctx context.Context, url string) bool {
 // Start runs the lab and the engine (each one that does not answer already) and waits for the engine.
 func (s *Studio) Start(ctx context.Context) error {
 	lab, engine := s.services()
+	if s.radio != nil {
+		s.radio.Start() // HERESY 3519: beside the two, waited for by nobody; one that runs is left as it is
+	}
 	for _, v := range []*Service{lab, engine} { // a failure while this start watches is said by its error, not in a box of its own
 		v.waiting.Store(true)
 		defer v.waiting.Store(false)
@@ -453,26 +465,65 @@ func (s *Studio) wait(ctx context.Context, v *Service, limit time.Duration, star
 	}
 }
 
-// Stop ends both services and everything they started; the ones running outside the launcher are left.
+// Stop ends the services and everything they started, the Radio with them; the ones running outside the launcher are left.
 func (s *Studio) Stop() {
+	s.StopStudio()
+	if s.radio != nil {
+		s.radio.Stop()
+	}
+	s.UI.Status("stopped (Open starts it again)")
+}
+
+// StopStudio ends the lab and the engine and leaves the Radio on the air (HERESY 3519: the Restart, an update, a Stop that keeps it).
+func (s *Studio) StopStudio() {
 	lab, engine := s.services()
 	engine.Stop()
 	lab.Stop()
 	s.UI.Status("stopped (Open starts it again)")
 }
 
-// Restart: both ended, both started again, the engine waited for.
+// OnAir says the channels on the air, by what the Radio's keeper writes once a second; none when it has not written for ten seconds.
+func (s *Studio) OnAir() []string {
+	p := s.Cfg.Layout.at("user", "radio", "run", "keeper.json")
+	st, err := os.Stat(p)
+	if err != nil || time.Since(st.ModTime()) > 10*time.Second {
+		return nil
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return nil
+	}
+	var k struct {
+		Kids map[string]json.RawMessage `json:"kids"`
+	}
+	if json.Unmarshal(b, &k) != nil {
+		return nil
+	}
+	var on []string
+	for n := range k.Kids {
+		if c, ok := strings.CutPrefix(n, "air:"); ok {
+			on = append(on, c)
+		}
+	}
+	sort.Strings(on)
+	return on
+}
+
+// Restart: the lab and the engine ended and started again, the engine waited for; the Radio is not touched.
 func (s *Studio) Restart(ctx context.Context) error {
-	s.Stop()
+	s.StopStudio()
 	return s.Start(ctx)
 }
 
 // Open shows the page.
 func (s *Studio) Open() error { return s.P.OpenApp(s.Cfg.URL()) }
 
-// Services: the lab and the engine, for the status and the report.
+// Services: the lab, the engine and the Radio's keeper, for the status and the report.
 func (s *Studio) Services() []*Service {
 	lab, engine := s.services()
+	if s.radio != nil {
+		return []*Service{lab, engine, s.radio}
+	}
 	return []*Service{lab, engine}
 }
 

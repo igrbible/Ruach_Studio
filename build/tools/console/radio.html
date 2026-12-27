@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- HERESY 3519 · the Broadcaster: the radio's room in a window and at an address of its own (radio_room.py serves it). build_radio.py puts its style, its words and
+     its script inside, so that it is one file. Nothing of the station runs here: the page shows and passes on what the hand says; closed, nothing changes on the air. -->
+<html lang="en" data-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#151515">
+<title>Ruach Broadcaster</title>
+<link rel="manifest" href="/radio.webmanifest">
+<link rel="icon" href="/pwa/radio-192.png" type="image/png">
+<script>
+(function () { var d = document.documentElement, q = new URLSearchParams(location.search), g = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, t = q.get("theme") || g("radio.theme");
+  if (t !== "day" && t !== "night") t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night"; d.setAttribute("data-theme", t); })();
+</script>
+<!-- @style -->
+</head>
+<body>
+<div id="app" class="room">
+  <header id="top"></header>
+  <div id="note" role="status"></div>
+  <section id="tiles" class="tiles" role="tablist"></section>
+  <main id="cols" class="cols">
+    <section id="onair" class="col"></section>
+    <section id="line" class="col"></section>
+    <section id="desk" class="col"></section>
+  </main>
+  <div id="low"><div class="prehost"></div><footer id="foot"></footer></div>
+</div>
+<div id="over"></div>
+<div id="toasts" aria-live="polite"></div>
+<audio id="ear" preload="none"></audio>
+<audio id="taste" preload="none"></audio>
+<!-- @script -->
+</body>
+</html>

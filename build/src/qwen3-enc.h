@@ -68,12 +68,20 @@ static struct ggml_tensor * qwen3_f32(struct ggml_context * ctx, struct ggml_ten
 // Ampere: RTX 20, Volta) runs a batched BF16 matmul on its FP32 cores. With this
 // set, a matmul of more than 8 rows (a prefill, every sound-stage evaluation)
 // casts its BF16 weight to F16 first, which sends it to the FP16 tensor cores.
-// Single-token decode keeps reading BF16. start.sh turns it on for compute 7.x.
+// Single-token decode keeps reading BF16. start.sh turns it on for compute 7.x, the engine itself on Vulkan (pipeline_vulkan_wants_fp16).
 inline bool g_qwen3_fp16_matmul = false;
+// HERESY 3528: and its sums kept in FP32. On Vulkan only: ggml's kernels there add up in FP16 unless the product asks. Measured on Mesa's lavapipe
+// (3B BF16, 1.9 s, 3 steps), the latents against the processor's: BF16 products 48.2 dB, FP16 with FP16 sums 30.5, FP16 with FP32 sums 49.1
+inline bool g_qwen3_fp16_sum32 = false;
 
 static struct ggml_tensor * qwen3_linear(struct ggml_context * ctx, struct ggml_tensor * w, struct ggml_tensor * x) {
     if (g_qwen3_fp16_matmul && w->type == GGML_TYPE_BF16 && ggml_nrows(x) > 8) {
         w = ggml_cast(ctx, w, GGML_TYPE_F16);
+        if (g_qwen3_fp16_sum32) {
+            struct ggml_tensor * y = ggml_mul_mat(ctx, w, x);
+            ggml_prec_set_acc(y, GGML_PREC_F32);
+            return y;
+        }
     }
     return ggml_mul_mat(ctx, w, x);
 }

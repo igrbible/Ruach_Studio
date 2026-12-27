@@ -106,6 +106,13 @@ def write(d, run):
     part.replace(d / "run.json")
 
 
+def waiting(rid):
+    """HERESY 3514: why a run still in the queue waits (its job's own word: run.json never has it), "" when it does not."""
+    with H["lock"]:
+        job = H["jobs"].get("artist:" + str(rid)) or {}
+        return str(job.get("waiting") or "") if job.get("status") == "queued" else ""
+
+
 def runs():
     """Every run, the newest first; a drawing one with its job's state (waiting: why); one the lab lost while it drew
     (a restart) said so, not shown drawing for ever."""
@@ -265,8 +272,8 @@ BATCH_RUN_MAX = 64                                   # HERESY 2322: the pictures
 
 def draw_batch(body):
     """HERESY 2322 (Viktor 10.11.2026: «держать художника загруженным… максимальная оптимизация ресурсов»): a run of pictures each with its own
-    words, seed and reference picture ({batch: [{prompt, seed, ref: {id, file} or none}], painter, strength, ref_as, loras, take}), 16:9 each: the
-    Videographer's key frames. It waits and draws as a run does, its pictures dealt over the lab's cards with room (1354), each card's painter
+    words, seed and reference picture ({batch: [{prompt, seed, ref: {id, file} or none}], painter, strength, ref_as, loras, take}), 16:9 each (HERESY 3514:
+    or `shapes`, one of the three for them all): the Videographer's key frames. It waits and draws as a run does, its pictures dealt over the lab's cards with room (1354), each card's painter
     loaded once for its share (or kept, 1370), so a plan's forty shots are not forty loadings on one card. Qwen-Image only; a reference by its
     style is 2.1's."""
     with H["lock"]:
@@ -286,6 +293,9 @@ def draw_batch(body):
         model = Path(str(body.get("model") or "")).name
         if model not in (qwen_models() if painter == "qwen2512-fp8" else qwen21_models()):
             raise ValueError("pick the fine-tune: one of its checkpoints/")
+    shapes = body.get("shapes") or ["16:9"]          # HERESY 3514
+    if not isinstance(shapes, list) or len(shapes) != 1 or shapes[0] not in SHAPES:
+        raise ValueError("a batch is painted in one shape: " + ", ".join(SHAPES))
     ref_as = str(body.get("ref_as") or "")
     if ref_as not in ("", "edit", "style") or (ref_as and not is21(painter)):
         raise ValueError("a reference by its style or edited by words is Qwen-Image 2.1's")
@@ -311,7 +321,20 @@ def draw_batch(body):
         seed = min(int(seed), 2 ** 31 - 2) if re.fullmatch(r"\d{1,10}", seed) else random.randint(1000, 999999999)
         one = {"n": k + 1, "prompt": prompt, "seed": seed}
         r = x.get("ref")
-        if r:
+        if isinstance(r, list):                      # HERESY 3516: the hero's photographs, whole, in the order given; only the lab's own names of them
+            if not is21(painter) or not 1 <= len(r) <= 2:
+                raise ValueError(f"picture {k + 1}'s references: the hero's photos, one or two, are Qwen-Image 2.1's")
+            one.update(ref=[], ref_from=[], whole=True)
+            for y in r:
+                if not isinstance(y, dict) or set(y) != {"hero", "which"}:
+                    raise ValueError(f"picture {k + 1}'s references are the hero's photos: {{hero, which}}")
+                src = f"hero:{y['hero']}/{y['which']}"
+                if src not in refs:
+                    import hero_photos
+                    refs[src] = (f"ref-{len(refs) + 1:02d}.jpg", hero_photos.path(H["kit"], str(y["hero"]), str(y["which"])))
+                one["ref"].append(refs[src][0])
+                one["ref_from"].append(src)
+        elif r:
             src = f"{r.get('id')}/{r.get('file')}" if isinstance(r, dict) else ""
             if src not in refs:
                 p, _ = picture(str(r.get("id") or ""), str(r.get("file") or "")) if isinstance(r, dict) else (None, None)
@@ -335,7 +358,7 @@ def draw_batch(body):
     d.mkdir(parents=True)
     for name, p in refs.values():
         shutil.copyfile(p, d / name)
-    ask = {"prompt": pics[0]["prompt"], "shapes": ["16:9"], "seed": pics[0]["seed"], "count": len(pics), "preview": False,
+    ask = {"prompt": pics[0]["prompt"], "shapes": shapes, "seed": pics[0]["seed"], "count": len(pics), "preview": False,
            "batch": [{k: v for k, v in x.items() if k != "ref_from"} for x in pics], "strength": strength}
     if ref_as:
         ask["ref_as"] = ref_as
@@ -348,6 +371,9 @@ def draw_batch(body):
     run = dict(ask, id=rid, painter=painter, take=take, created=time.time(), status="queued", of=len(pics), pictures=[], by=str(body.get("by") or "batch"))
     if cards is not None:
         run["cards_max"] = cards                     # G10-3: kept on the run, never in the painter's ask
+    mine = {name: src for src, (name, _) in refs.items() if src.startswith("hero:")}
+    if mine:                                         # HERESY 3516: whose photographs these copies are, so deleting them finds every one (hero_photos.delete)
+        run["refs_from"] = mine
     write(d, run)
     job = {"status": "queued", "started": time.time(), "kind": "artist"}
     with H["lock"]:

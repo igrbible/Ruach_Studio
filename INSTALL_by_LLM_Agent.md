@@ -19,10 +19,10 @@ command -v nvcc || ls /usr/local/cuda-12.8/bin/nvcc     # CUDA 12.8
 cmake --version | head -1                  # 3.24 or newer
 python3.12 --version
 command -v git ffmpeg curl
-df -h .                                    # 70 GB free or more
+df -h .                                    # 50 GB free or more: the install takes 30 to 34 GB, songs and other rooms come on top
 ```
 
-Missing pieces: tell the person, with the command (`sudo apt install git cmake ninja-build build-essential python3.12-venv ffmpeg curl`; CUDA 12.8 from NVIDIA's repository). With less than 12 GB of GPU memory, say that only short songs on the smallest model will run.
+Missing pieces: tell the person, with the command (`sudo apt install git cmake ninja-build build-essential python3.12-venv ffmpeg curl`; CUDA 12.8 from NVIDIA's repository). With less than 7 GB of GPU memory, say that only short songs on a smaller model copy will run.
 
 ## 1 · Python
 
@@ -39,7 +39,7 @@ Success: its last line starts with `ok torch` and says `cuda True`. It also clon
 ./fetch-models.sh             # after the person agreed to the size
 ```
 
-Success: the last line counts `missing 0 · failed 0`. On 12–16 GB cards, `./fetch-models.sh --quant Q8_0` (or `Q6_K`, `Q5_K_M`) instead of the BF16 model. The extras (`heresy/fetch-heresy.sh --listener`, `--artwork`, `--trainer`) only when the person wants them; each asks with its size.
+Success: the last line counts `missing 0 · failed 0`. It chooses the copies the card holds by itself (Q8_0 from 7 GB, Q6_K below, Q5_K_M under 4.5 GB; m-a-p's own backbone in BF16 from 24 GB); `--quant` names another. The extras (`heresy/fetch-heresy.sh --listener`, `--artwork`, `--trainer`) only when the person wants them; each asks with its size.
 
 ## 3 · Build
 
@@ -53,7 +53,7 @@ Success: `build/build/yue-server` exists and `build/tools/public/index.html` was
 
 ```bash
 ./systemd/install-units.sh
-systemctl --user enable --now heresy-lab ruach-studio
+systemctl --user enable --now heresy-lab ruach-studio ruach-radio
 sleep 5
 curl -s http://127.0.0.1:7777/api/v1/health      # {"lab": true, "engine": {...}, "cards": [...]}
 curl -s http://127.0.0.1:7777/api/v1 | head -c 200   # the Studio's version
@@ -78,7 +78,7 @@ They need `flac` and `metaflac` (the FLAC test), Node.js 22+ and Chrome or Chrom
 
 ```bash
 tools/test-real.sh                   # expect: 6 passed, 0 failed
-node tools/cdp-console.mjs           # expect: 987 passed, 0 failed, 7 skipped (the skips say why)
+node tools/cdp-console.mjs           # expect: 0 failed, about 2,880 passed, 7 skipped (the skips say why); more than an hour
 node heresy/tools/check-player.mjs   # expect: 3 passed
 tools/test_downloaders.sh            # expect: 14 passed (offline)
 .venv/bin/python tools/test_flac.py  # expect: 18 passed

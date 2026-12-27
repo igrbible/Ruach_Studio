@@ -2584,6 +2584,7 @@ body[data-tab="collection"] .library, body[data-tab="collection"] #gripRight { d
 /* HERESY 1042: likes in the player */
 .playbar-id { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pb-rate { display: inline-flex; gap: 2px; flex: none; }
+.pb-rate[hidden], .ar-adv-size[hidden] { display: none; }   /* HERESY 3511: marked hidden (nothing in the player; the own size unticked), and drawn all the same: their display beat the attribute */
 .pb-btn { display: inline-grid; place-items: center; border: 0; background: none; padding: 4px; line-height: 1; cursor: pointer; color: var(--dim); border-radius: var(--r-sm); }
 .pb-btn:hover { color: var(--ink); background: var(--hover); }
 .pb-btn[aria-pressed="true"] { color: var(--amber); }
@@ -2767,7 +2768,7 @@ body.coll-dragging .coll-peek { display: none; }
 .coll-act.fav[aria-pressed="true"] { color: var(--amber-hi); }
 .coll-act.post { margin-left: auto; }
 .coll-card:hover .coll-act { opacity: .9; }
-.hm-menu { position: fixed; z-index: 90; min-width: 210px; max-width: 320px; padding: 4px; border: 1px solid var(--line-strong-a); border-radius: var(--r-md); background: var(--panel); box-shadow: 0 12px 34px var(--shadow-lg); font-size: 13px; }
+.hm-menu { position: fixed; z-index: 90; min-width: 210px; max-width: min(360px, calc(100vw - 12px)); padding: 4px; border: 1px solid var(--line-strong-a); border-radius: var(--r-md); background: var(--panel); box-shadow: 0 12px 34px var(--shadow-lg); font-size: 13px; }
 .hm-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 10px 5px 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .hm-item:hover, .hm-item:focus { background: var(--hover); outline: none; }
 .hm-item[disabled] { color: var(--dim); cursor: default; background: none; }
@@ -3618,11 +3619,11 @@ body[data-tab="train"] .workspace { height: calc(100vh - var(--bar-h) - 8px); }
 .tour-head, .tour-foot { display: flex; align-items: center; gap: 6px; flex: none; }
 .tour-name { font: 500 13px/1.3 var(--rooms); color: var(--amber); letter-spacing: .04em; }
 .tour-count { flex: 1; font-size: 12px; color: var(--muted); }
-.tour-body { overflow-y: auto; min-height: 0; font-size: 15.5px; line-height: 1.6; }
+.tour-body { overflow-y: auto; min-height: 0; margin: 0 -4px; padding: 0 4px; font-size: 15.5px; line-height: 1.6; }
 .tour-body h3 { margin: 0 0 4px; font: 600 17px/1.35 var(--sans); }
 .tour-body p { margin: 0; }
 .tour-text [data-cue] { border-radius: var(--r-xs); transition: background .2s ease; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.tour-text .is-now { background: color-mix(in srgb, var(--amber) 20%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 20%, transparent); }
+.tour-text .is-now { background: color-mix(in srgb, var(--amber) 20%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 20%, transparent); }   /* its 3 px on the left were cut off by the scrolling body's edge, those on the right were not (26.12.2026): the body has 4 px each side for it */
 .tour-note[hidden] { display: none; }
 .tour-body .tour-note { margin: 0 0 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .tour-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -7012,6 +7013,28 @@ body.daw-full #dawPanel .mx-wave.mx-ruler { height: 22px; }
 .au-kind { display: inline-block; min-width: 64px; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
 .au-gate { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 #auState.is-bad { color: var(--bad, #e06c5a); }
+/* HERESY 3518: the analog gateway's desk under its devices: what the gear is, the loop's own words, its passport */
+#auDesk { display: flex; flex-direction: column; gap: 10px; }
+.rm-grid.an-shape { display: grid; align-items: start; grid-template-columns: minmax(300px, 1.7fr) minmax(130px, 1fr) minmax(130px, 1fr) minmax(90px, .5fr); }
+@media (max-width: 1200px) { .rm-grid.an-shape { grid-template-columns: 1fr; } }
+#auDesk [hidden] { display: none; }
+.an-warn { margin: 0; font-size: 13px; color: var(--dim); }
+.an-warn.is-one { color: var(--amber); }
+#anState.is-bad { color: var(--bad, #e06c5a); }
+.an-found:empty, #anPassports:empty { display: none; }
+.an-found { display: flex; flex-direction: column; gap: 6px; }
+.an-line { margin: 0; padding: 6px 10px; font-size: 14px; color: var(--ink); border-left: 3px solid var(--amber); background: rgba(127, 127, 127, .07); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.an-line.is-fine { border-left-color: var(--good, #4caf7a); }
+.an-line.is-bad { border-left-color: var(--bad, #e06c5a); }
+.an-pass { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.an-pass .dv-actions { align-items: flex-end; }
+.an-inline { min-width: 140px; }
+.an-fig { margin: 0; max-width: 860px; }
+.an-fig > a { display: block; }
+.an-fig figcaption { margin-top: 6px; }
+.an-pass a { color: var(--amber); }
+.an-fig img { display: block; width: 100%; height: auto; border-radius: var(--r-sm); border: 1px solid var(--line-soft); }
+.an-old { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
 
 /* HERESY 1513 (Viktor 16.10.2026: «в равномерную ширину оформи все волны, чтобы они не бегали вправо-влево»): «Made from This Take»'s rows
    on one grid: the name's column ends at one x for every row (narrowed by the row's indent), the buttons in one column as wide as the
@@ -8499,6 +8522,7 @@ body[data-tab="train"] .workspace { height: calc(100vh - var(--bar-h) - var(--pl
 .vd-block.is-written.is-pictured { box-shadow: inset 0 -3px 0 var(--amber), inset 0 3px 0 var(--ink); }
 .vd-pick { position: fixed; z-index: 60; max-height: min(460px, 62vh); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px;
   background: var(--raise, var(--panel)); border: 1px solid var(--line-strong-a, var(--line)); border-radius: var(--r-md); box-shadow: 0 10px 28px -12px var(--shadow-lg, rgba(0,0,0,.4)); }
+.vd-pick[hidden] { display: none; }   /* HERESY 3514: display: flex outweighed it, and the list hung over the page once its window was gone */
 .vd-pick-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .vd-pick-head b { font-family: var(--heading); font-weight: 500; margin-right: auto; }
 .vd-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
@@ -8578,6 +8602,11 @@ html.booting.veil-wait .boot-veil .boot-line i { width: 100%; transform: none; a
 /* HERESY 2056: the tail guard heard the sound come back after a silence near the end, in amber beside the red of the end not sung */
 .tail-pill, .coll-badge.tail { color: #1e1e1e; background: #f2b84b; border-color: #f2b84b; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 .tail-pill::before, .coll-badge.tail::before { content: "\223F  "; }
+/* HERESY 3530: a voice heard in an instrumental: the words and their two buttons on one line, wrapped whole where the card is narrow */
+.voice-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; flex: 1 1 100%; min-width: 0; margin-top: 2px; }
+.take-extra > .voice-ask { grid-column: 1 / -1; order: 9; }
+.coll-badge.voice, .coll-grid .coll-badge.voice, body[data-tab="create"] .library .take-extra .coll-badge.voice { color: #1e1e1e; background: #f2b84b; border-color: #f2b84b; font-weight: 700; white-space: normal; overflow: visible; }
+.voice-ask .btn { min-width: 0; font-size: 11px; padding: 2px 9px; line-height: 1.5; min-height: 0; height: auto; white-space: normal; text-align: start; }
 .pb-tail { flex: 0 0 auto; align-self: center; font-size: 10.5px; line-height: 1.5; padding: 1px 8px; border-radius: var(--r-pill); white-space: nowrap; }
 .pb-tail[hidden] { display: none; }
 .take .tag.tail-tag { display: none; }
@@ -8670,6 +8699,10 @@ html.booting.veil-wait .boot-veil .boot-line i { width: 100%; transform: none; a
 .vd-empty { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 260px; padding: 40px 16px; color: var(--muted); text-align: center; }
 .vd-empty[hidden], .vd-empty [hidden] { display: none; }
 .vd-empty-say { margin: 0; font-size: 15px; }
+.vd-empty-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 28px; }   /* HERESY 3514 */
+.vd-empty-way { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 7px; }
+.vd-empty-way .row-hint { margin: 0; }
+.vd-empty-way:not(:has(button:not([hidden]))) { display: none; }
 /* HERESY 2594 (UIX audit №83): the head's find field with the Studio's search icon, not 🔍 */
 .vd-findglass { display: inline-flex; color: var(--muted); }
 .vd-findglass .ui-ico { width: 16px; height: 16px; }
@@ -8850,7 +8883,7 @@ html.log-nowrap .log-dock-body, html.log-nowrap .log-body, html.log-nowrap [data
 .vd-herotg[aria-pressed="false"] { opacity: .45; }
 /* G10-3 (the verifier's follow-up): «Every free card» beside 🎨 shows its state, pressed in amber as .btn.is-on and the Librarian's toggles; not pressed, the ghost icon it was */
 /* HERESY 3276 (G10-3's gap, measured 04.12.2026): the clip's «Titles on the clip», «Lyrics on the clip» and the draft looked the same pressed and not; pressed, in amber as «Every free card» */
-:is(#vdDrawEvery, #vdClipTitles, #vdClipLyrics, #vdClipDraft)[aria-pressed="true"] { color: var(--amber); border-color: var(--amber-dim); background: color-mix(in srgb, var(--amber) 10%, transparent); }
+:is(#vdDrawEvery, #vdClipTitles, #vdClipLyrics, #vdReelLyrics, #vdClipDraft)[aria-pressed="true"] { color: var(--amber); border-color: var(--amber-dim); background: color-mix(in srgb, var(--amber) 10%, transparent); }
 
 /* HERESY 1959 (Viktor 30.10.2026: «блок ВИДЕОКАРТЫ растяни на всю ширину. А вот блок MIDI… третьей колонкой после блока ВЫЧИСЛЕНИЯ. Колонку ЖЕЛЕЗО
    можно ужать… 3/5/4»): the Hardware tab's top row Hardware · Compute · MIDI at 3 : 5 : 4, the GPUs under them the whole width */
@@ -9972,6 +10005,77 @@ html[data-motion="reduced"] .sb-job.is-open .sb-jbar > i { animation: none; }
 .vd-segb:hover, .vd-segb:focus-visible { background: var(--hover); outline: none; }
 .vd-segb[aria-selected="true"] { background: var(--amber); color: var(--on-amber); }
 .vd-segb.is-empty:not([aria-selected="true"]) { color: var(--muted); }
+.vd-segb[hidden] { display: none; }
+/* HERESY 3513: the reel's line under its picture, MiniMax H3's licence under a film that holds a shot of it; 3515: the ready looks' button by the look's name */
+.vd-reelbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px 6px 12px; border-top: 1px solid var(--line-a); flex: none; }
+.vd-reelbar[hidden], .vd-h3say[hidden] { display: none; }
+.vd-reelsay { font-size: 12.5px; }
+.vd-h3say { margin: 0; padding: 6px 12px; border-top: 1px solid var(--line-a); flex: none; }
+.vd-lookhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.vd-lookhead .mini { margin: 0; }
+.vd-lookhead { margin-bottom: 7px; }
+.vdw-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+/* HERESY 3514: «Film it for me»: its window, four questions on one page, and the line under the bar */
+.vdf-box { height: auto; max-height: 100%; width: min(1080px, 100%); }
+.vdf-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px 16px 12px; display: grid; gap: 4px; }
+.vdf-q .mini { margin: 10px 0 7px; }
+.vdf-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.vdf-more { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.vdf-q > input[type="text"] { width: 100%; margin-top: 8px; }
+.vdf-q > .row-hint { margin: 8px 0 0; }
+.vdf-opt { display: inline-flex; align-items: center; gap: 9px; min-height: 34px; padding: 6px 13px; border: 1px solid var(--line-a); border-radius: var(--r-md); background: var(--sunk); color: var(--ink); font: inherit; font-size: 13.5px; text-align: start; cursor: pointer; }
+.vdf-opt:hover { border-color: var(--line-strong-a); }
+.vdf-opt:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.vdf-opt.is-on { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
+.vdf-opt.is-look { flex-direction: column; gap: 5px; width: 136px; padding: 5px 5px 7px; align-items: stretch; font-size: 12.5px; text-align: center; }
+.vdf-opt.is-look img, .vdf-song { width: 100%; aspect-ratio: 16 / 9; border-radius: calc(var(--r-md) - 3px); object-fit: cover; display: block; background: var(--ground); }
+.vdf-row:has(> .is-look) { align-items: stretch; }
+.vdf-opt.is-look:has(.vdf-song) { justify-content: center; }
+.vdf-song { display: grid; place-items: center; aspect-ratio: auto; height: 100%; padding: 6px; font-weight: 600; }
+.vdf-frame { flex: none; display: block; border: 1.5px solid currentColor; border-radius: 3px; width: 32px; height: 18px; opacity: .8; }
+.vdf-frame[data-f="9:16"] { width: 15px; height: 26px; }
+.vdf-frame[data-s="reel"] { background: linear-gradient(var(--amber), var(--amber)) center / 100% 34% no-repeat; }
+.vdf-crop { margin-top: 8px; }
+.vdf-more .row-hint, .vdf-crop .row-hint { margin: 0; align-self: center; }
+.vdf-foot { align-items: stretch; flex-wrap: nowrap; }
+.vdf-say { flex: 1 1 240px; margin: 0; align-self: center; }
+.vdf-say.is-said { color: var(--ink); }
+.vdf-go { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 0 1 300px; min-width: 0; height: auto; padding: 8px 14px; white-space: normal; text-align: center; }
+.vdf-go b { font-weight: 600; }
+.vdf-go small { font-size: 12px; font-weight: 400; line-height: 1.35; opacity: .9; }
+@media (max-width: 900px) { .vdf-foot { flex-wrap: wrap; } .vdf-say { flex-basis: 100%; } .vdf-go { flex: 1 1 240px; } }
+.vdf-h3 { border: 1px solid var(--line-a); border-radius: var(--r-md); }
+.vd-pick.is-over { z-index: 95; }
+/* HERESY 3517: the tries of a shot's lips on its card */
+.vd-tries { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+/* HERESY 3516: a hero from two photographs */
+.vdh-back { z-index: 92; }
+.vdh-box { width: min(720px, 100%); }
+.vdh-box .vdf-body { gap: 12px; padding-top: 14px; }
+.vdh-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.vdh-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.vdh-drop { width: 100%; height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--sunk); color: var(--ink); font: inherit; cursor: pointer; overflow: hidden; }
+.vdh-drop img { min-height: 0; flex: 1 1 auto; max-width: 100%; object-fit: contain; border-radius: calc(var(--r-md) - 3px); }
+.vdh-drop small { color: var(--muted); }
+.vdh-plus { font-size: 30px; line-height: 1; color: var(--muted); }
+.vdh-slot.is-set .vdh-drop { border-style: solid; }
+.vdh-slot.is-over .vdh-drop, .vdh-drop:hover, .vdh-drop:focus-visible { border-color: var(--amber); outline: none; }
+.vdh-child { justify-self: start; }
+.vdh-child:disabled { cursor: default; opacity: 1; }
+.vdh-law { margin: 0; font-weight: 600; }
+.vdh-sure { margin: -6px 0 0; }
+.vdh-sure[hidden] { display: none; }
+.vdh-say { margin: 0; min-height: 1.3em; }
+.vdh-say.is-bad { color: var(--bad); }
+.vdh-thumb { height: 72px; width: auto; max-width: 120px; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--line); display: block; }
+.vd-filmline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; padding: 7px 10px 7px 12px; border: 1px solid var(--line-a); border-radius: var(--r-md); background: var(--sunk); font-size: 13px; color: var(--muted); }
+.vd-filmline[hidden] { display: none; }
+.vd-filmline > i { font-style: normal; opacity: .6; }
+.vdf-name { color: var(--ink); font-weight: 600; margin-inline-end: 6px; }
+.vdf-st.is-full { color: var(--ink); }
+.vdf-st.is-now { color: var(--amber); font-weight: 600; }
+.vdf-tail { display: inline-flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-inline: 10px auto; }
+.vdf-tail .is-bad { color: var(--bad); }
 .vd-get { font-size: 12.5px; white-space: nowrap; }
 .vd-get[hidden], .vd-light[hidden] { display: none; }
 .vd-light[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
@@ -9983,6 +10087,10 @@ html[data-motion="reduced"] .sb-job.is-open .sb-jbar > i { animation: none; }
 .vd-mon-body .vp { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 0; }
 .vd-mon-body > .tl-program { aspect-ratio: 16 / 9; border-radius: 0; container-type: size; }
 .vd-mon-none { margin: 0; padding: 0 18px; color: #c9c9c9; font-size: 13px; text-align: center; }
+.vd-mon-none { display: grid; gap: 12px; justify-items: center; }
+.vd-others { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.vd-others .btn { color: #fff; border-color: #8a8a8a; background: rgba(255, 255, 255, .08); }   /* the viewer is black by day too */
+.vd-others .btn:hover, .vd-others .btn:focus-visible { background: rgba(255, 255, 255, .2); border-color: #fff; }
 .vd-one { display: none; }
 .vd-one [aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 .vd-monitors.is-theatre { grid-template-columns: minmax(0, 1fr); }
@@ -9999,6 +10107,8 @@ html[data-motion="reduced"] .sb-job.is-open .sb-jbar > i { animation: none; }
   #vdBody > .vd-pane.is-on { flex: 0 0 auto; }
   #vdBody[data-pane="shots"] > .vd-pane.is-on, #vdBody[data-pane="look"] > .vd-pane.is-on { flex: 1 1 0; min-height: min(380px, 45vh); }
   #vdBody > .vd-edit.is-on { flex-direction: column; }
+  /* HERESY 3514: the film's line takes its height from the rooms under it, or their foot lies under the player and cannot be scrolled to */
+  #vdFilmLine:not([hidden]) ~ #vdBody[data-pane="shots"] > .vd-pane.is-on, #vdFilmLine:not([hidden]) ~ #vdBody[data-pane="look"] > .vd-pane.is-on { min-height: min(314px, 45vh); }
 }
 /* the program monitor's words and titles as the clip will show them (the lab's own sizes: the title 7.5 %, the lines 5 %, the small 4 % of the height) */
 .tl-pwords { bottom: 8cqh; font-size: 5cqh; font-weight: 400; }
@@ -10468,6 +10578,7 @@ input[type="radio"]:not(.pcv-face input, .icon-check > input, .ar-shape input):c
 #view-take.is-hist > :not(.col-head, #songHist) { display: none !important; }
 #view-take.is-hist > .col-head > :is(#takeTitle, #takeMore, #playHere, #takeEyebrow, #takeActions) { display: none !important; }   /* the take in hand's head steps aside; the frame's tools and the run's way back stay */
 .song-hist[hidden] { display: none; }
+.song-hist:focus, .score-set:focus { outline: none; }   /* HERESY 3507: the keys come to the list as it opens (Esc closes it); its rows keep their own rings */
 .song-hist { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sh-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sh-ico .ui-ico { width: 18px; height: 18px; color: var(--amber); display: block; }
@@ -11100,6 +11211,10 @@ html body :is(.pl-play, .coll-play, .ln-play, .cmp-play):hover, html body .art-c
 .smp-pick-caret { flex: none; display: inline-flex; color: var(--muted); }
 .smp-pick-caret svg { width: 14px; height: 14px; }
 .smp-back { color: var(--amber); }
+/* HERESY 3508: a button the code hides stays hidden: .btn's own display outweighed the attribute, so the round arrow stood beside a preset nobody had changed (and
+   the suggestions' ↻ in Style with none shown, the Writer's way home with no document open); the preset's row without the arrow has no empty column in its place */
+.btn[hidden] { display: none !important; }
+.smp-preset:has(> .smp-back[hidden]) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 /* the list of presets, over the page as the Studio's lists are (hc-pop) */
 .smp-plist { padding: 6px; gap: 2px; overflow-y: auto; border-radius: var(--r-lg); box-shadow: 0 22px 50px -18px var(--shadow-lg); }
 .smp-pgrp { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px 4px; font: 600 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
@@ -11851,3 +11966,27 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
    on the right, where the drawn arrow lies, and the arrow stood on the last letters */
 body:not([data-tab="create"]) .k-split { display: none; }
 #view-video .vd-bar .hc-pick, #view-video .vd-panebar .hc-pick { padding-right: 26px; }
+
+/* HERESY 3519: the radio. The headphones of a take: a dot of each channel's colour, whole where he tagged it, hollow where its mark brought it; struck through when it may
+   not go out. The Broadcaster's name in the bar carries a living dot while a channel is on the air */
+.coll-hp { position: relative; }   /* the dots hang under the headphones, so that no button beside them moves when a channel comes or goes */
+.coll-hp .hp-dots { position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); display: inline-flex; gap: 2px; }
+.coll-hp .hp-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--hp); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent); }
+.coll-hp .hp-dot.is-by { background: var(--ground); box-shadow: inset 0 0 0 1.5px var(--hp); }
+.coll-hp .hp-dots:has(> :nth-child(5)) { gap: 0; }
+.coll-hp .hp-dots:has(> :nth-child(5)) .hp-dot { width: 5px; height: 5px; }
+.coll-act.coll-hp[aria-pressed="true"] { color: var(--ink); }
+.coll-hp.is-no { opacity: .35; }
+.coll-hp.is-no::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; border-top: 1.5px solid currentColor; transform: rotate(-38deg); }
+.topbar .tabs button.is-air { padding-right: 18px; }
+.topbar .tabs button.is-air { background: radial-gradient(circle at calc(100% - 7px) calc(50% - 1px), var(--good) 0 3px, transparent 3.500px) no-repeat; }
+/* HERESY 3519 (Viktor 26.12.2026: the bar of rooms «too fat»: drawn in a little, so that more names stand in it whole at 1366 and 1920 in every language): the letters
+   closer, the names nearer to each other, under 1400 px half a point smaller; nothing else of the bar changes */
+@media (min-width: 1151px) {
+  .topbar .tabs button { letter-spacing: .045em; padding: 5px 6px; }
+  .topbar .tabs button.is-air { padding-right: 15px; }
+}
+@media (min-width: 1151px) and (max-width: 1500px) {
+  .topbar .tabs button { --fs: calc(var(--fs-g) + var(--fs-frame) + var(--fsr-rooms, 0pt) - .5pt); letter-spacing: .015em; padding: 5px 4px; }
+  .topbar .tabs button.is-air { padding-right: 13px; }
+}

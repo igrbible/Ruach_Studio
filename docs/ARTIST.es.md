@@ -346,4 +346,4 @@ El filtro de contenido (Falconsai) y el redactor de prompts (Qwen3-4B): Apache-2
 
 ## 21. Lo que viene
 
-Las versiones de la imagen de una toma, y SeedVR como reescalador (en 2.1.0, con la fase del DAW).
+Lo que aquí se prometía ya llegó. Las portadas anteriores de una toma están en **Portadas**, dentro de su **Ficha técnica** (en el menú de la toma), cada una con su **Devolverla**; SeedVR2 agranda una imagen como una de las **Pasadas…**, junto a 2K y 4K, en cuanto sus archivos están aquí.

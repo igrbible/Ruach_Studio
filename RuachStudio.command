@@ -61,6 +61,8 @@ if ! up http://127.0.0.1:41870/health; then
     echo "-- the lab, in the background (tmp/logs/lab.log)"
     nohup .venv/bin/python lab/lab.py >> tmp/logs/lab.log 2>&1 &
 fi
+# HERESY 3519: the Radio's keeper, a process of its own: idle until a channel is switched on, and a second one goes away by itself
+nohup .venv/bin/python lab/radio_keeper.py >> tmp/logs/radio.log 2>&1 &
 if up http://127.0.0.1:7777/hardware; then
     echo "The engine already runs: opening the Studio."
     open http://127.0.0.1:7777

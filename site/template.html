@@ -174,6 +174,7 @@
   .feats li { padding: 14px 0 14px 18px; border-left: 3px solid var(--amber); background: linear-gradient(90deg, var(--wash), transparent 70%);
               border-radius: 0 10px 10px 0; padding-right: 14px; }
   .feats b { color: var(--ink); }
+  .sub.support { margin: 22px 0 0; }
   .feats li { color: var(--soft); }
   @media (max-width: 760px) { .feats { grid-template-columns: 1fr; } }
 
@@ -911,11 +912,11 @@
 
     <div class="nums">
       <div><b>8 min</b><span>whole songs, up to eight minutes</span></div>
-      <div><b>135 s</b><span>a 6:12 song on one RTX 3090</span></div>
-      <div><b>6 min</b><span>a 4-minute song on an Intel Arc Pro B50, 16 GB, 70 W (beta)</span></div>   <!-- HERESY 2030: measured 02.11.2026, 51 takes on the Arc: render a median 1.5× the song -->
+      <div><b>205 s</b><span>a 4-minute song, its score first, on one RTX 3090</span></div>
+      <div><b>9 min</b><span>a 4-minute song on an Intel Arc Pro B50, 16 GB, 70 W (beta)</span></div>   <!-- HERESY 2030: measured 02.11.2026, 51 takes on the Arc: render a median 1.5× the song -->
       <div><b>8 rooms</b><span>to make, read aloud, write, refine, paint, film, teach and keep</span></div>
       <div><b>200</b><span>instruments probed by ear</span></div>
-      <div><b>12</b><span>languages of the page</span></div>
+      <div><b>13</b><span>languages of the page</span></div>
     </div>
   </div>
 
@@ -938,7 +939,7 @@
           <div>
             <p class="tz-kicker">FTW 4.6B v2 · twelve songs, two arrangements each</p>
             <h2 id="dz-title"><span class="tz-brand">Ruach Studio's fire</span> <span class="tz-joke">in the silicon of FTW 4.6B v2</span></h2>
-            <p class="tz-what">The story of Ruach Studio in twelve styles, in English, sung by our own model from its lyrics and a style line: two arrangements of each, the 💎 one first, raw from the engine and only levelled to −14 LUFS. <a href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio">Sing your own in your browser</a>, or hear the <a href="#teaser">Ring's twenty cards</a> below, in twenty languages and styles.</p>
+            <p class="tz-what">The story of Ruach Studio in twelve styles, in English, sung by our own model from its lyrics and a style line: two arrangements of each, the 💎 one first, raw from the engine and only levelled to −14 LUFS. <a href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio">Sing your own in your browser</a>, or hear the <a href="#teaser">Ring's twenty cards</a> below, in twenty styles and nine languages.</p>
           </div>
         </div>
         <div class="tz-deck" id="dz-deck">
@@ -971,7 +972,7 @@
           <h2 id="ftw-title" translate="no">YuE2-RS-FTW-4.6B</h2>
           <p class="ftw-motto">YuE2, grown deeper</p>
           <p class="ftw-stage"><span class="stage-tag" translate="no" dir="ltr">v2</span> Trained further and chosen by ear: the Studio's default model from 2.2.0. v1 stays on Hugging Face beside it.</p>
-          <p class="ftw-lead">Our own model: m-a-p's open lyrics-to-song model YuE2-3B grown in depth, from 28 layers to 38 and from 3.63 to 4.64 billion parameters. Not a fine-tune: ten new layers were born as silent copies of their neighbours, so that at the first step it sang byte for byte what the 3B sings, and then they learned, for twenty days on three RTX 3090s in one home studio.</p>
+          <p class="ftw-lead">Our own model: m-a-p's open lyrics-to-song model YuE2-3B grown in depth, from 28 layers to 38 and from 3.63 to 4.64 billion parameters. Not a fine-tune: ten new layers were born as silent copies of their neighbours, so that at the first step it sang byte for byte what the 3B sings, and then they learned, for twenty days on three RTX 3090s in one home studio. Between 2 and 26 December 2026 it was downloaded from Hugging Face more than 140,000 times; ComfyUI (from 0.48.0, no patch), audio.cpp and other studios run it too.</p>
           <div class="ftw-ctas">
             <a class="btn main" href="https://ftw.ruachstudio.art" data-umami-event="card-ftw-page">The model's own page</a>
             <a class="btn" href="https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio" data-umami-event="card-ftw-space">Sing it in your browser</a>
@@ -1075,7 +1076,7 @@
         <article class="room"><a class="pic" href="assets/shots/studio-post.webp" data-night="assets/shots/studio-post-night.webp"><img class="day" src="assets/shots/studio-post.webp" alt="Refiner" loading="lazy"><img class="night" src="assets/shots/studio-post-night.webp" alt="Refiner" loading="lazy"></a>
           <div><h3>Refiner</h3><p>Spectrum, artifacts, debuzz, a lyrics check by Whisper, stems, remaster, upscale; one chain runs them all.</p></div></article>
         <article class="room"><a class="pic" href="assets/shots/artist.webp" data-night="assets/shots/artist-night.webp"><img class="day" src="assets/shots/artist.webp" alt="Artist" loading="lazy"><img class="night" src="assets/shots/artist-night.webp" alt="Artist" loading="lazy"></a>
-          <div><h3>Artist</h3><p>Pictures for your songs from a prompt of your own: square, wide and tall from one seed, painted by Qwen-Image 2512; the picture develops before your eyes, and a square one becomes the take's cover. An early preview.</p></div></article>
+          <div><h3>Artist</h3><p>Pictures for your songs from a prompt of your own: square, wide and tall from one seed, painted by Qwen-Image 2512; the picture develops before your eyes, and a square one becomes the take's cover. Beta.</p></div></article>
         <article class="room"><a class="pic" href="assets/shots/studio-video.webp" data-night="assets/shots/studio-video-night.webp"><img class="day" src="assets/shots/studio-video.webp" alt="The Videographer: the take's shots on a timeline over its song" loading="lazy"><img class="night" src="assets/shots/studio-video-night.webp" alt="The Videographer: the take's shots on a timeline over its song" loading="lazy"></a>
           <div><h3>Videographer</h3><p>A music video for the take: its song cut into shots at the sung lines, the scenes written with the Writer, the key frames painted by the Artist, the moving shots by MiniMax H3; a timeline to edit, a look (3D LUTs, grain), an animatic and the clip. Beta.</p></div></article>   <!-- HERESY 2030 (Viktor: «добавь Видеографа перед Библиотекарем») -->
         <article class="room"><a class="pic" href="assets/shots/studio-train.webp" data-night="assets/shots/studio-train-night.webp"><img class="day" src="assets/shots/studio-train.webp" alt="LoRA Trainer" loading="lazy"><img class="night" src="assets/shots/studio-train-night.webp" alt="LoRA Trainer" loading="lazy"></a>
@@ -1085,7 +1086,7 @@
         <article class="room"><a class="pic" href="assets/shots/instruments.webp"><img src="assets/shots/instruments.webp" alt="The instruments cheat-sheet" loading="lazy"></a>
           <div><h3>The cheat-sheet ♪</h3><p>200 instruments probed and judged by ear: what YuE2 really plays, what it plays thinly, what it does not know.</p></div></article>
         <article class="room"><a class="pic" href="assets/shots/studio-guide.webp" data-night="assets/shots/studio-guide-night.webp"><img class="day" src="assets/shots/studio-guide.webp" alt="The guide over the Musician (F1)" loading="lazy"><img class="night" src="assets/shots/studio-guide-night.webp" alt="The guide over the Musician (F1)" loading="lazy"></a>
-          <div><h3>The guide · F1</h3><p>The whole Studio explained inside the Studio, a key away: every room and every knob, what it does and the numbers we measured, in twelve languages. Made for the joy of making, not for hours of searching the web.</p></div></article>   <!-- HERESY 2030 (Viktor: «И последней Глобальный исчерпывающий гайд по F1 как ни у кого кроме нас») -->
+          <div><h3>The guide · F1</h3><p>The whole Studio explained inside the Studio, a key away: every room and every knob, what it does and the numbers we measured, in thirteen languages. Made for the joy of making, not for hours of searching the web.</p></div></article>   <!-- HERESY 2030 (Viktor: «И последней Глобальный исчерпывающий гайд по F1 как ни у кого кроме нас») -->
       </div>
     </div>
   </section>
@@ -1095,17 +1096,17 @@
       <h2>What makes it a Studio</h2>
       <p class="sub">Not one more model wrapper: a workstation around the model, open to the bone, every change numbered and documented.</p>
       <ul class="feats">
-        <li><b>Whole songs, up to eight minutes.</b> A 6:12 song in 135 s; a 7:25 song with its score first in 212 s, on one RTX 3090.</li>
+        <li><b>Whole songs, up to eight minutes.</b> With YuE2-RS-FTW-4.6B v2 a 4-minute song, its score first, takes about three and a half minutes on one RTX 3090.</li>
         <li><b>The score first, and yours to edit.</b> YuE2 writes the melody and chords as ABC before a note sounds: change them, transpose them, bring your own score or MIDI, and the song follows it.</li>
         <li><b>Two seeds, not one.</b> Keep the song (the music seed), hear it rendered anew (the sound seed).</li>
         <li><b>Your own sound.</b> LoRA training on your own songs, in the Studio, unquantized (bf16), with telemetry that tells you which epochs to hear first.</li>
         <li><b>Post-production, all local.</b> Stems (BS-Roformer, htdemucs), debuzz, remaster, upscale (UniverSR), a lyrics check by Whisper.</li>
-        <li><b>Into your DAW</b> <i>(experimental)</i>. A REAPER project with the stems, the score as MIDI, the sections and the lyrics on the timeline; DAWproject for Waveform and Bitwig.</li>
+        <li><b>Into your DAW</b> <i>(beta)</i>. A REAPER project with the stems, the score as MIDI, the sections and the lyrics on the timeline; DAWproject for Bitwig.</li>
         <li><b>Lyrics that keep time.</b> Each line's beats against its section's ruler: syllables by each language's own rules, and the consonants that take a beat of their own; the section tags offered as you type «[»; stress marks astray found.</li>
         <li><b>A writer that knows the engine.</b> The style as short tags, the most important first: the way YuE2 follows best.</li>
         <li><b>Several GPUs, several jobs.</b> Synthesis on one card, training on the others; with one card the page tells you what waits.</li>
         <li><b>For scripts and agents.</b> An API (OpenAPI 3.1) and an MCP server on your machine and your network.</li>
-        <li><b>Your language.</b> The page whole, and its guide, in English, Russian, Ukrainian, Belarusian, Greek, Spanish, Italian, French, Portuguese, German, Japanese and Chinese.</li>
+        <li><b>Your language.</b> The page whole, and its guide, in English, Russian, Ukrainian, Belarusian, Greek, Spanish, Italian, French, Portuguese, German, Japanese, Chinese and Hebrew (right to left).</li>
       </ul>
 
       <div class="pair">
@@ -1121,7 +1122,7 @@
         <div>
           <h3>Its own LoRA trainer</h3>
           <p>The Studio trains adapters itself, on unquantized bf16 weights. Against Ostris' AI-Toolkit on the same set, the music half's loss agrees epoch by epoch within 0.015.</p>
-          <p>Rank 16 on 148 songs: 2.1 s a step in 12 GB. Rank 32 on 42 full songs: 6.7 s a step in 18 GB.</p>
+          <p>Rank 16 on 148 songs: 2.1 s a step in 12 GB. Rank 32 on 42 full songs: 6.7 s a step in 18 GB. On YuE2-RS-FTW-4.6B a whole song of seven minutes peaks at 14.9 GB of the card.</p>
         </div>
       </div>
       <div class="pair">
@@ -1138,41 +1139,41 @@
   <section id="honestly">
     <div class="wrap">
       <h2>Ruach Studio and SUNO, honestly</h2>
-      <p class="sub">Every week a video says some model kills SUNO. This is not a model: it is a whole Studio around one, with a fine-tune of its own. Where it wins, and where SUNO still does, said plainly.</p>
+      <p class="sub">Every week a video says some model kills SUNO. This is not a model: it is a whole Studio around one, with a model of its own, YuE2-RS-FTW-4.6B. Where it wins, and where SUNO still does, said plainly.</p>
       <div class="table honest-table">
         <table>
           <thead><tr><th></th><th>Ruach Studio (YuE2)</th><th>SUNO</th></tr></thead>
           <tbody>
             <tr><td>where it runs</td><td>your GPU; your songs, words and settings never leave it, and once installed it needs no internet</td><td>their cloud</td></tr>
             <tr><td>what it costs</td><td>the electricity: no credits, no plans, no daily limits</td><td>a subscription and credits</td></tr>
-            <tr><td>the model</td><td>YuE2 and our own fine-tune, RS-FW, the first large open one: both halves taught again on 32,633 tracks, about 1,800 hours, and every word they were told published</td><td>closed; what it learned from is not published</td></tr>
-            <tr><td>the score</td><td>written first, shown, editable, yours (ABC, MIDI); a piano roll over the whole window</td><td>hidden</td></tr>
+            <tr><td>the model</td><td>our own, YuE2-RS-FTW-4.6B v2: m-a-p's YuE2-3B grown from 28 to 38 layers and taught further, open weights you download and keep; YuE2-3B itself, our fine-tunes of it and your own LoRAs beside it; the words they were taught are published</td><td>closed; what it learned from is not published</td></tr>
+            <tr><td>the score</td><td>written first, shown, editable, yours (ABC, MIDI); a piano roll over the whole window; chosen bars rewritten by your words</td><td>hidden</td></tr>
             <tr><td>the lyrics</td><td>a meter beside each line: its beats against its section's ruler, syllables by each language's own rules; the section tags offered as you type «[»</td><td>a text box; lyrics written for you on request</td></tr>
             <tr><td>repeat a take</td><td>exactly: two seeds you keep</td><td>no</td></tr>
             <tr><td>guidance</td><td>two, apart: the style's pull and the lyrics' hold, each its own CFG</td><td>one Style Influence knob</td></tr>
             <tr><td>replace a section</td><td>its words sung anew between the rests the ear finds, the rest of the take kept to the sample: the seam goes unheard; several sections in one go</td><td>Replace Section: in our trials almost never usable, the seams heard and the voice changed</td></tr>
             <tr><td>a take's family</td><td>a family tree: every crop, version and regeneration a take came from and what came of it, each with its wave</td><td>—</td></tr>
             <tr><td>the library</td><td>workspaces with sections, sixteen reactions, notes, protection and a trash that gives back, a search with wildcards and «not», blind sets for honest listening, a leaflet and a passport for every take</td><td>workspaces, likes and playlists</td></tr>
-            <tr><td>comparing takes</td><td>up to twelve versions in one player from the same second, named or blind, at equal loudness, aligned by their own sound</td><td>—</td></tr>
+            <tr><td>comparing takes</td><td>up to twenty-four versions in one player from the same second, named or blind, at equal loudness, aligned by their own sound</td><td>—</td></tr>
             <tr><td>your own sound</td><td>train a LoRA on your songs, in the Studio</td><td>no training; Personas reuse a song's voice and style</td></tr>
             <tr><td>what YuE2 cannot play</td><td>a MIDI orchestra on the take's own score (SFZ sets, and Pianoteq if you own it), and nature laid under the song: fire, rain, rivers, birds</td><td>—</td></tr>
             <tr><td>your own instruments</td><td>the Bank Builder turns recordings of one instrument (a duduk, a shofar) into an SFZ bank: voices, shouts and other instruments heard out, the notes found key by key, tuned and looped; in the DAW it plays under the song as a bed, a drone in its key or a MIDI line</td><td>—</td></tr>
             <tr><td>every peak whole</td><td>no clip at the output: long reverb tails and the quiet stay whole; the family tree shows where the old cut would have bitten</td><td>delivered mastered (in our ring: −15.5 LUFS, −3.4 dBTP)</td></tr>
             <tr><td>after the render</td><td>stems, debuzz, remaster, upscale, a lyrics check and a master against a loudness target (Spotify −14, Apple Music −16, a CD −9), all local</td><td>stems and a remaster, in the cloud</td></tr>
-            <tr><td>a mixer</td><td>a DAW in the Refiner: lanes with EQ, gate, compressor, width and sends, automation, markers, a lane's sound kept as a preset</td><td>Suno Studio, in the browser, on its top plan</td></tr>
+            <tr><td>a mixer</td><td>a DAW in the Refiner (beta): lanes with EQ, gate, compressor, width and sends, automation, markers, a lane's sound kept as a preset</td><td>Suno Studio, in the browser, on its top plan</td></tr>
             <tr><td>seeing the sound</td><td>the take's whole spectrogram over the player, in time with its wave: the sections, the brightness and loudness, the spectrum and note under the pointer</td><td>a waveform</td></tr>
-            <tr><td>pictures and video</td><td>the Artist paints the cover, the 16:9 and the 9:16 from your words; the Videographer plans the music video, paints its key frames and gives it a look (3D LUTs, grain, vignette)</td><td>a cover image</td></tr>
-            <tr><td>into a DAW</td><td>a REAPER project with the score, sections and lyrics (experimental)</td><td>audio stems</td></tr>
+            <tr><td>pictures and video</td><td>the Artist paints the cover, the 16:9 and the 9:16 from your words; the Videographer (beta) plans the music video, paints its key frames, sets them in motion with MiniMax H3 and gives it a look (3D LUTs, grain, vignette)</td><td>a cover image</td></tr>
+            <tr><td>into a DAW</td><td>a REAPER project with the score, sections and lyrics (beta)</td><td>audio stems</td></tr>
             <tr><td>scripts and agents</td><td>an API (OpenAPI 3.1) and an MCP server, on your machine and your network</td><td>no public API</td></tr>
             <tr><td>provenance</td><td>Content Credentials (C2PA) signed into every download, in your own name, if you wish</td><td>—</td></tr>
             <tr><td>the code</td><td>open (AGPL), every change numbered and documented</td><td>closed</td></tr>
-            <tr><td>the interface</td><td>eight rooms on one page, in twelve languages; a tip on every control and a guide in every room; the player and the takes in every room; keys for what you do often; installable as an app</td><td>a web app and mobile apps</td></tr>
+            <tr><td>the interface</td><td>eight rooms on one page, in thirteen languages; a tip on every control and a guide in every room; the player and the takes in every room; keys for what you do often; installable as an app</td><td>a web app and mobile apps</td></tr>
             <tr class="honest"><td>polish out of the box</td><td><b>less</b>: a mix can buzz (Debuzz helps), lyrics can drift (the lyrics check finds where), some instruments YuE2 plays thinly or not at all (a LoRA teaches them)</td><td><b>more</b></td></tr>
-            <tr class="honest"><td>what you need</td><td>an NVIDIA GPU (24 GB for everything at full precision; 12–16 GB and 8 GB with smaller copies), Linux, 29.3–36.0 GB of disk</td><td>a browser</td></tr>
+            <tr class="honest"><td>what you need</td><td>an NVIDIA GPU (24 GB for everything at full precision; 12–16 GB and 8 GB with smaller copies), or an AMD or Intel Arc card for the songs as a beta; Linux, or Windows 11 as a beta and a Mac with Apple Silicon as an experiment; 30.4–33.7 GB of disk for the install</td><td>a browser</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="ring-note">«—»: not that we found, in more than half a year on SUNO's paid plans. SUNO moves fast; this is November 2026.</p>
+      <p class="ring-note">«—»: not that we found, in more than half a year on SUNO's paid plans. SUNO moves fast: its column is of November 2026, ours of December.</p>
     </div>
   </section>
 
@@ -1194,7 +1195,7 @@
   <section id="ring">
     <div class="wrap">
       <h2>The ring: FTW 4.6B and YuE2 against SUNO v6, Musicful, MiniMax-Music3 and ACE-Step 1.5 XL</h2>
-      <p class="sub">Twenty cards, each a style line and lyrics, sent unchanged to every side. First our own model, FTW 4.6B, with three takes a card from the final model, the longest first; then our fine-tunes of YuE2-3B, RS-TW 2.0 at two strengths and RS-FW at three of its saves; then the stock YuE2-3B; then SUNO v6 and Musicful V3 as their services deliver them; and at the tail two open rivals, MiniMax-Music3 and ACE-Step 1.5 XL SFT, sung on our own GPUs by their own engines with their own settings. Ours raw from the engine with every peak whole; no side longer than the Ring's 240 seconds. Here every file plays at the same loudness, so none wins by being louder. Press a name to listen; another name on the same card goes on from the same second.</p>
+      <p class="sub">Twenty cards, each a style line and lyrics, sent unchanged to every side. First our own model, FTW 4.6B, in its first version, v1, with three takes a card, the longest first (v2's takes are in the player near the top of this page); then our fine-tunes of YuE2-3B, RS-TW 2.0 at two strengths and RS-FW at three of its saves; then the stock YuE2-3B; then SUNO v6 and Musicful V3 as their services deliver them; and at the tail two open rivals, MiniMax-Music3 and ACE-Step 1.5 XL SFT, sung on our own GPUs by their own engines with their own settings. Ours raw from the engine with every peak whole; no side longer than the Ring's 240 seconds. Here every file plays at the same loudness, so none wins by being louder. Press a name to listen; another name on the same card goes on from the same second.</p>
       <p class="sub ring-seeds">RS-TW 2.0 is our second fine-tune: its epoch 2.0, merged over RS-FW 2.4 at two strengths, ×0.75, the safe balance, and ×0.9, more tectonic, with no promise of stability. The open models sung on our own GPUs, YuE2-3B, our fine-tunes, MiniMax-Music3 and ACE-Step, are two seeds a card, both here, neither chosen over the other: the switch in the player gives seed 1 or seed 2 and keeps it from card to card, and the table's means count both. FTW 4.6B has its three takes in columns of their own; SUNO and Musicful play the first take their service delivered.</p>
       <p class="sub ring-vae">RS-TW 2.0 ×0.75 plays here through RS x3 v1, our own decoder and the Studio's default from 2.0.7 to 2.1.2: the same takes at the same seeds, only their latents decoded again. The switch in the player beside the seeds gives RS x3 v2, our decoder's second branch, and Standard, the YuE2 decoder the takes were first published with, and goes on from the same second. Which sounds better is for your ear to judge; the measures further down are of the takes as first published, through Standard.</p>
       <div class="ring-deck" id="ring-deck">
@@ -1202,7 +1203,7 @@
           <span class="ring-head-name"></span>
           <div class="ring-head-sides">
             <div class="rh-ftw">
-              <span class="rh-group-label">FTW 4.6B · three takes</span>
+              <span class="rh-group-label">FTW 4.6B v1 · three takes</span>
               <div class="rh-group-row"><span class="rh-cell">1</span><span class="rh-cell">2</span><span class="rh-cell">3</span></div>
             </div>
             <div class="rh-group">
@@ -1272,7 +1273,7 @@
       <p class="ring-note ring-voice">Every side is heard on an RTX 3090, the mix and the voice alike, by Whisper large-v3: the first Whisper row on the mix, the second on the separated voice, where BS-Roformer splits all of a take's voices from the music, the lead, the backing voices and the choir together, never the lead alone. Without the music Whisper sometimes loses whole lines and writes words nobody sang into the pauses, on every side, so the two rows are best read together.</p>
       <p class="ring-note ring-waves">FW and TW are the code names of our two fine-tunes of YuE2 3B: the First Wave and the Tsunami Wave. The Tsunami Wave was trained on 109,250 tracks, about 6,650 hours: 66.7% of the hours instrumental, 31.6% sung, 1.8% spoken. The voices are in English (7.0% of the hours), Russian (5.8%), Hebrew (1.7%), Greek and Ukrainian (0.6% each), French and Spanish (0.5% each), Portuguese (0.3%), Italian (0.2%) and fourteen more languages under 0.1% each; in 15.9% of the hours a voice is heard whose language was not identified.</p>
       <p class="ring-note">SUNO's and Musicful's come mastered, MiniMax-Music3's and ACE-Step's as their engines write them, ours raw at the decoder's own level with every peak whole: loudness is left to the master, which is the Studio's Refiner's to do. Other seeds and other prompts sound different on every side; the ring shows the quality and the spread, not a final ranking. Every take on the Ring is machine-generated. The whole table and how it was measured: <a href="https://huggingface.co/goldhub/YuE2-RS-Finetunes">the model card</a>.</p>
-      <p class="ring-note">The table above measures the eight sides of November; FTW 4.6B, MiniMax-Music3 and ACE-Step 1.5 XL are measured in the table below, beside YuE2-3B, two of our fine-tunes, SUNO v6 and Musicful V3. MiniMax-Music3 runs through SGLang-Omni, the serving path MiniMax names, with its default settings; ACE-Step 1.5 XL SFT through its own repository with the 1.7B language model, our style line given to it word for word. FTW 4.6B's takes with their seeds and settings: <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">its card on Hugging Face</a>.</p>
+      <p class="ring-note">The table above measures the eight sides of November; FTW 4.6B, MiniMax-Music3 and ACE-Step 1.5 XL are measured in the table below, beside YuE2-3B, two of our fine-tunes, SUNO v6 and Musicful V3. MiniMax-Music3 runs through SGLang-Omni, the serving path MiniMax names, with its default settings; ACE-Step 1.5 XL SFT through its own repository with the 1.7B language model, our style line given to it word for word. FTW 4.6B's takes with their seeds and settings: <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">its card on Hugging Face</a>. In December ten sides, FTW 4.6B v1 and v2 among them, were measured again with one yardstick, so some numbers there differ from these: <a href="https://github.com/igrbible/Ruach_Studio#the-ring-yue2-against-suno-v6-and-musicful">the table in the README</a>.</p>
       <h3 class="cmp-title" id="ring-study">Eight generators, one yardstick: the study «Organic and synthetic»</h3>
       <p class="sub">The same twenty cards, now with FTW 4.6B, MiniMax-Music3 and ACE-Step 1.5 XL, measured for the study of 2 December: each number the median of a generator's takes as delivered, at most their first 240 seconds (60 for FTW 4.6B, 40 for each other open model, 20 for SUNO v6 and for Musicful V3). Ours raw from the engine with every peak whole, SUNO's and Musicful's mastered by their services, MiniMax-Music3's and ACE-Step's as their engines write them; the shares are of each take's own power, so loudness does not enter them. A measurement, not a ranking: this table has no places.</p>
       <!-- cmp:card-study -->
@@ -1334,7 +1335,7 @@
         </figure>
         <figure class="spec-fig">
           <a class="pic" href="/ring/spectrum/psalm-day.png" data-night="/ring/spectrum/psalm-night.png"><img class="g-day" src="/ring/spectrum/psalm-day.png" width="1440" height="900" alt="The 1/3-octave spectrum of Psalm 22 in Greek at four strengths of the Tsunami Wave" loading="lazy"><img class="g-night" src="/ring/spectrum/psalm-night.png" width="1440" height="900" alt="The 1/3-octave spectrum of Psalm 22 in Greek at four strengths of the Tsunami Wave" loading="lazy"></a>
-          <figcaption><h3>Four strengths, one psalm</h3><p>The blind set: twelve cards sung at four strengths of the Tsunami Wave over RS-FW 2.4, the same seed at every strength. On Psalm 22 in Greek, the step from ×0.75/0.75 to ×0.8/0.8 took 36 dB out of the sub-bass, 20–60 Hz, from −7.9 to −44.3 dB: the floor went out from under the song. Across the twelve cards the swing is gentler, the sub-bass at −8.5 dB for ×0.75/0.75 and −10.4 to −11.0 dB for the other three, and ×0.75/0.75 comes closest to the ring's own median curve on 6 cards of 12, a mean distance of 4.1 dB against 4.8 to 5.2 dB. That is why ×0.75 becomes the Studio's default in 2.0.6, and ×0.9 the one that promises no stability.</p></figcaption>
+          <figcaption><h3>Four strengths, one psalm</h3><p>The blind set: twelve cards sung at four strengths of the Tsunami Wave over RS-FW 2.4, the same seed at every strength. On Psalm 22 in Greek, the step from ×0.75/0.75 to ×0.8/0.8 took 36 dB out of the sub-bass, 20–60 Hz, from −7.9 to −44.3 dB: the floor went out from under the song. Across the twelve cards the swing is gentler, the sub-bass at −8.5 dB for ×0.75/0.75 and −10.4 to −11.0 dB for the other three, and ×0.75/0.75 comes closest to the ring's own median curve on 6 cards of 12, a mean distance of 4.1 dB against 4.8 to 5.2 dB. That is why ×0.75 became the Studio's default in 2.0.6, until our own FTW 4.6B took its place in 2.1.0, and ×0.9 the one that promises no stability.</p></figcaption>
         </figure>
       </div>
       <p class="ring-note">Measured with our own code on the CPU: 1/3-octave bands from a Welch spectrum, loudness and its range by ITU-R BS.1770-4 and EBU Tech 3342. Each picture opens larger on a click.</p>
@@ -1416,8 +1417,9 @@
       <div class="cols need-two">   <!-- 11.11.2026 (Viktor: «три карточки неравномерны по наполнению текстом… две колонки. Во второй колонке вторую и третью одну под другой») -->
         <div class="card"><h3>The machine</h3><ul>
           <li><b>An NVIDIA GPU</b>: 24 GB for everything at full precision; 12–16 GB and 8 GB run it with smaller copies (the Videographer wants 24 GB)</li>
-          <li><b>Linux</b> (made on Ubuntu 24.04, CUDA 12.8); from 2.0.9 <b>Windows 11</b> and a <b>Mac with Apple Silicon</b> as a beta</li>
-          <li><b>About 29–36 GB</b> of disk, measured on fresh installs: the program and its Python (17 GB), the models, the whole of YuE2 (11.9 to 18.6 GB by the card, fetched, pinned and checked by <code>fetch-models.sh</code>); the Artist's models 39–43 GB more, the 💎 sets 5.6 GB, each only when you ask</li></ul></div>
+          <li><b>AMD and Intel Arc</b>, for the songs, as a beta: AMD through Vulkan with its ordinary driver, no ROCm (a user's Radeon RX 7900 XTX has sung on it since 2.1.0), Arc through SYCL; training, painting, the video and the 256 chain want NVIDIA</li>
+          <li><b>Linux</b> (made on Ubuntu 24.04, CUDA 12.8); from 2.0.9 <b>Windows 11</b> as a beta and a <b>Mac with Apple Silicon</b> as an experiment</li>
+          <li><b>About 30–34 GB</b> of disk, measured on fresh installs: the program and its Python (17 GB), the models, the whole of YuE2 (12.9 to 16.3 GB by the card, fetched, pinned and checked by <code>fetch-models.sh</code>); the Artist's models 39–43 GB more, the 💎 sets 5.6 GB, each only when you ask</li></ul></div>
         <div class="need-side">
         <div class="card"><h3>The screen</h3><ul>
           <li>Made for a browser window of <b>1920×1080 at 100 %</b></li>
@@ -1425,45 +1427,45 @@
           <li>Two themes for hours of work: Scroll &amp; Brick by day, Scroll by Lamplight by night, and 20 more</li></ul></div>
         <div class="card"><h3>Optional</h3><ul>
           <li>A chat server for the Writer (vLLM, LM Studio, Ollama) or an OpenRouter key</li>
-          <li>A DAW: REAPER, Waveform 14+, Bitwig</li>
+          <li>A DAW: REAPER, Bitwig</li>
           <li>More GPUs: training and the lab's work beside the songs</li></ul></div>
         </div>   <!-- HERESY 2026 (Viktor: «Третьей в ту строку перемести карточку `По желанию`») -->
         <!-- HERESY 1807 (Viktor 28.10.2026: «на всех наших карточках чёрным по белому… предупреди… Слишком массивная она у нас») -->
-        <p class="warn-free"><b>Not on free cloud GPUs.</b> Ruach Studio does not run on Google Colab, Kaggle or any free notebook GPU, so don't spend an evening on it there: it is a whole Studio, not a notebook. It builds its C++/CUDA engine on the machine it lives on, keeps a server and a lab of Python services running beside it, and takes about 29–36 GB of disk (69–79 GB with the Artist). A free session's card, memory, wiped disk and hours-long limit cannot hold that. It wants your own Linux computer, or a server you rent and keep, with an NVIDIA card: 24 GB for everything, 16 GB with the smaller model copies.</p>
+        <p class="warn-free"><b>Not on free cloud GPUs.</b> Ruach Studio does not run on Google Colab, Kaggle or any free notebook GPU, so don't spend an evening on it there: it is a whole Studio, not a notebook. It builds its C++/CUDA engine on the machine it lives on, keeps a server and a lab of Python services running beside it, and takes about 30–34 GB of disk (70–77 GB with the Artist). A free session's card, memory, wiped disk and hours-long limit cannot hold that. It wants your own computer, or a server you rent and keep, with an NVIDIA card: 24 GB for everything, 8 GB or more for songs with the smaller model copies.</p>
       </div>
     </div>
   </section>
 
   <!-- 12.11.2026, engine-fixes lane (Viktor: «5 по размерам выравнивай повсюду»): since 2.0.7 the install is the least a song needs (fetch-models.sh); the models by the pinned lists anew, the program and its Pythons as measured on 01.11.2026 -->
   <!-- HERESY 1984 (Viktor 01.11.2026: «честную таблицу по объёмам данных, скачиваемых на машину пользователя… на сайт визиту ближе к концу») -->
-  <!-- 23.11.2026, 2.1.0-rc2 (HERESY 2952): the install brings the whole of YuE2, m-a-p's own YuE2-3B and the transcriber with its Refined mode beside our fine-tune and the two decoders; the sizes as README's «What It Downloads» (the install 36.0 / 29.3 / 29.3 GB, every room 248.8 / 132.3 / 127.6 GB) -->
+  <!-- 23.11.2026, 2.1.0-rc2 (HERESY 2952): the install brings the whole of YuE2, m-a-p's own YuE2-3B and the transcriber with its Refined mode beside our fine-tune and the two decoders; the sizes as README's «What It Downloads» (since the 4.6B at Q8_0 took the fine-tune's place: the install 33.7 / 30.4 / 30.4 GB, every room with all our decoders 249.0 / 135.9 / 131.2 GB, HERESY 3531) -->
   <section id="downloads">
     <div class="wrap">
       <h2>What it downloads</h2>
-      <p class="sub">Measured file by file against the pinned lists of the Studio's repositories and on a fresh install's disk (1 GB = 10⁹ bytes). The install brings the Musician and the Librarian with the whole of YuE2: Ruach Studio's own fine-tune and m-a-p's own YuE2-3B at the card's quant, two decoders and the transcriber with its Refined mode, so covers and remixes work from the first start. The Musician's other parts come from Engine → Models and LoRAs, every other room from Engine → Models and LoRAs → By room, which measures the free disk first and fetches nothing that would not fit; each only when you ask.</p>
+      <p class="sub">Measured file by file against the pinned lists of the Studio's repositories and on a fresh install's disk (1 GB = 10⁹ bytes). The install brings the Musician and the Librarian with the whole of YuE2: our own model, YuE2-RS-FTW-4.6B v2, and m-a-p's own YuE2-3B at the card's quant, two decoders and the transcriber with its Refined mode, so covers and remixes work from the first start. The Musician's other parts come from Engine → Models and LoRAs, every other room from Engine → Models and LoRAs → By room, which measures the free disk first and fetches nothing that would not fit; each only when you ask.</p>
       <div class="table dl-table">
         <table>
           <thead><tr><th></th><th>24 GB card</th><th>12–16 GB card</th><th>8 GB card</th></tr></thead>
           <tbody>
             <tr><td>the program and its engine, built here (0.2 GB downloaded)</td><td>0.9 GB</td><td>0.9 GB</td><td>0.9 GB</td></tr>
             <tr><td>its two Pythons, PyTorch for CUDA 12.8 in each (8.7 GB downloaded)</td><td>16.5 GB</td><td>16.5 GB</td><td>16.5 GB</td></tr>
-            <tr><td>Ruach Studio's own fine-tune of YuE2, at the card's quant</td><td>7.2 GB</td><td>3.8 GB</td><td>3.8 GB</td></tr>
-            <tr><td>m-a-p's own YuE2-3B beside it, at the same quant</td><td>7.2 GB</td><td>3.8 GB</td><td>3.8 GB</td></tr>
+            <tr><td>our own model, YuE2-RS-FTW-4.6B v2, at Q8_0</td><td>4.9 GB</td><td>4.9 GB</td><td>4.9 GB</td></tr>
+            <tr><td>m-a-p's own YuE2-3B beside it, at the card's quant</td><td>7.2 GB</td><td>3.8 GB</td><td>3.8 GB</td></tr>
             <tr><td>two decoders: m-a-p's Standard, which also encodes, and our own</td><td>1.3 GB</td><td>1.3 GB</td><td>1.3 GB</td></tr>
             <tr><td>the transcriber for covers and its Refined mode</td><td>2.9 GB</td><td>2.9 GB</td><td>2.9 GB</td></tr>
-            <tr class="sum"><td>the install</td><td>36.0 GB</td><td>29.3 GB</td><td>29.3 GB</td></tr>
-            <tr><td>+ the Musician's parts: our second decoder, Whisper, the stems' models, UniverSR and Apollo-vocal, the LoRAs</td><td>7.8 GB</td><td>7.8 GB</td><td>7.8 GB</td></tr>
+            <tr class="sum"><td>the install</td><td>33.7 GB</td><td>30.4 GB</td><td>30.4 GB</td></tr>
+            <tr><td>+ the Musician's parts: our other decoders (the 256 chain, x3 v2, v3.1 and v3.2), Whisper, the stems' models, UniverSR and Apollo-vocal, the LoRAs</td><td>10.3 GB</td><td>10.3 GB</td><td>10.3 GB</td></tr>
             <tr><td>+ Writer: its language model through llama.cpp</td><td>7.4 GB</td><td>7.4 GB</td><td>6.2 GB</td></tr>
             <tr><td>+ Refiner: MuScriptor and FlashSR</td><td>6.1 GB</td><td>6.1 GB</td><td>6.1 GB</td></tr>
             <tr><td>+ Narrator: Fish Audio Drama 3 (Q8_0 on 24 GB, Q4_K below), the stresses and audio.cpp</td><td>42.1 GB</td><td>26.0 GB</td><td>26.0 GB</td></tr>
             <tr><td>+ Artist: its helpers and Qwen-Image 2512 (Q6 on 24 GB, Q4 below)</td><td>42.9 GB</td><td>39.3 GB</td><td>39.3 GB</td></tr>
             <tr><td>+ Videographer: MiniMax H3 and SeedVR2</td><td>86.3 GB</td><td>needs 24 GB</td><td>needs 24 GB</td></tr>
             <tr><td>+ LoRA Trainer: its base and the style listener</td><td>20.2 GB</td><td>16.3 GB</td><td>12.9 GB</td></tr>
-            <tr class="sum"><td>every room</td><td>248.8 GB</td><td>132.3 GB</td><td>127.6 GB</td></tr>
+            <tr class="sum"><td>every room</td><td>249.0 GB</td><td>135.9 GB</td><td>131.2 GB</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="ring-note">Only when you ask for it by name: the other sound engines (the IRA, IRAE, RS-FW and RS-TW merges, 41 to 100 GB by the quant), the Artist's adapters (7.5 GB) and fine-tunes (20.4 GB each), MiniMax H3's every tier (201 GB) or BF16 (478 GB), the 💎 workspaces (5.6 GB). Not counted: the NVIDIA driver and the CUDA toolkit, Pianoteq (yours to buy), your takes.</p>
+      <p class="ring-note">Only when you ask for it by name: the other sound engines (the IRA, IRAE, RS-FW and RS-TW merges, 44 to 108 GB by the quant), the Artist's adapters (7.5 GB) and fine-tunes (20.4 GB each), MiniMax H3's every tier (201 GB) or BF16 (478 GB), the 💎 workspaces (5.6 GB). Not counted: the NVIDIA driver and the CUDA toolkit, Pianoteq (yours to buy), your takes.</p>
     </div>
   </section>
 
@@ -1473,12 +1475,13 @@
       <p class="sub">2.2.2 is the Studio we make our own songs and readings in every day. These are the larger pieces on their way, for 2.3.0 and after.</p>
       <ul class="feats">
         <li><b>The Narrator, further.</b> A book downloaded as one file with its chapters, a part edited and the whole book sent into the Refiner, and Hebrew read with its vowels from the context.</li>
-        <li><b>The DAW, further.</b> A piano roll that writes what you play on your MIDI keyboard into the score, and the crash tests the DAW projects still need in REAPER, Waveform and Bitwig.</li>
-        <li><b>The Videographer, further.</b> Shots of 10 to 15 seconds, characters that keep their faces from scene to scene, designed templates for titles and karaoke, more formats and exports.</li>
-        <li><b>The wave after the Tsunami Wave.</b> Our next fine-tune, taught on what YuE2 sings worst, and heard blind before it ships.</li>
-        <li><b>Windows and the Mac, out of beta.</b> Every room on Windows 11 and on a Mac with Apple Silicon as it is on Linux, room by room, and an installer of their own.</li>
+        <li><b>The DAW, further.</b> What stands behind «DAW: next features» since 2.2.0, out of its experiment: a stem brought back from your DAW, note lanes played on a MIDI keyboard, a stretch of a take sung again inside the DAW; and the crash tests the projects still need in REAPER and Bitwig.</li>
+        <li><b>The Videographer, further.</b> Several takes of a shot with the best one kept, and a shot's last frame carried into the next.</li>
+        <li><b>FTW 6.3B.</b> The same YuE2-3B grown to 54 layers, planned for 6 February 2027; no weights yet: <a href="{{FTW63}}">what is proved, what is planned, and the rumours</a>.</li>
+        <li><b>Windows out of beta, the Mac out of its experiment.</b> Every room on Windows 11 and on a Mac with Apple Silicon as it is on Linux, room by room, and an installer of their own.</li>
         <li><b>Native plugins</b> for REAPER, Waveform and Bitwig, once the Studio has found its people.</li>
       </ul>
+      <p class="sub support">The Studio and its models stay free, whether one gives or not; <a href="https://buy.stripe.com/cNi4gz39t2R77bT6ey67S02">a gift</a> becomes GPU hours and new models, and it is no payment for the weights and no licence to them.</p>   <!-- 26.12.2026, HERESY 3512 -->
     </div>
   </section>
 
@@ -1488,7 +1491,7 @@
       <div class="cols">
         <div class="card"><h3>The code</h3><ul><li>The <b>GNU AGPL</b>, version 3 or later: anyone may use, study, change and pass it on, and a fork stays open, with its source.</li></ul></div>
         <div class="card"><h3>The name and the art</h3><ul><li>The logo, the name «Ruach Studio», and the audio and pictures published with it: <b>CC BY-NC-ND 4.0</b>.</li></ul></div>
-        <div class="card"><h3>The model</h3><ul><li>The YuE2 weights are <b>CC BY-NC 4.0</b>, and ours are non-commercial too. Yet the songs an individual creator makes with them may be sold and licensed free of charge, as m-a-p allows for YuE2 and we keep for our models; a company needs a licence: <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2#licence">the terms</a>.</li></ul></div>
+        <div class="card"><h3>The model</h3><ul><li>The YuE2 weights are <b>CC BY-NC 4.0</b>, FTW 4.6B and our fine-tunes <b>CC BY-NC-SA 4.0</b>, our decoders and LoRA adapters <b>CC BY-NC 4.0</b>: all non-commercial. Yet the songs an individual creator makes with the models (not with our LoRA adapters, nor with the IRA and IRAE merges built from adapters) may be sold and licensed free of charge, as m-a-p allows for YuE2 and we keep for our models; a company needs a licence: <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2#licence">the terms</a>.</li></ul></div>
       </div>
     </div>
   </section>
@@ -1497,7 +1500,7 @@
     <div class="wrap">
       <h2>Standing on</h2>   <!-- 11.11.2026 (Viktor: «"На чём стоит" следует дополнить семействами моделей») -->
       <ul class="credits">
-        <li><b>YuE2-3B</b> by m-a-p, and our own <b>RS-TW</b> and <b>RS-FW</b> merges of it: the sound of the songs</li>
+        <li><b>YuE2-3B</b> by m-a-p, our own <b>YuE2-RS-FTW-4.6B</b> grown from it, and our <b>RS-TW</b> and <b>RS-FW</b> merges: the sound of the songs</li>
         <li><b>YuE2-VAE</b> (Standard) by m-a-p, and our <b>YuE2-VAE-RS x3</b> grown from it: the decoders</li>
         <li><b>SheetSage2</b> with <b>MERT-v2</b> by m-a-p, and <b>SheetSage2-Refined</b>, anime-song's community fine-tune of it (CC BY-NC 4.0), which we convert to GGUF ourselves, its heads ported from scragnog's <b>HOT-Step CPP</b> (MIT): the score written from a recording</li>
         <li><b>yue2.cpp</b> by ServeurpersoCom: the C++ engine on ggml, carried here with its own patches</li>
@@ -1801,12 +1804,12 @@
 <footer>
   <div class="gh-wide">   <!-- 15.11.2026: the numbers in a band of their own, up to 1880 px -->
     <div class="gh-stats" id="gh-stats" hidden role="group" aria-label="The project on GitHub">
-      <a class="ghs" href="https://github.com/igrbible/Ruach_Studio/stargazers"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .9 10.2 5.4l5 .7-3.6 3.5.9 5L8 12.3 3.5 14.6l.9-5L.8 6.1l5-.7z"/></svg><div class="ghs-n"><b data-gh="stars">–</b></div><span>stars</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio/forks"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.3a1.8 1.8 0 1 1-1.5 0v1.9c0 .7.6 1.3 1.3 1.3h6.4c.7 0 1.3-.6 1.3-1.3V3.3a1.8 1.8 0 1 1 1.5 0v1.9a2.8 2.8 0 0 1-2.8 2.8H8.8v4.7a1.8 1.8 0 1 1-1.5 0V8H4.8A2.8 2.8 0 0 1 2 5.2V3.3z"/></svg><div class="ghs-n"><b data-gh="forks">–</b></div><span>forks</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio/watchers"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3C4 3 1.2 6.2.4 8 1.2 9.8 4 13 8 13s6.8-3.2 7.6-5C14.8 6.2 12 3 8 3zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg><div class="ghs-n"><b data-gh="watchers">–</b></div><span>watchers</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio/issues"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 1.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg><div class="ghs-n"><b data-gh="issues">–</b></div><span>open issues</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio/releases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.2 1h1.6v8.1l2.7-2.7 1.1 1.1L8 12.1 3.4 7.5l1.1-1.1 2.7 2.7zM2 13.5h12V15H2z"/></svg><div class="ghs-n"><b data-gh="downloads">–</b></div><span>release downloads</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h8.5c.8 0 1.5.7 1.5 1.5V11c0 .8-.7 1.5-1.5 1.5H5c-.8 0-1.5-.7-1.5-1.5V2.5C3.5 1.7 4.2 1 5 1zm0 1.5V11h8.5V2.5zM1 5h1.5v8.5H11V15H2.5C1.7 15 1 14.3 1 13.5z"/></svg><div class="ghs-n"><b data-gh="clones14">–</b></div><span>clones in 14 days</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h8.5c.8 0 1.5.7 1.5 1.5V11c0 .8-.7 1.5-1.5 1.5H5c-.8 0-1.5-.7-1.5-1.5V2.5C3.5 1.7 4.2 1 5 1zm0 1.5V11h8.5V2.5zM1 5h1.5v8.5H11V15H2.5C1.7 15 1 14.3 1 13.5z"/></svg><div class="ghs-n"><b data-gh="uniques14">–</b></div><span>unique clones</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3C4 3 1.2 6.2.4 8 1.2 9.8 4 13 8 13s6.8-3.2 7.6-5C14.8 6.2 12 3 8 3zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg><div class="ghs-n"><b data-gh="views14">–</b></div><span>views in 14 days</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3C4 3 1.2 6.2.4 8 1.2 9.8 4 13 8 13s6.8-3.2 7.6-5C14.8 6.2 12 3 8 3zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg><div class="ghs-n"><b data-gh="visitors14">–</b></div><span>visitors</span></a><a class="ghs ghs-total" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h8.5c.8 0 1.5.7 1.5 1.5V11c0 .8-.7 1.5-1.5 1.5H5c-.8 0-1.5-.7-1.5-1.5V2.5C3.5 1.7 4.2 1 5 1zm0 1.5V11h8.5V2.5zM1 5h1.5v8.5H11V15H2.5C1.7 15 1 14.3 1 13.5z"/></svg><div class="ghs-n"><b data-gh="clones_total">–</b></div><span data-tpl="since">clones since {0}</span></a>
+      <a class="ghs" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .9 10.2 5.4l5 .7-3.6 3.5.9 5L8 12.3 3.5 14.6l.9-5L.8 6.1l5-.7z"/></svg><div class="ghs-n"><b data-gh="stars">–</b></div><span>stars</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio/forks"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.3a1.8 1.8 0 1 1-1.5 0v1.9c0 .7.6 1.3 1.3 1.3h6.4c.7 0 1.3-.6 1.3-1.3V3.3a1.8 1.8 0 1 1 1.5 0v1.9a2.8 2.8 0 0 1-2.8 2.8H8.8v4.7a1.8 1.8 0 1 1-1.5 0V8H4.8A2.8 2.8 0 0 1 2 5.2V3.3z"/></svg><div class="ghs-n"><b data-gh="forks">–</b></div><span>forks</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3C4 3 1.2 6.2.4 8 1.2 9.8 4 13 8 13s6.8-3.2 7.6-5C14.8 6.2 12 3 8 3zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg><div class="ghs-n"><b data-gh="watchers">–</b></div><span>watchers</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio/issues"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 1.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg><div class="ghs-n"><b data-gh="issues">–</b></div><span>open issues</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio/releases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.2 1h1.6v8.1l2.7-2.7 1.1 1.1L8 12.1 3.4 7.5l1.1-1.1 2.7 2.7zM2 13.5h12V15H2z"/></svg><div class="ghs-n"><b data-gh="downloads">–</b></div><span>release downloads</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h8.5c.8 0 1.5.7 1.5 1.5V11c0 .8-.7 1.5-1.5 1.5H5c-.8 0-1.5-.7-1.5-1.5V2.5C3.5 1.7 4.2 1 5 1zm0 1.5V11h8.5V2.5zM1 5h1.5v8.5H11V15H2.5C1.7 15 1 14.3 1 13.5z"/></svg><div class="ghs-n"><b data-gh="clones14">–</b></div><span>clones in 14 days</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h8.5c.8 0 1.5.7 1.5 1.5V11c0 .8-.7 1.5-1.5 1.5H5c-.8 0-1.5-.7-1.5-1.5V2.5C3.5 1.7 4.2 1 5 1zm0 1.5V11h8.5V2.5zM1 5h1.5v8.5H11V15H2.5C1.7 15 1 14.3 1 13.5z"/></svg><div class="ghs-n"><b data-gh="uniques14">–</b></div><span>unique clones</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3C4 3 1.2 6.2.4 8 1.2 9.8 4 13 8 13s6.8-3.2 7.6-5C14.8 6.2 12 3 8 3zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg><div class="ghs-n"><b data-gh="views14">–</b></div><span>views in 14 days</span></a><a class="ghs" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3C4 3 1.2 6.2.4 8 1.2 9.8 4 13 8 13s6.8-3.2 7.6-5C14.8 6.2 12 3 8 3zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg><div class="ghs-n"><b data-gh="visitors14">–</b></div><span>visitors</span></a><a class="ghs ghs-total" href="https://github.com/igrbible/Ruach_Studio"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h8.5c.8 0 1.5.7 1.5 1.5V11c0 .8-.7 1.5-1.5 1.5H5c-.8 0-1.5-.7-1.5-1.5V2.5C3.5 1.7 4.2 1 5 1zm0 1.5V11h8.5V2.5zM1 5h1.5v8.5H11V15H2.5C1.7 15 1 14.3 1 13.5z"/></svg><div class="ghs-n"><b data-gh="clones_total">–</b></div><span data-tpl="since">clones since {0}</span></a>
       <span class="gh-when" data-tpl="when">On GitHub, as of {0}</span>
     </div>
   </div>
   <div class="wrap">
-    <div class="foot-by">Ruach Studio · 2.2.2 · a work of <a href="https://igr.bible">igr.bible</a></div> <div class="links"><a href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a href="https://github.com/igrbible/Awesome-YUE2" title="Our curated list of everything the YuE2 community has made">Awesome YUE2</a><a href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">Changelog</a><a href="/open-source-suno-alternative/">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a></div>
+    <div class="foot-by">Ruach Studio · 2.2.2 · a work of <a href="https://igr.bible">igr.bible</a></div> <div class="links"><a href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a href="https://github.com/igrbible/Awesome-YUE2" title="Our curated list of everything the YuE2 community has made">Awesome YUE2</a><a href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">Changelog</a><a href="/open-source-suno-alternative/">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a><a href="https://buy.stripe.com/cNi4gz39t2R77bT6ey67S02">Support the Studio</a></div>
   </div>
 </footer>
 

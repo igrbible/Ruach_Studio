@@ -75,7 +75,11 @@ def snapshot(root=KIT):
     except FileNotFoundError:                          # HERESY 2934: said, not «[WinError 2] The system cannot find the file specified»
         raise RuntimeError(winx.NO_NVSMI)
     if q.returncode != 0 or not q.stdout.strip():
-        raise RuntimeError("nvidia-smi did not answer: " + (q.stderr.strip() or "no cards listed"))
+        # HERESY 3534: «No devices were found» is an answer: no card here, not one that could not be read
+        raise RuntimeError(winx.NO_CARDS if "no devices were found" in (q.stdout + q.stderr).lower() else
+                           "nvidia-smi did not answer: " + (q.stderr.strip() or "no cards listed"))
+    if q.stdout.strip().lower().startswith("no devices were found"):
+        raise RuntimeError(winx.NO_CARDS)
     apps = {}
     for line in a.stdout.strip().splitlines():
         parts = [p.strip() for p in line.split(",")]
@@ -156,6 +160,18 @@ def empty_fits(c, need_mb):
     less SPARE_MB: the estimates carry their own margin, and a job a few MiB over an empty card's free memory waited for ever."""
     return (not c.get("foreign") and not c.get("limit_mb") and c["free_mb"] >= c["total_mb"] - EMPTY_MB
             and need_mb <= c["total_mb"] - SPARE_MB)
+
+
+def ceiling(cards, allowed=()):
+    """HERESY 3533: (MiB, limited): the most a job could ever have on one of these cards (ALLOWED, the indices of its role; all when empty), however
+    empty it stands: its whole memory or its VRAM limit, less SPARE_MB. A need above it is a card too small, not a busy one, and no wait ends it.
+    A card a stranger's service holds counts: the service may leave it. (0, False) for no card."""
+    mine = [c for c in cards if not allowed or c["index"] in allowed]
+    if not mine:
+        return 0, False
+    of = lambda c: min(c["total_mb"], c["limit_mb"]) if c.get("limit_mb") else c["total_mb"]
+    best = max(mine, key=of)
+    return max(0, of(best) - SPARE_MB), bool(best.get("limit_mb") and best["limit_mb"] < best["total_mb"])
 
 
 def pick(preferred, fallback=True, need_mb=0, root=KIT, limited=True, less=None, held=None, _yielded=False):

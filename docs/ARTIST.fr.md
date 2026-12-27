@@ -346,4 +346,4 @@ Le filtre de contenu (Falconsai) et le rédacteur de prompts (Qwen3-4B) : Apache
 
 ## 21. Ce qui vient ensuite
 
-Les versions de l'image d'une prise, et SeedVR comme suréchantillonneur (en 2.1.0, avec la phase du DAW).
+Ce qui était promis ici est arrivé. Les pochettes précédentes d'une prise se trouvent sous **Pochettes** dans sa **Fiche technique** (dans le menu de la prise), chacune avec **La remettre** ; SeedVR2 agrandit une image comme l'une des **Passes…** à côté de 2K et 4K, une fois ses fichiers là.

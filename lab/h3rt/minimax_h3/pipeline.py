@@ -86,6 +86,7 @@ class MiniMaxH3Pipeline:
         ctrl_time: Optional[float] = None,  # HERESY 1879b: the picture's time beside context latents (None: frame 0)
         decode: bool = True,  # HERESY 1879: False gives the latents back, the whole shot decoded once
         last_img: Optional[Image.Image] = None,  # HERESY 2361: a last-frame keyframe (FL2VA's «last»), already canvas-sized
+        voice_latents: Optional[torch.Tensor] = None,  # HERESY 3517: (1, 2, 32, a_lat), a voice held clean in the shot's own audio rows: the picture alone is made, to it
         **kwargs,
     ):
         model = self.model
@@ -220,6 +221,10 @@ class MiniMaxH3Pipeline:
             (1, AUDIO_CHANNELS, 32, a_lat), generator=generator, dtype=torch.float32
         ).to(device)
         audio_rows = pack_audio_latents(audio_noise)  # (1, 2*A, 32)
+        if voice_latents is not None:  # HERESY 3517: the noise is drawn all the same, so a seed gives the same picture's noise with a voice and without
+            if tuple(voice_latents.shape) != (1, AUDIO_CHANNELS, 32, a_lat):
+                raise ValueError(f"the voice's latents are {tuple(voice_latents.shape)}, this shot takes {(1, AUDIO_CHANNELS, 32, a_lat)}")
+            audio_rows = pack_audio_latents(voice_latents.to(device).float())
 
         # --- schedules -----------------------------------------------------
         video_shift = getattr(model, "video_sigma_shift", VIDEO_SIGMA_SHIFT)
@@ -244,7 +249,7 @@ class MiniMaxH3Pipeline:
             sv, sv_next = sigmas_v[i], sigmas_v[i + 1]
             sa, sa_next = sigmas_a[i], sigmas_a[i + 1]
             t_v = 1.0 - float(sv)
-            t_a = 1.0 - float(sa)
+            t_a = 1.0 - float(sa) if voice_latents is None else 1.0  # HERESY 3517: t = 1 is clean, from the first step to the last
 
             row_t = build_row_timesteps(layout, t_v, t_a)[None].to(device)
 
@@ -281,6 +286,8 @@ class MiniMaxH3Pipeline:
             ratio_v = sv_next / sv
             video_rows = ratio_v * video_rows + (1.0 - ratio_v) * denoised_v
 
+            if voice_latents is not None:  # HERESY 3517: the voice is never moved
+                continue
             denoised_a = audio_rows + sa * v_audio
             ratio_a = sa_next / sa if float(sa) != 0.0 else 0.0
             audio_rows = ratio_a * audio_rows + (1.0 - ratio_a) * denoised_a

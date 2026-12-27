@@ -22,7 +22,7 @@
   if (!F || window.HeresyLink) return;
   var QUICK = { "/lab/collection": 1, "/lab/settings": 1, "/lab/presets": 1, "/lab/playback": 1, "/lab/lyrics": 1, "/lab/writer": 1, "/lab/writer/versions": 1,
     "/lab/refiner/profiles": 1, "/lab/artist/note": 1, "/lab/artist/star": 1, "/lab/artist/protect": 1, "/lab/derived/mark": 1, "/lab/backups/seen": 1,
-    "/lab/llm/hosts": 1, "/lab/video/save": 1, "/lab/orchestra/map": 1, "/lab/audio/gateway": 1, "/lab/audio/balance": 1, "/lab/train/protect": 1 };
+    "/lab/llm/hosts": 1, "/lab/video/save": 1, "/lab/orchestra/map": 1, "/lab/audio/gateway": 1, "/lab/audio/balance": 1, "/lab/audio/find": 1, "/lab/audio/passport": 1, "/lab/audio/stop": 1, "/lab/train/protect": 1 };
   var QUIET = { "/lab/lease": 1, "/lab/perf/beat": 1 };   // the page's own heartbeat: never counted as the user's change
   // what waits for a long answer by its nature (a stream, a writer's reply, an upload, a download): never taken for a stalled line
   var LONG = /^\/(logs|events|lab\/(listen|relay|llm\/|debug\/|import|export|train\/file|weights|update|studio\/restart|video\/frame-upload)|library\/(listen|download)|api\/|transcribe$)/;

@@ -54,6 +54,8 @@ int main(int argc, char ** argv) {
     const char * out_path  = argv[8];
     bool         clamp     = argc == 10;
     const char * no_fa     = getenv("YUE2_TEST_NO_FA");   // as the engine's --no-fa-nar: the sound half without flash attention
+    g_qwen3_fp16_matmul    = yue2_env_on("YUE2_TEST_FP16_MATMUL");   // as --fp16-matmul (HERESY 3528)
+    g_qwen3_fp16_sum32     = yue2_env_on("YUE2_TEST_FP16_SUM32");      // and as the engine does it on Vulkan
 
     bool solve = strcmp(mode, "solve") == 0;
     if (!solve && strcmp(mode, "velocity") != 0) {

@@ -2,149 +2,150 @@ WEBVTT
 Kind: captions
 Language: en
 Title: The Engine
+Voice: engine.opus
 
 NOTE title: The Engine
 
 room
-00:00:00.000 --> 00:00:10.071
+00:00:00.000 --> 00:00:12.581
 This is the Engine. Nothing is made here. It is more like the boiler room of a house: you seldom go down, but it keeps every other room warm.
 
 room.2
-00:00:10.421 --> 00:00:18.350
+00:00:13.001 --> 00:00:22.163
 You open it from the three lines at the top right. What you set here holds for every song, until you change it.
 
 room.3
-00:00:18.700 --> 00:00:28.914
+00:00:22.583 --> 00:00:35.268
 On the left are its pages. There are many, and you need only a few of them. I will take you to those. The rest can wait, some of them for ever.
 
 NOTE title: Who sings
 
 compute
-00:00:29.714 --> 00:00:40.929
+00:00:36.018 --> 00:00:50.324
 The Model is the one who sings. It is one large file that holds everything the Studio knows about music. The VAE under it turns the written music into sound.
 
 compute.2
-00:00:41.279 --> 00:00:47.707
+00:00:50.744 --> 00:00:57.015
 Both were chosen for you when the Studio was installed, and you can simply stay with them.
 
 compute.3
-00:00:48.057 --> 00:01:02.129
+00:00:57.435 --> 00:01:12.086
 Down below, a little frame with a magnifying glass looks at your computer and tells you what suits it. If you choose another model, press the little disk beside it, or your choice will not be kept.
 
 NOTE title: Which card does what
 
 cards
-00:01:02.929 --> 00:01:09.929
+00:01:12.836 --> 00:01:20.721
 Everything heavy in the Studio is done by graphics cards. This table says which of them does what.
 
 cards.2
-00:01:10.279 --> 00:01:20.993
+00:01:21.141 --> 00:01:32.993
 One of them sings. Others can train, or help with the smaller jobs. If you have only one, it does everything by turns, and there is nothing to decide.
 
 cards.3
-00:01:21.343 --> 00:01:33.700
+00:01:33.413 --> 00:01:46.247
 You also see here how full each card is. And if you want to keep a part of it for a game or for another program, set a limit in its line, and press the disk below the table.
 
 NOTE title: What is here, and what is missing
 
 models
-00:01:34.500 --> 00:01:41.500
+00:01:46.997 --> 00:01:54.233
 Each room needs its own models, and models are large. Here you see which are already in the house.
 
 models.2
-00:01:41.850 --> 00:01:52.993
+00:01:54.653 --> 00:02:07.150
 Further down they stand by rooms. You can bring everything one room needs with a single press. Its size is said first, and so is the room left on your disk.
 
 models.3
-00:01:53.343 --> 00:02:05.986
+00:02:07.570 --> 00:02:21.086
 Nothing comes without your yes. If the connection breaks, the download goes on later from where it stopped. So when a room tells you that something is missing, this is the page.
 
 NOTE title: Who helps with words
 
 helper
-00:02:06.786 --> 00:02:13.786
+00:02:21.836 --> 00:02:29.942
 The Writer, and a few others, ask a language model for ideas. Here you say which one they may ask.
 
 helper.2
-00:02:14.136 --> 00:02:27.350
+00:02:30.362 --> 00:02:44.690
 The Studio has one of its own. It lives on this computer, and nothing you write leaves the house. If it has not moved in yet, the page of models, where we have just been, will bring it.
 
 helper.3
-00:02:27.700 --> 00:02:41.343
+00:02:45.110 --> 00:03:02.594
 If you already use LM Studio or Ollama, tick it here. OpenRouter is a service on the internet. It needs a key, and what you ask it travels there. So tick only those you trust with your words.
 
 NOTE title: Who may come in
 
 door
-00:02:42.143 --> 00:02:46.714
+00:03:03.344 --> 00:03:08.666
 This is the lock on your door. It says who may open your Studio.
 
 door.2
-00:02:47.064 --> 00:02:57.564
+00:03:09.086 --> 00:03:21.710
 This computer only is the strictest. With This computer and private networks, your phone on the sofa may come in too, and at home that is pleasant.
 
 door.3
-00:02:57.914 --> 00:03:08.843
+00:03:22.130 --> 00:03:35.230
 But the Wi-Fi of a café or a hotel is a private network as well. So when you take your computer on a journey, choose the first. Then press Keep it below.
 
 NOTE title: Where your songs live
 
 folders
-00:03:09.643 --> 00:03:16.357
+00:03:35.980 --> 00:03:43.786
 Here you see where your songs, your pictures and your texts live, and how much room they take.
 
 folders.2
-00:03:16.707 --> 00:03:31.850
+00:03:44.206 --> 00:04:02.408
 When the disk grows full, any of these folders can move to another one. The Studio copies everything, checks it, and only then changes the address. The songs of an older Studio are brought back from here as well.
 
 folders.3
-00:03:32.200 --> 00:03:48.129
+00:04:02.828 --> 00:04:21.859
 Just below are the backups. Every hour and every day the Studio puts aside a copy of your settings, your notes and your texts. The songs themselves are too large for that. Take a copy of their folder yourself, now and then.
 
 NOTE title: How the Studio looks
 
 look
-00:03:48.929 --> 00:03:59.000
+00:04:22.609 --> 00:04:34.468
 The Studio has a whole wardrobe. Here you choose its theme, light or dark, and its letters. Try on what you like, your songs will not notice.
 
 look.2
-00:03:59.350 --> 00:04:09.421
+00:04:34.888 --> 00:04:46.388
 If the letters go too far, Default look brings the old ones back. And how large the text is, you set behind the three lines at the top right.
 
 NOTE title: Small habits
 
 habits
-00:04:10.221 --> 00:04:19.936
+00:04:47.138 --> 00:04:57.551
 Here you teach the Studio your habits: how far the player jumps, whether a click on a song plays it, whether a new one starts by itself.
 
 habits.2
-00:04:20.286 --> 00:04:34.071
+00:04:57.971 --> 00:05:16.127
 One of them I would point out to you: Sing a new song once more when its words are lost. The Studio listens to each new song, and if lines are missing, it sings it a second time. You keep both.
 
 habits.3
-00:04:34.421 --> 00:04:42.421
+00:05:16.547 --> 00:05:25.341
 It is off at first, because the second singing takes as long as the first. If you are a patient person, tick it.
 
 NOTE title: New versions
 
 updates
-00:04:43.221 --> 00:04:53.221
+00:05:26.091 --> 00:05:37.097
 The Studio looks now and then whether there is a newer version of it. If there is one, it asks you, and nothing changes without your answer.
 
 updates.2
-00:04:53.571 --> 00:05:04.857
+00:05:37.517 --> 00:05:50.516
 What's new tells you what has come. Where the Studio cannot renew itself, it says here how to do it by hand. Your songs and your settings stay where they are.
 
 NOTE title: When something goes wrong
 
 bye
-00:05:05.657 --> 00:05:15.729
+00:05:51.266 --> 00:06:04.866
 And last, the first page. This is the log, everything the engine says to itself while it is busy. Mostly it is dull, and that is a good sign.
 
 bye.2
-00:05:16.079 --> 00:05:28.864
+00:06:05.286 --> 00:06:18.038
 But if a song has failed, look in it for the words error or failed. The button with the two sheets copies all of it, and that is just what you send when you ask somebody for help.
 
 bye.3
-00:05:29.214 --> 00:05:38.429
+00:06:18.458 --> 00:06:29.009
 The written guide is always under F1. And the little cross at the top closes the Engine and leaves you in the room you came from.

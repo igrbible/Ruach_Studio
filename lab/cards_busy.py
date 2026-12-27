@@ -9,7 +9,11 @@ page asks once (HeresyDialog.cardsBusy): the processor where that model runs the
     holders()                  [{kind: training|engine|job|process, who, gpus: [index], mb}] the largest first; [] when nvidia-smi cannot say
     said(holders)              the same in one English line, for the logs and the refusal's words
     offer(kind, name, need, holders, cpu=False, mode="", wait=True)   {kind, need, holders, choices: [{way: cpu|wait, …}]}
-    busy_of(exc)               {"busy": offer} for a job's record when exc is a CardsBusy that was offered, else {}"""
+    busy_of(exc)               {"busy": offer} for a job's record when exc is a CardsBusy that was offered, else {}
+HERESY 3533, 3534: a card too small and a computer with no NVIDIA card are told apart from a busy one, since no wait ends either:
+    CardTooSmall               a CardsBusy whose offer has no wait: its busy carries small {card, limited} (MB of the largest card here), its choices the
+                               processor alone, or none where the model runs only on a card
+    no_card(what)              the plain refusal of a room that runs on an NVIDIA card alone, with what does work on such a computer"""
 import json
 import subprocess
 import time
@@ -30,6 +34,54 @@ class CardsBusy(RuntimeError):
     def offer(self, kind, name, cpu=False, mode=""):
         self.busy = offer(kind, name, self.need, self.holders, cpu, mode)
         return self
+
+
+class CardTooSmall(CardsBusy):
+    """HERESY 3533: no card of the lab's jobs holds the need even when it stands empty. card: MB the largest one could give (its VRAM limit counted)."""
+
+    def __init__(self, need, card, limited=False, what="this", words=""):
+        super().__init__(words or f"the card is too small for {what}: it needs {need} MB, and the largest card here can give {card} MB"
+                         + (" under its limit (Engine \u2192 GPUs)" if limited else ""), need, [])
+        self.card, self.limited = card, limited
+
+    def offer(self, kind, name, cpu=False, mode=""):
+        self.busy = dict(offer(kind, name, self.need, [], cpu, mode, wait=False), small={"card": self.card, "limited": self.limited})
+        return self
+
+
+class OutOfRoom(CardTooSmall):
+    """HERESY 3533: a job a card was given to, that ran out of its memory there (the song longer, or the desktop holding more, than its need reckons): said
+    in words with the processor offered, not as the last line of a traceback."""
+
+    def __init__(self, need, what="this"):
+        RuntimeError.__init__(self, f"the card ran out of memory for {what} (it asked {need} MB)")
+        self.need, self.holders, self.busy, self.card, self.limited = need, holders(), None, 0, False
+
+    def offer(self, kind, name, cpu=False, mode=""):
+        self.busy = dict(offer(kind, name, self.need, self.holders, cpu, mode, wait=False), ranout=True)
+        return self
+
+
+OOM_WORDS = ("out of memory", "cuda_error_out_of_memory", "cudnn_status_alloc_failed")
+
+
+def ran_out(text):
+    """whether a job's stderr says its card's memory ran out"""
+    t = str(text or "").lower()
+    return any(w in t for w in OOM_WORDS)
+
+
+NO_CARD = ("{0} runs on an NVIDIA card only, and this computer has none (nvidia-smi names no card). What works here: songs, their stems and upscale, Whisper, "
+           "the Refiner's other steps and the Library")
+
+
+class NoCard(RuntimeError, ValueError):
+    """HERESY 3534: a room that runs on an NVIDIA card alone, asked on a computer with none: refused at once, never queued. A ValueError too: what was
+    asked cannot be done here, so every route answers it as a refusal (400) and not as a fault of the lab (500)."""
+
+
+def no_card(what):
+    return NoCard(NO_CARD.format(what))
 
 
 def setup(**kw):

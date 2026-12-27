@@ -91,18 +91,18 @@
 
   // HERESY 2378 (Viktor 11.11.2026: «Legacy и Blend VAE мы выбрасываем из Студии полностью»; and for everything public about our
   // decoders «ухо — пусть слушатель судит»): what each decoder is, no listening verdicts; an older take's Legacy or Blend keeps its name
-  var VAE_NOTES = { standard: "m-a-p's decoder", "rs-x3-v1": "ours, the default", "rs-x3-v2": "ours, its second branch" };   // HERESY 2304: ours
+  var VAE_NOTES = { standard: "m-a-p's decoder", "rs-x3-v1": "ours, comes with the install", "rs-x3-v2": "ours, its second branch; the default once it is here" };   // HERESY 2304: ours
   // what each VAE is, on hover (the repo follows on its own line)
   var VAE_TIPS = {
     standard: "Standard: m-a-p's decoder, the one released with YuE2. Covers and uploads are encoded with it too.",
     // HERESY 2304: our fat decoders, YuE2-VAE-RS x3 (2378: described, not judged)
-    "rs-x3-v1": "RS x3 v1: our decoder (YuE2-VAE-RS x3), m-a-p's Standard grown to three times its size and trained on music; the Studio's default. Float32 only: slower than Standard and hungrier; on a small card it makes room for itself and leaves after the song.",
-    "rs-x3-v2": "RS x3 v2: the second branch of our decoder, trained the same way with a gentler weight on the highs. Float32 only, like v1: slower than Standard."
+    "rs-x3-v1": "RS x3 v1: our decoder (YuE2-VAE-RS x3), m-a-p's Standard grown to three times its size and trained on music; it comes with the install. Float32 only: slower than Standard and hungrier; on a small card it makes room for itself and leaves after the song.",
+    "rs-x3-v2": "RS x3 v2: the second branch of our decoder, trained the same way with a gentler weight on the highs; the engine's default once it is here. Float32 only, like v1: slower than Standard."
   };
   var VAE_NOTES_LONG = {
     standard: "stock: m-a-p's decoder, released with YuE2",
-    "rs-x3-v1": "ours: Standard grown three times and trained on music; the default",
-    "rs-x3-v2": "ours: its second branch, a gentler weight on the highs"
+    "rs-x3-v1": "ours: Standard grown three times and trained on music; comes with the install",
+    "rs-x3-v2": "ours: its second branch, a gentler weight on the highs; the default once it is here"
   };
   var FORMAT_LABELS = { wav24: "WAV 24-bit", wav16: "WAV 16-bit", wav32: "WAV 32-bit float", mp3: "MP3" };
   var MODES = { full: "Full plan", melody: "Melody only", off: "Direct" };
@@ -243,6 +243,22 @@
   });
 
   var toasted = {};
+  // HERESY 3502: what the engine says of a score it sang (score_warning: one thing or more, «; » between), each with its words for the take's card and for
+  // the toast. The page had said one of them, whatever stood beside it; a warning it does not know is the key line's, as before
+  function scoreSaid(text) {
+    text = String(text || "");
+    var out = [], cut = /the score was cut short at its ceiling of (\d+) tokens/.exec(text);
+    if (!text) return out;
+    if (/no bar of the score holds a note/.test(text)) out.push({ key: "nonote", card: "no bar of the score holds a note",
+      toast: "No bar of the score holds a note: sung as written, the music had no plan to follow. Another score seed writes another score." });
+    if (/vocal line could not be moved/.test(text)) out.push({ key: "vocal", card: "the vocal line could not be moved to the instrument",
+      toast: "The vocal line could not be moved to the instrument: sung as written, so a voice may be heard" });
+    if (cut) out.push({ key: "cut", card: "cut short at its ceiling of " + cut[1] + " tokens",
+      toast: tr("The score was cut short at its ceiling of {0} tokens: its end is missing, and the music has no plan there. Raise the score's Max tokens (8,192 at most) or shorten the lyrics.").replace("{0}", cut[1]) });
+    if (!out.length || /no key line in the score/.test(text)) out.unshift({ key: "nokey", card: "no key line in the score", toast: "No key line in the score: sung as written" });
+    return out;
+  }
+
   function toastOnce(key, message, kind) {
     if (toasted[key]) return;
     toasted[key] = true;
@@ -901,7 +917,7 @@
     penalty_window: "The engine looks back 100 tokens at most.",
     "abc.min_tokens": "The score's window holds 8,192 tokens.",
     "abc.max_tokens": "Below 256 a score has no room for its sections; past 8,192 it overflows its window.",
-    "semantic.min_tokens": "The floor never goes above the music's Max length, nor more than 20 s past the end of the score the music follows: there the engine lowers it to 10 s before that end, since past it the music has no plan.",   // HERESY 1169: Max length is beside it now; 2830: the plan's end
+    "semantic.min_tokens": "The floor never goes above the music's Max length, nor later than 10 s before the end of the score the music follows: the engine lowers it to there, since past that end the music has no plan.",   // HERESY 1169: Max length is beside it now; 2830, 2897: the plan's end (3511)
     "semantic.max_tokens": "Music up to 10:00 (8:00 by default): past it a song loses its way (one ran on to 9:30, and that was too much). The window of 24,576 tokens may hold less: the style, the lyrics and the score take their part first."   // HERESY 1468; 2942: the window said, Speech gone to the Narrator
   };
   // HERESY 1167 (Viktor: «CFG при вводе 3 не опускает его до макс. 2. Поставь сторожа на все поля в семплинге и уведомления
@@ -4707,7 +4723,8 @@
         if (cgSaid) { toasted[job.id + ":chords"] = true; toast("\u26a0 " + cgSaid, "warn", { label: tr("Rewrite the score"), fn: function () { regenAsk([job.takes[0]]); } }); }
       }
       // HERESY 2433 (Viktor 12.11.2026: «K: не будем браковать сразу, а предупреждать»): a score without its key line is sung as written, and said
-      if (data.score_warning && !job.lost) toastOnce(job.id + ":nokey", /no bar of the score holds a note/.test(data.score_warning) ? "No bar of the score holds a note: sung as written, the music had no plan to follow. Another score seed writes another score." : /vocal line could not be moved/.test(data.score_warning) ? "The vocal line could not be moved to the instrument: sung as written, so a voice may be heard" : "No key line in the score: sung as written", "warn");   // HERESY 2832: a plan with no note, said as such; 3499: an instrumental the engine could not make one
+      // HERESY 2832: a plan with no note, said as such; 3499: an instrumental the engine could not make one; 3502: each of them said, a plan cut short too
+      if (!job.lost) scoreSaid(data.score_warning).forEach(function (w) { toastOnce(job.id + ":" + w.key, w.toast, "warn"); });
       // HERESY 2509: a song the window ended, not the song itself: said, with the way past it; 2666: Extend on the take is that way too
       if (data.window_held && !job.lost) toastOnce(job.id + ":window", tr("Held whole at {0}: one window of the sound half ends there. Longer: Extend… on the take goes on from here (in pieces), or Long songs · Pieces (experimental)").replace("{0}", clock(data.window_held)), "warn");
       // HERESY 2830: the music's floor lowered to the end of its score, and the way to a longer song; 2831: a floor past a cap the request did not
@@ -4738,6 +4755,7 @@
       var guarded = job.takes.filter(function (n) { return !/^session-/.test(n); });
       if (job.kind !== "external" && tailGuard() && guarded.length) guardTails(guarded, false);   // HERESY 2056: the tail guards, when chosen
       if (job.kind === "song" && job.what !== "voice over a backing" && !job.lost && (singAgainOn() || job.again) && guarded.length) hearWords(job, guarded);   // HERESY 3487; 3497: a second singing would not get the backing
+      if (job.kind === "song" && !job.lost && guarded.length && window.HeresyVoice) window.HeresyVoice.landed(job, guarded);   // HERESY 3530: a voice in an instrumental
       if (job.kind !== "external" && chainAuto()) guarded.forEach(function (n) { var t = findTake(n); if (t && !/-rs256$/.test(n) && t.vae !== "rs-256") decode256(t, true); });   // HERESY 3437
     }).catch(function (error) {
       job.error = error.message;
@@ -4815,6 +4833,8 @@
         toasted["plan" + job.id] = true;
         job.planTries = planTriesOf(data);                  // HERESY 3108: what the engine planned again for this plan, and the seed of the one it gave
         job.planSeed = planSeedOf(data);
+        // HERESY 3502: a plan cut at its ceiling said as it lands, whatever sings it next (the take sung by it has a supplied score, and says nothing of it)
+        scoreSaid(data.score_warning).forEach(function (w) { if (w.key === "cut") toastOnce(job.id + ":" + w.key, w.toast, "warn"); });
         if (job.planTries.length) toast(tr("The planned score was broken: planned again on score seed {0}").replace("{0}", job.planSeed), "warn");
         if (keyAfterPlan(job, abc)) return;                 // HERESY 1480
         if (instrumentalAfterPlan(job, abc)) return;
@@ -5992,6 +6012,7 @@
   function cvTab(tab, user) {
     if (!CV || ["setup", "run", "pass"].indexOf(tab) < 0) return;
     var was = CV.tab;
+    if (user) { CV.listFrom = null; if (tab === "pass") colListsOff(); }   // HERESY 3507: gone by hand to another page: no way back is kept, and Passport shows the take
     CV.tab = tab;
     CV.box.dataset.cv = tab;
     all("#canvas .cv-tab").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.cv === tab ? "true" : "false"); });
@@ -6093,14 +6114,55 @@
     }).join("") : "";
     if (q.dataset.html !== html) { q.innerHTML = html; q.dataset.html = html; }
   }
+  // HERESY 3507 (the check of the tour's second chapter, 26.12.2026): the two lists of the take column, the song's history (2689) and the scores to choose from
+  // (2691), were laid into it wherever the canvas stood: from Setup, where Several scores itself is, or with the form lifted over the room, nothing was seen to
+  // happen, and a second click on the clock closed what had never been seen. Now the list opened is brought into sight: the canvas's Generation page (in Passport
+  // it stands where the person is), the column over the room when the form was, and in a narrow page, where the column is under the form, scrolled to. Closed by
+  // the person (its cross, Esc, the clock again), the page they opened it from comes back, and the keys to where they were; put away by a run, by
+  // another take or by the other list, it does not
+  function colSeen(box) {
+    if (!box || !box.getClientRects().length || document.body.dataset.frame === "compose") return false;
+    var b = box.getBoundingClientRect(), foot = $("playbar").getBoundingClientRect().top, head = document.querySelector(".topbar").getBoundingClientRect().bottom;
+    return Math.min(b.bottom, foot, innerHeight) - Math.max(b.top, head, 0) >= Math.min(60, b.height);
+  }
+  function colShow(box) {
+    if (!CV) return;
+    var from = CV.listFrom || { tab: CV.tab, frame: document.body.dataset.frame || "", keys: document.activeElement };
+    from.y = window.scrollY;
+    if (document.body.dataset.frame === "compose") frameOver("take");
+    if (CV.tab === "setup" || CV.box.classList.contains("cv-none")) cvTab("run");
+    CV.listFrom = from; CV.listAt = CV.tab;
+    if (!colSeen(box)) {
+      var bar = document.querySelector(".topbar");
+      from.scrolled = true;
+      CV.box.style.scrollMarginTop = (/sticky|fixed/.test(getComputedStyle(bar).position) ? Math.round(bar.getBoundingClientRect().height) : 0) + "px";
+      CV.box.scrollIntoView({ block: "start" });
+    }
+    box.tabIndex = -1;
+    if (!box.contains(document.activeElement)) box.focus({ preventScroll: true });   // Esc is the list's from the first moment, as its cross says
+  }
+  function colLeave(back) {
+    var from = CV && CV.listFrom;
+    if (!from) return;
+    CV.listFrom = null;
+    if (!back) return;
+    if (from.frame === "compose" && document.body.dataset.frame === "take") frameOver("compose");
+    if (from.tab !== CV.tab && CV.tab === CV.listAt) cvTab(from.tab);
+    if (from.scrolled) window.scrollTo(0, from.y);
+    if (from.keys && from.keys.isConnected && (!document.activeElement || document.activeElement === document.body)) from.keys.focus({ preventScroll: true });
+  }
+  function colListsOff() { [window.HeresySongHist, window.HeresyScores].forEach(function (m) { if (m && m.isOpen()) m.close("over"); }); }
+  var COLUMN = { seen: colSeen, show: colShow, leave: colLeave };
   function cvWatched(job) {
     if (!CV) return;
     CV.lastJob = job;
+    if (!CV.quiet) colListsOff();   // HERESY 3507: a run brought forward is what the column is for, also where the run before it stood under the list
     if (!CV.quiet && CV.tab !== "run") cvTab("run");
   }
   function cvOpened(take) {
     if (!CV) return;
     CV.pass = take.name;
+    if (!CV.quiet) colListsOff();   // HERESY 3507: a take opened is seen, the scores to choose from no longer over it
     if (!CV.quiet && CV.tab !== "pass" && CV.tab !== "lib") cvTab("pass"); else cvPaint();
   }
   // the run is over: Generation stays with it (its stages, its end), the new take is the Passport's
@@ -6566,12 +6628,14 @@
   // HERESY 1304: the tiers as measured on GPU2 10.10.2026 (the engine's peak by its pid, a song of some two minutes): BF16 the whole
   // context 9.6 GiB, 16 384 rows 7.9, 12 288 7.0; Q8_0 the whole 7.7, 16 384 6.0, 12 288 5.1, 8 192 4.2; Q6_K 8 192 3.7 (Q5_K_M
   // 3.6); the VAE's tiles changed nothing measurable. Q8_0 is quicker than the K-quants here (34 s the song against 42 and 36)
-  function autoKnobs(gib) {
+  // HERESY 3533: big, the 4.6B is the backbone: its Q8_0 with 8,192 rows and one stream is reckoned at 5.0 GiB and Q6_K at 4.4 (its layers and its cache; not
+  // measured, measure_small.sh does), and a 6 GB card gives about 5, so Auto names Q6_K there; the rows stay as measured on the 3B
+  function autoKnobs(gib, big) {
     if (gib >= 23) return { model: "BF16", max_seq: 0, vae_core: 1024 };
     if (gib >= 15.4) return { model: "BF16", max_seq: 0, vae_core: 512 };
     if (gib >= 11.4) return { model: "BF16", max_seq: 16384, vae_core: 512 };
     if (gib >= 7.4) return { model: "Q8_0", max_seq: 12288, vae_core: 256 };
-    if (gib >= 5.4) return { model: "Q8_0", max_seq: 8192, vae_core: 256 };     // HERESY 1304: a 6 GB card
+    if (gib >= 5.4) return { model: big ? "Q6_K" : "Q8_0", max_seq: 8192, vae_core: 256 };     // HERESY 1304: a 6 GB card
     if (gib >= 4.4) return { model: "Q6_K", max_seq: 8192, vae_core: 256 };     // HERESY 1304: smaller still, short songs
     return null;
   }
@@ -6953,7 +7017,7 @@
     var have = models || (STATE.settings && STATE.settings.models) || [], list = m.cards || [];
     var card = list.filter(function (c) { return c.index === m.studio; })[0] || list[0];
     if (!card) return null;
-    var gib = Math.min(card.total_mb, card.limit_mb || Infinity) / 1024, knobs = autoKnobs(gib), why = [];
+    var gib = Math.min(card.total_mb, card.limit_mb || Infinity) / 1024, knobs = autoKnobs(gib, have.some(function (m) { return /^RS-FTW-4\.6B/.test(m); })), why = [];   // HERESY 3533
     var want = knobs ? knobs.model : "Q5_K_M";
     if (want === "BF16" && card.bf16_cores === false) { want = "Q8_0"; why.push(tr("compute {0} has no BF16 tensor cores: BF16 runs slower than Q8_0 here").replace("{0}", card.compute)); }   // HERESY 1339
     var stock = have.indexOf(want) >= 0 ? want : BACKBONES.slice(BACKBONES.indexOf(want)).filter(function (q) { return have.indexOf(q) >= 0; })[0] || "";
@@ -7905,7 +7969,9 @@
     else if (take.truncated) song += plain("Limit", "hit token cap", "warn");
     // HERESY 2830: its floor lowered to the end of its score
     if (take.floor_lowered) song += plain("Min length", tr("lowered from {0} to {1}: the score ends at {2}").replace("{0}", clock(take.floor_lowered.asked)).replace("{1}", clock(take.floor_lowered.to)).replace("{2}", clock(take.floor_lowered.plan)), "warn");
-    if (take.score_warning) song += plain("Score", /no bar of the score holds a note/.test(take.score_warning) ? "no bar of the score holds a note" : /vocal line could not be moved/.test(take.score_warning) ? "the vocal line could not be moved to the instrument" : "no key line in the score", "warn");   // HERESY 2433: sung as written, said; 2832: a plan with no note; 3499: an instrumental whose vocal line stayed
+    scoreSaid(take.score_warning).forEach(function (w) { song += plain("Score", w.card, "warn"); });   // HERESY 2433: sung as written, said; 2832; 3499; 3502: a line each
+    // HERESY 3503: an instrumental whose vocal line the engine moved to the instrument before it was sung (3499), said quietly
+    if (take.vocal_moved > 0) song += plain("Vocal line", "moved to the instrument, notes: " + take.vocal_moved);
     // HERESY 1618: planned by the page first (a key, an instrumental): the flag, or before it the Chords, which only a plan is sent
     var plannedFirst = !!(req && (req.score_planned || (take.provided_score && req.harmony)));
     if (plannedFirst) song += plain("Score", "planned first");
@@ -8936,27 +9002,45 @@
           .then(function () { toast(tr("Fetching the 256 chain: Engine → Models shows how far it is")); }, function (e) { toast(e.message, "bad"); });
       } });
   }
-  function decode256(take, auto) {
+  // HERESY 3533: the chain that could not decode a new song said it in the browser's console alone. Said on the page, once for a reason until a song goes
+  // through again; where the lab offers a way (the processor, a wait for a card), the toast's button asks it
+  var CHAIN_SAID = "";
+  function chainWhy(e) { var b = e.busy; return b ? tr(b.small ? "the card is too small for it" : b.ranout ? "the card ran out of memory" : "the cards are busy") : e.message; }
+  function chainFailed(take, auto, e) {
+    var ways = e.busy && window.HeresyDialog && window.HeresyDialog.cardsBusy ? function () {
+      window.HeresyDialog.cardsBusy(e.busy).then(function (hw) { if (hw) decode256(take, auto, hw); });
+    } : null;
+    if (!auto) return ways ? ways() : toast(e.message, "bad");
+    var why = chainWhy(e);
+    if (CHAIN_SAID === why) return;
+    CHAIN_SAID = why;
+    toast(tr("The 256 chain did not decode \u201c{0}\u201d: {1}. The song stays in the decoder it was sung with.").replace("{0}", displayTitle(take)).replace("{1}", why), "bad",
+      ways ? { label: tr("What can be done"), fn: ways } : null);
+  }
+  function decode256(take, auto, hw) {
     if (DEC256[take.name] || !STATE.vae256) return;
     DEC256[take.name] = true;
     paintDecodeSwitch();
     if (!auto) toast("Decoding " + displayTitle(take) + " with the " + STATE.vae256.label + " VAE…");
     var ask = function () {
-      return fetch("/lab/decode256?name=" + encodeURIComponent(take.name)).then(function (r) { return r.json().then(function (d) { return { code: r.status, d: d || {} }; }); });
+      return fetch("/lab/decode256?name=" + encodeURIComponent(take.name) + (hw ? "&hw=" + hw : "")).then(function (r) { return r.json().then(function (d) { return { code: r.status, d: d || {} }; }); });
     };
     var loop = function () {
       return ask().then(function (x) {
         if (x.code === 200 && x.d.status === "done") return refreshLibrary().then(function () {
           delete DEC256[take.name]; paintDecodeSwitch();
+          CHAIN_SAID = "";                              // HERESY 3533
           var v = take.name.slice(0, 190) + "-rs256";   // HERESY 3437: the chain's version in the take's place, when that take is the one open
           if (auto && STATE.take && STATE.take.name === take.name && findTake(v)) openTake(v, { keep: true });
         });
-        if (x.code >= 400 || x.d.status === "failed") throw new Error(x.d.error || ("HTTP " + x.code));
+        if (x.code >= 400 || x.d.status === "failed") { var err = new Error(x.d.error || ("HTTP " + x.code)); err.busy = x.d.busy; throw err; }
         return new Promise(function (res) { setTimeout(res, 3000); }).then(loop);
       });
     };
-    loop().catch(function (e) { delete DEC256[take.name]; paintDecodeSwitch(); if (auto) console.warn("the 256 chain on " + take.name + ": " + e.message); else toast(e.message, "bad"); });
+    loop().catch(function (e) { delete DEC256[take.name]; paintDecodeSwitch(); chainFailed(take, auto, e); });   // HERESY 3533
   }
+
+  window.ruachDecode256 = decode256;                   // HERESY 3533: for the checks
 
   function paintSoundSwitch() {
     var take = STATE.take;
@@ -9349,7 +9433,10 @@
       : window.HeresyDialog.confirm("Delete \u201c" + displayTitle(take) + "\u201d and its files?\n\nThis is for good. To keep a way back, move it to the trash from its menu (right-click).", { danger: true });
     return asked.then(function (ok) {
       if (!ok) return false;
-      return (take.session ? Promise.resolve() : post("/library/delete?name=" + encodeURIComponent(take.name))).then(function () { return true; });
+      return (take.session ? Promise.resolve() : post("/library/delete?name=" + encodeURIComponent(take.name)).then(function () {
+        // HERESY 3514: past the trash too, what the lab made for it goes with it: its films, its hero's photographs
+        return fetch("/lab/trash", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "gone", names: [take.name] }) }).catch(function () { /* no lab: nothing of it there */ });
+      })).then(function () { return true; });
     }).then(function (went) {
       if (!went) return false;
       removeTake(take);
@@ -11089,6 +11176,7 @@
       var v = recall(c.dataset.defCheck);
       c.checked = c.dataset.defOn ? v === c.dataset.defOn : v !== c.dataset.defOff;
     });
+    if (window.HeresyVoice) window.HeresyVoice.paintSwitch();   // HERESY 3530: its rest is the lab's word
     paintVaeActive();                              // HERESY 2307
   }
   function defaultsChanged() {
@@ -11112,7 +11200,7 @@
       if (r) { store(r.dataset.def, r.value === r.dataset.defIs ? null : r.value); applyLookDefaults(); }
     });
     $("defaultsReset").addEventListener("click", function () {
-      ["yue2.seekBtn", "yue2.seekKey", "yue2.seekKeyShift", "yue2.holdStart", "yue2.clickPlay", "yue2.playNew", "yue2.tailGuard", "yue2.singAgain", "yue2.dblPlay", "yue2.samplingExpert", "yue2.showDisliked", "yue2.pbRest", "yue2.tips", "yue2.hintLines", "yue2.infoDots", "yue2.sysbar", "yue2.keyHints", "yue2.vaesActive", "yue2.waitAsk", "yue2.liveSpectrum", "yue2.daw.next", "yue2.takeCards", "yue2.cmpOne", "yue2.guidedTour", "yue2.trBaseRemember"].forEach(function (k) { store(k, null); });   // HERESY 3172: the DAW's next features off again; 3186: the take cards
+      ["yue2.seekBtn", "yue2.seekKey", "yue2.seekKeyShift", "yue2.holdStart", "yue2.clickPlay", "yue2.playNew", "yue2.tailGuard", "yue2.singAgain", "yue2.voiceGuard", "yue2.dblPlay", "yue2.samplingExpert", "yue2.showDisliked", "yue2.pbRest", "yue2.tips", "yue2.hintLines", "yue2.infoDots", "yue2.sysbar", "yue2.keyHints", "yue2.vaesActive", "yue2.waitAsk", "yue2.liveSpectrum", "yue2.daw.next", "yue2.takeCards", "yue2.cmpOne", "yue2.guidedTour", "yue2.trBaseRemember"].forEach(function (k) { store(k, null); });   // HERESY 3172: the DAW's next features off again; 3186: the take cards
       defaultsChanged();
       refreshVaeChoices();                          // HERESY 2307
       if (window.HeresySysBar) window.HeresySysBar.apply();   // HERESY 2299
@@ -12790,6 +12878,7 @@
     });
   });
 
+  window.ruachPaintLibrary = function () { paintLibrary(); };   // HERESY 3530
   function paintLibrary() {
     var list = $("libList");
     var shown = STATE.favOnly ? STATE.takes.filter(function (t) { return t.favorite; }) : STATE.takes;
@@ -16016,6 +16105,7 @@
 
   // HERESY 2691: several scores before any sound, side by side in the take column (heresy-scores.js)
   if (window.HeresyScores) window.HeresyScores.init({
+    column: COLUMN,   // HERESY 3507
     toast: toast, clock: clock, build: function () { return buildRequest(true); }, submit: submitJob, jobs: function () { return STATE.jobs; },
     mark: function (id) { STATE.plans[id] = { kind: "scores" }; }, probes: function () { return +$("versions").value || 1; }, seed: shortSeed,
     fixedSeed: function () { return seedText($("abcSeed").value) || null; },   // HERESY 3169: the scores on the score's seed
@@ -16024,6 +16114,7 @@
   });
   // HERESY 2689: the song's history in the take column (heresy-songhist.js): the Versions button opens it, its head the Versions window
   if (window.HeresySongHist) window.HeresySongHist.init({
+    column: COLUMN,   // HERESY 3507
     toast: toast, takes: function () { return STATE.takes; }, find: findTake, base: baseTitle, shown: baseShown, title: displayTitle, clock: clock, songTitle: songTitle,
     take: function () { return STATE.take; }, request: getRequest, compare: compareTakes, play: playNow,
     rating: function (name) { var HC = window.HeresyCollection; return HC && HC.rating ? HC.rating(name) : 0; },
@@ -16268,6 +16359,7 @@
     return window.HeresyDialog.confirm("Human, " + list.length + " whole songs made again in one volley? Won't your graphics card waste away?\n\nEach is made again from its own request with new seeds, the score and the music anew: minutes on a GPU each, " + clock(secs) + " of music in all. They queue one after another; the old ones are kept in “Sourced for Regeneration”.",
       { ok: "Regenerate " + list.length, cancel: "Not now" }).then(function (ok) { if (ok) return regenTakes(list).then(function () { return true; }); });
   }
+  window.ruachRegenAsk = regenAsk;                      // HERESY 3530: «Sing again with another seed»
   function regenTakes(list) {
     var n = list.length, first = findTake(list[0]), what = n > 1 ? n + " takes" : "\u201c" + (first ? displayTitle(first) : list[0]) + "\u201d";
     return post("/lab/regen", { names: list }).then(function (d) {
@@ -16662,6 +16754,7 @@
         } }
       ] } : null,
       take.session || bulk || here === "video" ? null : { icon: "🎞", label: "Open in the Videographer", room: "Videographer", action: function () { openTake(name); setTab("video"); } },   // HERESY 1827: beside the other rooms; 2020: by its name
+      !take.session && window.HeresyBroadcaster ? window.HeresyBroadcaster.item(bulk || [name]) : null,   // HERESY 3519: on which channels of the radio; none while it is off
       { icon: "⎘", label: "Copy", items: [
         { label: "Title", action: copy("Title", function () { return displayTitle(take); }) },
         { label: "Style", action: copy("Style", function () { return getRequest(take).then(function (q) { return q.style; }); }) },
@@ -17492,7 +17585,7 @@
     var name = artistRoom();
     if ($("tabArtist")) $("tabArtist").textContent = name;
     // HERESY 2521 (audit №3): its tip in the page's language too (the tab is translate="no" for its name, so the page's translator leaves it)
-    if ($("tabArtist")) $("tabArtist").dataset.tip = tr("The Artist: pictures for your songs from a prompt of your own, square, wide and tall from one seed (an early preview)");
+    if ($("tabArtist")) $("tabArtist").dataset.tip = tr("The Artist: pictures for your songs from a prompt of your own, square, wide and tall from one seed (beta)");
     if ($("arRoomName")) $("arRoomName").textContent = name;
     if ($("logViewArtist")) $("logViewArtist").textContent = name;   // HERESY 1381: the log's view of the room
   }
@@ -19458,7 +19551,8 @@
   window.addEventListener("keydown", function (event) {
     if (event.key !== "Escape" || !document.body.dataset.frame) return;
     // (HERESY 1168: the find bar of a box and the tags offered under a «[» close by their own Esc too, the frame stays)
-    var over = document.querySelectorAll(".menu-pop:not(.is-hidden), .hm-menu, .hz-view, .hd-back, .ds-back, .hi-back, .cmp-back, .hg-back, .dw-back, .coll-sheet, .find-bar, .tc-pop, .se-back");   // 2810
+    var over = document.querySelectorAll(".menu-pop:not(.is-hidden), .hm-menu, .hz-view, .hd-back, .ds-back, .hi-back, .cmp-back, .hg-back, .dw-back, .coll-sheet, .find-bar, .tc-pop, .se-back, " +
+      ".song-hist:focus-within, .score-set:focus-within");   // 2810; 3507: the column's list with the keys in it closes first
     if (Array.prototype.some.call(over, function (e) { return e.getClientRects().length > 0; })) return;   // some wait [hidden]
     frameOver(null);
   }, true);
@@ -19539,7 +19633,7 @@
       line.classList.toggle("is-over", !!over && !over.classList.contains("is-active"));
     }
     nav.addEventListener("mouseover", function (e) {
-      var b = e.target.closest && e.target.closest("button[data-tab]");
+      var b = e.target.closest && e.target.closest("button[data-tab], button[data-window]");   // HERESY 3519: the Broadcaster's too, a room in a window of its own
       if (b && b !== over && !b.disabled) { over = b; place(); }
     });
     nav.addEventListener("mouseleave", function () { over = null; place(); });

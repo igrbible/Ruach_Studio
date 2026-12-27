@@ -10,14 +10,15 @@ What the Studio makes rather than downloads stays apart: `training/` (the Traine
 Ruach_Studio/
 ├── models/                              every weight, and only weights
 │   ├── engine/                          what a song is sung with (yue2.cpp)
-│   │   ├── yue2/                        m-a-p's YuE2-3B: its GGUFs (BF16, Q8_0, Q6_K, Q5_K_M) and the safetensors they are made of
+│   │   ├── yue2/                        YuE2-RS-FTW-4.6B v2, the Studio's default (Q8_0, Q6_K, BF16), and m-a-p's YuE2-3B: its GGUFs (BF16, Q8_0, Q6_K, Q5_K_M) and the safetensors they are made of
 │   │   ├── finetunes/
-│   │   │   ├── RS-TW-2.0x0.75/          Ruach Studio's default: its GGUFs at each quant and the file they are made of
+│   │   │   ├── RS-TW-2.0x0.75/          the default from 2.0.6 until 2.1.0: its GGUFs at each quant and the file they are made of
 │   │   │   ├── RS-TW-2.0x0.9/
 │   │   │   ├── RS-FW-<merge>/           a folder for each merge of the First Wave (0.7x0.75 … 4.0x0.7)
 │   │   │   ├── legacy/                  IRA and the five IRAE merges
 │   │   │   └── own/                     a YuE2-3B merge of your own (YuE2-3B-<name>.gguf)
-│   │   ├── vae/                         the decoders: YuE2-VAE-RS x3 v1 and v2, m-a-p's Standard, and their sources
+│   │   ├── vae/                         the decoders: YuE2-VAE-RS x3 v1, v2, v3.1 and v3.2, m-a-p's Standard, and their sources
+│   │   ├── vae256/                      the 256 chain, U1 and D256: the Studio's decoder on an NVIDIA card
 │   │   ├── tokenizers/                  the realaudio tokenizer
 │   │   └── helpers/                     hum-to-song, the EAGLE3 draft, the particle sliders
 │   ├── listener/                        Qwen2.5-Omni-7B (GGUF, AWQ, whole), audiobox-aesthetics
@@ -38,7 +39,7 @@ Ruach_Studio/
 │   │   └── luts/                        the Studio's looks and the film pack
 │   ├── narrator/                        the Narrator: its voice engines and their dictionaries
 │   ├── misc/                            what several rooms load
-│   │   ├── whisper/                     Whisper large-v3: the Creator, the Refiner, the Narrator, the Trainer
+│   │   ├── whisper/                     Whisper large-v3: the Musician, the Refiner, the Narrator, the Trainer
 │   │   ├── seedvr2/                     SeedVR2: the Artist, the Videographer
 │   │   ├── MERT-v2-FullSong/            and its GGUF: the transcriber, the Trainer
 │   │   └── SheetSage2/                  and its GGUF: the transcriber (covers from a recording)
@@ -54,7 +55,7 @@ Ruach_Studio/
 
 | folder | the room | what reads it |
 |---|---|---|
-| `models/engine/` | the Creator | the engine at its start: the backbone the Engine page picks (every `YuE2-3B-*.gguf` under `yue2/` and `finetunes/*/` is offered by its name), the decoders, the tokenizer |
+| `models/engine/` | the Musician | the engine at its start: the backbone the Engine page picks (every GGUF of YuE2 or grown from it under `yue2/` and `finetunes/*/` is offered by its name), the decoders, the tokenizer; the lab reads `vae256/` |
 | `models/listener/` | the Trainer | the style listener that writes a set's tags |
 | `models/writer/` | the Writer | the Studio's own language model through llama.cpp |
 | `models/refiner/` | the Refiner | the stems, the upscales, sound to MIDI, the instruments and the ambient beds |

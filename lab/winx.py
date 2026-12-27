@@ -15,8 +15,10 @@ build gets its own answers through psutil and the Windows API, nothing else chan
 HERESY 2934 (the rest, after 2.1.0-rc1's Windows soak):
     TMP                    the folder of the machine's shared locks (/tmp; the system's temp folder on Windows)
     NO_NVSMI               the words for a machine without nvidia-smi (no NVIDIA card, or no driver)
+    NO_CARDS · no_card(e)  HERESY 3534: nvidia-smi here and no card; whether a refusal says there is no NVIDIA card at all
     native(p) · venv_python(root, venv)   a Python environment's programs: bin/NAME, Scripts\\NAME.exe on Windows
     kill0(pid) · alive(pid)               os.kill(pid, 0) as a question on every system (on Windows signal 0 is a Ctrl+C)
+    running(pid) · boot_id()              HERESY 3519: alive and no zombie · a name of this run of the machine
     kill_group_of(pid, sig) · in_group(pid, leader)   os.killpg(os.getpgid(pid)) and os.getpgid(pid) == leader; the tree on Windows
     proc_cmdline · proc_exe · proc_environ · proc_ppid (pid)   /proc/PID/… on Linux, psutil elsewhere, OSError alike
     net_ipv4(name)         HERESY 3256: /proc/sys/net/ipv4/NAME's words on Linux (the congestion controls), None elsewhere or unread
@@ -157,6 +159,13 @@ def meminfo_mb():
 
 TMP = tempfile.gettempdir() if NT else "/tmp"          # the machine's one folder for locks every instance shares (/tmp on Linux and macOS, as before)
 NO_NVSMI = "no nvidia-smi here: no NVIDIA card, or its driver is not installed"
+NO_CARDS = "nvidia-smi lists no NVIDIA card here"      # HERESY 3534: the driver's tool is here and the card is not (taken out, switched off)
+
+
+def no_card(e):
+    """HERESY 3534: whether E (a refusal of the cards' guard, or its words) says this computer has no NVIDIA card at all: then no waiting brings one
+    and nothing is busy; cards that are there and could not be read are not this."""
+    return str(e) in (NO_NVSMI, NO_CARDS)
 _VENV_DIR = re.compile(r"^\.?v?env([-_.].*)?$", re.I)   # .venv, .venv-art, .venv-read, venv, .env
 
 
@@ -272,6 +281,35 @@ def alive(pid):
         return True
     except (OSError, ValueError, TypeError, OverflowError, ImportError):
         return False
+
+
+def running(pid):
+    """HERESY 3519: alive(pid), and no zombie: a process that ended and that nobody has waited for yet runs no more (told apart on Linux alone)"""
+    if not alive(pid):
+        return False
+    try:
+        return Path(f"/proc/{int(pid)}/stat").read_text(encoding="utf-8").rpartition(")")[2].split()[0] != "Z"
+    except (OSError, ValueError, IndexError):
+        return not PROC
+
+
+def boot_id(kept=[]):  # noqa: B006   asked of macOS once a process
+    """HERESY 3519: a name of this run of the machine: Linux's own; elsewhere the minute it began, which a corrected clock moves by a little. macOS is asked
+    itself: Python's monotonic clock stands there while the machine sleeps, and each night's sleep would read as a new start"""
+    try:
+        return Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
+    except OSError:
+        pass
+    if sys.platform == "darwin":
+        if kept:
+            return kept[0]
+        try:
+            said = subprocess.run(["/usr/sbin/sysctl", "-n", "kern.boottime"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5).stdout
+            kept.append(str(round(int(re.search(r"sec = (\d+)", said).group(1)) / 60)))
+            return kept[0]
+        except (OSError, subprocess.SubprocessError, AttributeError):
+            pass
+    return str(round((time.time() - time.monotonic()) / 60))
 
 
 def kill_group_of(pid, sig=signal.SIGTERM):
@@ -452,22 +490,23 @@ def utf8_console():
 #    way Linux finds its own, by name on PATH; and a program that is not here said in words with where it comes from, never as «[WinError 2]»
 #    (on Windows a program that does not start leaves no name in the error, and the room said «a file or program it needs is not here»).
 
-def runtime_dirs(root, nt=NT):
-    """runtime/<name> of every program the Windows package brings (each holds its .exe), by name; none on Linux and macOS."""
-    if not nt:
+def runtime_dirs(root, nt=NT, mac=sys.platform == "darwin"):
+    """runtime/<name> of every program the package brings, by name: on Windows each holds its .exe, on macOS (HERESY 3536, launcher/mac_tools.py)
+    a program of the folder's own name; none on Linux."""
+    if not (nt or mac):
         return []
     try:
         return [str(d) for d in sorted(Path(root, "runtime").iterdir())
-                if d.is_dir() and not d.name.endswith(".part") and any(f.suffix.lower() == ".exe" for f in d.iterdir())]
+                if d.is_dir() and not d.name.endswith(".part") and (any(f.suffix.lower() == ".exe" for f in d.iterdir()) if nt else os.access(d / d.name, os.X_OK))]
     except OSError:
         return []
 
 
-def runtime_path(root, env=None, nt=NT):
+def runtime_path(root, env=None, nt=NT, mac=sys.platform == "darwin"):
     """runtime_dirs(root) first on ENV's PATH (os.environ: this process and everything it starts), each once; an older mention of one
     further down taken out, so the package's ffmpeg comes before any other on the machine. The folders put first; [] when nothing changed."""
     env = os.environ if env is None else env
-    dirs = runtime_dirs(root, nt)
+    dirs = runtime_dirs(root, nt, mac)
     if not dirs:
         return []
     import ntpath
@@ -489,12 +528,15 @@ class ProgramMissing(FileNotFoundError):
 _PROGRAM_PACKAGE = {"ffprobe": "ffmpeg", "fluidsynth": "fluidsynth"}
 
 
-def no_program(name, nt=NT):
+def no_program(name, nt=NT, mac=sys.platform == "darwin"):
     """The words for NAME (ffmpeg, ffprobe, fluidsynth) not being here: on Windows the package brings it and Engine → Models fetches it
-    into an install made without it; on Linux and macOS it is the system's."""
+    into an install made without it; on macOS the package brings ffmpeg (HERESY 3536), else Homebrew; on Linux it is the system's."""
     if nt:
         return (f"{name} is not in this Studio: the Windows package brings it in runtime\\, and Engine → Models and LoRAs → "
                 f"«Windows programs» fetches it into an install that has none (about 0.2 GB)")
+    if mac:
+        return (f"{name} is not on this Mac: the Mac package brings ffmpeg in runtime/, and this folder has none; "
+                f"Homebrew has it too (brew install {_PROGRAM_PACKAGE.get(name, name)})")
     return f"{name} is not on this machine: the Studio runs the system's (on Ubuntu: sudo apt install {_PROGRAM_PACKAGE.get(name, name)})"
 
 

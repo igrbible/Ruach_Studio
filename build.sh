@@ -296,6 +296,8 @@ PY
 mv "$PAGE.part" "$PAGE"
 IFS=$'\t' read -r s_html s_css s_js s_ex s_page l_html l_css l_js n_ex n_css n_js <<<"$stats"
 echo -e "  ${PAGE#"$ROOT"/} · $(( s_page / 1024 )) KB · $((1 + n_css + n_js)) files and $n_ex examples inside · $(( ($(date +%s%N) - TS0) / 1000000 )) ms"
+# HERESY 3519: the Broadcaster's page (the radio's room at an address of its own, lab/radio_room.py) with its manifest, worker and icons, beside the Studio's
+[ -f "$SRC/build_radio.py" ] && { "$HPY" "$SRC/build_radio.py" "$SRC" "$(dirname "$PAGE")" "$ROOT/lab" || { echo -e "${R}⛔ the Broadcaster's page did not build (above: why)${X}"; exit 1; }; }
 
 # ── HERESY 1613 (Viktor 20.10.2026: «Докачиваем новый транскрайбер (1 ГБ) прямо в апдейте»): since 1604 the engine reads SheetSage2's
 #    head with MERT-v2-FullSong beside it; an install whose transcriber is the older one-file kind, or a head with no MERT beside it, fetches
@@ -383,20 +385,35 @@ studio_on_sycl() {
 vulkan_build() {                  # $1 the step's mark, $2 «soft»: a failure is said and the build goes on
     step "${1:-③} the Vulkan engine (beta: AMD and other Vulkan GPUs)"
     local TS1 need="the Vulkan headers and loader, glslc and the SPIR-V headers (Ubuntu and Debian: sudo apt install libvulkan-dev glslc spirv-headers; Fedora: vulkan-devel glslc spirv-headers-devel; Arch: vulkan-headers vulkan-icd-loader shaderc spirv-headers)"
-    if ! command -v glslc >/dev/null 2>&1; then
+    # HERESY 3527: Ubuntu 24.04's glslc and headers know neither BF16 in the matrix units nor the integer dot product, and ggml leaves those kernels
+    # out of the engine without a word: build/vulkan-compiler.sh gives newer ones where the system's are too old (LunarG's, once, no sudo), or says
+    # in a line what the engine goes without. An engine configured with another compiler has its shaders made anew; the old engine stays until then
+    local CC=() KIND_WAS KIND_NOW="" l
+    while IFS= read -r l; do [ -n "$l" ] && CC+=("$l"); done < <("$ROOT/build/vulkan-compiler.sh")
+    if [ ${#CC[@]} = 0 ] && ! command -v glslc >/dev/null 2>&1; then
         echo -e "${R}⛔ glslc (the shader compiler) is not here: $need${X}"; [ "${2:-}" = soft ] && return 1; exit 1
+    fi
+    if [ -f "$ROOT/build/build-vulkan/CMakeCache.txt" ]; then
+        KIND_WAS="$(sed -n 's/^Vulkan_GLSLC_EXECUTABLE:[A-Z]*=//p' "$ROOT/build/build-vulkan/CMakeCache.txt" | head -1)"
+        for l in ${CC[@]+"${CC[@]}"}; do case "$l" in -DVulkan_GLSLC_EXECUTABLE=*) KIND_NOW="${l#*=}" ;; esac; done
+        # a compiler that is no longer there (build/vulkan-sdk/ deleted, and no network to fetch it again): cmake would go on calling it
+        if [ -n "$KIND_WAS" ] && { [ ! -x "$KIND_WAS" ] || { [ -n "$KIND_NOW" ] && [ "$KIND_WAS" != "$KIND_NOW" ]; }; }; then
+            if [ -x "$KIND_WAS" ]; then echo -e "  a newer shader compiler than this engine was built with: its shaders are made anew (some minutes, once)"
+            else echo -e "  the shader compiler this engine was built with is gone ($KIND_WAS): its shaders are made anew (some minutes, once)"; fi
+            rm -rf "$ROOT/build/build-vulkan/ggml/src/ggml-vulkan" "$ROOT/build/build-vulkan/CMakeCache.txt"
+        fi
     fi
     if [ ! -f "$ROOT/build/build-vulkan/CMakeCache.txt" ]; then
         local GEN=(); ninja --version >/dev/null 2>&1 && GEN=(-G Ninja)
         echo -e "  configuring cmake (the first time): Vulkan, Release"
-        if ! cmake -S "$ROOT/build" -B "$ROOT/build/build-vulkan" "${GEN[@]}" -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DGGML_CUDA=OFF -DGGML_SYCL=OFF >/dev/null; then
+        if ! cmake -S "$ROOT/build" -B "$ROOT/build/build-vulkan" "${GEN[@]}" ${CC[@]+"${CC[@]}"} -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DGGML_CUDA=OFF -DGGML_SYCL=OFF >/dev/null; then
             echo -e "${R}⛔ cmake did not configure for Vulkan: it needs $need; build/build-vulkan/CMakeFiles/CMakeError.log says more${X}"
             rm -f "$ROOT/build/build-vulkan/CMakeCache.txt"        # configured anew next time, not half
             [ "${2:-}" = soft ] && return 1; exit 1
         fi
     fi
     TS1=$(date +%s)
-    bst=0; nice -n 10 cmake --build build/build-vulkan -j "$(nproc)" --target yue-server 2>&1 | { grep -E "error|Linking CXX executable yue-server|no work" || true; } || bst=$?   # 3460: «|| true» had reset PIPESTATUS, a failed build said «built»
+    bst=0; nice -n 10 cmake --build build/build-vulkan -j "$(nproc)" --target yue-server yue-synth 2>&1 | { grep -E "error|Linking CXX executable yue-server|no work" || true; } || bst=$?   # 3460: «|| true» had reset PIPESTATUS, a failed build said «built»
     if [ "$bst" != 0 ]; then
         echo -e "${R}⛔ the Vulkan build failed: cmake --build build/build-vulkan says why${X}"; [ "${2:-}" = soft ] && return 1; exit 1
     fi

@@ -2,285 +2,286 @@ WEBVTT
 Kind: captions
 Language: en
 Title: The Musician
+Voice: musician.opus
 
 NOTE title: The Musician
 
 room
-00:00:00.000 --> 00:00:04.786
+00:00:00.000 --> 00:00:06.138
 This is the Musician, the heart of the Studio. Here a song is born.
 
 room.2
-00:00:05.136 --> 00:00:15.421
+00:00:06.558 --> 00:00:19.249
 You bring two things: a few words about how it should sound, and the lyrics. The Musician brings the melody, the chords, the band and the voice.
 
 room.3
-00:00:15.771 --> 00:00:21.557
+00:00:19.669 --> 00:00:26.871
 First comes your song, then the way it is made. And along the bottom, you listen.
 
 NOTE title: What comes in, what goes out
 
 links
-00:00:22.357 --> 00:00:28.500
+00:00:27.621 --> 00:00:34.474
 No room here stands alone. Lyrics you keep in the Writer come straight into this form.
 
 links.2
-00:00:28.850 --> 00:00:37.421
+00:00:34.894 --> 00:00:44.187
 A song made here can go to the Refiner for its sound, to the Artist for its cover, and to the Videographer for its clip.
 
 links.3
-00:00:37.771 --> 00:00:41.700
+00:00:44.607 --> 00:00:49.244
 And every song you make waits for you in the Librarian.
 
 NOTE title: A name and a key
 
 title
-00:00:42.500 --> 00:00:46.500
+00:00:49.994 --> 00:00:54.540
 We begin with a name. Any name, you can change it later.
 
 title.2
-00:00:46.850 --> 00:00:53.636
+00:00:54.960 --> 00:01:02.761
 Beside it is the key. If you have none in mind, leave it as written, and the model will choose.
 
 NOTE title: The style
 
 style
-00:00:54.436 --> 00:01:01.436
+00:01:03.511 --> 00:01:11.150
 This is the style, and it matters more than anything else on this page. Say what you want to hear.
 
 style.2
-00:01:01.786 --> 00:01:13.000
+00:01:11.570 --> 00:01:28.031
 The language, the kind of music, the voice, a few instruments, the tempo. For example: English folk ballad, warm male vocals, acoustic guitar, cello, 80 BPM.
 
 style.3
-00:01:13.350 --> 00:01:23.279
+00:01:28.451 --> 00:01:38.403
 One or two plain lines are enough. Write it in English, since the model was taught on English tags. The lyrics can be in your own language.
 
 NOTE title: The lyrics
 
 lyrics
-00:01:24.079 --> 00:01:26.079
+00:01:39.153 --> 00:01:40.960
 Here you write what is sung.
 
 lyrics.2
-00:01:26.429 --> 00:01:35.143
+00:01:41.380 --> 00:01:53.392
 Put the name of each part on a line of its own, in square brackets: Verse, Chorus, Bridge, Outro. Then its lines under it.
 
 lyrics.3
-00:01:35.493 --> 00:01:41.207
+00:01:53.812 --> 00:01:59.269
 These names tell the model where the song should rise, and where it should rest.
 
 lyrics.4
-00:01:41.557 --> 00:01:50.771
+00:01:59.689 --> 00:02:09.269
 Keep the lines of a verse about the same length, and they will sit well on the music. The bars beside the lyrics help you see it.
 
 NOTE title: Nothing to say yet?
 
 example
-00:01:51.571 --> 00:01:59.071
+00:02:10.019 --> 00:02:18.506
 If no words come today, press this button and pick an example. It fills the form with a style and lyrics.
 
 example.2
-00:01:59.421 --> 00:02:09.707
+00:02:18.926 --> 00:02:30.669
 It takes the place of what is written there, so try it while the form is empty. Make it once, then change one thing, and listen to what changed.
 
 NOTE title: A voice on top, or an instrument
 
 loras
-00:02:10.507 --> 00:02:21.864
+00:02:31.419 --> 00:02:46.635
 Right under the style is a block that is called LoRAs. A LoRA is a small add-on to the model. One brings a voice, another an instrument, a third a whole style.
 
 loras.2
-00:02:22.214 --> 00:02:33.500
+00:02:47.055 --> 00:03:02.155
 Open Add a LoRA and press one. It gets its sliders, one for the music and one for the sound. Stay where the colour is green. In the red, the song falls apart.
 
 loras.3
-00:02:33.850 --> 00:02:41.136
+00:03:02.575 --> 00:03:10.885
 Your first songs do not need any. When you miss something in them, come back here, and begin with one.
 
 NOTE title: The plan
 
 plan
-00:02:41.936 --> 00:02:44.293
+00:03:11.635 --> 00:03:14.641
 Now, how the song is thought out.
 
 plan.2
-00:02:44.643 --> 00:02:57.357
+00:03:15.061 --> 00:03:30.304
 With Full plan, the model first writes a score, with melody and chords, and then sings it. You can read that score, and even change it. For a new song, this is the one to choose.
 
 plan.3
-00:02:57.707 --> 00:03:06.636
+00:03:30.724 --> 00:03:42.026
 Melody only suits a cover of a tune you already have. Direct goes from the words to the sound at once, with no score between.
 
 plan.4
-00:03:06.986 --> 00:03:10.771
-And with a tick at Instrumental, nobody sings at all.
+00:03:42.446 --> 00:03:53.248
+And with a tick at Instrumental, an instrument plays the tune in place of the voice. Your lyrics may stay, since they still shape the song.
 
 NOTE title: The chords
 
 chords
-00:03:11.571 --> 00:03:16.500
+00:03:53.998 --> 00:03:59.734
 One small thing under it. Chords says how far the harmony may wander.
 
 chords.2
-00:03:16.850 --> 00:03:24.850
+00:04:00.154 --> 00:04:10.112
 Gentle is a good place to stay for your first songs. When everything begins to sound alike, try Varied, or Bold.
 
 chords.3
-00:03:25.200 --> 00:03:31.700
+00:04:10.532 --> 00:04:18.359
 The two steps beside this one, Score and Sampling, can wait. They are set sensibly already.
 
 NOTE title: How many at once
 
 count
-00:03:32.500 --> 00:03:35.429
+00:04:19.109 --> 00:04:22.077
 Every press can bring more than one song.
 
 count.2
-00:03:35.779 --> 00:03:43.136
+00:04:22.497 --> 00:04:30.972
 Probes are different songs from the same words. Variations are the same song, with its sound made anew.
 
 count.3
-00:03:43.486 --> 00:03:51.486
+00:04:31.392 --> 00:04:41.988
 One and one is enough to begin with. Later, make a few and keep the best. That is how most good songs are found.
 
 NOTE title: Make it
 
 generate
-00:03:52.286 --> 00:03:56.429
+00:04:42.738 --> 00:04:48.279
 And this is the button. Press it, and the Musician begins.
 
 generate.2
-00:03:56.779 --> 00:04:07.064
+00:04:48.699 --> 00:04:59.974
 On a good graphics card a whole song takes a few minutes. You can go on writing while it sings, and ask for the next one. It will wait its turn.
 
 NOTE title: While it sings
 
 run
-00:04:07.864 --> 00:04:16.936
+00:05:00.724 --> 00:05:12.597
 As soon as you press, this page comes forward by itself. It shows every stage: first the score, then the music, then the sound.
 
 run.2
-00:04:17.286 --> 00:04:20.929
+00:05:13.017 --> 00:05:16.699
 If you have changed your mind, you can cancel here.
 
 NOTE title: The passport
 
 passport
-00:04:21.729 --> 00:04:25.871
+00:05:17.449 --> 00:05:21.882
 When the song is ready, you find it here, in its passport.
 
 passport.2
-00:04:26.221 --> 00:04:37.793
+00:05:22.302 --> 00:05:35.817
 The passport remembers everything the song was made from: the words, the style, and the numbers called seeds. With those numbers, the same song can be made again.
 
 passport.3
-00:04:38.143 --> 00:04:53.643
+00:05:36.237 --> 00:05:54.295
 Full passport opens all of it. Download and Regenerate live there too, to take the song with you or to ask for it once more. If you do not see them, press the three dots beside the title and choose The card's buttons.
 
 NOTE title: Listening
 
 player
-00:04:54.443 --> 00:04:58.514
+00:05:55.045 --> 00:06:00.456
 Down here is the player. It stays with you in every room.
 
 player.2
-00:04:58.864 --> 00:05:04.079
+00:06:00.876 --> 00:06:07.252
 Press anywhere on the wave to jump there. The space bar plays and pauses.
 
 player.3
-00:05:04.429 --> 00:05:13.214
+00:06:07.672 --> 00:06:19.831
 Tell the Studio what you think. A thumb up, a fire, a diamond, or a thumb down. A month from now, you will be glad you did.
 
 NOTE title: When one line went wrong
 
 mend
-00:05:14.014 --> 00:05:20.014
+00:06:20.581 --> 00:06:27.772
 Sometimes the whole song is lovely, and one line is not. You need not throw it away.
 
 mend.2
-00:05:20.364 --> 00:05:33.864
-Press the right mouse button on the wave, over the place that hurts. Replace this section sings the whole part anew. Re-sing this line sings a single line. You may change the words as well.
+00:06:28.192 --> 00:06:51.541
+Press the right mouse button on the wave, over the place that hurts. Replace this section sings the whole part anew. Re-sing this line sings a single line. You may change the words as well. Only keep about as many syllables as there were, or the model will hurry them, or stretch them.
 
 mend.3
-00:05:34.214 --> 00:05:51.000
+00:06:51.961 --> 00:07:12.586
 If both are grey, the menu says why. Most often the Studio has simply not listened to the song yet. Choose Find the sections by ear in the same menu, and wait a little. The wave then shows the parts it has heard: verse, chorus, bridge.
 
 mend.4
-00:05:51.350 --> 00:06:00.636
+00:07:13.006 --> 00:07:24.853
 What is sung anew comes as a new take, or as two to choose from. The rest of the song stays as it was, and the old take stays too.
 
 NOTE title: Your takes
 
 takes
-00:06:01.436 --> 00:06:08.793
+00:07:25.603 --> 00:07:34.537
 Here are your takes. A take is one finished song, and the newest stands at the top. One click plays it.
 
 takes.2
-00:06:09.143 --> 00:06:13.786
+00:07:34.957 --> 00:07:40.190
 A thumb down hides a take from the lists, but it deletes nothing.
 
 NOTE title: Everything else a take can do
 
 menu
-00:06:14.586 --> 00:06:22.514
+00:07:40.940 --> 00:07:49.381
 There is one thing to remember in every room. Press the right mouse button on a song, and its whole menu opens.
 
 menu.2
-00:06:22.864 --> 00:06:31.793
+00:07:49.801 --> 00:08:01.159
 Regenerate, for one, makes the song again. You can also cut it, mend one section, draw its cover, or send it to another room.
 
 menu.3
-00:06:32.143 --> 00:06:36.929
+00:08:01.579 --> 00:08:06.942
 You do not need to learn that menu. Only remember that it is there.
 
 NOTE title: A tune you already have
 
 cover
-00:06:37.729 --> 00:06:43.157
+00:08:07.692 --> 00:08:13.394
 The model need not invent the tune. Here you say where the score comes from.
 
 cover.2
-00:06:43.507 --> 00:06:53.650
+00:08:13.814 --> 00:08:25.162
 From a recording listens to a file, some old song you love, and writes down its notes. From your take does the same with a song you made here.
 
 cover.3
-00:06:54.000 --> 00:07:05.214
+00:08:25.582 --> 00:08:38.722
 Then you give it another style, and other words if you like, and it sings that tune in a new way. It takes only the melody. The singer's voice is not copied.
 
 NOTE title: Tell the score what to do
 
 words
-00:07:06.014 --> 00:07:13.157
+00:08:39.472 --> 00:08:47.625
 When a score stands in the field above, you need not know notes to change it. Press Change by words.
 
 words.2
-00:07:13.507 --> 00:07:24.150
+00:08:48.045 --> 00:09:01.635
 Choose a few bars, and say in your own words what should happen there. Let the instruments play alone here. Make this quieter. Give me richer chords.
 
 words.3
-00:07:24.500 --> 00:07:39.500
+00:09:02.055 --> 00:09:18.782
 The Writer's language model writes those bars, and the Studio checks them. You hear the versions first, then you choose one. Everything outside those bars stays as it was, and the old score can be brought back.
 
 NOTE title: The same song in other clothes
 
 arrange
-00:07:40.300 --> 00:07:49.157
+00:09:19.532 --> 00:09:30.243
 And this card is a small wonder. It takes a song you already have, and plays it anew in another style, with the same chords.
 
 arrange.2
-00:07:49.507 --> 00:08:04.436
+00:09:30.663 --> 00:09:49.367
 It is still marked experimental, so trust your ears more than the card. Press it, and choose the song. Name one genre and three or four instruments. Then the voice of that very song is laid over the new music.
 
 arrange.3
-00:08:04.786 --> 00:08:18.714
+00:09:49.787 --> 00:10:04.041
 You get two songs: one without a voice, and one with it. The timing may drift a little, and the Studio tells you where. If you do not like it, play it once more, and it will come out differently.
 
 NOTE title: Where to now
 
 bye
-00:08:19.514 --> 00:08:24.300
+00:10:04.791 --> 00:10:11.935
 That is the Musician. A few words, a style, one button, and a song.
 
 bye.2
-00:08:24.650 --> 00:08:32.293
-When you have made a few, the Librarian will show you how to find the good ones again. Shall we go and see?
+00:10:12.355 --> 00:10:28.605
+This room has a second chapter, about how a good song becomes a better one. We can go on to it now. Or make a few songs first, and come back: it waits in the list of rooms, and so does the Librarian.
