@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -17,7 +18,16 @@ import (
 const ReportLogMax = 4 << 20
 
 // ReportNotice is what the tester reads before the report is made, and what report.txt says of itself.
-const ReportNotice = "The report gathers the Studio's logs (the launcher's, the install's, the lab's and the engine's, the last 4 MB of each), the package's BUILD.txt, and this computer's Windows version, processor, memory, free disk and graphics cards (an NVIDIA card's nvidia-smi, and the lab's look at every card it reads, AMD and Intel ones too). No songs, no lyrics files, no models; the logs may name your takes and their titles. It is saved as one .zip and nothing is sent anywhere: you send it yourself."
+const ReportNotice = "The report gathers the Studio's logs (the launcher's, the install's, the lab's and the engine's, the last 4 MB of each), the package's BUILD.txt, and this computer's Windows version, processor, memory, free disk and graphics cards (an NVIDIA card's nvidia-smi, and the lab's look at every card it reads, AMD and Intel ones too, with the names of the programs that hold its memory). No songs, no models, and no lyrics, styles or scores: they are cut out of the logs. The logs may name your takes, their titles and your folders. It is saved as one .zip and nothing is sent anywhere: you send it yourself."
+
+// songWords: the engine prints each song's request as JSON into engine.log, its style, lyrics and score whole, and testers attach the report to
+// a public issue (HERESY 3549: the notice said there were no lyrics in it, and there were). Their values are cut out of every log, as
+// lab/debugbundle.py's FIELD does for the journal the page makes.
+var songWords = regexp.MustCompile(`("(?:style|lyrics|lyric|abc|prompt|negative|negative_prompt|text|words|caption|semantic_tokens|source_tokens)"\s*:\s*)"(?:[^"\\]|\\.)*"`)
+
+func withoutSongWords(b []byte) []byte {
+	return songWords.ReplaceAll(b, []byte(`${1}"[removed]"`))
+}
 
 // Summary is report.txt's text: what runs where, as one page a person reads first. --status prints it too.
 func (s *Studio) Summary(ctx context.Context) string {
@@ -294,6 +304,7 @@ func (s *Studio) Report(ctx context.Context, dir string) (string, error) {
 		if err != nil {
 			continue
 		}
+		b = withoutSongWords(b)
 		if skipped > 0 {
 			b = append([]byte(fmt.Sprintf("[the first %.1f MB of this log left out]\n", float64(skipped)/(1<<20))), b...)
 		}

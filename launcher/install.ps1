@@ -102,7 +102,7 @@ try {
     $TorchCpu = $false
     if (-not $Cpu) {
         $smi = Join-Path $env:SystemRoot "System32\nvidia-smi.exe"
-        if (-not (Test-Path $smi)) { Write-Host "no NVIDIA card answers: the CPU packages (the Studio runs on the processor, slowly)"; $Cpu = $true }
+        if (-not (Test-Path $smi)) { Write-Host "no NVIDIA card answers: the CPU packages (an AMD or Intel card still sings, on the Vulkan engine; with no such card the processor does, slowly)"; $Cpu = $true }
         else {
             # HERESY 2686: PyTorch's CUDA 12.8 wheels carry kernels for compute 7.5 and up (sm_75 to sm_120); on an older card (Pascal, Volta) the
             # lab's torch would see the card and fail at its first kernel. Such a card gets the lab's PyTorch for the processor, and the models and
@@ -113,7 +113,7 @@ try {
             $caps = @()
             try { $caps = @(& $smi --query-gpu=compute_cap --format=csv,noheader | ForEach-Object { "$_".Trim() } | Where-Object { $_ -match '^\d+\.\d+$' } | ForEach-Object { [double]::Parse($_, [Globalization.CultureInfo]::InvariantCulture) }) } catch { $caps = @() }
             if (-not $caps.Count) {
-                Write-Host "nvidia-smi is here but names no NVIDIA card (none in this computer now, or a driver too old to say its compute capability): the CPU packages (the Studio runs on the processor, slowly)"
+                Write-Host "nvidia-smi is here but names no NVIDIA card (none in this computer now, or a driver too old to say its compute capability): the CPU packages (an AMD or Intel card still sings, on the Vulkan engine; with no such card the processor does, slowly)"
                 $Cpu = $true
             } elseif (-not ($caps | Where-Object { $_ -ge 7.5 })) {
                 Write-Host "the card (compute $($caps -join ', ')) is older than PyTorch's CUDA 12.8 (7.5 and up): the lab's PyTorch for the processor; the engine sings on the card"

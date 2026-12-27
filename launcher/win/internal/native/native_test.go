@@ -538,6 +538,18 @@ func TestReport(t *testing.T) {
 	}
 }
 
+// HERESY 3549: the report goes to a public issue, so no log in it holds a song's words
+func TestReportWithoutSongWords(t *testing.T) {
+	in := "[Server] Job 1: {\r\n  \"style\": \"dark \\\"rock\\\"\",\r\n  \"lyrics\": \"[Verse]\\nmy own words\",\r\n  \"abc\": \"X:1\",\r\n  \"title\": \"T\",\r\n  \"seed\": 7\r\n}\r\n"
+	want := "[Server] Job 1: {\r\n  \"style\": \"[removed]\",\r\n  \"lyrics\": \"[removed]\",\r\n  \"abc\": \"[removed]\",\r\n  \"title\": \"T\",\r\n  \"seed\": 7\r\n}\r\n"
+	if got := string(withoutSongWords([]byte(in))); got != want {
+		t.Fatalf("%q", got)
+	}
+	if !strings.Contains(ReportNotice, "no lyrics, styles or scores") {
+		t.Errorf("the notice does not say the words are cut out: %s", ReportNotice)
+	}
+}
+
 // HERESY 2928b (the 2.1.0-rc1 Windows soak): an install that stopped before its models goes on at the next start; the models declined are
 // said as such; the launcher's mark is set only by an install that ended whole, and then nothing is asked again.
 // HERESY 2933: a folder that holds a new version (2928b's mark held a time, no version) installs once more, asked by the version's name, and

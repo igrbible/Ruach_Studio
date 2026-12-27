@@ -5,6 +5,7 @@ itself (once). 2177 (H05): the https hand-over through the Handler, bound to the
     python3 lab/test_labsec_2175.py"""
 import importlib.util
 import json
+import re
 import sys
 import tempfile
 import threading
@@ -93,7 +94,8 @@ check("every answer says nosniff, once: " + ", ".join(seen), all(v[1] == ["nosni
 check("D04: /daw/ir asked again each time (no-cache, with its validator)", h.get("Cache-Control") == "no-cache" and h.get("ETag", "").startswith('W/"'), dict(h))
 src = (HERE / "lab.py").read_text(encoding="utf-8")
 check("D04: the other three keep their max-age (lora-picture 10 min twice, spectrogram an hour, luts/preview 10 min)",
-      src.count('cache="private, max-age=600", keyed="")') == 3 and src.count('cache="private, max-age=3600", keyed="")') == 1)
+      all(re.search(call + r'[^\n]*\n?[^\n]*cache="private, max-age=%d", keyed=""\)' % n, src) for call, n in   # each by its own call: the count of all grew with 3475 and 3513
+          ((r"send_file\(artist_loras\.small\(", 600), (r"send_file\(pic, artist_loras\.TYPES", 600), (r"send_file\(luts\.preview_path\(", 600), (r'send_file\(f, "image/png"', 3600))))
 
 # 2177 (H05) through the Handler
 A, B = "192.0.2.5", "192.0.2.6"                         # RFC 5737 documentation addresses

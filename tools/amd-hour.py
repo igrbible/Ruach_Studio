@@ -295,7 +295,7 @@ def against(ref, other, what):
 # ── what it finds
 
 def find(o):
-    base = Path(o.engine) if o.engine else ROOT / ("engine/vulkan" if WIN else "build/build-vulkan")
+    base = Path(o.engine).resolve() if o.engine else ROOT / ("engine/vulkan" if WIN else "build/build-vulkan")
     o.synth = base / f"yue-synth{EXE}"
     if not o.synth.is_file():
         hint = "this package has no engine\\vulkan" if WIN else ("run ./build.sh --vulkan first (an engine built before 2.2.3 has no yue-synth: "
@@ -311,11 +311,11 @@ def find(o):
     def best(pattern):
         c = [p for p in public if re.search(pattern, p.name)]
         return max(c, key=lambda p: ("4.6B" in p.name, "v2" in p.name, p.stat().st_size)) if c else None
-    o.main = Path(o.model) if o.model else best(r"Q8_0") or best(r"Q6_K") or best(r"Q5_K_M") or best(r"BF16")
-    o.b16 = Path(o.bf16) if o.bf16 else best(r"BF16")
+    o.main = Path(o.model).resolve() if o.model else best(r"Q8_0") or best(r"Q6_K") or best(r"Q5_K_M") or best(r"BF16")
+    o.b16 = Path(o.bf16).resolve() if o.bf16 else best(r"BF16")
     names = [f"YuE2-VAE-RS-x3_{v}-F32.gguf" for v in ("v3.2", "v3.1", "v3", "v2", "v1")] + ["YuE2-Vae-F32.gguf"]      # the Studio's released decoders
     vaes = [p for n in names for p in glob.glob(str(weights / "**" / n), recursive=True)]
-    o.vae = Path(o.vae) if o.vae else Path(vaes[0]) if vaes else None
+    o.vae = Path(o.vae).resolve() if o.vae else Path(vaes[0]) if vaes else None
     if not o.main or not o.vae:
         sys.exit("No model of the Studio's in models/: finish the first install (the start fetches the models a song needs), then run this again.")
 

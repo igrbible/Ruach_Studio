@@ -6488,6 +6488,16 @@ class Handler(BaseHTTPRequestHandler):
             if self._code is not None or (left is not None and self.raw_requestline):
                 sys.stderr.write(access_log.line(self, self._came, time.time()) + (access_log.left(left) if left is not None else "") + "\n")
 
+    # HERESY 3549: the engine's relay asks «Expect: 100-continue» before a body of 1024 bytes or more and waits a second for the answer; Python's
+    # handler gives it only when it speaks HTTP/1.1 itself, so every such POST of the page (/settings, /writer) lost that second
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        if self.headers.get("Expect", "").lower() == "100-continue" and self.request_version >= "HTTP/1.1":
+            self.wfile.write(b"HTTP/1.1 100 Continue\r\n\r\n")
+            self.wfile.n = 0                                      # the access line counts the answer alone
+        return True
+
     def send_response(self, code, message=None):
         if getattr(self.wfile, "gone", None) is not None:   # HERESY 3183: the asker left: no second answer, its code on the line the first one's
             raise self.wfile.gone
