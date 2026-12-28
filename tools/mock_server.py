@@ -1111,6 +1111,7 @@ def make_handler(mock):
                 if ln and len(body) > 4096 and re.search(ln["paths"], self.path):   # HERESY 3324: the checks' line
                     i = 0
                     while i < len(body):
+                        ln = LABMODS.get("line") or ln   # a line set anew carries what is on its way too
                         k = line_take(ln, min(16384, len(body) - i))
                         self.wfile.write(body[i:i + k])
                         i += k

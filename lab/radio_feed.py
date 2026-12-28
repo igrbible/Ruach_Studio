@@ -299,7 +299,7 @@ class Feed:
         tw.log_line(f"[feed] to {self.host} · the airs come in on 127.0.0.1:{self.port_in}")
         while True:
             self.beat += 1
-            b = json.dumps({"kind": "feed", "pid": os.getpid(), "beat": self.beat, "intake": self.port_in, "to": self.host, "sums": self.sums_say,
+            b = json.dumps({"kind": "feed", "pid": os.getpid(), "parent": os.getppid(), "beat": self.beat, "intake": self.port_in, "to": self.host, "sums": self.sums_say,
                             "channels": {c.id: dict(c.state, listeners=c.edge.get("listeners", 0), have=len(c.edge_have), standins=len(c.sizes))
                                          for c in self.channels.values()}}, ensure_ascii=True).encode()
             if self.fd is not None:

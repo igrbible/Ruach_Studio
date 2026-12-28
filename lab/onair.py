@@ -1230,7 +1230,7 @@ class Air:
         n = self.now
         m = self.mixer
         ring = [e[1]["deck"].item for e in list(m.events)]
-        return {"kind": "air", "channel": self.id, "pid": os.getpid(), "boot": self.boot, "beat": self.frames, "port": self.port, "since": self.t0, "run": self.run_id,
+        return {"kind": "air", "channel": self.id, "pid": os.getpid(), "parent": os.getppid(), "boot": self.boot, "beat": self.frames, "port": self.port, "since": self.t0, "run": self.run_id,
                 "now": dict(n, pos=round(time.monotonic() - self.now_from, 1)) if n else None, "soon": [i["id"] for i in ring],
                 "coming": [i for i in self.opened], "left": len(self.left()), "mode": self.mode, "ahead": round(m.ahead(), 1),
                 "delay": DELAY_S, "chain": dict(self.chain.state, trim=self.chain.trim), "encoder": {str(e.kbps): e.restarts for e in self.encoders},

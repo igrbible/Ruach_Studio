@@ -21,6 +21,28 @@ import radio_tower as tw
 import test_radio_kit as kit
 from test_radio_kit import FAILED as BAD, ask, check, hear, mp3, tune
 
+try:                                                     # five hundred listeners, both their ends in this one process: a service begins with 1024 files (the tower itself lifts its limit in main)
+    import resource
+    _soft, _hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if _soft != resource.RLIM_INFINITY and _soft < 8192:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (8192 if _hard == resource.RLIM_INFINITY else min(8192, _hard), _hard))
+except (ImportError, ValueError, OSError):
+    pass
+
+
+def until(what, seconds=20.0):
+    """waits for a thing by asking, not by the clock: a loaded machine is slow, not wrong"""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            if what():
+                return True
+        except (OSError, ValueError, KeyError):
+            pass
+        time.sleep(0.1)
+    return False
+
+
 T = Path(tempfile.mkdtemp(prefix="radio-tower-"))
 TOKEN = "t" * 32
 (T / "token").write_text(TOKEN)
@@ -405,7 +427,7 @@ if o and o[0] == "net":
 else:
     print("  --   this system's kernel has no Landlock with its network part: the tower is not offered to everybody here")
 r = subprocess.Popen([sys.executable, "-I", tw.__file__, "--port", "0", "--token-file", str(T / "token"), "--public", str(T / "public"), "--beat", str(T / "beat.json"), "--wall", "must"], env={}, stderr=subprocess.PIPE)
-time.sleep(2.5)
+until(lambda: json.loads((T / "beat.json").read_text())["port"] and ask(json.loads((T / "beat.json").read_text())["port"], "/healthz")[0] == 200 or r.poll() is not None)
 j = json.loads((T / "beat.json").read_text())
 check(r.poll() is None and j["walled"] == "net" and ask(j["port"], "/page.js")[2] == b"1", f"and works behind its wall, begun with nothing in its environment ({j.get('walled')})")
 (T / "public" / "page.js").write_text("22")
@@ -414,16 +436,25 @@ while ask(j["port"], "/page.js")[2] != b"22" and time.time() - t < 10:
     time.sleep(0.3)
 check(ask(j["port"], "/page.js")[2] == b"22" and r.poll() is None, f"a page that changed is read again from behind the wall too ({time.time() - t:.0f} s)")
 r.kill()
-hold = socket.create_connection(srv.getsockname()) if (srv := socket.create_server(("127.0.0.1", 0))) else None      # an outgoing line on a port the system lent it
-q = hold.getsockname()[1]
-r = subprocess.Popen([sys.executable, "-I", tw.__file__, "--port", str(q), "--token-file", str(T / "token"), "--public", str(T / "public"), "--beat", str(T / "beat2.json")], env={}, stderr=subprocess.PIPE)
-time.sleep(2)
+srv, hold = socket.create_server(("127.0.0.1", 0)), None      # an outgoing line on a port below those the system lends: once it is free, no other program's line takes it before the tower does
+for q in range(21000 + os.getpid() % 9000, 32000):
+    hold = socket.socket()
+    try:
+        hold.bind(("127.0.0.1", q))
+        hold.connect(srv.getsockname())
+        break
+    except OSError:
+        hold.close()
+r = subprocess.Popen([sys.executable, "-I", tw.__file__, "--port", str(q), "--token-file", str(T / "token"), "--public", str(T / "public"), "--beat", str(T / "beat2.json")], env={}, stderr=open(T / "held.log", "wb"))
+until(lambda: b"tried again" in (T / "held.log").read_bytes() or r.poll() is not None)
+time.sleep(0.5)
 alive = r.poll() is None
 srv.accept()[0].close()
 time.sleep(0.2)
 hold.close()
-time.sleep(1.5)
-check(alive and ask(q, "/healthz")[0] == 200, "its port held for a moment by an outgoing line: waited for, not given up")
+came = until(lambda: ask(q, "/healthz")[0] == 200)
+held = (T / "held.log").read_text("utf-8", "replace")
+check(alive and came and "tried again" in held, "its port held for a moment by an outgoing line: waited for, not given up" + ("" if alive and came else f" (port {q}, alive {alive}, then {r.poll()}: {held[-600:]!r})"))
 r.kill()
 shutil.rmtree(T, ignore_errors=True)
 print("radio_tower:", "FAILED" if BAD else "all good", flush=True)

@@ -8053,6 +8053,7 @@ class Handler(BaseHTTPRequestHandler):
                 name = str(data.get("name", ""))
                 if url.path == "/video/upscale-cancel":
                     return self.send(200, upscale_shots.cancel(KIT, name))
+                needs_card("SeedVR2")                       # HERESY 3551: with no card at all fetching its files would not help
                 gone = upscale_shots.not_here(KIT, str(data.get("model") or "7b"))   # HERESY 3157: as MiniMax H3's, before the cards
                 if gone:
                     raise FileNotFoundError(gone)
@@ -8108,6 +8109,7 @@ class Handler(BaseHTTPRequestHandler):
                 mode = str(data.get("mode") or "draft")     # HERESY 2356: draft at 1280 × 704, fast at 832 × 480, final; each its card's room
                 if mode not in h3_shots.MODES:
                     return self.send(400, {"error": "draft, fast or final"})
+                needs_card("MiniMax H3")                    # HERESY 3551: with no card at all fetching its many files would not help
                 gone = h3_shots.not_here(KIT)               # HERESY 3157: not here said first, not «no card free» and a wait that would end in it
                 if gone:
                     raise FileNotFoundError(gone)

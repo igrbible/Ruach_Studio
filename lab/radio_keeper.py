@@ -74,18 +74,24 @@ def same_boot(a, b):
     return a == b or (str(a).isdigit() and str(b).isdigit() and abs(int(a) - int(b)) <= 10)
 
 
+def of(k, j):
+    """a beat of this very child. HERESY 3550: the python.exe of a Windows environment is a small program that runs the real Python as a child of its own, so
+    the number Popen gives is the parent of the one that beats; by the pid alone every air and tower there was called hung and ended after GRACE_S"""
+    return bool(k.pid) and (j.get("pid") == k.pid or (k.proc is not None and j.get("parent") == k.pid))
+
+
 class Child:
     def __init__(self, name):
         self.name, self.proc, self.pid = name, None, 0
         self.began = self.beat_at = 0.0
         self.beat, self.deaths, self.wait, self.last, self.sig, self.stopping = None, 0, 0.0, "", None, 0.0
-        self.starts = 0
+        self.starts, self.hung = 0, ""
 
     def running(self):
         if self.proc is not None:
             if self.proc.poll() is None:
                 return True
-            self.last = f"ended with {self.proc.returncode}"
+            self.last, self.hung = self.hung or f"ended with {self.proc.returncode}", ""      # 3550: ended for its silence says so, not «ended with 1»
             self.proc = None
             return False
         return bool(self.pid) and alive(self.pid)
@@ -277,17 +283,26 @@ class Keeper:
                 s.settimeout(2)
                 s.sendall((json.dumps({"token": self.token.read_text(encoding="ascii"), "op": "status"}) + "\n").encode())
                 j = json.loads(s.makefile("rb").readline())
-                return j["beat"] if j.get("pid") == k.pid else None
+                return j["beat"] if of(k, j) else None
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return None
 
+    def left(self):
+        """the names of all that ever wrote a beat here"""
+        for p in self.run_dir.glob("*.json"):
+            j = get(p)
+            n = {"air": f"air:{j.get('channel')}", "send": f"send:{j.get('channel')}", "tower": "tower", "feed": "feed"}.get(j.get("kind"))
+            if n and self.beat_file(n) == p:
+                yield n
+
     def adopt(self, want):
         """the children a keeper before this one left on the air: known by a beat that goes on"""
-        was = {n: get(self.beat_file(n)) for n in want}
+        was = {n: get(self.beat_file(n)) for n in {*want, *self.left()}}
         if not any(j.get("pid") and alive(j["pid"]) for j in was.values()):
             return
         time.sleep(2.5)
-        for n, (_, _, sig) in want.items():
+        for n in was:
+            sig = want[n][2] if n in want else None                 # 3550: one that is not wanted any more is taken up too, and look() ends it as any other: left alone it held the port
             j = get(self.beat_file(n))
             if j.get("pid") and j["pid"] == was[n].get("pid") and alive(j["pid"]) and j.get("beat", 0) > was[n].get("beat", 0):
                 k = self.kids.setdefault(n, Child(n))
@@ -346,7 +361,7 @@ class Keeper:
 
     def pulse(self, k, now):
         b = get(self.beat_file(k.name))
-        if b.get("pid") == k.pid and b.get("beat") != k.beat:
+        if of(k, b) and b.get("beat") != k.beat:
             k.beat, k.beat_at = b.get("beat"), now
         if now - k.beat_at > HUNG_S and now - k.began > GRACE_S:
             if k.name.startswith("air:"):                    # a full disk takes its beat, not its sound: it is asked before it is called dead
@@ -354,7 +369,7 @@ class Keeper:
                 if n is not None and n != k.beat:
                     k.beat, k.beat_at = n, now
                     return
-            k.last = f"gave no sign for {now - k.beat_at:.0f} s"
+            k.last = k.hung = f"gave no sign for {now - k.beat_at:.0f} s"
             self.kill(k, True)
             k.beat_at = now
 

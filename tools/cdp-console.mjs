@@ -46068,7 +46068,7 @@ const ot = JSON.parse(await ev(`(async () => {
     a.currentTime = 0.4; await until(() => Math.abs(a.currentTime - 0.4) < 0.01, 2000);
     const rf = window.fetch, asked = []; window.fetch = (u, x) => { asked.push(String((u && u.url) || u)); return rf(u, x); };   // the lab asked while it plays
     await a.play().catch(() => {});
-    await until(() => !a.paused && a.currentTime > 0.6, 4000);
+    await until(() => !a.paused && a.currentTime > 0.6 && K.ana().running && Math.abs(K.ana().frame - a.currentTime * 48000 / 2048) < 8, 4000);
     // HERESY 3473: the browser's own frames counted beside it, as the ten versions' check does (a loaded machine gave 1.5 s fewer than a dozen)
     const R = { n: 0, on: true }, tick = () => { R.n++; if (R.on) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
     const s1 = K.ana(), r1 = R.n; await wait(1500); const s2 = K.ana(), raf = R.n - r1; R.on = false; window.fetch = rf;
@@ -46452,10 +46452,12 @@ const sl3324 = JSON.parse(await ev(`(async () => {
     await post("/mock/latents", { names: [B.name, C.name], seed: 23, copy: { from: B.name, to: C.name, delay: 37, db: -6, repeat: bSec < 8 ? 3 : 1, noise: 0.03 } });
     // the line: 8 Mbit/s (the demo takes are 24-bit WAVs, four times an Opus 192: as 2 Mbit/s for his), a stall of 1.2 s every 3 s
     const stalls = []; for (let s = 2; s < 240; s += 3) stalls.push([s, 1.2]);
-    await post("/mock/line", { down: 8e6, stalls: stalls, paths: "^/(lab|library)/listen\\\\?" });
+    await post("/mock/line", { down: 4e5, stalls: [], paths: "^/(lab|library)/listen\\\\?" });
+    const pairSaid = await (await fetch("/lab/ears?v1=" + encodeURIComponent(B.name) + "&v2=" + encodeURIComponent(C.name))).text();
     const tag = "&t=3324" + Date.now(), asked = [], aRanges = [];
     window.fetch = function (u, opt) {
       const su = String(u);
+      if (/\\/lab\\/ears\\?v1=/.test(su)) return Promise.resolve(new Response(pairSaid, { status: 200, headers: { "Content-Type": "application/json" } }));
       if (/ears=/.test(su)) asked.push(/ears=check/.test(su) ? "check" : lay(su));
       if (su.indexOf(encodeURIComponent(A.name)) >= 0 && su.indexOf(tag) >= 0) aRanges.push((opt && opt.headers && (opt.headers.Range || opt.headers.range)) || "whole");
       return realFetch.apply(this, arguments);
@@ -46465,9 +46467,11 @@ const sl3324 = JSON.parse(await ev(`(async () => {
     K.audio().pause();
     await wait(600);
     pk[1].click(); await wait(200); pk[2].click(); await until(() => g.classList.contains("on"), 10000);
+    await until(() => bx.querySelector(".cmp-mem-in").getAttribute("height") > 0, 10000);
     o.before = { cached: K.lift().cached.map(Number).join("") };
     const E = window.HeresyEars, tOpen = performance.now();
     g.querySelector(".ears-go").click();
+    await post("/mock/line", { down: 8e6, stalls: stalls, paths: "^/(lab|library)/listen\\\\?" });
     await wait(300);
     // the check at once, while everything comes on the stalling line
     const ckClick = performance.now(); document.querySelector('.ear-box [data-ear="check"]').click();

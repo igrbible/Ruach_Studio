@@ -60,7 +60,7 @@ else:
     runs = re.findall(r"run: \|\n((?:          .*\n|\n)+)", job_text)
     runs = ["\n".join(x[10:] for x in r.splitlines()) for r in runs]
 
-check(len(runs) == 5, f"five run blocks: unpack and install, up and routes, the song, the parts, the logs ({len(runs)})")
+check(len(runs) == 6, f"six run blocks: unpack and install, up and routes, the song, the parts, the Broadcaster (3550), the logs ({len(runs)})")
 allrun = "\n".join(runs)
 bad = sorted({c for c in allrun if ord(c) > 127})
 check(not bad, f"every run block is ASCII: the runner writes the script in its own encoding (found {bad})")
@@ -81,7 +81,7 @@ check(all('. (Join-Path $env:RUNNER_TEMP "soak.ps1")' in r for r in runs[1:]), "
 check('"--console", "--no-open"' in helpers and "RuachStudio.exe" in helpers, "RuachStudio.exe starts the lab and the engine: console, no page")
 check('"$Lab/health"' in helpers and '"$Eng/health"' in helpers and "http://127.0.0.1:41870" in helpers and "http://127.0.0.1:7777" in helpers,
       "it waits for both: the lab's health and the engine's")
-check(all('StudioUp "' in r for r in runs[1:4]), "each working step has the Studio up (started again if an earlier step's process did not outlive it)")
+check(all('StudioUp "' in r for r in runs[1:5]), "each working step has the Studio up (started again if an earlier step's process did not outlive it)")
 check("SkipHttpErrorCheck = $true" in helpers and "Code = -1" in helpers, "a route's 4xx or 5xx is read as an answer, none at all as -1")
 
 check('tools\\lab-sweep.py") $Lab --out' in runs[1] and "if ($swept) { throw" in runs[1], "every GET route of the lab (lab-sweep.py: no 500, no raw WinError) or the job fails")
@@ -102,6 +102,7 @@ check("continue" not in cont, "no way past the deletion: a fetch cut short leave
 check('"::warning::$($warned[-1])"' in runs[3] and "(FreeGB) -lt (2 * $need + 3)" in runs[3], "a part that cannot come (its download, the disk) warns and is skipped")
 check("$words -match $RawWords" in runs[3] and 'if ($bad) { throw' in runs[3], "a raw error in a fetch, or a try that fails, fails the job at the end")
 check("UnicodeEncodeError|UnicodeDecodeError" in runs[3], "a Unicode error in the Studio's logs fails it (HERESY 2998)")
+check("tools\\radio-soak.py\") $Root" in runs[4] and "if ($aired) { throw" in runs[4], "the Broadcaster really on the air, listened to past its keeper's patience (HERESY 3550)")
 check("Stop-Process" in runs[-1] and "StartsWith($Root" in runs[-1] and "studio-logs" in runs[-1], "at the end the Studio's processes stopped and its logs copied")
 
 # PowerShell: names ignore case, automatic variables are not ours, "$name:" reads as a drive

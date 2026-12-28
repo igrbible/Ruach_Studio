@@ -1137,7 +1137,7 @@ class Tower:
     def write_beat(self):
         if self.beat_fd is None:
             return
-        b = json.dumps({"kind": "tower", "pid": os.getpid(), "beat": self.beat, "port": self.port, "intake": self.intake_port, "walled": self.walled,
+        b = json.dumps({"kind": "tower", "pid": os.getpid(), "parent": os.getppid(), "beat": self.beat, "port": self.port, "intake": self.intake_port, "walled": self.walled,
                         "bind": self.a.bind, "seats": self.a.seats, "listeners": sum(c.heads() for c in self.channels.values()),
                         "said": dict(self.said)}).encode()
         try:

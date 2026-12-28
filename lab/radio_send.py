@@ -274,7 +274,7 @@ class Send:
         task = asyncio.ensure_future(self.hold())
         while not task.done():
             self.beat += 1
-            b = json.dumps(dict(self.state, kind="send", pid=os.getpid(), beat=self.beat, channel=self.a.channel, to=urllib.parse.urlsplit(self.conf["url"]).hostname)).encode()
+            b = json.dumps(dict(self.state, kind="send", pid=os.getpid(), parent=os.getppid(), beat=self.beat, channel=self.a.channel, to=urllib.parse.urlsplit(self.conf["url"]).hostname)).encode()
             if self.fd is not None:
                 try:
                     os.lseek(self.fd, 0, 0)

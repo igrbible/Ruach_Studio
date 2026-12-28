@@ -226,8 +226,8 @@ def ask(path, body=None):
         return e.code, json.loads(e.read() or b"{}")
 
 
-lab.h3_shots.not_here = lambda kit: ""
-lab.upscale_shots.not_here = lambda kit, model="7b": ""
+lab.h3_shots.not_here = lambda kit: "MiniMax H3 is not here: x (Engine → Models and LoRAs fetches them)"     # HERESY 3551: as on a computer with no card, where nobody
+lab.upscale_shots.not_here = lambda kit, model="7b": "SeedVR2 is not here: x (Engine → Models and LoRAs fetches them)"   # fetched them: the card is spoken of first
 lab.h3_shots.has_worker = lambda *a: False
 ROOMS = (("/artist/draw", {"prompt": "a cat", "painter": "qwen2512-q4"}), ("/artist/upscale", {"id": "r", "file": "a.png"}), ("/video/shoot", {"name": "t1", "shots": [0]}),
          ("/video/upscale", {"name": "t1", "shots": [0]}), ("/video/frames", {"name": "t1", "shots": [0]}), ("/video/night", {"name": "t1", "shoot": {"mode": "draft"}}),
@@ -238,6 +238,8 @@ for path, body in ROOMS:
     st, r = ask(path, body)
     check(f"no card: POST {path} is refused at once with the plain sentence, no 500 and nothing queued", st == 400 and "runs on an NVIDIA card only" in r.get("error", "") and
           "What works here" in r["error"] and time.time() - t0 < 5 and not lab.jobs, (st, r, dict(lab.jobs)))
+lab.h3_shots.not_here = lambda kit: ""
+lab.upscale_shots.not_here = lambda kit, model="7b": ""
 CARD.update(err=None, mb=8192)
 for path, body in ROOMS[2:4]:
     st, r = ask(path, body)

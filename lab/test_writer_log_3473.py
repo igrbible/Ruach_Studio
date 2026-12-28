@@ -1,4 +1,5 @@
 """HERESY 3473: the Writer's llama-server log turned over at a start once past its size; two files at most; none and a held one are no error."""
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -33,4 +34,5 @@ src = (Path(__file__).parent / "writer_llm.py").read_text(encoding="utf-8")
 at = src.index('with open(log, "ab") as out')
 ok("the server's start turns it before it opens it", "_log_turn(log)" in src[at - 900:at])
 print("all passed" if not bad else f"{bad} failed")
-sys.exit(1 if bad else 0)
+sys.stdout.flush()
+os._exit(1 if bad else 0)                                  # the Writer's idle thread still looks round: a common exit under it fell with a segfault now and then

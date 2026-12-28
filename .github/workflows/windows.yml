@@ -1181,6 +1181,18 @@ jobs:
           foreach ($x in ($raw | Select-Object -First 10)) { "::warning::$($x.Filename): $($x.Line.Trim())" }
           "warned: $($warned.Count), errors: $($bad.Count)"
           if ($bad) { throw ($bad -join "; ") }
+      - name: The Broadcaster on the air, listened to for a minute and a half
+        if: ${{ !cancelled() && env.RUACH_SOAK_TAKE != '' }}
+        shell: pwsh
+        run: |
+          # HERESY 3550: until 28.12.2026 this job only saw the radio's keeper start; on real Windows every air was ended after 26 seconds
+          . (Join-Path $env:RUNNER_TEMP "soak.ps1")
+          StudioUp "radio"
+          & $Py (Join-Path $Root "tools\radio-soak.py") $Root 2>&1 | Tee-Object -FilePath "$Logs\radio-soak.txt"
+          $aired = $LASTEXITCODE
+          Copy-Item -Recurse -Force -LiteralPath (Join-Path $Root "user\radio\run\log") -Destination (Join-Path $Logs "radio-logs") -ErrorAction SilentlyContinue
+          $global:LASTEXITCODE = 0
+          if ($aired) { throw "the Broadcaster: tools/radio-soak.py says what failed (above)" }
       - name: The tester's report and every log
         if: ${{ always() }}
         shell: pwsh
