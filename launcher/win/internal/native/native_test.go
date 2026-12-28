@@ -498,6 +498,13 @@ func TestReport(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(l.Root, "BUILD.txt"), []byte("Ruach Studio 2.1.0, the native Windows package (beta)\n"), 0o644)
 	big := filepath.Join(l.Logs(), "lab.1.log")
 	_ = os.WriteFile(big, []byte(strings.Repeat("an old lab line\n", ReportLogMax/16+1000)), 0o644)
+	// HERESY 3553: the Broadcaster's logs, but not of a stream sent to another service
+	air := l.at("user", "radio", "run", "log")
+	_ = os.MkdirAll(air, 0o755)
+	_ = os.WriteFile(filepath.Join(l.Logs(), "radio.log"), []byte("[keeper] on\n"), 0o644)
+	for _, n := range []string{"tower.log", "air-one.log", "send-one.log"} {
+		_ = os.WriteFile(filepath.Join(air, n), []byte("a line\n"), 0o644)
+	}
 	dir := filepath.Join(t.TempDir(), "Desktop")
 	p, err := s.Report(context.Background(), dir)
 	if err != nil {
@@ -521,10 +528,13 @@ func TestReport(t *testing.T) {
 		r.Close()
 		files[e.Name] = string(b)
 	}
-	for _, n := range []string{"report.txt", "logs/launcher.log", "logs/lab.log", "logs/engine.log", "logs/lab.1.log", "BUILD.txt", "nvidia-smi.txt"} {
+	for _, n := range []string{"report.txt", "logs/launcher.log", "logs/lab.log", "logs/engine.log", "logs/lab.1.log", "logs/radio.log", "logs/tower.log", "logs/air-one.log", "BUILD.txt", "nvidia-smi.txt"} {
 		if _, ok := files[n]; !ok && n != "logs/launcher.log" {
 			t.Errorf("no %s in the report (%d files)", n, len(files))
 		}
+	}
+	if _, ok := files["logs/send-one.log"]; ok {
+		t.Error("the report says where the owner sends his stream")
 	}
 	r := files["report.txt"]
 	for _, want := range []string{"a tester's report", "nothing is sent anywhere", "Windows 11 Pro 23H2", "Python 3.12.10", "RTX 3090", "8.6",
@@ -705,7 +715,10 @@ func TestRadioOutlivesARestart(t *testing.T) {
 	run := s2.Cfg.Layout.at("user", "radio", "run")
 	_ = os.MkdirAll(run, 0o755)
 	_ = os.WriteFile(filepath.Join(run, "keeper.json"), []byte(`{"kids": {"tower": {}, "air:rock": {}, "air:hall": {}}}`), 0o644)
-	if on := s2.OnAir(); strings.Join(on, " ") != "hall rock" {
+	hall := s2.Cfg.Layout.at("user", "radio", "channels", "hall")
+	_ = os.MkdirAll(hall, 0o755)
+	_ = os.WriteFile(filepath.Join(hall, "channel.json"), []byte(`{"id": "hall", "name": "Большой зал"}`), 0o644)
+	if on := s2.OnAir(); strings.Join(on, ", ") != "rock, Большой зал" {
 		t.Fatalf("on the air: %v", on)
 	}
 	s2.Stop()

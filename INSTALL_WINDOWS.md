@@ -38,7 +38,7 @@ If a room did well or badly for you, tell us in the [Discussions](https://github
 
 ## Every day
 
-`RuachStudio.exe` keeps an icon in the notification area. Its menu: **Open Ruach Studio**, **Logs** (the `logs\` folder: launcher.log, install.log, lab.log, engine.log), **Tester's report…** (the logs and this computer's card, memory and Windows in one .zip on the Desktop; nothing is sent; since 2.2.3 your songs' style, lyrics and score are cut out of the logs, while titles, folders and the programs that use the card stay), **Check for updates**, **Restart the Studio**, **Stop the Studio** and **Quit**. Starting `RuachStudio.exe` again while it runs only opens the page.
+`RuachStudio.exe` keeps an icon in the notification area. Its menu: **Open Ruach Studio**, **Logs** (the `logs\` folder: launcher.log, install.log, lab.log, engine.log, radio.log), **Tester's report…** (the logs and this computer's card, memory and Windows in one .zip on the Desktop; nothing is sent; since 2.2.3 your songs' style, lyrics and score are cut out of the logs, while titles, folders and the programs that use the card stay), **Check for updates**, **Restart the Studio**, **Stop the Studio** and **Quit**. Starting `RuachStudio.exe` again while it runs only opens the page.
 
 The Studio answers this computer only, so the firewall asks nothing. Engine → Security opens it to your home network from the next start; then Windows Firewall asks once.
 

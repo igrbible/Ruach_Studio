@@ -8,10 +8,11 @@ import "fyne.io/systray"
 // Menu: what each item does; Ready runs once the icon is up (the start of the Studio). An item without its func is not shown.
 // No Uninstall: the native Studio is one folder, removed by deleting it (the WSL package's Uninstall went out with it, HERESY 2990).
 type Menu struct {
-	Icon                                            []byte
-	Ready                                           func()
-	Open, Logs, Report, Update, Restart, Stop, Quit func()
-	LogsTip                                         string
+	Icon                                      []byte
+	Ready                                     func()
+	Open, Logs, Report, Update, Restart, Stop func()
+	Quit                                      func() bool // false: the owner thought better of it
+	LogsTip                                   string
 }
 
 // Run holds the calling goroutine (the main one) until Quit.
@@ -41,8 +42,7 @@ func Run(m Menu) {
 		systray.AddSeparator()
 		quit := systray.AddMenuItem("Quit", "")
 		go func() {
-			<-quit.ClickedCh
-			m.Quit()
+			untilQuit(quit.ClickedCh, m.Quit)
 			systray.Quit()
 		}()
 		if m.Ready != nil {

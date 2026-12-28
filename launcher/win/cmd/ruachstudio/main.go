@@ -230,7 +230,7 @@ func runNative(root string, o opts) {
 		Open:  func() { _ = up("the icon's Open", true, false) },
 		Logs:  func() { _ = plat.OpenFolder(lay.Logs(), "") },
 		// HERESY 3301: install.log beside them
-		LogsTip: "the logs folder: launcher.log, install.log, lab.log and engine.log",
+		LogsTip: "the logs folder: launcher.log, install.log, lab.log, engine.log and radio.log",
 		Report: func() {
 			if !lui.Ask("Tester's report", native.ReportNotice+"\n\nMake it now?") {
 				return
@@ -253,12 +253,13 @@ func runNative(root string, o opts) {
 			}
 			st.Stop()
 		},
-		Quit: func() {
+		Quit: func() bool {
 			if on := st.OnAir(); len(on) > 0 && !lui.Ask("The Radio is on the air", "On the air now: "+strings.Join(on, ", ")+". It ends with this launcher.\n\nQuit all the same?") {
-				return
+				return false
 			}
 			st.Stop()
 			st.Close()
+			return true
 		},
 	})
 }

@@ -482,7 +482,7 @@ func (s *Studio) StopStudio() {
 	s.UI.Status("stopped (Open starts it again)")
 }
 
-// OnAir says the channels on the air, by what the Radio's keeper writes, at least once in five seconds; none when it has not written for ten seconds.
+// OnAir says the channels on the air by their names (HERESY 3554: it said «channel-1»), by what the Radio's keeper writes, at least once in five seconds; none when it has not written for ten seconds.
 func (s *Studio) OnAir() []string {
 	p := s.Cfg.Layout.at("user", "radio", "run", "keeper.json")
 	st, err := os.Stat(p)
@@ -502,6 +502,12 @@ func (s *Studio) OnAir() []string {
 	var on []string
 	for n := range k.Kids {
 		if c, ok := strings.CutPrefix(n, "air:"); ok {
+			var ch struct {
+				Name string `json:"name"`
+			}
+			if b, err := os.ReadFile(s.Cfg.Layout.at("user", "radio", "channels", c, "channel.json")); err == nil && json.Unmarshal(b, &ch) == nil && strings.TrimSpace(ch.Name) != "" {
+				c = ch.Name
+			}
 			on = append(on, c)
 		}
 	}

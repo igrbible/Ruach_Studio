@@ -18,7 +18,7 @@ import (
 const ReportLogMax = 4 << 20
 
 // ReportNotice is what the tester reads before the report is made, and what report.txt says of itself.
-const ReportNotice = "The report gathers the Studio's logs (the launcher's, the install's, the lab's and the engine's, the last 4 MB of each), the package's BUILD.txt, and this computer's Windows version, processor, memory, free disk and graphics cards (an NVIDIA card's nvidia-smi, and the lab's look at every card it reads, AMD and Intel ones too, with the names of the programs that hold its memory). No songs, no models, and no lyrics, styles or scores: they are cut out of the logs. The logs may name your takes, their titles and your folders. It is saved as one .zip and nothing is sent anywhere: you send it yourself."
+const ReportNotice = "The report gathers the Studio's logs (the launcher's, the install's, the lab's, the engine's and the Broadcaster's, the last 4 MB of each), the package's BUILD.txt, and this computer's Windows version, processor, memory, free disk and graphics cards (an NVIDIA card's nvidia-smi, and the lab's look at every card it reads, AMD and Intel ones too, with the names of the programs that hold its memory). No songs, no models, and no lyrics, styles or scores: they are cut out of the logs. The logs may name your takes, their titles and your folders. It is saved as one .zip and nothing is sent anywhere: you send it yourself."
 
 // songWords: the engine prints each song's request as JSON into engine.log, its style, lyrics and score whole, and testers attach the report to
 // a public issue (HERESY 3549: the notice said there were no lyrics in it, and there were). Their values are cut out of every log, as
@@ -292,9 +292,14 @@ func (s *Studio) Report(ctx context.Context, dir string) (string, error) {
 	var logs []string
 	// HERESY 3301 (the 2.1.2 Windows VM round 3: the report made right after an install stopped said nothing of why): install.ps1's console
 	// as it kept it (logs\install.log)
-	for _, n := range []string{"launcher", "install", "lab", "engine"} {
+	for _, n := range []string{"launcher", "install", "lab", "engine", "radio"} { // HERESY 3553: the Broadcaster's keeper too
 		p := filepath.Join(l.Logs(), n+".log")
 		logs = append(logs, Rotated(p), p)
+	}
+	// and what its tower and the air of each channel said; not the words of a stream sent elsewhere (send-*.log): where to is the owner's own matter
+	for _, n := range []string{"tower.log", "air-*.log"} {
+		more, _ := filepath.Glob(l.at("user", "radio", "run", "log", n))
+		logs = append(logs, more...)
 	}
 	for _, p := range logs {
 		if werr != nil {

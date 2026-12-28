@@ -47307,11 +47307,12 @@ on(async (d) => {
   const { requestId, request } = d.params, p = decodeURIComponent(new URL(request.url).pathname).replace(/^\/lab\/guide\/tour\//, "");
   asked.push(p);
   let body = null, code = 200, type = "text/vtt; charset=utf-8";
-  if (p === "en/probe.wav") { body = wav; type = "audio/wav"; }
+  if (p === "en/probe.wav" || p === "en/probe-n.wav") { body = wav; type = "audio/wav"; }
   else if (broken === p) { body = Buffer.from("none"); code = 404; }
   else if (!real && /\.vtt$/.test(p) && existsSync(DOCS + p)) {
     const was = readFileSync(DOCS + p, "utf8"); let now = was.replace(/^Voice:.*\r?\n/m, "");
     if (voiced && p === "en/musician.vtt") now = now.replace(/^Silent:.*\r?\n/m, "").replace(/^Title: .*$/m, "$&\nVoice: probe.wav\nSilent: style");
+    if (voiced && p === "en/narrator.vtt") now = now.replace(/^Silent:.*\r?\n/m, "").replace(/^Title: .*$/m, "$&\nVoice: probe-n.wav");   // 3552
     if (now !== was) body = Buffer.from(now);
   }
   if (!body) return void await send("Fetch.continueRequest", { requestId }).catch(() => {});   // the mock's own answer
@@ -47428,7 +47429,12 @@ chk("what is lit can be pressed, the rest cannot", hole[0] === "title" && /tour-
 await key("Escape");
 
 section("The Guided Tour (3488): with a voice (a tone for the check)");
-voiced = true; await load(); asked = [];
+voiced = true; await load();
+// HERESY 3552: another room opened in the first seconds of one: its own voice from its own beginning, not from the second the other had come to
+await ev(`HeresyTour.open("musician"); true`); await until(`HeresyTour.state().playing && HeresyTour.state().t > 2`, 9000); const began = await st();
+await ev(`HeresyTour.open("narrator").then(() => { window.__n0 = HeresyTour.state(); }); true`); await until(`window.__n0 && HeresyTour.state().playing && HeresyTour.state().t > 0.1`); s = await st();
+chk("a room opened while another one's voice begins: heard from its first word", began.t > 2 && s.room === "narrator" && s.voice.endsWith("en/probe-n.wav") && s.t < 1.5, [began, s]);
+await ev(`HeresyTour.close(); true`); await load(); asked = [];
 await ev(`HeresyTour.open("musician"); true`); await until(`HeresyTour.state().playing && HeresyTour.state().t > 0.4`);
 s = await st();
 chk("the voice starts with the room, from its first line", s.playing && s.step === "room" && s.voice.endsWith("en/probe.wav"), s);

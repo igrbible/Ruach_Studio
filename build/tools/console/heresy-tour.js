@@ -127,7 +127,8 @@
   // ---- the clock: the voice's own time when it is heard, else a quiet one that runs at the same pace
   var quiet = { t: 0, from: 0 };
   function voiced() { return !!(S.text && S.text.voice && soundOn() && !S.mute); }
-  function now() { return voiced() && audio ? audio.currentTime : quiet.t + (S.playing && quiet.from ? (performance.now() - quiet.from) / 1000 : 0); }
+  // HERESY 3552: only of the chapter in hand; a room opened in the first seconds of another began at that one's second, its first words unheard
+  function now() { return voiced() && audio && audio.dataset.src === S.text.voice ? audio.currentTime : quiet.t + (S.playing && quiet.from ? (performance.now() - quiet.from) / 1000 : 0); }
   function voice() {
     if (!audio) {
       audio = new Audio();
