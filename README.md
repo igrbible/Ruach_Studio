@@ -383,7 +383,6 @@ Everything the Studio uses, and what for. The engine comes with the repository; 
 
 Where the Studio goes next, in the order we make it. Dates follow the work, not the calendar.
 
-- **2.2.3**, in the making: the Broadcaster, a radio station of your own songs; the Videographer's Reel of the chorus and *Film it for me*; the Analog Gateway, a take through your own compressor or preamp and back; and the Guided Tour, a guide that walks with you through every room, with a voice in English and Russian. The Broadcaster, the Analog Gateway and the tour are experiments: the first and the last you switch on. And mended things ([CHANGELOG.md](CHANGELOG.md)).
 - **2.3.0: learning the Studio by using it.** The Guided Tour for everyone; more than two takes a shot in the Videographer.
 
 Issues and pull requests are read and answered; the roadmap moves with them.
@@ -392,8 +391,9 @@ Issues and pull requests are read and answered; the roadmap moves with them.
 
 ### Done
 
-Every release, from 2.0.0-rc2 in October to 2.2.2 on 25 December 2026, is told whole in [CHANGELOG.md](CHANGELOG.md): what it brought, what it fixed, and the HERESY numbers of each change. One line each, the latest first:
+Every release, from 2.0.0-rc2 in October to 2.2.3 on 28 December 2026, is told whole in [CHANGELOG.md](CHANGELOG.md): what it brought, what it fixed, and the HERESY numbers of each change. One line each, the latest first:
 
+- **2.2.3** (December 2026): The Broadcaster, a radio of your own songs; the Videographer's Reel of the chorus and *Film it for me*; stems at the rate their models learned at; and, as experiments, the Analog Gateway, the Guided Tour with its voice and new paths for AMD cards.
 - **2.2.2** (December 2026): Songs brought back from an old Studio's folder, bars of a score changed by your words, a whole song in the Trainer on far less of the card, and, as an experiment, a new arrangement of your song.
 - **2.2.1** (December 2026): Auto-EQ's version B of every take, five designed looks of the words on the film, and a full card that fails a song, not the Studio.
 - **2.2.0** (December 2026): YuE2-RS-FTW-4.6B v2 the default model, and the 256 chain the decoder on an NVIDIA card.

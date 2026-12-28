@@ -22,16 +22,17 @@ The first start installs into that folder only: a console window brings Python 3
 
 ## Room by room
 
-What we know, and how we know it (26 December 2026). Before each release we run the package for hours in a Windows 11 virtual machine: every room opened, every address of the lab that can be read asked for, a song sung on the processor. That machine has no graphics card, so what needs one we know only from people.
+What we know, and how we know it (28 December 2026). Before each release we run the package for hours in a Windows 11 virtual machine: every room opened, every address of the lab that can be read asked for, a song sung on the processor. That machine has no graphics card, so what needs one we know only from people.
 
 | room | on Windows | how we know it |
 |---|---|---|
 | **Musician** | works | people sing on it with an RTX 5070 ([#28](https://github.com/igrbible/Ruach_Studio/issues/28)); we sing on the processor before each release |
-| **Librarian** | works | the same; songs brought back from an old folder, with Cyrillic and Hebrew names, tried for 2.2.2 |
+| **Librarian** | works | the same; songs brought back from an old folder, with Cyrillic and Hebrew names, and a whole old Studio of 71 songs, tried for 2.2.3 |
+| **Broadcaster** (experimental) | works on the computer it stands on: channels on the air, the listeners' page, the stream; the room opens on that computer alone | for 2.2.3 a channel played for hours in our machine while a song was being sung beside it; nobody else has told us of it yet |
 | **Refiner** | works since 2.2.2: before it, what the Refiner made could not be played or downloaded | found and explained by a user ([#54](https://github.com/igrbible/Ruach_Studio/issues/54)), then played and downloaded in our machine (De-Buzz, Remaster, tape). SFZ instruments do not play on Windows yet, SF2 ones do |
 | **Writer** | beta: its own language model runs through the `llama-server.exe` of the package, or through LM Studio, Ollama, vLLM or OpenRouter | the builder starts the program; nobody has told us of a text written on it yet |
 | **Narrator** | beta: Drama 3 reads through the `audiocpp_server.exe` of the package, on an NVIDIA card or the processor (an Intel Arc on Linux only) | the same: no word of a reading yet |
-| **Artist**, **Videographer** | experimental: Engine → Models makes their Python and fetches their models; they need an NVIDIA card | people have fetched the parts ([#42](https://github.com/igrbible/Ruach_Studio/discussions/42)); nobody has told us of a picture or a clip made there yet |
+| **Artist**, **Videographer** | experimental: Engine → Models makes their Python and fetches their models; they need an NVIDIA card | people have fetched the parts ([#42](https://github.com/igrbible/Ruach_Studio/discussions/42)); nobody has told us of a picture or a clip made there yet. The Videographer's **Reel** needs no card: 21 seconds in our machine |
 | **Trainer** | not on Windows: the room opens and says so | training runs on Linux alone |
 
 If a room did well or badly for you, tell us in the [Discussions](https://github.com/igrbible/Ruach_Studio/discussions): that is how its word here changes.
