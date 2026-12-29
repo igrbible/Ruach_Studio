@@ -171,3 +171,74 @@ assert r.word_diff("He read it slowly to the end.", "He read it slowly to the en
 assert r.word_diff("Πες ένα ευχαριστώ. Μας φτάνει.", "Πες. Ένα ευχαριστώ. Μας φτάνει. Υπότιτλοι AUTHORWAVE", "el")["errors"] == 0   # a subtitle credit, whoever it names
 assert r.word_diff("Πες ένα ευχαριστώ. Μας φτάνει.", "Υπότιτλοι Πες ένα ευχαριστώ. Μας φτάνει.", "el")["errors"] == 1   # only after the last word
 print("test_reader_words 2311: ok")
+
+# ---- HERESY 3575 (28.12.2026): Whisper's own words after the end of a short reading. Heard for real on the radio host's second sentence with a second and a half of quiet after
+# it (faster-whisper large-v3, beam 5): its credit took a third of the letters' score and a perfect reading was thrown away
+HOST = "Туда, где утро сможет мне помочь. Пусть эта строка побудет с вами."
+WORDS = [[2.78, 3.58, "помочь."], [4.32, 4.8, "Пусть"], [4.8, 5.12, "эта"], [5.12, 5.84, "строка"], [5.84, 7.0, "побудет"], [7.0, 7.18, "с"], [7.18, 7.46, "вами."]]
+FULL = [[i * 0.4, i * 0.4 + 0.3, w] for i, w in enumerate(["Туда,", "где", "утро", "сможет", "мне"])] + WORDS
+OWN = [[7.46, 9.36, "Субтитры"], [9.36, 9.36, "создавал"], [9.36, 9.36, "DimaTorzok"]]
+READ = {"ru": (HOST, ["Субтитры создавал DimaTorzok", "Продолжение следует...", "Редактор субтитров А.Синецкая Корректор А.Егорова"]),
+        "uk": ("Хай цей рядок побуде з вами.", ["Субтитри створив DimaTorzok", "Дякую за перегляд!", "Субтитры сделал DimaTorzok"]), "be": ("Няхай гэты радок пабудзе з вамі.", ["Субтитры создавал DimaTorzok", "Дзякуй за прагляд!"]),
+        "en": ("Let this line stay with you.", ["Thank you.", "Subtitles by the Amara.org community", "Transcribed by https://otter.ai"]), "el": ("Ας μείνει μαζί σας αυτός ο στίχος.", ["Υπότιτλοι AUTHORWAVE", "Ευχαριστώ για την παρακολούθηση!"]),
+        "he": ("שהשורה הזאת תישאר איתכם הלילה.", ["תודה שצפיתם", "כתוביות: קבוצת קהילה"]), "de": ("Möge diese Zeile bei euch bleiben.", ["Untertitelung des ZDF, 2020", "Vielen Dank fürs Zuschauen!"]),
+        "es": ("Que esta línea se quede con vosotros.", ["Subtítulos realizados por la comunidad de Amara.org", "¡Suscríbete al canal!"]), "fr": ("Que cette ligne reste avec vous.", ["Sous-titrage Société Radio-Canada", "Merci d'avoir regardé cette vidéo !"]),
+        "it": ("Che questo verso resti con voi.", ["Sottotitoli creati dalla comunità Amara.org", "Grazie a tutti."]), "pt": ("Que este verso fique com vocês.", ["Legenda Adriana Zanotto", "Obrigado por assistir!"]),
+        "ja": ("この一行があなたとともにありますように。", ["ご視聴ありがとうございました", "字幕視聴ありがとうございました"]), "zh": ("愿这一句歌词陪伴着你。", ["字幕由Amara.org社区提供", "请不吝点赞 订阅 转发 打赏支持明镜与点点栏目"])}
+assert len(READ) == 13
+for lang, (ref, tails) in READ.items():
+    gap = "" if lang in ("ja", "zh") else " "
+    split = (lambda s: list(s)) if not gap else str.split
+    for tail in tails:
+        rows = [[k * 0.3, k * 0.3 + 0.25, w] for k, w in enumerate(split(ref) + split(tail))]
+        assert r.score(ref, ref + gap + tail, lang)[1] == 0, (lang, tail, r.score(ref, ref + gap + tail, lang))
+        assert r.word_diff(ref, ref + gap + tail, lang)["errors"] == 0 and r.word_diff(ref, rows, lang)["errors"] == 0, (lang, tail, r.word_diff(ref, rows, lang))
+        got, own = r.own_tail(ref, rows, lang)
+        assert len(got) == len(split(ref)) and own, (lang, tail, own)
+        assert r.score(ref, ref + gap + tail, lang, True)[0] > r.CER_REREAD, (lang, tail)                          # really said: they count
+        assert r.score(tail + gap + ref + gap + tail, tail + gap + ref + gap + tail, lang)[1] == 0, (lang, tail)            # a text that ends so, read so
+        n = max(4, len(split(ref)) // 3)
+        assert r.score(ref, gap.join(split(ref)[:-n]) + gap + tail, lang)[1] >= 3, (lang, tail)                    # an end that was not read stays missing
+if True:                                                                                            # a slip in the last word before the credit, a word put in before it, a word lost
+    assert r.word_diff(HOST, HOST[:-1] + "и. Субтитры создавал DimaTorzok", "ru")["errors"] == 0 and r.score(HOST, HOST[:-1] + "и. Субтитры создавал DimaTorzok", "ru")[1] <= 2
+    assert r.word_diff(HOST, HOST[:-1] + " пуво. Субтитры создавал DimaTorzok", "ru")["errors"] == 1
+    assert r.word_diff(HOST, "Туда, где утро сможет мне помочь. Пусть эта строка побудет. Субтитры создавал DimaTorzok", "ru")["errors"] == 2
+    assert r.word_diff(HOST, HOST + " и вот ещё одно слово", "ru")["errors"] == 5
+
+# the same through the run's own ear, on a sound: Whisper's words on a silence are not the reading's; the same words with a voice under them are, and the piece is read again
+T_ = Path(tempfile.mkdtemp(prefix="reader-own-"))
+SR, RNG = 16000, np.random.default_rng(3)
+said_ = np.concatenate([RNG.standard_normal(int(7.4 * SR)).astype(np.float32) * 0.1, np.zeros(2 * SR, np.float32)])
+more_ = said_.copy()
+more_[int(7.6 * SR):int(9.3 * SR)] = RNG.standard_normal(int(9.3 * SR) - int(7.6 * SR)).astype(np.float32) * 0.1
+
+
+class Line:
+    def __init__(self, rows):
+        self.rows = list(rows)
+
+    def readline(self):
+        return self.rows.pop(0) if self.rows else ""
+
+    def write(self, s):
+        pass
+
+    flush = close = lambda self: None
+
+
+def ear(sound, name):
+    sf.write(str(T_ / name), sound, SR)
+    h = r.Hearer.__new__(r.Hearer)
+    h.lang, h.tag_re, h.res, h.error, h.q, h.pending, h.lock, h.err = "ru", TAGS, {}, "", r.queue.Queue(), 0, r.threading.Lock(), []
+    h.p = type("P", (), {"stdin": Line([]), "stdout": Line([r.json.dumps(x) + "\n" for x in ({"event": "ready"}, {"id": 0, "ok": True, "text": HOST + " Субтитры создавал DimaTorzok", "words": FULL + OWN, "s": 1})]), "poll": lambda s: 0, "pid": 0, "wait": lambda s, timeout=0: 0})()
+    h.put(0, T_ / name, HOST)
+    h.q.put(None)
+    h._run()
+    return h.res[0]
+
+
+a, b = ear(said_, "quiet.wav"), ear(more_, "voice.wav")
+assert a["cer"] == 0 and a["werr"] == 0 and not r._off(a) and a["heard"] == HOST and a["words"][-1][2] == "вами." and a["own"].startswith("Субтитры"), a
+assert r._off(b) and b["werr"] == 3 and "own" not in b and b["words"][-1][2] == "DimaTorzok", b
+r.shutil.rmtree(T_)
+print("test_reader_words 3575: ok")

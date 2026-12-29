@@ -8,6 +8,7 @@ the feed): the lab may restart or die at any moment and nothing of the air chang
     GET  /radio/pair · POST /radio/pair {code}                   the six digits, on this machine only · the key for this device
     GET  /radio/switch · POST {on}                                 the room and the Librarian's headphones: off as shipped (Engine → Defaults)
     GET  /radio/songs?c= · ?want=gem,fire&styles= · ?newest=1      a channel's songs with their classes · a count before a channel is made · the owner's latest
+    GET  /radio/names?c=                                           the songs that go out under a working name, and what their own words would call them
     GET  /radio/lists · /wave?take= · /numbers?c=&days=            workspaces and albums to choose from · a song's shape · the days in numbers
     GET  /radio/station · POST {fields}                          what is common: name, limits, stream, page, «start with the Studio»
     GET  /radio/channel?c= · POST {op: make|set|remove|order, c, fields}
@@ -24,7 +25,8 @@ the feed): the lab may restart or die at any moment and nothing of the air chang
     GET  /radio/why?take=&c= · GET /radio/log?c=&day=&csv=1 · GET /radio/stats?c=
     GET  /radio/chain · POST /radio/chain {c, chain, gateway, …}
     GET  /radio/nginx?domain=&where= · /edge.tar.gz?domain= · POST /radio/feed {url, on, token|new} · POST /radio/feed/test · GET /radio/reach?url=
-    GET  /radio/monitor.mp3?c= (the room's port)   POST /radio/author · /dj · /live · /mic: later stages, 501
+    GET  /radio/dj?c= · POST /radio/dj {c, op: hear|strike, id} · GET /radio/dj/ear?c=      the host: his settings and what he said (radio_dj.py) · one link for the owner's ear
+    GET  /radio/monitor.mp3?c= (the room's port)   POST /radio/author · /live · /mic: later stages, 501
 What reaches the public, and what is starred in DESIGN §12, wants the owner's key (Keys below). A page opened with ?scope=NAME has a station of its own in
 user/radio-NAME/, on other ports, that is never fed to a server."""
 import collections
@@ -50,6 +52,7 @@ from pathlib import Path
 import byte_ranges
 import collection
 import playback_marks
+import radio_dj
 import radio_keeper as rk
 import radio_ear
 import radio_found
@@ -65,6 +68,7 @@ CHANNELS_MAX = 8                                                 # Viktor 26.12.
 AHEAD_MIN, AHEAD_ITEMS = 90, 12
 FULL_BYTES = 8 << 20                                             # so little room left on the disk is none
 STANDINS = 12
+SONG_S = 20                                                      # a take that sounds shorter than this is no song of the line: a jingle or an interlude, by the owner's hand
 LOG_DAYS = 45                                                    # so many days of a channel's log are held in memory (some 40 MB); older ones are read when they are asked for
 MARKS = {"gem": "gems", "fire": "fire"}
 STATION = {"format": rp.FORMAT, "name": "", "order": [], "autostart": False, "archived": False,
@@ -74,7 +78,7 @@ STATION = {"format": rp.FORMAT, "name": "", "order": [], "autostart": False, "ar
                       "feed": {"on": False, "url": "", "plain": False}},
            "page": {"theme": "night", "credit": True, "ai_line": True, "words": False, "fish": False, "hearts": True, "wishes": False,
                     "contact": "", "schedule": "", "listed": "",
-                    "donate": {"on": False, "url": "", "words": ""}},
+                    "count": "three", "donate": {"on": False, "url": "", "words": ""}},
            "rights": [], "vouched": {}, "own_voices": [], "titles": {}, "jingles": {}, "interludes": {}, "model": "YuE2-RS-FTW-4.6B"}
 CHANNEL = {"format": rp.FORMAT, "id": "", "name": "", "line": "", "genre": "", "colour": "gold", "idea": "", "admit": "own", "interlude": {"every": rr.EVERY},
            "send": {"on": False, "url": "", "mount": "", "user": "source", "kbps": 192, "artist": ""}, "character": "", "languages": {}, "styles": [], "never_words": [],
@@ -82,7 +86,7 @@ CHANNEL = {"format": rp.FORMAT, "id": "", "name": "", "line": "", "genre": "", "
            "clock": {"default": list(rr.CLOCK), "parts": []}, "rules": dict(rr.RULES), "new": dict(rr.NEW),
            "sing": {"model": "", "decoder": "", "voice": {"sung": 80, "instrumental": 20}, "way": "score", "score": None, "score_again": 2, "preset": "",
                     "length": [120, 240], "takes": 1, "loras": []},
-           "dj": {"on": False, "voice": "", "say_hour": True, "say_ai": "hourly"}, "fish": False, "registers": {},
+           "dj": dict(radio_dj.DEFAULTS), "fish": False, "registers": {},
            "sound": {"lufs": -16, "chain": "off", "gateway": {"character": "tape"}}, "reserve": {"takes": [], "want": STANDINS}}
 ADMIT = ("own", "new", "none")                                      # who waits for the owner's ear: what the station made by itself; every song new to the channel; nobody
 RESERVED = {"tower", "feed", "keeper", "orders", "token", "log", "public", "events", "cover", "healthz", "status", "channels", "index", "page", "theme"}      # a beat's file or the tower's own address: no channel's name
@@ -178,9 +182,11 @@ def merge_station(st, d):
                 elif x == "seats":
                     st["stream"][x] = _n(y, 1, 20000, "listeners at once", True)
                 elif x == "upload_mbit":
-                    st["stream"][x] = None if y is None else _n(y, 0.1, 100000, "the line's upload")
+                    had, st["stream"][x] = st["stream"][x], None if y is None else _n(y, 0.1, 100000, "the line's upload")
                     if y is not None:
                         st["stream"]["seats"] = max(1, int(0.7 * y * 1000 / (128 * 1.05)))
+                    elif had is not None:                          # what was counted from it goes with it (HERESY 3575): a line of 3720 left 2604 seats behind
+                        st["stream"]["seats"] = STATION["stream"]["seats"]
                 elif x == "proxy":
                     st["stream"][x] = str(ipaddress.ip_address(y)) if y else ""
                 elif x == "origins":
@@ -203,6 +209,10 @@ def merge_station(st, d):
                         raise ValueError("a contact is a mail address or a page: name@example.org or https://example.org")
                 elif x == "schedule":
                     st["page"][x] = tw.lines(_long(y, 2000), 1000)
+                elif x == "count":
+                    if y not in tw.COUNTS:
+                        raise ValueError("how many listen is told from three up, always or never")
+                    st["page"][x] = y
                 elif x == "listed":
                     if y not in ("", "yes", "leave"):
                         raise ValueError("what the stream says to registers: nothing, yes or leave")
@@ -297,9 +307,7 @@ def merge_channel(c, d):
             if len(json.dumps(c["sing"])) > 40000 or c["sing"]["way"] not in ("score", "melody", "direct"):
                 raise ValueError("the way is score, melody or direct")
         elif k == "dj":
-            if v.get("on"):
-                raise Later()
-            c[k] = dict(c[k], **{a: b for a, b in v.items() if a in CHANNEL["dj"]})
+            c[k] = radio_dj.Hosts.set(c[k], v)
         elif k == "sound":
             s = dict(c[k])
             for a, b in v.items():
@@ -445,6 +453,7 @@ class Station:
         self.threads, self.wake, self.rev = False, threading.Event(), 0
         self.jumps, self.asked = {}, {}
         self.busy, self.told = {}, collections.deque(maxlen=60)
+        self.dj = radio_dj.Hosts(self)
 
     # -- the switch (Engine → Defaults → Broadcaster): the button in the bar of rooms, the headphones, the room's port. What is on the air is not its business
     def shown(self):
@@ -546,11 +555,34 @@ class Station:
         if fam.startswith("t") and req.get("parent"):
             fam = "t" + str(req["parent"])
         reader = req.get("reader") if isinstance(req.get("reader"), dict) else {}
+        said_, mood = rp.style_words(req.get("style"), w["inst"])
         out = {"created": meta.get("created") or 0, "fish": "fish audio" in f"{reader.get('credit')} {reader.get('engine_label')}".lower(), "family": fam, "voice": w["voice"], "styles": w["tags"], "style": str(req.get("style") or "").lower(),
-               "bpm": w["bpm"], "model": rp.public_model(meta.get("model")), "title": str(meta.get("title") or take), "lyrics": re.sub(r"(?m)^\s*\[[^\]]*\]\s*\n?", "", str(req.get("lyrics") or "")).strip(),
-               "cover": any((d / f).is_file() for f in ("artwork.jpg", "artwork.png", "artwork.webp"))}
+               "bpm": w["bpm"], "said": said_, "mood": mood, "model": rp.public_model(meta.get("model"), self.kit), "title": str(meta.get("title") or take), "lyrics": re.sub(r"(?m)^\s*\[[^\]]*\]\s*\n?", "", str(req.get("lyrics") or "")).strip(),
+               "seconds": meta.get("seconds"), "cover": any((d / f).is_file() for f in ("artwork.jpg", "artwork.png", "artwork.webp"))}
         self.infos[take] = (stamp, out)
         return out
+
+    def working(self, take, title):
+        """whether a song goes out under a working name its owner did not choose for the air (HERESY 3565)"""
+        i = self.info(take)
+        if (self.gate_.titles.get(take) or {}).get("air_title"):
+            return False
+        if i.get("asked") != title:
+            i.update(asked=title, working=rp.working_name(i["title"], title, i["lyrics"]))
+        return i["working"]
+
+    def names(self, c):
+        """the songs of a channel that go out under a working name, each with what its own words would call it. Nothing is renamed from here"""
+        ch, gate = self.channel(c), self.gate()
+        rows = []
+        for r in self.rows(ch)[0]:
+            if r["kind"] != "song" or not self.working(r["take"], r["title"]):
+                continue
+            req = rp.get_json(self.outputs / r["take"] / "request.json")
+            i = self.info(r["take"])
+            rows.append({"take": r["take"], "title": r["title"], "cover": i["cover"], "seconds": round(r["seconds"]), "marks": r["marks"], "created": i["created"],
+                         "names": [{"name": n, "from": how} for n, how in rp.names_of(req.get("lyrics")) if gate.private is None or not gate.private.search(n)][:3]})
+        return {"rows": sorted(rows, key=lambda r: (r["title"].lower(), -(r["created"] or 0)))}
 
     def timing(self, take):
         """where the lab keeps a take's measured words (lab.py: cache/TAKE.timing.json): only when it is there; no measure is ordered"""
@@ -634,34 +666,49 @@ class Station:
                               "lyrics": "", "bpm": i["bpm"], "air": piece})
         for t, src in cand.items():
             kind, tag = "jingle" if t in jingles else "song", (radio.get(t) or {}).get(ch["id"])
-            g = gate.may(t, ch["id"], kind, sent=sent)
+            g, air = self.verdict(ch, ear, t, src, kind, tag, gate, sent)
             if not g["ok"]:
                 no[t] = g
                 continue
-            if t in self.prep_bad and self.prep_bad[t][0] == rp._mtime(self.outputs / t / "meta.json"):
-                no[t] = {"ok": False, "why": "damaged", "say": self.prep_bad[t][1], "warn": [], "title": g["title"]}
-                continue
-            w = "" if kind == "jingle" else heard(ch, ear, t, src, tag)
-            if w:
-                no[t] = {"ok": False, "why": w, "say": rp.SAY[w], "warn": [], "title": g["title"], "note": ((ear.get("takes") or {}).get(t) or {}).get("why") or ""}
-                continue
-            air = self.air_of(t)
             if air is None:
                 wait.append(t)
                 continue
-            if kind == "song" and tag != "in" and rp.too_silent(air):
-                no[t] = {"ok": False, "why": "silence", "say": rp.SAY["silence"], "warn": [], "title": g["title"], "silent": air.get("silent")}
-                continue
             secs = max(3.0, rp.on_air(air, air["next_at"]))
-            if kind == "song" and secs < 20:
-                no[t] = {"ok": False, "why": "short", "say": rp.SAY["short"], "warn": [], "title": g["title"]}
-                continue
             i = self.info(t)
             ready.append({"take": t, "title": g["title"], "family": i["family"], "seconds": secs, "marks": self.marks_of(t, marks, sets),
                           "tag": tag, "voice": i["voice"], "energy": air.get("energy"), "styles": i["styles"],
                           "created": i["created"], "from": sorted(src), "kind": kind, "cover": i["cover"], "model": i["model"], "lyrics": i["lyrics"], "bpm": i["bpm"],
                           **({"old": True} if air.get("v") != rp.MEASURE else {})})
         return ready, wait, no
+
+    def unfit(self, t, kind="song", air=None):
+        """why a take cannot sound as this, whoever wants it: "damaged", "short" or "". Asked wherever a take is put on the air, and wherever it is shown (HERESY 3575)"""
+        if t in self.prep_bad and self.prep_bad[t][0] == rp._mtime(self.outputs / t / "meta.json"):
+            return "damaged"
+        if kind != "song":
+            return ""
+        air = air or self.air_of(t)
+        s = rp.on_air(air, air["next_at"]) if air else self.info(t)["seconds"]          # not measured yet: on the air it is never longer than its file
+        return "short" if isinstance(s, (int, float)) and not isinstance(s, bool) and 0 < s < SONG_S else ""
+
+    def refusal(self, t, why, title=""):
+        return {"ok": False, "why": why, "say": self.prep_bad[t][1] if why == "damaged" else rp.SAY[why], "warn": [], "title": title}
+
+    def verdict(self, ch, ear, t, src, kind, tag, gate, sent):
+        """(what is said of a take on a channel: the gate's answer, then the station's own rules; its measure, None while it waits for one). The one place for the
+        plan, the room and the Librarian alike"""
+        g = gate.may(t, ch["id"], kind, sent=sent)
+        if not g["ok"]:
+            return g, None
+        w = self.unfit(t, kind) if t in self.prep_bad else ""             # a file that broke is no question for the ear
+        w = w if w == "damaged" else "" if kind == "jingle" else heard(ch, ear, t, src, tag)
+        if w:
+            return dict(self.refusal(t, w, g["title"]), **({"note": ((ear.get("takes") or {}).get(t) or {}).get("why") or ""} if w != "damaged" else {})), None
+        air = self.air_of(t)
+        if air is not None and kind == "song" and tag != "in" and rp.too_silent(air):
+            return dict(self.refusal(t, "silence", g["title"]), silent=air.get("silent")), air
+        w = self.unfit(t, kind, air)
+        return (self.refusal(t, w, g["title"]) if w else g), air
 
     def air_of(self, t):
         """the take's measure, when it still says what lies there and is of the version that airs"""
@@ -750,6 +797,14 @@ class Station:
         at_ = radio_found.logo(self.root, d.get("image"))
         self.changed()
         return 200, {"logo": at_}
+
+    def post_dj(self, d):
+        ch, op = self.channel(d.get("c")), d.get("op")
+        if op == "hear":
+            return self.dj.hear(ch)
+        if op == "strike":
+            return self.dj.strike(ch, str(d.get("id") or ""))
+        raise ValueError("hear or strike")
 
     def post_ear(self, d):
         c, op, why = str(d.get("c") or ""), d.get("op"), _s(d.get("why") or "", 200)
@@ -999,11 +1054,11 @@ class Station:
             gone = logs["ids"].union(beat.get("done") or [], [beat["now"]["id"]] if beat.get("now") else [])
             soon = set(beat.get("soon") or [])
             gate = self.gate_
-            fish = any(r["kind"] == "jingle" and self.info(r["take"])["fish"] for r in rows)      # the Narrator speaks on this channel: his makers are named on the page, and only then
+            fish = any(r["kind"] == "jingle" and self.info(r["take"])["fish"] for r in rows) or self.dj.fish(ch)      # the Narrator speaks on this channel: his makers are named on the page, and only then
             if fish is not ch["fish"]:
                 rp.put_json(self.cdir(c) / "channel.json", dict(self.channel(c), fish=fish), 0o600)
             items = [i for i in old["items"] if i["id"] not in gone and (rr.key(i) in pool.rows or i["id"] in soon or (
-                i.get("mine") and (ear.get(i["take"]) or {}).get("ok") is not False and ((marks.get("radio") or {}).get(i["take"]) or {}).get(c) != "out" and gate.may(i["take"], c, i["kind"], tag="in", sent=sent)["ok"]))]
+                i.get("mine") and (ear.get(i["take"]) or {}).get("ok") is not False and ((marks.get("radio") or {}).get(i["take"]) or {}).get(c) != ("" if i.get("once") else "out") and gate.may(i["take"], c, i["kind"], tag="in", sent=sent)["ok"]))]
             dealt = min(old.get("of", pool.families), max(1, pool.families))      # songs that left are not counted for ever: of forty one remained, then five came. Dealt from far fewer songs than there are now (the first minutes): dealt anew
             if pool.families > dealt * 1.3 and dealt < 60:
                 items, dealt = [i for i in items if i["id"] in soon or i.get("mine")], pool.families
@@ -1037,12 +1092,17 @@ class Station:
                 rr.replay(rota, [(i, pool.rows[rr.key(i)]) for i in items if rr.key(i) in pool.rows], hist, now)
                 dealt = max(dealt, pool.families) if not items else dealt
                 items += rota.fill(pool, at, now + (AHEAD_MIN + 15) * 60, AHEAD_ITEMS, len(items))
+            items, at = self.dj.weave(ch, items, beat, start), start      # what the host says, each at the place it was made for (HERESY 3566)
+            for i in items:
+                i["at"] = round(at, 1)
+                at += i["seconds"]
             by = {rr.key(r): r for r in rows}
             words = self.station()["page"]["words"]
             for i in items:
                 r = by.get(rr.key(i))
                 if r:
-                    i["model"], i["cover"] = r["model"], f"{i['take']}.jpg" if r["cover"] else ""
+                    x = self.info(i["take"])                                 # the model by the registry as it is today: a name once said is not kept in the line
+                    i["model"], i["style"], i["mood"], i["cover"] = x["model"], x["said"], x["mood"], f"{i['take']}.jpg" if r["cover"] else ""
                     i.pop("words", None)
                     if words and r["lyrics"] and not (gate.private is not None and gate.private.search(r["lyrics"])):      # a private name sung is not shown in letters
                         i["words"] = r["lyrics"][:8000]
@@ -1052,6 +1112,7 @@ class Station:
             self.pools[c] = {"songs": len([r for r in rows if r["kind"] == "song"]), "different": pool.families, "returns_min": pool.returns_min(), "small": pool.small,
                              "classes": {k: len(v) for k, v in pool.classes.items()}, "measuring": len(wait), "at": now, **self.kept_off(no)}
             self.pools[c]["no"] = no
+            self.pools[c]["working"] = sum(1 for r in rows if r["kind"] == "song" and self.working(r["take"], r["title"]))
             return new
 
     @staticmethod
@@ -1115,8 +1176,9 @@ class Station:
                 out.append(r)
                 rp.put_json(d / "reserve.json", {"format": rp.FORMAT, "items": out + [x for x in have if x["take"] not in {o["take"] for o in out} and x["take"] in picked]})
             else:
-                out.append(r)
-        if [r["mp3_id"] for r in out] != [r.get("mp3_id") for r in have]:
+                i = self.info(t)
+                out.append(dict(r, model=i["model"], style=i["said"], mood=i["mood"]))
+        if out != have:
             rp.put_json(d / "reserve.json", {"format": rp.FORMAT, "items": out})
         keep = {r[k] for r in out for k in ("file", "mp3", "cover") if r.get(k)} | {"reserve.json"}
         for p in d.iterdir():
@@ -1153,7 +1215,7 @@ class Station:
         cover, cid = "", ""
         if row["cover"] and rp.cover(self.outputs / t, d / f"{name}.jpg"):
             cover, cid = f"{name}.jpg", hashlib.sha256((d / f"{name}.jpg").read_bytes()).hexdigest()[:16]
-        return {"take": t, "stamp": stamp, "title": row["title"], "file": flac.name, "mp3": f"{sid}.mp3", "mp3_id": sid, "cover": cover, "cover_id": cid, "model": row["model"],
+        return {"take": t, "stamp": stamp, "title": row["title"], "file": flac.name, "mp3": f"{sid}.mp3", "mp3_id": sid, "cover": cover, "cover_id": cid, "model": row["model"], "style": self.info(t)["said"], "mood": self.info(t)["mood"],
                 "seconds": round(length, 1), "send": bool(self.gate().may(t, "", tag="in", sent=True)["ok"]), "air": {k: air[k] for k in ("cue_in", "cue_out", "next_at", "end", "fade", "gain_db", "holes", "voice_in")}}
 
     def back_minute(self):
@@ -1174,7 +1236,7 @@ class Station:
     def start_threads(self):
         if not self.threads:
             self.threads = True
-            for f in (self.loop, self.prep_loop, self.reserve_loop):
+            for f in (self.loop, self.prep_loop, self.reserve_loop, self.dj.loop, self.dj.loop_writer):
                 threading.Thread(target=f, daemon=True, name="radio-" + f.__name__).start()
 
     def loop(self):
@@ -1276,6 +1338,8 @@ class Station:
         st, k, o = self.station(), self.keeper(), self.orders()
         code = rp.code_mark()
         tower, feed = (self.beat(n) if k["up"] else {} for n in ("tower", "feed"))
+        serves = bool(tower.get("port"))                                      # it lives, and its door is open: a tower that waits for its port says 0 (HERESY 3575)
+        held = self.door() if k["up"] and not serves and any((o.get("on") or {}).values()) else None
         rows = []
         for c in self.ids():
             ch, j, p = self.channel(c), self.now_of(c), self.plan(c)
@@ -1296,6 +1360,8 @@ class Station:
                 trouble.append("no song may go out here yet: tag some in the Librarian" if not pool["measuring"] else f"{pool['measuring']} songs are being measured")
             if j.get("mode") in ("standins", "back"):
                 trouble.append("the stand-ins play" if j["mode"] == "standins" else "there is nothing to play")
+            if on and held:
+                trouble.append(held["say"])
             if (j.get("chain") or {}).get("why"):
                 trouble.append(j["chain"]["why"])
             rows.append({"id": c, "name": ch["name"], "line": ch["line"], "colour": ch["colour"], "on": on, "up": bool(j), "ending": bool(j.get("ending")),
@@ -1305,41 +1371,38 @@ class Station:
                          "standins": len(stands), "standins_min": round(sum(s["seconds"] for s in stands) / 60),
                          "chain": j.get("chain") or {"kind": ch["sound"]["chain"], "in": False}, "mode": j.get("mode"), "since": j.get("since"), "level": j.get("level"),
                          "admit": ch["admit"], "waiting": pool.get("waiting") or 0, "send": {k: v for k, v in self.send_state(c, ch, pool).items() if key or k not in ("url", "mount", "user", "say")},
-                         "faults": j.get("faults") or [], "under": j.get("under"), "encoder": j.get("encoder"), "old": bool(j.get("code")) and j["code"] != code, "trouble": trouble})
+                         "dj": self.dj.state(ch, key), "faults": j.get("faults") or [], "under": j.get("under"), "encoder": j.get("encoder"), "old": bool(j.get("code")) and j["code"] != code, "trouble": trouble})
         port = tower.get("port") or st["stream"]["port"]
         import radio_room
         return {"v": 1, "shown": self.shown(), "room": radio_room.port(), "at": round(time.time(), 1), "rev": self.rev, "here": self.here(), "me": {"key": key, "local": local}, "scope": self.scope, "address": home_address() if local else "",
                 "station": {x: st[x] for x in ("name", "order", "autostart", "archived", "limits", "stream", "page", "author", "model") + (("own_voices",) if key else ())} | {"logo": radio_found.has_logo(self.root)}, "service": k,
-                "tower": {x: tower.get(x) for x in ("port", "bind", "listeners", "seats", "walled", "said")} | {"up": bool(tower), "url": f"http://127.0.0.1:{port}/"},
+                "tower": {x: tower.get(x) for x in ("port", "bind", "listeners", "seats", "walled", "said")} | {"up": serves, "url": f"http://127.0.0.1:{port}/"}, "port": held,
                 "feed": {"up": bool(feed), "to": feed.get("to"), "say": feed.get("sums") or "", "channels": feed.get("channels") or {}, "token": (self.root / "edge-token").is_file()},
                 "channels": rows, "listeners": sum(r["listeners"] for r in rows), "measuring": {"left": len(self.prep_want) + len(self.prep_work), "now": self.prep_now}, "busy": dict(self.busy),
                 "wall": wallable(), "full": self.full(), "said": list(self.told)[-12:], "limits": {"channels": CHANNELS_MAX}}
 
     def takes(self):
-        """The Librarian's headphones: {take: {channel: "in" (tagged) | "out" | "by" (came by a mark or a list)}}, and why some may not go out."""
+        """The Librarian's headphones: {take: {channel: "in" (tagged) | "out" | "by" (came by a mark or a list) | "no" (tagged, and may not sound)}}, and why some may not go out."""
         marks = self.marks()
         radio, out, no = marks.get("radio") or {}, {}, {}
         for t, v in radio.items():
             out[t] = {c: x for c, x in v.items() if x in ("in", "out")}
-        gate = self.gate(marks)
-        rows, waits, broken = [], {}, {}
+        gate, jingles = self.gate(marks), self.station()["jingles"] or {}
+        rows, waits = [], {}
         for c in self.ids():
-            ch, ear = self.channel(c), self.ear(c)
+            ch, ear, short = self.channel(c), self.ear(c), set(jingles.get(c) or [])
             rows.append({"id": c, "name": ch["name"], "colour": ch["colour"], "on": (self.orders().get("on") or {}).get(c) is True})
             for t, src in self.candidates(ch, marks).items():
-                g, tag = gate.may(t, c, sent=ch["send"]["on"]), (radio.get(t) or {}).get(c)
-                w = heard(ch, ear, t, src, tag) if g["ok"] else ""
-                if not w and g["ok"] and tag != "in":
-                    if t not in broken:
-                        broken[t] = rp.too_silent(rp.get_json(self.outputs / t / "air.json"))
-                    w = "silence" if broken[t] else ""
-                if w:
-                    waits.setdefault(t, {})[c] = w
-                    if w == "silence":
-                        no[t] = {"why": w, "say": rp.SAY[w]}
-                elif g["ok"]:
+                tag = (radio.get(t) or {}).get(c)
+                g = self.verdict(ch, ear, t, src, "jingle" if t in short else "song", tag, gate, ch["send"]["on"])[0]
+                if g["ok"]:
                     out.setdefault(t, {}).setdefault(c, "by")
-                elif g["why"] not in ("out", "gone"):
+                    continue
+                if tag == "in":
+                    out[t][c] = "no"                               # tagged, and it will never sound here: not shown as on the air (HERESY 3575)
+                if g["why"] in ("ear", "rejected", "silence"):
+                    waits.setdefault(t, {})[c] = g["why"]
+                if g["why"] not in ("ear", "rejected", "out", "gone"):
                     no[t] = {"why": g["why"], "say": g["say"]}
         return {"channels": rows, "takes": out, "no": no, "waits": waits}
 
@@ -1347,7 +1410,8 @@ class Station:
         return self.info(take)["cover"] if (self.outputs / take).is_dir() else (self.root / "covers" / f"{take}.jpg").is_file()
 
     def songs(self, q):
-        """What the room lists. c: the songs of a channel, each with its class and how often it was heard, and those that may not go out with the reason;
+        """What the room lists. c: the songs of a channel, each with its class and how often it was heard, and those that may not go out with the reason (count=1:
+        how many it would have with want and styles in the place of its own marks, nothing saved);
         want=…&styles=…: how many a channel of those marks would have, before it is made; newest=1: the owner's latest takes that may go out."""
         marks = self.marks()
         if q.get("newest"):
@@ -1356,7 +1420,7 @@ class Station:
                 if len(rows) >= 40:
                     break
                 g = gate.may(d.name, "", tag="in")
-                if g["ok"]:
+                if g["ok"] and not self.unfit(d.name):
                     rows.append({"take": d.name, "title": g["title"], "cover": self.info(d.name)["cover"], "seconds": rp.get_json(d / "meta.json").get("seconds")})
             return {"songs": rows}
         if q.get("find"):
@@ -1367,6 +1431,7 @@ class Station:
                 if w not in i["title"].lower() and w not in rp.air_title(i["title"]).lower():
                     continue
                 g = gate.may(d.name, c, tag="in", sent=sent)
+                g = self.refusal(d.name, w_, g["title"]) if g["ok"] and (w_ := self.unfit(d.name)) else g
                 if g["why"] not in ("private", "voice", "title"):                    # a name nobody may read is not shown here either
                     rows.append({"take": d.name, "title": g["title"] or rp.air_title(i["title"]), "cover": i["cover"], "ok": g["ok"], "why": g["why"], "say": g["say"]})
                 if len(rows) >= 60:
@@ -1374,6 +1439,9 @@ class Station:
             return {"songs": rows}
         if q.get("c"):
             ch = self.channel(q["c"])
+            if q.get("count") == "1":
+                mine = [{"kind": "marks", "want": [w for w in (q.get("want") or "").split(",") if w in ("gem", "fire", "star", "like")], "styles": _words([x for x in (q.get("styles") or "").split(",") if x.strip()])}]
+                ch["sources"] = [s for s in ch["sources"] if s.get("kind") != "marks"] + mine
         else:
             want = [w for w in (q.get("want") or "").split(",") if w in ("gem", "fire", "star", "like")]
             ch = dict(json.loads(json.dumps(CHANNEL)), id="", sources=[{"kind": "tagged"}, {"kind": "marks", "want": want, "styles": _words([x for x in (q.get("styles") or "").split(",") if x.strip()])}])
@@ -1381,7 +1449,7 @@ class Station:
         gate = self.gate(marks)
         head = {"different": len({self.info(t)["family"] for t in wait} | {r["family"] for r in ready if r["kind"] == "song"}), "songs": len(wait) + len([r for r in ready if r["kind"] == "song"]),
                 "measuring": len(wait), **self.kept_off(no)}
-        if not q.get("c"):
+        if not q.get("c") or q.get("count") == "1":
             return head
         stats = self.stats(ch["id"])
         pool = rr.Pool([{k: v for k, v in r.items() if k != "lyrics"} for r in ready], ch, stats, time.time(), ch["id"])
@@ -1458,6 +1526,12 @@ class Station:
         twice = d.pop("sure", False) is True
         with self.lock:
             st, was = merge_station(self.station(), d), self.station()
+            moved = [x for x in ("port", "bind") if st["stream"][x] != was["stream"][x]]
+            held = self.port_free(st["stream"]["port"], st["stream"]["bind"]) if "port" in moved else None
+            if held:                                               # said before it is saved, not when nobody can listen (HERESY 3575)
+                return 409, {"error": held["say"], "port": held}
+            if moved == ["port"] and not twice and self.beat("tower").get("listeners") and self.keeper()["up"]:
+                return 409, {"error": "whoever listens now is cut off: the radio's addresses change", "ask": "sure", "listeners": self.beat("tower")["listeners"]}
             if ask and not twice and any(st["stream"].get(x) != was["stream"].get(x) for x in ("bind", "proxy", "origins")) or not twice and st["page"]["donate"]["url"] != was["page"]["donate"]["url"]:
                 return 409, {"error": "said twice, so that nobody changes it in passing: send it again with sure", "ask": "sure",
                              "was": {"stream": {x: was["stream"][x] for x in ("bind", "proxy", "origins")}, "donate": was["page"]["donate"]}}
@@ -1519,6 +1593,10 @@ class Station:
                 no = self.rows(ch | {"admit": was}, marks)[2]
                 e["known"] = {t for t in self.candidates(ch, marks) if (no.get(t) or {}).get("why") not in ("ear", "rejected")}
                 self.save_ear(c, e)
+            if (fields.get("dj") or {}).get("on") is True and self.dj.may(ch):      # said before he is on, not after
+                raise ValueError(self.dj.may(ch))
+            if "dj" in fields:
+                self.dj.rest.pop(c, None)
             self.save_channel(ch)
         self.turn(c, weave="interlude" in fields)
         self.order(c, "plan")
@@ -1555,14 +1633,24 @@ class Station:
         self.changed()
         return 200, {"on": ids if on else [], "say": how, "port": port}
 
-    def port_free(self):
-        """whether the station's port is held by somebody else, and what is free instead"""
-        want = self.station()["stream"]["port"]
+    def port_free(self, want=None, bind=None):
+        """whether the station's port (or the one it is to have) is held by somebody else, and what is free instead"""
+        s = self.station()["stream"]
+        want, host = want or s["port"], "127.0.0.1" if (bind or s["bind"]) == "local" else "0.0.0.0"
         if self.beat("tower").get("port") == want and self.keeper()["up"]:
             return None
-        if radio_ports.free(want) or not radio_ports.heard(want):          # free, or an outgoing line's for a moment: the tower waits for it
+        if radio_ports.free(want, host) or not any(radio_ports.heard(want, h) for h in {"127.0.0.1", host if host == "127.0.0.1" else home_address() or "127.0.0.1"}):      # free, or an outgoing line's for a moment: the tower waits for it
             return None
-        return {"taken": want, "by": self.holder(want), "free": radio_ports.choose(want, [8010, 8020, 8030, 8001, 8002, 8003, 8040, 8050])}
+        by = self.holder(want)
+        return {"taken": want, "by": by, "free": radio_ports.choose(want, [8010, 8020, 8030, 8001, 8002, 8003, 8040, 8050], host), "say": f"Port {want} is held by {by or 'another program'}."}
+
+    def door(self):
+        """why the tower that lives has no door: port_free() of the last three seconds, for a room that looks every second"""
+        t, got = getattr(self, "door_", (None, None))
+        if t is None or time.monotonic() - t > 3:
+            got = self.port_free()
+            self.door_ = (time.monotonic(), got)
+        return got
 
     @staticmethod
     def holder(port):
@@ -1587,7 +1675,11 @@ class Station:
             to = d.get("to", "next")
             soon = set(self.now_of(c).get("soon") or [])
             first = next((k for k, i in enumerate(items) if i["id"] not in soon), len(items))     # what is mixed already stays where it is
-            return first if to == "next" else len(items) if to == "end" else max(first, min(len(items), int(to)))
+            if to in ("next", "end"):
+                return first if to == "next" else len(items)
+            there, done = {i["id"] for i in items}, set(self.now_of(c).get("done") or [])       # the owner counts the rows he sees; the host's words are among them and are laid in anew afterwards (HERESY 3566)
+            seen = [i for i in self.plan(c)["items"] if i["id"] in there or (i["kind"] == "voice" and i["id"] not in done)]
+            return max(first, min(len(items), int(to) - sum(i["id"] not in there for i in seen[:max(0, int(to))])))
         if op == "add":
             t, kind = str(d.get("take") or ""), "jingle" if d.get("jingle") else "interlude" if d.get("interlude") is True else "song"
             if d.get("tag") is True:                                       # found in the whole Library: onto the channel for good, and into the line
@@ -1595,6 +1687,8 @@ class Station:
                 if no:
                     return 409, {"error": no[t]["say"], "why": no[t]["why"]}
             g = self.gate().may(t, c, kind, tag="in", sent=self.channel(c)["send"]["on"])
+            if g["ok"] and self.unfit(t, kind):
+                g = self.refusal(t, self.unfit(t, kind))
             if g["ok"] and (self.ear(c)["takes"].get(t) or {}).get("ok") is False:
                 g = {"ok": False, "why": "rejected", "say": rp.SAY["rejected"]}
             if not g["ok"]:
@@ -1607,7 +1701,9 @@ class Station:
             if i["cover"]:
                 rp.cover(self.outputs / t, self.root / "covers" / f"{t}.jpg")
             item = {"id": secrets.token_hex(6), "kind": kind, "class": "yours", **({"air": air} if kind == "interlude" else {}), "take": t, "title": g["title"],
-                    "seconds": round(rp.on_air(air, air["next_at"]), 1), "at": 0, "why": {"by": "you"}, "model": i["model"], "cover": f"{t}.jpg" if i["cover"] else "", "mine": True}
+                    "seconds": round(rp.on_air(air, air["next_at"]), 1), "at": 0, "why": {"by": "you"}, "model": i["model"], "style": i["said"], "mood": i["mood"], "cover": f"{t}.jpg" if i["cover"] else "", "mine": True}
+            if ((self.marks().get("radio") or {}).get(t) or {}).get(c) == "out":
+                item["once"] = True                                            # taken off this channel, and wanted now all the same: it plays this once and stays off (HERESY 3575: «it plays next» was said, and the line dropped it)
             got["item"] = item
 
             def edit(items, pool):
@@ -1618,6 +1714,9 @@ class Station:
                         items.pop(k)
                 items.insert(at_of(items), item)
                 return items
+        elif op == "drop" and any(i["id"] == d.get("id") and i["kind"] == "voice" for i in self.plan(c)["items"]):
+            self.dj.strike(self.channel(c), d["id"])
+            return 200, {"items": self.plan(c)["items"]}
         elif op in ("move", "drop"):
             def edit(items, pool):
                 k = next((k for k, i in enumerate(items) if i["id"] == d.get("id")), None)
@@ -1648,9 +1747,12 @@ class Station:
         cs = ids if d.get("channel") == "all" else [str(d.get("channel") or "")]
         if any(c not in ids for c in cs):
             raise ValueError("there is no such channel")
-        gate, ok, no = self.gate(), [], {}
+        gate, ok, no, jingles = self.gate(), [], {}, self.station()["jingles"] or {}
         for t in takes:
             g = gate.may(t, cs[0] if cs else "", tag="in", sent=len(cs) == 1 and self.channel(cs[0])["send"]["on"]) if to == "in" else {"ok": (self.outputs / t).is_dir(), "why": "gone", "say": rp.SAY["gone"]}
+            if g["ok"] and to == "in" and not any(t in (jingles.get(c) or []) for c in cs):
+                w = self.unfit(t)
+                g = self.refusal(t, w) if w else g
             if g["ok"]:
                 ok.append(t)
             else:
@@ -1668,6 +1770,9 @@ class Station:
                 if not x:
                     r.pop(t)
             collection.save(self.config(), m)
+        for c in cs if to == "out" else []:                                    # taken off again: what was asked for once goes too
+            if any(i.get("once") and i["take"] in ok for i in self.plan(c)["items"]):
+                self.turn(c, lambda items, pool: [i for i in items if not (i.get("once") and i["take"] in ok)])
         for c in cs if to == "in" and ok else []:                              # put on by hand: what the ear had put away is taken out again
             with self.lock:
                 e = self.ear(c)
@@ -2041,9 +2146,9 @@ class Sound:
         self.path, self.type = path, ctype
 
 
-KEYED_GET = {"hear", "tray", "look", "ready", "nginx", "edge.tar.gz", "reach"}      # his ear before the air, and what he makes for his own server: not every guest's
+KEYED_GET = {"names", "dj", "dj/ear", "hear", "tray", "look", "ready", "nginx", "edge.tar.gz", "reach"}      # his ear before the air, and what he makes for his own server: not every guest's
 KEYED = {"station", "channel", "air", "plan", "tag", "take", "ear", "logo", "send", "send/test", "chain", "feed", "feed/test", "author", "dj", "live", "mic", "mute", "forget"}
-LATER = {"author", "dj", "live", "mic"}
+LATER = {"author", "live", "mic"}
 
 
 def handle(method, route, q, body, headers, peer):
@@ -2071,7 +2176,7 @@ def handle(method, route, q, body, headers, peer):
             s.keys.forget_all()
             return 200, {"ok": True}, None
         f = {"station": s.post_station, "channel": s.post_channel, "air": s.post_air, "plan": s.post_plan, "tag": s.post_tag, "take": s.post_take, "chain": s.post_chain,
-             "feed": s.post_feed, "feed/test": s.feed_test, "ear": s.post_ear, "logo": s.post_logo, "send": s.post_send, "send/test": s.send_test}.get(route)
+             "feed": s.post_feed, "feed/test": s.feed_test, "ear": s.post_ear, "logo": s.post_logo, "send": s.post_send, "send/test": s.send_test, "dj": s.post_dj}.get(route)
         if f is None:
             return 404, {"error": "unknown path"}, None
         return (*f(body), None)
@@ -2084,6 +2189,11 @@ def handle(method, route, q, body, headers, peer):
         return 401, {"error": "the owner's key is wanted", "ask": "pair"}, None
     if route in ("edge.tar.gz", "cover", "wave") and not s.here():                  # these write: a name nobody made a station of leaves no folder behind
         return 404, {"error": "there is no station yet"}, None
+    if route == "dj":
+        return 200, s.dj.look(s.channel(c)), None
+    if route == "dj/ear":
+        p = Path((s.dj.ears.get(c) or {}).get("file") or "/")
+        return (200, Sound(p, "audio/wav"), None) if p.is_file() else (404, {"error": "there is nothing of his to hear yet"}, None)
     if route in ("hear", "tray", "look", "ready"):
         if route == "tray":
             return 200, s.tray(c, q.get("rejected") == "1"), None
@@ -2093,6 +2203,8 @@ def handle(method, route, q, body, headers, peer):
             return 200, radio_found.ready(s, c, q.get("url", "")), None
         a, b = s.hear(q)
         return (200, Sound(a, b), None) if isinstance(a, Path) else (200, File(a, "audio/wav", more=[("X-Radio-Joint", str(b))]), None)
+    if route == "names":
+        return 200, s.names(c), None
     if route == "songs":
         return 200, s.songs(q), None
     if route == "lists":
@@ -2112,7 +2224,7 @@ def handle(method, route, q, body, headers, peer):
         j = s.now_of(c)
         done = set(j.get("done") or []) | ({j["now"]["id"]} if j.get("now") else set())
         stands = s.stands(c)
-        return 200, {"now": j.get("now"), "items": [dict({k: v for k, v in i.items() if k not in ("words", "air")}, soon=i["id"] in (j.get("soon") or [])) for i in s.plan(c)["items"] if i["id"] not in done],
+        return 200, {"now": j.get("now"), "items": [dict({k: v for k, v in i.items() if k not in ("words", "air", "file")}, soon=i["id"] in (j.get("soon") or [])) for i in s.plan(c)["items"] if i["id"] not in done],
                      "was": s.log(c)[-12:], "standins": [dict({k: r.get(k) for k in ("take", "title", "seconds")}, cover=bool(r.get("cover"))) for r in stands]}, None
     if route == "takes":
         return 200, s.takes(), None

@@ -12269,6 +12269,7 @@ RuachI18n.add("el", {
 "The Broadcaster's room is not open yet: the lab opens it in a moment": "Το δωμάτιο του Εκφωνητή δεν είναι ακόμα ανοιχτό: το εργαστήριο θα το ανοίξει στιγμιαία",
 "The key to the radio": "Το κλειδί του ραδιοφώνου",
 "What reaches the public wants the owner's key, once a device. On the Studio's own machine open the Broadcaster and press the key at the top. Type the six digits it shows.": "Για να ακούσει το κοινό, χρειάζεται το κλειδί του ιδιοκτήτη, μία φορά ανά συσκευή. Στον υπολογιστή του ίδιου του Στούντιο άνοιξε τον Εκφωνητή, πάτησε το κλειδί επάνω και πληκτρολόγησε εδώ τα έξι ψηφία που δείχνει.",
+"No screen on that machine? Ask it from a terminal on this one, the six digits stand after «code»:": "Εκείνος ο υπολογιστής δεν έχει οθόνη; Ρώτησέ τον από ένα τερματικό εδώ: τα έξι ψηφία είναι μετά το «code»:",
 "Take the key": "Πάρε το κλειδί",
 "Not taken": "Δεν ελήφθη",
 "Not for the air: {0}": "Όχι για τον αέρα. {0}",
@@ -12698,4 +12699,6 @@ RuachI18n.add("el", {
 "Every {#0} days": "Κάθε {#0} ημέρες",
 "The trash empties itself after {#0} days": "Ο κάδος αδειάζει μόνος του μετά από {#0} ημέρες",
 "The trash keeps everything until you empty it": "Ο κάδος τα κρατά όλα μέχρι να τον αδειάσεις",
+// HERESY 3558
+"This needs PyTorch, and this install has none (the AppImage carries none): the Studio installed from git has it, see INSTALL.md": "Αυτό χρειάζεται το PyTorch, και αυτή η εγκατάσταση δεν το έχει (το AppImage δεν το περιλαμβάνει): το έχει το Στούντιο που εγκαθίσταται από το git, δες το INSTALL.md",
 });

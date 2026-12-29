@@ -237,6 +237,12 @@ def need_whisper():
         raise RuntimeError(WHISPER_MISSING)
 
 
+def told_no_more(job):
+    """HERESY 3556 (the Windows 11 machine of 28.12.2026: Whisper fetched, and the first request after it still said «not in this Studio yet»): a failed job
+    is kept until someone reads it; one that failed for want of Whisper says nothing true once Whisper is here, and is not reported."""
+    return job.get("error") == WHISPER_MISSING and WHISPER_DIR.is_dir()
+
+
 # HERESY 2986 (the check of 2984, 25.11.2026: Stems pressed before Engine → Models let audio-separator fetch ep317 and htdemucs_ft itself, at
 # no pin, on a line that cuts files short: a tester's first path): a split whose models are not whole here is refused at once, in 2955's way
 STEMS_MISSING = "The stems' models are not whole in this Studio yet: Engine → Models and LoRAs fetches them (1.0 GB)"   # HERESY 3093: ep317 and htdemucs_ft, as before 3091
@@ -250,9 +256,20 @@ HTDEMUCS = [("demucs", "htdemucs_ft.yaml", 0)] + [("demucs", s + ".th", 84141271
                                                for s in ("f7e0c4bc-ba3fe64a", "d12395a8-e57c48e6", "92cfc3b6-ef3bcb9c", "04573f0d-f3cf25b2")]
 
 
+# HERESY 3558 (issue #58, 28.12.2026: the AppImage's stems stopped at «No module named 'librosa'»): a job of the Studio's own Python that computes with
+# PyTorch, where there is none, is refused at once and in words
+TORCH_MISSING = "This needs PyTorch, and this install has none (the AppImage carries none): the Studio installed from git has it, see INSTALL.md"
+
+
+def need_torch():
+    if not torch_here():
+        raise RuntimeError(TORCH_MISSING)
+
+
 def need_stems(mode, eng=None):
     """the models a split in MODE reads (stems_job.py's: ep317 for each mode, htdemucs_ft for four), each here at its whole size (0: any);
     HERESY 3085: and the files of the engines ENG chose (stem_engines.parse), Leap Xe in ep317's place"""
+    need_torch()                                      # HERESY 3558
     eng = eng or {}
     gone = stem_engines.missing(STEMS_SPLIT, eng)
     if gone:
@@ -1375,7 +1392,8 @@ def gloss_async(name, force=False, source=""):
             return dict(job, name=name)
         if job and job["status"] == "failed" and not force:
             jobs.pop(key)                           # report once, then allow a new try
-            return dict(job, name=name)
+            if not told_no_more(job):               # HERESY 3556
+                return dict(job, name=name)
         if cached.is_file() and not force and (got := _cache_get(cached)) is not None:
             return got
         job = {"status": "queued", "started": time.time()}
@@ -1414,7 +1432,8 @@ def timing_async(name, force=False, cached_only=False, auto=False):
             return dict(job, name=name)
         if job and job["status"] == "failed" and not force:
             jobs.pop(key)
-            return dict(job, name=name)
+            if not told_no_more(job):                    # HERESY 3556
+                return dict(job, name=name)
         if out.is_file() and not force and out.stat().st_mtime >= newest and (res := _cache_get(out)) is not None:
             # HERESY 1646: a timing made before each word kept its time is aligned again from Whisper's words already heard (no new pass)
             # HERESY 3487: so is one of a song in Chinese or Japanese made before its signs were compared one by one (all its lines were guessed)
@@ -4127,6 +4146,7 @@ def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None, hw
     audio, tag = source_of(name, autoeq.refuse(source, "the upscale"))   # HERESY 3476
     if not audio:
         raise FileNotFoundError(f"{name} has no audio")
+    need_torch()                                      # HERESY 3558
     did = _new_did(name, f"upscale-{mode}-")
     key = f"upscale:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "upscale", "mode": mode, "id": did, "hw": hw if hw in ("cpu", "wait") else ""}

@@ -35,13 +35,14 @@ A song may go out when it is tagged with the headphones, or carries one of the m
 - an imported recording, what is made from one, and a cover: only after you say that you have the right to broadcast it;
 - a take whose source was deleted: nobody but you can know whose voice sings in it. *I know who sings here* in the songs' window is asked twice, kept with its day and can be taken back; it never opens a take whose own recipe names a voice that was not published;
 - takes you disliked, archived or hid, those in a workspace for blind listening, the Narrator's readings;
-- a song that breaks off and stays silent for more than eight seconds, unless you put it on with the headphones. Shorter silences are cut to a pause on the air; the take's file stays as it is.
+- a song that breaks off and stays silent for more than eight seconds, unless you put it on with the headphones. Shorter silences are cut to a pause on the air; the take's file stays as it is;
+- a take that sounds for less than twenty seconds: it may be a jingle or an interlude, but no song of the queue.
 
 *Channel → Look through them* lists every song of the channel with its class, and those kept off with the reason. There a song can be heard, go next, become a stand-in, a jingle or an interlude, get a **title for the air** (what listeners read; the take keeps its name), or leave the channel. Type a word, and the rest of the Library answers below: *Play it next* puts such a song on the channel and into the line at one touch.
 
 ## The Headphones in the Librarian
 
-On a take's card, under the headphones, stands a dot of each channel's colour: whole where you tagged the take, hollow where a mark of yours brought it. Struck through: it may not go out, and the tip says why.
+On a take's card, under the headphones, stands a dot of each channel's colour: whole where you tagged the take, hollow where a mark of yours brought it. Struck through: it may not go out, and the tip says why. For an imported recording or a cover a click asks for your word about the rights on the spot, and then puts it on.
 
 With one channel a click puts the take on or off. With several it opens the channels, each with a tick. The same is in the take's menu, *Radio ▸*, and for all checked takes at once in the bar above the cards, together with *Next on the air*, *Leave it to its marks* and *Never on the air*. The filter has *On the radio*: all of them, or one channel.
 
@@ -65,7 +66,7 @@ In a song's menu *How it follows …* plays the last seconds of the song before 
 
 **In the middle** the queue: ninety minutes ahead, each song with its reason. Drag a song by its grip, put it next, take it out, or add one of your own. A song marked *ready* is mixed already and stays where it is. Under the queue lie the **stand-ins**: a dozen songs copied apart, which play when the Studio itself is silent. Forty-five of them carry a night (*More → How often a song returns*).
 
-**On the right** the desk: *Channel*, *Sound*, *Page* and *More*, and two needles that show what leaves for the listeners now. Zero stands where the red begins.
+**On the right** the desk: *Channel*, *Host*, *Sound*, *Page* and *More*, and two needles that show what leaves for the listeners now. Zero stands where the red begins.
 
 **At the foot** the shape of the song and a button to listen here. You hear the air as it leaves the Studio, and nobody counts you among the listeners. Space starts and stops it; 1 to 8 choose a channel.
 
@@ -88,6 +89,21 @@ Between them stand gaps: for a title, for other versions of the same song, for a
 
 **Hearts** of listeners move a song a little: never more than twice as often, never less than half. Your own marks outweigh them.
 
+## A Host Between the Songs
+
+*Host → A host speaks between the songs*. Two or three times an hour somebody says a sentence or two: about the song just heard, the one to come, the hour, the station, a line of the song's own words, a greeting to those who are awake. Off as shipped; nothing else has to be set. **Hear him** makes one link now, between two of your songs, for your ear alone.
+
+- **Yours to choose**: his name, his language (as most of the songs, if you say nothing), his voice, his character in a line, how often he speaks, what he may talk about. The character is for the writer: ready phrases stay as they are. Change anything here, and what he has ready is made anew; take back your word for a voice, and nothing read in it stays.
+- **His voice** is the Narrator's, so the Narrator must be in the Studio (Engine → Models and LoRAs), with Whisper beside it. The voices that come with the Studio stand in the list. One of your own appears after you say that you may use it on the air. If there is neither a card for him nor the memory to read without one, the switch is grey and says so.
+- **His words** are written by the Studio's own writer (Engine → Writer). If it is not there or does not manage, he takes them from phrases written by hand, seventy and more in each of the thirteen languages. A writer in the cloud works only if you set up OpenRouter, choose it here and allow it a sum of dollars a day; the titles and some words of your songs go there then.
+- **He invents nothing**: no weather, no news, no sponsors, no names, no stories of how a song was made. A writer's text is refused if it tells the hour, the weather, a number, who wrote the song or how famous it is, and if it is like something said before; the hour is told only by ready phrases, where it is true. No check understands everything: what you do not like, strike. Once an hour he says that the songs are made with AI in Ruach Studio, while the page's line about AI is on. He does not say a title that is only the name of a style or a working name.
+- **The music never waits for him.** All is made half an hour ahead, while the Studio does nothing for you: no song, no other work. Whisper hears every reading; if one word is wrong, it is read again, and then thrown away. If the cards are busy, if something breaks, if you change the queue, he is silent there and the next song comes.
+- **Where he stands**: between two songs, at their loudness; over the beginning of the next song when nobody sings there for long enough and it is quiet, the music drawn down under him and back.
+- *What he said* keeps the last two hundred, and tells why something he had ready was left unsaid. A cross takes one that is still to come out of the queue, and that phrase is never said again. In the queue too he may be taken out like a song.
+- **By hours**: a part of the day whose clock has no *host* in its list is without him (*More → The clock*).
+
+The listeners' page says who is at the microphone while he speaks. Over a song's beginning the song keeps its name, its ring and its heart; between two songs there is none of these, for he is no song. The makers of his voice are named under *About this station* where their licence asks for it.
+
 ## The Sound
 
 Every song is brought to one loudness, −16 LUFS, and only turned down where its peaks would pass the ceiling. No compressor, no limiter. The next song enters at its full level as the last one rings out.
@@ -96,9 +112,21 @@ The **Digital Gateway** gives the way out the colour of tape, a console, a tube,
 
 ## The Page for Listeners
 
-*Page → Open the page*. The channels, a round button, the cover, the title, a heart, the last songs, and, where you wish, the words of the song and a button for gifts with **your own** address. A song without a cover gets a picture drawn from its name. By night or by day: *How it looks*.
+*Page → Open the page*. The channels, a round button, the cover, the title and what kind of song it is in a few words of the listener's own language, a heart, and, where you wish, the words of the song and a button for gifts with **your own** address. By night or by day: *How it looks*. *On my phone* shows a QR code: point the phone's camera at it.
 
-It asks no other site for anything, sets no cookie and keeps no list of who listens: only how many.
+- **The ring round the button** says how far the song is, by what the listener hears: the sound leaves your machine some seconds before it reaches his ear, and the ring waits for the ear.
+- **Sleep timer**: 15, 30 or 60 minutes, or to the end of the song. The music fades away by itself.
+- **Share** gives the page's address, **Another player** the stream's own. In a messenger the address shows a card with your station's name, line and picture.
+- **Just played**: the last ten songs. For five minutes after a song ended, whoever heard it here for a minute or so may still give it a heart; for who came later the heart is grey and says why. Where you show the words, they open there too. Switch the words off, and they are gone at once from the song on the air, from the last songs and from every open page.
+- On a computer Space plays and stops, M turns the sound off, and the volume is remembered. A phone's lock screen shows the song and the cover. Over https the page can be installed as an app under your station's name. Where the browser itself offers AirPlay or Cast, a button for it appears.
+- A song without a cover gets a drawn picture that suits its mood; two songs running never share one.
+- With JavaScript switched off the page still names the station in the reader's language and gives a plain player.
+
+*Show on the page how many listen*: the number is shown from three listeners up, always, or never. *Never* hides it at every public address. In the state for registers (`status-json.xsl`) the true number stands otherwise.
+
+It asks no other site for anything, sets no cookie and keeps no list of who listens: only how many. What strangers may read of a song is its title for the air, a few words of its style out of a closed list (never your Style field itself), its words where you allow them, and the model's name if that model is published, which is to say, if the Studio itself can fetch it and its repository is open; any other model is called «YuE2».
+
+**The songs' names.** Many a take carries a working name, «Gospel» or «Industrial metal 2». *Page → The songs' names → Look at them* lists those that go out under one, each with what its own chorus or first line would call it. One touch gives the name, one takes it back; nothing is renamed by itself, and the take keeps its own name in the Library.
 
 **For any radio player**: *Copy the address for a player* gives `http://…:8000/CHANNEL/live.mp3`; `.m3u` and `.pls` beside it are for programs that want a file. Titles come with the sound.
 
@@ -112,7 +140,9 @@ A look of your own: put `theme.css`, `logo.svg`, `background.jpg`, `title.woff2`
 - **My network**: every device at home, by this machine's address.
 - **Everybody**: whoever reaches the port. Only on Linux 6.7 and later, where the kernel can wall the radio in so that nothing of the Studio is reached through it.
 
-Port 8000 is the usual one for radio, and vLLM's too. If it is taken, the room says who holds it and offers another.
+Port 8000 is the usual one for radio, and vLLM's too. If it is taken, the room says who holds it, offers another and saves nothing until you choose. Should another program take it later, the lamp *Page* at the top turns red and says so.
+
+A new port gives the radio new addresses, and a wider or narrower door opens anew: both stop the sound of whoever listens, so the room asks first. *Upload speed of my internet* only counts how many may listen at once; nobody hears you change it.
 
 A firewall on this machine must let in 7780 (the room, for your other devices) and 8000 (the listeners). On Windows and macOS the room opens on that computer alone, so there only 8000.
 
@@ -187,7 +217,7 @@ On radio-browser.info anybody may suggest changes. *My stream vouches for its en
 
 ## The Key
 
-Everybody the Studio lets in may look at the room. What reaches the public wants the owner's key. The Studio's own machine has it; another device gets it once, and it opens both the room and the headphones in the Librarian. On the Studio's own machine open the room and press the key at the top (or *More → Devices → Let a device in*): it shows six digits, and the device types them. No channel is needed for that, so the first evening may begin from a laptop. If that machine has no screen, ask it there, over ssh: `curl http://127.0.0.1:7780/api/radio/pair`.
+Everybody the Studio lets in may look at the room. What reaches the public wants the owner's key. The Studio's own machine has it; another device gets it once, and it opens both the room and the headphones in the Librarian. On the Studio's own machine open the room and press the key at the top (or *More → Devices → Let a device in*): it shows six digits, and the device types them. No channel is needed for that, so the first evening may begin from a laptop. If that machine has no screen, the dialog gives the line to type in a terminal: `ssh HOST curl -s http://127.0.0.1:7780/api/radio/pair`, and the digits stand after `code`.
 
 What changes for strangers, such as who may listen or where gifts go, is asked twice.
 
@@ -209,10 +239,10 @@ The logs: `user/radio/run/log/`; with systemd, `journalctl --user -u ruach-radio
 
 ## Open Words
 
-The page says that the music is made with AI, and who sings: `Sung and played by the AI model YuE2 FTW, made with Ruach Studio`; the model's full name stands under *About this station*. Where a jingle is read by the Narrator, the same place says `Built with Fish Audio` in small print, as the licence of his voice asks. Both lines can be switched off; we advise to keep the first.
+The page says that the music is made with AI, and who sings: `Sung and played by the AI model YuE2 FTW, made with Ruach Studio`; the model's full name stands under *About this station*. Each of these two lines can be switched off; we advise to keep the first. Where a jingle or the host is read by the Narrator, *About this station* says `Built with Fish Audio` in small print, as the licence of his voice asks; this line comes and goes with the voice.
 
 **Rights.** A station of your own songs usually has nothing to report, but that is for the law of your country: ask its collecting society. *More → What sounded* keeps the list of what was played, as CSV. A company needs the licence of the models' authors.
 
 ## Not Yet
 
-New songs written and sung for a channel by themselves, a DJ's voice, your own hardware on the way out, two decks and a microphone, the lists that take a station at one press. Each comes in its own time.
+New songs written and sung for a channel by themselves, your own hardware on the way out, two decks and a microphone, the lists that take a station at one press. Each comes in its own time.

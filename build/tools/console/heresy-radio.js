@@ -35,7 +35,7 @@
   function said(s) {                                   // the server's own words, which come in English: whole, or by a pattern of the catalog
     s = String(s || "");
     if (CAT[s]) return CAT[s];
-    for (var i = 0; i < PAT.length; i++) { var m = PAT[i].re.exec(s); if (m) return fill(CAT[PAT[i].k], m.slice(1).map(function (x) { return /^\d+$/.test(x) ? +x : CAT[x] || x; })); }
+    for (var i = 0; i < PAT.length; i++) { var m = PAT[i].re.exec(s); if (m) return fill(CAT[PAT[i].k], m.slice(1).map(function (x) { return /^\d+$/.test(x) && PAT[i].k.slice(0, 5) !== "Port " ? +x : CAT[x] || x; })); }
     return s;
   }
   function join(a) { return a.filter(Boolean).join(" · "); }
@@ -61,7 +61,7 @@
     moon: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>', copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h10a1 1 0 0 1 1 1"/>', out: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     tube: '<path d="M7 17V8a5 5 0 0 1 10 0v9zM9 17v4M12 17v4M15 17v4M10 13V9h4v4"/>', down: '<path d="M12 4v12M6 11l6 6 6-6M4 20.500h16"/>', why: '<circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.800 2.800 0 0 1 5.400 1c0 1.900-2.700 2.400-2.700 4M12 17.300h.01"/>', pen: '<path d="M4 20l1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19zM14 7l3 3"/>',
     shield: '<path d="M12 3l7.500 2.800v5.400c0 4.800-3.200 8.200-7.500 9.800-4.300-1.600-7.500-5-7.500-9.800V5.800z"/>', key: '<circle cx="8" cy="15" r="4.500"/><path d="M11.300 11.700 20 3M16 7l3 3M13.500 9.500l2 2"/>', app: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 8v5M9.500 11l2.500 2.500 2.500-2.500M8 21h8"/>',
-    vol: '<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/>', bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/>'
+    chev: '<path d="M6 9.500l6 6 6-6"/>', vol: '<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/>', bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4"/>'
   };
   function ico(n, cls) { var s = document.createElement("span"); s.style.display = "contents"; s.innerHTML = '<svg class="i ' + (cls || "") + '" viewBox="0 0 24 24" aria-hidden="true">' + ICO[n] + "</svg>"; return s; }
   function h(tag, a) {
@@ -177,6 +177,9 @@
           var w = (typeof twice === "function" ? twice(j) : twice) || [t("This changes what the public meets"), t("Asked twice, so that nobody changes it in passing.")];
           return sure(w[0], w[1], w[2]).then(function (ok) { if (!ok) throw new Error(""); return post(route, Object.assign({}, body, { sure: true })); });
         }
+        if (r.status === 409 && j.port && j.port.free) {      // HERESY 3575: a port another program holds is not saved; a free one is offered where the hand is
+          return sure(said(j.error), t("Nothing was changed. Port {0} is free.", String(j.port.free)), t("Take port {0}", String(j.port.free))).then(function (ok) { if (!ok) throw new Error(""); return post(route, { stream: { port: j.port.free } }, twice); });
+        }
         throw Object.assign(new Error(said(j.error) || t("The order was not taken")), { code: r.status });
       });
     }, function () { throw new Error(t("The Studio does not answer. What is on the air plays on.")); });
@@ -196,7 +199,9 @@
       f.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
       var shut = veil(h("div", { "class": "dlg" }, h("h3", {}, t("The key to the station")),
         h("p", {}, t("Anybody at home may look. To command, this device needs a key, once. On the Studio's own machine open the Broadcaster and press the key at the top. Type the six digits it shows.")),
-        f, say, h("div", { "class": "btns" }, btn(t("Only look"), null, function () { shut(); }), btn(t("Take the key"), "key", go, { "class": "b p" }))), function () { done(good); });
+        f, say, h("p", { "class": "sm" }, t("No screen on that machine? Ask it from a terminal on this one, the six digits stand after «code»:")),
+        adr("ssh " + location.hostname.replace(/^\[|\]$/g, "") + " curl -s http://127.0.0.1:" + (location.port || 7780) + "/api/radio/pair"),      // HERESY 3560 (Viktor, 28.12.2026: «хоть пальцем в глаз тыкни меня, но не вижу»): a Studio on a machine without a screen has nobody to show the digits to
+        h("div", { "class": "btns" }, btn(t("Only look"), null, function () { shut(); }), btn(t("Take the key"), "key", go, { "class": "b p" }))), function () { done(good); });
     });
   }
   function digits() {                                   // HERESY 3546: the six digits another device types, at hand before there is a channel: the first evening is often begun from a laptop
@@ -288,7 +293,7 @@
     if (s.measuring.left) L.push(["y", t("Measuring: {0}", s.measuring.left), t("Each song is measured once before it airs: its loudness, where it begins and how it ends.")]);
     var g = s.channels.filter(function (x) { return x.up && x.chain.kind !== "off"; });
     if (g.length) L.push([g.every(function (x) { return x.chain.in; }) ? "g" : "y", t("Gateway"), g.map(function (x) { return x.name + ": " + (x.chain.in ? t("the Digital Gateway colours the sound") : said(x.chain.why) || t("getting ready")); }).join(". ")]);
-    L.push([s.tower.up ? "g" : on.length ? "r" : "off", t("Page"), s.tower.up ? t("The listeners' page and the stream answer on port {0}.", String(s.tower.port)) : t("The listeners' page opens with the first channel on the air.")]);
+    L.push([s.tower.up ? "g" : s.port ? "r" : on.length ? "y" : "off", t("Page"), s.tower.up ? t("The listeners' page and the stream answer on port {0}.", String(s.tower.port)) : s.port ? said(s.port.say) + " " + t("Nobody can listen until the radio has a port of its own.") : on.length ? t("getting ready") : t("The listeners' page opens with the first channel on the air.")]);
     if (s.station.stream.feed.on) {
       var f = Object.keys(s.feed.channels || {}), ok = s.feed.up && f.length && f.every(function (k) { return s.feed.channels[k].up !== false && !s.feed.channels[k].say; });
       L.push([ok ? "g" : "y", t("My server"), ok ? t("The sound goes to {0}.", s.station.stream.feed.url) : f.map(function (k) { return said(s.feed.channels[k].say); }).filter(Boolean)[0] || said(s.feed.say) || t("getting ready")]);
@@ -317,7 +322,9 @@
         } }, ico(night ? "sun" : "moon")))]);
   }
   function note(force) {
-    var s = S.st, old = s.channels.filter(function (c) { return c.old && c.up; }), rows = [], port = S.port;
+    var s = S.st, old = s.channels.filter(function (c) { return c.old && c.up; }), rows = [], port;
+    if (s.tower.up) S.port = null;
+    port = s.port || S.port;                              // as the lab sees it now, or as it was said when the channel was switched on
     if (S.lost) rows.push(["bad", t("The Studio does not answer. What is on the air plays on."), null]);
     if (s.full) rows.push(["bad", t("The Studio's disk is full. What is on the air plays on, but nothing new can be saved: make room on it."), null]);
     if (!s.me.key) rows.push(["", t("This device only looks. To command the station it needs the key, once."), h("button", { "class": "b", onclick: function () { pair(); } }, t("Take the key"))]);
@@ -346,7 +353,7 @@
     box.className = "tiles" + (many ? " many" : "") + (more && !many && rows.length > 1 ? " slim" : more && !many ? " one" : "");
     box.setAttribute("aria-label", t("Channels"));
     put(box, rows.map(function (c) {
-      var words = c.up ? (c.now && c.now.title) || t("getting ready") : c.on ? t("getting ready") : t("off the air");
+      var words = c.up ? (c.now && atMic(c.now)) || t("getting ready") : c.on ? t("getting ready") : t("off the air");
       return h("div", Object.assign({ "class": "tile" + (c.id === S.c ? " sel" : "") + (c.up ? "" : " is-off"), role: "tab", tabindex: 0, "aria-selected": c.id === S.c ? "true" : "false", onclick: function () { pick(c.id); },
         onkeydown: function (e) { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(c.id); } } }, colour(c.colour)),
         cover(c.now && c.now.cover, (c.now && c.now.title) || c.name, "cov"), h("b", { title: c.name }, c.name),
@@ -356,12 +363,14 @@
   }
 
   // ---- what sounds
-  var CLASS = { hit: "hit", regular: "regular", "new": "new", gold: "gold", jingle: "jingle", interlude: "interlude", yours: "your choice", standin: "stand-in" };
+  function atMic(i) { return i.kind === "voice" && i.title ? t("{0} at the microphone", i.title) : i.title; }
+  var CLASS = { hit: "hit", regular: "regular", "new": "new", gold: "gold", jingle: "jingle", interlude: "interlude", yours: "your choice", standin: "stand-in", link: "host", voice: "host" };
   var MARK = { gem: "your gem", fire: "your fire", star: "your star", like: "your like", "in": "tagged by you" };
   function why(i, on) {                                     // «hit · your gem · rested 3 hours»
     var w = i.why || {}, out = [t(CLASS[i.class] || CLASS[w.class] || "regular")];
     if (i.kind === "standin") return t("stand-in");
     if (i.kind === "back") return t("a soft bridge until a song is ready");
+    if (i.kind === "voice") return t("the host speaks");
     if (w.by === "you") return t("put here by you");
     var m = ["gem", "fire", "star", "like", "in"].filter(function (k) { return (w.marks || []).indexOf(k) >= 0; })[0];
     if (m) out.push(t(MARK[m]));
@@ -373,14 +382,15 @@
     if (w.given_up && (w.given_up.indexOf("title") >= 0)) out.push(t("sooner than its rest: too few songs"));
     return out.join(" · ");
   }
-  var HOW = { whole: "played to its end", skipped: "passed over", "never again": "taken off for good", silence: "cut: it fell silent", missing: "its file was gone", off: "the air was switched off", over: "spoken over a song" };
+  var HOW = { whole: "played to its end", skipped: "passed over", "never again": "taken off for good", silence: "cut: it fell silent", missing: "its file was gone", damaged: "its sound could not be read", "short": "its file ended too early", stalled: "its file was not read in time", off: "the air was switched off", over: "spoken over a song", dropped: "left unsaid" };
+  function how(r) { var k = String(r.how || "").split(":")[0]; return t(HOW[k] || (r.kind === "voice" ? "left unsaid" : k === "refused" ? "it may not go out any more" : r.seconds ? "it ended early" : "it did not sound")); }      // HERESY 3575: what is not known is not called good
   function troubles(c) { return c.trouble.length > 1 ? c.trouble.filter(function (w) { return w !== "there is nothing to play"; }) : c.trouble; }
   function onair(force) {
     var c = chan(), box = $("onair"), n = c.now;
     if (!changed("onair", [c.id, c.name, c.on, c.up, c.ending, n && [n.id, n.hearts, n.cover, n.title], c.listeners, c.last, c.standins, c.trouble, c.since, c.pool, c.colour, S.st.me.key], force)) return;
     var a = colour(c.colour);
     box.dataset.c = a["data-c"]; box.style.cssText = a.style || "";
-    var p = c.pool || {}, song = n && n.kind !== "back" && n.title;
+    var p = c.pool || {}, song = n && n.kind !== "back" && atMic(n);
     if (!c.up) {
       return put(box, [h("h4", {}, c.name), cover("", c.name, "bigcov"), h("div", { "class": "now-t" }, c.on ? t("The air is starting") : t("Off the air")),
         h("div", { "class": "sm" }, p.songs ? t("{0} different song¦{0} different songs", p.different) + ". " + back(p) : p.measuring || S.st.measuring.left ? t("The songs are being measured, one after another. The first ones are ready in a minute.") : t("No song may go out here yet.")),
@@ -410,15 +420,15 @@
     var a = colour(c.colour);
     box.dataset.c = a["data-c"]; box.style.cssText = a.style || "";
     if (S.drag || !changed("line", [c.id, c.up, c.on, c.waiting, p && [p.items.map(function (i) { return [i.id, i.at, i.soon, i.title]; }), p.was.length, p.was.slice(-2), p.now && p.now.id, p.standins], S.st.me.key, !!S.conf], force)) return;
-    var was = p ? p.was.slice(-2) : [], n = c.up && p && p.now, was_ = box.querySelector(".list"), top = was_ ? was_.scrollTop : 0;
+    var was = p ? p.was.filter(function (r) { return r.kind !== "voice" || r.seconds; }).slice(-2) : [], n = c.up && p && p.now, was_ = box.querySelector(".list"), top = was_ ? was_.scrollTop : 0;
     var list = h("div", { "class": "list" });
     if (!p) add(list, h("div", { "class": "empty" }, "…"));
     else {
-      add(list, was.map(function (r) { return row(r, "past", r.kind === "back" ? why(r) : join([t(CLASS[r.class] || CLASS[r.kind] || "regular"), t(HOW[r.how] || "played to its end"), r.hearts ? t("{0} heart¦{0} hearts", r.hearts) : ""])); }));
+      add(list, was.map(function (r) { return row(r, "past", r.kind === "back" || r.kind === "voice" ? why(r) : join([t(CLASS[r.class] || CLASS[r.kind] || "regular"), how(r), r.hearts ? t("{0} heart¦{0} hearts", r.hearts) : ""])); }));
       if (n) add(list, row(n, "on", why(n, true) + (c.now && c.now.hearts ? " · " + t("{0} heart¦{0} hearts", c.now.hearts) : "")));
       var few = innerWidth < 760 && !S.whole ? 7 : p.items.length;            // on a phone the desk is not to lie under forty rows
       var clock = n ? n.at + n.seconds : 0;                                  // counted from what sounds now: the plan's own hours are those of the minute it was dealt
-      add(list, p.items.slice(0, few).map(function (i, k) { if (clock) { i = Object.assign({}, i, { at: clock }); clock += i.seconds; } var sp = i.kind === "jingle" || i.kind === "interlude"; return row(i, "up" + (sp ? " sp" : ""), sp ? "" : why(i), k, k ? p.items[k - 1] : n || null); }));
+      add(list, p.items.slice(0, few).map(function (i, k) { if (clock) { i = Object.assign({}, i, { at: clock }); clock += i.seconds; } var sp = i.kind === "jingle" || i.kind === "interlude" || i.kind === "voice"; return row(i, "up" + (sp ? " sp" : ""), i.kind === "voice" ? i.text : sp ? "" : why(i), k, k ? p.items[k - 1] : n || null); }));
       if (few < p.items.length) add(list, h("div", { "class": "btns" }, btn(t("The whole queue"), "list", function () { S.whole = true; line(true); })));
       if (!p.items.length) add(list, h("div", { "class": "empty" }, S.st.measuring.left ? t("The songs are being measured, one after another. The first ones are ready in a minute.") : t("Nothing is in the line yet. Tag songs with the headphones in the Librarian, or choose more marks under Channel.")));
     }
@@ -432,13 +442,13 @@
   }
   function row(i, cls, words, k, prev) {
     var up = cls.slice(0, 2) === "up", e = h("div", { "class": "q " + cls, "data-id": i.id }, h("span", { "class": "tm" }, i.at && (!up || chan().up) ? hhmm(i.at) : ""),
-      h("div", {}, h("div", { "class": "nm" }, i.kind === "jingle" ? t("Jingle: {0}", i.title) : i.kind === "interlude" ? t("Interlude: {0}", i.title) : i.kind === "back" ? t("Back in a moment") : i.title), words && h("div", { "class": "wy" }, words)),
+      h("div", {}, h("div", { "class": "nm" }, i.kind === "jingle" ? t("Jingle: {0}", i.title) : i.kind === "interlude" ? t("Interlude: {0}", i.title) : i.kind === "back" ? t("Back in a moment") : atMic(i)), words && h("div", { "class": "wy", dir: i.kind === "voice" ? "auto" : null }, words)),
       h("span", { "class": "end" }, up && i.take && h("button", { "class": "act wide", title: t("Listen before the air"), "aria-label": t("Listen before the air") + ": " + i.title, onclick: function () { hearQ(i); } }, ico("play")), up && (i.soon ? h("span", { "class": "lock", title: t("It is mixed already and stays where it is") }, t("ready")) : [
-        h("button", { "class": "act wide", title: t("Play it next"), "aria-label": t("Play it next"), onclick: function () { move(i, "next"); } }, ico("top")),
+        i.kind !== "voice" && h("button", { "class": "act wide", title: t("Play it next"), "aria-label": t("Play it next"), onclick: function () { move(i, "next"); } }, ico("top")),
         h("button", { "class": "act wide", title: t("Out of the line"), "aria-label": t("Out of the line"), onclick: function () { tell(post("plan", { c: S.c, op: "drop", id: i.id }).then(function () { lineSoon(true); })); } }, ico("x"))]),
         i.take && h("button", { "class": "act", title: t("More"), "aria-label": t("More"), onclick: function (ev) { songMenu(ev.currentTarget, i, up && !i.soon, up && prev); } }, ico("dots")),
-        up && !i.soon && h("span", { "class": "act grip", title: t("Drag it to another place"), "aria-hidden": "true" }, ico("grip")), h("span", { "class": "du" }, mmss(i.seconds))));
-    if (up && !i.soon) drag(e, i, k);
+        up && !i.soon && i.kind !== "voice" && h("span", { "class": "act grip", title: t("Drag it to another place"), "aria-hidden": "true" }, ico("grip")), h("span", { "class": "du" }, mmss(i.speaks || i.seconds))));
+    if (up && !i.soon && i.kind !== "voice") drag(e, i, k);
     return e;
   }
   function move(i, to) { tell(post("plan", { c: S.c, op: "move", id: i.id, to: to }).then(function () { lineSoon(true); })); }
@@ -524,10 +534,17 @@
       list.appendChild(h("h4", { "class": "far" }, t("From the rest of the Library")));
       more_.forEach(function (r) { list.appendChild(stranger(r)); });
     }
+    // «say that you have the right» is said beside every row it is asked of, those from the rest of the Library too (HERESY 3575)
+    function byWord(r) { return r.why === "import" || r.why === "cover" || r.why === "cloned"; }
+    function mayI(r, then) {
+      return h("button", { "class": "b", onclick: function () {
+        tell(post("take", { name: r.take, op: "rights", on: true }, [t("You have the right to broadcast this?"), t("You say that you may broadcast «{0}»: it is yours, or its owner lets you.", r.title), t("Yes, I may")]), t("It may go out now")).then(function (x) { if (x) then(); });
+      } }, t("I have the right"));
+    }
     function stranger(r) {                                 // a take that is on no list of this channel: one touch puts it on, and into the line
       function on(to, words) { tell(post("plan", { c: c.id, op: "add", take: r.take, to: to, tag: true }), words).then(function (x) { if (x) load(); lineSoon(true); }); }
       return h("div", { "class": "song" + (r.ok ? "" : " no") }, cover(r.cover ? art(r.take) : "", r.title, "cov"), h("div", {}, h("div", { "class": "nm" }, r.title), h("div", { "class": "wy" }, r.ok ? made(r.take) : said(r.say))), h("span"),
-        h("span", { "class": "ends" }, h("button", { "class": "ib", title: t("Listen"), "aria-label": t("Listen") + ": " + r.title, onclick: function () { hearIt(r.take, r.title); } }, ico("play")), r.ok && btn(t("Play it next"), "top", function () { on("next", t("On this channel now, and next in the line")); }), r.ok && h("button", { "class": "ib", title: t("To the end of the line"), "aria-label": t("To the end of the line"), onclick: function () { on("end", t("On this channel now, at the end of the line")); } }, ico("down"))));
+        h("span", { "class": "ends" }, h("button", { "class": "ib", title: t("Listen"), "aria-label": t("Listen") + ": " + r.title, onclick: function () { hearIt(r.take, r.title); } }, ico("play")), byWord(r) && mayI(r, function () { r.ok = true; r.why = r.say = ""; show(); }), r.ok && btn(t("Play it next"), "top", function () { on("next", t("On this channel now, and next in the line")); }), r.ok && h("button", { "class": "ib", title: t("To the end of the line"), "aria-label": t("To the end of the line"), onclick: function () { on("end", t("On this channel now, at the end of the line")); } }, ico("down"))));
     }
     function made(take_) { var m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(take_); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).toLocaleString(LANGS[lang][1], { dateStyle: "short", timeStyle: "short" }) : ""; }
     function day(r) {                                      // the same title twice: the hour each was made
@@ -540,11 +557,11 @@
         h("span", { "class": "ends" }, r.why !== "gone" && r.why !== "no_audio" && r.why !== "damaged" && h("button", { "class": "ib", title: t("Listen"), "aria-label": t("Listen") + ": " + r.title, onclick: function () { if (r.kind === "interlude") hearQ(r); else hearIt(r.take, r.title); } }, ico("play")),
           (r.why === "ear" || r.why === "rejected") && h("button", { "class": "b", onclick: function () { verdict([r], "approved").then(function (x) { if (x) load(); }); } }, ico("ok"), t("Approve")), r.why === "ear" && h("button", { "class": "ib", title: t("Put it away"), "aria-label": t("Put it away"), onclick: function () { verdict([r], "rejected").then(function (x) { if (x) load(); }); } }, ico("x")),
           r.why === "parent" && h("button", { "class": "b", onclick: function () { vouch([r]); } }, t("I know who sings here")), !no && r.class !== "wait" && h("button", { "class": "ib", title: t("Play it next"), "aria-label": t("Play it next"), onclick: function () { again(post("plan", { c: c.id, op: "add", take: r.take, to: "next", jingle: r.kind === "jingle", interlude: r.kind === "interlude" }), t("It plays next")); } }, ico("top")),
-          (r.why === "import" || r.why === "cover" || r.why === "cloned") && h("button", { "class": "b", onclick: function () { again(post("take", { name: r.take, op: "rights", on: true }, [t("You have the right to broadcast this?"), t("You say that you may broadcast «{0}»: it is yours, or its owner lets you.", r.title), t("Yes, I may")]), t("It may go out now")); } }, t("I have the right")),
+          byWord(r) && mayI(r, function () { load(); lineSoon(true); }),
           h("button", { "class": "ib", title: t("More"), "aria-label": t("More"), onclick: function (e) {
             pop(e.currentTarget, [!no && { icon: "down", words: t("To the end of the line"), go: function () { again(post("plan", { c: c.id, op: "add", take: r.take, to: "end", jingle: r.kind === "jingle", interlude: r.kind === "interlude" }), t("At the end of the line")); } }, { icon: "why", words: t("Why this song"), go: function () { reasons(r.take, r.title); } },
               { icon: "pen", words: t("A title for the air"), go: function () { airTitle(r.take, r.title); } }, !no && { icon: "shield", words: r.standin ? t("Not a stand-in any more") : t("Make it a stand-in"), go: function () { again(post("take", { name: r.take, op: "reserve", on: !r.standin, c: c.id }), t("Saved")); } },
-              !no && { icon: "bell", words: r.kind === "jingle" ? t("Not a jingle: a song") : t("It is a jingle"), go: function () { again(post("take", { name: r.take, op: "jingle", on: r.kind !== "jingle", c: c.id }), t("Saved")); } }, (!no || r.why === "short") && r.kind !== "jingle" && { icon: "list", words: r.kind === "interlude" ? t("Another piece for the interlude") : t("Make an interlude of it"), go: function () { if (r.kind === "interlude") piece(r, "", load); else interlude(r, load); } },
+              (!no || r.why === "short") && { icon: "bell", words: r.kind === "jingle" ? t("Not a jingle: a song") : t("It is a jingle"), go: function () { again(post("take", { name: r.take, op: "jingle", on: r.kind !== "jingle", c: c.id }), t("Saved")); } }, (!no || r.why === "short") && r.kind !== "jingle" && { icon: "list", words: r.kind === "interlude" ? t("Another piece for the interlude") : t("Make an interlude of it"), go: function () { if (r.kind === "interlude") piece(r, "", load); else interlude(r, load); } },
               r.kind === "interlude" && { icon: "x", words: t("No interlude any more"), go: function () { again(post("take", { name: r.take, op: "interlude", on: false, c: c.id }), t("Saved")); } }, r.vouched && { icon: "x", words: t("Take my word back"), go: function () { again(post("take", { op: "vouch", names: [r.take], on: false }), t("Off the air until you say it again")); } }, "-",
               r.why === "out" ? { icon: "hp", words: t("Back on this channel"), go: function () { again(post("tag", { takes: [r.take], channel: c.id, to: "in" }), t("Saved")); } } : { icon: "ban", words: t("Never on this channel"), go: function () { again(post("take", { name: r.take, op: "never", c: c.id }), t("Off this channel")); } }]);
           } }, ico("dots"))));
@@ -570,6 +587,13 @@
   }
   function setc(fields, words) { return tell(post("channel", { op: "set", c: S.c, fields: fields }), words === undefined ? t("Saved") : words); }
   function sets(fields, twice) { return tell(post("station", fields, twice), t("Saved")); }
+  // a number typed by hand. HERESY 3575: an empty field is no number: it was read as the smallest one and saved; what stood there comes back
+  function figure(e, was, lo, hi, go) {
+    var raw = e.value.trim(), n = +raw;
+    if (raw === "" || !isFinite(n)) { e.value = was; return; }
+    n = Math.max(lo, Math.min(hi, n)); e.value = n;
+    if (n !== +was) go(n);
+  }
   function field(words, el) { return h("label", { "class": "f" }, h("span", {}, words), el); }
   function text(value, put_, a) { var e = h(a && a.rows ? "textarea" : "input", Object.assign(a && a.rows ? {} : { type: "text" }, a || {}, { value: value || "" })); e.addEventListener("change", function () { put_(e.value); }); return e; }
   function desk(force) {
@@ -577,14 +601,18 @@
     if (!c || busyIn(box) && !force) return;
     var a = colour(c.colour);
     box.dataset.c = a["data-c"]; box.style.cssText = a.style || "";
-    if (!changed("desk", [S.tab, c.id, k, S.st.station, S.st.me, c.pool, c.chain && [c.chain.kind, c.chain.in, c.chain.why], S.st.tower, S.st.feed, S.st.wall, S.chain && 1, c.on, c.waiting, c.send, S.numbers, S.log, S.pairing && S.pairing.code, S.nginx, S.token, S.reach, S.open], force)) return;
-    var old = box.querySelector(".list"), top = old ? old.scrollTop : 0, body = h("div", { "class": "list" }, k ? { station: tabStation, sound: tabSound, page: tabPage, more: tabMore }[S.tab](c, k) : null), vus = box.querySelector(".vus");
+    if (!changed("desk", [S.tab, c.id, k, S.st.station, S.st.me, c.pool, c.dj, c.chain && [c.chain.kind, c.chain.in, c.chain.why], S.st.tower, S.st.feed, S.st.wall, S.chain && 1, c.on, c.waiting, c.send, S.numbers, S.log, S.pairing && S.pairing.code, S.nginx, S.token, S.reach, S.open], force)) return;
+    var held = function (e) { return [e.id, e.tagName, e.getAttribute("aria-label") || e.textContent].join("|"); }, act = document.activeElement, hand = act && act !== document.body && box.contains(act) && !busyIn(box) ? held(act) : "";      // drawn anew under a keyboard's hand: the hand stays where it was
+    var old = box.querySelector(".list"), top = old ? old.scrollTop : 0, body = h("div", { "class": "list" }, k ? { station: tabStation, host: tabHost, sound: tabSound, page: tabPage, more: tabMore }[S.tab](c, k) : null), vus = box.querySelector(".vus");
     if (!vus || S.sig.vus !== lang) { vus = h("div", { "class": "vus" }, needle("L"), needle("R")); S.sig.vus = lang; }
-    put(box, [h("div", { "class": "tabs", role: "tablist" }, [["station", t("Channel")], ["sound", t("Sound")], ["page", t("Page")], ["more", t("More")]].map(function (x) {
+    put(box, [h("div", { "class": "tabs", role: "tablist" }, [["station", t("Channel")], ["host", t("Host")], ["sound", t("Sound")], ["page", t("Page")], ["more", t("More")]].map(function (x) {
       return h("button", { role: "tab", "aria-selected": S.tab === x[0] ? "true" : "false", onclick: function () { S.tab = x[0]; if (old) old.scrollTop = 0; desk(true); } }, x[1]);
     })), body, h("div", { "class": "stand" }, vus)]);
     body.scrollTop = top;
+    if (hand) { act = Array.prototype.filter.call(box.querySelectorAll("button,a,summary"), function (e) { return held(e) === hand; })[0]; if (act) act.focus({ preventScroll: true }); }
   }
+  // a part of the desk the hand was sent to: opened, and brought before the eye (HERESY 3575: it lay two windows further down, and the button seemed dead)
+  function show_(id) { var e = $("fold-" + id); if (e) { e.scrollIntoView({ block: "start" }); e.focus({ preventScroll: true }); } }
   var COL = ["gold", "red", "blue", "green", "violet", "teal", "rose", "amber"], COLN = { gold: "Gold", red: "Red", blue: "Blue", green: "Green", violet: "Violet", teal: "Teal", rose: "Rose", amber: "Amber" };
   function swatches(now_, go) { return h("div", { "class": "sws" }, COL.map(function (x) { return h("button", { "data-c": x, "aria-pressed": now_ === x ? "true" : "false", title: t(COLN[x]), "aria-label": t(COLN[x]), onclick: function () { go(x); } }); })); }
   function marksChips(want, go) {
@@ -607,13 +635,23 @@
   function tabStation(c, k) {
     var src = k.sources, mk = src.filter(function (s) { return s.kind === "marks"; })[0] || { kind: "marks", want: [], styles: [] }, lists = src.filter(function (s) { return s.kind === "workspace" || s.kind === "album"; });
     function sources(m, l) { return setc({ sources: [{ kind: "tagged" }, m].concat(l) }); }
+    // HERESY 3575: how many songs these words leave, counted while they are typed; they are kept when the hand leaves the field
+    var words = text((mk.styles || []).join(", "), function (v) { sources(Object.assign({}, mk, { styles: v.split(",").map(function (x) { return x.trim(); }).filter(Boolean) }), lists); }, { placeholder: t("psalm, worship, gospel") }), left_ = h("p", { "class": "sm", "aria-live": "polite", style: "margin-top:6px", id: "leaves" });
+    words.addEventListener("input", function () {
+      clearTimeout(S.countT);
+      S.countT = setTimeout(function () {
+        var turn = S.countN = (S.countN || 0) + 1;
+        get("songs", { c: c.id, count: 1, want: (mk.want || []).join(","), styles: words.value.split(",").map(function (x) { return x.trim(); }).filter(Boolean).join(",") })
+          .then(function (n) { if (turn === S.countN) left_.textContent = t("With these words: {0}", t("{0} different song¦{0} different songs", n.different)); }).catch(function () { });
+      }, 350);
+    });
     var st = S.st.station;
     return [field(t("The channel's name"), text(k.name, function (v) { if (v.trim()) setc({ name: v }); }, { maxlength: 60 })), field(t("A line under it"), text(k.line, function (v) { setc({ line: v }); }, { maxlength: 140, placeholder: t("songs of hope, day and night") })),
       field(t("What is it, and for whom?"), text(k.idea, function (v) { setc({ idea: v }); }, { rows: 4, placeholder: t("Songs of hope, warm and unhurried. Guitar, violin, a choir. Lighter by day, quieter by night.") })), h("p", { "class": "sm", style: "margin-top:6px" }, t("A note for yourself, or nothing for now: the songs are not chosen by it yet.")),
       h("div", { "class": "f" }, h("span", {}, t("Its colour")), swatches(k.colour, function (x) { setc({ colour: x }, ""); })),
       h("h4", {}, t("Which songs")), h("div", { "class": "sm" }, t("Those you tag with the headphones in the Librarian, always. And by your marks:")),
       h("div", { "class": "chips", style: "margin-top:10px" }, marksChips(mk.want || [], function (w) { sources(Object.assign({}, mk, { want: w }), lists); })),
-      field(t("Only songs whose Style holds one of these words (empty: all)"), text((mk.styles || []).join(", "), function (v) { sources(Object.assign({}, mk, { styles: v.split(",").map(function (x) { return x.trim(); }).filter(Boolean) }), lists); }, { placeholder: t("psalm, worship, gospel") })), h("p", { "class": "sm", style: "margin-top:6px" }, t("Write them as they stand in the songs' Style, mostly in English, with a comma between.")),
+      field(t("Only songs whose Style holds one of these words (empty: all)"), words), left_, h("p", { "class": "sm", style: "margin-top:6px" }, t("Write them as they stand in the songs' Style, mostly in English, with a comma between.")),
       h("div", { "class": "chips", style: "margin-top:12px" }, lists.map(function (s) {
         return h("button", { "class": "chip", "aria-pressed": "true", title: t("Take it out"), onclick: function () { sources(mk, lists.filter(function (x) { return x !== s; })); } }, ico(s.kind === "album" ? "star" : "list"), albumName(s), h("span", { "class": "x" }, "×"));
       }), h("button", { "class": "chip", onclick: function (e) { whole(e.currentTarget, function (s) { sources(mk, lists.concat([s])); }); } }, ico("plus"), t("A workspace or an album"))),
@@ -720,27 +758,61 @@
     var bindWords = { local: t("Only this computer hears it."), network: t("Every device at home may listen; nobody from outside."), everybody: t("Whoever reaches this port may listen. The radio's part is walled in, so that nothing of the Studio is reached through it.") };
     function don(x) { return sets({ page: { donate: Object.assign({}, d, x) } }, [t("Change where gifts go?"), t("Listeners will see this address. Look at it once more: {0}", x.url || d.url || "—"), t("Yes, change it")]); }
     var port = h("input", { type: "number", min: 1024, max: 65535, value: f.port });
-    port.addEventListener("change", function () { sets({ stream: { port: +port.value } }); });
+    port.addEventListener("change", function () { figure(port, f.port, 1024, 65535, function (v) { sets({ stream: { port: v } }, function (j) { return [t("Move the radio to port {0}?", String(v)), t("{0} listens now.¦{0} listen now.", j.listeners) + " " + t("Its addresses change: their sound stops, and every player needs the new one."), t("Move it")]; }); }); });
     var up = h("input", { type: "number", min: 1, max: 100000, step: 1, value: f.upload_mbit || "", placeholder: "20" });
-    up.addEventListener("change", function () { sets({ stream: { upload_mbit: up.value ? +up.value : null } }); });
+    up.addEventListener("change", function () { if (up.validity.badInput) { up.value = f.upload_mbit || ""; return; } if (up.value.trim() === "") { if (f.upload_mbit) sets({ stream: { upload_mbit: null } }); return; } figure(up, f.upload_mbit || "", 0.1, 100000, function (v) { sets({ stream: { upload_mbit: v } }); }); });      // empty is an answer here: nobody knows the speed
     var far = f.bind === "local" && !S.st.me.local && !(f.feed.on && f.feed.url);       // HERESY 3546: from another device those addresses lead nowhere
-    return [far ? h("p", { "class": "sm", style: "margin-top:0" }, t("Only the Studio's own machine hears it now. Choose «My network» below, and this device may listen too.")) : [h("div", { "class": "btns", style: "margin-top:0" }, h("a", { "class": "b p", href: b + "/" + c.id, target: "_blank", rel: "noopener noreferrer" }, ico("out"), t("Open the page")), btn(t("Copy the address for a player"), "copy", function () { copy(b + "/" + c.id + "/live.mp3"); })),
+    return [far ? h("p", { "class": "sm", style: "margin-top:0" }, t("Only the Studio's own machine hears it now. Choose «My network» below, and this device may listen too.")) : [h("div", { "class": "btns", style: "margin-top:0" }, h("a", { "class": "b p", href: b + "/" + c.id, target: "_blank", rel: "noopener noreferrer" }, ico("out"), t("Open the page")), btn(t("Copy the address for a player"), "copy", function () { copy(b + "/" + c.id + "/live.mp3"); }), phoneBtn(b, c, f)),
       h("h4", {}, t("The addresses")), h("div", { "class": "sm" }, t("The page")), adr(b + "/" + c.id), h("div", { "class": "sm", style: "margin-top:10px" }, t("The stream, for any radio player or a radio in the kitchen")), adr(b + "/" + c.id + "/live.mp3"),
       h("div", { "class": "btns" }, h("a", { "class": "b", href: b + "/" + c.id + "/listen.m3u" }, ".m3u"), h("a", { "class": "b", href: b + "/" + c.id + "/listen.pls" }, ".pls"))],
       h("h4", {}, t("Who may listen")), h("div", { "class": "seg" }, ["local", "network", "everybody"].map(function (x) {
-        return btn(who[x], null, function () { if (f.bind !== x) sets({ stream: { bind: x } }, [t("Open the radio wider or narrower?"), bindWords[x], who[x]]); }, { "aria-pressed": f.bind === x ? "true" : "false", disabled: x === "everybody" && !S.st.wall });
+        return btn(who[x], null, function () { if (f.bind !== x) sets({ stream: { bind: x } }, [t("Open the radio wider or narrower?"), [bindWords[x], S.st.tower.listeners ? t("{0} listens now.¦{0} listen now.", S.st.tower.listeners) + " " + t("Their sound stops for a second or two.") : ""].filter(Boolean), who[x]]); }, { "aria-pressed": f.bind === x ? "true" : "false", disabled: x === "everybody" && !S.st.wall });
       })), h("p", { "class": "sm", style: "margin-top:10px" }, far ? "" : bindWords[f.bind], !S.st.wall ? " " + t("This system cannot wall the radio in, so for everybody there is your own server, below.") : ""),
       h("div", { "class": "two" }, field(t("Port"), port), field(t("Upload speed of my internet, Mbit/s"), up)), h("p", { "class": "sm", style: "margin-top:8px" }, t("Up to {0} listener at once.¦Up to {0} listeners at once.", f.seats)),
       h("h4", {}, t("How it looks")), h("div", { "class": "looks" }, ["night", "day"].map(function (x) { return h("button", { "class": "look " + x, "aria-pressed": p.theme === x ? "true" : "false", onclick: function () { pg({ theme: x }); } }, h("i", {}, c.name), h("span", {}, x === "night" ? t("Night") : t("Day"))); })),
       h("div", { style: "height:10px" }),
       row2(t("Hearts"), t("Listeners give a heart; loved songs come oftener."), p.hearts, function (v) { pg({ hearts: v }); }), row2(t("The words of the song"), t("Listeners may open the lyrics."), p.words, function (v) { pg({ words: v }); }),
+      h("div", { "class": "f" }, h("span", {}, t("Show on the page how many listen")), h("div", { "class": "seg" }, [["three", t("From three up")], ["always", t("Always")], ["never", t("Never")]].map(function (x) { return btn(x[1], null, function () { if ((p.count || "three") !== x[0]) pg({ count: x[0] }); }, { "aria-pressed": (p.count || "three") === x[0] ? "true" : "false" }); }))),
+      h("h4", {}, t("The songs' names")), c.pool.working ? [h("p", { "class": "sm" }, t("{0} song goes out under a working name, like «Gospel». Its own words can name it.¦{0} songs go out under working names, like «Gospel». Their own words can name them.", c.pool.working)), h("div", { "class": "btns" }, btn(t("Look at them"), "pen", callThem))] : h("p", { "class": "sm" }, t("Every song goes out under a name of its own.")),
       h("h4", {}, t("What strangers learn of you")), h("div", { "class": "sm" }, t("Your picture, for the page and for the lists")), logoRow(), field(t("How to reach you: a mail address or a page"), text(p.contact, function (v) { pg({ contact: v.trim() }); }, { maxlength: 200, placeholder: "radio@example.org" })),
-      field(t("When what plays"), text(p.schedule, function (v) { pg({ schedule: v }); }, { rows: 2, maxlength: 1000, placeholder: t("Music day and night") })), field(t("What kind of music, in a few words of English"), text(k.genre, function (v) { setc({ genre: v }); }, { maxlength: 120, placeholder: "worship, folk, rock" })),
+      field(t("What plays when"), text(p.schedule, function (v) { pg({ schedule: v }); }, { rows: 2, maxlength: 1000, placeholder: t("Music day and night") })), field(t("What kind of music, in a few words of English"), text(k.genre, function (v) { setc({ genre: v }); }, { maxlength: 120, placeholder: "worship, folk, rock" })),
       h("div", { "class": "btns" }, btn(t("Be found"), "why", found, { "class": "b p" }), h("span", { "class": "sm" }, t("Where people and apps look for radio"))), h("div", { style: "height:14px" }),
       row2(t("Who sings, and where it was made"), t("Sung and played by the AI model {0}, made with Ruach Studio", /FTW/.test(st.model) ? "YuE2 FTW" : "YuE2"), p.credit, function (v) { pg({ credit: v }); }), row2(t("Say that the music is made with AI"), t("Said openly, it does no harm; hidden, it does."), p.ai_line, function (v) { pg({ ai_line: v }); }),
       h("h4", {}, t("A way to support you")), row2(t("A button for gifts"), t("Your own address: the Studio never puts its own in its place."), d.on, function (v) { if (v && !d.url) { toast(t("The address comes first"), true); return desk(true); } don({ on: v, url: d.url }); }),
       field(t("The address"), text(d.url, function (v) { don({ url: v.trim(), on: v.trim() ? d.on : false }); }, { type: "url", placeholder: "https://" })), field(t("The words on the button"), text(d.words, function (v) { don({ words: v }); }, { maxlength: 80, placeholder: t("Support us") })),
       server(f), elsewhere(c, k)];
+  }
+  // HERESY 3565: the listeners' page on the owner's phone, by its camera
+  function phoneBtn(b, c, f) {
+    var no = f.bind === "local" && !(f.feed.on && f.feed.url) ? t("Only this computer hears it now. Choose «My network» below first.") : "";
+    return h("button", { "class": "b", disabled: !!no, title: no, onclick: function () {
+      var u = b + "/" + c.id, pic = h("div", { "class": "qr" }), shut = veil(h("div", { "class": "dlg" }, h("h3", {}, t("On my phone")), h("p", {}, t("Point the phone's camera at it: the listeners' page opens.") + (/^https:/.test(u) ? "" : " " + t("The phone must be on the same network as this machine."))), pic, adr(u),
+        h("div", { "class": "btns" }, btn(t("Done"), null, function () { shut(); }, { "class": "b p" }))));
+      pic.innerHTML = window.RadioQR.svg(u);
+    } }, ico("app"), t("On my phone"));
+  }
+  // songs under a working name, each with what its own words would call it: one touch gives the name, one takes it back, nothing is renamed by itself
+  function callThem() {
+    var c = chan(), list = h("div", { "class": "songs", tabindex: -1 }), shut = veil(h("div", { "class": "dlg wide" }, h("div", { "class": "lh" }, h("h3", {}, t("The songs' names")), h("button", { "class": "ib", style: "margin-inline-start:auto", "aria-label": t("Close"), onclick: function () { shut(); } }, ico("x"))),
+      h("p", { "class": "sm" }, t("Listeners read these names. Touch the one you like; the take keeps its own name in the Library.")), h("div", { "class": "prehost" }), list), function () { pre(); }), done = {};
+    pre();
+    function name(r, w) { return tell(post("take", { name: r.take, op: "air_title", title: w })).then(function (x) { if (!x) return; if (w) done[r.take] = w; else delete done[r.take]; S.songs = null; lineSoon(true); show(); }); }
+    var rows = null;
+    function show() {
+      if (!rows) return put(list, h("div", { "class": "empty" }, "…"));
+      if (!rows.length) return put(list, h("div", { "class": "empty" }, t("Every song goes out under a name of its own.")));
+      var top = list.scrollTop;
+      put(list, rows.map(function (r) {
+        var d = done[r.take];
+        return h("div", { "class": "song call" }, cover(r.cover ? art(r.take) : "", r.title, "cov"), h("div", {}, h("div", { "class": "nm" }, d || r.title), d ? h("div", { "class": "wy" }, t("was: {0}", r.title)) : null),
+          h("span", { "class": "ends names" }, d ? btn(t("Take it back"), "x", function () { name(r, ""); }) : [r.names.map(function (n) { return h("button", { "class": "chip", dir: "auto", title: { chorus: t("from the chorus"), often: t("a line that returns"), first: t("the first line") }[n.from], onclick: function () { name(r, n.name); } }, n.name); }),
+            h("button", { "class": "chip dimx", onclick: function () { name(r, r.title); } }, t("Leave it"))]),
+          h("span", { "class": "ends" }, h("button", { "class": "ib", title: t("Listen"), "aria-label": t("Listen") + ": " + r.title, onclick: function () { hearIt(r.take, r.title); } }, ico("play")), h("button", { "class": "ib", title: t("A name of my own"), "aria-label": t("A name of my own") + ": " + r.title, onclick: function () { asked(t("A name of my own"), "", d || (r.names[0] || {}).name || r.title, t("Save")).then(function (w) { if (w) name(r, w); }); } }, ico("pen"))));
+      }));
+      list.scrollTop = top;
+    }
+    show();
+    get("names", { c: c.id }).then(function (j) { rows = j.rows; show(); }).catch(function (e) { put(list, h("div", { "class": "empty" }, e.message)); });
   }
   function elsewhere(c, k) {                               // the same sound to another station's Icecast; the other side never sees more than the sound and the titles
     var s = c.send || {}, own = k.send || {}, st_ = s.on ? s.up ? t("Your sound is there now") : cap(said(s.say)) || t("getting ready") : "", no = refusedWords(s.at_home_by);
@@ -761,7 +833,7 @@
   function server(f) {                                     // the edge: one's own rented server; the home machine calls out to it, nobody comes in
     var d = S.nginx || {}, dom = h("input", { type: "text", value: d.domain || (f.feed.url || "").replace(/^https?:\/\//, ""), placeholder: "radio.example.org", spellcheck: "false" });
     var twice = [t("Change where the sound goes?"), t("The station is sent to {0}.", f.feed.url || dom.value || "—"), t("Yes")];
-    return h("details", { open: !!S.open.server, ontoggle: function (e) { S.open.server = e.currentTarget.open; } }, h("summary", {}, t("For the world: a server of your own")), h("div", { "class": "in" },
+    return h("details", { open: !!S.open.server, ontoggle: function (e) { S.open.server = e.currentTarget.open; } }, h("summary", { id: "fold-server" }, t("For the world: a server of your own")), h("div", { "class": "in" },
       h("p", { "class": "sm" }, t("A small rented server with nginx carries the listeners. This machine calls out to it; no door is opened at home, and if the line at home goes, the server plays the stand-ins.")),
       field(t("1. The server's name, as in DNS"), dom), h("div", { "class": "btns" }, btn(t("Make the files"), "pen", function () { tell(get("nginx", { domain: dom.value.trim(), where: "edge" })).then(function (r) { if (r) { S.nginx = Object.assign(r, { domain: dom.value.trim() }); desk(true); } }); })),
       d.conf && [h("p", { "class": "sm", style: "margin-top:12px" }, t("Everything for the server in one file; HOW.txt in it leads step by step:")), h("div", { "class": "btns", style: "margin-top:8px" }, h("a", { "class": "b p", href: url("edge.tar.gz", { domain: d.domain }) }, ico("down"), "ruach-radio-edge.tar.gz"), btn(t("Copy the nginx file"), "copy", function () { copy(d.conf); }))],
@@ -774,10 +846,86 @@
         }))), S.reach && h("div", { "class": "trouble" }, S.reach.danger.length ? h("b", { "class": "r" }, said(S.reach.say)) : h("b", {}, S.reach.ok ? t("Only the radio answers there. Good.") : t("It does not answer as it should yet:")), S.reach.rows.filter(function (r) { return !r.ok; }).map(function (r) { return h("span", { "class": "mono" }, r.path + "  " + (r.code || said(r.say))); }))));
   }
 
+  // ---- the host (HERESY 3566): a voice between the songs. Nothing has to be set before he sounds right; what is missing is said before the switch
+  var hostEar = new Audio();
+  hostEar.addEventListener("ended", function () { desk(true); });
+  function hostLook(c, k) {                               // asked for when the page of the host is open and something of his changed
+    var key = JSON.stringify([c.id, k.dj, c.dj, S.st.station.limits]);
+    if (S.hostKey === key || !S.st.me.key) return;
+    S.hostKey = key;
+    var turn = S.hostTurn;                                // an answer asked for before the hand's last order tells of the past
+    get("dj", { c: c.id }).then(function (j) { if (turn !== S.hostTurn) { S.hostKey = ""; return desk(true); } if (S.c === c.id) { S.host = Object.assign(j, { c: c.id }); desk(true); } }).catch(function () { S.hostKey = ""; });
+  }
+  function langName(l) { try { return cap(new Intl.DisplayNames([LANGS[lang][1]], { type: "language" }).of(l)); } catch (e) { return (LANGS[l] || [l])[0]; } }
+  function voiceName(v) {
+    var m = /·\s*(low|middle|high)\s*$/.exec(v.name);
+    return v.kind === "stock" && m ? join([langName(v.lang), t({ low: "low voice", middle: "middle voice", high: "high voice" }[m[1]])]) : v.name;
+  }
+  function choice(words, value, items) {                  // a field whose values stand in a list over the page
+    return h("div", { "class": "f" }, h("span", {}, words), h("button", { "class": "b", style: "justify-content:space-between", "aria-haspopup": "menu", "aria-label": words + ": " + value, onclick: function (e) { pop(e.currentTarget, items()); } }, value, ico("chev")));
+  }
+  var UNSAID = { ear: "Whisper heard other words", file: "its sound could not be read", sound: "its sound could not be read", place: "the songs round it changed" };
+  function tabHost(c, k) {
+    if (!S.st.me.key) return [h("h4", {}, t("Host")), h("p", { "class": "sm" }, t("This device only looks. To command the station it needs the key, once.")), h("div", { "class": "btns" }, btn(t("Take the key"), "key", pair))];
+    hostLook(c, k);
+    var H = S.host && S.host.c === c.id ? S.host : null;
+    if (!H) return [h("h4", {}, t("Host")), h("div", { "class": "empty" }, "…")];
+    var d = H.dj, st = c.dj || {}, why = H.may, ear_ = st.ear || {}, plays = !hostEar.paused;
+    function set(f, w) {                                  // seen at once under the hand; what the lab refuses comes back with the next look
+      S.hostTurn = (S.hostTurn || 0) + 1;
+      Object.assign(d, f); desk(true);
+      return setc({ dj: f }, w).then(function (r) { S.hostTurn++; S.hostKey = ""; desk(true); return r; });
+    }
+    function pick_(on, words, go, a) { return h("button", Object.assign({ "class": "chip", "aria-pressed": on ? "true" : "false", onclick: go }, a || {}), words); }
+    var say = !d.on ? "" : st.making ? t("The Narrator reads his next words.") : st.say ? cap(said(st.say)) + (/[.!?]$/.test(said(st.say)) ? "" : ".") : !c.up ? t("He speaks when the channel is on the air.") : st.next ? t("He speaks next at about {0}.", hhmm(st.next)) : t("His first words come in a quarter of an hour: they are made ahead.");
+    var stock = H.voices.filter(function (v) { return v.kind === "stock"; }), other = H.voices.filter(function (v) { return v.kind !== "stock"; }), mine = H.voices.filter(function (v) { return v.id === H.now.voice; })[0];
+    var off = why || (!H.narrator.ok && H.narrator.say) || "";
+    return [h("h4", {}, t("Host")),
+      row2(t("A host speaks between the songs"), t("Two or three times an hour, a sentence or two: the song just heard, the one to come, the hour. Without him the channel is music alone."), d.on, function (v) { set({ on: v }); }, !!why && !d.on),
+      why ? h("div", { "class": "trouble" }, cap(said(why))) : !d.on && H.narrator.say && H.narrator.ever ? h("p", { "class": "sm", style: "margin-top:8px" }, cap(said(H.narrator.say)) + ".") : null,
+      say ? h("p", { "class": "sm", style: "margin-top:8px" }, say) : null,
+      h("div", { "class": "btns" }, btn(ear_.state === "making" ? t("He is reading…") : t("Hear him"), "vol", function () { tell(post("dj", { c: c.id, op: "hear" }), t("A minute or two, and it is here. Only you hear it.")); }, { "class": "b p", disabled: ear_.state === "making" || !!off, title: off ? cap(said(off)) : t("One link made now, for your ear alone") }),
+        ear_.state === "ready" ? btn(plays ? t("Stop") : t("Play"), plays ? "pause" : "play", function () {
+          if (!hostEar.paused) { hostEar.pause(); return desk(true); }
+          hostEar.src = url("dj/ear", { c: c.id, k: ear_.key }); hostEar.volume = ear.volume; sink(hostEar, "pre", true).then(function () { return hostEar.play(); }).then(function () { desk(true); }).catch(function () { });
+        }) : null),
+      ear_.text ? h("p", { "class": "sm", dir: "auto", style: "margin-top:8px" }, ear_.text) : null, ear_.state === "failed" ? h("div", { "class": "trouble" }, cap(said(ear_.say))) : null,
+      field(t("The host's name"), text(d.name, function (v) { set({ name: v }); }, { maxlength: 40, placeholder: H.now.name })),
+      choice(t("The language he speaks"), d.lang ? LANGS[d.lang][0] : t("As the songs: {0}", LANGS[H.now.lang][0]), function () {
+        return [{ icon: "why", words: t("As most of the songs"), go: function () { set({ lang: "" }); } }, "-"].concat(Object.keys(LANGS).map(function (l) { return { icon: d.lang === l ? "ok" : "vol", words: LANGS[l][0], go: function () { set({ lang: l, voice: "" }); } }; }));
+      }),
+      choice(t("His voice"), mine ? voiceName(mine) : t("This voice is not in the Studio"), function () {
+        return stock.concat(d.own_voice ? other : []).map(function (v) { return { icon: v.id === H.now.voice ? "ok" : "vol", words: voiceName(v), go: function () { set(d.own_voice ? { voice: v.id, own_voice: true } : { voice: v.id }); } }; });
+      }),
+      other.length ? row2(t("Voices of your own too"), t("You say that you may use them on the air: your own voice, or that of one who agreed."), d.own_voice, function (v) { set(v ? { own_voice: true } : { own_voice: false, voice: "" }); }) : null,
+      field(t("His character, in a line"), text(d.character, function (v) { set({ character: v }); }, { maxlength: 300, placeholder: t("warm, unhurried, a little humour") })), h("p", { "class": "sm", style: "margin-top:6px" }, H.writer.ok ? t("The writer follows it; the ready phrases stay as they are.") : t("Only a writer follows it, and none is at hand now: the ready phrases stay as they are.")),
+      h("h4", {}, t("How often he speaks")), h("div", { "class": "chips" }, [["rarely", t("Rarely")], ["shipped", t("Two or three times an hour")], ["often", t("Often")]].map(function (x) { return pick_(d.often === x[0], x[1], function () { if (d.often !== x[0]) set({ often: x[0] }); }); })),
+      h("h4", {}, t("What he may talk about")), h("div", { "class": "chips" }, [["heard", t("the song just heard")], ["next", t("the one to come")], ["hour", t("the hour")], ["station", t("the station")], ["words", t("a line of the song's words")], ["greet", t("those who are awake")]].map(function (x) {
+        var on = d.about.indexOf(x[0]) >= 0; return pick_(on, x[1], function () { set({ about: on ? d.about.filter(function (y) { return y !== x[0]; }) : d.about.concat([x[0]]) }); });
+      })), h("p", { "class": "sm", style: "margin-top:8px" }, t("He invents nothing: no weather, no news, no names. Once an hour he says that the songs are made with AI in Ruach Studio.")),
+      fold("said", t("What he said"), function () {
+        return H.said.length ? h("table", { "class": "tab" }, H.said.slice(0, 60).map(function (r) {
+          var live = r.state === "voiced" || r.state === "text";
+          return h("tr", {}, h("td", { "class": "mono" }, hhmm(r.at)), h("td", { style: "text-align:start" }, h("div", { dir: "auto" }, r.text), h("div", { "class": "dimx" }, r.state === "struck" ? t("struck by you") : r.state === "dropped" ? cap(t("left unsaid")) + ": " + t(UNSAID[r.why] || UNSAID.place) : live ? t("still to come") : join([r.after, r.before]))),
+            h("td", {}, r.state !== "struck" && h("button", { "class": "ib", title: t("Never say this again"), "aria-label": t("Never say this again"), onclick: function () { tell(post("dj", { c: c.id, op: "strike", id: r.id }).then(function () { S.hostKey = ""; }), t("He will not say it again")); } }, ico("x"))));
+        })) : h("div", { "class": "empty" }, t("Nothing has been said yet."));
+      }),
+      fold("hostmore", t("Who writes his words, where he reads"), function () {
+        var money = h("input", { type: "number", min: 0, max: 100, step: 0.05, value: H.money.day });
+        money.addEventListener("change", function () { figure(money, H.money.day, 0, 100, function (v) { sets({ limits: { money_day: v } }); }); });
+        return [h("div", { "class": "chips" }, [["own", t("The Studio's own writer")], ["none", t("Phrases written beforehand")], ["cloud", t("A writer in the cloud")]].map(function (x) { return pick_(d.writer === x[0], x[1], function () { set({ writer: x[0] }); }); })),
+          h("p", { "class": "sm", style: "margin-top:8px" }, H.writer.say ? cap(said(H.writer.say)) + "." : d.writer === "cloud" ? t("The titles and some words of your songs go to OpenRouter.") : t("It writes on this machine; when it does not manage, the ready phrases speak.")),
+          d.writer === "cloud" ? h("label", { "class": "row" }, h("span", {}, t("Dollars a day at most"), h("small", {}, t("Spent today: {0}", H.money.spent))), money) : null,
+          choice(t("The card he reads on"), d.card === "auto" ? t("Whichever is free") : d.card === "cpu" ? t("The processor, slowly") : (H.cards.filter(function (x) { return x.index === d.card; })[0] || { name: "?" }).name, function () {
+            return [{ icon: d.card === "auto" ? "ok" : "why", words: t("Whichever is free"), go: function () { set({ card: "auto" }); } }].concat(H.cards.map(function (x) { return { icon: d.card === x.index ? "ok" : "tube", words: x.name, go: function () { set({ card: x.index }); } }; }), [{ icon: d.card === "cpu" ? "ok" : "tube", words: t("The processor, slowly"), go: function () { set({ card: "cpu" }); } }]);
+          }), h("p", { "class": "sm", style: "margin-top:8px" }, t("He reads half an hour ahead, and only when the Studio does nothing for you."))];
+      })];
+  }
+
   // ---- more
   function fold(id, words, body) { return h("details", { open: !!S.open[id], ontoggle: function (e) { var o = e.currentTarget.open; if (o !== !!S.open[id]) { S.open[id] = o; if (o) desk(true); } } }, h("summary", {}, words), S.open[id] ? h("div", { "class": "in" }, body()) : null); }
   function tabMore(c, k) {
-    var r = k.rules, num = function (words, small, v, lo, hi, go) { var e = h("input", { type: "number", min: lo, max: hi, value: v }); e.addEventListener("change", function () { var n = Math.max(lo, Math.min(hi, +e.value || lo)); go(n); }); return h("label", { "class": "row" }, h("span", {}, words, small && h("small", {}, small)), e); };
+    var r = k.rules, num = function (words, small, v, lo, hi, go) { var e = h("input", { type: "number", min: lo, max: hi, value: v }); e.addEventListener("change", function () { figure(e, v, lo, hi, go); }); return h("label", { "class": "row" }, h("span", {}, words, small && h("small", {}, small)), e); };
     return [fold("clock", t("The clock"), function () {
       var parts = k.clock.parts || [];
       return [h("p", { "class": "sm" }, t("This list repeats round the hour and alone decides how often anything comes. A class that is empty gives its place to the regular ones.")), slots(k.clock.default, function (v) { setc({ clock: { "default": v } }); }),
@@ -799,22 +947,22 @@
     }), fold("log", t("What sounded"), function () {
       if (!S.log || S.log.c !== c.id) { get("log", { c: c.id }).then(function (n) { n.c = c.id; S.log = n; desk(true); }).catch(function () { }); return h("div", { "class": "empty" }, "…"); }
       return [h("div", { "class": "btns", style: "margin-top:0" }, h("a", { "class": "b", href: url("log", { c: c.id, csv: 1 }) }, ico("down"), "CSV"), btn(t("Look again"), "deal", function () { S.log = null; desk(true); })), h("p", { "class": "sm", style: "margin-top:8px" }, t("Some countries ask a station what it played: the CSV is that list.")),
-        S.log.rows.length ? h("table", { "class": "tab" }, S.log.rows.slice(-40).reverse().map(function (x) { return h("tr", {}, h("td", { "class": "mono" }, hhmm(x.at)), h("td", { style: "text-align:start" }, x.kind === "back" ? t("Back in a moment") : x.title, h("div", { "class": "dimx" }, x.kind === "back" ? why(x) : t(HOW[x.how] || "played to its end"))), h("td", {}, mmss(x.seconds))); })) : h("div", { "class": "empty" }, t("Nothing has sounded yet."))];
+        S.log.rows.length ? h("table", { "class": "tab" }, S.log.rows.slice(-40).reverse().map(function (x) { return h("tr", {}, h("td", { "class": "mono" }, hhmm(x.at)), h("td", { style: "text-align:start" }, x.kind === "back" ? t("Back in a moment") : atMic(x), h("div", { "class": "dimx" }, x.kind === "back" ? why(x) : how(x))), h("td", {}, mmss(x.seconds))); })) : h("div", { "class": "empty" }, t("Nothing has sounded yet."))];
     }), fold("devices", t("Devices"), function () {
       if (!S.st.me.local) return h("p", { "class": "sm" }, S.st.me.key ? t("This device has the key. New devices are let in on the Studio's own machine.") : t("This device only looks. To command the station it needs the key, once."));
       return [h("p", { "class": "sm" }, t("The Studio's own machine needs no key. Another device types six digits once.")), S.pairing ? [h("div", { "class": "code" }, S.pairing.code), h("p", { "class": "sm", style: "text-align:center" }, t("Good for five minutes and for one device."))] : null,
         h("div", { "class": "btns" }, btn(t("Let a device in"), "key", function () { tell(get("pair")).then(function (p) { if (p) { S.pairing = p; desk(true); setTimeout(function () { S.pairing = null; desk(true); }, p.seconds * 1000); } }); }), btn(t("Take every key back"), "x", function () {
           sure(t("Take every key back?"), t("Every device but this machine will need six new digits."), t("Take every key back")).then(function (ok) { if (ok) tell(post("forget", {}), t("Done")); });
         }))];
-    }), fold("later", t("What comes next"), function () { return [[t("New songs by themselves"), t("The author writes them from the channel's idea, the Musician sings them, and they wait for your ear.")], [t("A DJ's voice"), t("Breath, small talk that knows the hour and the song just heard.")], [t("Your own hardware"), t("A lamp compressor or a tape machine on the way out.")], [t("Lists that take a station by themselves"), t("radio-browser.info and Icecast's own list, at one press.")]].map(function (x) { return h("div", { "class": "row" }, h("span", {}, x[0], h("small", {}, x[1]))); }); }),
+    }), fold("later", t("What comes next"), function () { return [[t("New songs by themselves"), t("The author writes them from the channel's idea, the Musician sings them, and they wait for your ear.")], [t("Your own hardware"), t("A lamp compressor or a tape machine on the way out.")], [t("Lists that take a station by themselves"), t("radio-browser.info and Icecast's own list, at one press.")]].map(function (x) { return h("div", { "class": "row" }, h("span", {}, x[0], h("small", {}, x[1]))); }); }),
       h("div", { "class": "btns", style: "margin-top:22px" }, btn(t("Close this channel for good"), "x", function () {
         if (c.on || c.up) return toast(t("It is on the air: switch it off first"), true);
         sure(t("Close «{0}» for good?", c.name), t("Its settings and its log are laid aside on the disk; no song is deleted."), t("Close it")).then(function (ok) { if (ok) tell(post("channel", { op: "remove", c: c.id }), t("Done")); });
       }))];
   }
   function slots(list, go) {
-    var names = ["hit", "regular", "new", "gold", "jingle", "interlude"];
-    return h("div", { "class": "clock", style: "margin-top:12px" }, list.map(function (s, i) { return h("span", { "class": "slot", "data-s": s, title: s === "link" ? t("Comes with the next stage") : null }, t(CLASS[s] || (s === "link" ? "DJ" : s)), h("button", { "aria-label": t("Out of the line"), onclick: function () { go(list.filter(function (x, j) { return j !== i; })); } }, "×")); }),
+    var names = ["hit", "regular", "new", "gold", "jingle", "interlude", "link"];
+    return h("div", { "class": "clock", style: "margin-top:12px" }, list.map(function (s, i) { return h("span", { "class": "slot", "data-s": s, title: s === "link" ? t("With this in the list the host may speak in these hours; how often, he is told under Host") : null }, t(CLASS[s] || s), h("button", { "aria-label": t("Out of the line"), onclick: function () { go(list.filter(function (x, j) { return j !== i; })); } }, "×")); }),
       h("button", { "class": "chip", onclick: function (e) { pop(e.currentTarget, names.map(function (n) { return { icon: "plus", words: cap(t(CLASS[n])), go: function () { go(list.concat([n])); } }; })); } }, ico("plus"), t("Add")));
   }
 
@@ -1083,7 +1231,7 @@
     var at_ = S.st.station.logo;
     return h("div", { "class": "logorow" }, at_ ? h("img", { src: url("logo", { t: at_ }), alt: "" }) : cover("", S.st.station.name || "Radio", "nologo"), h("div", { "class": "btns", style: "margin:0" }, btn(at_ ? t("Another picture") : t("Choose a picture"), "pen", function () { pickLogo(then); }), at_ && btn(t("Take it away"), "x", function () { tell(post("logo", { image: "" }), t("Saved")).then(function (r) { if (r && then) then(); }); })));
   }
-  function setSchedule(then) { ask1(t("When what plays"), t("One line for each part of the day or the week. Listeners read it at the foot of your page."), S.st.station.page.schedule, function (v) { sets({ page: { schedule: v } }).then(then); }, 5); }
+  function setSchedule(then) { ask1(t("What plays when"), t("One line for each part of the day or the week. Listeners read it at the foot of your page."), S.st.station.page.schedule, function (v) { sets({ page: { schedule: v } }).then(then); }, 5); }
   function setContact(then) { ask1(t("How to reach you"), t("A mail address or a page. Everybody will see it: better not your private one."), S.st.station.page.contact, function (v) { sets({ page: { contact: v.trim() } }).then(then); }); }
   function setGenre(then) { ask1(t("What kind of music"), t("A few words of English with a comma between: people search by them."), (S.conf || {}).genre, function (v) { setc({ genre: v }).then(then); }); }
   function found() {
@@ -1093,7 +1241,7 @@
       h("p", { "class": "sm" }, t("There are lists where people and radio apps look for stations. You write to those you like; the Studio sends nothing by itself.")), body));
     function look() { R = null; show(); return get("ready", { c: c.id, url: base() }).then(function (r) { R = r; show(); }).catch(function (e) { put(body, h("div", { "class": "empty" }, e.message)); }); }
     function later() { conf().then(function () { k = S.conf || k; look(); }); }
-    function toPage() { shut(); S.tab = "page"; S.open.server = true; desk(true); }
+    function toPage() { shut(); S.tab = "page"; S.open.server = true; desk(true); show_("server"); }
     function words(r) {                                    // → [what it is, what is so or what to do, a button]
       var ok = r.ok;
       return {
@@ -1106,7 +1254,7 @@
         genre: [t("What kind of music"), ok ? r.value : t("A few words of English with a comma between: people search by them."), btn(ok ? t("Change") : t("Write it"), null, function () { setGenre(later); })],
         logo: [t("A picture"), ok ? t("Square, as large as the lists want it.") : t("One square picture, best 2200 points wide or more. The Studio makes the sizes."), logoRow(look)],
         contact: [t("A way to reach you"), ok ? r.value : t("Radio Garden and others look for it on your page."), btn(ok ? t("Change") : t("Write it"), null, function () { setContact(later); })],
-        schedule: [t("When what plays"), ok ? r.value : t("«Music day and night» is enough."), btn(ok ? t("Change") : t("Write it"), null, function () { setSchedule(later); })],
+        schedule: [t("What plays when"), ok ? r.value : t("«Music day and night» is enough."), btn(ok ? t("Change") : t("Write it"), null, function () { setSchedule(later); })],
         ai: [t("It says that the music is made with AI"), ok ? t("On the page and in the stream. None of these lists forbids it; hidden, it gets a station thrown out.") : t("Say it: hidden, it gets a station thrown out."), !ok && btn(t("Say it"), null, function () { sets({ page: { ai_line: true } }).then(later); })],
         rights: [t("The rights in the songs"), ok ? t("All its songs were made here.") : t("{0} song here plays by your word alone. The lists ask you to promise that you hold its rights.¦{0} songs here play by your word alone. The lists ask you to promise that you hold their rights.", r.n)]
       }[r.id];
@@ -1146,11 +1294,13 @@
     var first = !S.st.channels.length, d = S.draft = S.draft || { name: "", idea: "", want: ["gem", "fire", "star", "like"], picks: {}, newest: null, count: null };
     var name = h("input", { type: "text", maxlength: 60, value: d.name, placeholder: t("Living Water"), oninput: function () { d.name = name.value; go.disabled = !d.name.trim(); need.hidden = !go.disabled; } });
     var idea = h("textarea", { rows: 3, placeholder: t("Songs of hope, warm and unhurried. Guitar, violin, a choir. Lighter by day, quieter by night."), oninput: function () { d.idea = idea.value; } }); idea.value = d.idea;
-    var which = h("div"), go = btn(first ? t("Go on the air") : t("Make the channel"), first ? "play" : "plus", make, { "class": "b p big", disabled: !d.name.trim() }), need = h("span", { "class": "sm", hidden: !!d.name.trim() }, t("Give it a name first"));
-    var styles = h("input", { type: "text", value: d.styles || "", placeholder: t("psalm, worship, gospel"), onchange: function () { d.styles = styles.value; count(); } });
+    var which = h("div"), rest = h("div"), go = btn(first ? t("Go on the air") : t("Make the channel"), first ? "play" : "plus", make, { "class": "b p big", disabled: !d.name.trim() }), need = h("span", { "class": "sm", hidden: !!d.name.trim() }, t("Give it a name first"));
+    var styles = h("input", { type: "text", value: d.styles || "", placeholder: t("psalm, worship, gospel"), oninput: function () { d.styles = styles.value; clearTimeout(S.countT); S.countT = setTimeout(count, 350); } });      // HERESY 3575: the count goes with the words as they are typed
     function words() { return !d.want.length ? [] : (d.styles || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean); }
     function count() {
+      var turn = S.countN = (S.countN || 0) + 1;
       get("songs", { want: d.want.join(","), styles: words().join(",") }).then(function (n) {
+        if (turn !== S.countN) return;                      // an answer to words that were typed over
         d.count = n;
         if (!n.songs && !d.newest && !words().length) return get("songs", { newest: 1 }).then(function (x) { d.newest = x.songs; if (d.want.length) x.songs.slice(0, 20).forEach(function (r) { d.picks[r.take] = true; }); show(); });
         show();
@@ -1158,9 +1308,9 @@
     }
     function show() {
       var n = d.count;
-      put(which, [h("div", { "class": "chips" }, marksChips(d.want, function (w) { d.want = w; show(); count(); })),
-        !first && d.want.length ? h("label", { "class": "f" }, h("span", {}, t("Only songs whose Style holds one of these words (empty: all)")), styles, h("p", { "class": "sm" }, t("Write them as they stand in the songs' Style, mostly in English, with a comma between."))) : null,
-        n && (n.songs || words().length) ? h("div", { "class": "count" }, h("b", {}, t("{0} different song¦{0} different songs", n.different)), refusedWords(n.refused_by) && h("span", { "class": "sm" }, t("Kept off the air: {0}.", refusedWords(n.refused_by))), h("span", { "class": "sm" }, t("And whatever you tag with the headphones in the Librarian."))) : null,
+      if (document.activeElement !== styles) put(which, [h("div", { "class": "chips" }, marksChips(d.want, function (w) { d.want = w; show(); count(); })),
+        !first && d.want.length ? h("label", { "class": "f" }, h("span", {}, t("Only songs whose Style holds one of these words (empty: all)")), styles, h("p", { "class": "sm" }, t("Write them as they stand in the songs' Style, mostly in English, with a comma between."))) : null, rest]);
+      put(rest, [n && (n.songs || words().length) ? h("div", { "class": "count" }, h("b", {}, t("{0} different song¦{0} different songs", n.different)), refusedWords(n.refused_by) && h("span", { "class": "sm" }, t("Kept off the air: {0}.", refusedWords(n.refused_by))), h("span", { "class": "sm" }, t("And whatever you tag with the headphones in the Librarian."))) : null,
         n && !n.songs && !words().length && d.newest ? [h("p", { "class": "sm", style: "margin-top:12px" }, d.newest.length ? !d.want.length ? t("No mark is chosen. These are your latest songs: tick those that should go out, or leave them all and use the headphones in the Librarian.") : t("None of your songs has these marks yet. These are your latest: untick what should not go out.") : t("There is no song yet that may go out. Sing one with the Musician first.")), h("div", { "class": "picks" }, d.newest.map(function (r) {
           return h("button", { "class": "pick", role: "checkbox", "aria-checked": d.picks[r.take] ? "true" : "false", onclick: function (e) { d.picks[r.take] = !d.picks[r.take]; e.currentTarget.setAttribute("aria-checked", d.picks[r.take] ? "true" : "false"); } }, h("span", { "class": "bx" }, ico("ok")), h("span", {}, r.title));
         }))] : null]);

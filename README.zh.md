@@ -16,7 +16,7 @@
 
 **最低显卡要求**：6 GB 显存的 NVIDIA 显卡能唱短歌，8 GB 能唱一般长度的歌，24 GB 能用所有房间。小显存的数字是我们在大显存的显卡上推算的：如果你用的正是这样的卡，欢迎[告诉我们实际情况](https://github.com/igrbible/Ruach_Studio/discussions)。AMD 和 Intel 是测试版（[详情](#requirements)）。首次启动会下载 13 GB 模型（24 GB 卡为 16 GB），在 Windows 上还会下载几 GB 的 Python 包。
 
-**▶ 听一首它唱的歌**：[Wind Inside the Stone](https://ruachstudio.art/dozen/02-1.mp3)，一首强力抒情曲（power ballad），3:06。[全部十二首](https://ruachstudio.art/zh/#dozen) · [二十首与 SUNO、Musicful 的并排对比](https://ruachstudio.art/zh/#ring)。
+**▶ 听一首它唱的歌**：[Wind Inside the Stone](https://ruachstudio.art/dozen/02-1.mp3)，一首强力抒情曲（power ballad），3:06。[全部十二首](https://ruachstudio.art/zh/#dozen) · [四十首与 SUNO、Musicful 的并排对比](https://ruachstudio.art/zh/#ring)。
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/guide/studio-create-night.png"><img src="docs/guide/studio-create.png" alt="Ruach Studio：歌曲及其歌词，画布上有你正在听的录音，以及所有录音" width="100%"></picture>
@@ -166,7 +166,7 @@
 - **防止垃圾输出的守卫。** 当音乐部分写出损坏的乐谱时（推得太猛的适配器会这样），引擎会在据此生成任何音乐之前，几秒内就停下来，并说明原因：哪些适配器、超出极限多少、写出了什么。强度都有实测过的范围；叠加的适配器共用一个实测的上限。
 
   <img src="docs/guide/babel.png" alt="乐谱中的巴别塔" width="420">
-- **自己的 LoRA 训练器。** 工作室在未量化的 bf16 权重上自己训练适配器，并自己制作潜变量缓存。在同一素材集上与 Ostris 的 AI-Toolkit 对比，音乐部分的损失每一轮都在 0.015 以内一致。运行的遥测数据解释了两条曲线，并标出最值得先听的轮次。
+- **自己的 LoRA 训练器。** 工作室在未量化的 bf16 权重上自己训练适配器，并自己制作潜变量缓存。在同一素材集上与 Ostris 的 AI-Toolkit 对比，音乐部分的损失每一轮都在 0.015 以内一致。运行的遥测数据解释了两条曲线，并标出最值得先听的轮次。**你自己的声音也在这里训练**：用你独唱的录音（或其人声分轨）组成素材集，适配器就会用这个声音演唱你的歌曲。在 Linux 上需要 NVIDIA 显卡：YuE2 3B 需 16 GB，默认的 YuE2-RS-FTW-4.6B 需 24 GB（数据见[指南](docs/GUIDE.zh.md)）。
 
   <img src="docs/guide/train-epochs.png" alt="最值得先听的轮次" width="100%">
 - **合拍的歌词。** 每行旁边是它的拍数，对照其段落的标尺：主歌和桥段为一组，预副歌和副歌各自一组；段落中的停顿或间奏不会开启新的一组。音节按各语言自己的规则计算（英语、俄语、乌克兰语、白俄罗斯语、希腊语、西班牙语、意大利语；希伯来语按元音点；中文、日文和韩文按字符），自成一拍的辅音也算。在一行的开头输入 «[»，会提示段落标签，就像代码编辑器提示单词一样；放错的重音符号会被找出；Ctrl+F 仅在文本框内查找。
@@ -192,7 +192,7 @@
 
 ## <a id="the-ring-yue2-against-suno-v6-and-musicful"></a>擂台：YuE2 对阵 SUNO v6 与 Musicful
 
-二十张曲目卡，每张有一行风格描述和一段歌词，原封不动地发给每一方：SUNO v6 和 Musicful V3 按其服务交付的原样，我们的则直接取自引擎、未经处理，每个峰值都完整保留。十方：原版 YuE2-3B、我们的微调 RS-FW 的三个存档点和 RS-TW 2.0 的两种强度，于十一月演唱，每张卡片两个种子，且没有哪个被特意选中；以及我们自己的模型，**YuE2-RS-FTW-4.6B**：v1 使用其最终权重（30.11–01.12.2026，每张卡片两段录音）和 v2（13.12.2026，每张卡片两个种子，由 256 链解码，即工作室在 NVIDIA 显卡上的解码器）。**[并排收听它们](https://ruachstudio.art/zh/#ring)**，在官网上，每个文件响度相同，在同一秒切换名字。
+二十张曲目卡，每张有一行风格描述和一段歌词，原封不动地发给每一方：SUNO v6 和 Musicful V3 按其服务交付的原样，我们的则直接取自引擎、未经处理，每个峰值都完整保留。十方：原版 YuE2-3B、我们的微调 RS-FW 的三个存档点和 RS-TW 2.0 的两种强度，于十一月演唱，每张卡片两个种子，且没有哪个被特意选中；以及我们自己的模型，**YuE2-RS-FTW-4.6B**：v1 使用其最终权重（30.11–01.12.2026，每张卡片两段录音）和 v2（13.12.2026，每张卡片两个种子，由 256 链解码，即工作室在 NVIDIA 显卡上的解码器）。**[并排收听它们](https://ruachstudio.art/zh/#ring)**，在官网上，每个文件都调整到同一响度，在同一秒切换名字。自 2026 年 12 月 28 日起，官网上有四十张曲目卡：新的二十张由 SUNO v6.1 Pro 演唱，在那里有单独的表格；这里是最初的二十张。
 
 FW 和 TW 是我们对 YuE2 3B 的两个微调的代号：第一波（First Wave）和海啸波（Tsunami Wave）。海啸波在 109,250 首曲目、约 6,650 小时上训练：66.7% 的时长是器乐，31.6% 是演唱，1.8% 是说话。人声的语言有英语（时长的 7.0%）、俄语（5.8%）、希伯来语（1.7%）、希腊语和乌克兰语（各 0.6%）、法语和西班牙语（各 0.5%）、葡萄牙语（0.3%）、意大利语（0.2%），以及另外十四种各占不到 0.1% 的语言；15.9% 的时长里能听到人声，但其语言未能识别。RS-TW 2.0 是其 epoch 2.0 以两种强度合并到 RS-FW 2.4 上：×0.75，工作室从 2.0.6 到 2.1 的默认值；以及 ×0.9，更猛烈，但不保证稳定。YuE2-RS-FTW-4.6B 是 m-a-p 的 YuE2-3B，从 28 层增加到 38 层并进一步训练：[其页面](https://ftw.ruachstudio.art)讲述了过程。
 
@@ -261,7 +261,7 @@ FW 和 TW 是我们对 YuE2 3B 的两个微调的代号：第一波（First Wave
 
 - Linux，或测试版的 Windows 11，以及支持 CUDA 的 NVIDIA 显卡。24 GB 可运行全部（BF16 合成，bf16 训练）；较小显卡使用较小的模型副本（Q8_0 3.8 GB、Q6_K、Q5_K_M）。LoRA 训练：YuE2 3B 在 rank 16 时需要 16 GB，4.6B 需要 24 GB。
 - Intel Arc 显卡以测试版运行引擎（我们自己的工作室每天都在 Arc Pro B50 上唱歌，但尚无他人告知其使用情况；oneAPI，`./build.sh --sycl`），在引擎 → GPU 中选为工作室的显卡：所有模式的歌曲、适配器、扩展；训练、画室和精修室的 GPU 步骤仍依赖 NVIDIA（[INSTALL.md › Intel Arc（测试版）](INSTALL.md#intel-arc-beta)）。
-- **AMD（测试版，Vulkan）**：AMD Radeon 显卡或其他 Vulkan GPU 可通过 ggml 的 Vulkan 后端运行引擎，无需 ROCm：Linux 下 `./build.sh --vulkan`，自 2.1.0 起 Windows zip 中为 `engine\vulkan`。这是测试版，在 AMD 显卡上确实能唱：[SoniC](https://github.com/PrEzi3) 在 Windows 下用 Radeon RX 7900 XTX 运行了 2.1.0 和 2.1.1，一首 5:26 的歌曲用时 5:43，一首 4:29 的约用时 4:10，两首都用 YuE2-3B（[#19](https://github.com/igrbible/Ruach_Studio/issues/19)）。自 2.2.2 起，声音解码器全程留在显卡上：在这张卡上，一首 4:29 的歌曲解码只需 7 秒，此前为 105 秒。2.2.3 的“AMD：新路径”（一个默认关闭、需手动打开的实验性开关）还没有人在这类显卡上测过；engival 在同型号显卡上使用他们自己的引擎（非本引擎）测试了我们的 x3 解码器：一首 155 秒的歌曲用时 5.0 秒（[STATUS_X3.md](https://github.com/engival/yue2.cpp/blob/HEAD/src/STATUS_X3.md)）。自动模式仅在无 NVIDIA 显卡响应而有 Vulkan GPU 响应时选用它，也可在引擎 → 硬件 → GPU → 计算引擎中手动选择（[INSTALL.md › AMD（测试版，Vulkan）](INSTALL.md#amd-beta-vulkan)、[INSTALL_WINDOWS.md › AMD（测试版，Vulkan）](INSTALL_WINDOWS.md#amd-beta-vulkan)；反馈请提交至 [#19](https://github.com/igrbible/Ruach_Studio/issues/19)）。工作室的监控器无需 NVIDIA 工具即可读取此类显卡：在 Linux 上通过 amdgpu 自身的文件（负载、内存、温度、功耗、占用者），在 Windows 上通过其 GPU 计数器（负载和内存；Windows 不提供温度和功耗），无法读取的数值会显示为短横线并附原因，绝不显示 0 %。
+- **AMD（测试版，Vulkan）**：AMD Radeon 显卡或其他 Vulkan GPU 可通过 ggml 的 Vulkan 后端运行引擎，无需 ROCm：Linux 下 `./build.sh --vulkan`，自 2.1.0 起 Windows zip 中为 `engine\vulkan`。这是测试版，在 AMD 显卡上确实能唱：[SoniC](https://github.com/PrEzi3) 在 Windows 下用 Radeon RX 7900 XTX 运行了 2.1.0 和 2.1.1，一首 5:26 的歌曲用时 5:43，一首 4:29 的约用时 4:10，两首都用 YuE2-3B（[#19](https://github.com/igrbible/Ruach_Studio/issues/19)）。自 2.2.2 起，声音解码器全程留在显卡上：在这张卡上，一首 4:29 的歌曲解码只需 7 秒，此前为 105 秒。2.2.3 的“AMD：新路径”（一个默认关闭、需手动打开的实验性开关）在这张卡上，用 BF16 的 YuE2-RS-FTW-4.6B 唱一首约 4:08 的歌曲，从 545 秒降到 296 秒；其他 AMD 显卡还没有人试过。engival 在同型号显卡上使用他们自己的引擎（非本引擎）测试了我们的 x3 解码器：一首 155 秒的歌曲用时 5.0 秒（[STATUS_X3.md](https://github.com/engival/yue2.cpp/blob/HEAD/src/STATUS_X3.md)）。自动模式仅在无 NVIDIA 显卡响应而有 Vulkan GPU 响应时选用它，也可在引擎 → 硬件 → GPU → 计算引擎中手动选择（[INSTALL.md › AMD（测试版，Vulkan）](INSTALL.md#amd-beta-vulkan)、[INSTALL_WINDOWS.md › AMD（测试版，Vulkan）](INSTALL_WINDOWS.md#amd-beta-vulkan)；反馈请提交至 [#19](https://github.com/igrbible/Ruach_Studio/issues/19)）。工作室的监控器无需 NVIDIA 工具即可读取此类显卡：在 Linux 上通过 amdgpu 自身的文件（负载、内存、温度、功耗、占用者），在 Windows 上通过其 GPU 计数器（负载和内存；Windows 不提供温度和功耗），无法读取的数值会显示为短横线并附原因，绝不显示 0 %。
 - 安装所需磁盘空间：16 GB 或更小显存的显卡约 30.4 GB，24 GB 显卡约 33.7 GB，逐文件计算：程序 0.9 GB，两个 Python 环境 16.5 GB，模型 13.0 或 16.3 GB（YuE2-RS-FTW-4.6B v2、m-a-p 的 YuE2-3B、两个解码器和转录器）；其他房间仅在使用时下载，全部下载需 131 至 249 GB：[下载内容](#what-it-downloads) 列出了各部分。你的录音需要更多空间。
 - CUDA toolkit 12.8、`git`、`cmake`、`gcc`/`g++`、`python3.12`、`ffmpeg`、`curl`。FLAC 无需额外依赖：引擎自行编码，精修室和导出通过 ffmpeg。
 - 仅测试需要：`flac` 和 `metaflac`（`sudo apt install flac`）用于 FLAC 测试，以对照参考编码器检查引擎编码器；Node.js 22+ 和 Chrome 或 Chromium 用于页面测试。

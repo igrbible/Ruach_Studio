@@ -97,8 +97,11 @@ check(c == 409 and j["ask"] == "sure" and call("POST", "station", {"stream": {"b
 check(call("POST", "station", {"page": {"donate": {"on": True, "url": "https://pay.example/x", "words": "Thanks"}}})[0] == 409, "so is the donation's address")
 call("POST", "station", {"stream": {"bind": "local", "upload_mbit": 20}, "sure": True})
 check(S.station()["stream"]["seats"] == 104, "a line of 20 Mbit/s holds about a hundred")
-for r, b in (("author", {"op": "on"}), ("dj", {}), ("live", {}), ("mic", {}), ("station", {"author": {"on": True}}), ("channel", {"c": C, "fields": {"dj": {"on": True}}}), ("chain", {"c": C, "chain": "hardware"})):
+for r, b in (("author", {"op": "on"}), ("live", {}), ("mic", {}), ("station", {"author": {"on": True}}), ("chain", {"c": C, "chain": "hardware"})):
     check(call("POST", r, b)[0] == 501, f"{r}: a later stage says so")
+c, j, _ = call("POST", "channel", {"c": C, "fields": {"dj": {"on": True}}})
+check(c == 400 and "Narrator" in j["error"] and S.channel(C)["dj"]["on"] is False, "a host with no Narrator in the Studio: said before he is on (HERESY 3566; the rest in test_radio_dj.py)")
+check(call("GET", "dj", peer=GUEST, q={"c": C})[0] == 401 and call("POST", "dj", {"c": C, "op": "hear"}, GUEST)[0] == 401, "  his page and his voice are the owner's")
 check(set(radio.CHANNEL["sing"]) == {"model", "decoder", "voice", "way", "score", "score_again", "preset", "length", "takes", "loras"} and
       call("POST", "channel", {"c": C, "fields": {"sing": {"way": "direct", "voice": {"sung": 0, "instrumental": 100}}}})[0] == 200, "how the Musician sings for a channel: the fields stand and are kept")
 

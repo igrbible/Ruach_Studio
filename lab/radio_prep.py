@@ -522,16 +522,171 @@ def air_title(raw):
     return " · ".join(dict.fromkeys(keep)) if keep else s
 
 
-# HERESY 3519: the names of models the world may read; any other is «YuE2», so no working name of a merge is ever said
-PUBLIC_MODEL = re.compile(r"^(?:YuE2-)?((?:RS-FTW-4\.6B(?:[-_]v2)?)|(?:RS-(?:FW|TW)-\d\.\dx\d\.\d+)|3B)?(?:-?" + _QUANT + r")?$")
+# HERESY 3565: the names of models the world may read are those that are really published: our own rows of the Studio's registry of weights (heresy/weights-registry.tsv, the
+# one lab/weights_sums.py reads) out of repositories the Studio fetches from (heresy/hf-revisions.txt), and not marked private there: the registry holds all of our account,
+# what is not out yet as well. Any other is «YuE2», so no working name of a merge is ever said, whatever its shape
+MODEL_FILE = re.compile(r"^YuE2-(?!Vae|.*EAGLE|.*draft)(.+?)-" + _QUANT + r"\.(?:gguf|safetensors)$", re.I)
+_MODELS = {}
 
 
-def public_model(name):
-    m = PUBLIC_MODEL.match(str(name or "").strip())
-    if not m or not str(name or "").strip():
-        return "YuE2"
-    core = (m.group(1) or "3B").replace("_", "-")
-    return "YuE2-" + core
+def public_models(kit):
+    """{the name's core: the name for the world}: «» → YuE2-3B, «RS-FTW-4.6B» → YuE2-RS-FTW-4.6B, «RS-FTW-4.6B-v2» of a repository named so"""
+    p, pins = Path(kit) / "heresy" / "weights-registry.tsv", Path(kit) / "heresy" / "hf-revisions.txt"
+    stamp = (_mtime(p), _mtime(pins))
+    hit = _MODELS.get(p)
+    if hit and hit[0] == stamp:
+        return hit[1]
+    out = {}
+    try:
+        rows = p.read_text(encoding="utf-8").splitlines()
+        fetched = {x.split()[0].split("#")[0] for x in pins.read_text(encoding="utf-8").splitlines() if x.strip() and not x.startswith("#")}
+    except OSError:
+        rows, fetched = [], set()
+    for r in rows:
+        f = r.split("\t")
+        m = MODEL_FILE.match(f[0]) if len(f) > 4 and f[3] == "ours" and f[4].split("@")[0] in fetched and "private" not in f[6:] else None
+        if m:
+            core = re.sub(r"^3B-?", "", m.group(1))
+            out[core.lower()] = "YuE2-" + (core or "3B")
+            v = re.search(r"_(v\d+)@", f[4])
+            if v:
+                out[f"{core}-{v.group(1)}".lower()] = f"YuE2-{core}-{v.group(1)}"
+    _MODELS[p] = (stamp, out)
+    return out
+
+
+def public_model(name, kit=None):
+    """what the world reads of the model that sang; "" for what no model sang (a recording brought in, a reading)"""
+    s = str(name or "").strip()
+    if s in ("import", "reader", "daw"):
+        return ""
+    core = re.sub(r"(?:^|-)" + _QUANT + "$", "", re.sub(r"^(?:YuE2(?:-|$))?(?:3B(?:-|$))?", "", s)).replace("_", "-").lower()
+    return public_models(kit or Path(__file__).resolve().parent.parent).get(core, "YuE2") if s and s != "YuE2" else "YuE2"
+
+
+# HERESY 3565: what a song is, in a few words. The Style field is the owner's own writing and never goes out; only words of a closed list do (the listeners' page has it
+# in thirteen languages: radio-public/styles.json)
+STYLES = tuple(Path(__file__).resolve().parent.parent / "build" / "tools" / d / "radio-public" / "styles.json" for d in ("console", "public"))
+_STYLES = {}
+_NO = re.compile(r"(?:no|not|without|nothing|never)\b")
+# a longer tag says what the song is only up to «with», «from», «over a»…, and says it of a part of the song alone when it speaks of drums, pads, an accent: «ambient pads» are no ambient
+_HEAD = re.compile(r":| (?:with|from|over|in|by|across|behind|between|on|sung|played) ")
+_PART = re.compile(r"\b(?:pads?|drums?|drumming|guitars?|strings?|pianos?|samples?|brushes|synths?|bass|basslines?|chords?|licks|pauses?|silence|build|drop|texture|vibe|influences?|accent|aesthetic|production|drones?|pulse)\b")
+_LANGUAGES = ("latin", "arabic")                           # the first word of a Style is as a rule the language it is sung in
+
+
+def styles():
+    """(the words of the list, {a name of one, its own or another: the word}, a pattern that finds them inside a longer tag)"""
+    p = next((p for p in STYLES if p.is_file()), None)
+    stamp = p and _mtime(p)
+    if _STYLES.get("stamp") != stamp or "got" not in _STYLES:
+        words = {k: v for k, v in (get_json(p).get("words") if p else None or {}).items() if isinstance(v, dict)} if p else {}
+        names = {x: k for k, v in words.items() for x in [k, *(v.get("also") or [])]}
+        whole = set(get_json(p).get("whole") or []) if p else set()
+        inside = sorted((x for x, k in names.items() if x not in whole and (words[k]["kind"] != "mood" and len(x) > 3 or x in ("pop", "rap"))), key=len, reverse=True)
+        _STYLES.update(stamp=stamp, got=(words, names, re.compile(r"(?<![\w-])(?:" + "|".join(map(re.escape, inside)) + r")(?![\w-])") if inside else None))
+    return _STYLES["got"]
+
+
+def style_words(style, inst=None):
+    """(at most three words of the list, the mood of the song's scene) out of a Style field"""
+    words, names, inside = styles()
+    if str(style or "").lower().startswith("imported:"):                        # a file's name, no style
+        return [], ""
+    got = {"genre": [], "voice": [], "instrument": [], "mood": []}
+    tags = [x for x in (re.sub(r"\s+", " ", x).strip() for x in re.split(r"[,;|\n/.()]", str(style or "").lower())) if x]
+    for tag in tags:
+        if _NO.match(tag) or tag in _LANGUAGES and tag == tags[0]:
+            continue
+        one, head = names.get(tag) or names.get(tag.replace("-", " ")), _HEAD.split(tag)[0]
+        hits = [one] if one else [names[m[0]] for m in inside.finditer(tag) if (len(tag) < 80 if words[names[m[0]]]["kind"] != "genre" else m.end() <= len(head) < 60 and not _PART.search(head[m.end():]))][:2] if inside else []
+        for k in hits[:1] + [k for k in hits[1:] if words[k]["kind"] != words[hits[0]]["kind"]]:      # «greek strings» of a sambuca are no second instrument
+            rows = got[words[k]["kind"]]
+            if k not in rows and not any(k in x.split() for x in rows):
+                rows[:] = [x for x in rows if x not in k.split()] + [k]
+    g, v, i, m = got["genre"], got["voice"], got["instrument"], got["mood"]
+    if "latin" in g and {"chant", "requiem", "sacred folk", "hymn", "psalm", "classical", "opera"} & set(g):      # the language of a Mass, not the dances of Latin America
+        g.remove("latin")
+    if inst or "instrumental" in v:
+        out = (g[:1] + ["instrumental"] + i)[:3]
+    else:
+        both = "female vocal" in v and "male vocal" in v
+        v = ["duet"] if both else sorted((x for x in v if x != "instrumental"), key=lambda x: (x in ("male vocal", "female vocal"), v.index(x)))
+        out = (g[:2] + v[:1] + m + i)[:3]
+    mood = next((words[k].get("mood") for k in (g + i if not inst else i + g) + m if words[k].get("mood")), "")
+    return out, mood
+
+
+# HERESY 3565: a song that goes out under a working name («Gospel», «Ring 13 · Pop opera, tenor») and the name its own words would give it
+_TITLE_TAG = re.compile(r"^\s*\[([^\]\n]*)\]\s*$")
+_CUT = re.compile(r"[,;:.!?…—–]| - |\s\|\s")
+
+
+def _plain(s):
+    """letters alone, no stress marks and no case: what two spellings of one name share"""
+    return re.sub(r"[\W_]+", " ", "".join(c for c in unicodedata.normalize("NFD", str(s or "").lower()) if not unicodedata.combining(c))).strip()
+
+
+def _known():
+    """every word that only names a kind of music, in the thirteen languages of the list, by its first five letters"""
+    words, names, _ = styles()
+    if _STYLES.get("known_of") is not words:
+        out = {_plain(x) for x in names} | {_plain(x) for v in words.values() for k, x in v.items() if k not in ("kind", "mood", "also")}
+        _STYLES.update(known_of=words, known={w[:5] for x in out for w in x.split() if len(w) > 2} | {"a", "и", "с", "the", "and", "with", "for", "v2", "v1"})
+    return _STYLES["known"]
+
+
+def working_name(raw, aired, lyrics):
+    """whether a title says only what kind of song it is, or what test it was made for, and not its name: nothing of it is sung"""
+    sung, a = _plain(lyrics), _plain(aired)
+    if not sung or not a or len(sung) < 40:
+        return False
+    if a in sung or any(len(x) > 3 and _plain(x) in sung for x in re.split(r" · |[(),:]", str(aired)) if len(_plain(x).split()) > 1):
+        return False
+    words = a.split()
+    long_, there = [w for w in words if len(w) > 3], set(sung.split())
+    if long_ and sum(w in there for w in long_) * 2 >= len(long_):              # half of it is sung somewhere in the song
+        return False
+    known = sum(1 for w in words if w[:5] in _known() or w.isdigit())
+    return known * 2 >= len(words) or _plain(raw) != a and known > 0 or bool(re.fullmatch(r"(?:untitled|new song|без названия|новая песня)?[\s\d]*", a))
+
+
+def song_name(line):
+    """a line of a song as its title: its first thought, eight words at most, no stress marks, no mark at its end"""
+    s = re.sub(r"\([^)]*\)|\[[^\]]*\]|[\"«»„“”*_#]", " ", str(line or ""))
+    s = unicodedata.normalize("NFC", re.sub("(?<=[Ѐ-ӿ])\u0301", "", unicodedata.normalize("NFD", s)))
+    parts = [re.sub(r"\s+", " ", x).strip(" -'’") for x in _CUT.split(s)]
+    parts = [x for x in parts if x]
+    if not parts:
+        return ""
+    out = parts[0] if len(parts[0]) > 9 or len(parts) < 2 else f"{parts[0]}, {parts[1]}"
+    spaced = " " in out
+    if len(out.split()) > 8 or len(out) > 60:
+        out = " ".join(out[:61].rsplit(" ", 1)[0].split()[:8]) if spaced else out[:24]
+    return out[:1].upper() + out[1:] if len(set(_plain(out)) - {" "}) > 3 else ""      # «Oh, oh» is no name
+
+
+def names_of(lyrics):
+    """what a song could be called by its own words: [(the name, "chorus" | "often" | "first")], the chorus's first line first"""
+    rows, tag = [], ""
+    for ln in str(lyrics or "").splitlines():
+        m = _TITLE_TAG.match(ln)
+        if m:
+            tag = m.group(1).lower()
+        elif ln.strip():
+            rows.append((tag, ln.strip()))
+    count = {}
+    for _, ln in rows:
+        count[_plain(ln)] = count.get(_plain(ln), 0) + 1
+    often = max(rows, key=lambda r: count[_plain(r[1])], default=None)
+    out, seen = [], set()
+    for how, ln in (("chorus", next((ln for t, ln in rows if t.startswith(("chorus", "refrain", "hook"))), "")),
+                    ("often", often[1] if often and count[_plain(often[1])] > 1 else ""), ("first", rows[0][1] if rows else "")):
+        n = song_name(ln)
+        if n and _plain(n) not in seen:
+            seen.add(_plain(n))
+            out.append((n, how))
+    return out
 
 
 def path_ok(folder, rel):

@@ -279,13 +279,16 @@ class Feed:
             ch.edge_have = {x for x in s.get("have") or [] if isinstance(x, str) and re.fullmatch(r"[0-9a-f]{16}", x)}
             seq = ch.edge.get("seq", 0)
             rows = [h for h in (s.get("heard") or [])[:60] if isinstance(h, dict)]
-            known = {h["id"] for h in ch.heard}
+            known = {h["id"]: {k: v for k, v in h.items() if k != "n"} for h in ch.heard}
             for h in rows:
                 seq = max(seq, num(h.get("seq"), 1 << 50))
-                if not re.fullmatch(r"[0-9a-f]{8,64}", str(h.get("id"))) or h["id"] in known:        # a server whose count began anew tells all it holds: once is enough
+                if not re.fullmatch(r"[0-9a-f]{8,64}", str(h.get("id"))):
+                    continue
+                row = dict({k: num(h.get(k)) for k in ("start", "end", "of", "kept", "nets", "hearts", "love_nets")}, id=h["id"])
+                if known.get(h["id"]) == row:                      # a server whose count began anew tells all it holds: once is enough. What changed since (a late heart, a song that went on) is told anew (HERESY 3565)
                     continue
                 ch.seq += 1
-                ch.heard.append(dict({k: num(h.get(k)) for k in ("start", "end", "of", "kept", "nets", "hearts", "love_nets")}, id=h["id"], n=ch.seq))
+                ch.heard.append(dict(row, n=ch.seq))
             if "seq" in s:                                 # the server's own count, also when it is behind what was known
                 seq = num(s["seq"], 1 << 50)
             ch.edge = {"asked": True, "listeners": num(s.get("listeners")), "seq": seq, "standing": s.get("standing") is True}

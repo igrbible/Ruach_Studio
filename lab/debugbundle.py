@@ -209,7 +209,7 @@ def secret_keys(events):
 # Windows' RuachStudio.exe logs\\lab.log and logs\\engine.log (rotated into lab.1.log, engine.1.log), macOS's RuachStudio.command
 # tmp/logs/lab.log and tmp/logs/engine.log (Pinokio's launcher/lab.sh and studio.sh wrote there too until HERESY 2988). Their lines carry no time of their own: the tail is taken, at most LOG_TAIL
 # bytes a service, the rotated file's end before the current one's
-LOG_FILES = {"ruach-studio": ("engine.log", "studio.log"), "heresy-lab": ("lab.log",)}
+LOG_FILES = {"ruach-studio": ("engine.log", "studio.log"), "heresy-lab": ("lab.log",), "ruach-radio": ("radio.log",)}   # HERESY 3555: the Broadcaster's keeper
 LOG_DIRS = ("logs", "tmp/logs")
 LOG_TAIL = 1_500_000
 
@@ -256,6 +256,51 @@ def journal(unit, since_s, kit=None):
     return said
 
 
+CHILD_TAIL = 300_000
+
+
+def radio_logs(kit, since_s, sc):
+    """HERESY 3555 (the Windows 11 machine of 28.12.2026: the page's journal said nothing of the Broadcaster): the keeper's log, then what the tower and
+    the air of each channel said, a channel by a mark (ch#…) and never its name; "" where there is no station. Not the logs of a stream sent
+    elsewhere (send-*.log, feed.log): where to is the owner's own matter, and the README says they are left out."""
+    root = Path(kit) / "user" / "radio"
+    ids = sorted((p.name for p in (root / "channels").iterdir() if p.is_dir()), key=len, reverse=True) if (root / "channels").is_dir() else []
+    logs = sorted((root / "run" / "log").glob("air-*.log")) if (root / "run" / "log").is_dir() else []
+    if not ids and not logs:
+        return ""
+    ids += [p.stem[4:] for p in logs if p.stem[4:] not in ids and not p.stem.endswith(".old")]
+    names = {}
+    for c in ids:
+        try:
+            names[c] = str(json.loads((root / "channels" / c / "channel.json").read_text(encoding="utf-8")).get("name") or "")
+        except (OSError, ValueError, AttributeError):
+            pass
+    try:
+        names["\0station"] = str(json.loads((root / "station.json").read_text(encoding="utf-8")).get("name") or "")
+    except (OSError, ValueError, AttributeError):
+        pass
+    parts = [journal("ruach-radio", since_s, kit)]
+    for p in [root / "run" / "log" / "tower.log"] + [p for p in logs if not p.stem.endswith(".old")]:
+        try:
+            with open(p, "rb") as f:
+                f.seek(0, 2)
+                n = f.tell()
+                f.seek(max(0, n - CHILD_TAIL))
+                t = f.read().decode("utf-8", errors="replace")
+        except OSError:
+            continue
+        if n > CHILD_TAIL and "\n" in t:
+            t = t.split("\n", 1)[1]
+        parts.append(f"\n── {p.stem if p.stem == 'tower' else 'air ' + p.stem[4:]}\n" + (t or "(nothing said)\n"))
+    text = "".join(parts)
+    for c in sorted(ids, key=len, reverse=True):               # «air:rock», «[air rock]», «/rock/live.mp3»: only where a channel is meant, whatever its name
+        text = re.sub(r"((?<![\w-])(?:air|send|feed)[: ]|/)" + re.escape(c) + r"(?![\w-])", lambda m, c=c: m.group(1) + sc.mark("ch", c), text)
+    for c, w in sorted(names.items(), key=lambda x: -len(x[1])):
+        if len(w) >= 2:
+            text = re.sub(r"(?<!\w)" + re.escape(w) + r"(?!\w)", lambda m, c=c: sc.mark("ch", c), text)
+    return text
+
+
 def titles_of(outputs):
     """The takes' titles: what the journal hides beside their names (a name is caught by its shape)."""
     out = []
@@ -285,11 +330,15 @@ def bundle(kit, outputs, data, workspaces=(), machine=None):
               "cpus": os.cpu_count(), "made": time.strftime("%Y-%m-%d %H:%M:%S %Z"), "hours": round(since / 3600, 1), "gpus": machine or {}}
     files = {"page.json": sc.text(page), "studio.log": sc.text(journal("ruach-studio", since, kit)), "lab.log": sc.text(journal("heresy-lab", since, kit)),
              "system.json": sc.text(json.dumps(system, ensure_ascii=False, indent=1))}
+    air = radio_logs(kit, since, sc)                       # HERESY 3555
+    if air:
+        files["radio.log"] = sc.text(air)
     files["README.md"] = ("# A Ruach Studio debug journal\n\nMade on " + system["made"] + " for the last " + str(system["hours"]) + " hours.\n\n"
                           "- page.json: the page's events: clicks and right-clicks (where, and what was pressed, by its id), keys pressed with Ctrl, Alt or "
                           "as commands (never what was typed), the rooms and windows opened, the requests to the Studio (method, path, status, time; no "
                           "values), the page's errors.\n- studio.log, lab.log: the Studio's and the lab's own logs of the same hours (where they run without systemd: "
-                          "the end of their own log files).\n- system.json: the "
+                          "the end of their own log files).\n" + ("- radio.log: the Broadcaster's own: its keeper, its tower and the air of each channel, the channels as marks (ch#…); "
+                          "the log of a stream sent to another place is left out.\n" if air else "") + "- system.json: the "
                           "Studio's version, the system, the cards.\n\nScrubbed before it was made: every style, lyrics, title, score and note cut out whole, "
                           "the home folder and the user's name, the machine's name and addresses, mails, keys and tokens, the values of every address's "
                           "query, the takes' names and titles and the workspaces' names (each a mark like take#1a2b3c, the same mark for the same name "

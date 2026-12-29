@@ -28,7 +28,7 @@ def main(console, public, lab):
     console, public, lab = Path(console), Path(public), Path(lab)
     html = (console / "radio.html").read_text(encoding="utf-8")
     css = faces(console, lab) + "\n" + (console / "heresy-radio.css").read_text(encoding="utf-8")
-    js = [(console / f).read_text(encoding="utf-8") for f in ("radio-public/scenes.js", "heresy-radio-i18n.js", "heresy-radio.js")]
+    js = [(console / f).read_text(encoding="utf-8") for f in ("radio-public/scenes.js", "heresy-radio-qr.js", "heresy-radio-i18n.js", "heresy-radio.js")]
     for text, end in [(css, "</style")] + [(j, "</script") for j in js]:
         if end in text.lower():
             sys.exit(f"a part of the Broadcaster's page holds {end}>, which would end its block")

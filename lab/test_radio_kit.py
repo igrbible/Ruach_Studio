@@ -1,7 +1,13 @@
-"""HERESY 3519 · what the Radio's tests share: a listener, an air that gives a tone in time, a request sent as it is written. No test by itself."""
+"""HERESY 3519 · what the Radio's tests share: a listener, an air that gives a tone in time, a request sent as it is written. No test by itself.
+HERESY 3565: begun by itself (test_radio_kit.py PUBLIC-FOLDER) it is a station for the listeners' page to be tried on (tools/check-radio-page.mjs): a real tower
+with two channels whose songs are rising tones, 400 Hz and 40 more every second, so that whoever hears one knows how far it is. It says its port and obeys
+words on its input: voice NAME SECONDS (the host alone) · over NAME SECONDS (over the next song's beginning) · cut (every line breaks) · dark SECONDS (the tower goes and comes back) · page {json} · end"""
 import json
+import os
 import socket
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 
@@ -110,3 +116,108 @@ def hear(s, seconds, first=b""):
         except socket.timeout:
             pass
     return b
+
+
+# ------------------------------------------------------------------ a station for the page (HERESY 3565)
+SONGS = [("Iron morning", ["industrial metal", "male vocal", "dark"], "hard"), ("The lamp", ["folk", "female vocal", "tender"], "folk"), ("Iron evening", ["industrial metal", "male vocal"], "hard"),
+         ("Quiet water", ["bossa nova", "female vocal", "warm"], "calm"), ("", [], ""), ("Iron night", ["heavy metal", "male vocal"], "hard"), ("A long way home", ["gospel", "choir"], "sacred")]
+
+
+def sweep(seconds):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-f", "lavfi", "-i", f"aevalsrc=(0.3*sin(2*PI*(400*t+20*t*t))+0.12*random(0))*(0.55+0.45*sin(4*t)):s=48000:d={seconds}", "-ac", "2", "-b:a", "128k",
+                          "-c:a", "libmp3lame", "-reservoir", "0", "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3", "pipe:1"], capture_output=True, check=True).stdout
+    return raw[:len(raw) // 384 * 384]
+
+
+def stand(public, seconds=24):
+    work = tempfile.mkdtemp(prefix="radio-page-")
+    token, beat, me = os.path.join(work, "token"), os.path.join(work, "beat.json"), tw.__file__
+    with open(token, "w", encoding="ascii") as f:
+        f.write("t" * 32)
+    port, proc, hold = [0], [None], threading.Lock()
+
+    def begin():
+        proc[0] = subprocess.Popen([sys.executable, "-c", f"import sys; sys.path.insert(0, {os.path.dirname(me)!r}); import radio_tower as t; t.HEART_S = 8.0; sys.exit(t.main(sys.argv[1:]))", "--port", str(port[0]), "--token-file", token, "--public", public, "--beat", beat], stderr=subprocess.DEVNULL)
+        end = time.monotonic() + 20
+        while time.monotonic() < end:
+            try:
+                with open(beat, encoding="utf-8") as f:
+                    j = json.load(f)
+                if j["pid"] == proc[0].pid and j["port"]:
+                    port[0] = j["port"]
+                    return j["intake"]
+            except (OSError, ValueError, KeyError):
+                pass
+            time.sleep(0.05)
+        raise SystemExit("the tower did not begin")
+    songs = {k: sweep(k) for k in (seconds, 5)}
+    intake, page = [begin()], [{"name": "A station", "theme": "night", "count": "always", "words": True, "order": ["rock", "hall"]}]
+    said, over = {"rock": [], "hall": []}, {}
+
+    class Channel(threading.Thread):
+        def __init__(self, cid, at):
+            super().__init__(daemon=True)
+            self.cid, self.n, self.k, self.s, self.last = cid, 0, at, None, b""
+            self.run_id = tw.secrets.token_hex(3)
+            self.start()
+
+        def give(self, m):
+            try:
+                if self.s is None:
+                    self.s = socket.create_connection(("127.0.0.1", intake[0]), timeout=5)
+                    self.s.sendall((json.dumps({"token": "t" * 32, "c": self.cid}) + "\n").encode() + tw.pack_json(b"H", {"run": self.run_id, "name": self.cid.title(), "line": "songs of the test", "colour": "teal" if self.cid == "hall" else "gold"})
+                                   + tw.pack_json(b"P", page[0]) + self.last)
+                self.s.sendall(m)
+            except OSError:
+                self.s = None
+
+        def piece(self, n, frames, t0):
+            self.last = tw.pack_json(b"N", dict(n, id=tw.secrets.token_hex(6), frame=self.n))
+            self.give(self.last)
+            for a in range(0, len(frames), 384 * 8):
+                b = frames[a:a + 384 * 8]
+                self.give(tw.pack_sound(128, self.n, b))
+                self.n += len(b) // 384
+                time.sleep(max(0, t0 + self.n * 0.024 - 1.0 - time.monotonic()))
+
+        def run(self):
+            t0 = time.monotonic()
+            while True:
+                title, style, mood = SONGS[self.k % len(SONGS)]
+                self.k += 1
+                while said[self.cid]:
+                    host, sec = said[self.cid].pop(0)
+                    self.piece({"kind": "voice", "host": host, "seconds": float(sec)}, songs[seconds][:int(float(sec) / 0.024) * 384], t0)
+                frames = songs[seconds if title else 5]
+                host = dict(over) if title and self.cid == "rock" else {}
+                if host:
+                    over.clear()
+                self.piece({"kind": "song" if title else "jingle", "title": title, "style": style, "mood": mood, "model": "YuE2-RS-FTW-4.6B", "words": f"The words of {title}\nand their second line" if title else "",
+                            "seconds": round(len(frames) / 384 * 0.024, 2), **host}, frames, t0)
+    airs = [Channel("rock", 0), Channel("hall", 3)]
+    print(json.dumps({"port": port[0], "seconds": seconds}), flush=True)
+    for ln in sys.stdin:
+        w = ln.split(None, 1)
+        if not w or w[0] == "end":
+            break
+        with hold:
+            rest = w[1].split() if len(w) > 1 else []
+            if w[0] == "voice":
+                said["rock"].append(rest[:2])
+            elif w[0] == "over":
+                over.update(host=rest[0], host_s=float(rest[1]))
+            elif w[0] == "page":
+                page[0].update(json.loads(w[1]))
+                airs[0].give(tw.pack_json(b"P", page[0]))
+            elif w[0] in ("cut", "dark"):
+                proc[0].kill()
+                proc[0].wait()
+                time.sleep(float(rest[0]) if rest else 0)
+                intake[0] = begin()
+        print(json.dumps({"ok": w[0], "port": port[0]}), flush=True)
+    proc[0].kill()
+    __import__("shutil").rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__" and sys.argv[1:]:
+    stand(os.path.abspath(sys.argv[1]))

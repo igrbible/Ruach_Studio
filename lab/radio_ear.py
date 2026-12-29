@@ -111,8 +111,9 @@ class _Line:
         pass
 
 
-def joint(a, b, before=12.0, after=12.0, sound=None):
-    """(a WAV of 48 kHz and 16 bits, the second at which the next song enters). a, b: (path, record) of two songs; sound: the channel's own setting"""
+def joint(a, b, before=12.0, after=12.0, sound=None, words=None):
+    """(a WAV of 48 kHz and 16 bits, the second at which the next song enters). a, b: (path, record) of two songs; sound: the channel's own setting; words:
+    (path, record, whether over the next song's beginning) of what the host says between them: then the second is his first (HERESY 3566)"""
     import numpy as np
     import soundfile as sf
     import onair
@@ -120,7 +121,9 @@ def joint(a, b, before=12.0, after=12.0, sound=None):
     end = rp.on_air(ra, ra["next_at"])
     start = rp.in_file(ra, max(0.0, end - before))
     ra = dict(ra, cue_in=start, cuts=[c for c in ra.get("cuts") or [] if c[0] > start])
-    line = _Line([onair.Deck({"id": "a", "kind": "song"}, pa, ra), onair.Deck({"id": "b", "kind": "song"}, pb, rb)])
+    host = [onair.Deck({"id": "w", "kind": "voice", "over": words[2]}, words[0], words[1])] if words else []
+    line = _Line([onair.Deck({"id": "a", "kind": "song"}, pa, ra)] + host + [onair.Deck({"id": "b", "kind": "song"}, pb, rb)])
+    after += words[1]["cue_out"] if words else 0
     m = onair.Mixer(line)
     m.patient = 0
     enters, out, n = None, [], 0

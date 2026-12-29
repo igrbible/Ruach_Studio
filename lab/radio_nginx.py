@@ -174,7 +174,7 @@ HOW = """The Radio's edge for %(domain)s
 3. In the Studio: the Broadcaster, Page, For the world: the name %(domain)s, then Send the station there.
 4. From this server these must all fail; if one answers, the server sees more of your home than the radio:
      for p in 7777 7443 7780 7781 41870; do curl -m 3 http://ADDRESS-OF-THE-STUDIO:$p/ && echo "port $p answers"; done
-An update of the Studio may bring a newer radio_tower.py: copy it over the old one and restart the unit. The listeners' players come back by themselves.
+An update of the Studio may bring a newer radio_tower.py and a newer page: copy both (radio_tower.py, public/) over the old ones and restart the unit. The listeners' players come back by themselves.
 """
 
 

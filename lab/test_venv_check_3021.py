@@ -5,6 +5,7 @@ extras and unpinned names, a shell script's TORCH and TRANSFORMERS); a local lab
 processor asks for no CUDA wheels; a failed install says how to make the environment by hand.   python3 lab/test_venv_check_3021.py"""
 import base64
 import hashlib
+import os
 import subprocess
 import sys
 import tempfile
@@ -194,5 +195,27 @@ for t in ts:
 check("two checks at once: one installs, the other waits and finds it in place (one install, never two side by side)",
       len(asked) == 1 and inside["most"] == 1 and sorted(bool(x["said"]) for x in res) == [False, True] and venv_check.installed(py2).get("ruachfake-a") == "1.0",
       (asked, inside, res))
+
+# ---- HERESY 3558 (issue #58): an environment that is not ours to change is not changed, and nothing goes into the user's own ~/.local
+subprocess.run([str(py2), "-m", "pip", "install", "-q", "--no-index", "--find-links", str(dist), "--disable-pip-version-check", "--no-deps", "ruachfake-a==2.0"], check=True)
+asked.clear()
+os.environ["RUACH_LAUNCHER"] = "appimage"
+try:
+    r = venv_check.check(".venv", pins2, root2, run=offline, roots=roots2)
+finally:
+    del os.environ["RUACH_LAUNCHER"]
+check("in the AppImage the packages are what the image has: nothing run, nothing said", r["ok"] and r["said"] == "" and not asked, (r, asked))
+sp = next((root2 / ".venv").glob("lib/python3*/site-packages"))
+mode = sp.stat().st_mode
+sp.chmod(0o555)
+try:
+    if not os.access(sp, os.W_OK):                      # root writes everywhere: nothing to see then
+        r = venv_check.check(".venv", pins2, root2, run=offline, roots=roots2)
+        check("an environment closed to writing: said, nothing installed", not r["ok"] and "takes no files" in r["said"] and not asked, (r, asked))
+finally:
+    sp.chmod(mode)
+check("pip never looks at the user's own packages", venv_check.net_env({})["PYTHONNOUSERSITE"] == "1")
+r = venv_check.check(".venv", pins2, root2, run=offline, roots=roots2)
+check("open again: put right as before", r["ok"] and len(asked) == 1, (r, asked))
 print("FAILED: " + ", ".join(bad) if bad else "all passed")
 sys.exit(1 if bad else 0)

@@ -40,6 +40,11 @@ with tempfile.TemporaryDirectory() as tmp:
         check("its folder there: need_whisper passes", True)
     except RuntimeError as e:
         check("its folder there: need_whisper passes", False, e)
+    # HERESY 3556: a failure for want of Whisper, not yet read by anyone, is not told once Whisper is here; any other failure is told as before
+    check("a remembered «not here» is not told once Whisper is here", lab.told_no_more({"status": "failed", "error": WORDS}))
+    check("another failure is told once, as before", not lab.told_no_more({"status": "failed", "error": "Whisper failed: out of memory"}))
+    lab.WHISPER_DIR.rmdir()
+    check("and while Whisper is not here, «not here» is told", not lab.told_no_more({"status": "failed", "error": WORDS}))
 lab.WHISPER_DIR = was
 
 src = (HERE / "lab.py").read_text(encoding="utf-8").split("\n")
@@ -48,6 +53,7 @@ uses = [i for i in turns if any("WHISPER_DIR" in src[k] for k in range(i, min(i 
 guarded = [i for i in uses if "need_whisper()" in src[i - 1] or any("need_whisper()" in src[k] for k in range(max(0, i - 40), i) if src[k].strip().startswith("need_whisper()"))]
 check("every Whisper turn of the lab that runs Whisper's own folder asks need_whisper before it (" + str(len(uses)) + " of them)", len(uses) >= 3 and guarded == uses,
       [i + 1 for i in uses if i not in guarded])
+check("the lyrics check and the karaoke timing both ask it before they tell a kept failure (3556)", "\n".join(src).count("if not told_no_more(job):") == 2)
 rd = (HERE / "reader.py").read_text(encoding="utf-8")
 check("the Narrator's transcription and its ear say the same words", rd.count('"' + WORDS + '"') == 2, rd.count(WORDS))
 print(f"\ntest_whisper_missing_2955  {passed} passed, {failed} failed")

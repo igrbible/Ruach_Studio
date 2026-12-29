@@ -5,6 +5,7 @@ import base64
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import socket
@@ -122,7 +123,7 @@ take("longer", 300, 500)
 ice = Ice()
 SEND = {"on": True, "url": f"http://127.0.0.1:{ice.port}", "mount": "/live", "user": "source", "kbps": 192, "artist": ""}
 write()
-rk.put(R / "station.json", {"name": "My Station", "stream": {"port": PORT}, "page": {"ai_line": True}})
+rk.put(R / "station.json", {"name": "My Station", "stream": {"port": PORT}, "page": {"ai_line": True, "count": "always"}})
 PLAN = [item("secret", 45), item("clean", 40), item("longer", 300), item("clean", 40)]
 rk.put(R / "channels" / "a" / "plan.json", {"items": PLAN})
 (T / "build" / "tools" / "console" / "radio-public").mkdir(parents=True)
@@ -138,13 +139,13 @@ s, head, first = tune(PORT, "a")
 
 # ---- the second stream comes and goes under the songs
 one = j("a")["now"]["id"]
-rk.put(R / "station.json", {"name": "My Station", "stream": {"port": PORT, "mp3_192": True}, "page": {"ai_line": True}})
+rk.put(R / "station.json", {"name": "My Station", "stream": {"port": PORT, "mp3_192": True}, "page": {"ai_line": True, "count": "always"}})
 t = until(lambda: ask(PORT, "/a/live-192.mp3", "HEAD")[0] == 200, 15)
 x = socket.create_connection(("127.0.0.1", PORT), timeout=5)
 x.sendall(b"GET /a/live-192.mp3 HTTP/1.1\r\nHost: x\r\n\r\n")
 b = hear(x, 4).partition(b"\r\n\r\n")[2]
 check(t is not None and j("a")["pid"] == pa and j("a")["now"]["id"] == one and tw.frames_ok(b[:len(b) // 576 * 576], 576) and len(b) > 48000, f"the second stream switched on: there in {t} s, and the song plays on ({len(b) // 576} finer frames heard)")
-rk.put(R / "station.json", {"name": "My Station", "stream": {"port": PORT, "mp3_192": False}, "page": {"ai_line": True}})
+rk.put(R / "station.json", {"name": "My Station", "stream": {"port": PORT, "mp3_192": False}, "page": {"ai_line": True, "count": "always"}})
 time.sleep(3)
 b = hear(x, 4)
 check(j("a")["pid"] == pa and j("a")["now"]["id"] == one and len(b) > 20000, "switched off: nobody's song stops")
@@ -269,7 +270,7 @@ p = S.root / "send" / c
 check(r[0] == 200 and p.stat().st_mode & 0o77 == 0 and "right" not in json.dumps([call("GET", "state")[1], call("GET", "channel", q={"c": c})[1], r[1]]), "the password lies apart, the owner's alone, and stands in no answer")
 check({i["take"] for i in S.plan(c)["items"]} == {"clean", "longer"} and call("GET", "state")[1]["channels"][0]["send"]["at_home_by"] == {"lora": 1}, "the line holds only what may go there, and the room says how many do not and why")
 x_ = json.dumps([call("GET", "state", peer="192.0.2.7")[1], call("GET", "channel", q={"c": c}, peer="192.0.2.7")[1]])
-check(str(ice.port) not in x_ and '"on": true' in x_, "a guest of the house sees that it is sent, not where")
+check(not re.search(rf"(?<![0-9a-z.]){ice.port}(?![0-9a-z.])", x_) and '"on": true' in x_, "a guest of the house sees that it is sent, not where")      # the port as a number by itself: its digits may stand in a name of letters and numbers by chance
 check(call("POST", "send/test", {"c": c}) == (200, {"ok": True, "say": "the other station takes this name and password"}), "the line tried")
 with socket.create_server(("127.0.0.1", 0)) as gone:
     nobody = gone.getsockname()[1]

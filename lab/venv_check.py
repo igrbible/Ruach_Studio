@@ -424,6 +424,20 @@ def by_hand(env):
     return "bash lab/install-venv.sh --art" if env == ".venv-art" else "bash lab/install-venv.sh"
 
 
+def kept_out(py):
+    """HERESY 3558 (issue #58, 28.12.2026: in the AppImage pip found the image closed to writing and put torch, audio-separator and others, with --no-deps,
+    into ~/.local/lib/python3.12/site-packages, the user's own; the look, which reads with -I, never saw them and asked again at each start, and the
+    stems found an audio-separator without librosa): whether this environment is not ours to change. "image": the AppImage, whose packages are what its
+    builder chose (no PyTorch); "closed": its site-packages takes no file; "" when it can be put right."""
+    if os.environ.get("RUACH_LAUNCHER") == "appimage":
+        return "image"
+    env = Path(py).parent.parent
+    for d in ([env / "Lib" / "site-packages"] if NT else sorted(env.glob("lib/python3*/site-packages"))):
+        if d.is_dir() and not os.access(d, os.W_OK):
+            return "closed"
+    return ""
+
+
 def check(env, pins, root=ROOT, dry=False, run=subprocess.run, roots=None, say=None):
     """One environment: {env, ok, wrong: [...], installed: [...], said, took}; said "" when all was in place. HERESY 3021 (the review): roots, what the
     environment is made from (roots_of): only those and what they need are looked at, a name with no pin by presence; one check at a time an environment.
@@ -431,6 +445,14 @@ def check(env, pins, root=ROOT, dry=False, run=subprocess.run, roots=None, say=N
     py = python_of(env, root)
     if not py.is_file():
         return {"env": env, "ok": True, "wrong": [], "installed": [], "said": "", "took": 0.0, "absent": True}
+    shut = kept_out(py)                                 # HERESY 3558
+    if shut == "image":
+        return {"env": env, "ok": True, "wrong": [], "installed": [], "said": "", "took": 0.0, "image": True}
+    if shut and not dry:                                # looked at and said, nothing installed: pip would put it into the user's own folder
+        r = _check(env, py, pins, root, True, run, roots, say)
+        if r["said"]:
+            r["said"] += "; this environment takes no files (whose is it?), so nothing was installed"
+        return r
     waiting = (lambda: say(f"{env}: waiting for its other check (the lab's or the start's), which may be putting packages back")) if say else None
     with _Lock(root, env, waiting):                     # the other checker may be installing: waited for, then looked at afresh
         r = _check(env, py, pins, root, dry, run, roots, say)
@@ -445,7 +467,7 @@ def check(env, pins, root=ROOT, dry=False, run=subprocess.run, roots=None, say=N
 # HERESY 3300 (the 2.1.2 Windows VM round 3: on a line of 50-80 KB/s uv gave up on PyTorch's index after its 30 s): a slow line's patience for
 # the pip or uv that puts packages back, as the installers have it (launcher/setup_win.py NET): 300 s for a read (pip's own 15, uv's 30) and
 # five retries; what the user set stays. HERESY 3350 (issue #31): uv four downloads at a time, as setup_win.NET
-NET = {"PIP_DEFAULT_TIMEOUT": "300", "PIP_RETRIES": "5", "UV_HTTP_TIMEOUT": "300", "UV_HTTP_RETRIES": "5", "UV_CONCURRENT_DOWNLOADS": "4"}
+NET = {"PYTHONNOUSERSITE": "1", "PIP_DEFAULT_TIMEOUT": "300", "PIP_RETRIES": "5", "UV_HTTP_TIMEOUT": "300", "UV_HTTP_RETRIES": "5", "UV_CONCURRENT_DOWNLOADS": "4"}
 
 
 def net_env(base=None):

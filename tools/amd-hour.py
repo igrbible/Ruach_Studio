@@ -10,7 +10,7 @@ file, amd-hour/amd-hour-report.txt. Nothing is sent anywhere: read the file, the
 https://github.com/igrbible/Ruach_Studio/issues/19 if you like. It holds the card, its driver, the system's version, the processor's name and
 memory, times and distances in dB; not your name, the computer's name, your folders, your songs or your lyrics (they are never opened).
 
-    --quick        the first half only (about 25 minutes)
+    --quick        the first half only (9 minutes in all on an RX 7900 XTX, an hour on a slow card: less than half of that)
     --device NAME  another GPU of several: Vulkan1 (by itself it takes an AMD card before another maker's)
     --model FILE, --bf16 FILE, --vae FILE     instead of the ones it finds in models/
     --engine DIR   instead of engine\\vulkan (Windows) or build/build-vulkan (Linux)
@@ -91,7 +91,8 @@ def machine():
     say("── the machine")
     say(f"system      {platform.system()} {platform.release()} {platform.version() if WIN else ''} · Python {platform.python_version()}")
     if WIN:
-        ps = ("$o=Get-CimInstance Win32_OperatingSystem; 'windows     '+$o.Caption+' '+$o.Version; "
+        ps = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; "      # HERESY 3559: else the «·» came in the console's own page
+              "$o=Get-CimInstance Win32_OperatingSystem; 'windows     '+$o.Caption+' '+$o.Version; "
               "$c=Get-CimInstance Win32_Processor | Select-Object -First 1; 'processor   '+$c.Name.Trim(); "
               "'memory      '+[math]::Round($o.TotalVisibleMemorySize/1MB)+' GB'; "
               "Get-CimInstance Win32_VideoController | ForEach-Object { 'video       '+$_.Name+' · driver '+$_.DriverVersion }")
@@ -434,7 +435,7 @@ def main():
     o.song = json.loads((HERE / "amd-hour-song.json").read_text(encoding="utf-8"))
     print("Ruach Studio: an hour of a graphics card.\n\nIt sings a few short pieces on the Studio's Vulkan engine and writes one text file with the times.\n"
           "Nothing is sent anywhere. Please close games, browsers with video, and quit the Studio itself (its icon beside the clock, Quit;\n"
-          "on Linux stop start.sh). The card will be busy and warm for about " + ("25 minutes" if o.quick else "an hour") + ". Ctrl-C stops it at any moment.\n")
+          "on Linux stop start.sh). The card will be busy and warm: a fast one for about " + ("5 minutes" if o.quick else "10 minutes") + ", a slow one for up to " + ("25" if o.quick else "60") + ". Ctrl-C stops it at any moment.\n")
     if studio_runs():
         print("The Studio is still running, and its model lies in the card's memory: quit it first for true numbers.\n")
     if not o.yes:

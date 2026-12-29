@@ -2749,7 +2749,7 @@ RuachI18n.add("he", {
 "And its {#0} adapters in loras/?": {"one": "וגם את המתאם שלו ב-loras/ ({0})?", "two": "וגם את המתאמים שלו ב-loras/ ({0})?", "other": "וגם את המתאמים שלו ב-loras/ ({0})?"},
 "And its {#0} adapter in loras/?": {"one": "וגם את המתאם שלו ב-loras/ ({0})?", "two": "וגם את המתאמים שלו ב-loras/ ({0})?", "other": "וגם את המתאמים שלו ב-loras/ ({0})?"},
 "{0} They are in the Musician’s LoRAs now. Take them out with the run (into the trash beside it), or keep them usable in the Musician.": "{0} הם נמצאים עכשיו ב-LoRA של המוזיקאי. להוציא אותם יחד עם ההרצה (לפח, לצידה), או להשאיר אותם זמינים במוזיקאי.",
-"Keep them": "השארה במוזיקאי",
+"Keep them": "השארה",
 "{0} is in the trash with {#1} adapters": "{0} בפח יחד עם מתאמים: {1}",
 "{0} is in the trash with {#1} adapter": "{0} בפח יחד עם מתאמים: {1}",
 "{0} is in the trash": "{0} בפח",
@@ -12045,12 +12045,13 @@ RuachI18n.add("he", {
 // HERESY 3519: the radio: the Broadcaster's button, the headphones of the takes, and what the lab says of a take that may not go out
 "Broadcaster": "שדרן",
 "Broadcaster (experimental)": "שדרן (ניסיוני)",
-"Your own radio: up to eight channels play your songs day and night, on a page of their own for listeners and in any radio player. A room of its own opens from the bar, right of the Librarian, and every take gets headphones: on the air or off it. Off, neither shows; a channel that is on the air plays on until you switch it off in its room": "רדיו משלך: עד שמונה ערוצים משמיעים את השירים שלך יום ולילה, בדף נפרד למאזינים ובכל נגן רדיו. החדר שלו נפתח מהבר, מימין לספרן, ולכל טייק יש אוזניות: בשידור או לא בשידור. לא בשידור: לא רואים אף אחד מהם; ערוץ שכבר בשידור ממשיך להשמיע עד שתכבה אותו בחדר עצמו",
+"Your own radio: up to eight channels play your songs day and night, on a page of their own for listeners and in any radio player. A room of its own opens from the bar, right of the Librarian, and every take gets headphones: on the air or off it. Off, neither shows; a channel that is on the air plays on until you switch it off in its room": "רדיו משלך: עד שמונה ערוצים משמיעים את השירים שלך יום ולילה, בדף נפרד למאזינים ובכל נגן רדיו. החדר שלו נפתח מהבר, משמאל לספרן, ולכל טייק יש אוזניות: בשידור או לא בשידור. לא בשידור: לא רואים אף אחד מהם; ערוץ שכבר בשידור ממשיך להשמיע עד שתכבה אותו בחדר עצמו",
 "The Broadcaster: your own radio, its channels, their songs and their sound, in a window of its own; it plays on when every window is closed": "השדרן: הרדיו שלך, הערוצים שלו, השירים והצליל, בחלון נפרד; הוא ממשיך להשמיע גם כשכל החלונות סגורים",
 "The checked on the air or off it: a channel of the Broadcaster, next in its queue, never": "המסומנים לשידור או לא לשידור: ערוץ של השדרן, הבא בתור שלו, אף פעם",
 "The Broadcaster's room is not open yet: the lab opens it in a moment": "חדר השדרן עדיין לא פתוח: המעבדה תפתח אותו בעוד רגע",
 "The key to the radio": "המפתח לרדיו",
 "What reaches the public wants the owner's key, once a device. On the Studio's own machine open the Broadcaster and press the key at the top. Type the six digits it shows.": "מה שמגיע לציבור דורש את המפתח של הבעלים, פעם אחת לכל מכשיר. במכונה של הסטודיו עצמו לפתוח את השדרן, ללחוץ על המפתח למעלה ולהקליד כאן את שש הספרות שהוא מראה.",
+"No screen on that machine? Ask it from a terminal on this one, the six digits stand after «code»:": "אין מסך למכונה ההיא? אפשר לשאול אותה מהטרמינל כאן: שש הספרות מופיעות אחרי «code»:",
 "Take the key": "לקחת את המפתח",
 "Not taken": "לא נלקח",
 "Not for the air: {0}": "לא לשידור. {0}",
@@ -12480,4 +12481,6 @@ RuachI18n.add("he", {
 "Every {#0} days": "כל {#0} ימים",
 "The trash empties itself after {#0} days": "הפח מתרוקן מעצמו אחרי {#0} ימים",
 "The trash keeps everything until you empty it": "הפח שומר הכול עד שתרוקן אותו",
+// HERESY 3558
+"This needs PyTorch, and this install has none (the AppImage carries none): the Studio installed from git has it, see INSTALL.md": "לזה צריך PyTorch, ובהתקנה הזאת הוא לא נמצא (ה-AppImage בא בלעדיו): הוא נמצא בנפחות שמותקנת מ-git, ראו INSTALL.md",
 });

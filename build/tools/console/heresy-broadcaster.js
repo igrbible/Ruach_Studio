@@ -4,7 +4,7 @@
 //   HeresyBroadcaster.on() · cardBtn(row) · click(name, button) · item(names) · filters() · has(name, channel) · bulk(names) · open() · load()
 (function () {
   "use strict";
-  var S = { on: false, port: null, air: [], channels: [], takes: {}, no: {}, at: 0, asking: null }, KEY = "ruach.radioKey";
+  var S = { on: false, port: null, air: [], channels: [], takes: {}, no: {}, told: {}, at: 0, asking: null }, KEY = "ruach.radioKey";
   var SCOPE = (function () { try { return new URLSearchParams(location.search).get("scope") || ""; } catch (e) { return ""; } })();
   var DOT = { gold: "#dcb552", red: "#f58080", blue: "#82b9e6", green: "#7cc98a", violet: "#bd9df0", teal: "#66c8c0", rose: "#f09ac0", amber: "#f0a35c" };
   function $(id) { return document.getElementById(id); }
@@ -21,14 +21,14 @@
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.ok) return j;
         if (r.status === 401 && j.ask === "pair" && body) return pair().then(function (ok) { return ok ? ask(route, body) : null; });
-        throw Object.assign(new Error(t(j.error || "HTTP " + r.status)), { status: r.status, ask: j.ask });
+        throw Object.assign(new Error(t(j.error || "HTTP " + r.status)), { status: r.status, ask: j.ask, why: j.why });
       });
     });
   }
   // a device that is not the Studio's own machine gets its key once, by the six digits that machine shows in the Broadcaster (the key at the top; More, Devices)
   function pair() {
     keep("");
-    return window.HeresyDialog.prompt(t("The key to the radio") + "\n\n" + t("What reaches the public wants the owner's key, once a device. On the Studio's own machine open the Broadcaster and press the key at the top. Type the six digits it shows."), "", { ok: t("Take the key"), max: 6, placeholder: "000000" }).then(function (code) {
+    return window.HeresyDialog.prompt(t("The key to the radio") + "\n\n" + t("What reaches the public wants the owner's key, once a device. On the Studio's own machine open the Broadcaster and press the key at the top. Type the six digits it shows.") + "\n\n" + t("No screen on that machine? Ask it from a terminal on this one, the six digits stand after «code»:") + "\nssh " + location.hostname.replace(/^\[|\]$/g, "") + " curl -s http://127.0.0.1:" + (S.port || 7780) + "/api/radio/pair", "", { ok: t("Take the key"), max: 6, placeholder: "000000" }).then(function (code) {
       if (code == null || !String(code).trim()) return false;
       return fetch(url("pair"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: String(code).trim(), name: navigator.platform || "" }) }).then(function (r) { return r.json().then(function (j) {
         if (r.ok && j.key) { keep(j.key); return true; }
@@ -76,14 +76,16 @@
       S.asking = null; S.at = Date.now();
       if (!j) return;
       var was = JSON.stringify([S.channels, S.takes, S.no]);
-      S.channels = j.channels; S.takes = j.takes; S.no = j.no;
+      // HERESY 3575: the lab speaks of the takes that stand on a channel; what a hand was told of any other stays, until the lab says something of it or its order is taken
+      Object.keys(j.takes).concat(Object.keys(j.no)).forEach(function (n) { delete S.told[n]; });
+      S.channels = j.channels; S.takes = j.takes; S.no = Object.assign({}, S.told, j.no);
       S.air = j.channels.filter(function (c) { return c.on; }).map(function (c) { return c.id; });
       button();
       if (JSON.stringify([S.channels, S.takes, S.no]) !== was) paintAll();
     }, function () { S.asking = null; });
     return S.asking;
   }
-  function stands(name, c) { return (S.takes[name] || {})[c]; }                                       // "in" · "by" (there by its mark) · "out" · nothing
+  function stands(name, c) { return (S.takes[name] || {})[c]; }                                       // "in" · "by" (there by its mark) · "out" · "no" (tagged, and may not sound) · nothing
   function has(name, c) { return S.channels.some(function (x) { return (!c || x.id === c) && /^(in|by)$/.test(stands(name, x.id) || ""); }); }
   function colour(c) { return DOT[c.colour] || (/^#[0-9a-f]{6}$/i.test(c.colour) ? c.colour : DOT.gold); }
   function faceOf(name) {
@@ -106,28 +108,43 @@
     });
     if ($("collRadio")) $("collRadio").hidden = !S.on || !window.HeresyCollection || !window.HeresyCollection.selected || !window.HeresyCollection.selected().length;
   }
-  function tag(names, c, to) {
+  function byWord(w) { return w && /^(import|cover)$/.test(w.why); }                                     // goes out by the owner's word alone, and the word can be given here
+  function tag(names, c, to, asked) {
     return ask("tag", { takes: names, channel: c, to: to }).then(function (r) {
       if (!r) return;
-      var no = Object.keys(r.no), ch = S.channels.filter(function (x) { return x.id === c; })[0], many = r.tagged.length;
-      if (no.length) S.no = Object.assign({}, S.no, r.no);
-      if (many) say(to === "in" ? (many > 1 ? put("On «{0}»: {1} takes", ch ? ch.name : t("every channel"), many) : put("On «{0}»", ch ? ch.name : t("every channel"))) : many > 1 ? put("Off the air: {0} takes", many) : t("Off the air"));
-      if (no.length) say(no.length > 1 ? put("{0} may not go out. The first: {1}", no.length, t(r.no[no[0]].say)) : put("Not for the air: {0}", t(r.no[no[0]].say)), true);
-      return tags();
+      r.tagged.forEach(function (n) { delete S.told[n]; });
+      Object.keys(r.no).forEach(function (n) { if (byWord(r.no[n])) S.told[n] = r.no[n]; });
+      // HERESY 3575: «say that you have the right» was said where nobody could say it. Asked at once, and what was wanted is done then
+      var want = to === "in" && !asked ? Object.keys(r.no).filter(function (n) { return byWord(r.no[n]); }) : [];
+      return want.length ? rights(want).then(function (yes) { return yes ? tag(names, c, to, true) : report(r, c, to); }) : report(r, c, to);
     }).catch(function (e) { say(e.message, true); });
   }
+  function report(r, c, to) {
+    var no = Object.keys(r.no), ch = S.channels.filter(function (x) { return x.id === c; })[0], many = r.tagged.length;
+    if (no.length) S.no = Object.assign({}, S.no, r.no);
+    if (many) say(to === "in" ? (many > 1 ? put("On «{0}»: {1} takes", ch ? ch.name : t("every channel"), many) : put("On «{0}»", ch ? ch.name : t("every channel"))) : many > 1 ? put("Off the air: {0} takes", many) : t("Off the air"));
+    if (no.length) say(no.length > 1 ? put("{0} may not go out. The first: {1}", no.length, t(r.no[no[0]].say)) : put("Not for the air: {0}", t(r.no[no[0]].say)), true);
+    return tags();
+  }
+  function nextOne(n, c, asked) {                       // the same question here: a recording brought in goes next after his word, not after a search for where to say it
+    return ask("plan", { c: c.id, op: "add", take: n, to: "next" }).catch(function (e) {
+      if (asked || !byWord(e)) throw e;
+      return rights([n]).then(function (yes) { if (!yes) throw e; return nextOne(n, c, true); });
+    });
+  }
   function next(names, c) {
-    return names.reduce(function (p, n) { return p.then(function () { return ask("plan", { c: c.id, op: "add", take: n, to: "next" }); }); }, Promise.resolve())
+    return names.reduce(function (p, n) { return p.then(function () { return nextOne(n, c); }); }, Promise.resolve())
       .then(function (r) { if (r) say(put("It plays next on «{0}»", c.name)); }).catch(function (e) { say(e.message, true); });
   }
   function rights(names) {
-    return window.HeresyDialog.confirm(t("You have the right to broadcast this?") + "\n\n" + t("You say that you may broadcast these recordings: they are yours, or their owner lets you."), { ok: t("Yes, I may") }).then(function (yes) {
-      if (yes) return ask("take", { op: "rights", names: names, on: true, sure: true }).then(function () { say(t("They may go out now")); return tags(); });
-    }).catch(function (e) { say(e.message, true); });
+    return window.HeresyDialog.confirm((names.length > 1 ? put("{0} may not go out. The first: {1}", names.length, t((S.told[names[0]] || S.no[names[0]] || {}).say || "")) + "\n\n" : "") + t("You have the right to broadcast this?") + "\n\n" + t("You say that you may broadcast these recordings: they are yours, or their owner lets you."), { ok: t("Yes, I may") }).then(function (yes) {
+      if (yes) return ask("take", { op: "rights", names: names, on: true, sure: true }).then(function (r) { if (!r) return false; names.forEach(function (n) { delete S.told[n]; delete S.no[n]; }); say(t("They may go out now")); return tags().then(function () { return true; }); });
+      return false;
+    }).catch(function (e) { say(e.message, true); return false; });
   }
   function rows(names) {
     if (!S.channels.length) return [{ ui: "headphones", label: "Make a channel in the Broadcaster", action: open }];
-    var many = names.length > 1, own = names.filter(function (n) { return S.no[n] && /^(import|cover)$/.test(S.no[n].why); }), out = S.channels.map(function (c) {
+    var many = names.length > 1, own = names.filter(function (n) { return byWord(S.no[n]); }), out = S.channels.map(function (c) {
       var all = names.every(function (n) { return has(n, c.id); });
       return { raw: true, icon: "\u25cf", dot: colour(c), label: c.name, checked: all, hint: !many && stands(names[0], c.id) === "by" ? "there by its mark; a click takes it off" : "", action: function () { tag(names, c.id, all ? "out" : "in"); } };
     });
@@ -141,7 +158,7 @@
   function item(names) { return S.on ? { ui: "headphones", icon: "\ud83c\udfa7", label: names.length > 1 ? "Radio: " + names.length : "Radio", items: rows(names) } : null; }
   function click(name, at) {
     if (S.no[name] && !has(name) && !/^(import|cover|silence)$/.test(S.no[name].why)) return say(put("Not for the air: {0}", t(S.no[name].say)), true);
-    if (S.channels.length === 1 && (!S.no[name] || S.no[name].why === "silence")) return tag([name], S.channels[0].id, has(name) ? "out" : "in");
+    if (S.channels.length === 1 && (!S.no[name] || S.no[name].why === "silence" || byWord(S.no[name]))) return tag([name], S.channels[0].id, has(name) ? "out" : "in");
     var r = at.getBoundingClientRect();
     window.HeresyMenu.open(r.left, r.bottom + 4, rows([name]));
   }

@@ -121,8 +121,10 @@ class Deck:
             at = whole - left
             y = f.read(min(SR, left), dtype="float32", always_2d=True) if x is None else x[at:at + min(SR, left)].copy()
             if not len(y):
-                self.why = "short"
-                return False
+                if left > SR // 100:                     # its record is in milliseconds, its file in frames: a hair between them is no broken file (HERESY 3566)
+                    self.why = "short"
+                    return False
+                y = np.zeros((left, 2), np.float32)
             y = y[:, [0, -1]] if y.shape[1] != 2 else y
             if not np.isfinite(y).all():
                 self.why = "damaged"
@@ -336,6 +338,7 @@ class Mixer(threading.Thread):
         return True
 
     def _begin(self, low):
+        self.air.broke = self.cut_why                    # words about a song that did not play to its end are not said (HERESY 3566)
         d = self.air.next_deck(low)
         if d is None:
             return False
@@ -343,14 +346,14 @@ class Mixer(threading.Thread):
         d.start, d.over = at, False
         why, self.cut_why = self.cut_why, None
         first = d
-        if d.item.get("kind") == "voice" and not self.ending:       # words over the next song's intro, when it is long enough
+        if d.item.get("kind") == "voice" and not self.ending and d.item.get("over") is not False:       # words over the next song's intro, when it is long enough (over: false: it is too loud for words)
             s = self.air.next_deck(False, lambda s: s.item.get("kind") == "song" and s.air.get("voice_in") and
                                    rp.on_air(s.air, float(s.air["voice_in"])) * SR >= d.total + (DUCK_S + 1.2) * SR)
             if s is not None:
                 s.start, s.over, d.start, d.over = at, False, at + int((DUCK_S + 0.2) * SR), True
                 s.duck = (at + int(0.2 * SR), d.start, d.start + d.total)
                 self.decks.append(s)
-                self.events.append((at, {"deck": s, "why_before": why}))
+                self.events.append((at, {"deck": s, "why_before": why, "voice": d}))
                 first = s
         self.decks.append(d)
         self.events.append((d.start, {"deck": d, "why_before": why}))
@@ -752,6 +755,7 @@ class Air:
         self.encoders = [Encoder(self, k, self.on_frames) for k in self.rates()]
         self.again = self.term = False
         self.short = False                               # whether what was picked last is no song (a jingle, an interlude)
+        self.last_id, self.broke = "", None              # what was picked last, and why it was cut off, if it was: the host's words want to know (HERESY 3566)
 
     def hi(self):
         return (self.station.get("stream") or {}).get("mp3_192") is True
@@ -862,9 +866,27 @@ class Air:
             return None, "missing" if p is None else "damaged"
         return p, rec
 
+    def silent(self, i, why):
+        """the host's words that are not said (HERESY 3566): the music goes on as if there were none. No fault: a missing word is no trouble of the air"""
+        d = self.opened.pop(i["id"], None)
+        if d is not None:
+            d.close()
+        if i["id"] not in self.done:
+            self.done[i["id"]] = 1
+            self.write_log({"id": i["id"], "title": i.get("title"), "kind": "voice", "class": "voice", "at": round(time.time(), 1), "how": why, "seconds": 0})
+
+    def in_place(self, i):
+        """whether the host's words still stand where they were written for: after that song, played to its end, before that one, and within their time"""
+        t, nxt = time.time(), next((x for x in self.left() if x["id"] != i["id"]), None)
+        if self.broke or (i.get("after") and i["after"] != self.last_id) or (i.get("before") and (nxt is None or nxt["id"] != i["before"])):
+            return False
+        return tw.number(i.get("from"), 0, 1e12, 0) <= t <= tw.number(i.get("until"), 0, 1e12, 1e12)
+
     def lost(self, item, why):
         if item["id"] in self.done:
             return
+        if item.get("kind") == "voice":
+            return self.silent(item, why)
         self.done[item["id"]] = 1
         self.fails += 1
         self.write_log({"id": item["id"], "take": item.get("take"), "title": item.get("title"), "kind": item.get("kind"), "class": item.get("class"),
@@ -938,6 +960,19 @@ class Air:
                         self.opened.pop(i["id"]).close()
                     continue
                 d = self.opened.get(i["id"])
+                if i.get("kind") == "voice" and fits is None:
+                    if not self.in_place(i):
+                        self.silent(i, "dropped")
+                        continue
+                    if (d is not None and d.ended and d.why) or (low and (d is None or not d.ready())):      # a broken or a slow file of his is not waited for
+                        self.silent(i, (d.why if d is not None else "") or "stalled")
+                        continue
+                    n = self.opened.get(i.get("before"))         # the song he names is open and sounds, or he does not name it
+                    if i.get("before") and (n is None or not n.ready()):
+                        if low:
+                            self.silent(i, "dropped")
+                            continue
+                        return None
                 if d is not None and d.failed():
                     self.opened.pop(i["id"]).close()
                     self.lost(i, d.why)
@@ -950,7 +985,7 @@ class Air:
                     break
                 if ok:
                     self.done[i["id"]] = 1
-                    self.mode, self.short = "plan", i.get("kind") in ("jingle", "interlude")
+                    self.mode, self.short, self.last_id = "plan", i.get("kind") in ("jingle", "interlude"), i["id"]
                     return self.opened.pop(i["id"])
                 if not low:
                     return None
@@ -966,7 +1001,7 @@ class Air:
                     d.close()
                 elif d.ready() or (low and d.have >= SR):
                     self.spares.remove(d)
-                    self.fails, self.mode, self.short = 0, "standins", False
+                    self.fails, self.mode, self.short, self.last_id = 0, "standins", False, ""
                     return d
             if self.reserve and not low:
                 return None
@@ -977,7 +1012,7 @@ class Air:
         """mixed ahead and never aired (the owner pressed Next): it goes back to its place"""
         with self.deck_lock:
             self.done.pop(d.item["id"], None)
-            self.short = (self.now or {}).get("kind") in ("jingle", "interlude")
+            self.short, self.last_id = (self.now or {}).get("kind") in ("jingle", "interlude"), (self.now or {}).get("id") or ""
         self.stage.set()
 
     # -- what begins on the air
@@ -1002,8 +1037,11 @@ class Air:
             msgs.append(tw.pack(b"C", cid.encode() + jpg))
         page = self.station.get("page") or {}
         kind = {"standin": "song", "back": "voice", "interlude": "jingle"}.get(it["kind"], it["kind"])      # to the public an interlude is no song: the channel's name stands there
-        msgs.append(tw.pack_json(b"N", {"id": self.now["air"], "kind": kind, "title": it.get("title") or "", "seconds": round(d.next_at / SR, 1),
-                                        "model": it.get("model") or "", "cover": cid, "send": it["kind"] == "back" or it.get("sendable") is True, "words": it.get("words") or "" if page.get("words") is True else ""}))
+        v = d if it["kind"] == "voice" else e.get("voice")      # the host: alone, or over this song's first seconds
+        host = {"host": v.item.get("title") or "", **({"host_s": round((v.start - d.start + v.total) / SR, 1)} if v is not d else {})} if v is not None else {}
+        msgs.append(tw.pack_json(b"N", {"id": self.now["air"], "kind": kind, "title": it.get("title") or "", "seconds": round(d.next_at / SR, 1), "frame": frame, **host,
+                                        "model": rp.public_model(it.get("model"), self.kit) if it.get("model") else "", "style": it.get("style"), "mood": it.get("mood"),
+                                        "cover": cid, "send": it["kind"] == "back" or it.get("sendable") is True, "words": it.get("words") or "" if page.get("words") is True else ""}))
         with self.names_lock:
             self.names.append((frame, msgs))
         self.trim()
@@ -1083,8 +1121,8 @@ class Air:
     def page(self):
         p = self.station.get("page") or {}
         return tw.pack_json(b"P", {"name": self.station.get("name"), "theme": p.get("theme"), "credit": p.get("credit"), "ai_line": p.get("ai_line"),
-                                   "hearts": p.get("hearts"), "donate": p.get("donate"), "fish": p.get("fish"), "contact": p.get("contact"), "schedule": p.get("schedule"),
-                                   "listed": p.get("listed"), "order": self.station.get("order")})
+                                   "hearts": p.get("hearts"), "words": p.get("words") is True, "donate": p.get("donate"), "fish": p.get("fish"), "contact": p.get("contact"), "schedule": p.get("schedule"),
+                                   "listed": p.get("listed"), "count": p.get("count"), "order": self.station.get("order")})
 
     def standin_rows(self):
         out = []
@@ -1093,7 +1131,7 @@ class Air:
             sid = r.get("mp3_id") or rp.get_json(self.root / "back.json").get("id")
             if sid and p.is_file():
                 out.append({"id": sid, "path": str(p), "size": p.stat().st_size, "title": r.get("title") or "", "seconds": round(p.stat().st_size / 16000, 1),
-                            "model": r.get("model") or "", "cover": r.get("cover_id") or "", "kind": r.get("kind") or "song",
+                            "model": rp.public_model(r["model"], self.kit) if r.get("model") else "", "style": r.get("style"), "mood": r.get("mood"), "cover": r.get("cover_id") or "", "kind": r.get("kind") or "song",
                             "send": r.get("kind") == "back" or r.get("send") is True})
         return out
 

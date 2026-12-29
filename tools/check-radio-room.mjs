@@ -28,7 +28,7 @@ check("what is on the air is named, with the time it has left and its reason", (
 check("  the needles move with the sound", await (async () => { const a = new Set(); for (let i = 0; i < 12; i++) { a.add(await ev(`[...document.querySelectorAll(".needle")].map((n) => n.style.transform).join()`)); await sleep(150); } return a.size > 6; })());
 check("  the song's shape and the hand on it", await waitFor(`document.querySelector("#foot polygon") && parseFloat(document.getElementById("cur").style.left) >= 0`, 8000));
 // the queue
-const items = async () => (await api("plan?c=" + A)).j.items;
+const items = async () => (await api("plan?c=" + A)).j.items.filter((i) => i.kind !== "voice");      // the host's words (3566) come and go between the songs and have no grip
 let was = (await items()).filter((i) => !i.soon);
 const third = was[2];
 await ev(`(() => { const r = document.querySelector('.q[data-id="${third.id}"]'); r.querySelector('.act[aria-label="Play it next"]').click(); return true; })()`);
@@ -44,7 +44,7 @@ await waitFor(`!!document.querySelector('.q[data-id="${out.id}"] .act[aria-label
 await ev(`document.querySelector('.q[data-id="${out.id}"] .act[aria-label="Out of the line"]').click()`);
 check("  and one taken out is gone", await (async () => { for (let i = 0; i < 30; i++) { if (!(await items()).some((x) => x.id === out.id)) return true; await sleep(200); } return false; })());
 // the desk
-const tab = (n) => ev(`document.querySelectorAll("#desk .tabs button")[${n}].click()`);
+const tab = (n) => ev(`document.querySelectorAll("#desk .tabs button")[${n ? n + 1 : 0}].click()`);      // the Host stands second since 3566: its own check is check-radio-host.mjs
 await tab(0);
 await ev(`(() => { const i = document.querySelectorAll("#desk input[type=text]")[1]; i.focus(); i.value = "a line of the check"; i.dispatchEvent(new Event("change", { bubbles: true })); i.blur(); })()`);
 check("Station: a field changed is kept by the lab", await (async () => { for (let i = 0; i < 20; i++) { if ((await api("channel?c=" + A)).j.channel.line === "a line of the check") return true; await sleep(200); } return false; })());
@@ -143,6 +143,32 @@ check("  «I wrote to it» keeps the day", await (async () => { for (let i = 0; 
 await ev(`document.querySelectorAll(".found .reg")[1].querySelector("button").click()`);
 check("  pressed again it is forgotten; no list was asked for anything", await (async () => { for (let i = 0; i < 20; i++) { if (!(await api("channel?c=" + A)).j.channel.registers.streema) return hosts.size === 1; await sleep(200); } return false; })(), [...hosts]);
 await key("Escape"); await sleep(300);
+// HERESY 3565: the page on one's phone, how many listen, the names of the songs
+check("On my phone: grey with its reason while only this computer hears the radio, a QR code of the page's address otherwise", await ev(`(() => { const b = [...document.querySelectorAll("#desk .btns button")].find((x) => x.textContent === RadioRoom.t("On my phone")); if (!b) return false; if (b.disabled) return b.title.length > 20; b.click(); const q = document.querySelector(".dlg .qr svg"), u = document.querySelector(".dlg .adr code").textContent; return !!q && q.outerHTML.length > 800 && /\\/${A}$/.test(u); })()`));
+await key("Escape"); await sleep(200);
+check("  the code itself: three corners, its size by the length of the address", await ev(`(() => { const m = RadioQR.matrix("https://radio.example.org/rock"), eye = (r, c) => [0, 1, 2, 3, 4, 5, 6].map((i) => m[r + i].slice(c, c + 7).join("")).join(); return m.length === 29 && new Set([eye(0, 0), eye(0, 22), eye(22, 0)]).size === 1 && RadioQR.matrix("x".repeat(213)).length === 57 && RadioQR.svg("x".repeat(214)) === ""; })()`));
+await click("Always", "#desk");
+check("How many listen: always, as the owner likes", await (async () => { for (let i = 0; i < 20; i++) { if ((await api("station")).j.station.page.count === "always") return true; await sleep(200); } return false; })());
+await click("From three up", "#desk"); await sleep(400);
+const nameless = (await api("names?c=" + A)).j.rows;
+if (nameless.length && nameless[0].names.length) {
+  const r = nameless[0]; await waitFor(`[...document.querySelectorAll("#desk button")].some((b) => b.textContent === "Look at them")`, 6000);
+  await click("Look at them", "#desk"); await waitFor(`!!document.querySelector(".dlg .song.call .chip")`, 6000);
+  const uneven = [];
+  for (const w of [1920, 1280, 390]) {
+    await size(w, w === 390 ? 844 : 1080); await sleep(250);
+    const at = await ev(`[...document.querySelectorAll(".dlg .song.call")].map((r) => { const b = [...r.lastElementChild.querySelectorAll(".ib")].map((x) => x.getBoundingClientRect()); return b.length === 2 && Math.abs(b[0].top - b[1].top) < 1 ? Math.round(b[0].left) : "broken"; })`);
+    if (new Set(at).size !== 1 || at[0] === "broken") uneven.push([w, at]);
+  }
+  check("  the two buttons of a row stand side by side, in one column down the list, at 1920, 1280 and 390", !uneven.length, uneven);
+  await size(1920, 1080);
+  await ev(`document.querySelector(".dlg .song.call .chip").click()`);
+  const named = async (w) => { for (let i = 0; i < 25; i++) { if (((await api("songs?c=" + A)).j.rows.find((x) => x.take === r.take) || {}).title === w) return true; await sleep(200); } return false; };
+  check("The songs' names: one touch gives a song the name its own words have", await named(r.names[0].name), r);
+  await click("Take it back", ".dlg");
+  check("  and one takes it back", await named(r.title));
+  await key("Escape"); await sleep(200);
+} else console.log("  (no song goes out under a working name here: the names are not tried)");
 // another station: off, and not on without its address
 await ev(`[...document.querySelectorAll("#desk summary")].find((x) => /another station/.test(x.textContent)).click()`); await sleep(300);
 await click("Send «", "#desk");

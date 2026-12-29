@@ -12148,6 +12148,7 @@ RuachI18n.add("ja", {
 "The Broadcaster's room is not open yet: the lab opens it in a moment": "放送局の部屋はまだ開いていません：ラボがすぐに開きます",
 "The key to the radio": "ラジオの鍵",
 "What reaches the public wants the owner's key, once a device. On the Studio's own machine open the Broadcaster and press the key at the top. Type the six digits it shows.": "リスナーに届くためには、一度だけデバイスごとに所有者の鍵が必要です。Studio本体の端末で放送局を開き、上部の鍵を押して、表示される6桁の数字をここに入力してください。",
+"No screen on that machine? Ask it from a terminal on this one, the six digits stand after «code»:": "その端末に画面がない場合は、こちらのターミナルから尋ねてください。「code」の後の6桁がその数字です：",
 "Take the key": "鍵を受け取る",
 "Not taken": "受け取られていません",
 "Not for the air: {0}": "放送不可。{0}",
@@ -12577,4 +12578,6 @@ RuachI18n.add("ja", {
 "Every {#0} days": "{#0} 日ごと",
 "The trash empties itself after {#0} days": "ゴミ箱は {#0} 日後に自動で空になります",
 "The trash keeps everything until you empty it": "ゴミ箱は、空にするまですべてを残します",
+// HERESY 3558
+"This needs PyTorch, and this install has none (the AppImage carries none): the Studio installed from git has it, see INSTALL.md": "これには PyTorch が必要ですが、このインストールにはありません（AppImage には含まれていません）。git からインストールしたスタジオにはあります。INSTALL.md を見てください",
 });

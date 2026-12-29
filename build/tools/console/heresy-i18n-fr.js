@@ -12153,6 +12153,7 @@ RuachI18n.add("fr", {
 "The Broadcaster's room is not open yet: the lab opens it in a moment": "La salle du Diffuseur n’est pas encore ouverte : le labo l’ouvre dans un instant",
 "The key to the radio": "La clé de la radio",
 "What reaches the public wants the owner's key, once a device. On the Studio's own machine open the Broadcaster and press the key at the top. Type the six digits it shows.": "Ce qui atteint le public nécessite la clé du propriétaire, une fois par appareil. Sur la machine du Studio lui-même, ouvre le Diffuseur, appuie sur la clé en haut et tape ici les six chiffres qu’il affiche.",
+"No screen on that machine? Ask it from a terminal on this one, the six digits stand after «code»:": "Cette machine n’a pas d’écran ? Demande-lui depuis un terminal ici : les six chiffres suivent « code » :",
 "Take the key": "Prendre la clé",
 "Not taken": "Non accepté",
 "Not for the air: {0}": "Pas pour l’antenne. {0}",
@@ -12582,4 +12583,6 @@ RuachI18n.add("fr", {
 "Every {#0} days": "Tous les {#0} jours",
 "The trash empties itself after {#0} days": "La corbeille se vide toute seule au bout de {#0} jours",
 "The trash keeps everything until you empty it": "La corbeille garde tout jusqu'à ce que tu la vides",
+// HERESY 3558
+"This needs PyTorch, and this install has none (the AppImage carries none): the Studio installed from git has it, see INSTALL.md": "Il faut PyTorch pour cela, et cette installation ne l'a pas (l'AppImage ne le contient pas) : le Studio installé depuis git l'a, voir INSTALL.md",
 });

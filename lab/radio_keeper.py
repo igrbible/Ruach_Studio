@@ -14,6 +14,7 @@ its owner's hand) writes into user/radio/.
 After a restart of the machine a station comes back by itself only with «start with the Studio» on. Children outlive a keeper that was killed: the next
 one finds them by their beats and goes on with them. Python's own library alone."""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -85,7 +86,7 @@ class Child:
         self.name, self.proc, self.pid = name, None, 0
         self.began = self.beat_at = 0.0
         self.beat, self.deaths, self.wait, self.last, self.sig, self.stopping = None, 0, 0.0, "", None, 0.0
-        self.starts, self.hung = 0, ""
+        self.starts, self.hung, self.deaf = 0, "", 0
 
     def running(self):
         if self.proc is not None:
@@ -166,18 +167,18 @@ class Keeper:
         bind = s.get("bind") if s.get("bind") in ("local", "network", "everybody") else "local"
         own = self.root / "public"
         folder = self.public(own)
-        cmd = [py, "-I", str(HERE / "radio_tower.py"), "--port", str(port), "--bind", "127.0.0.1" if bind == "local" else "0.0.0.0", "--seats", str(seats),
+        cmd = [py, "-I", str(HERE / "radio_tower.py"), "--port", str(port), "--bind", "127.0.0.1" if bind == "local" else "0.0.0.0",
                "--public", str(folder), "--token-file", str(self.token), "--beat", str(self.run_dir / "tower.json")]
         if bind == "network":
             cmd += ["--private", "--wall"]
         if bind == "everybody":
             cmd += ["--wall", "must"]
-        if s.get("proxy"):
-            cmd += ["--proxy", str(s["proxy"])]
         sites = [x for x in s.get("origins") or [] if isinstance(x, str) and re.fullmatch(r"https?://[A-Za-z0-9.:-]+", x)]
-        if sites:
-            cmd += ["--origins", ",".join(sites)]
-        out["tower"] = (cmd, {"PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1", **{k: base[k] for k in ("SystemRoot", "SYSTEMROOT", "TEMP", "TMP") if k in base}},
+        # HERESY 3575: what the tower takes up while everybody listens on. As words of its start, a number of the upload's speed cut every listener off for two seconds
+        soft = {"seats": seats, "origins": sites[:10], "proxy": str(s.get("proxy") or "")}
+        self.soft = dict(soft, mark=hashlib.sha256(json.dumps(soft, sort_keys=True).encode()).hexdigest()[:12])
+        now = ["--seats", str(seats), "--soft", self.soft["mark"]] + (["--proxy", soft["proxy"]] if soft["proxy"] else []) + (["--origins", ",".join(soft["origins"])] if sites else [])
+        out["tower"] = (cmd + now, {"PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1", **{k: base[k] for k in ("SystemRoot", "SYSTEMROOT", "TEMP", "TMP") if k in base}},
                         [cmd[2:], again.get("tower")])       # its page's files it reads again by itself: no player is cut off for a new colour
         for c in on:
             d = get(self.root / "channels" / c / "channel.json").get("send")
@@ -344,6 +345,8 @@ class Keeper:
                         self.kill(k)
                 else:
                     self.pulse(k, now)
+                    if n == "tower":
+                        self.soften(k)
                 continue
             if k.pid:
                 quick = now - k.began < 20
@@ -358,6 +361,26 @@ class Keeper:
                 except OSError as e:
                     k.last, k.pid, k.began = f"did not start: {e.strerror}", -1, now
                     self.say(f"{n} {k.last}")
+
+    def soften(self, k):
+        """a tower whose soft settings are not today's is told them; one that does not hear five times is begun anew with them"""
+        b = get(self.beat_file(k.name))
+        if not of(k, b) or not b.get("port") or b.get("soft") == self.soft["mark"]:
+            k.deaf = 0
+            return
+        try:
+            with socket.create_connection(("127.0.0.1", int(b["intake"])), timeout=2) as s:
+                s.sendall((json.dumps({"token": self.token.read_text(encoding="ascii"), "soft": self.soft}) + "\n").encode())
+                if b'"ok"' in s.makefile("rb").readline():
+                    k.deaf = 0
+                    return self.say("the tower took its settings up, nobody was cut off")
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        k.deaf += 1
+        if k.deaf > 5:
+            k.deaf, k.wait = 0, 0
+            self.say(f"{k.name} is started anew: its settings changed")
+            self.kill(k)
 
     def pulse(self, k, now):
         b = get(self.beat_file(k.name))

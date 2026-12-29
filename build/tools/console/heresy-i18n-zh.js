@@ -11561,7 +11561,7 @@ RuachI18n.add("zh", {
 "For the spoken word: the rumble under 80 Hz turned down, the consonants lifted, the hiss of s eased": "适合口语：压低 80 Hz 以下的隆隆声，提升辅音，柔化 s 的嘶声",
 "Telephone": "电话",
 "What a telephone line carries, 300–3400 Hz, the rest about 12 dB down: bands cannot close it entirely, nor reach under 20 Hz": "电话线路传送的部分，300–3400 Hz，其余降低约 12 dB：频段无法完全关闭它，也够不到 20 Hz 以下",
-"Radio": "收音机",
+"Radio": "电台",
 "An AM receiver's narrow band, about 100 Hz to 5 kHz, the rest about 10 dB down": "AM 收音机的窄频带，约 100 Hz 至 5 kHz，其余降低约 10 dB",
 "Small speakers": "小扬声器",
 "A phone's or a laptop's speakers: about 12 dB less under 120 Hz, the mids forward": "手机或笔记本电脑的扬声器：120 Hz 以下降低约 12 dB，中频靠前",
@@ -12148,6 +12148,7 @@ RuachI18n.add("zh", {
 "The Broadcaster's room is not open yet: the lab opens it in a moment": "广播台的房间尚未开启：实验室稍后将打开它",
 "The key to the radio": "电台密钥",
 "What reaches the public wants the owner's key, once a device. On the Studio's own machine open the Broadcaster and press the key at the top. Type the six digits it shows.": "面向公众的内容需要所有者密钥，每台设备一次。在Studio自己的电脑上打开广播台，点击上方的钥匙，然后在此输入它显示的六位数字。",
+"No screen on that machine? Ask it from a terminal on this one, the six digits stand after «code»:": "那台电脑没有屏幕？在这里的终端中询问它：“code”后面的六位数字就是：",
 "Take the key": "获取密钥",
 "Not taken": "未获取",
 "Not for the air: {0}": "不用于播出。{0}",
@@ -12577,4 +12578,6 @@ RuachI18n.add("zh", {
 "Every {#0} days": "每 {#0} 天",
 "The trash empties itself after {#0} days": "回收站会在 {#0} 天后自动清空",
 "The trash keeps everything until you empty it": "回收站会保留一切，直到你清空它",
+// HERESY 3558
+"This needs PyTorch, and this install has none (the AppImage carries none): the Studio installed from git has it, see INSTALL.md": "这需要 PyTorch，而这个安装里没有（AppImage 不带它）：从 git 安装的工作室里有，见 INSTALL.md",
 });

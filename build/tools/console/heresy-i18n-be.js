@@ -12265,6 +12265,7 @@ RuachI18n.add("be", {
 "The Broadcaster's room is not open yet: the lab opens it in a moment": "Пакой Вяшчальніка яшчэ не адкрыты: лаба адкрые яго праз імгненне",
 "The key to the radio": "Ключ ад радыё",
 "What reaches the public wants the owner's key, once a device. On the Studio's own machine open the Broadcaster and press the key at the top. Type the six digits it shows.": "На тое, што чуюць слухачы, патрэбен ключ гаспадара, адзін раз на прыладу. На машыне самой Студыі адкрый Вяшчальніка, націсні на ключ уверсе і набяры тут шэсць лічбаў, якія ён пакажа.",
+"No screen on that machine? Ask it from a terminal on this one, the six digits stand after «code»:": "У той машыны няма экрана? Спытай яе з тэрмінала тут: шэсць лічбаў стаяць пасля «code»:",
 "Take the key": "Узяць ключ",
 "Not taken": "Не прынята",
 "Not for the air: {0}": "Не для эфіру. {0}",
@@ -12694,4 +12695,6 @@ RuachI18n.add("be", {
 "Every {#0} days": "Кожныя {#0} дзён",
 "The trash empties itself after {#0} days": "Сметнік ачышчаецца сам праз {#0} дзён",
 "The trash keeps everything until you empty it": "Сметнік захоўвае ўсё, пакуль ты яго не ачысціш",
+// HERESY 3558
+"This needs PyTorch, and this install has none (the AppImage carries none): the Studio installed from git has it, see INSTALL.md": "Для гэтага патрэбны PyTorch, а ў гэтай усталёўцы яго няма (AppImage ідзе без яго): ён ёсць у Студыі, усталяванай з git, глядзі INSTALL.md",
 });

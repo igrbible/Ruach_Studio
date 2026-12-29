@@ -74,6 +74,7 @@ many changes.
     GET  /reader/glyphs · POST /reader/glyphs {text} (the user's copy) · /reader/glyphs-reset"""
 import base64
 import collections
+import functools
 import json
 import os
 import queue
@@ -178,20 +179,18 @@ HE_FOLD = str.maketrans({"ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "
 HOME_WORD = {"ru": "слово", "uk": "слово", "be": "слова", "el": "λόγος", "he": "מילה"}     # HERESY 2311: a word in the language's own letters
 # HERESY 2311: what Whisper writes on a piece's trailing quiet from its subtitle years (10.11: «Продолжение следует» after «а не брать в аренду»,
 # the piece read twice more for it); only a run of words put in after the piece's last word and only these, so a text that says them is read
-SIGN_OFF = {"ru": ("Продолжение следует", "Продолжение следует...", "Субтитры сделал DimaTorzok", "Субтитры создавал DimaTorzok", "Редактор субтитров А.Синецкая",
-                   "Спасибо за просмотр", "Спасибо за внимание"),
-            "uk": ("Дякую за перегляд", "Субтитри зроблені", "Продовження буде", "Дякую за увагу"),
-            "be": ("Дзякуй за прагляд", "Працяг будзе"),
-            "en": ("Thanks for watching", "Thank you for watching", "Thank you", "Thanks for watching!", "To be continued", "Subtitles by the Amara.org community"),
-            "el": ("Ευχαριστώ για την παρακολούθηση", "Υπότιτλοι", "Συνεχίζεται"),
-            "he": ("תודה שצפיתם", "תודה רבה", "המשך יבוא"),
-            "de": ("Vielen Dank fürs Zuschauen", "Untertitel im Auftrag des ZDF", "Fortsetzung folgt"),
-            "es": ("Gracias por ver el video", "Subtítulos realizados por la comunidad de Amara.org", "Continuará"),
-            "fr": ("Merci d'avoir regardé cette vidéo", "Sous-titres réalisés par la communauté d'Amara.org", "À suivre"),
-            "it": ("Grazie per la visione", "Sottotitoli creati dalla comunità Amara.org", "Continua"),
-            "pt": ("Obrigado por assistir", "Legendas pela comunidade Amara.org", "Continua")}
-# ...and its subtitle credits, whoever they name (10.11, the Greek card: «Υπότιτλοι AUTHORWAVE» after «Μας φτάνει»): a run put in that begins so
-SIGN_CREDIT = ("Субтитры", "Редактор субтитров", "Субтитри", "Υπότιτλοι", "Subtitles by", "Untertitel", "Sous-titres", "Subtítulos", "Sottotitoli", "Legendas")
+SIGN_OFF = ("Продолжение следует", "Спасибо за просмотр", "Спасибо за внимание", "Субтитры сделал DimaTorzok", "Субтитры создавал DimaTorzok", "Дякую за перегляд", "Дякую за увагу",
+            "Продовження буде", "Далі буде", "Дзякуй за прагляд", "Дзякуй за ўвагу", "Працяг будзе", "Thanks for watching", "Thank you for watching", "Thank you", "Thank you very much",
+            "Please subscribe", "To be continued", "Ευχαριστώ για την παρακολούθηση", "Ευχαριστώ που παρακολουθήσατε", "Συνεχίζεται", "תודה שצפיתם", "תודה על הצפייה", "תודה רבה", "המשך יבוא",
+            "Vielen Dank fürs Zuschauen", "Vielen Dank für die Aufmerksamkeit", "Fortsetzung folgt", "Gracias por ver el video", "Suscríbete al canal", "Continuará", "Merci d'avoir regardé cette vidéo",
+            "Merci d'avoir regardé", "Abonnez-vous", "À suivre", "Grazie per la visione", "Grazie a tutti", "Continua", "Obrigado por assistir", "Obrigada por assistir", "Inscreva-se no canal",
+            "ご視聴ありがとうございました", "ご視聴ありがとうございます", "ありがとうございました", "チャンネル登録お願いします", "つづく", "谢谢观看", "謝謝觀看", "谢谢大家", "感谢观看", "未完待续")
+# ...and its subtitle credits, whoever they name (10.11, the Greek card: «Υπότιτλοι AUTHORWAVE» after «Μας φτάνει»; 28.12, the radio's host: «Субтитры создавал …»)
+SIGN_CREDIT = ("Субтитры", "Субтитров", "Редактор субтитров", "Титры", "Субтитри", "Субтитрувальни", "Редактор субтитрів", "Субцітры", "Субтытры", "Υπότιτλοι", "Απόδοση διαλόγων", "Subtitles", "Subtitled by",
+               "Captions by", "Captioning by", "Transcribed by", "Transcription by", "Translated by", "Untertitel", "Copyright", "Sous-titr", "Subtítulos", "Subtitulado", "Sottotitoli", "Legenda", "כתוביות",
+               "תורגם", "字幕", "请不吝点赞", "請不吝點贊", "中文字幕", "Amara.org")
+OWN_LETTERS = 80                    # HERESY 3575: longer than this it is no credit of Whisper's
+OWN_VOICE_S = 0.6                   # ...and a voice that goes on this long after the text's last word (and half as long as those words take) read them itself
 SKEL = {"б": "b", "в": "v", "г": "g", "ґ": "g", "д": "d", "ж": "z", "з": "z", "к": "k", "л": "l", "м": "m", "н": "n", "п": "p", "р": "r", "с": "s",
         "т": "t", "ф": "f", "х": "h", "ц": "c", "ч": "c", "ш": "s", "щ": "s", "β": "v", "γ": "g", "δ": "d", "ζ": "z", "θ": "t", "κ": "k", "λ": "l",
         "μ": "m", "ν": "n", "ξ": "x", "π": "p", "ρ": "r", "σ": "s", "ς": "s", "τ": "t", "φ": "f", "χ": "h", "ψ": "ps", "ב": "v", "ג": "g", "ד": "d",
@@ -207,6 +206,7 @@ def setup(**parts):
         d.mkdir(parents=True, exist_ok=True)
     threading.Thread(target=_reaper, daemon=True, name="reader-reaper").start()
     threading.Thread(target=_measure_all, daemon=True, name="reader-pyin").start()
+    threading.Thread(target=air_sweep, daemon=True, name="reader-air").start()
     rs.setup(kit())
 
 
@@ -1666,8 +1666,48 @@ def _ed(a, b):
     return d[len(b)]
 
 
-def score(ref, heard, lang):
-    """(CER, edits, letters) of what Whisper heard against what the engine was asked to read; (None, 0, n) for a piece too short to score."""
+@functools.lru_cache(maxsize=32)
+def _sign(lang):
+    """Whisper's sign-offs and credits as the score sees them, in every language for every one: a Russian credit comes after a Belarusian reading too."""
+    return frozenset(x for x in (_letters(x, lang) for x in SIGN_OFF) if len(x) > 2), tuple(x for x in (_letters(x, lang) for x in SIGN_CREDIT) if len(x) > 1)
+
+
+def own_tail(ref, heard, lang):
+    """HERESY 3575 (28.12.2026: «Субтитры создавал …» after a perfect short sentence of the radio's host, and by the letters' score the reading was thrown away):
+    what Whisper put after the text's end by itself. (the heard without it, its words or ""). `heard`: words with their times, or a text. A tail is
+    Whisper's own only when it is one of its sign-offs or begins as its credits do, and the text is nearer to what was heard without it: a text that says such
+    words itself is judged by them. A last word misheard, dropped or put in before them stays, and is counted."""
+    listed = isinstance(heard, list)
+    toks = [str(w[2]) for w in heard] if listed else list(str(heard or "")) if lang in ("ja", "zh") else str(heard or "").split()
+    glue = "" if lang in ("ja", "zh") else " "
+    off, credit = _sign(lang)
+    for j in range(max(0, len(toks) - OWN_LETTERS), len(toks)):
+        t = _letters(glue.join(toks[j:]), lang) if _letters(toks[j], lang) else ""      # a full stop by itself belongs to what stands before it
+        if t in off or (len(t) <= OWN_LETTERS and t.startswith(credit)):
+            r, head, whole = _letters(ref, lang), *(_letters(rn.expand(glue.join(x), lang)[0], lang) for x in (toks[:j], toks))
+            if _ed(r, head) < _ed(r, whole):
+                return (heard[:j] if listed else glue.join(toks[:j]).strip()), glue.join(toks[j:]).strip()
+            break
+    return heard, ""
+
+
+def voice_after(path, words, own):
+    """HERESY 3575: whether somebody really speaks after the text's last word, where Whisper heard `own`: then they are the engine's words and not Whisper's.
+    Whisper writes its own on silence; a voice that says so many letters sounds half their time at least."""
+    import reader_tail as rt
+    try:
+        x, sr = rt._mono(path)
+    except (OSError, RuntimeError, ValueError):
+        return False
+    db, _hop = rt.frames_db(x, sr)
+    on = db[int(((float(words[-1][1]) if words else 0.0) + rt.WORD_SLACK_S) / rt.HOP_S):] >= max(rt.speech_db(db) - 25.0, -60.0)
+    return float(on.sum()) * rt.HOP_S >= max(OWN_VOICE_S, 0.5 * len(re.sub(r"[\W_]+", "", own)) / SPEECH_CPS)
+
+
+def score(ref, heard, lang, own=False):
+    """(CER, edits, letters) of what Whisper heard against what the engine was asked to read; (None, 0, n) for a piece too short to score. Whisper's own
+    words after the end are no letters of the reading (HERESY 3575); own: they were really said, and count."""
+    heard = heard if own else own_tail(ref, heard, lang)[0]
     r, h = _letters(ref, lang), _letters(rn.expand(str(heard or ""), lang)[0], lang)   # HERESY 2397: Whisper's figures in words as the text's
     if len(r) < CER_MIN_CHARS:
         return None, 0, len(r)
@@ -1687,13 +1727,15 @@ def _word_keys(text, lang):
     return out
 
 
-def word_diff(ref, heard, lang):
+def word_diff(ref, heard, lang, own=False):
     """HERESY 2295 (Viktor 09.11.2026, the blind test of Drama 3's quants: three takes with a word that is not in the text, «прОбыв», «пувО»,
     «пашидИм» after «глубоко» at 0:11, heard by Whisper at 1.5–2.6 % of letters off, far under the 12 % line): Whisper's words aligned to the
     text's words. Each word INSERTED or DROPPED is an error, and a content word heard as another word (SWAP_MIN letters, SWAP_FAR of them off);
     a word Whisper split or joined («кто то» for «кто-то») is none, nor a slip of a letter, nor a number in figures on one side only (the
     letters' score keeps those). `heard` is Whisper's words with their times ([start, end, word]) or its text. {"errors": n, "why": [...]} with
-    each why {"kind": inserted|dropped|swapped, "word": …, "as": …, "t": seconds in the piece or None}."""
+    each why {"kind": inserted|dropped|swapped, "word": …, "as": …, "t": seconds in the piece or None}. Whisper's own sign-off or credit on the
+    piece's trailing quiet is no word (HERESY 2311, 3575); own: it was really said, and counts."""
+    heard = heard if own else own_tail(ref, heard, lang)[0]
     r = _word_keys(ref, lang)
     if isinstance(heard, list):
         h = []
@@ -1748,9 +1790,6 @@ def word_diff(ref, heard, lang):
             continue                                     # split or joined, at most a letter off
         if re.search(r"\d", rs + hs):
             continue                                     # a number in figures: the letters' score has it
-        if e == len(ops) and all(x[0] == "i" for x in run) and (hs in {_letters(x, lang) for x in SIGN_OFF.get(lang, ())}
-                                                               or any(hs.startswith(_letters(x, lang)) for x in SIGN_CREDIT)):
-            continue                                     # HERESY 2311: Whisper's own sign-off on a piece's trailing quiet, no word read
         prev_t = next((h[x[2]][2] for x in reversed(ops[:e - len(run)]) if x[2] is not None), None)
         next_t = next((h[x[2]][2] for x in ops[e:] if x[2] is not None), None)
         for op, a, b in run:
@@ -1766,11 +1805,12 @@ def word_diff(ref, heard, lang):
             "far_heard": [h[x[2]][1] for x in far if x[2] is not None]}
 
 
-def score_near(ref, heard, lang, wd):
+def score_near(ref, heard, lang, wd, own=False):
     """HERESY 2311: the letters' score with the words of a third script left out on both sides (Αἵρεσις in a Russian reading and the «Хайресис»
     Whisper wrote for it): a word read right in other letters is no edit of the text's own, and word_diff judges it by its consonants."""
     if not wd.get("far_ref"):
-        return score(ref, heard, lang)
+        return score(ref, heard, lang, own)
+    heard = heard if own else own_tail(ref, heard, lang)[0]              # before the words of a third script leave it: a credit's own name may be one
 
     def without(text, words):
         left = list(words)
@@ -1782,7 +1822,7 @@ def score_near(ref, heard, lang, wd):
                 continue
             out.append(tok)
         return " ".join(out)
-    return score(without(ref, wd["far_ref"]), without(heard, wd["far_heard"]), lang)
+    return score(without(ref, wd["far_ref"]), without(heard, wd["far_heard"]), lang, own)
 
 
 WHY_RE = re.compile(r"Traceback|Error\b|error:|exception|what\(\)|terminate|abort|killed|out of memory|No such file|not found|cannot|failed", re.I)
@@ -1844,14 +1884,18 @@ class Hearer:
                 a = self._line()
                 with self.lock:
                     if a.get("ok"):
-                        c, e, n = score(ref, a["text"], self.lang)
-                        self.res[i] = {"heard": a["text"][:400], "cer": c, "edits": e, "letters": n, "s": a.get("s"),
-                                       "words": (a.get("words") or [])[-8:]}   # HERESY 2335: the last words' times, for the tail guard
+                        words, own = own_tail(ref, a.get("words") or [], self.lang)
+                        said = bool(own) and voice_after(wav, words, own)      # HERESY 3575: words Whisper adds to a silence are not the reading's; words that sound are
+                        if said:
+                            words, own = a["words"], ""
+                        c, e, n = score(ref, a["text"], self.lang, said)
+                        self.res[i] = {"heard": (a["text"] if said else own_tail(ref, a["text"], self.lang)[0])[:400], "cer": c, "edits": e, "letters": n, "s": a.get("s"),
+                                       "words": words[-8:], **({"own": own[:100]} if own else {})}   # HERESY 2335: the last words' times, for the tail guard
                         if c is not None:                # HERESY 2295: the words too, where the piece is long enough to score
-                            wd = word_diff(ref, a.get("words") or a["text"], self.lang)
+                            wd = word_diff(ref, words or a["text"], self.lang, said)
                             self.res[i].update(werr=wd["errors"], why=wd["why"][:8])
                             if wd["far_ref"]:            # HERESY 2311: the letters scored without the words of a third script
-                                c2, e2, n2 = score_near(ref, a["text"], self.lang, wd)
+                                c2, e2, n2 = score_near(ref, a["text"], self.lang, wd, said)
                                 if c2 is not None:
                                     self.res[i].update(cer=c2, edits=e2, letters=n2, far=wd["far_ref"][:6])
                     else:
@@ -2661,9 +2705,10 @@ def bridge_default(body, eng, mode):
     return eng.get("bridge") == "narration" and mode == "narration"
 
 
-def say(body, design=None):
+def say(body, design=None, air=False):
     """A run asked for and queued; its thread waits for a card, then its turn, and reads it piece by piece. design (HERESY 2455): the voice
-    builder's run, its candidates the speakers, each its own seed, no take in the Library."""
+    builder's run, its candidates the speakers, each its own seed, no take in the Library. air (HERESY 3566): the Radio's host speaks: no take, no card
+    in the room; whoever asked takes the pieces and wipes the run (radio_dj.py)."""
     mode = body.get("mode") if body.get("mode") in MODES else "narration"
     text = str(body.get("text") or "").strip()
     if not text:
@@ -2846,6 +2891,8 @@ def say(body, design=None):
     if design:                                           # HERESY 2455
         run["design"] = design
         rdz.seeds_of(ps, design)
+    if air:                                              # HERESY 3566
+        run["air"] = True
     _write(d / "run.json", run)
     job = {"status": "queued", "started": time.time(), "label": title[:60], "seconds": 0}
     with H["lock"]:
@@ -3755,14 +3802,15 @@ def _work(d, run, job):
                     arc = None
                 keep = dev == "cuda"
                 run["gen_s"], run["read_s"], run["drifts"] = round(gen, 1), round(time.time() - t1 + t_kept, 1), drifts   # HERESY 3101: with the pieces kept
-                take = (rdz.land(d, run, eng) if run.get("design") else   # HERESY 2455: the builder's candidates, no take
+                take = ({"name": "", "seconds": round(sum(float(p.get("seconds") or 0) for p in run["pieces"]), 2)} if run.get("air") else   # HERESY 3566
+                        rdz.land(d, run, eng) if run.get("design") else   # HERESY 2455: the builder's candidates, no take
                         _land_book(d, run, eng) if run.get("book") else _land(d, run, eng))   # HERESY 2344: a book lands part by part
                 if take.get("parts"):
                     run["takes"] = take["parts"]
                 run.update(status="done", take=take["name"], seconds=take["seconds"], ended=time.time())
                 _link_doc(run)                           # HERESY 2487
                 _say(f"{rid} · done: {take['seconds']:.1f} s of speech in {run['read_s']:.0f} s, " +
-                     (f"the take {take['name']}" if take["name"] else f"{run['design']['n']} candidates of the voice builder") +
+                     (f"the take {take['name']}" if take["name"] else "the Radio's host" if run.get("air") else f"{run['design']['n']} candidates of the voice builder") +
                      (f" in “{take['workspace']}”" if take.get("workspace") else ""))
                 break
     except Exception as e:                               # noqa: BLE001  the run ends said: stopped or failed, with why
@@ -4658,7 +4706,7 @@ def runs():
     out = []
     for d in sorted((x for x in runs_home().iterdir() if x.is_dir() and RUN_RE.match(x.name)), reverse=True)[:60] if runs_home().is_dir() else []:
         r = _json(d / "run.json")
-        if isinstance(r, dict) and not r.get("design"):  # HERESY 2455: the builder's runs live in its own panel
+        if isinstance(r, dict) and not r.get("design") and not r.get("air"):  # HERESY 2455: the builder's runs live in its own panel; 3566: the Radio's host's nowhere
             out.append((d, r))
     with H["lock"]:
         live = {k[7:]: dict(v) for k, v in H["jobs"].items() if k.startswith("reader:")}
@@ -4689,6 +4737,22 @@ def runs():
         row["check"] = {k: ck.get(k) for k in ("checked", "cer", "flagged_n", "error")} if isinstance(ck, dict) else None
         rows.append(row)
     return {"runs": rows}
+
+
+def air_sweep():
+    """HERESY 3566: what the Radio's host was reading when the lab ended: shown nowhere, wanted by nobody (he reads it again), so its folder goes. A run of
+    this very lab is left to who asked for it. The ids deleted."""
+    gone = []
+    for d in sorted(x for x in runs_home().iterdir() if x.is_dir() and RUN_RE.match(x.name)) if runs_home().is_dir() else []:
+        r = _json(d / "run.json")
+        if not isinstance(r, dict) or r.get("air") is not True or float(r.get("created") or 0) >= LAB_START:
+            continue
+        with H["lock"]:
+            if "reader:" + d.name in H["jobs"]:
+                continue
+        shutil.rmtree(d, ignore_errors=True)
+        gone.append(d.name)
+    return gone
 
 
 RUN_KEEP_S = 86400                                       # HERESY 2866: a run younger than a day is never taken for an orphan
