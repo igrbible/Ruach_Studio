@@ -241,7 +241,7 @@
   function chan() { return S.st && S.st.channels.filter(function (c) { return c.id === S.c; })[0] || null; }
   function pick(id) {
     if (id === S.c) return;
-    S.c = id; S.plan = null; S.songs = null; S.conf = null;
+    S.c = id; S.plan = null; S.songs = null; S.found = null; if (S.seek) S.seek.value = ""; S.conf = null;
     keep("radio.c", id);
     if (S.play) hear(true);
     paint(true);
@@ -398,6 +398,7 @@
         h("div", { "class": "btns" }, !c.on && btn(t("Go on the air"), "play", function () { switchAir(c); }, { "class": "b p big" }), !p.songs && btn(t("Which songs"), "list", songs))]);
     }
     put(box, [h("h4", {}, t("On the air")), cover(n && n.cover, song || c.name, "bigcov"), h("div", { "class": "now-t" }, song || t("Back in a moment")),
+      n && n.model && h("div", { "class": "sm", dir: "ltr" }, join([n.model].concat(n.craft ? [n.craft.decoder, n.craft.solver, n.craft.steps ? t("{0} steps", n.craft.steps) : ""] : []))),      // HERESY 3577
       n && h("div", { "class": "sm" }, h("span", { id: "left" }), " ", cap(why(n, true)) + (n.hearts ? " · " + t("{0} heart¦{0} hearts", n.hearts) : "") + "."),
       c.ending && h("div", { "class": "trouble" }, t("This is the last song: the channel goes off at its end.")),
       c.trouble.length ? h("div", { "class": "trouble" }, troubles(c).map(function (w) { return h("span", {}, cap(said(w))); })) : null,
@@ -413,6 +414,37 @@
   }
   function back(p) { return p.returns_min ? t("Each comes back in about {0}.", span(p.returns_min)) : ""; }
 
+  // HERESY 3577: a song is sought in the queue itself; what is not in it answers below from the channel and the whole Library, one touch puts it next
+  var seekT = 0;
+  function seekBox() {
+    var f = S.seek;
+    if (!f) {
+      f = S.seek = h("input", { type: "search", id: "seek" });
+      f.addEventListener("input", function () { line(true); clearTimeout(seekT); if (sought().length > 1) seekT = setTimeout(seekFar, 350); });
+      f.addEventListener("keydown", function (e) { if (e.key === "Escape" && f.value) { e.stopPropagation(); f.value = ""; line(true); } });
+    }
+    f.placeholder = t("Find a song in the whole Library"); f.setAttribute("aria-label", f.placeholder);
+    return f;
+  }
+  function sought() { return S.seek ? S.seek.value.trim().toLowerCase() : ""; }
+  function seekFar() {
+    var w = sought(), c = S.c;
+    Promise.all([get("songs", { c: c }), get("songs", { find: w, c: c })]).then(function (r) { if (S.c === c && sought() === w) { S.found = { c: c, w: w, mine: r[0].rows, far: r[1].songs }; line(true); } }).catch(function (e) { toast(e.message, true); });
+  }
+  function foundRows(w, there) {
+    var F = S.found, mine = {};
+    if (w.length < 2 || !F || F.w !== w || F.c !== S.c) return w.length < 2 ? [] : null;
+    F.mine.forEach(function (r) { mine[r.take] = r; });
+    return F.mine.filter(function (r) { return r.class !== "no" && r.class !== "wait" && r.title.toLowerCase().indexOf(w) >= 0; }).concat(F.far.filter(function (r) { return !mine[r.take] || mine[r.take].class === "no"; })).filter(function (r) { return !there[r.take]; }).slice(0, 60).map(function (r) {
+      var here = r.ok === undefined, may = here || r.ok;
+      function to(where, words) { tell(post("plan", Object.assign({ c: S.c, op: "add", take: r.take, to: where }, here ? { jingle: r.kind === "jingle", interlude: r.kind === "interlude" } : { tag: true })), words).then(function (x) { if (x) { S.songs = null; seekFar(); lineSoon(true); } }); }
+      return h("div", { "class": "q" }, h("span", { "class": "tm" }), h("div", {}, h("div", { "class": "nm" }, r.title), h("div", { "class": "wy" }, may ? here ? t(CLASS[r.class] || "regular") : t("From the rest of the Library") : said(r.say))),
+        h("span", { "class": "end" }, may && [h("button", { "class": "act", title: t("Listen"), "aria-label": t("Listen") + ": " + r.title, onclick: function () { hearQ(r); } }, ico("play")),
+          h("button", { "class": "act", title: t("Play it next"), "aria-label": t("Play it next") + ": " + r.title, onclick: function () { to("next", here ? t("It plays next") : t("On this channel now, and next in the line")); } }, ico("top")),
+          h("button", { "class": "act", title: t("To the end of the line"), "aria-label": t("To the end of the line") + ": " + r.title, onclick: function () { to("end", t("At the end of the line")); } }, ico("down"))], r.seconds ? h("span", { "class": "du" }, mmss(r.seconds)) : null));
+    });
+  }
+
   // ---- the line
   function line(force) {
     var c = chan(), box = $("line"), p = S.plan;
@@ -420,25 +452,31 @@
     var a = colour(c.colour);
     box.dataset.c = a["data-c"]; box.style.cssText = a.style || "";
     if (S.drag || !changed("line", [c.id, c.up, c.on, c.waiting, p && [p.items.map(function (i) { return [i.id, i.at, i.soon, i.title]; }), p.was.length, p.was.slice(-2), p.now && p.now.id, p.standins], S.st.me.key, !!S.conf], force)) return;
-    var was = p ? p.was.filter(function (r) { return r.kind !== "voice" || r.seconds; }).slice(-2) : [], n = c.up && p && p.now, was_ = box.querySelector(".list"), top = was_ ? was_.scrollTop : 0;
+    var was = p ? p.was.filter(function (r) { return r.kind !== "voice" || r.seconds; }).slice(-2) : [], n = c.up && p && p.now, was_ = box.querySelector(".list"), top = was_ ? was_.scrollTop : 0, w = sought(), typing = S.seek && document.activeElement === S.seek, seen = 0;
     var list = h("div", { "class": "list" });
     if (!p) add(list, h("div", { "class": "empty" }, "…"));
     else {
-      add(list, was.map(function (r) { return row(r, "past", r.kind === "back" || r.kind === "voice" ? why(r) : join([t(CLASS[r.class] || CLASS[r.kind] || "regular"), how(r), r.hearts ? t("{0} heart¦{0} hearts", r.hearts) : ""])); }));
-      if (n) add(list, row(n, "on", why(n, true) + (c.now && c.now.hearts ? " · " + t("{0} heart¦{0} hearts", c.now.hearts) : "")));
-      var few = innerWidth < 760 && !S.whole ? 7 : p.items.length;            // on a phone the desk is not to lie under forty rows
+      if (!w) add(list, was.map(function (r) { return row(r, "past", r.kind === "back" || r.kind === "voice" ? why(r) : join([t(CLASS[r.class] || CLASS[r.kind] || "regular"), how(r), r.hearts ? t("{0} heart¦{0} hearts", r.hearts) : ""])); }));
+      if (n && !w) add(list, row(n, "on", why(n, true) + (c.now && c.now.hearts ? " · " + t("{0} heart¦{0} hearts", c.now.hearts) : "")));
+      var few = innerWidth < 760 && !S.whole && !w ? 7 : p.items.length;            // on a phone the desk is not to lie under forty rows
       var clock = n ? n.at + n.seconds : 0;                                  // counted from what sounds now: the plan's own hours are those of the minute it was dealt
-      add(list, p.items.slice(0, few).map(function (i, k) { if (clock) { i = Object.assign({}, i, { at: clock }); clock += i.seconds; } var sp = i.kind === "jingle" || i.kind === "interlude" || i.kind === "voice"; return row(i, "up" + (sp ? " sp" : ""), i.kind === "voice" ? i.text : sp ? "" : why(i), k, k ? p.items[k - 1] : n || null); }));
+      add(list, p.items.slice(0, few).map(function (i, k) { if (clock) { i = Object.assign({}, i, { at: clock }); clock += i.seconds; } if (w && String(atMic(i) || "").toLowerCase().indexOf(w) < 0) return null; seen++; var sp = i.kind === "jingle" || i.kind === "interlude" || i.kind === "voice"; return row(i, "up" + (sp ? " sp" : ""), i.kind === "voice" ? i.text : sp ? "" : why(i), k, k ? p.items[k - 1] : n || null); }));
       if (few < p.items.length) add(list, h("div", { "class": "btns" }, btn(t("The whole queue"), "list", function () { S.whole = true; line(true); })));
-      if (!p.items.length) add(list, h("div", { "class": "empty" }, S.st.measuring.left ? t("The songs are being measured, one after another. The first ones are ready in a minute.") : t("Nothing is in the line yet. Tag songs with the headphones in the Librarian, or choose more marks under Channel.")));
+      if (w) {
+        var there = {}; p.items.forEach(function (i) { if (i.take) there[i.take] = 1; });
+        var more = foundRows(w, there);
+        if (more && more.length) add(list, [h("h4", { "class": "far" }, t("Add a song")), more]);
+        else if (!seen) add(list, h("div", { "class": "empty" }, more ? t("Nothing here.") : "…"));
+      } else if (!p.items.length) add(list, h("div", { "class": "empty" }, S.st.measuring.left ? t("The songs are being measured, one after another. The first ones are ready in a minute.") : t("Nothing is in the line yet. Tag songs with the headphones in the Librarian, or choose more marks under Channel.")));
     }
     put(box, [h("div", { "class": "lh" }, h("h4", {}, t("Queue")), c.waiting && S.st.me.key ? btn(t("New songs: {0}", c.waiting), "hp", tray, { "class": "b p", title: t("They wait for your ear") }) : null, btn(t("Add a song"), "plus", songs), btn(t("Deal anew"), "deal", function () {
       sure(t("Deal the line anew?"), t("What you put into it yourself stays; the rest is chosen again."), t("Deal anew")).then(function (ok) { if (ok) tell(post("plan", { c: c.id, op: "again" }).then(function () { lineSoon(true); })); });
-    })), list, p && p.standins.length ? h("div", { "class": "stand" }, h("div", { "class": "sm" }, t("{0} stand-in: it lies apart and plays even with no Studio at all¦{0} stand-ins: they lie apart and play even with no Studio at all", p.standins.length) + (c.standins_min ? " (" + span(c.standins_min) + ")" : "")),
+    })), seekBox(), list, p && p.standins.length ? h("div", { "class": "stand" }, h("div", { "class": "sm" }, t("{0} stand-in: it lies apart and plays even with no Studio at all¦{0} stand-ins: they lie apart and play even with no Studio at all", p.standins.length) + (c.standins_min ? " (" + span(c.standins_min) + ")" : "")),
       h("div", { "class": "res" }, p.standins.slice(0, 12).map(function (r) {
         return h("button", { title: r.title, "aria-label": r.title, onclick: function (e) { var w = e.currentTarget; pop(w, [h("div", { "class": "say" }, h("b", {}, r.title), h("span", { "class": "mono" }, mmss(r.seconds))), { icon: "x", words: t("Not a stand-in any more"), go: function () { tell(post("take", { name: r.take, op: "reserve", on: false, c: c.id }), t("Another takes its place")); } }]); } }, cover(r.cover ? art(r.take) : "", r.title));
       }))) : null]);
     list.scrollTop = top;
+    if (typing) S.seek.focus({ preventScroll: true });
   }
   function row(i, cls, words, k, prev) {
     var up = cls.slice(0, 2) === "up", e = h("div", { "class": "q " + cls, "data-id": i.id }, h("span", { "class": "tm" }, i.at && (!up || chan().up) ? hhmm(i.at) : ""),
@@ -447,8 +485,8 @@
         i.kind !== "voice" && h("button", { "class": "act wide", title: t("Play it next"), "aria-label": t("Play it next"), onclick: function () { move(i, "next"); } }, ico("top")),
         h("button", { "class": "act wide", title: t("Out of the line"), "aria-label": t("Out of the line"), onclick: function () { tell(post("plan", { c: S.c, op: "drop", id: i.id }).then(function () { lineSoon(true); })); } }, ico("x"))]),
         i.take && h("button", { "class": "act", title: t("More"), "aria-label": t("More"), onclick: function (ev) { songMenu(ev.currentTarget, i, up && !i.soon, up && prev); } }, ico("dots")),
-        up && !i.soon && i.kind !== "voice" && h("span", { "class": "act grip", title: t("Drag it to another place"), "aria-hidden": "true" }, ico("grip")), h("span", { "class": "du" }, mmss(i.speaks || i.seconds))));
-    if (up && !i.soon && i.kind !== "voice") drag(e, i, k);
+        up && !sought() && !i.soon && i.kind !== "voice" && h("span", { "class": "act grip", title: t("Drag it to another place"), "aria-hidden": "true" }, ico("grip")), h("span", { "class": "du" }, mmss(i.speaks || i.seconds))));
+    if (up && !sought() && !i.soon && i.kind !== "voice") drag(e, i, k);
     return e;
   }
   function move(i, to) { tell(post("plan", { c: S.c, op: "move", id: i.id, to: to }).then(function () { lineSoon(true); })); }

@@ -557,7 +557,7 @@ class Station:
         reader = req.get("reader") if isinstance(req.get("reader"), dict) else {}
         said_, mood = rp.style_words(req.get("style"), w["inst"])
         out = {"created": meta.get("created") or 0, "fish": "fish audio" in f"{reader.get('credit')} {reader.get('engine_label')}".lower(), "family": fam, "voice": w["voice"], "styles": w["tags"], "style": str(req.get("style") or "").lower(),
-               "bpm": w["bpm"], "said": said_, "mood": mood, "model": rp.public_model(meta.get("model"), self.kit), "title": str(meta.get("title") or take), "lyrics": re.sub(r"(?m)^\s*\[[^\]]*\]\s*\n?", "", str(req.get("lyrics") or "")).strip(),
+               "bpm": w["bpm"], "said": said_, "mood": mood, "model": rp.public_model(meta.get("model"), self.kit), "craft": rp.craft(meta, req), "title": str(meta.get("title") or take), "lyrics": re.sub(r"(?m)^\s*\[[^\]]*\]\s*\n?", "", str(req.get("lyrics") or "")).strip(),
                "seconds": meta.get("seconds"), "cover": any((d / f).is_file() for f in ("artwork.jpg", "artwork.png", "artwork.webp"))}
         self.infos[take] = (stamp, out)
         return out
@@ -1102,7 +1102,7 @@ class Station:
                 r = by.get(rr.key(i))
                 if r:
                     x = self.info(i["take"])                                 # the model by the registry as it is today: a name once said is not kept in the line
-                    i["model"], i["style"], i["mood"], i["cover"] = x["model"], x["said"], x["mood"], f"{i['take']}.jpg" if r["cover"] else ""
+                    i["model"], i["craft"], i["style"], i["mood"], i["cover"] = x["model"], x["craft"], x["said"], x["mood"], f"{i['take']}.jpg" if r["cover"] else ""
                     i.pop("words", None)
                     if words and r["lyrics"] and not (gate.private is not None and gate.private.search(r["lyrics"])):      # a private name sung is not shown in letters
                         i["words"] = r["lyrics"][:8000]
@@ -1177,7 +1177,7 @@ class Station:
                 rp.put_json(d / "reserve.json", {"format": rp.FORMAT, "items": out + [x for x in have if x["take"] not in {o["take"] for o in out} and x["take"] in picked]})
             else:
                 i = self.info(t)
-                out.append(dict(r, model=i["model"], style=i["said"], mood=i["mood"]))
+                out.append(dict(r, model=i["model"], craft=i["craft"], style=i["said"], mood=i["mood"]))
         if out != have:
             rp.put_json(d / "reserve.json", {"format": rp.FORMAT, "items": out})
         keep = {r[k] for r in out for k in ("file", "mp3", "cover") if r.get(k)} | {"reserve.json"}
@@ -1215,7 +1215,7 @@ class Station:
         cover, cid = "", ""
         if row["cover"] and rp.cover(self.outputs / t, d / f"{name}.jpg"):
             cover, cid = f"{name}.jpg", hashlib.sha256((d / f"{name}.jpg").read_bytes()).hexdigest()[:16]
-        return {"take": t, "stamp": stamp, "title": row["title"], "file": flac.name, "mp3": f"{sid}.mp3", "mp3_id": sid, "cover": cover, "cover_id": cid, "model": row["model"], "style": self.info(t)["said"], "mood": self.info(t)["mood"],
+        return {"take": t, "stamp": stamp, "title": row["title"], "file": flac.name, "mp3": f"{sid}.mp3", "mp3_id": sid, "cover": cover, "cover_id": cid, "model": row["model"], "craft": self.info(t)["craft"], "style": self.info(t)["said"], "mood": self.info(t)["mood"],
                 "seconds": round(length, 1), "send": bool(self.gate().may(t, "", tag="in", sent=True)["ok"]), "air": {k: air[k] for k in ("cue_in", "cue_out", "next_at", "end", "fade", "gain_db", "holes", "voice_in")}}
 
     def back_minute(self):
@@ -1701,7 +1701,7 @@ class Station:
             if i["cover"]:
                 rp.cover(self.outputs / t, self.root / "covers" / f"{t}.jpg")
             item = {"id": secrets.token_hex(6), "kind": kind, "class": "yours", **({"air": air} if kind == "interlude" else {}), "take": t, "title": g["title"],
-                    "seconds": round(rp.on_air(air, air["next_at"]), 1), "at": 0, "why": {"by": "you"}, "model": i["model"], "style": i["said"], "mood": i["mood"], "cover": f"{t}.jpg" if i["cover"] else "", "mine": True}
+                    "seconds": round(rp.on_air(air, air["next_at"]), 1), "at": 0, "why": {"by": "you"}, "model": i["model"], "craft": i["craft"], "style": i["said"], "mood": i["mood"], "cover": f"{t}.jpg" if i["cover"] else "", "mine": True}
             if ((self.marks().get("radio") or {}).get(t) or {}).get(c) == "out":
                 item["once"] = True                                            # taken off this channel, and wanted now all the same: it plays this once and stays off (HERESY 3575: «it plays next» was said, and the line dropped it)
             got["item"] = item

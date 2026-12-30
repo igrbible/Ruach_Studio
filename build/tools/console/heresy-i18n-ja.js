@@ -11806,7 +11806,7 @@ RuachI18n.add("ja", {
 "Send the two checked takes to VirtualDJ: the first one checked on deck A, the second on deck B": "チェックした2つのテイクを VirtualDJ に送ります：先にチェックしたほうをデッキ A、次をデッキ B へ",
 "deck A: this take · deck B: the one it was made from": "デッキ A：このテイク · デッキ B：その元のテイク",
 "deck A: {0} · deck B: {1}": "デッキ A：{0} · デッキ B：{1}",
-"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "コマンドは {0} へ、ファイルは {1} へ送られます。VirtualDJ は返事をしないので、デッキに読み込まれたかどうかをスタジオは知ることができません",
+"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "コマンドは {0} へ、ファイルは {1} へ送られます。VirtualDJ が確認を返さないのは正常です。そのため、デッキに読み込まれたかどうかをスタジオは知ることができません",
 "Commands sent to VirtualDJ at {0}: deck A and deck B. It sends no answer: look at its decks": "{0} の VirtualDJ にコマンドを送りました：デッキ A とデッキ B。返事は来ないので、VirtualDJ のデッキを見てください",
 "Commands sent to VirtualDJ at {0}: deck A only, since the Studio has no original of this take. It sends no answer: look at its deck": "{0} の VirtualDJ にコマンドを送りました：このテイクの元がスタジオにないので、デッキ A だけです。返事は来ないので、VirtualDJ のデッキを見てください",
 "Copying the audio for VirtualDJ…": "VirtualDJ 用に音声をコピー中…",

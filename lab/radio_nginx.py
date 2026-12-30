@@ -3,7 +3,7 @@ and the edge's whole bundle (the tower's one file, the page, the unit, the nginx
 knows nothing of the Studio.
 
     conf(domain, where="edge" | "here" | "elsewhere", port=8000, upstream="") → text      unit(domain) → text      bundle(public folder, domain) → bytes
-    radio_nginx.py DOMAIN [WHERE]      prints the file"""
+    radio_nginx.py DOMAIN [WHERE [ADDRESS:PORT]]      prints the file; the address with elsewhere alone: the Studio's machine as nginx's own sees it"""
 import io
 import re
 import sys
@@ -217,4 +217,4 @@ def bundle(public, domain, port=8000, seats=1000):
 
 
 if __name__ == "__main__":
-    print(conf(sys.argv[1] if len(sys.argv) > 1 else "", sys.argv[2] if len(sys.argv) > 2 else "edge"))
+    print(conf(sys.argv[1] if len(sys.argv) > 1 else "", sys.argv[2] if len(sys.argv) > 2 else "edge", upstream=sys.argv[3] if len(sys.argv) > 3 else ""))      # radio.example.org elsewhere 192.0.2.7:8000

@@ -49,6 +49,8 @@ h1,h2,h3,#line,.row b,.row small,#about1,#hours{text-align:left}
 h2{font-size:clamp(25px,6.4vw,36px);line-height:1.2}
 .long h2{font-size:clamp(21px,5.4vw,31px)}
 #line{color:var(--muted);margin-top:4px}
+#craft{color:var(--dim);font-size:15px;margin-top:4px;text-align:left}#craft:empty{display:none}
+[dir=rtl] #craft{text-align:right}
 .keys{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px}
 .disc{position:relative;width:112px;height:112px;display:grid;place-items:center}
 #play{position:relative;width:88px;height:88px;border-radius:50%;background:var(--c);color:var(--on);display:grid;place-items:center;transition:transform .15s}
@@ -172,7 +174,7 @@ main{gap:12px}
 header{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:16px}
 #stage{grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:start}
 .cover{width:min(40vw,calc(100vh - 104px))}
-.side{width:100%;gap:4px}.what{min-height:0}h2,.long h2{font-size:21px}#line{margin-top:2px;font-size:15px}
+.side{width:100%;gap:4px}.what{min-height:0}h2,.long h2{font-size:21px}#line{margin-top:2px;font-size:15px}#craft{margin-top:2px;font-size:13px}
 .disc{width:84px;height:84px}#play{width:66px;height:66px}#play svg{width:34px;height:34px}
 .keys{grid-template-columns:auto auto auto auto;justify-content:start;gap:14px}#heart{order:2}#count{order:3}
 #tools{justify-content:flex-start}#say:empty{display:none}#far{text-align:start}

@@ -11923,7 +11923,7 @@ RuachI18n.add("uk", {
 "Send the two checked takes to VirtualDJ: the first one checked on deck A, the second on deck B": "Надіслати два позначені семпли у VirtualDJ: позначений першим на деку A, другим — на деку B",
 "deck A: this take · deck B: the one it was made from": "дека A: цей семпл · дека B: той, з якого він постав",
 "deck A: {0} · deck B: {1}": "дека A: {0} · дека B: {1}",
-"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "Команди йдуть на {0}, файли в {1}. VirtualDJ не відповідає, тож Студія не знає, чи завантажилася дека",
+"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "Команди йдуть на {0}, файли в {1}. VirtualDJ ніколи не надсилає підтвердження, це нормально; тож Студія не знає, чи завантажилася дека",
 "Commands sent to VirtualDJ at {0}: deck A and deck B. It sends no answer: look at its decks": "Команди надіслано у VirtualDJ на {0}: дека A і дека B. Відповіді він не шле: поглянь на його деки",
 "Commands sent to VirtualDJ at {0}: deck A only, since the Studio has no original of this take. It sends no answer: look at its deck": "Команди надіслано у VirtualDJ на {0}: лише дека A, оригіналу цього семпла в Студії немає. Відповіді він не шле: поглянь на його деку",
 "Copying the audio for VirtualDJ…": "Копіюю звук для VirtualDJ…",

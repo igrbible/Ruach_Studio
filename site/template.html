@@ -909,6 +909,17 @@
   .ring-table td:nth-child(3) { color: var(--ink); }
   body.ring-open { padding-bottom: 170px; }
   @media (max-width: 900px) { body.ring-open { padding-bottom: 206px; } }
+  /* 29.12.2026: thirteen columns since the two open rivals sang the new twenty: whole on a desk without a scroll */
+  @media (min-width: 1160px) { .ring40-table table { font-size: 13.5px; } .cmp-table.ring40-table th, .cmp-table.ring40-table td { padding-inline: 6px; } .cmp-table.ring40-table thead th:not(:first-child) { white-space: normal; line-height: 1.25; } .cmp-table.ring40-table tbody td:first-child, .cmp-table.ring40-table th:first-child { padding-inline-start: 14px; min-width: 190px; } .cmp-table.ring40-table td:last-child, .cmp-table.ring40-table th:last-child { padding-inline-end: 12px; } }
+  /* 29.12.2026: the radio's plate (radio.ruachstudio.art), shown while the station answers */
+  .air { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; justify-content: center; width: fit-content; max-width: 100%; margin: 6px auto 18px; padding: 10px 18px 10px 12px; border-radius: 999px; border: 1px solid #dbb150; background: rgba(219, 177, 80, .10); font-size: 15px; text-align: start; }
+  .air[hidden] { display: none; } .air button { font: inherit; color: inherit; cursor: pointer; }
+  .air-b { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 0; background: #dbb150; display: grid; place-items: center; } .air-b svg { width: 22px; height: 22px; fill: #1b1613; } .air-b .st, .air.on .air-b .pl { display: none; } .air.on .air-b .st { display: block; }
+  .air-b:focus-visible, .air-ch button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .air-w { min-width: 0; max-width: 340px; line-height: 1.35; } .air-h { font-weight: 700; } .air-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; min-height: 1.35em; }
+  .air-ch { display: flex; gap: 6px; } .air-ch button { padding: 6px 12px; border-radius: 999px; border: 1px solid transparent; background: none; opacity: .75; white-space: nowrap; } .air-ch button[aria-pressed="true"] { border-color: #dbb150; opacity: 1; } .air-ch button[hidden] { display: none; }
+  .air a { font-weight: 600; white-space: nowrap; }
+  @media (max-width: 640px) { .air { border-radius: 22px; padding: 14px; } .air-w { flex: 1; } .air-ch { order: 3; } }
 </style>
 <script>
   // the visitor's day or night, kept in this browser only; the page works without it
@@ -950,8 +961,14 @@
       <a class="btn" href="https://github.com/igrbible/Ruach_Studio/blob/main/docs/GUIDE.md">Read the guide</a>
       <a class="btn" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Models on Hugging Face</a>
     </div>
+    <div class="air" id="air" hidden>
+      <button type="button" class="air-b" id="air-b" aria-label="Listen to our radio" data-umami-event="radio-plate"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M8 5v14l11-7z"/><path class="st" d="M6 6h12v12H6z"/></svg></button>
+      <div class="air-w"><div class="air-h">Our radio is on the air</div><div class="air-t" id="air-t" dir="auto" translate="no"></div></div>
+      <div class="air-ch" translate="no"><button type="button" data-c="heretical-tandem" aria-pressed="true">Heretical Tandem</button><button type="button" data-c="ftw-46b-probes" aria-pressed="false">FTW 4.6B Probes</button></div>
+      <a href="https://radio.ruachstudio.art/" data-umami-event="radio-open">Open the radio</a>
+    </div>
     <p class="tz-hint-p"><a class="tz-hint" href="#ftw" data-umami-event="card-hero-ftw"><span aria-hidden="true">▶</span> FTW 4.6B, our own model, is out: YuE2, grown deeper</a></p>   <!-- 26.11.2026: the way down to the teaser; 02.12.2026: to the model, out today -->
-    <p class="tz-hint-p"><a class="tz-hint" href="{{FTW63}}" data-umami-event="card-hero-ftw63"><span aria-hidden="true">●</span> Rumour has it: FTW 6.3B is coming on 6 February 2027</a></p>   <!-- 23.12.2026 (Viktor: «За месяц до релиза начинаем строить слухи вокруг наших жирных весов»): the announcement -->
+    <p class="tz-hint-p"><a class="tz-hint" href="{{FTW63}}" data-umami-event="card-hero-ftw63"><span aria-hidden="true">●</span> Rumour has it: Ruach FTW-6.3B is coming on 6 February 2027</a></p>   <!-- 23.12.2026 (Viktor: «За месяц до релиза начинаем строить слухи вокруг наших жирных весов»): the announcement -->
     <p class="star">⭐ If the Studio is to your liking, star <a href="https://github.com/igrbible/Ruach_Studio">the YuE2 Studio repository on GitHub</a>.</p>
     <span class="rc"><b>2.2.3</b> · a radio of your own songs, experimental; a reel of the chorus in one press, and a clip that films itself; cleaner stems; a take through your own compressor and back, experimental · December 2026</span>
   </div>
@@ -1274,7 +1291,7 @@
   <section id="ring">
     <div class="wrap">
       <h2>The ring: FTW 4.6B and YuE2 against SUNO v6 and v6.1 Pro, Musicful, MiniMax-Music3 and ACE-Step 1.5 XL</h2>
-      <p class="sub">Forty cards, each a style line and lyrics, sent unchanged to every side. First our own model, FTW 4.6B: v2 with two takes a card, then v1 with three on the first twenty cards, the longest first, and two on the new ones, on v2's own seeds: the same songs. Then our fine-tunes of YuE2-3B, RS-TW 2.0 at two strengths and RS-FW at three of its saves, and the stock YuE2-3B. Then Musicful V3 and SUNO as their services deliver them: SUNO sang the first twenty cards as v6 and the new twenty as v6.1 Pro, and every row says which. At the tail stand two open rivals, MiniMax-Music3 and ACE-Step 1.5 XL SFT, sung on our own GPUs by their own engines with their own settings, on the first twenty cards only. Press a name to listen; another name on the same card goes on from the same second.</p>
+      <p class="sub">Forty cards, each a style line and lyrics, sent unchanged to every side. First our own model, FTW 4.6B: v2 with two takes a card, then v1 with three on the first twenty cards, the longest first, and two on the new ones, on v2's own seeds: the same songs. Then our fine-tunes of YuE2-3B, RS-TW 2.0 at two strengths and RS-FW at three of its saves, and the stock YuE2-3B. Then Musicful V3 and SUNO as their services deliver them: SUNO sang the first twenty cards as v6 and the new twenty as v6.1 Pro, and every row says which. At the tail stand two open rivals, MiniMax-Music3 and ACE-Step 1.5 XL SFT, sung on our own GPUs by their own engines with their own settings. Press a name to listen; another name on the same card goes on from the same second.</p>
       <p class="sub ring-level">Every file is brought to −14 LUFS, so none wins by being louder. Where a gain would push a take's peaks past −1 dBTP, a limiter holds them there, ours and theirs alike, on all forty cards. No side is longer than the Ring's 240 seconds.</p>
       <p class="sub ring-seeds">RS-TW 2.0 is our second fine-tune: its epoch 2.0, merged over RS-FW 2.4 at two strengths, ×0.75, the safe balance, and ×0.9, more tectonic, with no promise of stability. The open models sung on our own GPUs, YuE2-3B, our fine-tunes, MiniMax-Music3 and ACE-Step, are two seeds a card, both here, neither chosen over the other: the switch in the player gives seed 1 or seed 2 and keeps it from card to card, and the table's means count both. FTW 4.6B has its takes in columns of their own. Musicful's two takes are the pair its service delivered, under the same switch. SUNO has one take a card: the first of its pair on the first twenty cards, the longer of its pair on the new ones. On the new twenty no side's take was chosen by ear.</p>
       <p class="sub ring-vae">RS-TW 2.0 ×0.75 plays here through RS x3 v1, our own decoder and the Studio's default from 2.0.7 to 2.1.2: the same takes at the same seeds, only their latents decoded again. The switch in the player beside the seeds gives RS x3 v2, our decoder's second branch, and Standard, the YuE2 decoder the takes were first published with, and goes on from the same second. Which sounds better is for your ear to judge; the measures further down are of the takes as first published, through Standard. On the new twenty cards RS-TW 2.0 ×0.75 plays through Standard alone.</p>
@@ -1386,34 +1403,34 @@
       <!-- cmp:card-ring40 -->
       <div class="table cmp-table ring40-table">
         <table>
-          <thead><tr><th>measured raw, the means</th><th class="cmp-ftw" translate="no">FTW 4.6B v2</th><th class="cmp-ftw" translate="no">FTW 4.6B v1</th><th translate="no">TW 2.0 ×0.75</th><th translate="no">TW 2.0 ×0.9</th><th translate="no">FW 2.4</th><th translate="no">FW 1.5</th><th translate="no">FW 0.7</th><th class="cmp-bare" translate="no">YuE2-3B</th><th translate="no">Musicful V3.0</th><th translate="no">SUNO v6.1 Pro</th></tr></thead>
+          <thead><tr><th>measured raw, the means</th><th class="cmp-ftw" translate="no">FTW 4.6B v2</th><th class="cmp-ftw" translate="no">FTW 4.6B v1</th><th translate="no">TW 2.0 ×0.75</th><th translate="no">TW 2.0 ×0.9</th><th translate="no">FW 2.4</th><th translate="no">FW 1.5</th><th translate="no">FW 0.7</th><th class="cmp-bare" translate="no">YuE2-3B</th><th translate="no">Musicful V3.0</th><th translate="no">SUNO v6.1 Pro</th><th translate="no">MiniMax-Music3</th><th translate="no">ACE-Step 1.5 XL</th></tr></thead>
           <tbody>
-            <tr><td>Whisper's error on the lyrics, heard on the mix, % ⁠↧</td><td class="cmp-ftw">26.2</td><td class="cmp-ftw">26.9</td><td>26.3</td><td>29.8</td><td>30.3</td><td>24.4</td><td>23.0</td><td class="cmp-bare">22.9</td><td>18.4</td><td>19.6</td></tr>
-            <tr><td>sand in the quiet, 6–16 kHz, dB ⁠↧</td><td class="cmp-ftw">−15.2</td><td class="cmp-ftw">−15.1</td><td>−15.1</td><td>−15.6</td><td>−14.8</td><td>−15.4</td><td>−15.1</td><td class="cmp-bare">−15.3</td><td>−15.4</td><td>−15.0</td></tr>
-            <tr><td>stray standing tones ⁠↧</td><td class="cmp-ftw">0.68</td><td class="cmp-ftw">0.50</td><td>0.40</td><td>0.55</td><td>0.25</td><td>0.53</td><td>0.57</td><td class="cmp-bare">0.30</td><td>1.50</td><td>2.05</td></tr>
-            <tr><td>the decoder's 25 Hz buzz in the highs, dB ⁠↧</td><td class="cmp-ftw">0.6</td><td class="cmp-ftw">0.8</td><td>0.2</td><td>0.2</td><td>0.1</td><td>0.1</td><td>0.3</td><td class="cmp-bare">−0.1</td><td>0.1</td><td>0.1</td></tr>
-            <tr><td>clicks ⁠↧</td><td class="cmp-ftw">35.2</td><td class="cmp-ftw">35.1</td><td>38.1</td><td>37.0</td><td>37.2</td><td>38.2</td><td>38.3</td><td class="cmp-bare">38.3</td><td>36.8</td><td>36.5</td></tr>
-            <tr><td>clipping runs ⁠↧</td><td class="cmp-ftw">0.03</td><td class="cmp-ftw">0.03</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td class="cmp-bare">0.00</td><td>0.00</td><td>0.00</td></tr>
-            <tr><td>noise floor, the quietest tenth, dBFS ⁠↧</td><td class="cmp-ftw">−26.5</td><td class="cmp-ftw">−26.1</td><td>−26.8</td><td>−26.8</td><td>−27.3</td><td>−27.7</td><td>−26.9</td><td class="cmp-bare">−27.4</td><td>−25.7</td><td>−25.6</td></tr>
-            <tr><td>top of the spectrum, kHz ⁠↥</td><td class="cmp-ftw">15.8</td><td class="cmp-ftw">16.6</td><td>15.2</td><td>15.3</td><td>15.7</td><td>15.4</td><td>15.8</td><td class="cmp-bare">15.3</td><td>14.8</td><td>16.1</td></tr>
-            <tr><td>95% roll-off, kHz ⁠↥</td><td class="cmp-ftw">3.2</td><td class="cmp-ftw">3.6</td><td>2.2</td><td>2.3</td><td>2.7</td><td>2.6</td><td>2.7</td><td class="cmp-bare">2.6</td><td>2.8</td><td>2.7</td></tr>
-            <tr><td>sub 20–60 Hz share, dB ⁠↥</td><td class="cmp-ftw">−10.1</td><td class="cmp-ftw">−10.0</td><td>−9.3</td><td>−11.6</td><td>−9.2</td><td>−9.6</td><td>−10.3</td><td class="cmp-bare">−10.3</td><td>−11.5</td><td>−12.7</td></tr>
-            <tr><td>loudness as delivered, LUFS ⁠→ ⁠−14</td><td class="cmp-ftw">−14.4</td><td class="cmp-ftw">−14.1</td><td>−15.0</td><td>−15.2</td><td>−14.9</td><td>−14.9</td><td>−14.9</td><td class="cmp-bare">−14.9</td><td>−14.6</td><td>−15.3</td></tr>
-            <tr><td>true peak as delivered, dBTP ⁠→ ⁠−1.0</td><td class="cmp-ftw">−0.5</td><td class="cmp-ftw">−0.2</td><td>−0.6</td><td>−0.8</td><td>−0.3</td><td>−0.3</td><td>−0.3</td><td class="cmp-bare">−0.4</td><td>−1.0</td><td>−3.7</td></tr>
-            <tr><td>bass 60–150 Hz share, dB ⁠↥</td><td class="cmp-ftw">−4.7</td><td class="cmp-ftw">−4.8</td><td>−4.0</td><td>−4.3</td><td>−4.1</td><td>−4.2</td><td>−4.4</td><td class="cmp-bare">−4.5</td><td>−5.6</td><td>−5.1</td></tr>
-            <tr><td>presence 2–5 kHz share, dB ⁠↥</td><td class="cmp-ftw">−14.6</td><td class="cmp-ftw">−14.4</td><td>−16.3</td><td>−16.8</td><td>−16.0</td><td>−15.2</td><td>−15.4</td><td class="cmp-bare">−15.4</td><td>−15.4</td><td>−16.0</td></tr>
-            <tr><td>crest factor, dB ⁠↥</td><td class="cmp-ftw">16.0</td><td class="cmp-ftw">16.0</td><td>16.1</td><td>16.3</td><td>16.5</td><td>16.4</td><td>16.6</td><td class="cmp-bare">16.4</td><td>15.6</td><td>13.9</td></tr>
-            <tr><td>loudness range, LU ⁠↥</td><td class="cmp-ftw">5.8</td><td class="cmp-ftw">5.7</td><td>5.4</td><td>5.4</td><td>5.6</td><td>5.9</td><td>5.5</td><td class="cmp-bare">6.1</td><td>5.2</td><td>4.5</td></tr>
-            <tr><td>loudness spread p95−p10, dB ⁠↥</td><td class="cmp-ftw">9.6</td><td class="cmp-ftw">9.3</td><td>9.5</td><td>9.4</td><td>9.8</td><td>10.1</td><td>9.1</td><td class="cmp-bare">10.5</td><td>8.8</td><td>8.0</td></tr>
-            <tr><td>the low band's spread p95−p10, dB ⁠↥</td><td class="cmp-ftw">22.9</td><td class="cmp-ftw">22.0</td><td>20.1</td><td>18.5</td><td>20.3</td><td>19.4</td><td>20.0</td><td class="cmp-bare">21.3</td><td>22.5</td><td>21.9</td></tr>
-            <tr><td>stereo correlation in the mids ⁠↥</td><td class="cmp-ftw">0.71</td><td class="cmp-ftw">0.71</td><td>0.82</td><td>0.82</td><td>0.82</td><td>0.82</td><td>0.80</td><td class="cmp-bare">0.79</td><td>0.73</td><td>0.73</td></tr>
-            <tr><td>length, s ⁠↥</td><td class="cmp-ftw">156.6</td><td class="cmp-ftw">156.6</td><td>148.0</td><td>154.8</td><td>153.0</td><td>143.7</td><td>148.4</td><td class="cmp-bare">148.9</td><td>153.9</td><td>160.7</td></tr>
-            <tr><td>takes measured</td><td class="cmp-ftw">40</td><td class="cmp-ftw">40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td class="cmp-bare">40</td><td>40</td><td>20</td></tr>
+            <tr><td>Whisper's error on the lyrics, heard on the mix, % ⁠↧</td><td class="cmp-ftw">26.2</td><td class="cmp-ftw">26.9</td><td>26.3</td><td>29.8</td><td>30.3</td><td>24.4</td><td>23.0</td><td class="cmp-bare">22.9</td><td>18.4</td><td>19.6</td><td>19.7</td><td>17.2</td></tr>
+            <tr><td>sand in the quiet, 6–16 kHz, dB ⁠↧</td><td class="cmp-ftw">−15.2</td><td class="cmp-ftw">−15.1</td><td>−15.1</td><td>−15.6</td><td>−14.8</td><td>−15.4</td><td>−15.1</td><td class="cmp-bare">−15.3</td><td>−15.4</td><td>−15.0</td><td>−17.5</td><td>−15.4</td></tr>
+            <tr><td>stray standing tones ⁠↧</td><td class="cmp-ftw">0.68</td><td class="cmp-ftw">0.50</td><td>0.40</td><td>0.55</td><td>0.25</td><td>0.53</td><td>0.57</td><td class="cmp-bare">0.30</td><td>1.50</td><td>2.05</td><td>0.03</td><td>5.70</td></tr>
+            <tr><td>the decoder's 25 Hz buzz in the highs, dB ⁠↧</td><td class="cmp-ftw">0.6</td><td class="cmp-ftw">0.8</td><td>0.2</td><td>0.2</td><td>0.1</td><td>0.1</td><td>0.3</td><td class="cmp-bare">−0.1</td><td>0.1</td><td>0.1</td><td>0.0</td><td>0.8</td></tr>
+            <tr><td>clicks ⁠↧</td><td class="cmp-ftw">35.2</td><td class="cmp-ftw">35.1</td><td>38.1</td><td>37.0</td><td>37.2</td><td>38.2</td><td>38.3</td><td class="cmp-bare">38.3</td><td>36.8</td><td>36.5</td><td>39.6</td><td>36.3</td></tr>
+            <tr><td>clipping runs ⁠↧</td><td class="cmp-ftw">0.03</td><td class="cmp-ftw">0.03</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td class="cmp-bare">0.00</td><td>0.00</td><td>0.00</td><td>17.05</td><td>0.00</td></tr>
+            <tr><td>noise floor, the quietest tenth, dBFS ⁠↧</td><td class="cmp-ftw">−26.5</td><td class="cmp-ftw">−26.1</td><td>−26.8</td><td>−26.8</td><td>−27.3</td><td>−27.7</td><td>−26.9</td><td class="cmp-bare">−27.4</td><td>−25.7</td><td>−25.6</td><td>−33.4</td><td>−27.0</td></tr>
+            <tr><td>top of the spectrum, kHz ⁠↥</td><td class="cmp-ftw">15.8</td><td class="cmp-ftw">16.6</td><td>15.2</td><td>15.3</td><td>15.7</td><td>15.4</td><td>15.8</td><td class="cmp-bare">15.3</td><td>14.8</td><td>16.1</td><td>13.0</td><td>16.1</td></tr>
+            <tr><td>95% roll-off, kHz ⁠↥</td><td class="cmp-ftw">3.2</td><td class="cmp-ftw">3.6</td><td>2.2</td><td>2.3</td><td>2.7</td><td>2.6</td><td>2.7</td><td class="cmp-bare">2.6</td><td>2.8</td><td>2.7</td><td>2.5</td><td>3.5</td></tr>
+            <tr><td>sub 20–60 Hz share, dB ⁠↥</td><td class="cmp-ftw">−10.1</td><td class="cmp-ftw">−10.0</td><td>−9.3</td><td>−11.6</td><td>−9.2</td><td>−9.6</td><td>−10.3</td><td class="cmp-bare">−10.3</td><td>−11.5</td><td>−12.7</td><td>−10.8</td><td>−13.0</td></tr>
+            <tr><td>loudness as delivered, LUFS ⁠→ ⁠−14</td><td class="cmp-ftw">−14.4</td><td class="cmp-ftw">−14.1</td><td>−15.0</td><td>−15.2</td><td>−14.9</td><td>−14.9</td><td>−14.9</td><td class="cmp-bare">−14.9</td><td>−14.6</td><td>−15.3</td><td>−14.4</td><td>−14.6</td></tr>
+            <tr><td>true peak as delivered, dBTP ⁠→ ⁠−1.0</td><td class="cmp-ftw">−0.5</td><td class="cmp-ftw">−0.2</td><td>−0.6</td><td>−0.8</td><td>−0.3</td><td>−0.3</td><td>−0.3</td><td class="cmp-bare">−0.4</td><td>−1.0</td><td>−3.7</td><td>0.2</td><td>−0.9</td></tr>
+            <tr><td>bass 60–150 Hz share, dB ⁠↥</td><td class="cmp-ftw">−4.7</td><td class="cmp-ftw">−4.8</td><td>−4.0</td><td>−4.3</td><td>−4.1</td><td>−4.2</td><td>−4.4</td><td class="cmp-bare">−4.5</td><td>−5.6</td><td>−5.1</td><td>−5.9</td><td>−7.4</td></tr>
+            <tr><td>presence 2–5 kHz share, dB ⁠↥</td><td class="cmp-ftw">−14.6</td><td class="cmp-ftw">−14.4</td><td>−16.3</td><td>−16.8</td><td>−16.0</td><td>−15.2</td><td>−15.4</td><td class="cmp-bare">−15.4</td><td>−15.4</td><td>−16.0</td><td>−13.9</td><td>−12.9</td></tr>
+            <tr><td>crest factor, dB ⁠↥</td><td class="cmp-ftw">16.0</td><td class="cmp-ftw">16.0</td><td>16.1</td><td>16.3</td><td>16.5</td><td>16.4</td><td>16.6</td><td class="cmp-bare">16.4</td><td>15.6</td><td>13.9</td><td>17.6</td><td>16.3</td></tr>
+            <tr><td>loudness range, LU ⁠↥</td><td class="cmp-ftw">5.8</td><td class="cmp-ftw">5.7</td><td>5.4</td><td>5.4</td><td>5.6</td><td>5.9</td><td>5.5</td><td class="cmp-bare">6.1</td><td>5.2</td><td>4.5</td><td>7.0</td><td>4.5</td></tr>
+            <tr><td>loudness spread p95−p10, dB ⁠↥</td><td class="cmp-ftw">9.6</td><td class="cmp-ftw">9.3</td><td>9.5</td><td>9.4</td><td>9.8</td><td>10.1</td><td>9.1</td><td class="cmp-bare">10.5</td><td>8.8</td><td>8.0</td><td>12.8</td><td>8.0</td></tr>
+            <tr><td>the low band's spread p95−p10, dB ⁠↥</td><td class="cmp-ftw">22.9</td><td class="cmp-ftw">22.0</td><td>20.1</td><td>18.5</td><td>20.3</td><td>19.4</td><td>20.0</td><td class="cmp-bare">21.3</td><td>22.5</td><td>21.9</td><td>24.9</td><td>22.0</td></tr>
+            <tr><td>stereo correlation in the mids ⁠↥</td><td class="cmp-ftw">0.71</td><td class="cmp-ftw">0.71</td><td>0.82</td><td>0.82</td><td>0.82</td><td>0.82</td><td>0.80</td><td class="cmp-bare">0.79</td><td>0.73</td><td>0.73</td><td>0.67</td><td>0.57</td></tr>
+            <tr><td>length, s ⁠↥</td><td class="cmp-ftw">156.6</td><td class="cmp-ftw">156.6</td><td>148.0</td><td>154.8</td><td>153.0</td><td>143.7</td><td>148.4</td><td class="cmp-bare">148.9</td><td>153.9</td><td>160.7</td><td>116.5</td><td>129.9</td></tr>
+            <tr><td>takes measured</td><td class="cmp-ftw">40</td><td class="cmp-ftw">40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td class="cmp-bare">40</td><td>40</td><td>20</td><td>40</td><td>40</td></tr>
           </tbody>
         </table>
       </div>
       <!-- /cmp:card-ring40 -->
-      <p class="ring-note">On these twenty cards Whisper loses fewer of the words of Musicful V3.0 (18.4%) and SUNO v6.1 Pro (19.6%) than of ours: 22.9% on the stock YuE2-3B, 26.2% on FTW 4.6B v2 and 26.9% on v1. The 25 Hz buzz is counted by December's meter, over the music's own lines, where plain music reads −2 to +2 dB, so that row does not compare with the November table above.</p>
+      <p class="ring-note">On these twenty cards Whisper loses fewer of the words of Musicful V3.0 (18.4%) and SUNO v6.1 Pro (19.6%) than of ours: 22.9% on the stock YuE2-3B, 26.2% on FTW 4.6B v2 and 26.9% on v1. MiniMax-Music3: 19.7%, ACE-Step 1.5 XL: 17.2%. The 25 Hz buzz is counted by December's meter, over the music's own lines, where plain music reads −2 to +2 dB, so that row does not compare with the November table above.</p>
       <h3 class="cmp-title" id="ring-study">Nine generators, one yardstick: the study «Organic and synthetic» and FTW 4.6B v2</h3>
       <p class="sub">The first twenty cards again, now with FTW 4.6B v1, MiniMax-Music3 and ACE-Step 1.5 XL, measured for the study of 2 December: each number the median of a generator's takes as delivered, at most their first 240 seconds (60 for FTW 4.6B v1, 40 for each other open model, 20 for SUNO v6 and for Musicful V3). Ours raw from the engine with every peak whole, SUNO's and Musicful's mastered by their services, MiniMax-Music3's and ACE-Step's as their engines write them; the shares are of each take's own power, so loudness does not enter them. A measurement, not a ranking: this table has no places.</p>
       <!-- cmp:card-study -->
@@ -1619,7 +1636,7 @@
         <li><b>The Narrator, further.</b> A book downloaded as one file with its chapters, a part edited and the whole book sent into the Refiner, and Hebrew read with its vowels from the context.</li>
         <li><b>The DAW, further.</b> What stands behind «DAW: next features» since 2.2.0, out of its experiment: a stem brought back from your DAW, note lanes played on a MIDI keyboard, a stretch of a take sung again inside the DAW; and the crash tests the projects still need in REAPER and Bitwig.</li>
         <li><b>The Videographer, further.</b> Several takes of a shot with the best one kept, and a shot's last frame carried into the next.</li>
-        <li><b>FTW 6.3B.</b> The same YuE2-3B grown to 54 layers, planned for 6 February 2027; no weights yet: <a href="{{FTW63}}">what is proved, what is planned, and the rumours</a>.</li>
+        <li><b>Ruach FTW-6.3B.</b> The same YuE2-3B grown to 54 layers, planned for 6 February 2027; no weights yet: <a href="{{FTW63}}">what is proved, what is planned, and the rumours</a>.</li>
         <li><b>Windows out of beta, the Mac out of its experiment.</b> Every room on Windows 11 and on a Mac with Apple Silicon as it is on Linux, room by room, and an installer of their own.</li>
         <li><b>Native plugins</b> for REAPER, Waveform and Bitwig, once the Studio has found its people.</li>
       </ul>
@@ -2130,7 +2147,7 @@
     // 02.12.2026 (Viktor's order): FTW 4.6B's three takes (NN-ftw1…3, the longest first), our fine-tunes TW before FW, the stock YuE2-3B, Musicful, SUNO,
     // then MiniMax-Music3 and ACE-Step 1.5 XL (NN-minimax, NN-acestep, their B as -s2); a side's third word is its short name in the player's row
     // 28.12.2026, the Ring of forty: v2's two takes first (NN-v2-1, NN-v2-2, the teaser's own files); cards 26–49 (data-part="new") were sung by SUNO v6.1 Pro,
-    // have two takes of v1 and none of MiniMax-Music3 and ACE-Step, and RS-TW 2.0 ×0.75 there has only Standard
+    // have two takes of v1, and RS-TW 2.0 ×0.75 there has only Standard
     var SIDES = [["v2-1", "FTW 4.6B v2 · 1", "v2 · 1"], ["v2-2", "FTW 4.6B v2 · 2", "v2 · 2"], ["ftw1", "FTW 4.6B v1 · 1", "v1 · 1"], ["ftw2", "FTW 4.6B v1 · 2", "v1 · 2"], ["ftw3", "FTW 4.6B v1 · 3", "v1 · 3"],
       ["tw", "RS-TW 2.0 ×0.75", "TW ×0.75"], ["tw09", "RS-TW 2.0 ×0.9", "TW ×0.9"], ["fw24", "RS-FW 2.4", "FW 2.4"], ["fw15", "RS-FW 1.5", "FW 1.5"], ["fw", "RS-FW 0.7", "FW 0.7"],
       ["bare", "YuE2-3B", "YuE2-3B"], ["musicful", "Musicful V3", "Musicful"], ["suno", "SUNO", "SUNO"], ["minimax", "MiniMax-Music3", "MiniMax-Music3"], ["acestep", "ACE-Step 1.5 XL SFT", "ACE-Step"]];
@@ -2770,6 +2787,29 @@
     window.addEventListener("ruach:window", function (e) { if (e.detail !== m.id) close(); });   // another window opens
     if (location.hash === "#vae-paper") open();
     window.addEventListener("hashchange", function () { if (location.hash === "#vae-paper") open(); });
+  })();
+</script>
+<script>
+  // 29.12.2026: the radio's plate: what sounds is asked of the station itself; if it does not answer, the plate is not there
+  (function () {
+    var box = document.getElementById("air"), b = document.getElementById("air-b"), line = document.getElementById("air-t"); if (!box || !window.fetch) return;
+    var B = "https://radio.ruachstudio.art/", c = "heretical-tandem", audio = new Audio(), T = 0, chs = [].slice.call(box.querySelectorAll("[data-c]"));
+    audio.preload = "none";
+    function now(ch) { return fetch(B + ch + "/now.json", { cache: "no-store" }).then(function (r) { if (!r.ok) throw r; return r.json(); }); }
+    function paint(j) { var n = j.now || {}; line.textContent = n.title || n.host || j.name || ""; line.title = line.textContent; }
+    function look() {
+      clearTimeout(T); T = setTimeout(look, audio.paused ? 60000 : 12000);
+      if (document.hidden && audio.paused) return;
+      var ch = c; now(ch).then(function (j) { if (ch === c) { paint(j); box.hidden = false; } }, function () { if (audio.paused) box.hidden = true; });
+    }
+    function stop() { audio.pause(); audio.removeAttribute("src"); audio.load(); box.classList.remove("on"); }
+    function play() { audio.src = B + c + "/live.mp3"; box.classList.add("on"); audio.play().catch(function () { stop(); }); window.dispatchEvent(new CustomEvent("ruach:solo", { detail: "radio" })); look(); }
+    b.addEventListener("click", function () { if (box.classList.contains("on")) stop(); else play(); });
+    chs.forEach(function (x) { x.addEventListener("click", function () { c = x.dataset.c; chs.forEach(function (y) { y.setAttribute("aria-pressed", y === x ? "true" : "false"); }); if (box.classList.contains("on")) play(); else look(); }); });
+    audio.addEventListener("error", function () { if (audio.getAttribute("src")) { stop(); look(); } });
+    window.addEventListener("ruach:solo", function (e) { if (e.detail !== "radio" && box.classList.contains("on")) stop(); });
+    now("ftw-46b-probes").catch(function () { chs[1].parentNode.hidden = true; chs[1].hidden = chs[0].hidden = true; });
+    look();
   })();
 </script>
 </body>

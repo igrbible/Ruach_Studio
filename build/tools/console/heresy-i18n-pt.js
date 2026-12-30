@@ -11811,7 +11811,7 @@ RuachI18n.add("pt", {
 "Send the two checked takes to VirtualDJ: the first one checked on deck A, the second on deck B": "Enviar os dois takes marcados ao VirtualDJ: o primeiro marcado no deck A, o segundo no deck B",
 "deck A: this take · deck B: the one it was made from": "deck A: este take · deck B: aquele de que ele nasceu",
 "deck A: {0} · deck B: {1}": "deck A: {0} · deck B: {1}",
-"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "Os comandos vão para {0}, os arquivos para {1}. O VirtualDJ não responde, por isso o Estúdio não pode saber se um deck carregou",
+"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "Os comandos vão para {0}, os arquivos para {1}. O VirtualDJ nunca envia confirmação, é normal; por isso o Estúdio não pode saber se um deck carregou",
 "Commands sent to VirtualDJ at {0}: deck A and deck B. It sends no answer: look at its decks": "Comandos enviados ao VirtualDJ em {0}: deck A e deck B. Ele não envia resposta: olhe os decks dele",
 "Commands sent to VirtualDJ at {0}: deck A only, since the Studio has no original of this take. It sends no answer: look at its deck": "Comandos enviados ao VirtualDJ em {0}: só o deck A, pois o Estúdio não tem o original deste take. Ele não envia resposta: olhe o deck dele",
 "Copying the audio for VirtualDJ…": "Copiando o áudio para o VirtualDJ…",

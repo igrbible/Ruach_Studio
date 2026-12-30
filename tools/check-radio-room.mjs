@@ -59,17 +59,34 @@ await tab(3);
 check("More: six folds, each opens", await ev(`(async () => { const n = document.querySelectorAll("#desk summary").length; for (let i = 0; i < n; i++) { document.querySelectorAll("#desk summary")[i].click(); await new Promise((r) => setTimeout(r, 500)); } return n === 6 && [...document.querySelectorAll("#desk details")].every((d) => d.open && d.querySelector(".in").textContent.length > 20); })()`));
 await tab(0);
 // the songs
+// HERESY 3577: a song sought in the queue itself; what is not in it stands below and goes next by one touch
+const seek = (w) => ev(`(() => { const i = document.getElementById("seek"); i.focus(); i.value = ${JSON.stringify(w)}; i.dispatchEvent(new Event("input", { bubbles: true })); return document.querySelectorAll("#line .q").length; })()`);
+const inLine = await ev(`[...document.querySelectorAll("#line .q.up:not(.sp) .nm")].map((e) => e.textContent)`), rowsAll = await ev(`document.querySelectorAll("#line .q").length`);
+await seek(inLine[inLine.length - 1]);
+check("the queue's own search leaves the song that is sought, and no grip to drag it by", await ev(`[...document.querySelectorAll("#line .q.up .nm")].every((e) => e.textContent.toLowerCase().includes(${JSON.stringify(inLine[inLine.length - 1])}.toLowerCase())) && document.querySelectorAll("#line .q.up").length > 0 && !document.querySelector("#line .q.up .grip") && document.activeElement.id === "seek"`));
+await seek("zzzz");
+check("  no such song: it says so", await waitFor(`!!document.querySelector("#line .list .empty") && document.querySelector("#line .list .empty").textContent !== "…"`, 8000));
+const free = (await api(`songs?c=${A}`)).j.rows.find((r) => !["no", "wait"].includes(r.class) && !r.kind.match(/jingle|interlude/) && !inLine.includes(r.title));
+if (free) {
+  await seek(free.title);
+  check("  a song that is not in the queue answers below, and one touch puts it next", await waitFor(`[...document.querySelectorAll("#line .q:not(.up) .nm")].some((e) => e.textContent === ${JSON.stringify(free.title)})`, 8000)
+    && await ev(`(() => { const r = [...document.querySelectorAll("#line .q:not(.up)")].find((e) => e.querySelector(".nm").textContent === ${JSON.stringify(free.title)}); r.querySelectorAll("button")[1].click(); return true; })()`)
+    && await (async () => { for (let i = 0; i < 40; i++) { if ((await api(`plan?c=${A}`)).j.items.slice(0, 4).some((x) => x.take === free.take)) return true; await sleep(200); } return false; })(), free.title);
+}
+await ev(`document.getElementById("seek").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`); await sleep(200);
+check("  Escape gives the whole queue back", await ev(`document.getElementById("seek").value === "" && document.querySelectorAll("#line .q").length >= ${rowsAll} - 2`));
 await ev(`[...document.querySelectorAll("#line .lh .b")].find((b) => b.textContent === "Add a song").click()`);
 check("the songs of the channel, each with its class", await waitFor(`document.querySelectorAll(".songs .song .wy").length > 3`, 8000));
 await ev(`(() => { const i = document.querySelector(".dlg input[type=search]"); i.value = "zzzz"; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
 check("  a search with no answer says so", await waitFor(`document.querySelectorAll(".songs .song").length === 0 && !!document.querySelector(".songs .empty")`, 3000));
 await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(300);
 // ears, a channel changed, the page closed
+const already = (await api("state")).j.channels.map((c) => c.listeners);      // a test stand may have listeners of its own
 await ev(`document.querySelector("#foot .pb").click()`);
 check("Listen here plays the air itself", await waitFor(`(() => { const a = document.getElementById("ear"); return !a.paused && a.currentTime > 1.5; })()`, 15000));
 await ev(`document.querySelectorAll(".tile[role=tab]")[1].click()`);
 check("  another channel takes over the ear, the queue and the colour", await waitFor(`(() => { const a = document.getElementById("ear"); return a.src.includes("c=${Z}") && a.currentTime > 0.5 && document.querySelector(".tile.sel b").textContent === ${JSON.stringify(st0.channels[1].name)}; })()`, 15000));
-check("  and nobody is counted as a listener for it", (await api("state")).j.channels.every((c) => c.listeners === 0));
+check("  and nobody is counted as a listener for it", (await api("state")).j.channels.every((c, i) => c.listeners <= already[i]));
 await ev(`document.querySelector("#foot .pb").click()`);
 // the owner's ear before the air: heard here alone, the air silent here meanwhile when both share one output
 const key = async (k, code) => { await send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code: code || k, windowsVirtualKeyCode: { Enter: 13, Escape: 27, Backspace: 8, ArrowDown: 40, " ": 32 }[k] || 0, ...(k === "Enter" ? { text: "\r" } : {}) }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code: code || k }); };

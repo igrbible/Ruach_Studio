@@ -1,5 +1,7 @@
 # The Broadcaster: a Radio of Your Own
 
+📻 **Hear one:** our own station runs on this very room: [radio.ruachstudio.art](https://radio.ruachstudio.art/).
+
 Your songs, day and night, on an address of your own: up to eight channels, a page for listeners, and a stream any radio player takes. The station needs no other program and no graphics card. It plays the takes you marked or tagged; what plays when, how loud, and how one song passes into the next is done for you.
 
 The Broadcaster is experimental and off as shipped.
@@ -64,7 +66,7 @@ In a song's menu *How it follows …* plays the last seconds of the song before 
 
 **On the left** what is on the air, how long it has to go and why it was chosen. *Next* passes it over; *I love it* marks it with a like; *Never again* takes it off this channel for good.
 
-**In the middle** the queue: ninety minutes ahead, each song with its reason. Drag a song by its grip, put it next, take it out, or add one of your own. A song marked *ready* is mixed already and stays where it is. Under the queue lie the **stand-ins**: a dozen songs copied apart, which play when the Studio itself is silent. Forty-five of them carry a night (*More → How often a song returns*).
+**In the middle** the queue: ninety minutes ahead, each song with its reason. Drag a song by its grip, put it next, take it out, or add one of your own. A song marked *ready* is mixed already and stays where it is. The field above the queue seeks a song in it; what is not in the queue answers below, from the channel and from the whole Library, and one touch puts it next. Under the queue lie the **stand-ins**: a dozen songs copied apart, which play when the Studio itself is silent. Forty-five of them carry a night (*More → How often a song returns*).
 
 **On the right** the desk: *Channel*, *Host*, *Sound*, *Page* and *More*, and two needles that show what leaves for the listeners now. Zero stands where the red begins.
 
@@ -124,7 +126,7 @@ The **Digital Gateway** gives the way out the colour of tape, a console, a tube,
 
 *Show on the page how many listen*: the number is shown from three listeners up, always, or never. *Never* hides it at every public address. In the state for registers (`status-json.xsl`) the true number stands otherwise.
 
-It asks no other site for anything, sets no cookie and keeps no list of who listens: only how many. What strangers may read of a song is its title for the air, a few words of its style out of a closed list (never your Style field itself), its words where you allow them, and the model's name if that model is published, which is to say, if the Studio itself can fetch it and its repository is open; any other model is called «YuE2».
+It asks no other site for anything, sets no cookie and keeps no list of who listens: only how many. What strangers may read of a song is its title for the air, a few words of its style out of a closed list (never your Style field itself), its words where you allow them, and the model's name if that model is published, which is to say, if the Studio itself can fetch it and its repository is open; any other model is called «YuE2». Beside the model stand its decoder, the sampler and its steps, as in `YuE2-RS-FTW-4.6B-v2 · RS x3 v3.2 · Heun · 64 steps`; a decoder of your own is not named, and what the take does not say is left out.
 
 **The songs' names.** Many a take carries a working name, «Gospel» or «Industrial metal 2». *Page → The songs' names → Look at them* lists those that go out under one, each with what its own chorus or first line would call it. One touch gives the name, one takes it back; nothing is renamed by itself, and the take keeps its own name in the Library.
 
@@ -159,6 +161,16 @@ A small rented server with nginx and Python 3.10 carries the listeners; this mac
 5. **Test the line to it** asks the server; **Look at it from outside** asks the public address, which must answer as the radio and as nothing else.
 
 A hundred listeners are about 13 Mbit/s on the server; from home three channels take 0.4 Mbit/s, however many listen.
+
+### For the World: an nginx You Already Have at Home
+
+If another machine of your house already serves the web, it can stand before the radio by itself; no token and no second tower.
+
+1. Print the nginx file, with the address and the port of the radio on the Studio's machine (*Page* shows the port, 8000 as shipped): `python3 lab/radio_nginx.py radio.example.org elsewhere ADDRESS:8000`. Put it among nginx's sites and point its two certificate lines at yours.
+2. *Page*: let the radio be heard at home, not on this machine alone. If the Studio's machine has a firewall, open that one port to that one machine.
+3. Tell the station which machine the proxy is, on the Studio's machine: `curl -H 'Content-Type: application/json' -d '{"stream": {"proxy": "ADDRESS-OF-NGINX"}, "sure": true}' http://127.0.0.1:41870/radio/station`. Only that machine's word about who listens is believed then.
+
+Every listener's sound now leaves through your own line, about 0.13 Mbit/s each: set *Upload speed of my internet* to what the line gives, and the station counts its seats by it.
 
 ### To Another Station Too
 
@@ -239,7 +251,7 @@ The logs: `user/radio/run/log/`; with systemd, `journalctl --user -u ruach-radio
 
 ## Open Words
 
-The page says that the music is made with AI, and who sings: `Sung and played by the AI model YuE2 FTW, made with Ruach Studio`; the model's full name stands under *About this station*. Each of these two lines can be switched off; we advise to keep the first. Where a jingle or the host is read by the Narrator, *About this station* says `Built with Fish Audio` in small print, as the licence of his voice asks; this line comes and goes with the voice.
+The page says that the music is made with AI, and who sings: `Sung and played by the AI model YuE2 FTW, made with Ruach Studio`; the model's full name stands under the song's, with the decoder, the sampler and the steps, and under *About this station*. Each of these two lines can be switched off; we advise to keep the first. Where a jingle or the host is read by the Narrator, *About this station* says `Built with Fish Audio` in small print, as the licence of his voice asks; this line comes and goes with the voice.
 
 **Rights.** A station of your own songs usually has nothing to report, but that is for the law of your country: ask its collecting society. *More → What sounded* keeps the list of what was played, as CSV. A company needs the licence of the models' authors.
 

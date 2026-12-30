@@ -14,6 +14,12 @@
   audio.setAttribute("x-webkit-airplay", "allow");
 
   var FSI = String.fromCharCode(0x2068), PDI = String.fromCharCode(0x2069);
+  // HERESY 3578: which way a song's words read is said by most of its letters, not by the first of them: a Russian song that opens on one Hebrew letter stays left to right
+  function way(s) { var he = (String(s).match(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/g) || []).length, all = (String(s).match(/\p{L}/gu) || []).length; return he * 2 > all ? "rtl" : "ltr"; }
+  function aim(e) {                                    // two scripts in it: our count rules; one alone: the page's own style knows its way
+    var s = e.textContent;
+    e.dir = way(s); e.style.unicodeBidi = /[\u0590-\u08FF\uFB1D-\uFDFF]/.test(s) && /[A-Za-z\u00C0-\u052F]/.test(s) ? "isolate" : ""; return e;
+  }
   function apart(s) { return /[\u0590-\u08FF]/.test(s) !== (lang === "he") ? FSI + s + PDI : s; }      // a name in a script of the other direction inside our sentence keeps to itself
   function t(k, a, b) {
     var s = (W[lang] && W[lang][k]) || (W.en && W.en[k]) || "";
@@ -107,13 +113,15 @@
     d.style.removeProperty("--less");
     if (window.matchMedia && matchMedia("(min-width: 860px), (min-width: 560px) and (max-height: 500px)").matches) return;
     over = Math.ceil($("tools").getBoundingClientRect().bottom + window.pageYOffset + 6 - d.clientHeight);
-    if (over > 0) d.style.setProperty("--less", over + "px");
+    // the cover may stand narrower than its rule by height allows (a phone's width): that much of --less would be spent on nothing (HERESY 3577)
+    if (over > 0) d.style.setProperty("--less", over + Math.max(0, Math.max(200, d.clientHeight - 460) - document.querySelector(".cover").offsetWidth) + "px");
   }
   function face() {
     document.body.classList.toggle("on", playing);
     if (!W.en) return;                                 // our words are not here yet: what the tower wrote stands
     var c = chan(), n = now && now.now, host = n && n.kind === "voice" && n.host, title = host ? t("mic", apart(n.host)) : (n && n.title) || (c ? c.name : station.name || "");
     put("title", title);
+    aim($("title"));
     $("title").parentNode.classList.toggle("long", title.length > 26);
     put("line", speaks() ? t("mic", apart(n.host)) : (n && !host && kinds(n.style)) || (c && c.line) || "");
     heads(now ? now.listeners : null);
@@ -124,6 +132,8 @@
     var full = (n && n.model) || "";                           // to a stranger the family's name says enough; the file's whole name stands under «About this station»
     put("credit", station.credit === false ? "" : full ? t("credit", /FTW/.test(full) ? "YuE2 FTW" : "YuE2") : t("made"));
     put("model", station.credit === false || !full ? "" : t("model", full));
+    var made = (n && n.craft) || {};                           // HERESY 3577: which model sang it, by which decoder, sampler and steps; the owner's switch for the model's name rules it all
+    put("craft", station.credit === false || !full || n.kind === "voice" ? "" : [full, made.decoder, made.solver, made.steps ? t("steps", made.steps) : ""].filter(Boolean).join(" · "));
     var src = (n && n.cover) || "", img = $("cover");
     if (img.dataset.src !== src) {
       img.dataset.src = src;
@@ -163,6 +173,7 @@
     if (has && w.hidden && !w.dataset.met) { w.dataset.met = "1"; w.open = !!(window.matchMedia && matchMedia("(min-width: 860px)").matches); }
     w.hidden = !has;
     put("words", (n && n.words) || "");
+    aim($("words"));
   }
 
   // ---- the last songs: a cover, a heart still for some minutes, the words where the owner shows them
@@ -187,7 +198,7 @@
         img.onerror = function () { th.textContent = ""; scene(th, r.title, r.scene); };
         th.appendChild(img);
       } else scene(th, r.title, r.scene);
-      what.appendChild(el("b", "", r.title));
+      what.appendChild(aim(el("b", "", r.title)));
       if (notes[r.id]) { var nt = el("small", "nt", notes[r.id]); nt.setAttribute("role", "status"); what.appendChild(nt); }
       else if (kinds(r.style)) what.appendChild(el("small", "", kinds(r.style)));
       if (r.words) {
@@ -215,7 +226,7 @@
       acts.appendChild(at);
       [th, what, acts].forEach(function (x) { row.appendChild(x); });
       li.appendChild(row);
-      if (r.words && open[r.id] && sung[r.id]) { var p = el("p", "lw", sung[r.id]); p.dir = "auto"; li.appendChild(p); }
+      if (r.words && open[r.id] && sung[r.id]) { var p = el("p", "lw", sung[r.id]); li.appendChild(aim(p)); }
       ul.appendChild(li);
     });
     if (had) { var e = ul.querySelector('[data-k="' + had + '"]'); if (e) e.focus(); }

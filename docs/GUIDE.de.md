@@ -1401,7 +1401,7 @@ Z4|
 | `voices have different measure counts` | Vocal und Ins haben in einer Gruppe verschieden viele Takte | gib der kürzeren `Z`-Takte |
 | `Native chord symbols belong in Vocal, not Ins` | ein Akkord in Ins | verschieb ihn nach Vocal, derselbe Takt |
 | `unresolved tie at end of score` | die letzte Note ist an nichts gebunden | nimm ihr `-` weg |
-| `tie changes pitch` | ein Bogen zwischen zwei Tonhöhen | binde eine Tonhöhe nur an sich selbst |
+| `tie changes pitch` | ein Haltebogen zwischen zwei Tonhöhen | binde eine Tonhöhe nur an sich selbst |
 | `Unsupported key` | eine Tonart außerhalb der Liste | dieselbe Tonart, wie die Liste sie schreibt: `Eb`, nicht `D#` |
 | `expected 1–4 measures` | eine Zeile mit mehr als vier Takten | teile die Gruppe in zwei |
 | `Preserve native Vocal and Ins voice definitions` | der Kopf wurde geändert | die acht Zeilen wie oben |

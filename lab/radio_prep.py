@@ -564,6 +564,25 @@ def public_model(name, kit=None):
     return public_models(kit or Path(__file__).resolve().parent.parent).get(core, "YuE2") if s and s != "YuE2" else "YuE2"
 
 
+# HERESY 3577: how a song was made, told beside its model: the decoder, the sampler, its steps. Only words of closed lists go out: a decoder of the owner's own naming is «his own decoder»
+# to nobody, it is left out; a take that says nothing of itself (an empty decoder of the old days, a recording) is not guessed at
+SOLVERS = {"multistep": "Multistep", "heun": "Heun", "midpoint": "Midpoint", "euler": "Euler"}
+
+
+def craft(meta, req):
+    """{"decoder", "solver", "steps"}: what the request and the take say of its making, "" and 0 where they do not"""
+    if not isinstance(req, dict) or not isinstance(meta, dict) or not public_model(meta.get("model")):
+        return {"decoder": "", "solver": "", "steps": 0}
+    v, by = str(req.get("vae") or ""), meta.get("decoded_by")
+    m = re.fullmatch(r"rs-x(\d+)-v(\d+(?:\.\d+)?)(s?)(?:_(\d+)K)?", v)
+    chain = str(by.get("chain") or "") if isinstance(by, dict) else ""
+    d = f"RS x{m[1]} v{m[2]}{m[3]}" + (f" · {m[4]}K" if m[4] else "") if m else "Standard" if v == "standard" else ""
+    if v == "rs-256":
+        d = chain if re.fullmatch(r"RS 256(?: · [UD]\d{1,3}(?: \d{1,4}K)?){1,2}", chain) else "RS 256"
+    n = req.get("steps")
+    return {"decoder": d, "solver": SOLVERS.get(req.get("solver"), ""), "steps": n if isinstance(n, int) and not isinstance(n, bool) and 0 < n <= 1000 else 0}
+
+
 # HERESY 3565: what a song is, in a few words. The Style field is the owner's own writing and never goes out; only words of a closed list do (the listeners' page has it
 # in thirteen languages: radio-public/styles.json)
 STYLES = tuple(Path(__file__).resolve().parent.parent / "build" / "tools" / d / "radio-public" / "styles.json" for d in ("console", "public"))

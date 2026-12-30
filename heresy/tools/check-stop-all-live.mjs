@@ -4,6 +4,8 @@
 import { writeFileSync } from "node:fs";
 import { B, G, R, X, finish, guard, launchChrome, onReport, sleep } from "../../tools/cdp-common.mjs";
 guard(900);
+// 29.12.2026: a tester ran this unread and sang on the live Studio: it asks for the word now
+if (!process.argv.includes("--live")) { console.log("This check sings four short songs on the LIVE Studio (7777, its own card). Run it with --live, under arc-lock.sh."); process.exit(2); }
 let passed = 0, failed = 0;
 const check = (name, ok, detail) => { ok ? passed++ : failed++; console.log(`  ${ok ? G + "PASS" : R + "FAIL"}${X}  ${name}${!ok && detail ? "  (" + detail + ")" : ""}`); };
 onReport(() => console.log(`\n${B}check-stop-all-live${X}  ${failed ? R : G}${passed} passed, ${failed} failed${X}`));

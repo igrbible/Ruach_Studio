@@ -2829,7 +2829,7 @@
         ib("copy", "", E("reader.ps.copy"), E("reader.ps.copy"), ' data-ps="json"') + ib("x", "", E("reader.fix.close"), E("reader.fix.close"), ' data-ps="close"') + "</div>" +
         (r ? "" : '<p class="row-hint">' + esc(E("reader.ps.noRun")) + "</p>") +
         '<div class="ds-cols"><div class="ds-texts"><div class="peek-cap">' + esc(E("reader.text")) + " <em>" + esc(fill("reader.chars", { "#0": text.length })) + "</em></div>" +
-        '<pre class="sheet-text ds-lyrics" dir="auto" translate="no">' + esc(text) + "</pre>" + parts + "</div>" +
+        '<pre class="sheet-text ds-lyrics" dir="' + ((text.match(/[\u0590-\u08FF]/g) || []).length * 2 > (text.match(/\p{L}/gu) || []).length ? "rtl" : "ltr") + '" translate="no">' + esc(text) + "</pre>" + parts + "</div>" +
         '<div class="ds-knobs">' +
         grp("reader.ps.reading", [kv("reader.mode", E(mode === "dialog" ? "reader.dialog" : "reader.narration"), true),
           mode === "dialog" ? "" : kv("reader.split", val("split") ? E(val("split") === "verse" ? "reader.verses" : "reader.sentences") : "", true),

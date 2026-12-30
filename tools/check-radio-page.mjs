@@ -156,6 +156,10 @@ check("a phone, standing or lying, and a name of sixty letters: the cover gives 
 await send("Emulation.setTouchEmulationEnabled", { enabled: false });
 const mark = async (words, last) => ev(`(() => { const e = document.getElementById("title"); e.textContent = ${JSON.stringify(words)}; const at = (i) => { const r = document.createRange(); r.setStart(e.firstChild, i); r.setEnd(e.firstChild, i + 1); return r.getBoundingClientRect(); }; return [at(${last}).left < at(0).left, Math.abs(Math.min(at(${last}).left, at(0).left) - e.getBoundingClientRect().left)]; })()`);
 const he = await mark("שלום, עולם!", 10);
+// HERESY 3578: a song's words read the way most of its letters do (Viktor's Valkyrie opens on one Hebrew letter and is Russian to the end)
+{ const src = await (await fetch(BASE + "/page.js")).text(), way = new Function(src.match(/function way\(s\) \{.*\}/)[0] + "; return way;")();
+  const cases = [["\u05d4ooooo\nДуши́ моей в шатёр, сама невинность притекла́.", "ltr"], ["\u05e9\u05dc\u05d5\u05dd \u05e2\u05dc\u05d9\u05db\u05dd\nOh, my love", "rtl"], ["Shalom \u05e9\u05dc\u05d5\u05dd, my friend", "ltr"], ["", "ltr"], ["♪ 123", "ltr"]];
+  check("words with a foreign letter in front read as the song does", cases.every(([s, w]) => way(s) === w), cases.map(([s]) => way(s))); }
 check("a Hebrew name on an English page: its mark stands at its own end, the name where the page's lines begin", he[0] && he[1] < 3, he);
 
 // our words do not come, or no script runs at all

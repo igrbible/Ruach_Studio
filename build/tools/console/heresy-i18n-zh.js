@@ -11806,7 +11806,7 @@ RuachI18n.add("zh", {
 "Send the two checked takes to VirtualDJ: the first one checked on deck A, the second on deck B": "把勾选的两条录音发送到 VirtualDJ：先勾选的到 A 碟机，后勾选的到 B 碟机",
 "deck A: this take · deck B: the one it was made from": "A 碟机：这条录音 · B 碟机：它所源自的录音",
 "deck A: {0} · deck B: {1}": "A 碟机：{0} · B 碟机：{1}",
-"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "命令发往 {0}，文件存到 {1}。VirtualDJ 不会回应，所以工作室无法知道碟机是否已载入",
+"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "命令发往 {0}，文件存到 {1}。VirtualDJ 从不发回确认，这是正常的，所以工作室无法知道碟机是否已载入",
 "Commands sent to VirtualDJ at {0}: deck A and deck B. It sends no answer: look at its decks": "命令已发送到 {0} 的 VirtualDJ：A 碟机和 B 碟机。它不会回应：请查看它的碟机",
 "Commands sent to VirtualDJ at {0}: deck A only, since the Studio has no original of this take. It sends no answer: look at its deck": "命令已发送到 {0} 的 VirtualDJ：只有 A 碟机，因为工作室没有这条录音的原曲。它不会回应：请查看它的碟机",
 "Copying the audio for VirtualDJ…": "正在为 VirtualDJ 复制音频…",

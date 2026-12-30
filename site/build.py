@@ -159,7 +159,7 @@ def page_for(code, template, units, catalog):
             .replace("{{WHY_ARTICLE}}", "/article/why-own-studio.%s.html" % code if code != "en" and (here / "article" / ("why-own-studio.%s.html" % code)).is_file() else "/article/why-own-studio.html")   # 12–13.11.2026: the article «Why our own Studio…» in the page's language, the English where none is
             .replace("{{VLA_ARTICLE}}", "/article/vla-iii-gold-lion.%s.html" % code if code != "en" and (here / "article" / ("vla-iii-gold-lion.%s.html" % code)).is_file() else "/article/vla-iii-gold-lion.html")   # 27.12.2026: the golden lamp
             .replace("{{ANALOG_GUIDE}}", "https://github.com/igrbible/Ruach_Studio/blob/main/docs/ANALOG-GATEWAY%s.md" % (".ru" if code == "ru" else ""))
-            .replace("{{FTW63}}", "/ftw-6.3b/index.%s.html" % code if code != "en" and (here / "ftw-6.3b" / ("index.%s.html" % code)).is_file() else "/ftw-6.3b/")   # 23.12.2026: the announcement of FTW 6.3B in the page's language
+            .replace("{{FTW63}}", "/ftw-6.3b/index.%s.html" % code if code != "en" and (here / "ftw-6.3b" / ("index.%s.html" % code)).is_file() else "/ftw-6.3b/")   # 23.12.2026: the announcement of Ruach FTW-6.3B in the page's language
             .replace("{{FIRST_VISIT}}", FIRST_VISIT.replace("{{HAVE}}", json.dumps([c for c, _ in LANGS])) if code == "en" else ""))
     page = page.replace('content="assets/og.jpg"', 'content="%s/assets/og.jpg"' % SITE)
     # 03.12.2026 (Viktor: «Наше исследование по органике переведи ещё на русский и украинский… На сайте прикрути к этим языкам»): the paper
@@ -405,7 +405,7 @@ if __name__ == "__main__":
         vs_alt = "".join('\n    <xhtml:link rel="alternate" hreflang="%s" href="%s"/>' % (c, u) for c, u in vss)
         vs_alt += '\n    <xhtml:link rel="alternate" hreflang="x-default" href="%s/vae/%s"/>' % (SITE, vs("en"))
         urls += ["  <url>\n    <loc>%s</loc>%s\n  </url>\n" % (u, vs_alt) for c, u in vss]
-    f63 = [(c, SITE + "/ftw-6.3b/" + ("" if c == "en" else "index.%s.html" % c)) for c, _ in built if (here / "ftw-6.3b" / ("index.html" if c == "en" else "index.%s.html" % c)).is_file()]   # 23.12.2026: the announcement of FTW 6.3B
+    f63 = [(c, SITE + "/ftw-6.3b/" + ("" if c == "en" else "index.%s.html" % c)) for c, _ in built if (here / "ftw-6.3b" / ("index.html" if c == "en" else "index.%s.html" % c)).is_file()]   # 23.12.2026: the announcement of Ruach FTW-6.3B
     if f63:
         f63_alt = "".join('\n    <xhtml:link rel="alternate" hreflang="%s" href="%s"/>' % (c, u) for c, u in f63)
         f63_alt += '\n    <xhtml:link rel="alternate" hreflang="x-default" href="%s/ftw-6.3b/"/>' % SITE

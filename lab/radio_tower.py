@@ -187,7 +187,9 @@ def clean_now(p):
 def clean_style(p):
     """what a song is, in a few words of the page's own list (styles.json), and its mood, by which a scene is drawn for it"""
     rows = p.get("style") if isinstance(p.get("style"), list) else []
-    return {"style": [x for x in (text(v, 40).lower() for v in rows[:4]) if x], "mood": p.get("mood") if p.get("mood") in SCENES else ""}
+    made = p.get("craft") if isinstance(p.get("craft"), dict) else {}      # its decoder, its sampler and the sampler's steps (HERESY 3577)
+    return {"style": [x for x in (text(v, 40).lower() for v in rows[:4]) if x], "mood": p.get("mood") if p.get("mood") in SCENES else "",
+            "craft": {"decoder": text(made.get("decoder"), 40), "solver": text(made.get("solver"), 20), "steps": int(number(made.get("steps"), 0, 1000))}}
 
 
 def network(addr):
@@ -267,7 +269,7 @@ class Standin:
     def __init__(self, row, f):
         self.id, self.title, self.size, self.f, self.got = row["id"], row["title"], row["size"], f, 0
         self.cover, self.seconds, self.model, self.kind, self.send = row["cover"], row["seconds"], row["model"], row["kind"], row.get("send") is True
-        self.style, self.mood = row.get("style") or [], row.get("mood") or ""
+        self.style, self.mood, self.craft = row.get("style") or [], row.get("mood") or "", row.get("craft")
 
 
 class Channel:
@@ -365,7 +367,7 @@ class Channel:
                 if s is None:
                     continue
                 self.stand = [s, 0]
-                self.set_now({"id": secrets.token_hex(6), "kind": "standin", "title": s.title, "seconds": s.seconds, "model": s.model, "style": s.style, "mood": s.mood, "host": "", "host_s": 0, "frame": -1,
+                self.set_now({"id": secrets.token_hex(6), "kind": "standin", "title": s.title, "seconds": s.seconds, "model": s.model, "style": s.style, "mood": s.mood, "craft": s.craft, "host": "", "host_s": 0, "frame": -1,
                               "cover": s.cover if s.cover in self.tower.covers else "", "words": "", "send": s.send or s.kind == "back"})
             s, at = self.stand
             s.f.seek(at)
@@ -512,7 +514,7 @@ class Channel:
             # frame: the frame of the station's sound it began at, counted since this tower began; from: the one since which it is heard here (later, when it was broken
             # off and went on); pos: how much of it has gone out by now
             out["now"].update(at=round(self.at, 1), hearts=self.open["hearts"] if self.open else 0, cover="/cover/" + n["cover"] if n["cover"] else None,
-                              model=n["model"] if named else "", frame=self.first, **{"from": max(self.first, self.came)}, pos=round((self.count[128] + self.wait[128][1] - self.first) * FRAME_S, 2))
+                              model=n["model"] if named else "", craft=n.get("craft") if named and n["model"] else None, frame=self.first, **{"from": max(self.first, self.came)}, pos=round((self.count[128] + self.wait[128][1] - self.first) * FRAME_S, 2))
             if n["kind"] in ("jingle", "voice"):
                 out["now"]["title"] = ""                                    # a jingle is no song: the page says the channel's name, or who is at the microphone
             if n["host"]:                                               # who speaks: alone (kind voice), or over this song's first host_s seconds
@@ -677,7 +679,7 @@ class Tower:
         for r in good:
             if r["id"] in ch.standins:
                 s = ch.standins[r["id"]]
-                s.send, s.title, s.model, s.style, s.mood = r["send"], r["title"], r["model"], r["style"], r["mood"]
+                s.send, s.title, s.model, s.style, s.mood, s.craft = r["send"], r["title"], r["model"], r["style"], r["mood"], r["craft"]
                 continue
             if self.a.store and os.path.isfile(p := os.path.join(self.a.store, ch.id, r["id"] + ".mp3")) and os.path.getsize(p) == r["size"]:
                 f = open(p, "r+b")

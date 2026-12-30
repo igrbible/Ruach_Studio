@@ -11709,7 +11709,7 @@ RuachI18n.add("he", {
 "Send the two checked takes to VirtualDJ: the first one checked on deck A, the second on deck B": "שליחת שני הטייקים המסומנים ל-VirtualDJ: הראשון שסומן לדק A, השני לדק B",
 "deck A: this take · deck B: the one it was made from": "דק A: הטייק הזה · דק B: הטייק שממנו נוצר",
 "deck A: {0} · deck B: {1}": "דק A: ⁨{0}⁩ · דק B: ⁨{1}⁩",
-"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "הפקודות הולכות אל ⁦{0}⁩, הקבצים אל ⁦{1}⁩. VirtualDJ לא שולח תשובה, ולכן הנפחות לא יכולה לדעת אם דק נטען",
+"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "הפקודות הולכות אל ⁦{0}⁩, הקבצים אל ⁦{1}⁩. VirtualDJ אף פעם לא שולח אישור, וזה תקין; לכן הנפחות לא יכולה לדעת אם דק נטען",
 "Commands sent to VirtualDJ at {0}: deck A and deck B. It sends no answer: look at its decks": "הפקודות נשלחו ל-VirtualDJ בכתובת ⁦{0}⁩: דק A ודק B. הוא לא שולח תשובה: הסתכל על הדקים שלו",
 "Commands sent to VirtualDJ at {0}: deck A only, since the Studio has no original of this take. It sends no answer: look at its deck": "הפקודות נשלחו ל-VirtualDJ בכתובת ⁦{0}⁩: רק דק A, כי אין בנפחות מקור לטייק הזה. הוא לא שולח תשובה: הסתכל על הדק שלו",
 "Copying the audio for VirtualDJ…": "האודיו מועתק עבור VirtualDJ…",

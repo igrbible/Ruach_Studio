@@ -125,7 +125,7 @@ What helps an AMD card, from others' measurements and AMD's and Mesa's own notes
 | 160 s of music at BF16, one call of the sound stage's network | 1.73 s | 1.05 s | 1.6 times |
 | the same at Q8_0 | 0.93 s (1.01 s when measured again at the end) | 0.67 s | 1.4 to 1.5 times |
 
-The paths one by one at Q8_0: the keys padded to 64 gave the most, a quarter more speed, and the sound stayed the same to the bit; wave32 by itself was a fifth slower and the large kernels by themselves no faster, though all of them together were the fastest. The same measurement repeated differed by 9 %, so smaller differences say nothing. One card is one card: yours may answer otherwise.
+The paths one by one at Q8_0: the keys padded to 64 gave the most, a quarter more speed, and the sound stayed the same to the bit; wave32 by itself was a fifth slower and the large kernels by themselves no faster, though all of them together were the fastest. On the whole song at BF16 wave32 earns its place: all paths but it took 275 s for the sound stage (4.29 s a step), all of them 215 and 216 s in two runs (3.36 and 3.38 s; SoniC, 29 December 2026). In `amd-hour` the same measurement repeated differed by 9 %, so smaller differences say nothing. One card is one card: yours may answer otherwise.
 
 Each path by itself, for one start and whatever the box says: `YUE2_NAR_KV_PAD=64` (0: not padded), `GGML_VK_AMD_WAVE32=1` (0: the driver's own wave size), `GGML_VK_AMD_LARGE_TILE=1` (0: the medium kernels, on Mesa too), `YUE2CPP_FP16_MATMUL=1` with `YUE2_FP16_SUM16=0` (FP16 products added up in FP32). And `GGML_VK_PREC_F32_ON_CPU=1` puts the decoder's products back on the processor, as before 2.2.2.
 

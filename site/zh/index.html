@@ -924,6 +924,17 @@
   .ring-table td:nth-child(3) { color: var(--ink); }
   body.ring-open { padding-bottom: 170px; }
   @media (max-width: 900px) { body.ring-open { padding-bottom: 206px; } }
+  /* 29.12.2026: thirteen columns since the two open rivals sang the new twenty: whole on a desk without a scroll */
+  @media (min-width: 1160px) { .ring40-table table { font-size: 13.5px; } .cmp-table.ring40-table th, .cmp-table.ring40-table td { padding-inline: 6px; } .cmp-table.ring40-table thead th:not(:first-child) { white-space: normal; line-height: 1.25; } .cmp-table.ring40-table tbody td:first-child, .cmp-table.ring40-table th:first-child { padding-inline-start: 14px; min-width: 190px; } .cmp-table.ring40-table td:last-child, .cmp-table.ring40-table th:last-child { padding-inline-end: 12px; } }
+  /* 29.12.2026: the radio's plate (radio.ruachstudio.art), shown while the station answers */
+  .air { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; justify-content: center; width: fit-content; max-width: 100%; margin: 6px auto 18px; padding: 10px 18px 10px 12px; border-radius: 999px; border: 1px solid #dbb150; background: rgba(219, 177, 80, .10); font-size: 15px; text-align: start; }
+  .air[hidden] { display: none; } .air button { font: inherit; color: inherit; cursor: pointer; }
+  .air-b { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 0; background: #dbb150; display: grid; place-items: center; } .air-b svg { width: 22px; height: 22px; fill: #1b1613; } .air-b .st, .air.on .air-b .pl { display: none; } .air.on .air-b .st { display: block; }
+  .air-b:focus-visible, .air-ch button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .air-w { min-width: 0; max-width: 340px; line-height: 1.35; } .air-h { font-weight: 700; } .air-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; min-height: 1.35em; }
+  .air-ch { display: flex; gap: 6px; } .air-ch button { padding: 6px 12px; border-radius: 999px; border: 1px solid transparent; background: none; opacity: .75; white-space: nowrap; } .air-ch button[aria-pressed="true"] { border-color: #dbb150; opacity: 1; } .air-ch button[hidden] { display: none; }
+  .air a { font-weight: 600; white-space: nowrap; }
+  @media (max-width: 640px) { .air { border-radius: 22px; padding: 14px; } .air-w { flex: 1; } .air-ch { order: 3; } }
 </style>
 <script>
   // the visitor's day or night, kept in this browser only; the page works without it
@@ -974,8 +985,14 @@
     </div>
     <p class="lead">围绕开放歌曲模型 <b>YuE2</b> 的完整工作室。写下风格和歌词，工作室就在<b>你自己的 GPU</b> 上作曲、演唱并渲染歌曲。你的歌曲、文字和设置永远不会离开它。</p>
     <div class="ctas"><a target="_blank" rel="noopener" class="btn main" href="https://github.com/igrbible/Ruach_Studio">在 GitHub 获取</a> <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio/blob/main/docs/GUIDE.zh.md">阅读指南</a> <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face 上的模型</a></div>
+    <div class="air" id="air" hidden>
+      <button type="button" class="air-b" id="air-b" aria-label="收听我们的电台" data-umami-event="radio-plate"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M8 5v14l11-7z"/><path class="st" d="M6 6h12v12H6z"/></svg></button>
+      <div class="air-w"><div class="air-h">我们的电台正在播出</div><div class="air-t" id="air-t" dir="auto" translate="no"></div></div>
+      <div class="air-ch" translate="no"><button type="button" data-c="heretical-tandem" aria-pressed="true">Heretical Tandem</button><button type="button" data-c="ftw-46b-probes" aria-pressed="false">FTW 4.6B Probes</button></div>
+      <a target="_blank" rel="noopener" href="https://radio.ruachstudio.art/" data-umami-event="radio-open">打开电台</a>
+    </div>
     <p class="tz-hint-p"><a class="tz-hint" href="#ftw" data-umami-event="card-hero-ftw"><span aria-hidden="true">▶</span> FTW 4.6B，我们自己的模型已发布：YuE2，向深处生长</a></p>   <!-- 26.11.2026: the way down to the teaser; 02.12.2026: to the model, out today -->
-    <p class="tz-hint-p"><a class="tz-hint" href="/ftw-6.3b/index.zh.html" data-umami-event="card-hero-ftw63"><span aria-hidden="true">●</span> 有传闻说：FTW 6.3B 将于 2027 年 2 月 6 日到来</a></p>   <!-- 23.12.2026 (Viktor: «За месяц до релиза начинаем строить слухи вокруг наших жирных весов»): the announcement -->
+    <p class="tz-hint-p"><a class="tz-hint" href="/ftw-6.3b/index.zh.html" data-umami-event="card-hero-ftw63"><span aria-hidden="true">●</span> 有传闻说：Ruach FTW-6.3B 将于 2027 年 2 月 6 日到来</a></p>   <!-- 23.12.2026 (Viktor: «За месяц до релиза начинаем строить слухи вокруг наших жирных весов»): the announcement -->
     <p class="star">⭐ 喜欢这个工作室的话，请给<a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub 上的 YuE2 Studio 仓库</a>点亮一颗星。</p>
     <span class="rc"><b>2.2.3</b> · 用你自己的歌曲办的电台（实验性）；一键生成副歌竖屏短片，还有自动拍成的短片；更干净的分轨；录音经过你自己的压缩器再回来（实验性） · 2026 年 12 月</span>
   </div>
@@ -1293,7 +1310,7 @@
   <section id="ring">
     <div class="wrap">
       <h2>擂台：FTW 4.6B 与 YuE2 对阵 SUNO v6 和 v6.1 Pro、Musicful、MiniMax-Music3 与 ACE-Step 1.5 XL</h2>
-      <p class="sub">四十张卡片，每张有一行风格描述和一段歌词，原封不动地发给每一方。首先是我们自己的模型 FTW 4.6B：v2 每张卡片两遍；接着是 v1，前二十张三遍，最长的一遍在前，新卡片两遍，用的是 v2 的种子：同样的歌。然后是我们对 YuE2-3B 的微调模型，RS-TW 2.0 的两种强度以及 RS-FW 的三个存档点，还有原版 YuE2-3B。再往后是 Musicful V3 和 SUNO，按其服务交付的原样：SUNO 以 v6 演唱前二十张卡片，以 v6.1 Pro 演唱新的二十张，每一行都标明是哪个版本。最后是两个开放领域的对手，MiniMax-Music3 和 ACE-Step 1.5 XL SFT，使用它们各自的引擎和设置在我们的显卡上演唱，只有前二十张卡片。点一个名字即可收听；同一张卡片上的另一个名字会从同一秒接着播放。</p>
+      <p class="sub">四十张卡片，每张有一行风格描述和一段歌词，原封不动地发给每一方。首先是我们自己的模型 FTW 4.6B：v2 每张卡片两遍；接着是 v1，前二十张三遍，最长的一遍在前，新卡片两遍，用的是 v2 的种子：同样的歌。然后是我们对 YuE2-3B 的微调模型，RS-TW 2.0 的两种强度以及 RS-FW 的三个存档点，还有原版 YuE2-3B。再往后是 Musicful V3 和 SUNO，按其服务交付的原样：SUNO 以 v6 演唱前二十张卡片，以 v6.1 Pro 演唱新的二十张，每一行都标明是哪个版本。最后是两个开放领域的对手，MiniMax-Music3 和 ACE-Step 1.5 XL SFT，使用它们各自的引擎和设置在我们的显卡上演唱。点一个名字即可收听；同一张卡片上的另一个名字会从同一秒接着播放。</p>
       <p class="sub ring-level">每个文件都调整到 −14 LUFS，谁也不会因为更响而胜出。如果增益会让某一遍的峰值超过 −1 dBTP，限幅器就把它控制在那里，四十张卡片上我们的和别家的一视同仁。任何一方的时长都不超过擂台的 240 秒。</p>
       <p class="sub ring-seeds">RS-TW 2.0 是我们的第二个微调：它训练到 2.0 个轮次，以两种强度合并在 RS-FW 2.4 之上：×0.75 是稳妥的平衡，×0.9 更具地壳运动般的起伏，不保证稳定。在我们的显卡上演唱的开放模型，YuE2-3B、我们的微调模型、MiniMax-Music3 和 ACE-Step，每张卡片有两个种子，都在这里，没有挑出其中一个：播放器里的切换按钮给出种子 1 或种子 2，并在卡片之间保持不变；表中的平均值把两者都算在内。FTW 4.6B 的各遍录制有专属列。Musicful 的两遍就是其服务交付的那一对，用同一个切换按钮。SUNO 每张卡片一遍：前二十张取那一对中的第一遍，新卡片取其中较长的一遍。在新的二十张上，任何一方的录制都没有凭耳朵挑选。</p>
       <p class="sub ring-vae">RS-TW 2.0 ×0.75 在这里通过 RS x3 v1 播放，这是我们自己的解码器，也是工作室从 2.0.7 到 2.1.2 的默认选择：同样的片段、同样的种子，只是把它们的潜变量重新解码。播放器里种子旁边的切换按钮还给出 RS x3 v2（我们解码器的第二个分支）和“标准”（这些片段最初发布时所用的 YuE2 解码器），并从同一秒继续播放。哪个更好听，由你的耳朵来判断；再往下的测量针对的是最初发布的片段，即经过“标准”解码的版本。在新的二十张卡片上，RS-TW 2.0 ×0.75 只经过“标准”播放。</p>
@@ -1399,34 +1416,34 @@
       <!-- cmp:card-ring40 -->
       <div class="table cmp-table ring40-table">
         <table>
-          <thead><tr><th>按原样测量，平均值</th><th class="cmp-ftw" translate="no">FTW 4.6B v2</th><th class="cmp-ftw" translate="no">FTW 4.6B v1</th><th translate="no">TW 2.0 ×0.75</th><th translate="no">TW 2.0 ×0.9</th><th translate="no">FW 2.4</th><th translate="no">FW 1.5</th><th translate="no">FW 0.7</th><th class="cmp-bare" translate="no">YuE2-3B</th><th translate="no">Musicful V3.0</th><th translate="no">SUNO v6.1 Pro</th></tr></thead>
+          <thead><tr><th>按原样测量，平均值</th><th class="cmp-ftw" translate="no">FTW 4.6B v2</th><th class="cmp-ftw" translate="no">FTW 4.6B v1</th><th translate="no">TW 2.0 ×0.75</th><th translate="no">TW 2.0 ×0.9</th><th translate="no">FW 2.4</th><th translate="no">FW 1.5</th><th translate="no">FW 0.7</th><th class="cmp-bare" translate="no">YuE2-3B</th><th translate="no">Musicful V3.0</th><th translate="no">SUNO v6.1 Pro</th><th translate="no">MiniMax-Music3</th><th translate="no">ACE-Step 1.5 XL</th></tr></thead>
           <tbody>
-            <tr><td>Whisper 歌词错误率，在混音上，% ⁠↧</td><td class="cmp-ftw">26.2</td><td class="cmp-ftw">26.9</td><td>26.3</td><td>29.8</td><td>30.3</td><td>24.4</td><td>23.0</td><td class="cmp-bare">22.9</td><td>18.4</td><td>19.6</td></tr>
-            <tr><td>安静处的沙声，6–16 kHz，dB ⁠↧</td><td class="cmp-ftw">−15.2</td><td class="cmp-ftw">−15.1</td><td>−15.1</td><td>−15.6</td><td>−14.8</td><td>−15.4</td><td>−15.1</td><td class="cmp-bare">−15.3</td><td>−15.4</td><td>−15.0</td></tr>
-            <tr><td>杂散的持续音 ⁠↧</td><td class="cmp-ftw">0.68</td><td class="cmp-ftw">0.50</td><td>0.40</td><td>0.55</td><td>0.25</td><td>0.53</td><td>0.57</td><td class="cmp-bare">0.30</td><td>1.50</td><td>2.05</td></tr>
-            <tr><td>解码器在高频的 25 Hz 嗡声，dB ⁠↧</td><td class="cmp-ftw">0.6</td><td class="cmp-ftw">0.8</td><td>0.2</td><td>0.2</td><td>0.1</td><td>0.1</td><td>0.3</td><td class="cmp-bare">−0.1</td><td>0.1</td><td>0.1</td></tr>
-            <tr><td>咔嗒声 ⁠↧</td><td class="cmp-ftw">35.2</td><td class="cmp-ftw">35.1</td><td>38.1</td><td>37.0</td><td>37.2</td><td>38.2</td><td>38.3</td><td class="cmp-bare">38.3</td><td>36.8</td><td>36.5</td></tr>
-            <tr><td>削波段 ⁠↧</td><td class="cmp-ftw">0.03</td><td class="cmp-ftw">0.03</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td class="cmp-bare">0.00</td><td>0.00</td><td>0.00</td></tr>
-            <tr><td>本底噪声，最安静的十分之一，dBFS ⁠↧</td><td class="cmp-ftw">−26.5</td><td class="cmp-ftw">−26.1</td><td>−26.8</td><td>−26.8</td><td>−27.3</td><td>−27.7</td><td>−26.9</td><td class="cmp-bare">−27.4</td><td>−25.7</td><td>−25.6</td></tr>
-            <tr><td>频谱上限，kHz ⁠↥</td><td class="cmp-ftw">15.8</td><td class="cmp-ftw">16.6</td><td>15.2</td><td>15.3</td><td>15.7</td><td>15.4</td><td>15.8</td><td class="cmp-bare">15.3</td><td>14.8</td><td>16.1</td></tr>
-            <tr><td>95% 滚降频率，kHz ⁠↥</td><td class="cmp-ftw">3.2</td><td class="cmp-ftw">3.6</td><td>2.2</td><td>2.3</td><td>2.7</td><td>2.6</td><td>2.7</td><td class="cmp-bare">2.6</td><td>2.8</td><td>2.7</td></tr>
-            <tr><td>20–60 Hz 超低频占比，dB ⁠↥</td><td class="cmp-ftw">−10.1</td><td class="cmp-ftw">−10.0</td><td>−9.3</td><td>−11.6</td><td>−9.2</td><td>−9.6</td><td>−10.3</td><td class="cmp-bare">−10.3</td><td>−11.5</td><td>−12.7</td></tr>
-            <tr><td>交付时的响度，LUFS ⁠→ ⁠−14</td><td class="cmp-ftw">−14.4</td><td class="cmp-ftw">−14.1</td><td>−15.0</td><td>−15.2</td><td>−14.9</td><td>−14.9</td><td>−14.9</td><td class="cmp-bare">−14.9</td><td>−14.6</td><td>−15.3</td></tr>
-            <tr><td>交付时的真峰值，dBTP ⁠→ ⁠−1.0</td><td class="cmp-ftw">−0.5</td><td class="cmp-ftw">−0.2</td><td>−0.6</td><td>−0.8</td><td>−0.3</td><td>−0.3</td><td>−0.3</td><td class="cmp-bare">−0.4</td><td>−1.0</td><td>−3.7</td></tr>
-            <tr><td>60–150 Hz 低音占比，dB ⁠↥</td><td class="cmp-ftw">−4.7</td><td class="cmp-ftw">−4.8</td><td>−4.0</td><td>−4.3</td><td>−4.1</td><td>−4.2</td><td>−4.4</td><td class="cmp-bare">−4.5</td><td>−5.6</td><td>−5.1</td></tr>
-            <tr><td>2–5 kHz 临场感频段占比，dB ⁠↥</td><td class="cmp-ftw">−14.6</td><td class="cmp-ftw">−14.4</td><td>−16.3</td><td>−16.8</td><td>−16.0</td><td>−15.2</td><td>−15.4</td><td class="cmp-bare">−15.4</td><td>−15.4</td><td>−16.0</td></tr>
-            <tr><td>峰值因数，dB ⁠↥</td><td class="cmp-ftw">16.0</td><td class="cmp-ftw">16.0</td><td>16.1</td><td>16.3</td><td>16.5</td><td>16.4</td><td>16.6</td><td class="cmp-bare">16.4</td><td>15.6</td><td>13.9</td></tr>
-            <tr><td>响度范围，LU ⁠↥</td><td class="cmp-ftw">5.8</td><td class="cmp-ftw">5.7</td><td>5.4</td><td>5.4</td><td>5.6</td><td>5.9</td><td>5.5</td><td class="cmp-bare">6.1</td><td>5.2</td><td>4.5</td></tr>
-            <tr><td>响度离散度 p95−p10，dB ⁠↥</td><td class="cmp-ftw">9.6</td><td class="cmp-ftw">9.3</td><td>9.5</td><td>9.4</td><td>9.8</td><td>10.1</td><td>9.1</td><td class="cmp-bare">10.5</td><td>8.8</td><td>8.0</td></tr>
-            <tr><td>低频段离散度 p95−p10，dB ⁠↥</td><td class="cmp-ftw">22.9</td><td class="cmp-ftw">22.0</td><td>20.1</td><td>18.5</td><td>20.3</td><td>19.4</td><td>20.0</td><td class="cmp-bare">21.3</td><td>22.5</td><td>21.9</td></tr>
-            <tr><td>中频立体声相关 ⁠↥</td><td class="cmp-ftw">0.71</td><td class="cmp-ftw">0.71</td><td>0.82</td><td>0.82</td><td>0.82</td><td>0.82</td><td>0.80</td><td class="cmp-bare">0.79</td><td>0.73</td><td>0.73</td></tr>
-            <tr><td>时长，秒 ⁠↥</td><td class="cmp-ftw">156.6</td><td class="cmp-ftw">156.6</td><td>148.0</td><td>154.8</td><td>153.0</td><td>143.7</td><td>148.4</td><td class="cmp-bare">148.9</td><td>153.9</td><td>160.7</td></tr>
-            <tr><td>测量的录音遍数</td><td class="cmp-ftw">40</td><td class="cmp-ftw">40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td class="cmp-bare">40</td><td>40</td><td>20</td></tr>
+            <tr><td>Whisper 歌词错误率，在混音上，% ⁠↧</td><td class="cmp-ftw">26.2</td><td class="cmp-ftw">26.9</td><td>26.3</td><td>29.8</td><td>30.3</td><td>24.4</td><td>23.0</td><td class="cmp-bare">22.9</td><td>18.4</td><td>19.6</td><td>19.7</td><td>17.2</td></tr>
+            <tr><td>安静处的沙声，6–16 kHz，dB ⁠↧</td><td class="cmp-ftw">−15.2</td><td class="cmp-ftw">−15.1</td><td>−15.1</td><td>−15.6</td><td>−14.8</td><td>−15.4</td><td>−15.1</td><td class="cmp-bare">−15.3</td><td>−15.4</td><td>−15.0</td><td>−17.5</td><td>−15.4</td></tr>
+            <tr><td>杂散的持续音 ⁠↧</td><td class="cmp-ftw">0.68</td><td class="cmp-ftw">0.50</td><td>0.40</td><td>0.55</td><td>0.25</td><td>0.53</td><td>0.57</td><td class="cmp-bare">0.30</td><td>1.50</td><td>2.05</td><td>0.03</td><td>5.70</td></tr>
+            <tr><td>解码器在高频的 25 Hz 嗡声，dB ⁠↧</td><td class="cmp-ftw">0.6</td><td class="cmp-ftw">0.8</td><td>0.2</td><td>0.2</td><td>0.1</td><td>0.1</td><td>0.3</td><td class="cmp-bare">−0.1</td><td>0.1</td><td>0.1</td><td>0.0</td><td>0.8</td></tr>
+            <tr><td>咔嗒声 ⁠↧</td><td class="cmp-ftw">35.2</td><td class="cmp-ftw">35.1</td><td>38.1</td><td>37.0</td><td>37.2</td><td>38.2</td><td>38.3</td><td class="cmp-bare">38.3</td><td>36.8</td><td>36.5</td><td>39.6</td><td>36.3</td></tr>
+            <tr><td>削波段 ⁠↧</td><td class="cmp-ftw">0.03</td><td class="cmp-ftw">0.03</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td class="cmp-bare">0.00</td><td>0.00</td><td>0.00</td><td>17.05</td><td>0.00</td></tr>
+            <tr><td>本底噪声，最安静的十分之一，dBFS ⁠↧</td><td class="cmp-ftw">−26.5</td><td class="cmp-ftw">−26.1</td><td>−26.8</td><td>−26.8</td><td>−27.3</td><td>−27.7</td><td>−26.9</td><td class="cmp-bare">−27.4</td><td>−25.7</td><td>−25.6</td><td>−33.4</td><td>−27.0</td></tr>
+            <tr><td>频谱上限，kHz ⁠↥</td><td class="cmp-ftw">15.8</td><td class="cmp-ftw">16.6</td><td>15.2</td><td>15.3</td><td>15.7</td><td>15.4</td><td>15.8</td><td class="cmp-bare">15.3</td><td>14.8</td><td>16.1</td><td>13.0</td><td>16.1</td></tr>
+            <tr><td>95% 滚降频率，kHz ⁠↥</td><td class="cmp-ftw">3.2</td><td class="cmp-ftw">3.6</td><td>2.2</td><td>2.3</td><td>2.7</td><td>2.6</td><td>2.7</td><td class="cmp-bare">2.6</td><td>2.8</td><td>2.7</td><td>2.5</td><td>3.5</td></tr>
+            <tr><td>20–60 Hz 超低频占比，dB ⁠↥</td><td class="cmp-ftw">−10.1</td><td class="cmp-ftw">−10.0</td><td>−9.3</td><td>−11.6</td><td>−9.2</td><td>−9.6</td><td>−10.3</td><td class="cmp-bare">−10.3</td><td>−11.5</td><td>−12.7</td><td>−10.8</td><td>−13.0</td></tr>
+            <tr><td>交付时的响度，LUFS ⁠→ ⁠−14</td><td class="cmp-ftw">−14.4</td><td class="cmp-ftw">−14.1</td><td>−15.0</td><td>−15.2</td><td>−14.9</td><td>−14.9</td><td>−14.9</td><td class="cmp-bare">−14.9</td><td>−14.6</td><td>−15.3</td><td>−14.4</td><td>−14.6</td></tr>
+            <tr><td>交付时的真峰值，dBTP ⁠→ ⁠−1.0</td><td class="cmp-ftw">−0.5</td><td class="cmp-ftw">−0.2</td><td>−0.6</td><td>−0.8</td><td>−0.3</td><td>−0.3</td><td>−0.3</td><td class="cmp-bare">−0.4</td><td>−1.0</td><td>−3.7</td><td>0.2</td><td>−0.9</td></tr>
+            <tr><td>60–150 Hz 低音占比，dB ⁠↥</td><td class="cmp-ftw">−4.7</td><td class="cmp-ftw">−4.8</td><td>−4.0</td><td>−4.3</td><td>−4.1</td><td>−4.2</td><td>−4.4</td><td class="cmp-bare">−4.5</td><td>−5.6</td><td>−5.1</td><td>−5.9</td><td>−7.4</td></tr>
+            <tr><td>2–5 kHz 临场感频段占比，dB ⁠↥</td><td class="cmp-ftw">−14.6</td><td class="cmp-ftw">−14.4</td><td>−16.3</td><td>−16.8</td><td>−16.0</td><td>−15.2</td><td>−15.4</td><td class="cmp-bare">−15.4</td><td>−15.4</td><td>−16.0</td><td>−13.9</td><td>−12.9</td></tr>
+            <tr><td>峰值因数，dB ⁠↥</td><td class="cmp-ftw">16.0</td><td class="cmp-ftw">16.0</td><td>16.1</td><td>16.3</td><td>16.5</td><td>16.4</td><td>16.6</td><td class="cmp-bare">16.4</td><td>15.6</td><td>13.9</td><td>17.6</td><td>16.3</td></tr>
+            <tr><td>响度范围，LU ⁠↥</td><td class="cmp-ftw">5.8</td><td class="cmp-ftw">5.7</td><td>5.4</td><td>5.4</td><td>5.6</td><td>5.9</td><td>5.5</td><td class="cmp-bare">6.1</td><td>5.2</td><td>4.5</td><td>7.0</td><td>4.5</td></tr>
+            <tr><td>响度离散度 p95−p10，dB ⁠↥</td><td class="cmp-ftw">9.6</td><td class="cmp-ftw">9.3</td><td>9.5</td><td>9.4</td><td>9.8</td><td>10.1</td><td>9.1</td><td class="cmp-bare">10.5</td><td>8.8</td><td>8.0</td><td>12.8</td><td>8.0</td></tr>
+            <tr><td>低频段离散度 p95−p10，dB ⁠↥</td><td class="cmp-ftw">22.9</td><td class="cmp-ftw">22.0</td><td>20.1</td><td>18.5</td><td>20.3</td><td>19.4</td><td>20.0</td><td class="cmp-bare">21.3</td><td>22.5</td><td>21.9</td><td>24.9</td><td>22.0</td></tr>
+            <tr><td>中频立体声相关 ⁠↥</td><td class="cmp-ftw">0.71</td><td class="cmp-ftw">0.71</td><td>0.82</td><td>0.82</td><td>0.82</td><td>0.82</td><td>0.80</td><td class="cmp-bare">0.79</td><td>0.73</td><td>0.73</td><td>0.67</td><td>0.57</td></tr>
+            <tr><td>时长，秒 ⁠↥</td><td class="cmp-ftw">156.6</td><td class="cmp-ftw">156.6</td><td>148.0</td><td>154.8</td><td>153.0</td><td>143.7</td><td>148.4</td><td class="cmp-bare">148.9</td><td>153.9</td><td>160.7</td><td>116.5</td><td>129.9</td></tr>
+            <tr><td>测量的录音遍数</td><td class="cmp-ftw">40</td><td class="cmp-ftw">40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td class="cmp-bare">40</td><td>40</td><td>20</td><td>40</td><td>40</td></tr>
           </tbody>
         </table>
       </div>
       <!-- /cmp:card-ring40 -->
-      <p class="ring-note">在这二十张卡片上，Whisper 在 Musicful V3.0（18.4%）和 SUNO v6.1 Pro（19.6%）上听错的词少于我们的：原版 YuE2-3B 为 22.9%，FTW 4.6B v2 为 26.2%，v1 为 26.9%。25 Hz 嗡声由十二月的测量工具计算，取高出音乐自身谱线的部分，干净的音乐读数在 −2 到 +2 dB 之间，所以这一行不能与上方十一月的表格相比。</p>
+      <p class="ring-note">在这二十张卡片上，Whisper 在 Musicful V3.0（18.4%）和 SUNO v6.1 Pro（19.6%）上听错的词少于我们的：原版 YuE2-3B 为 22.9%，FTW 4.6B v2 为 26.2%，v1 为 26.9%。MiniMax-Music3：19.7%，ACE-Step 1.5 XL：17.2%。25 Hz 嗡声由十二月的测量工具计算，取高出音乐自身谱线的部分，干净的音乐读数在 −2 到 +2 dB 之间，所以这一行不能与上方十一月的表格相比。</p>
       <h3 class="cmp-title" id="ring-study">九个生成器，一把尺子：研究“有机与合成”与 FTW 4.6B v2</h3>
       <p class="sub">再次是前二十张卡片，现在加入 FTW 4.6B v1、MiniMax-Music3 和 ACE-Step 1.5 XL，为 12 月 2 日的研究而测量：每个数字是某生成器各遍录音按交付原样、最多取前 240 秒的中位数（FTW 4.6B v1 为 60 遍，其他每个开源模型各 40 遍，SUNO v6 和 Musicful V3 各 20 遍）。我们的是引擎原样输出，每个峰值完整；SUNO 和 Musicful 的经其服务做过母带处理；MiniMax-Music3 和 ACE-Step 的是其引擎写出的原样；占比相对于每遍录音自身的功率，因此响度不计入其中。是测量，不是排名：这张表没有名次。</p>
       <!-- cmp:card-study -->
@@ -1632,7 +1649,7 @@
         <li><b>朗读，更进一步。</b>整本书作为一个带章节的文件下载，单独编辑某一部分并把整本书送进精修室，以及根据上下文带元音朗读希伯来文。</li>
         <li><b>DAW，更进一步。</b>让 2.2.0 起放在「DAW: next features」后面的功能走出实验：从你的 DAW 送回的分轨、用 MIDI 键盘弹奏的音符轨、在 DAW 里把录音的一段重新唱一遍；以及工程在 REAPER 和 Bitwig 中仍需要的崩溃测试。</li>
         <li><b>影像室，更进一步。</b>一个镜头拍多条，留下最好的一条；一个镜头的最后一帧接到下一个镜头。</li>
-        <li><b>FTW 6.3B。</b>同一个 YuE2-3B 长到 54 层，计划于 2027 年 2 月 6 日发布；目前还没有权重：<a href="/ftw-6.3b/index.zh.html">已证明的、计划中的，以及传闻</a>。</li>
+        <li><b>Ruach FTW-6.3B。</b>同一个 YuE2-3B 长到 54 层，计划于 2027 年 2 月 6 日发布；目前还没有权重：<a href="/ftw-6.3b/index.zh.html">已证明的、计划中的，以及传闻</a>。</li>
         <li><b>Windows 走出测试版，Mac 走出实验。</b>在 Windows 11 和 Apple Silicon 的 Mac 上，每个房间都和 Linux 上一样，一个房间接一个房间，并有各自的安装程序。</li>
         <li>为 REAPER、Waveform 和 Bitwig 提供<b>原生插件</b>，等工作室找到它的用户之后。</li>
       </ul>
@@ -2143,7 +2160,7 @@
     // 02.12.2026 (Viktor's order): FTW 4.6B's three takes (NN-ftw1…3, the longest first), our fine-tunes TW before FW, the stock YuE2-3B, Musicful, SUNO,
     // then MiniMax-Music3 and ACE-Step 1.5 XL (NN-minimax, NN-acestep, their B as -s2); a side's third word is its short name in the player's row
     // 28.12.2026, the Ring of forty: v2's two takes first (NN-v2-1, NN-v2-2, the teaser's own files); cards 26–49 (data-part="new") were sung by SUNO v6.1 Pro,
-    // have two takes of v1 and none of MiniMax-Music3 and ACE-Step, and RS-TW 2.0 ×0.75 there has only Standard
+    // have two takes of v1, and RS-TW 2.0 ×0.75 there has only Standard
     var SIDES = [["v2-1", "FTW 4.6B v2 · 1", "v2 · 1"], ["v2-2", "FTW 4.6B v2 · 2", "v2 · 2"], ["ftw1", "FTW 4.6B v1 · 1", "v1 · 1"], ["ftw2", "FTW 4.6B v1 · 2", "v1 · 2"], ["ftw3", "FTW 4.6B v1 · 3", "v1 · 3"],
       ["tw", "RS-TW 2.0 ×0.75", "TW ×0.75"], ["tw09", "RS-TW 2.0 ×0.9", "TW ×0.9"], ["fw24", "RS-FW 2.4", "FW 2.4"], ["fw15", "RS-FW 1.5", "FW 1.5"], ["fw", "RS-FW 0.7", "FW 0.7"],
       ["bare", "YuE2-3B", "YuE2-3B"], ["musicful", "Musicful V3", "Musicful"], ["suno", "SUNO", "SUNO"], ["minimax", "MiniMax-Music3", "MiniMax-Music3"], ["acestep", "ACE-Step 1.5 XL SFT", "ACE-Step"]];
@@ -2783,6 +2800,29 @@
     window.addEventListener("ruach:window", function (e) { if (e.detail !== m.id) close(); });   // another window opens
     if (location.hash === "#vae-paper") open();
     window.addEventListener("hashchange", function () { if (location.hash === "#vae-paper") open(); });
+  })();
+</script>
+<script>
+  // 29.12.2026: the radio's plate: what sounds is asked of the station itself; if it does not answer, the plate is not there
+  (function () {
+    var box = document.getElementById("air"), b = document.getElementById("air-b"), line = document.getElementById("air-t"); if (!box || !window.fetch) return;
+    var B = "https://radio.ruachstudio.art/", c = "heretical-tandem", audio = new Audio(), T = 0, chs = [].slice.call(box.querySelectorAll("[data-c]"));
+    audio.preload = "none";
+    function now(ch) { return fetch(B + ch + "/now.json", { cache: "no-store" }).then(function (r) { if (!r.ok) throw r; return r.json(); }); }
+    function paint(j) { var n = j.now || {}; line.textContent = n.title || n.host || j.name || ""; line.title = line.textContent; }
+    function look() {
+      clearTimeout(T); T = setTimeout(look, audio.paused ? 60000 : 12000);
+      if (document.hidden && audio.paused) return;
+      var ch = c; now(ch).then(function (j) { if (ch === c) { paint(j); box.hidden = false; } }, function () { if (audio.paused) box.hidden = true; });
+    }
+    function stop() { audio.pause(); audio.removeAttribute("src"); audio.load(); box.classList.remove("on"); }
+    function play() { audio.src = B + c + "/live.mp3"; box.classList.add("on"); audio.play().catch(function () { stop(); }); window.dispatchEvent(new CustomEvent("ruach:solo", { detail: "radio" })); look(); }
+    b.addEventListener("click", function () { if (box.classList.contains("on")) stop(); else play(); });
+    chs.forEach(function (x) { x.addEventListener("click", function () { c = x.dataset.c; chs.forEach(function (y) { y.setAttribute("aria-pressed", y === x ? "true" : "false"); }); if (box.classList.contains("on")) play(); else look(); }); });
+    audio.addEventListener("error", function () { if (audio.getAttribute("src")) { stop(); look(); } });
+    window.addEventListener("ruach:solo", function (e) { if (e.detail !== "radio" && box.classList.contains("on")) stop(); });
+    now("ftw-46b-probes").catch(function () { chs[1].parentNode.hidden = true; chs[1].hidden = chs[0].hidden = true; });
+    look();
   })();
 </script>
 </body>

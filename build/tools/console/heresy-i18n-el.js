@@ -11927,7 +11927,7 @@ RuachI18n.add("el", {
 "Send the two checked takes to VirtualDJ: the first one checked on deck A, the second on deck B": "Αποστολή των δύο τσεκαρισμένων λήψεων στο VirtualDJ: η πρώτη που τσέκαρες στο deck A, η δεύτερη στο deck B",
 "deck A: this take · deck B: the one it was made from": "deck A: αυτή η λήψη · deck B: εκείνη από την οποία βγήκε",
 "deck A: {0} · deck B: {1}": "deck A: {0} · deck B: {1}",
-"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "Οι εντολές πάνε στο {0}, τα αρχεία στο {1}. Το VirtualDJ δεν απαντά, οπότε το Στούντιο δεν ξέρει αν φορτώθηκε κάποιο deck",
+"Commands go to {0}, files to {1}. VirtualDJ sends no answer, so the Studio cannot tell whether a deck has loaded": "Οι εντολές πάνε στο {0}, τα αρχεία στο {1}. Το VirtualDJ δεν στέλνει ποτέ επιβεβαίωση, είναι φυσιολογικό· γι' αυτό το Στούντιο δεν ξέρει αν φορτώθηκε κάποιο deck",
 "Commands sent to VirtualDJ at {0}: deck A and deck B. It sends no answer: look at its decks": "Οι εντολές στάλθηκαν στο VirtualDJ στο {0}: deck A και deck B. Δεν στέλνει απάντηση: κοίτα τα deck του",
 "Commands sent to VirtualDJ at {0}: deck A only, since the Studio has no original of this take. It sends no answer: look at its deck": "Οι εντολές στάλθηκαν στο VirtualDJ στο {0}: μόνο το deck A, αφού το Στούντιο δεν έχει το πρωτότυπο αυτής της λήψης. Δεν στέλνει απάντηση: κοίτα το deck του",
 "Copying the audio for VirtualDJ…": "Αντιγραφή του ήχου για το VirtualDJ…",

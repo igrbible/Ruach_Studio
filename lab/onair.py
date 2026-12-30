@@ -1027,7 +1027,8 @@ class Air:
         if not d.why:
             self.fails = 0
         self.now = {"id": it["id"], "air": secrets.token_hex(8), "take": it.get("take") or "", "title": it.get("title") or "", "kind": it["kind"],
-                    "class": it.get("class") or "", "why": it.get("why"), "at": t, "seconds": round(d.total / SR, 1), "from": self.heads()}
+                    "class": it.get("class") or "", "why": it.get("why"), "at": t, "seconds": round(d.total / SR, 1), "from": self.heads(),
+                    "model": rp.public_model(it.get("model"), self.kit) if it.get("model") else "", "craft": it.get("craft")}
         self.now_from = time.monotonic()                  # how long it sounds is no business of the clock on the wall
         self.chain.joint()
         msgs, cid = [], ""
@@ -1040,7 +1041,7 @@ class Air:
         v = d if it["kind"] == "voice" else e.get("voice")      # the host: alone, or over this song's first seconds
         host = {"host": v.item.get("title") or "", **({"host_s": round((v.start - d.start + v.total) / SR, 1)} if v is not d else {})} if v is not None else {}
         msgs.append(tw.pack_json(b"N", {"id": self.now["air"], "kind": kind, "title": it.get("title") or "", "seconds": round(d.next_at / SR, 1), "frame": frame, **host,
-                                        "model": rp.public_model(it.get("model"), self.kit) if it.get("model") else "", "style": it.get("style"), "mood": it.get("mood"),
+                                        "model": rp.public_model(it.get("model"), self.kit) if it.get("model") else "", "craft": it.get("craft"), "style": it.get("style"), "mood": it.get("mood"),
                                         "cover": cid, "send": it["kind"] == "back" or it.get("sendable") is True, "words": it.get("words") or "" if page.get("words") is True else ""}))
         with self.names_lock:
             self.names.append((frame, msgs))
@@ -1131,7 +1132,7 @@ class Air:
             sid = r.get("mp3_id") or rp.get_json(self.root / "back.json").get("id")
             if sid and p.is_file():
                 out.append({"id": sid, "path": str(p), "size": p.stat().st_size, "title": r.get("title") or "", "seconds": round(p.stat().st_size / 16000, 1),
-                            "model": rp.public_model(r["model"], self.kit) if r.get("model") else "", "style": r.get("style"), "mood": r.get("mood"), "cover": r.get("cover_id") or "", "kind": r.get("kind") or "song",
+                            "model": rp.public_model(r["model"], self.kit) if r.get("model") else "", "craft": r.get("craft"), "style": r.get("style"), "mood": r.get("mood"), "cover": r.get("cover_id") or "", "kind": r.get("kind") or "song",
                             "send": r.get("kind") == "back" or r.get("send") is True})
         return out
 

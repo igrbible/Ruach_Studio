@@ -1,4 +1,4 @@
-# FTW 6.3B: 54 layers, planned for 6 February 2027
+# Ruach FTW-6.3B: 54 layers, planned for 6 February 2027
 
 *Viktor Zhuromskyy & Claude · Ruach Studio · announced 23 December 2026*
 
@@ -8,11 +8,11 @@ Read this in: [Русский](https://ruachstudio.art/ftw-6.3b/index.ru.html) �
 
 ## How it grows
 
-<img src="https://ruachstudio.art/ftw-6.3b/growth.png" alt="Three columns of layers: YuE2-3B with 28, FTW 4.6B with 38 and FTW 6.3B with 54. The layers we added are red." width="860">
+<img src="https://ruachstudio.art/ftw-6.3b/growth.png" alt="Three columns of layers: YuE2-3B with 28, FTW 4.6B with 38 and Ruach FTW-6.3B with 54. The layers we added are red." width="860">
 
 *Each line is one layer. Grey: the layers m-a-p trained. Red: the layers we grew between them. In the 6.3B every old layer but the first and the last has a twin right after it.*
 
-| | YuE2-3B | FTW 4.6B | FTW 6.3B |
+| | YuE2-3B | FTW 4.6B | Ruach FTW-6.3B |
 |---|---|---|---|
 | layers | 28 | 38 | 54 |
 | grown by us | 0 | 10 | 26 |
@@ -65,7 +65,7 @@ Then give it a ♥ on Hugging Face. It costs nothing, it is how other people fin
 
 - [♥ FTW 4.6B v2, the one we recommend](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)
 - [♥ FTW 4.6B, the first](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)
-- [♥ FTW 6.3B, to hear when it lands](https://huggingface.co/goldhub/YuE2-RS-FTW-6.3B)
+- [♥ Ruach FTW-6.3B, to hear when it lands](https://huggingface.co/goldhub/Ruach-FTW-6.3B)
 
 ## Try what is out now
 

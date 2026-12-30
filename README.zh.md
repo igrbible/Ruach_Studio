@@ -18,6 +18,8 @@
 
 **▶ 听一首它唱的歌**：[Wind Inside the Stone](https://ruachstudio.art/dozen/02-1.mp3)，一首强力抒情曲（power ballad），3:06。[全部十二首](https://ruachstudio.art/zh/#dozen) · [四十首与 SUNO、Musicful 的并排对比](https://ruachstudio.art/zh/#ring)。
 
+**📻 我们自己的电台正在播出：[radio.ruachstudio.art](https://radio.ruachstudio.art/)。** 两个频道：我们的歌曲，以及 FTW 4.6B 的试作（有词与无词），全部由本工作室制作，并由其中的“广播台”房间从我们家里播出（[方法](docs/RADIO.md)）。每首歌下方都写明所用的模型、解码器和采样器。
+
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/guide/studio-create-night.png"><img src="docs/guide/studio-create.png" alt="Ruach Studio：歌曲及其歌词，画布上有你正在听的录音，以及所有录音" width="100%"></picture>
 </p>
@@ -46,7 +48,8 @@
 > - **先有乐谱，并且由你编辑**：第一个音响起之前，YuE2 就已用 ABC 写好旋律与和弦；你可以在钢琴卷帘中修改、移调，导入自己的乐谱或 MIDI，让模型从你写的几小节接着写，也可以铺一层和弦让它在上面演唱。*和弦*（关 · 轻柔 · 多样 · 大胆）让和声不致整首歌只循环一个和弦进行。
 > - **歌曲随写随编**：替换某一段而听不出接缝、延长录音、两项引导（风格的牵引力与歌词的约束力）、两个由你保留的种子（音乐的和声音的）。
 > - **我们自己的模型**：**YuE2-RS-FTW-4.6B v2**，工作室自 2.2.0 起的默认模型：m-a-p 的 YuE2-3B 由我们从 28 层扩展到 38 层，再用音乐继续训练，并靠耳朵挑选（[其仓库](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)、[其页面](https://ftw.ruachstudio.art)、[Hugging Face Spaces 上的工作室](https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio) 可在浏览器中试用）；v1，2.1 的默认模型，保有[自己的仓库](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)。我们对 3B 的微调模型也在旁边，海啸波（Tsunami Wave，RS-TW 2.0，用 109,250 首曲目、约 6,650 小时训练）和第一波（First Wave），训练时用过的每一个词都已公开。所有模型都在[擂台](#the-ring-yue2-against-suno-v6-and-musicful)中与 SUNO v6 和 Musicful V3 对比测量。我们自己的解码器：在 NVIDIA 显卡上 **256 链**（U1 提升潜变量，D256 解码，0.85 GB），其他情况下 **YuE2-VAE-RS x3 v2**，以及每个安装都自带的 x3 v1，旁边还有 v3.1 和 v3.2；保留潜变量的录音可以用其中任何一个再次解码（[权重](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS)、[研究](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-study.html) 和 [程序员指南](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md)）。
-> - **下一个：FTW 6.3B**，同一个 YuE2-3B 扩展到 54 层，计划于 2027 年 2 月 6 日（星期六）发布；目前还没有权重：[已经证实的、计划中的，以及传闻](docs/FTW-6.3B.md)。
+> - **下一个：Ruach FTW-6.3B**，同一个 YuE2-3B 扩展到 54 层，计划于 2027 年 2 月 6 日（星期六）发布；目前还没有权重：[已经证实的、计划中的，以及传闻](docs/FTW-6.3B.md)。
+> - **如何为我们的模型署名**：`YuE2-RS-FTW-4.6B v2 by Ruach Studio (Viktor Zhuromskyy & Claude), based on YuE2-3B by m-a-p · CC BY-NC-SA 4.0`。这是我们自己的模型，并非 m-a-p 官方版本；在视频、软件或节点包中使用时，请复制这一行并附上[模型链接](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)。
 > - **每个峰值都完整**：输出端没有削波器，长长的余音和安静的部分都原样保留。
 > - **精修室**：画布上有三十多个节点，类似 ComfyUI：分轨（BS-Roformer、htdemucs）、去嗡声、按响度目标做母带处理、超分（UniverSR、Apollo-vocal）、声音转 MIDI（MuScriptor、Basic Pitch）、按录音自身乐谱演奏的 MIDI 管弦乐（SFZ，若你有 Pianoteq 也可）、铺在歌曲下方的自然声、Whisper 歌词检查；还有一个 DAW，含各轨道、EQ、噪声门、压缩器、发送、自动化以及音频编辑器的剪切和淡入淡出。
 > - **你自己的乐器**：音库构建器（Bank Builder）把一种乐器（杜杜克、羊角号）的录音做成音准校好、可循环的 SFZ 音库，供 DAW 使用。
