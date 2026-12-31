@@ -18,12 +18,11 @@
 
 **▶ Hear a song it sang**: [Wind Inside the Stone](https://ruachstudio.art/dozen/02-1.mp3), a power ballad, 3:06. [All twelve](https://ruachstudio.art/#dozen) · [forty songs beside SUNO and Musicful](https://ruachstudio.art/#ring).
 
-**🎬 The film: our model, told and heard in a quarter of an hour.** What YuE2-RS-FTW-4.6B v2 is, the home server it learned on, the same song by SUNO, Musicful, ACE Music, MiniMax and ACE-Step, one song whole, then through a tube compressor, the measurements, and what the model cannot do. In [English](https://youtu.be/rnWueGdv5bg), [Russian](https://youtu.be/BnugTA22ooo) and [Spanish](https://youtu.be/u8tr6eBDUPc), each with subtitles in thirteen languages; more languages are on their way.
+**🎬 The film: our model, told and heard in a quarter of an hour.** What YuE2-RS-FTW-4.6B v2 is, the home server it learned on, the same song by SUNO, Musicful, ACE Music, MiniMax and ACE-Step, one song whole, then through a tube compressor, the measurements, and what the model cannot do. In [English](https://youtu.be/rnWueGdv5bg) and [Russian](https://youtu.be/BnugTA22ooo), each with subtitles in thirteen languages; more languages are on their way.
 
 <p align="center">
   <a href="https://youtu.be/rnWueGdv5bg"><img src="docs/readme/film-ftw46-en.jpg" alt="The film in English" width="32%"></a>
   <a href="https://youtu.be/BnugTA22ooo"><img src="docs/readme/film-ftw46-ru.jpg" alt="The film in Russian" width="32%"></a>
-  <a href="https://youtu.be/u8tr6eBDUPc"><img src="docs/readme/film-ftw46-es.jpg" alt="The film in Spanish" width="32%"></a>
 </p>
 
 **📻 Our own radio is on the air: [radio.ruachstudio.art](https://radio.ruachstudio.art/).** Two channels, our songs and the probes of FTW 4.6B with and without words, all made with the Studio and sent out from our home by its own room, the Broadcaster ([how](docs/RADIO.md)). Under every song stand its model, decoder and sampler.

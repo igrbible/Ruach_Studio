@@ -18,12 +18,11 @@
 
 **▶ Послушай песню, которую она спела**: [Wind Inside the Stone](https://ruachstudio.art/dozen/02-1.mp3), пауэр-баллада, 3:06. [Все двенадцать](https://ruachstudio.art/ru/#dozen) · [сорок песен рядом с SUNO и Musicful](https://ruachstudio.art/ru/#ring).
 
-**🎬 Ролик: наша модель за четверть часа, рассказанная и спетая.** Что такое YuE2-RS-FTW-4.6B v2, домашний сервер, где она училась, та же песня у SUNO, Musicful, ACE Music, MiniMax и ACE-Step, одна песня целиком, потом она же через ламповый компрессор, замеры и то, чего модель не умеет. На [русском](https://youtu.be/BnugTA22ooo), [английском](https://youtu.be/rnWueGdv5bg) и [испанском](https://youtu.be/u8tr6eBDUPc), у каждого субтитры на тринадцати языках; другие языки на подходе.
+**🎬 Ролик: наша модель за четверть часа, рассказанная и спетая.** Что такое YuE2-RS-FTW-4.6B v2, домашний сервер, где она училась, та же песня у SUNO, Musicful, ACE Music, MiniMax и ACE-Step, одна песня целиком, потом она же через ламповый компрессор, замеры и то, чего модель не умеет. На [русском](https://youtu.be/BnugTA22ooo) и [английском](https://youtu.be/rnWueGdv5bg), у каждого субтитры на тринадцати языках; другие языки на подходе.
 
 <p align="center">
   <a href="https://youtu.be/rnWueGdv5bg"><img src="docs/readme/film-ftw46-en.jpg" alt="Ролик на английском" width="32%"></a>
   <a href="https://youtu.be/BnugTA22ooo"><img src="docs/readme/film-ftw46-ru.jpg" alt="Ролик на русском" width="32%"></a>
-  <a href="https://youtu.be/u8tr6eBDUPc"><img src="docs/readme/film-ftw46-es.jpg" alt="Ролик на испанском" width="32%"></a>
 </p>
 
 **📻 Наше радио в эфире: [radio.ruachstudio.art](https://radio.ruachstudio.art/).** Два канала, наши песни и пробы FTW 4.6B, со словами и без, всё сделано в Студии и идёт в эфир из нашего дома через её же комнату, Вещатель ([как](docs/RADIO.ru.md)). Под каждой песней стоят её модель, декодер и семплер.

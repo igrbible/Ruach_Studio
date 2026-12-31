@@ -18,12 +18,11 @@
 
 **▶ 听一首它唱的歌**：[Wind Inside the Stone](https://ruachstudio.art/dozen/02-1.mp3)，一首强力抒情曲（power ballad），3:06。[全部十二首](https://ruachstudio.art/zh/#dozen) · [四十首与 SUNO、Musicful 的并排对比](https://ruachstudio.art/zh/#ring)。
 
-**🎬 影片：一刻钟看懂、听懂我们的模型。** YuE2-RS-FTW-4.6B v2 是什么，它在哪台家用服务器上学会唱歌，同一首歌由 SUNO、Musicful、ACE Music、MiniMax 和 ACE-Step 演唱的样子，一首完整的歌，再经过电子管压缩器的同一首歌，测量结果，以及模型还做不到的事。有[英语](https://youtu.be/rnWueGdv5bg)、[俄语](https://youtu.be/BnugTA22ooo)和[西班牙语](https://youtu.be/u8tr6eBDUPc)版，每部都带十三种语言的字幕；其他语言即将推出。
+**🎬 影片：一刻钟看懂、听懂我们的模型。** YuE2-RS-FTW-4.6B v2 是什么，它在哪台家用服务器上学会唱歌，同一首歌由 SUNO、Musicful、ACE Music、MiniMax 和 ACE-Step 演唱的样子，一首完整的歌，再经过电子管压缩器的同一首歌，测量结果，以及模型还做不到的事。有[英语](https://youtu.be/rnWueGdv5bg)和[俄语](https://youtu.be/BnugTA22ooo)版，每部都带十三种语言的字幕；其他语言即将推出。
 
 <p align="center">
   <a href="https://youtu.be/rnWueGdv5bg"><img src="docs/readme/film-ftw46-en.jpg" alt="英语影片" width="32%"></a>
   <a href="https://youtu.be/BnugTA22ooo"><img src="docs/readme/film-ftw46-ru.jpg" alt="俄语影片" width="32%"></a>
-  <a href="https://youtu.be/u8tr6eBDUPc"><img src="docs/readme/film-ftw46-es.jpg" alt="西班牙语影片" width="32%"></a>
 </p>
 
 **📻 我们自己的电台正在播出：[radio.ruachstudio.art](https://radio.ruachstudio.art/)。** 两个频道：我们的歌曲，以及 FTW 4.6B 的试作（有词与无词），全部由本工作室制作，并由其中的“广播台”房间从我们家里播出（[方法](docs/RADIO.md)）。每首歌下方都写明所用的模型、解码器和采样器。
