@@ -380,6 +380,11 @@ def uk_ready():
             return False
 
 
+# HERESY 3582: forms the Ukrainian and the Belarusian dictionaries have wrong, found by the ear on the Ring's songs (30.12.2026). The files stay as their authors made them; the
+# word is put right here. луг is a meadow (луги́, луга́ми), the dictionary keeps only the lye's лу́ги; закруці́ся goes as the same dictionary's круці́ся and закруці́
+MENDED = {"uk": {"луги": "луги́", "лугам": "луга́м", "лугами": "луга́ми", "лугах": "луга́х"}, "be": {"закруціся": "закруці́ся"}}
+
+
 def uk_forms(k, name=False):
     """A key's stressed forms in Ukrainian: the dictionary's own names first when name (a capital inside a sentence), else every form; [] when it
     has none; None when the index is not open."""
@@ -387,6 +392,8 @@ def uk_forms(k, name=False):
     if con is None:
         return None
     k = k.translate(UK_APOS)
+    if k in MENDED["uk"]:
+        return [MENDED["uk"][k]]
     with ZLOCK:
         r = con.execute("SELECT f FROM cap WHERE k = ?", (k,)).fetchone() if name else None
         if r is None:
@@ -442,6 +449,8 @@ def own_forms(lang, k, name=False, start=False):
     if not d or d.get("con") is None:
         return None
     k = k.translate(UK_APOS)
+    if k in MENDED.get(lang, {}):
+        return [MENDED[lang][k]]
     with ZLOCK:
         r = d["con"].execute("SELECT f FROM cap WHERE k = ?", (k,)).fetchone() if name and d.get("cap") else None
         if r is None:

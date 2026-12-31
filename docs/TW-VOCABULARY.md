@@ -1,6 +1,8 @@
 # YuE2-RS-TW · the Tsunami Wave's vocabulary
 
-Every word in the style lines of the **109,250 tracks** that taught [YuE2-RS-TW](https://huggingface.co/goldhub/YuE2-RS-Finetunes), Ruach Studio's second fine-tune of m-a-p's YuE2-3B and the Studio's default (trained over RS-FW 2.4 ×0.75 of the First Wave and folded back into it), counted and sorted by what it says; and the vocabulary of the **106,532 scores** its music half learned to plan from. Few fine-tunes publish what their model was told; here it is, whole.
+Every word in the style lines of the **109,250 tracks** that taught [YuE2-RS-TW](https://huggingface.co/goldhub/YuE2-RS-Finetunes), Ruach Studio's second fine-tune of m-a-p's YuE2-3B and the Studio's default until 2.1.0 (trained over RS-FW 2.4 ×0.75 of the First Wave and folded back into it), counted and sorted by what it says; and the vocabulary of the **106,532 scores** its music half learned to plan from. Few fine-tunes publish what their model was told; here it is, whole.
+
+**It is the vocabulary of YuE2-RS-FTW-4.6B too**, the Studio's default model since 2.1.0. The first phase of the 4.6B read this whole set, and its later phases read cleaned public subsets of it: the same document stands beside its weights as [FTW-VOCABULARY.md](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/blob/main/dictionary/FTW-VOCABULARY.md).
 
 What the First Wave was told before it, the weights the Tsunami Wave was trained over, is in [FW-VOCABULARY.md](FW-VOCABULARY.md).
 

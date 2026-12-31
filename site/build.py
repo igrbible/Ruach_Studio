@@ -10,11 +10,15 @@ little story, which carries all seven itself). A unit missing from a catalog sta
 
     python3 site/build.py              the pages
     python3 site/build.py --units      the English units, as JSON (a catalog's keys)"""
-import json, re, sys
+import importlib.util, json, re, sys
 from html.parser import HTMLParser
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
+# 31.12.2026: the film about FTW 4.6B v2 in our own player, on this site and on the model's; the languages it is in: the list at the head of i18n/film/film.py
+_film = importlib.util.spec_from_file_location("film_section", here / "i18n/film/film.py")
+film = importlib.util.module_from_spec(_film)
+_film.loader.exec_module(film)
 # HERESY 2140 (Viktor 06.11.2026: «Меняй адрес в коде и готов замены в карточки репозиториев. Старый URL станет редиректом 301.»): the card at its own domain; the old address answers 301 to the same path
 SITE = "https://ruachstudio.art"
 SIMPLY = {"ru": "Просто", "uk": "Просто", "be": "Проста", "el": "Απλά", "es": "Simplemente", "it": "Semplicemente",
@@ -321,7 +325,7 @@ if __name__ == "__main__":
     svg = (here.parent / "src/brand/ruach-logo.svg").read_text(encoding="utf-8").strip()
     # HERESY 2026 (Viktor: «В шапке сайта… Давай туда наш логотип»): the bar's own copy, hidden from readers (the link says the name)
     bar = re.sub(r'role="img" aria-label="[^"]*"', 'aria-hidden="true"', svg.replace('class="ruach-logo"', 'class="ruach-logo bar-logo"', 1), count=1)
-    template = (here / "template.html").read_text(encoding="utf-8").replace("{{LOGO_BAR}}", bar).replace("{{LOGO}}", svg)
+    template = (here / "template.html").read_text(encoding="utf-8").replace("{{LOGO_BAR}}", bar).replace("{{LOGO}}", svg).replace("{{FILM}}", film.section("card"))
     # a language is built once its catalog is here; the menu and the alternates name only the languages built
     built = [(c, n) for c, n in LANGS if c == "en" or (here / "i18n" / (c + ".json")).is_file()]
     LANGS[:] = built
@@ -340,6 +344,7 @@ if __name__ == "__main__":
         sys.exit(0)
     for code, _ in built:
         catalog = json.load(open(here / "i18n" / (code + ".json"), encoding="utf-8")) if code != "en" else {}
+        catalog = {**film.words(code), **catalog}
         page, missing = page_for(code, template, units, catalog)
         # HERESY 1266 (Viktor 09.10.2026: «Переделай лого для всех языков»): the logo in the page's language (src/brand/i18n), the
         # English one where none is
@@ -372,7 +377,7 @@ if __name__ == "__main__":
             page = isolate_numbers(page)
         out = here / ("index.html" if code == "en" else code + "/index.html")
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(page, encoding="utf-8")
+        out.write_text(film.fill(page, code), encoding="utf-8")
         print(out.relative_to(here), len(page) // 1024, "KB", ("· %d units still English" % len(missing)) if missing else "")
         for k in missing[:5]:
             print("   ", k[:100])

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- HERESY 3519, 3565 · the Radio's public page: one HTML, one CSS, one JS, no request to any other site; on the listener's machine only his volume is kept. The tower
+<!-- HERESY 3519, 3565 · the Radio's public page: one HTML, one CSS, one JS, no request to any other site but the owner's counter of visits, if he has set one; on the listener's machine only his volume is kept. The tower
      puts the station's name, line and picture into the head, for a messenger's link card and a phone's home screen, and the reader's own words into what bears data-w
      (a text) or data-l (a label): the page is whole before its script runs, and says how to listen where none does -->
 <html lang="en" data-theme="night">
@@ -23,6 +23,7 @@
 <div class="cover"><img id="cover" alt="" hidden><div id="nocover"></div></div>
 <div class="side">
 <div class="what"><h2 id="title" aria-live="polite"></h2><p id="line"></p><p id="craft" dir="ltr"></p></div>
+<canvas id="wave" aria-hidden="true"></canvas>
 <div class="keys">
 <button id="heart" type="button" data-l="heart" aria-label="Love this song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.4 2.6 12 2.6 8.6 2.6 5.8 4.7 4 7 4c2 0 3.8 1.1 5 3 1.2-1.9 3-3 5-3 2.3 0 4.4 1.8 4.4 4.6 0 3.4-2.4 6.8-9.4 11.900z"/></svg><span id="hearts"></span></button>
 <div class="disc"><i id="halo"></i><svg id="ring" viewBox="0 0 120 120" role="img"><circle cx="60" cy="60" r="56"/><circle id="gone" cx="60" cy="60" r="56" pathLength="100"/></svg>
@@ -41,8 +42,10 @@
 </div>
 </section>
 <section id="low">
+<section id="up" hidden><h3><span></span> <small></small></h3><ul id="nextup"></ul></section>
 <section id="past" hidden><h3 data-w="last">Just played</h3><ul id="last"></ul></section>
-<details id="wordsbox" hidden><summary></summary><p id="words" dir="auto"></p></details>
+<div id="sheets" hidden><details id="wordsbox" hidden><summary></summary><p id="words" dir="auto"></p></details>
+<details id="stylebox" hidden><summary></summary><p id="styleline"></p></details></div>
 </section>
 <section id="about">
 <div id="who" hidden><img id="pic" alt="" hidden><div><h3 id="name"></h3><p id="about1"></p><h4 id="hoursw"></h4><p id="hours"></p><p hidden><span id="reachw"></span><a id="reach" rel="noopener noreferrer"></a></p></div></div>

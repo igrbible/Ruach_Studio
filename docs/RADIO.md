@@ -96,6 +96,7 @@ Between them stand gaps: for a title, for other versions of the same song, for a
 *Host → A host speaks between the songs*. Two or three times an hour somebody says a sentence or two: about the song just heard, the one to come, the hour, the station, a line of the song's own words, a greeting to those who are awake. Off as shipped; nothing else has to be set. **Hear him** makes one link now, between two of your songs, for your ear alone.
 
 - **Yours to choose**: his name, his language (as most of the songs, if you say nothing), his voice, his character in a line, how often he speaks, what he may talk about. The character is for the writer: ready phrases stay as they are. Change anything here, and what he has ready is made anew; take back your word for a voice, and nothing read in it stays.
+- **A second language, by turns** (2.2.4): *A second language* gives him another of the thirteen, with a name and a voice of its own in it, so that one link is Russian and the next English. A title written in other letters than the second language's he leaves out, and says something else there. *Hear him* gives the other language at every press.
 - **His voice** is the Narrator's, so the Narrator must be in the Studio (Engine → Models and LoRAs), with Whisper beside it. The voices that come with the Studio stand in the list. One of your own appears after you say that you may use it on the air. If there is neither a card for him nor the memory to read without one, the switch is grey and says so.
 - **His words** are written by the Studio's own writer (Engine → Writer). If it is not there or does not manage, he takes them from phrases written by hand, seventy and more in each of the thirteen languages. A writer in the cloud works only if you set up OpenRouter, choose it here and allow it a sum of dollars a day; the titles and some words of your songs go there then.
 - **He invents nothing**: no weather, no news, no sponsors, no names, no stories of how a song was made. A writer's text is refused if it tells the hour, the weather, a number, who wrote the song or how famous it is, and if it is like something said before; the hour is told only by ready phrases, where it is true. No check understands everything: what you do not like, strike. Once an hour he says that the songs are made with AI in Ruach Studio, while the page's line about AI is on. He does not say a title that is only the name of a style or a working name.
@@ -104,7 +105,7 @@ Between them stand gaps: for a title, for other versions of the same song, for a
 - *What he said* keeps the last two hundred, and tells why something he had ready was left unsaid. A cross takes one that is still to come out of the queue, and that phrase is never said again. In the queue too he may be taken out like a song.
 - **By hours**: a part of the day whose clock has no *host* in its list is without him (*More → The clock*).
 
-The listeners' page says who is at the microphone while he speaks. Over a song's beginning the song keeps its name, its ring and its heart; between two songs there is none of these, for he is no song. The makers of his voice are named under *About this station* where their licence asks for it.
+The listeners' page says who is at the microphone while he speaks. Over a song's beginning the song keeps its name, its wave and its heart; between two songs there is none of these, for he is no song. The makers of his voice are named under *About this station* where their licence asks for it.
 
 ## The Sound
 
@@ -114,11 +115,13 @@ The **Digital Gateway** gives the way out the colour of tape, a console, a tube,
 
 ## The Page for Listeners
 
-*Page → Open the page*. The channels, a round button, the cover, the title and what kind of song it is in a few words of the listener's own language, a heart, and, where you wish, the words of the song and a button for gifts with **your own** address. By night or by day: *How it looks*. *On my phone* shows a QR code: point the phone's camera at it.
+*Page → Open the page*. The channels, a round button, the cover, the title and what kind of song it is in a few words of the listener's own language, a heart, and, where you wish, the words of the song, the style it was sung from and a button for gifts with **your own** address. By night or by day: *How it looks*. *On my phone* shows a QR code: point the phone's camera at it.
 
-- **The ring round the button** says how far the song is, by what the listener hears: the sound leaves your machine some seconds before it reaches his ear, and the ring waits for the ear.
+- **The wave** under the title is the song's own shape, from its first second to its last. What was heard is lit in the colour of the cover, and where the listener's ear is the wave breathes with the sound: the sound leaves your machine some seconds before it reaches him, and the wave waits for his ear. It cannot be pressed: this is a radio. While the host speaks alone, between songs, and for a song whose shape is not known yet, a line of points stands there and the sound runs along it from the middle; a **ring** round the button then says how far the song is.
+- **Style of the track** (*Page → Show the style*, off as shipped): under the words, the Style the song was sung from, as you wrote it, for instrumentals too. The names of adapters, models, files and workspaces are taken out, and a style with a name from the Studio's private list is not shown at all. Switch it off, and it is gone at once, as the words are.
 - **Sleep timer**: 15, 30 or 60 minutes, or to the end of the song. The music fades away by itself.
 - **Share** gives the page's address, **Another player** the stream's own. In a messenger the address shows a card with your station's name, line and picture.
+- **Upcoming**, beside it: the next three songs of the queue, each with what kind of song it is. No hour is named and nothing is promised: a song stands there for certain, bright and with «next» in the channel's colour, once it is mixed, some seconds before it sounds; the others are quieter, for the queue may still change, and one taken off it folds away. Each is asked at the gate as it will be before it airs. While the stand-ins play the list is empty. *Page → Show what comes next* switches it off (on as shipped).
 - **Just played**: the last ten songs. For five minutes after a song ended, whoever heard it here for a minute or so may still give it a heart; for who came later the heart is grey and says why. Where you show the words, they open there too. Switch the words off, and they are gone at once from the song on the air, from the last songs and from every open page.
 - On a computer Space plays and stops, M turns the sound off, and the volume is remembered. A phone's lock screen shows the song and the cover. Over https the page can be installed as an app under your station's name. Where the browser itself offers AirPlay or Cast, a button for it appears.
 - A song without a cover gets a drawn picture that suits its mood; two songs running never share one.
@@ -126,13 +129,30 @@ The **Digital Gateway** gives the way out the colour of tape, a console, a tube,
 
 *Show on the page how many listen*: the number is shown from three listeners up, always, or never. *Never* hides it at every public address. In the state for registers (`status-json.xsl`) the true number stands otherwise.
 
-It asks no other site for anything, sets no cookie and keeps no list of who listens: only how many. What strangers may read of a song is its title for the air, a few words of its style out of a closed list (never your Style field itself), its words where you allow them, and the model's name if that model is published, which is to say, if the Studio itself can fetch it and its repository is open; any other model is called «YuE2». Beside the model stand its decoder, the sampler and its steps, as in `YuE2-RS-FTW-4.6B-v2 · RS x3 v3.2 · Heun · 64 steps`; a decoder of your own is not named, and what the take does not say is left out.
+It asks no other site for anything, sets no cookie and keeps no list of who listens: only how many. The one exception is a counter of visits, if you set one yourself (below). What strangers may read of a song to come is its title for the air, those few words of its style and its cover. What they may read of a song is its title for the air, a few words of its style out of a closed list, its shape, its words and its Style field where you allow them (two switches, both off as shipped), and the model's name if that model is published, which is to say, if the Studio itself can fetch it and its repository is open; any other model is called «YuE2». Beside the model stand its decoder, the sampler and its steps, as in `YuE2-RS-FTW-4.6B-v2 · RS x3 v3.2 · Heun · 64 steps`; a decoder of your own is not named, and what the take does not say is left out.
 
 **The songs' names.** Many a take carries a working name, «Gospel» or «Industrial metal 2». *Page → The songs' names → Look at them* lists those that go out under one, each with what its own chorus or first line would call it. One touch gives the name, one takes it back; nothing is renamed by itself, and the take keeps its own name in the Library.
 
 **For any radio player**: *Copy the address for a player* gives `http://…:8000/CHANNEL/live.mp3`; `.m3u` and `.pls` beside it are for programs that want a file. Titles come with the sound.
 
 **What strangers learn of you**: your picture, a way to reach you and when what plays. All three are yours to fill in or to leave empty; the page shows what is there.
+
+### A Counter of Visits
+
+*Page → A counter of visits* (2.2.4) is for those who want to know how many people open the page, where from and on which channel. Empty, as shipped, the page asks no other site for anything. With Umami, step by step:
+
+1. In Umami: *Websites → Add website*, a name and the address of your station without `https://`, as in `radio.example.org`.
+2. *Edit → Tracking code*, and copy the line: `<script defer src="https://umami.example.org/script.js" data-website-id="…"></script>`. A script under another name is just as good.
+3. In the Broadcaster: *Page → A counter of visits*, paste it, **Save**. Under the field stands what was understood: whose counter it is, where the script comes from, where the counts go, the website's number. **Clear** takes it away.
+4. Open the listeners' page anew: a moment later the visit stands in Umami.
+
+Nobody's sound stops for it; whoever has the page open gets the new counter, or a page without one after **Clear**, when he opens it next; until then his page counts as it did. At the foot of the page the listener then reads «Visits are counted by umami.example.org».
+
+- **What goes there**: what the service's own script sends of any page (its address and title, the site the visitor came from, his language, the size of his screen), and a few words of ours, with the channel's name alone: `radio-play`, `radio-stop`, `radio-channel`, `radio-heart`, `radio-share`, `radio-player`, `radio-gift`, `radio-open-studio`. Umami and Plausible get the word and the channel, GoatCounter and Fathom the word alone, Cloudflare none: it counts the views of the pages and nothing more. The page itself sets no cookie; choose a counter that sets none either, as Umami does.
+- **What is kept of the snippet** is the address of its script, the website's number and the settings the service itself knows, never the text you pasted. The page's own rules (Content-Security-Policy) open for that one address and for the one the counts go to, nothing else. If your Umami takes the counts at another address than its script's, say so in the snippet: `data-host-url="https://…"`.
+- **Others that will do**: GoatCounter, Fathom, Cloudflare Web Analytics, and Plausible in its older form, `<script defer data-domain="radio.example.org" src="https://plausible.io/js/script.js"></script>`. A snippet with code written into it, such as Google's or Matomo's, is refused: the listeners' page runs no such code, so that nobody can slip any in.
+- A counter that is blocked, slow or gone disturbs neither the sound nor the page.
+- With a server of your own the counter goes there with the station's other settings; an older `radio_tower.py` there does not know it yet: copy the new one and the folder `public`, as `HOW.txt` says of updates.
 
 A look of your own: put `theme.css`, `logo.svg`, `background.jpg`, `title.woff2` or `text.woff2` into `user/radio/public/`.
 

@@ -7575,8 +7575,8 @@ RuachI18n.add("be", {
 "{0}: not in its data": "{0}: у яго даных няма",
 "Often with: {0}": "Часта разам з: {0}",
 "Open in the vocabulary": "Адкрыць у слоўніку",
-"Not in the fine-tunes' data": "Няма ў даных файнтюнаў",
-"No fine-tune's vocabulary here names it: the model was never told it in training, and may read it its own way or not at all.": "Ніводзін слоўнік файнтюнаў тут яго не называе: на навучанні мадэлі гэтага не казалі, і яна прачытае гэта па-свойму або не прачытае зусім.",
+"Not in our models' data": "Няма ў даных нашых мадэляў",
+"No vocabulary here names it: the model was never told it in training, and may read it its own way or not at all.": "Ніводзін слоўнік тут яго не называе: на навучанні мадэлі гэтага не казалі, і яна прачытае гэта па-свойму або не прачытае зусім.",
 "Everything": "Усё",
 "New album": "Новы альбом",
 "New album…": "Новы альбом…",
@@ -9207,6 +9207,7 @@ RuachI18n.add("be", {
 "no answer in {0} s": "няма адказу за {0} с",
 // HERESY 2109-2113: the Tsunami Wave in the Studio
 "Tsunami Wave": "Tsunami Wave",
+"FTW 4.6B · Tsunami Wave": "FTW 4.6B · Tsunami Wave",
 "{0}: its vocabulary did not load": "{0}: слоўнік не загрузіўся",
 "Trained on {0}; the model is {1}: the other wave of the same fine-tune (the Tsunami Wave grew over the First Wave), it may sound a little off.": "Навучаны на {0}; мадэль — {1}: другая хваля таго самага файнцюна (Tsunami Wave вырасла па-над Першай хваляй), можа гучаць трохі не так.",
 // HERESY 2127: the Refiner keeps the way in hand across an F5

@@ -1,0 +1,61 @@
+  <!-- 31.12.2026 (Viktor: «И ролики обязательно выложим и на сайты визитки, в своём плеере без ютубовского сжатия аудио»): the film about FTW 4.6B v2. Its markup, words and list of languages: site/i18n/film; its player: assets/film -->
+  <section id="film" class="film film-{{KIND}}" aria-labelledby="film-title">
+    <div class="wrap">
+      <div class="fm" id="fm">
+        <div class="fm-head">
+          <h2 id="film-title">The film about FTW 4.6B v2</h2>
+          <p class="sub">Viktor and Claude show what our own model can do and what it cannot: ten new layers, a fair comparison with SUNO and the others on the same words, a whole song with nothing touched up.</p>
+        </div>
+        <div class="fm-play" id="fm-play">
+          <div class="fm-pic">
+            <video id="fm-video" controls playsinline preload="none" width="1920" height="1080" poster="{{FILM_POSTER}}" aria-labelledby="film-title" translate="no">{{FILM_SOURCES}}{{FILM_TRACKS}}{{FILM_PLAIN}}</video>
+            <div class="fm-cc" id="fm-cc" dir="auto" hidden><span></span></div>
+            <div class="fm-wait" aria-hidden="true"></div>
+            <button type="button" class="fm-big" id="fm-big" aria-label="Watch the film" data-umami-event="film-play" hidden><span class="fm-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span><span class="fm-len" id="fm-len" dir="ltr"></span></button>
+            <p class="fm-note" id="fm-note" role="status" hidden></p>
+          </div>
+          <div class="fm-deck" id="fm-deck" hidden>
+            <div class="fm-line" id="fm-line" dir="ltr" role="slider" tabindex="0" aria-label="Where in the film" aria-valuemin="0"><div class="fm-rail"><i class="fm-got"></i><i class="fm-at"></i></div><b class="fm-knob"></b><span class="fm-tip" dir="auto" hidden></span></div>
+            <div class="fm-row">
+              <button type="button" class="fm-b fm-pp" id="fm-pp" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+              <span class="fm-time" id="fm-time" dir="ltr" translate="no"></span>
+              <button type="button" class="fm-b fm-now" id="fm-now" aria-haspopup="menu" aria-expanded="false" title="Chapters"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M4 6h16M4 12h16M4 18h10"/></svg><span id="fm-now-name"></span></button>
+              <span class="fm-tools">
+                <span class="fm-vol"><button type="button" class="fm-b" id="fm-mute" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="ln i-on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="ln i-off" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><input type="range" id="fm-vol" dir="ltr" min="0" max="100" value="100" aria-label="Volume"></span>
+                <button type="button" class="fm-b" id="fm-sub" aria-haspopup="menu" aria-expanded="false" aria-label="Subtitles" title="Subtitles"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M4 5h16v11H11l-4 3.5V16H4zM7.5 9.2h9M7.5 12.2h5"/></svg><span class="fm-v" id="fm-sub-v" translate="no"></span></button>
+                <button type="button" class="fm-b" id="fm-rate" aria-haspopup="menu" aria-expanded="false" aria-label="Speed" title="Speed"><span class="fm-v" dir="ltr" translate="no"></span></button>
+                <button type="button" class="fm-b" id="fm-q" aria-haspopup="menu" aria-expanded="false" aria-label="Quality" title="Quality"><span class="fm-v" dir="ltr" translate="no"></span></button>
+                <button type="button" class="fm-b" id="fm-full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln i-in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="ln i-out" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
+              </span>
+            </div>
+          </div>
+        </div>
+        <nav class="fm-side" aria-label="Chapters">
+          <ol class="fm-list" id="fm-list">
+            <li><time data-ch="0" dir="ltr"></time><span>A song instead of an introduction</span></li>
+            <li><time data-ch="1" dir="ltr"></time><span>What it is: FTW 4.6B v2</span></li>
+            <li><time data-ch="2" dir="ltr"></time><span>Grown deeper: 28 layers and 10 new ones</span></li>
+            <li><time data-ch="3" dir="ltr"></time><span>The Golem: the home it was trained in</span></li>
+            <li><time data-ch="4" dir="ltr"></time><span>Sand: version 1 against version 2</span></li>
+            <li><time data-ch="5" dir="ltr"></time><span>The Ring: SUNO, Musicful, ACE Music, MiniMax, ACE-Step</span></li>
+            <li><time data-ch="6" dir="ltr"></time><span>“La llave de mi abuelo”, whole</span></li>
+            <li><time data-ch="7" dir="ltr"></time><span>The same song through the tubes</span></li>
+            <li><time data-ch="8" dir="ltr"></time><span>Measured: words, cleanness, low end, the table</span></li>
+            <li><time data-ch="9" dir="ltr"></time><span>A song in five minutes in Ruach Studio</span></li>
+            <li><time data-ch="10" dir="ltr"></time><span>How to get it, free</span></li>
+            <li><time data-ch="11" dir="ltr"></time><span>What it cannot do</span></li>
+            <li><time data-ch="12" dir="ltr"></time><span>The Guided Tour</span></li>
+            <li><time data-ch="13" dir="ltr"></time><span>The radio and goodbye</span></li>
+          </ol>
+        </nav>
+        <div class="fm-foot">
+          <div class="fm-langs" role="group" aria-labelledby="fm-langs-t"><p id="fm-langs-t">Film language</p><div class="fm-chips" translate="no">{{FILM_CHIPS}}</div></div>
+          <div class="fm-own"><p>The sound here is as we made it, not squeezed by YouTube.</p><div class="fm-tech" id="fm-tech" dir="ltr" translate="no"></div><a id="fm-yt" href="{{FILM_YT}}" target="_blank" rel="noopener" data-umami-event="film-youtube">Likes and comments: on YouTube ↗</a></div>
+          <p class="fm-ai">Every song in the film was made by a music model, and the narrator's voice is synthetic.</p>
+          <p class="fm-ai" translate="no">Built with Fish Audio</p>
+        </div>
+        <ul id="fm-say" hidden><li data-w="play">Play</li><li data-w="pause">Pause</li><li data-w="off">Off</li><li data-w="full">Full screen</li><li data-w="back">Leave full screen</li><li data-w="hd">1080p, the full picture</li><li data-w="light">720p, for a slow line</li><li data-w="slow">The line is slow: the lighter picture is on, the sound is as good</li><li data-w="fail">The film does not open here. It is on YouTube too</li><li data-w="mute">Mute</li><li data-w="sound">Sound on</li></ul>   <!-- the player's words, translated with the page -->
+        <script type="application/json" id="fm-data">{{FILM_DATA}}</script>
+      </div>
+    </div>
+  </section>

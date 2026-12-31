@@ -7572,8 +7572,8 @@ RuachI18n.add("el", {
 "{0}: not in its data": "{0}: όχι στα δεδομένα του",
 "Often with: {0}": "Συχνά μαζί με: {0}",
 "Open in the vocabulary": "Άνοιγμα στο λεξιλόγιο",
-"Not in the fine-tunes' data": "Δεν υπάρχει στα δεδομένα των fine-tunes",
-"No fine-tune's vocabulary here names it: the model was never told it in training, and may read it its own way or not at all.": "Κανένα λεξιλόγιο των fine-tunes εδώ δεν το αναφέρει: στην εκπαίδευση δεν ειπώθηκε ποτέ στο μοντέλο, και θα το διαβάσει με τον δικό του τρόπο ή καθόλου.",
+"Not in our models' data": "Δεν υπάρχει στα δεδομένα των μοντέλων μας",
+"No vocabulary here names it: the model was never told it in training, and may read it its own way or not at all.": "Κανένα λεξιλόγιο εδώ δεν το αναφέρει: στην εκπαίδευση δεν ειπώθηκε ποτέ στο μοντέλο, και θα το διαβάσει με τον δικό του τρόπο ή καθόλου.",
 "Everything": "Όλα",
 "New album": "Νέο άλμπουμ",
 "New album…": "Νέο άλμπουμ…",
@@ -9204,6 +9204,7 @@ RuachI18n.add("el", {
 "no answer in {0} s": "καμία απάντηση σε {0} s",
 // HERESY 2109-2113: the Tsunami Wave in the Studio
 "Tsunami Wave": "Tsunami Wave",
+"FTW 4.6B · Tsunami Wave": "FTW 4.6B · Tsunami Wave",
 "{0}: its vocabulary did not load": "{0}: το λεξιλόγιο δεν φορτώθηκε",
 "Trained on {0}; the model is {1}: the other wave of the same fine-tune (the Tsunami Wave grew over the First Wave), it may sound a little off.": "Εκπαιδεύτηκε στο {0}· το μοντέλο είναι το {1}: το άλλο κύμα της ίδιας εκπαίδευσης (το Tsunami Wave μεγάλωσε πάνω στο Πρώτο Κύμα), μπορεί να ακούγεται λίγο αλλιώς.",
 // HERESY 2127: the Refiner keeps the way in hand across an F5

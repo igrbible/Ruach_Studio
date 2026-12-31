@@ -7458,8 +7458,8 @@ RuachI18n.add("zh", {
 "{0}: not in its data": "{0}：其数据中没有",
 "Often with: {0}": "常与之同现：{0}",
 "Open in the vocabulary": "在词汇表中打开",
-"Not in the fine-tunes' data": "不在微调的数据中",
-"No fine-tune's vocabulary here names it: the model was never told it in training, and may read it its own way or not at all.": "这里没有任何微调词汇表提到它：训练时从未告诉过模型，它可能按自己的方式理解，或者完全不理会。",
+"Not in our models' data": "不在我们模型的数据中",
+"No vocabulary here names it: the model was never told it in training, and may read it its own way or not at all.": "这里没有任何词汇表提到它：训练时从未告诉过模型，它可能按自己的方式理解，或者完全不理会。",
 "Everything": "全部",
 "New album": "新专辑",
 "New album…": "新专辑…",
@@ -9090,6 +9090,7 @@ RuachI18n.add("zh", {
 "no answer in {0} s": "{0} 秒内无回应",
 // HERESY 2109-2113: the Tsunami Wave in the Studio
 "Tsunami Wave": "Tsunami Wave",
+"FTW 4.6B · Tsunami Wave": "FTW 4.6B · Tsunami Wave",
 "{0}: its vocabulary did not load": "{0}：词汇未能加载",
 "Trained on {0}; the model is {1}: the other wave of the same fine-tune (the Tsunami Wave grew over the First Wave), it may sound a little off.": "在 {0} 上训练；当前模型是 {1}：同一微调的另一波（Tsunami Wave 在第一波之上成长），听起来可能略有偏差。",
 // HERESY 2127: the Refiner keeps the way in hand across an F5

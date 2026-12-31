@@ -52,6 +52,7 @@ from pathlib import Path
 import byte_ranges
 import collection
 import playback_marks
+import radio_count
 import radio_dj
 import radio_keeper as rk
 import radio_ear
@@ -76,9 +77,9 @@ STATION = {"format": rp.FORMAT, "name": "", "order": [], "autostart": False, "ar
            "author": {"on": False, "admit": "mine", "llm": "own", "hours": None},
            "stream": {"port": 8000, "bind": "local", "mp3": 128, "mp3_192": False, "seats": 100, "upload_mbit": None, "proxy": "", "origins": [],
                       "feed": {"on": False, "url": "", "plain": False}},
-           "page": {"theme": "night", "credit": True, "ai_line": True, "words": False, "fish": False, "hearts": True, "wishes": False,
+           "page": {"theme": "night", "credit": True, "ai_line": True, "words": False, "style": False, "upcoming": True, "fish": False, "hearts": True, "wishes": False,
                     "contact": "", "schedule": "", "listed": "",
-                    "count": "three", "donate": {"on": False, "url": "", "words": ""}},
+                    "count": "three", "counter": None, "donate": {"on": False, "url": "", "words": ""}},
            "rights": [], "vouched": {}, "own_voices": [], "titles": {}, "jingles": {}, "interludes": {}, "model": "YuE2-RS-FTW-4.6B"}
 CHANNEL = {"format": rp.FORMAT, "id": "", "name": "", "line": "", "genre": "", "colour": "gold", "idea": "", "admit": "own", "interlude": {"every": rr.EVERY},
            "send": {"on": False, "url": "", "mount": "", "user": "source", "kbps": 192, "artist": ""}, "character": "", "languages": {}, "styles": [], "never_words": [],
@@ -153,6 +154,12 @@ def _clock(v):
     return got
 
 
+def alone(st):
+    """whether this computer alone hears the station"""
+    s = st["stream"]
+    return s["bind"] == "local" and not s.get("proxy") and not (s.get("feed") or {}).get("on")
+
+
 def merge_station(st, d):
     st = json.loads(json.dumps(st))
     for k, v in d.items():
@@ -201,7 +208,7 @@ def merge_station(st, d):
                     if y not in ("night", "day"):
                         raise ValueError("night or day")
                     st["page"][x] = y
-                elif x in ("credit", "ai_line", "words", "fish", "hearts"):
+                elif x in ("credit", "ai_line", "words", "style", "upcoming", "fish", "hearts"):
                     st["page"][x] = _b(y)
                 elif x == "contact":
                     st["page"][x] = _s(y, 200)
@@ -213,6 +220,8 @@ def merge_station(st, d):
                     if y not in tw.COUNTS:
                         raise ValueError("how many listen is told from three up, always or never")
                     st["page"][x] = y
+                elif x == "counter":                               # HERESY 3583: the snippet as the service gives it; what is kept of it are fields
+                    st["page"][x] = radio_count.parse(y, alone(st)) if y else None
                 elif x == "listed":
                     if y not in ("", "yes", "leave"):
                         raise ValueError("what the stream says to registers: nothing, yes or leave")
@@ -451,6 +460,7 @@ class Station:
         self.prep_bad, self.prep_want, self.prep_work, self.prep_now = {}, collections.OrderedDict(), set(), None
         self.gate_, self.gate_sig = None, None
         self.threads, self.wake, self.rev = False, threading.Event(), 0
+        self.drawn, self.flat = threading.Event(), set()             # songs in a line whose shape is not drawn yet; those that give none (HERESY 3586)
         self.jumps, self.asked = {}, {}
         self.busy, self.told = {}, collections.deque(maxlen=60)
         self.dj = radio_dj.Hosts(self)
@@ -556,7 +566,7 @@ class Station:
             fam = "t" + str(req["parent"])
         reader = req.get("reader") if isinstance(req.get("reader"), dict) else {}
         said_, mood = rp.style_words(req.get("style"), w["inst"])
-        out = {"created": meta.get("created") or 0, "fish": "fish audio" in f"{reader.get('credit')} {reader.get('engine_label')}".lower(), "family": fam, "voice": w["voice"], "styles": w["tags"], "style": str(req.get("style") or "").lower(),
+        out = {"created": meta.get("created") or 0, "fish": "fish audio" in f"{reader.get('credit')} {reader.get('engine_label')}".lower(), "family": fam, "voice": w["voice"], "styles": w["tags"], "style": str(req.get("style") or "").lower(), "wrote": str(req.get("style") or "")[:8000], "with": rp.read_names({k: v for k, v in req.items() if k not in ("backbone", "model")})[0],
                "bpm": w["bpm"], "said": said_, "mood": mood, "model": rp.public_model(meta.get("model"), self.kit), "craft": rp.craft(meta, req), "title": str(meta.get("title") or take), "lyrics": re.sub(r"(?m)^\s*\[[^\]]*\]\s*\n?", "", str(req.get("lyrics") or "")).strip(),
                "seconds": meta.get("seconds"), "cover": any((d / f).is_file() for f in ("artwork.jpg", "artwork.png", "artwork.webp"))}
         self.infos[take] = (stamp, out)
@@ -1049,7 +1059,7 @@ class Station:
             logs, beat = self.read_logs(c), self.now_of(c)
             pool = rr.Pool([{k: v for k, v in r.items() if k not in ("lyrics",)} for r in rows], ch, self.stats(c), now, c)
             old, sent, ear = self.plan(c), ch["send"]["on"], self.ear(c)["takes"]
-            face = lambda rows: json.dumps([[x["id"], x["title"], x.get("cover"), x.get("words")] for x in rows], ensure_ascii=False)      # noqa: E731   what makes it another plan
+            face = lambda rows: json.dumps([[x["id"], x["title"], x.get("cover"), x.get("words"), x.get("wave"), x.get("style_line")] for x in rows], ensure_ascii=False)      # noqa: E731   what makes it another plan
             was = face(old["items"])
             gone = logs["ids"].union(beat.get("done") or [], [beat["now"]["id"]] if beat.get("now") else [])
             soon = set(beat.get("soon") or [])
@@ -1097,7 +1107,8 @@ class Station:
                 i["at"] = round(at, 1)
                 at += i["seconds"]
             by = {rr.key(r): r for r in rows}
-            words = self.station()["page"]["words"]
+            page, flat = self.station()["page"], False
+            words, spaces = page["words"], rp.named(marks.get("workspaces") or {}) if page["style"] else None
             for i in items:
                 r = by.get(rr.key(i))
                 if r:
@@ -1106,6 +1117,14 @@ class Station:
                     i.pop("words", None)
                     if words and r["lyrics"] and not (gate.private is not None and gate.private.search(r["lyrics"])):      # a private name sung is not shown in letters
                         i["words"] = r["lyrics"][:8000]
+                    i.pop("style_line", None)
+                    if page["style"] and i["kind"] == "song" and (ln := self.style_line(i["take"], gate, spaces)):
+                        i["style_line"] = ln
+                    if i["kind"] == "song":
+                        i["wave"] = self.shape(i["take"], i["seconds"])
+                        flat = flat or not i["wave"] and i["take"] not in self.flat
+            if flat:
+                self.drawn.set()                                             # drawn apart: a line is not kept waiting for a picture
             new = {"format": rp.FORMAT, "channel": c, "slot": rota.s["slot"], "of": dealt, "items": items}
             if force or face(items) != was:
                 rp.put_json(self.cdir(c) / "plan.json", new)
@@ -1168,7 +1187,7 @@ class Station:
             r = old.get((t, json.dumps(stamp)))
             if r is None or not (d / r["file"]).is_file() or not (d / r["mp3"]).is_file():
                 try:
-                    r = self.stand_copy(d, t, by[t], air, stamp)
+                    r = dict(self.stand_copy(d, t, by[t], air, stamp), wave=self.shape(t, 0.4, True))
                     made += 1
                 except (OSError, ValueError, subprocess.SubprocessError) as e:
                     self.tell(f"a stand-in could not be copied: {said(e)}", take=t)
@@ -1177,7 +1196,7 @@ class Station:
                 rp.put_json(d / "reserve.json", {"format": rp.FORMAT, "items": out + [x for x in have if x["take"] not in {o["take"] for o in out} and x["take"] in picked]})
             else:
                 i = self.info(t)
-                out.append(dict(r, model=i["model"], craft=i["craft"], style=i["said"], mood=i["mood"]))
+                out.append(dict(r, model=i["model"], craft=i["craft"], style=i["said"], mood=i["mood"], wave=self.shape(t, 0.4, True)))
         if out != have:
             rp.put_json(d / "reserve.json", {"format": rp.FORMAT, "items": out})
         keep = {r[k] for r in out for k in ("file", "mp3", "cover") if r.get(k)} | {"reserve.json"}
@@ -1236,7 +1255,7 @@ class Station:
     def start_threads(self):
         if not self.threads:
             self.threads = True
-            for f in (self.loop, self.prep_loop, self.reserve_loop, self.dj.loop, self.dj.loop_writer):
+            for f in (self.loop, self.prep_loop, self.reserve_loop, self.draw_loop, self.dj.loop, self.dj.loop_writer):
                 threading.Thread(target=f, daemon=True, name="radio-" + f.__name__).start()
 
     def loop(self):
@@ -1375,8 +1394,8 @@ class Station:
         port = tower.get("port") or st["stream"]["port"]
         import radio_room
         return {"v": 1, "shown": self.shown(), "room": radio_room.port(), "at": round(time.time(), 1), "rev": self.rev, "here": self.here(), "me": {"key": key, "local": local}, "scope": self.scope, "address": home_address() if local else "",
-                "station": {x: st[x] for x in ("name", "order", "autostart", "archived", "limits", "stream", "page", "author", "model") + (("own_voices",) if key else ())} | {"logo": radio_found.has_logo(self.root)}, "service": k,
-                "tower": {x: tower.get(x) for x in ("port", "bind", "listeners", "seats", "walled", "said")} | {"up": serves, "url": f"http://127.0.0.1:{port}/"}, "port": held,
+                "station": {x: st[x] for x in ("name", "order", "autostart", "archived", "limits", "stream", "page", "author", "model") + (("own_voices",) if key else ())} | {"logo": radio_found.has_logo(self.root), "counter": radio_count.look(st["page"].get("counter"), alone(st))}, "service": k,
+                "tower": {x: tower.get(x) for x in ("port", "bind", "listeners", "seats", "walled", "said", "counter")} | {"up": serves, "url": f"http://127.0.0.1:{port}/"}, "port": held,
                 "feed": {"up": bool(feed), "to": feed.get("to"), "say": feed.get("sums") or "", "channels": feed.get("channels") or {}, "token": (self.root / "edge-token").is_file()},
                 "channels": rows, "listeners": sum(r["listeners"] for r in rows), "measuring": {"left": len(self.prep_want) + len(self.prep_work), "now": self.prep_now}, "busy": dict(self.busy),
                 "wall": wallable(), "full": self.full(), "said": list(self.told)[-12:], "limits": {"channels": CHANNELS_MAX}}
@@ -1499,6 +1518,53 @@ class Station:
         rp.put_json(p, have)
         return have
 
+    def shape(self, take, seconds, stand=False):
+        """HERESY 3586: the shape for the listeners' page, over the seconds the page counts; "" while it is not drawn. A stand-in's own file is a little longer than what airs of
+        the song (seconds: by how much), and is drawn here, now"""
+        try:
+            air = self.air_of(take)
+            if air is None:
+                return ""
+            j = rp.get_json(self.root / "covers" / f"{take}.wave.json")
+            if j.get("stamp") != air["stamp"]:
+                if not stand:
+                    return ""
+                j = self.wave(take)
+            return rp.shape(j.get("peaks") or [], j.get("seconds") or 0, j["seconds"] + seconds if stand else seconds)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError):      # soundfile's own errors are RuntimeErrors
+            return ""
+
+    def draw(self):
+        """the shapes the lines still lack, the soonest songs first; a song that gives none is asked once"""
+        for c in self.ids():
+            for i in self.plan(c)["items"]:
+                t = i.get("take")
+                if i["kind"] != "song" or i.get("wave") or t in self.flat:
+                    continue
+                try:
+                    self.wave(t)
+                except Exception as e:  # noqa: BLE001   a picture less, not a song less
+                    tw.log_line(f"[lab] the Radio's shape of a song: {type(e).__name__}: {e}")
+                if self.shape(t, i["seconds"]):
+                    self.wake.set()
+                else:
+                    self.flat.add(t)
+
+    def draw_loop(self):
+        while True:
+            self.drawn.wait()
+            self.drawn.clear()
+            try:
+                self.draw()
+            except Exception as e:  # noqa: BLE001
+                tw.log_line(f"[lab] the Radio's shapes: {type(e).__name__}: {e}")
+            time.sleep(2)
+
+    def style_line(self, take, gate, spaces=None):
+        """the style a song was sung from, as strangers may read it: "" when a private name stands in it, or the list of them does not read"""
+        i = self.info(take)
+        return "" if gate.broken else rp.style_line(i["wrote"], gate.private, rp.named(set(i["with"]) | gate.own), spaces)
+
     def numbers(self, c, days=14):
         """the channel's days: songs, hours on the air, hours listened, the most at once, hearts, how many of a hundred stayed to a song's end. Sums, nobody's name"""
         out = {}
@@ -1536,6 +1602,7 @@ class Station:
                 return 409, {"error": "said twice, so that nobody changes it in passing: send it again with sure", "ask": "sure",
                              "was": {"stream": {x: was["stream"][x] for x in ("bind", "proxy", "origins")}, "donate": was["page"]["donate"]}}
             self.save_station(st)
+            ask += ["counter"] if st["page"].get("counter") != was["page"].get("counter") else []
             if ask:
                 self.tell("changed for the public: " + ", ".join(ask))
                 tw.log_line(f"[lab] the Radio: changed for the public: {', '.join(ask)}")
@@ -2224,7 +2291,7 @@ def handle(method, route, q, body, headers, peer):
         j = s.now_of(c)
         done = set(j.get("done") or []) | ({j["now"]["id"]} if j.get("now") else set())
         stands = s.stands(c)
-        return 200, {"now": j.get("now"), "items": [dict({k: v for k, v in i.items() if k not in ("words", "air", "file")}, soon=i["id"] in (j.get("soon") or [])) for i in s.plan(c)["items"] if i["id"] not in done],
+        return 200, {"now": j.get("now"), "items": [dict({k: v for k, v in i.items() if k not in ("words", "air", "file", "wave", "style_line")}, soon=i["id"] in (j.get("soon") or [])) for i in s.plan(c)["items"] if i["id"] not in done],
                      "was": s.log(c)[-12:], "standins": [dict({k: r.get(k) for k in ("take", "title", "seconds")}, cover=bool(r.get("cover"))) for r in stands]}, None
     if route == "takes":
         return 200, s.takes(), None
@@ -2294,7 +2361,7 @@ def answer(method, route, q, raw, headers, peer):
         if out.name:
             more.append(("Content-Disposition", f'attachment; filename="{out.name}"'))
         return code, out.data, out.type, more
-    return code, json.dumps(out, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8", more
+    return code, json.dumps(out, ensure_ascii=False).encode("utf-8", "replace"), "application/json; charset=utf-8", more      # half a letter in a refusal is a «?», and the answer still goes
 
 
 def http(h, method, path, q, body):

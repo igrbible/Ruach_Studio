@@ -32,7 +32,7 @@ UP_BYTES = 32 * 1024                                      # a piece of a stand-i
 class Channel:
     def __init__(self, cid):
         self.id = cid
-        self.last = {}                                    # H, P, N, L as they came last
+        self.last = {}                                    # H, P, N, L, U as they came last
         self.covers = collections.OrderedDict()
         self.sound = collections.deque()                  # (when, payload)
         self.files, self.sizes = {}, {}
@@ -53,7 +53,7 @@ class Channel:
                 self.sound.popleft()
         elif kind == b"C":
             self.covers[payload[:16]] = payload
-            while len(self.covers) > 4 + len(self.sizes):
+            while len(self.covers) > 4 + tw.NEXT_MAX + len(self.sizes):
                 self.covers.popitem(last=False)
         elif kind == b"R":
             sid, at = payload[:16].decode("ascii", "replace"), int.from_bytes(payload[16:24], "big")
@@ -74,7 +74,7 @@ class Channel:
         elif kind == b"X":                                  # off the air: said to the edge, and nothing is called again until it comes back
             self.sound.clear()
             self.last.clear()
-        if kind in (b"H", b"P", b"N", b"L"):
+        if kind in (b"H", b"P", b"N", b"L", b"U"):
             self.last[kind] = payload
         if self.line is not None:
             try:
@@ -193,7 +193,7 @@ class Feed:
         try:
             ch.line = asyncio.Queue(maxsize=600)
             put(*[(k, ch.last[k]) for k in (b"H", b"P", b"L") if k in ch.last], *[(b"C", c) for c in ch.covers.values()])
-            put(*[(b"s", p) for _, p in ch.sound], *([(b"N", ch.last[b"N"])] if b"N" in ch.last else []))
+            put(*[(b"s", p) for _, p in ch.sound], *[(k, ch.last[k]) for k in (b"N", b"U") if k in ch.last])
             await asyncio.wait_for(w.drain(), 30)
             await asyncio.sleep(0.5)
             if said_.done():

@@ -15,7 +15,7 @@
     for (var i = 0; i < want.length; i++) { var k = String(want[i] || "").toLowerCase().split("-")[0]; if (k === "iw") k = "he"; if (LANGS[k]) return k; }
     return "en";
   })();
-  var CAT = {}, PAT = [], RULES = null;
+  var CAT = {}, PAT = [], RULES = null, FSI = String.fromCharCode(0x2068), PDI = String.fromCharCode(0x2069);      // a name of Latin letters inside our sentence keeps to itself
   function speak(l) {
     lang = l;
     CAT = window.RadioWords.table(l);
@@ -810,6 +810,8 @@
       h("h4", {}, t("How it looks")), h("div", { "class": "looks" }, ["night", "day"].map(function (x) { return h("button", { "class": "look " + x, "aria-pressed": p.theme === x ? "true" : "false", onclick: function () { pg({ theme: x }); } }, h("i", {}, c.name), h("span", {}, x === "night" ? t("Night") : t("Day"))); })),
       h("div", { style: "height:10px" }),
       row2(t("Hearts"), t("Listeners give a heart; loved songs come oftener."), p.hearts, function (v) { pg({ hearts: v }); }), row2(t("The words of the song"), t("Listeners may open the lyrics."), p.words, function (v) { pg({ words: v }); }),
+      row2(t("Show the style"), t("The style line a song was sung from goes to the public as it is written; the names of adapters, files and workspaces are left out."), p.style, function (v) { pg({ style: v }); }),
+      row2(t("Show what comes next"), t("The names of the next songs, beside those just played. Nothing is promised: only what is mixed already stands there for certain."), p.upcoming !== false, function (v) { pg({ upcoming: v }); }),
       h("div", { "class": "f" }, h("span", {}, t("Show on the page how many listen")), h("div", { "class": "seg" }, [["three", t("From three up")], ["always", t("Always")], ["never", t("Never")]].map(function (x) { return btn(x[1], null, function () { if ((p.count || "three") !== x[0]) pg({ count: x[0] }); }, { "aria-pressed": (p.count || "three") === x[0] ? "true" : "false" }); }))),
       h("h4", {}, t("The songs' names")), c.pool.working ? [h("p", { "class": "sm" }, t("{0} song goes out under a working name, like «Gospel». Its own words can name it.¦{0} songs go out under working names, like «Gospel». Their own words can name them.", c.pool.working)), h("div", { "class": "btns" }, btn(t("Look at them"), "pen", callThem))] : h("p", { "class": "sm" }, t("Every song goes out under a name of its own.")),
       h("h4", {}, t("What strangers learn of you")), h("div", { "class": "sm" }, t("Your picture, for the page and for the lists")), logoRow(), field(t("How to reach you: a mail address or a page"), text(p.contact, function (v) { pg({ contact: v.trim() }); }, { maxlength: 200, placeholder: "radio@example.org" })),
@@ -818,7 +820,22 @@
       row2(t("Who sings, and where it was made"), t("Sung and played by the AI model {0}, made with Ruach Studio", /FTW/.test(st.model) ? "YuE2 FTW" : "YuE2"), p.credit, function (v) { pg({ credit: v }); }), row2(t("Say that the music is made with AI"), t("Said openly, it does no harm; hidden, it does."), p.ai_line, function (v) { pg({ ai_line: v }); }),
       h("h4", {}, t("A way to support you")), row2(t("A button for gifts"), t("Your own address: the Studio never puts its own in its place."), d.on, function (v) { if (v && !d.url) { toast(t("The address comes first"), true); return desk(true); } don({ on: v, url: d.url }); }),
       field(t("The address"), text(d.url, function (v) { don({ url: v.trim(), on: v.trim() ? d.on : false }); }, { type: "url", placeholder: "https://" })), field(t("The words on the button"), text(d.words, function (v) { don({ words: v }); }, { maxlength: 80, placeholder: t("Support us") })),
-      server(f), elsewhere(c, k)];
+      counterRow(f), server(f), elsewhere(c, k)];
+  }
+  // HERESY 3583: the owner's counter of visits on the listeners' page. The lab reads the snippet and keeps its address, the website's number and the settings the service knows; what it understood stands under the field
+  function counterRow(f) {
+    var S_ = S.counter || (S.counter = { draft: "", why: "" }), n = S.st.station.counter, w = S.st.tower, e = h("textarea", { id: "counter", rows: 3, value: S_.draft, dir: "ltr", spellcheck: "false", autocomplete: "off", "class": "mono", placeholder: '<script defer src="https://umami.example.org/script.js" data-website-id="…"><\/script>' });
+    var on = n && n.here && w.up && w.counter === n.host;
+    function put_(v) {
+      post("station", { page: { counter: v } }).then(function () { S.counter = null; toast(t("Saved")); }, function (x) { S_.why = v ? /^(data-|on[a-z]{3})/.test(x.message) ? x.message : cap(x.message) : ""; if (x.message && !v) toast(x.message, true); }).then(function () { desk(true); });
+    }
+    e.addEventListener("input", function () { S_.draft = e.value; if (S_.why) { S_.why = ""; put(why, ""); } });
+    var why = h("p", { "class": "r", role: "alert", style: "margin-top:8px" }, S_.why);
+    return [h("h4", {}, t("A counter of visits")), h("p", { "class": "sm" }, t("Umami and the like. Paste the snippet as the service gives it: what is kept is the script's address, the website's number and any other settings of the service. The listeners' page then says at its foot who counts; without a counter it asks no other site for anything.")),
+      field(t("The snippet"), e), why, h("div", { "class": "btns", style: "margin-top:8px" }, btn(t("Save"), null, function () { var v = e.value.trim(); if (v) put_(v); else e.focus(); }, { "class": "b p" }), btn(t("Clear"), null, function () { S_.draft = e.value = ""; S_.why = ""; if (n) put_(""); else desk(true); })),
+      n && h("div", { "class": "trouble", id: "counter-is", style: "border-inline-start-color:var(--" + (on ? "good" : "warn") + ")" }, h("b", {}, on ? t("It is on: {0}", n.service) : n.service + ": " + (!n.here ? said("a counter on this very computer counts only while this computer alone hears the radio") : w.up ? t("getting ready") : t("The listeners' page opens with the first channel on the air."))),
+        h("span", {}, t("The script comes from {0}", FSI + n.host + PDI)), n.to !== n.host && h("span", {}, t("The counts go to {0}", FSI + n.to + PDI)), h("span", {}, t("The website's number there: {0}", FSI + n.id + PDI)),
+        f.feed.on && h("span", {}, t("On your own server it is there too, once radio_tower.py and the folder public there are of this version of the Studio."))), h("div", { style: "height:14px" })];
   }
   // HERESY 3565: the listeners' page on the owner's phone, by its camera
   function phoneBtn(b, c, f) {
@@ -916,7 +933,7 @@
     }
     function pick_(on, words, go, a) { return h("button", Object.assign({ "class": "chip", "aria-pressed": on ? "true" : "false", onclick: go }, a || {}), words); }
     var say = !d.on ? "" : st.making ? t("The Narrator reads his next words.") : st.say ? cap(said(st.say)) + (/[.!?]$/.test(said(st.say)) ? "" : ".") : !c.up ? t("He speaks when the channel is on the air.") : st.next ? t("He speaks next at about {0}.", hhmm(st.next)) : t("His first words come in a quarter of an hour: they are made ahead.");
-    var stock = H.voices.filter(function (v) { return v.kind === "stock"; }), other = H.voices.filter(function (v) { return v.kind !== "stock"; }), mine = H.voices.filter(function (v) { return v.id === H.now.voice; })[0];
+    var stock = H.voices.filter(function (v) { return v.kind === "stock"; }), other = H.voices.filter(function (v) { return v.kind !== "stock"; }), mine = H.voices.filter(function (v) { return v.id === H.now.voice; })[0], two = H.voices.filter(function (v) { return v.id === H.now.also_voice; })[0];
     var off = why || (!H.narrator.ok && H.narrator.say) || "";
     return [h("h4", {}, t("Host")),
       row2(t("A host speaks between the songs"), t("Two or three times an hour, a sentence or two: the song just heard, the one to come, the hour. Without him the channel is music alone."), d.on, function (v) { set({ on: v }); }, !!why && !d.on),
@@ -935,7 +952,14 @@
       choice(t("His voice"), mine ? voiceName(mine) : t("This voice is not in the Studio"), function () {
         return stock.concat(d.own_voice ? other : []).map(function (v) { return { icon: v.id === H.now.voice ? "ok" : "vol", words: voiceName(v), go: function () { set(d.own_voice ? { voice: v.id, own_voice: true } : { voice: v.id }); } }; });
       }),
-      other.length ? row2(t("Voices of your own too"), t("You say that you may use them on the air: your own voice, or that of one who agreed."), d.own_voice, function (v) { set(v ? { own_voice: true } : { own_voice: false, voice: "" }); }) : null,
+      choice(t("A second language, by turns"), d.also ? LANGS[d.also][0] : t("None"), function () {                                          // HERESY 3581
+        return [{ icon: d.also ? "dots" : "ok", words: t("None"), go: function () { set({ also: "" }); } }, "-"].concat(Object.keys(LANGS).filter(function (l) { return l !== H.now.lang; }).map(function (l) { return { icon: d.also === l ? "ok" : "vol", words: LANGS[l][0], go: function () { set({ also: l, also_voice: "", also_name: "" }); } }; }));
+      }),
+      H.now.also ? [field(t("His name in it"), text(d.also_name, function (v) { set({ also_name: v }); }, { maxlength: 40, placeholder: H.now.also_name })),
+        choice(t("His voice in it"), two ? voiceName(two) : t("This voice is not in the Studio"), function () {
+          return stock.concat(d.own_voice ? other : []).map(function (v) { return { icon: v.id === H.now.also_voice ? "ok" : "vol", words: voiceName(v), go: function () { set(d.own_voice ? { also_voice: v.id, own_voice: true } : { also_voice: v.id }); } }; });
+        }), h("p", { "class": "sm", style: "margin-top:6px" }, t("A title written in other letters than this language's he leaves out."))] : null,
+      other.length ? row2(t("Voices of your own too"), t("You say that you may use them on the air: your own voice, or that of one who agreed."), d.own_voice, function (v) { set(v ? { own_voice: true } : { own_voice: false, voice: "", also_voice: "" }); }) : null,
       field(t("His character, in a line"), text(d.character, function (v) { set({ character: v }); }, { maxlength: 300, placeholder: t("warm, unhurried, a little humour") })), h("p", { "class": "sm", style: "margin-top:6px" }, H.writer.ok ? t("The writer follows it; the ready phrases stay as they are.") : t("Only a writer follows it, and none is at hand now: the ready phrases stay as they are.")),
       h("h4", {}, t("How often he speaks")), h("div", { "class": "chips" }, [["rarely", t("Rarely")], ["shipped", t("Two or three times an hour")], ["often", t("Often")]].map(function (x) { return pick_(d.often === x[0], x[1], function () { if (d.often !== x[0]) set({ often: x[0] }); }); })),
       h("h4", {}, t("What he may talk about")), h("div", { "class": "chips" }, [["heard", t("the song just heard")], ["next", t("the one to come")], ["hour", t("the hour")], ["station", t("the station")], ["words", t("a line of the song's words")], ["greet", t("those who are awake")]].map(function (x) {

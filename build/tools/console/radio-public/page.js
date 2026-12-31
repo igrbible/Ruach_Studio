@@ -1,4 +1,5 @@
-// HERESY 3519, 3565 · the Radio's public page. No accounts, no cookies, no request to any other site; on the listener's machine only his volume is kept.
+// HERESY 3519, 3565 · the Radio's public page. No accounts, no cookies; on the listener's machine only his volume is kept. No request to any other site, unless the
+// owner has set a counter of visits (HERESY 3583): the tower writes its tag then, the page's foot says so, and count() below tells it a few bare words.
 // The rules of a phone (radio/DESIGN.md §9.4): a broken or a standing stream is opened anew at a fresh address after 0.5, 1, 2, 4… 30 s; Pause drops the
 // source and Play opens it anew; a page back in sight asks at once what sounds; another channel is one tap, its source set in the tap's own handler.
 // WHERE THE EAR IS. The tower counts the frames of its sound (24 ms each) and says with which one this very stream begins («tuned»), and with which one a
@@ -20,6 +21,8 @@
     var s = e.textContent;
     e.dir = way(s); e.style.unicodeBidi = /[\u0590-\u08FF\uFB1D-\uFDFF]/.test(s) && /[A-Za-z\u00C0-\u052F]/.test(s) ? "isolate" : ""; return e;
   }
+  // HERESY 3590: a letter and its mark written apart become the one letter the face has drawn (e and an acute, é), where there is such a letter; Hebrew is left as it is written
+  function whole(s) { return String(s || "").replace(/[A-Za-z\u00C0-\u052F][\u0300-\u036F]+/g, function (x) { return x.normalize ? x.normalize("NFC") : x; }); }
   function apart(s) { return /[\u0590-\u08FF]/.test(s) !== (lang === "he") ? FSI + s + PDI : s; }      // a name in a script of the other direction inside our sentence keeps to itself
   function t(k, a, b) {
     var s = (W[lang] && W[lang][k]) || (W.en && W.en[k]) || "";
@@ -35,6 +38,32 @@
   function name(e, s) { e.setAttribute("aria-label", s); e.title = s; }
   function mmss(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
   function clock(at) { return new Date(at * 1000).toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit" }); }
+
+  // ---- HERESY 3583: the owner's counter of visits, when the tower has written one (<script id="counter" async>). It hears a word (radio-play…) and the channel's own
+  // name in the address, nothing of the listener; what is said before it has come waits for it. Cloudflare's takes no words and counts views alone: twenty wait, the rest go. Without one, or with one that is blocked or dead, nothing happens
+  var counter = $("counter"), waits = [];
+  function count(what, c) {
+    if (!counter) return;
+    var u = window.umami, p = window.plausible, g = window.goatcounter, f = window.fathom, n = "radio-" + what, d = c ? { c: c } : undefined, r;
+    try {
+      if (u && u.track) r = u.track(n, d);
+      else if (typeof p === "function") p(n, d && { props: d });
+      else if (g && g.count) g.count({ path: n, title: n, event: true });
+      else if (f && f.trackEvent) f.trackEvent(n);
+      else if (waits.length < 20) waits.push([what, c]);
+      if (r && r.catch) r.catch(function () { });
+    } catch (e) { /* a counter's trouble is its own */ }
+  }
+  function viewed(title) {                            // another channel, another address without a load: Umami and Cloudflare see it by themselves, and a word of ours would count it twice
+    if (!counter) return;
+    try {
+      if (window.umami) return;
+      if (typeof window.plausible === "function") window.plausible("pageview");
+      else if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ title: title });
+      else if (window.fathom && window.fathom.trackPageview) window.fathom.trackPageview();
+    } catch (e) { /* the same */ }
+  }
+  if (counter) counter.addEventListener("load", function () { var w = waits; waits = []; w.forEach(function (x) { count(x[0], x[1]); }); });
 
   // ---- what stands on the page
   function tabs() {
@@ -68,10 +97,14 @@
     put("station", s.name || (c ? c.name : ""));
     if (c && s.name && channels.length < 2 && c.name !== s.name) $("station").appendChild(el("small", "", c.name));      // with several the tabs say it
     document.querySelector("#past h3").textContent = t("last");
+    document.querySelector("#up h3 span").textContent = t("upcoming");
+    document.querySelector("#up h3 small").textContent = t("maychange");
     document.querySelector("#wordsbox summary").textContent = t("words");
+    document.querySelector("#stylebox summary").textContent = t("style");
     document.querySelector("#tech summary").textContent = t("about");
     put("ai", s.ai_line === false ? "" : t("ai"));
     put("privacy", t("privacy"));
+    if ($("counted") && t("counted")) put("counted", t("counted", FSI + $("counted").dataset.h + PDI));
     put("fish", c && c.fish ? t("fish") : "");                // its makers are named only where the Narrator's voice is on the air
     // who stands behind the station: only what he filled in
     var mail = s.contact && s.contact.indexOf("https://") !== 0, r = $("reach"), pic = $("pic");
@@ -133,11 +166,11 @@
     put("credit", station.credit === false ? "" : full ? t("credit", /FTW/.test(full) ? "YuE2 FTW" : "YuE2") : t("made"));
     put("model", station.credit === false || !full ? "" : t("model", full));
     var made = (n && n.craft) || {};                           // HERESY 3577: which model sang it, by which decoder, sampler and steps; the owner's switch for the model's name rules it all
-    put("craft", station.credit === false || !full || n.kind === "voice" ? "" : [full, made.decoder, made.solver, made.steps ? t("steps", made.steps) : ""].filter(Boolean).join(" · "));
+    put("craft", station.credit === false || !full || n.kind === "voice" ? "" : [full, made.decoder, made.solver, made.steps ? t("steps", made.steps) : ""].filter(Boolean).map(function (x) { return String(x).replace(/ /g, "\u00a0"); }).join(" · "));      // 30.12.2026: on a phone «шаги:» stood on one line and its number on the next
     var src = (n && n.cover) || "", img = $("cover");
     if (img.dataset.src !== src) {
       img.dataset.src = src;
-      if (src) { img.onload = function () { bare(false); }; img.onerror = function () { bare(true); }; img.src = src; } else bare(true);
+      if (src) { img.onload = function () { bare(false); tint(); }; img.onerror = function () { bare(true); }; img.src = src; } else bare(true);
     }
     if (drawn !== title + (n && n.scene)) {                    // no cover: a scene the tower chose by the song's mood, never the one before it
       drawn = title + (n && n.scene);
@@ -145,7 +178,10 @@
       scene($("noglow"), title, n && n.title ? n.scene : undefined);
     }
     words();
+    style_();
+    upnext();
     past();
+    tint();
     document.title = (playing ? "▶ " : "") + title + (station.name && station.name !== title ? " · " + station.name : "");
     name($("play"), playing ? t("stop") : t("play"));
     fit();
@@ -168,13 +204,39 @@
     $("count").hidden = n === null || n === undefined;
     if (!$("count").hidden) { put("listeners", String(n)); name($("count"), t("listeners", n)); }
   }
+  function opened(e, has) {                           // a sheet of the song's: open by itself where there is room for it, else as he left it
+    if (has && e.hidden && !e.dataset.met) { e.dataset.met = "1"; e.open = !!(window.matchMedia && matchMedia("(min-width: 860px)").matches); }
+    e.hidden = !has;
+    $("sheets").hidden = $("wordsbox").hidden && $("stylebox").hidden;
+  }
   function words() {
     var n = now && now.now, w = $("wordsbox"), has = !!(n && n.words);
-    if (has && w.hidden && !w.dataset.met) { w.dataset.met = "1"; w.open = !!(window.matchMedia && matchMedia("(min-width: 860px)").matches); }
-    w.hidden = !has;
-    put("words", (n && n.words) || "");
+    opened(w, has);
+    put("words", whole(n && n.words));
     aim($("words"));
   }
+  // HERESY 3586: the style the song was sung from, where the owner shows it: only that there is one comes with the song, the line itself is asked for when the sheet is open
+  var styles = {}, styleOf = "";
+  function style_() {
+    var n = now && now.now, b = $("stylebox"), p = $("styleline"), id = n && n.styled ? n.id : "", s, rows;
+    opened(b, !!id);
+    if (!id) { styles = {}; styleOf = ""; p.textContent = ""; return; }
+    if (!b.open || styleOf === id) return;
+    s = styles[id];
+    if (s === undefined) {
+      styles[id] = p.textContent = "";
+      return fetch("/" + cur + "/style/" + id).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (id in styles) { styles[id] = whole(j.style); style_(); } }).catch(function () { delete styles[id]; });
+    }
+    if (!s) return;
+    styleOf = id;
+    p.textContent = "";
+    rows = s.split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var chips = rows.length > 1 && rows.length < 31 && rows.every(function (x) { return x.length < 41 && !/[.!?]\s/.test(x); });      // a list of words stands as chips, a told style as it was told
+    p.classList.toggle("chips", chips);
+    if (chips) rows.forEach(function (x) { p.appendChild(el("span", "", x)); }); else p.textContent = s;
+    p.dir = way(s);
+  }
+  $("stylebox").addEventListener("toggle", function () { style_(); });
 
   // ---- the last songs: a cover, a heart still for some minutes, the words where the owner shows them
   var HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.4 2.6 12 2.6 8.6 2.6 5.8 4.7 4 7 4c2 0 3.8 1.1 5 3 1.2-1.9 3-3 5-3 2.300 0 4.400 1.800 4.400 4.600 0 3.400-2.400 6.800-9.400 11.900z"/></svg>';
@@ -183,11 +245,11 @@
   function past() {
     var rows = (now && now.last) || [], ul = $("last"), t0 = Date.now(), sig;
     rows.forEach(function (r) { if (r.love && !r.till) r.till = t0 + r.love * 1000; });
-    sig = JSON.stringify([lang, rows.map(function (r) { return [r.id, r.title, r.hearts, given[r.id], open[r.id], r.words, sung[r.id] && 1, r.till > t0, sung_s[r.id] >= late(), notes[r.id]]; }), station.hearts, $("wordsbox").hidden]);
+    sig = JSON.stringify([lang, rows.map(function (r) { return [r.id, r.title, r.hearts, given[r.id], open[r.id], r.words, sung[r.id] && 1, r.till > t0, sung_s[r.id] >= late(), notes[r.id]]; }), station.hearts, $("sheets").hidden, $("up").hidden]);
     if (sig === pastSig) return;
     pastSig = sig;
     $("past").hidden = !rows.length;
-    $("low").classList.toggle("alone", $("wordsbox").hidden || !rows.length);
+    $("low").classList.toggle("alone", ($("sheets").hidden && $("up").hidden) || !rows.length);
     var had = document.activeElement && ul.contains(document.activeElement) ? document.activeElement.dataset.k : "";
     ul.textContent = "";
     rows.forEach(function (r) {
@@ -231,6 +293,45 @@
     });
     if (had) { var e = ul.querySelector('[data-k="' + had + '"]'); if (e) e.focus(); }
   }
+  // ---- HERESY 3590: what comes next, by the ear: a song that has left the tower and has not come to the ear yet stands here still. No hour, no button; what is dropped from
+  // the line folds away, what is new unfolds, and all else stays where it is
+  var nexts = [], UP = 3;
+  function upnext() {
+    var ul = $("nextup"), here = now && now.now ? now.now.id : "", seen = {}, rows = [], old = {}, first = !ul.children.length, at = null;
+    line.forEach(function (n) { var x = n.now; if (x && x.kind === "song" && x.title) rows.push({ id: x.id, title: x.title, style: x.style, scene: x.scene, cover: x.cover, sure: true }); });
+    rows = rows.concat(nexts).filter(function (r) { if (!r.title || r.id === here || seen[r.id]) return false; return (seen[r.id] = true); }).slice(0, UP);
+    if (!now || !now.now || now.standin) rows = [];
+    [].forEach.call(ul.children, function (li) { if (!li.dataset.gone) old[li.dataset.id] = li; });
+    rows.forEach(function (r, i) {
+      var li = old[r.id], sig = JSON.stringify([lang, r.title, r.style, r.cover, r.scene]), row, th, what, img;
+      delete old[r.id];
+      if (!li) { li = el("li"); li.dataset.id = r.id; li.appendChild(el("div", "row")); }
+      if (li.dataset.sig !== sig) {
+        li.dataset.sig = sig;
+        row = li.firstChild; row.textContent = "";
+        th = el("div", "th"); what = el("div");
+        if (r.cover) { img = el("img"); img.alt = ""; img.src = r.cover; img.onerror = function () { th.textContent = ""; scene(th, r.title, r.scene); }; th.appendChild(img); } else scene(th, r.title, r.scene);
+        what.appendChild(aim(el("b", "", r.title)));
+        if (kinds(r.style)) what.appendChild(el("small", "", kinds(r.style)));
+        [th, what, el("i")].forEach(function (x) { row.appendChild(x); });
+      }
+      li.classList.toggle("sure", !!r.sure);
+      var w = li.firstChild.lastChild, s = t(i ? "then" : "next");
+      if (w.textContent !== s) w.textContent = s;
+      if (at ? at.nextElementSibling !== li : ul.firstElementChild !== li) { var fresh = !li.parentNode; ul.insertBefore(li, at ? at.nextElementSibling : ul.firstElementChild); if (fresh && !first) fold(li, true); }
+      at = li;
+    });
+    Object.keys(old).forEach(function (k) { fold(old[k], false); });
+    if (rows.length) $("up").hidden = false; else if (!ul.children.length) $("up").hidden = true;
+  }
+  function fold(li, open) {                          // a row's height goes to nothing, or grows from it; where the browser cannot, or less movement is asked for, at once
+    var end = function () { if (open) return; li.remove(); if (!$("nextup").children.length) { $("up").hidden = true; past(); } }, a;
+    if (!open) li.dataset.gone = "1";
+    if (still.matches || !li.animate || document.hidden || !li.offsetHeight) return end();
+    var low = { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 }, full = { height: li.offsetHeight + "px", paddingTop: "6px", paddingBottom: "6px", opacity: 1 };
+    a = li.animate(open ? [low, full] : [full, low], { duration: 380, easing: "ease-in-out" });
+    a.onfinish = a.oncancel = end;
+  }
   function note(id, words) {                         // said where he touched: on a phone the page's own line is out of sight there
     notes[id] = words;
     past();
@@ -238,7 +339,7 @@
   }
   function lyrics(id) {
     if (sung[id]) return;
-    fetch("/" + cur + "/words/" + id).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { sung[id] = j.words; past(); }).catch(function () { open[id] = false; past(); });
+    fetch("/" + cur + "/words/" + id).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { sung[id] = whole(j.words); past(); }).catch(function () { open[id] = false; past(); });
   }
 
   // ---- where the ear is, in frames of the station
@@ -276,6 +377,7 @@
   function far() {
     var s = gone_(), n = now && now.now, r = $("ring"), sig = s === null ? "" : mmss(s) + "/" + mmss(n.seconds);
     r.classList.toggle("none", s === null || s < 0.5);
+    wave(false);
     if (s !== null) $("gone").style.strokeDasharray = (100 * s / n.seconds).toFixed(2) + " 100";
     if (sig === farSig) return;
     farSig = sig;
@@ -300,18 +402,134 @@
 
   // ---- a quiet movement with the sound
   var top_ = 40, low_ = 10, was = 0, raf = 0;
+  function lift(v) { return Math.max(0, Math.min(1, (v - Math.max(low_, top_ - 16)) / Math.max(6, Math.min(16, top_ - low_)))); }      // a level among those of the last minutes, 0 to 1
   function sway() {
     raf = 0;
-    if (!playing || document.hidden || still.matches) { $("halo").style.opacity = 0; return; }
+    if (!playing || document.hidden || still.matches) { $("halo").style.opacity = 0; wave(true); return; }
     var f = ear(), v = f === null ? undefined : lv[Math.floor(f / 4)], x = 0;
     if (v !== undefined) {
       top_ = Math.max(v, top_ - 0.004); low_ = Math.min(v, low_ + 0.004);
-      x = Math.max(0, Math.min(1, (v - Math.max(low_, top_ - 16)) / Math.max(6, Math.min(16, top_ - low_))));
+      x = lift(v);
     }
     was += (x - was) * (x > was ? 0.35 : 0.09);
     $("halo").style.transform = "scale(" + (1 + 0.24 * was).toFixed(3) + ")";
     $("halo").style.opacity = (0.34 * was).toFixed(3);
+    if (performance.now() - drew > 62) { drew = performance.now(); breathe(f); }      // fifteen times a second: the eye asks no more of it, and a phone's battery thanks
     raf = requestAnimationFrame(sway);
+  }
+
+  // ---- HERESY 3586: the song's shape, whole: what was heard is lit in the colour of its picture, and where the ear is it breathes with the sound. Who has no shape (the host,
+  // a jingle, a song nobody measured) has a still row of points, and while it is heard the last seconds of its sound go out from the middle. Two looks at the clock at
+  // most a frame, and only the few bars about the ear are drawn anew: the sound has the processor first
+  var cv = $("wave"), cx = cv.getContext ? cv.getContext("2d") : null, shapes = {}, drew = 0, hue = "", hueOf = "", ink = "", box_ = [0, 0, 1], bars = [], barsOf = "", at_ = -1, rose = 1, roseAt = 0;
+  var BAR = 2.5, STEP = 4;
+  function measure() {
+    var w = cv.clientWidth, h = cv.clientHeight, k = Math.min(3, (window.devicePixelRatio || 1) * (w ? cv.getBoundingClientRect().width / w : 1));
+    if (w === box_[0] && h === box_[1] && k === box_[2]) return;
+    box_ = [w, h, k];
+    cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    barsOf = "";
+  }
+  function heights(s, n) {                            // n bars out of the shape's letters, the loudest of each piece; the quiet and the loud drawn further apart than they are
+    var out = [], i, j, m;
+    for (i = 0; i < n; i++) { m = 0; for (j = Math.floor(i * s.length / n); j < Math.max(Math.floor(i * s.length / n) + 1, Math.floor((i + 1) * s.length / n)); j++) m = Math.max(m, parseInt(s.charAt(j), 36) / 35); out.push(Math.pow(m, 1.5)); }
+    return out;
+  }
+  function bar(i, v, colour, a) {
+    var h = Math.max(BAR, Math.min(1, v) * box_[1]), x = i * STEP + (box_[0] - bars.length * STEP + STEP - BAR) / 2, y = (box_[1] - h) / 2;
+    if (a <= 0) return;
+    cx.globalAlpha = a; cx.fillStyle = colour;
+    if (cx.roundRect) { cx.beginPath(); cx.roundRect(x, y, BAR, h, BAR / 2); cx.fill(); } else cx.fillRect(x, y, BAR, h);
+  }
+  function piece(from, to, x, breath) {               // the bars from..to, the ear at x (in bars); breath: how loud it is there now
+    var i, d, v, lit = playing ? 1 : 0.6, left = (box_[0] - bars.length * STEP) / 2;
+    from = Math.max(0, from); to = Math.min(bars.length, to);
+    cx.setTransform(box_[2], 0, 0, box_[2], 0, 0);
+    cx.clearRect(from * STEP + left, 0, (to - from) * STEP, box_[1]);
+    for (i = from; i < to; i++) {
+      d = i + 0.5 - x;
+      v = bars[i] * 0.86 * rose + (breath ? breath * (0.1 + 0.3 * bars[i]) * Math.exp(-d * d / 7) : 0);
+      if (i < x - 1) bar(i, v, hue, lit);
+      else { bar(i, v, ink, 0.26); if (i < x) bar(i, v, hue, lit * Math.min(1, x - i)); }
+    }
+  }
+  function wave(all) {                                // four times a second, and at every change
+    if (!cx || document.hidden) return;
+    if (!hueOf) return tint();
+    measure();
+    var n = now && now.now, id = n && n.id !== "-" ? n.id : "", s = shapes[id] || "", s_ = gone_(), count_ = Math.max(1, Math.floor((box_[0] + STEP - BAR) / STEP)), sig = id + "|" + s.length + "|" + count_, x, i;
+    document.body.classList.toggle("waved", !!s && s_ !== null);
+    if (sig !== barsOf) {
+      if (s && playing && !still.matches && barsOf) { rose = 0; roseAt = performance.now(); } else rose = 1;
+      barsOf = sig; all = true;
+      bars = s ? heights(s, count_) : [];
+      if (!s) for (i = 0; i < count_; i++) bars.push(0);
+    }
+    x = s && s_ !== null ? s_ / n.seconds * count_ : 0;
+    if (raf && !all) return;                          // it breathes: the movement draws it
+    if (!raf) rose = 1;
+    if (!all && Math.abs(x - at_) < 0.12) return;
+    piece(0, count_, x, 0);
+    at_ = x;
+  }
+  function breathe(f) {
+    if (!cx || !bars.length || !barsOf) return;
+    var n = now && now.now, c = bars.length, s = n && shapes[n.id], x, i, d, k, a, b, v, half = c / 2;
+    if (s) {
+      if (f === null || typeof n.frame !== "number") return;
+      x = Math.max(0, Math.min(c, (f - n.frame) * FRAME / n.seconds * c));
+      if (rose < 1) { k = Math.min(1, (performance.now() - roseAt) / 500); rose = 1 - Math.pow(1 - k, 3); piece(0, c, x, was); }
+      else if (Math.abs(x - at_) > 6) piece(0, c, x, was);
+      else piece(Math.floor(Math.min(x, at_)) - 7, Math.ceil(Math.max(x, at_)) + 8, x, was);
+      at_ = x;
+      return;
+    }
+    cx.setTransform(box_[2], 0, 0, box_[2], 0, 0);
+    cx.clearRect(0, 0, box_[0], box_[1]);
+    for (i = 0; i < c; i++) {
+      d = Math.abs(i + 0.5 - half); k = 1 - d / half; v = 0;
+      if (f !== null) { a = f / 4 - d * 0.7; b = Math.floor(a); a -= b; if (lv[b] !== undefined) v = lift(lv[b]) * (1 - a) + lift(lv[b + 1] === undefined ? lv[b] : lv[b + 1]) * a; }
+      bar(i, 0.8 * v * v * Math.pow(k, 0.7), v > 0.05 ? hue : ink, 0.26 + 0.6 * v * k);
+    }
+  }
+  // its colour: the liveliest one of the picture that stands there, as light or as dark as this ground asks for; a grey picture leaves the channel's own
+  function rgb(s) { var m = /^#([0-9a-f]{6})$/i.exec(s.trim()), v = m && parseInt(m[1], 16); return m ? [v >> 16, v >> 8 & 255, v & 255] : null; }
+  function shine(c) { var v = c.map(function (x) { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
+  function lively(rows) {
+    var bins = [], best = null, all = 0;
+    rows.forEach(function (c) {
+      var hi = Math.max(c[0], c[1], c[2]), lo = Math.min(c[0], c[1], c[2]), d = hi - lo, h, k;
+      all += 1;
+      if (d < 36) return;
+      h = hi === c[0] ? (c[1] - c[2]) / d + 6 : hi === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
+      k = Math.floor(h * 2) % 12;
+      var b = bins[k] = bins[k] || [0, 0, 0, 0];
+      d = d * d; b[0] += c[0] * d; b[1] += c[1] * d; b[2] += c[2] * d; b[3] += d;
+      if (!best || b[3] > best[3]) best = b;
+    });
+    return best && best[3] / all > 160 ? [best[0] / best[3], best[1] / best[3], best[2] / best[3]] : null;
+  }
+  function tint() {
+    if (!cx) return;
+    var img = $("cover"), own = getComputedStyle(document.documentElement), day = document.documentElement.dataset.theme === "day", sig = [img.hidden ? drawn : img.src, day, own.getPropertyValue("--c")].join("|"), rows = [], c = null, g, i, d;
+    if (sig === hueOf || !img.hidden && !img.complete) return;      // it is on its way: asked again when it has come
+    hueOf = sig;
+    try {
+      if (img.hidden) rows = ($("nocover").innerHTML.match(/#[0-9a-f]{6}\b/gi) || []).map(rgb);
+      else {
+        g = document.createElement("canvas"); g.width = g.height = 24;
+        g = g.getContext("2d"); g.drawImage(img, 0, 0, 24, 24); d = g.getImageData(0, 0, 24, 24).data;
+        for (i = 0; i < d.length; i += 4) rows.push([d[i], d[i + 1], d[i + 2]]);
+      }
+      c = lively(rows);
+    } catch (e) { /* a picture that will not be read: the channel's colour */ }
+    ink = own.getPropertyValue("--ink").trim() || "#888"; hue = own.getPropertyValue("--c").trim() || ink;
+    if (c) {
+      var ground = shine(rgb(own.getPropertyValue("--ground")) || (day ? [251, 250, 247] : [30, 30, 30])), far_ = function () { var a = shine(c); return (Math.max(a, ground) + 0.05) / (Math.min(a, ground) + 0.05); };
+      for (i = 0; i < 24 && far_() < (day ? 4.5 : 6); i++) c = c.map(function (x) { return day ? x * 0.92 : x + (255 - x) * 0.09; });
+      hue = "rgb(" + c.map(Math.round).join(",") + ")";
+    }
+    wave(true);
   }
   function moving() { if (!raf && playing) raf = requestAnimationFrame(sway); }
 
@@ -328,8 +546,9 @@
     var p = audio.play();
     if (p && p.catch) p.catch(function (e) { if (e && e.name === "NotAllowedError") { stop(); say(t("tap"), true); } });
   }
-  function play() { playing = true; tries = 0; open_(); face(); moving(); listen_(); }
+  function play() { if (!playing) count("play", cur || document.body.dataset.c); playing = true; tries = 0; open_(); face(); moving(); listen_(); }
   function stop() {
+    if (playing) count("stop", cur);
     playing = false;
     goneSaid = false;
     clearTimeout(again);
@@ -446,12 +665,16 @@
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(s).then(function () { return done(true); }, function () { return done(old()); });
     return Promise.resolve(done(old()));
   }
+  $("credit").addEventListener("click", function () { count("open-studio"); });
+  $("give").addEventListener("click", function () { count("gift"); });
   $("share").addEventListener("click", function () {
+    count("share", cur);
     var u = location.origin + "/" + cur, c = chan(), touch = window.matchMedia && matchMedia("(pointer: coarse)").matches;
     if (navigator.share && touch) navigator.share({ title: station.name || (c && c.name) || "", url: u }).catch(function () { });
     else copy(u).then(function (ok) { if (!ok) { var k = el("code", "", u); box(t("share"), [k]); } });
   });
   $("other").addEventListener("click", function () {
+    count("player", cur);
     var u = location.origin + "/" + cur + "/live.mp3", b = el("button", "", t("copy")), two = el("div", "two"), k = el("code", "", u);
     k.dir = "ltr";
     b.type = "button";
@@ -472,10 +695,15 @@
   function take(n, soon) {
     if (n.channel !== cur) return;
     var x = n.now;
+    if (n.upcoming) nexts = n.upcoming;
+    if (x && /^[0-9a-z]{160,240}$/.test(x.wave || "")) {      // kept beyond its song: who has just begun to listen hears the end of the one before
+      shapes[x.id] = x.wave;
+      Object.keys(shapes).slice(0, -12).forEach(function (k) { delete shapes[k]; });
+    }
     if (x && typeof x.frame === "number") mark(x.frame + x.pos / FRAME);
     else if (!x) edge = edge || null;
     line = line.filter(function (l) { return !(x && l.now.id === x.id); });
-    if (now && now.now && x && now.now.id !== x.id && playing && !soon) { n.came = performance.now(); line.push(n); return; }      // it is on its way to the ear: shown when it comes there
+    if (now && now.now && x && now.now.id !== x.id && playing && !soon) { n.came = performance.now(); line.push(n); upnext(); return; }      // it is on its way to the ear: shown when it comes there
     line = [];
     now = n;
     face();
@@ -522,6 +750,7 @@
       for (i in lv) { if (+i < k - 600) delete lv[i]; else break; }
       mark(x.f + 4 * x.v.length);
     });
+    got("upcoming", function (x) { nexts = x || []; if (W.en) { upnext(); past(); } });
     got("listeners", function (n) { if (now) { now.listeners = n; heads(n); } });
     got("hearts", function (h) {
       line.concat(now ? [now] : []).forEach(function (n) {
@@ -541,10 +770,10 @@
   function go(id, byHand) {
     cur = id;
     now = null;
-    line = []; edge = null; tuned = null; lv = {};
+    line = []; edge = null; tuned = null; lv = {}; nexts = [];
     if (timer && !timer.min) setTimer(null);
     if (playing && (byHand || !audio.getAttribute("src"))) open_();      // in the same tap, or a phone refuses it
-    if (byHand) history.replaceState(null, "", "/" + id);
+    if (byHand) { history.replaceState(null, "", "/" + id); viewed((chan() || {}).name); count("channel", id); }
     tabs();
     dress();
     ask();
@@ -557,10 +786,10 @@
     if (!playing) return tell(t("tap"));
     if (!word) return tell(t("listen"));
     fetch("/" + cur + "/love", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ w: word, a: id }) }).then(function (r) {
-      if (r.ok) { given[id] = 1; tell(t("thanks")); face(); } else tell(t(r.status === 409 ? "gone" : old ? "unheard" : "listen"));
+      if (r.ok) { count("heart", cur); given[id] = 1; tell(t("thanks")); face(); } else tell(t(r.status === 409 ? "gone" : old ? "unheard" : "listen"));
     }).catch(function () { tell(t("back")); });
   }
-  window.addEventListener("resize", fit);
+  window.addEventListener("resize", function () { fit(); wave(true); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
   $("play").addEventListener("click", toggle);
   $("heart").addEventListener("click", function () { var n = now && now.now; if (n && n.kind === "song" && n.title) love(n.id); else say(t("nosong")); });

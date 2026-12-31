@@ -1,7 +1,7 @@
 """HERESY 3519 · what the Radio's tests share: a listener, an air that gives a tone in time, a request sent as it is written. No test by itself.
 HERESY 3565: begun by itself (test_radio_kit.py PUBLIC-FOLDER) it is a station for the listeners' page to be tried on (tools/check-radio-page.mjs): a real tower
 with two channels whose songs are rising tones, 400 Hz and 40 more every second, so that whoever hears one knows how far it is. It says its port and obeys
-words on its input: voice NAME SECONDS (the host alone) · over NAME SECONDS (over the next song's beginning) · cut (every line breaks) · dark SECONDS (the tower goes and comes back) · page {json} · end"""
+words on its input: voice NAME SECONDS (the host alone) · over NAME SECONDS (over the next song's beginning) · cut (every line breaks) · dark SECONDS (the tower goes and comes back) · page {json} · drop (the song after the next leaves the line of «rock») · end"""
 import json
 import os
 import socket
@@ -123,6 +123,10 @@ SONGS = [("Iron morning", ["industrial metal", "male vocal", "dark"], "hard"), (
          ("Quiet water", ["bossa nova", "female vocal", "warm"], "calm"), ("", [], ""), ("Iron night", ["heavy metal", "male vocal"], "hard"), ("A long way home", ["gospel", "choir"], "sacred")]
 
 
+BARE = ("The lamp", "Quiet water")                      # no shape is known of these; on the channel «hall» they have no words either
+SHAPE = "".join("0123456789abcdefghijklmnopqrstuvwxyz"[int(4 + 31 * abs(((i * 7 % 200) / 200) - 0.5) * 2 * (0.35 if 60 < i < 90 else 1))] for i in range(200))
+
+
 def sweep(seconds):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-f", "lavfi", "-i", f"aevalsrc=(0.3*sin(2*PI*(400*t+20*t*t))+0.12*random(0))*(0.55+0.45*sin(4*t)):s=48000:d={seconds}", "-ac", "2", "-b:a", "128k",
                           "-c:a", "libmp3lame", "-reservoir", "0", "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3", "pipe:1"], capture_output=True, check=True).stdout
@@ -151,7 +155,7 @@ def stand(public, seconds=24):
             time.sleep(0.05)
         raise SystemExit("the tower did not begin")
     songs = {k: sweep(k) for k in (seconds, 5)}
-    intake, page = [begin()], [{"name": "A station", "theme": "night", "count": "always", "words": True, "order": ["rock", "hall"]}]
+    intake, page = [begin()], [{"name": "A station", "theme": "night", "count": "always", "words": True, "style": True, "order": ["rock", "hall"]}]
     said, over = {"rock": [], "hall": []}, {}
 
     class Channel(threading.Thread):
@@ -159,22 +163,39 @@ def stand(public, seconds=24):
             super().__init__(daemon=True)
             self.cid, self.n, self.k, self.s, self.last = cid, 0, at, None, b""
             self.run_id = tw.secrets.token_hex(3)
+            self.ids, self.gone, self.up = {}, set(), b""
             self.start()
+
+        def next(self, sure=False):
+            """what comes next, as an air says it (HERESY 3590): from the song after this one on"""
+            rows, k = [], self.k
+            while len(rows) < 5:
+                title, style, mood = SONGS[k % len(SONGS)]
+                if title and k not in self.gone:
+                    rows.append({"id": self.ids.setdefault(k, tw.secrets.token_hex(6)), "title": title, "style": style, "mood": mood, "cover": "", "sure": sure and not rows})
+                k += 1
+            self.up = tw.pack_json(b"U", rows)
+            self.give(self.up)
+            return [r["title"] for r in rows]
 
         def give(self, m):
             try:
                 if self.s is None:
                     self.s = socket.create_connection(("127.0.0.1", intake[0]), timeout=5)
                     self.s.sendall((json.dumps({"token": "t" * 32, "c": self.cid}) + "\n").encode() + tw.pack_json(b"H", {"run": self.run_id, "name": self.cid.title(), "line": "songs of the test", "colour": "teal" if self.cid == "hall" else "gold"})
-                                   + tw.pack_json(b"P", page[0]) + self.last)
+                                   + tw.pack_json(b"P", page[0]) + self.last + self.up)
                 self.s.sendall(m)
             except OSError:
                 self.s = None
 
         def piece(self, n, frames, t0):
-            self.last = tw.pack_json(b"N", dict(n, id=tw.secrets.token_hex(6), frame=self.n))
+            self.last = tw.pack_json(b"N", dict({"id": tw.secrets.token_hex(6)}, **n, frame=self.n))
             self.give(self.last)
+            self.next()
+            late = max(0, len(frames) // 3072 * 3072 - 3072 * 26)              # five seconds before its end the next one is mixed
             for a in range(0, len(frames), 384 * 8):
+                if a == late:
+                    self.next(True)
                 b = frames[a:a + 384 * 8]
                 self.give(tw.pack_sound(128, self.n, b))
                 self.n += len(b) // 384
@@ -183,7 +204,10 @@ def stand(public, seconds=24):
         def run(self):
             t0 = time.monotonic()
             while True:
+                while self.k in self.gone:
+                    self.k += 1
                 title, style, mood = SONGS[self.k % len(SONGS)]
+                aid = self.ids.setdefault(self.k, tw.secrets.token_hex(6))
                 self.k += 1
                 while said[self.cid]:
                     host, sec = said[self.cid].pop(0)
@@ -192,7 +216,8 @@ def stand(public, seconds=24):
                 host = dict(over) if title and self.cid == "rock" else {}
                 if host:
                     over.clear()
-                self.piece({"kind": "song" if title else "jingle", "title": title, "style": style, "mood": mood, "model": "YuE2-RS-FTW-4.6B", "words": f"The words of {title}\nand their second line" if title else "",
+                self.piece({"id": aid, "kind": "song" if title else "jingle", "title": title, "style": style, "mood": mood, "model": "YuE2-RS-FTW-4.6B", "words": f"The words of {title}\nand their second line\nИз огня́ встаёт Го́лем, до́ма пою́ я, café" if title and not (self.cid == "hall" and title in BARE) else "",
+                            "wave": SHAPE if title and title not in BARE else "", "style_line": ", ".join(style + ["118 bpm", "a very quiet room"]) if title else "",
                             "seconds": round(len(frames) / 384 * 0.024, 2), **host}, frames, t0)
     airs = [Channel("rock", 0), Channel("hall", 3)]
     print(json.dumps({"port": port[0], "seconds": seconds}), flush=True)
@@ -209,6 +234,12 @@ def stand(public, seconds=24):
             elif w[0] == "page":
                 page[0].update(json.loads(w[1]))
                 airs[0].give(tw.pack_json(b"P", page[0]))
+            elif w[0] == "drop":
+                a = airs[0]
+                at = [k for k in range(a.k, a.k + 9) if SONGS[k % len(SONGS)][0] and k not in a.gone][1]
+                a.gone.add(at)
+                print(json.dumps({"ok": "drop", "gone": SONGS[at % len(SONGS)][0], "id": a.ids[at], "left": a.next()}), flush=True)
+                continue
             elif w[0] in ("cut", "dark"):
                 proc[0].kill()
                 proc[0].wait()

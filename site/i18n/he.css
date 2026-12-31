@@ -51,8 +51,6 @@
   /* the ring's list */
   [dir="rtl"] .ring-name b { margin-right: 0; margin-left: 4px; }
   [dir="rtl"] .ring-name i { margin-left: 0; margin-right: 4px; }
-  [dir="rtl"] .rh-group, [dir="rtl"] .ring-ours-icons { margin-left: 0; margin-right: 2px; padding-left: 0; padding-right: 10px; border-left: 0;
-    border-right: 2px solid var(--amber); }
 
   /* left to right inside: the stereo graph (its ticks are anchored at their end, its minus signs lead) and the player (a time line runs left to
      right in every language, and the wave is drawn so); the card's name and the side in it each read in their own direction */

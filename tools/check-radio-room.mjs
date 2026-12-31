@@ -55,6 +55,16 @@ check("Page: where gifts go is asked twice", await waitFor(`/gift/.test((documen
 check("  the window over the page holds the keyboard", await ev(`document.querySelector(".dlg").contains(document.activeElement)`));
 await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(500);
 check("  Escape closed it and the address is as it was", !(await ev(`!!document.querySelector(".dlg")`)) && (await api("station")).j.station.page.donate.url !== "https://example.org/gift");
+// HERESY 3583: the counter of visits: the snippet pasted, refused in words, taken, on the listeners' page, and gone again
+const paste = (w) => ev(`(() => { const e = document.getElementById("counter"); e.focus(); e.value = ${JSON.stringify(w)}; e.dispatchEvent(new Event("input", { bubbles: true })); [...document.querySelectorAll("#desk .b")].filter((b) => b.textContent === "Save").pop().click(); })()`);
+const listeners = async () => { const s = (await api("state")).j; return (await fetch(s.tower.url + A)).text(); };
+await paste("<script async src='https://www.googletagmanager.com/gtag/js?id=G-1'></script><script>gtag('config', 'G-1')</script>");
+check("Page: a counter whose snippet carries code is refused, the words stand under the field and the snippet stays in it", await waitFor(`/code written into the page/.test((document.querySelector('#desk p[role="alert"]:not(:empty)') || {}).textContent || "") && /gtag/.test(document.getElementById("counter").value) && !document.getElementById("counter-is")`, 6000));
+await paste('<script defer src="https://count.example.org/script.js" data-website-id="aedd91dd-0000-42c2-b61e-df4e75790000"></script>');
+check("  a good one is on: whose it is, its address and number under the field, the field empty", await waitFor(`(() => { const e = document.getElementById("counter-is"); return !!e && /It is on: Umami/.test(e.textContent) && /count\.example\.org/.test(e.textContent) && /aedd91dd-0000/.test(e.textContent) && document.getElementById("counter").value === ""; })()`, 12000), await ev(`(document.getElementById("counter-is") || {}).textContent`));
+check("  and it stands on the listeners' page", /<script id="counter" async src="https:\/\/count\.example\.org\/script\.js"/.test(await listeners()));
+await ev(`[...document.querySelectorAll("#desk .b")].find((b) => b.textContent === "Clear").click()`);
+check("  cleared: neither here nor there", await waitFor(`!document.getElementById("counter-is")`, 6000) && await (async () => { for (let i = 0; i < 30; i++) { if (!/id="counter"/.test(await listeners())) return true; await sleep(200); } return false; })());
 await tab(3);
 check("More: six folds, each opens", await ev(`(async () => { const n = document.querySelectorAll("#desk summary").length; for (let i = 0; i < n; i++) { document.querySelectorAll("#desk summary")[i].click(); await new Promise((r) => setTimeout(r, 500)); } return n === 6 && [...document.querySelectorAll("#desk details")].every((d) => d.open && d.querySelector(".in").textContent.length > 20); })()`));
 await tab(0);

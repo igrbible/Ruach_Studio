@@ -11285,12 +11285,12 @@ const vc51 = await ev(`(async () => {
     st.value = was; st.dispatchEvent(new Event("input", { bubbles: true }));
   }
   return o; })()`);
-check("Vocabularies (2051): under the Style, the words the data knows with their tracks in each vocabulary (First Wave · Tsunami Wave), a set without one says –",
-  vc51.came && (vc51.chips || []).includes("w:female vocals (30 · –)") && (vc51.chips || []).includes("w:lo-fi (12 · 40)") && (vc51.chips || []).includes("w:tape hiss (– · 9)"), JSON.stringify(vc51));
+check("Vocabularies (2051): under the Style, the words the data knows with their tracks in each vocabulary (FTW 4.6B with the Tsunami Wave · First Wave, 3585), a set without one says –",
+  vc51.came && (vc51.chips || []).includes("w:female vocals (– · 30)") && (vc51.chips || []).includes("w:lo-fi (40 · 12)") && (vc51.chips || []).includes("w:tape hiss (9 · –)"), JSON.stringify(vc51));
 check("  a cheat-sheet chip carries its numbers; a part none knows is dashed; numbers and digits («92 BPM») are no unknown part",
-  (vc51.chips || []).some((c) => /^c:Synthwave \(70 · 37\)$/.test(c)) && (vc51.chips || []).includes("u:zyzzyx qwerf") && !(vc51.chips || []).some((c) => /92/.test(c)), JSON.stringify(vc51.chips));
+  (vc51.chips || []).some((c) => /^c:Synthwave \(37 · 70\)$/.test(c)) && (vc51.chips || []).includes("u:zyzzyx qwerf") && !(vc51.chips || []).some((c) => /92/.test(c)), JSON.stringify(vc51.chips));
 check("  its label names each vocabulary; a click opens the sheet on the vocabulary, searched for the word",
-  /First Wave: 30 tracks/.test(vc51.aria || "") && /Tsunami Wave: not in its data/.test(vc51.aria || "") && vc51.sheet && vc51.sheet.open && vc51.sheet.tab && vc51.sheet.search === "female vocals",
+  /First Wave: 30 tracks/.test(vc51.aria || "") && /FTW 4\.6B · Tsunami Wave: not in its data/.test(vc51.aria || "") && vc51.sheet && vc51.sheet.open && vc51.sheet.tab && vc51.sheet.search === "female vocals",
   JSON.stringify([vc51.aria, vc51.sheet]));
 
 // HERESY 2047: a compare window of twelve inside the screen, the list scrolling
@@ -37327,7 +37327,7 @@ section("The look before 2.0.6: a dialog's answer keeps its word inside (the jou
 }
 
 // HERESY 2109-2113 (Viktor 05.11.2026: «Tsunami Wave не в гайде тегов, как минимум не в статистике. Всё доделано в Студии?»; «Словарь TW оформляй в паблик»)
-section("The Tsunami Wave in the Studio (2.0.6): the ♪ sheet's Tsunami Wave tab after the First Wave, from the page's own tw-vocabulary.json (a set of user/vocab/ by its name counted once), the page opened on ?set=1 and the First Wave's on ?set=0; a word only the Tsunami Wave knows opens there; the Style's chips count both waves, and a vocabulary that did not load says so; the Writer knows both waves' words; an RS-FW adapter on RS-TW is the other wave; the name Tsunami Wave in every language (2109-2113)");
+section("The Tsunami Wave in the Studio (2.0.6): the ♪ sheet's tab of FTW 4.6B and the Tsunami Wave, before the First Wave's since 3585 (one vocabulary for both, the default model's first), from the page's own tw-vocabulary.json (a set of user/vocab/ by its name counted once), the page opened on ?set=1 and the First Wave's on ?set=0; a word only the Tsunami Wave knows opens there; the Style's chips count both waves, and a vocabulary that did not load says so; the Writer knows both waves' words; an RS-FW adapter on RS-TW is the other wave; the name Tsunami Wave in every language (2109-2113)");
 const TW_NEAR = "Trained on {0}; the model is {1}: the other wave of the same fine-tune (the Tsunami Wave grew over the First Wave), it may sound a little off.";
 const TW_LOAD = "{0}: its vocabulary did not load";
 // HERESY 3144: RS-TW's row as the lab says it since 3140 (the 4.6B the default)
@@ -37388,7 +37388,7 @@ const tw09 = await ev(`(async () => {
     const k = window.HeresyAssist.knowledge();
     o.writer = { ftw: k.indexOf("THE STUDIO'S DEFAULT MODEL\\nYuE2-RS-FTW-4.6B is the Studio's default model from 2.1.0: m-a-p's YuE2-3B grown in depth to 38 layers."),   /* HERESY 3153 */
       ftwPreset: /its words are the Tsunami Wave's \\(below\\) and the same style words work for it; .*Its preset is «Music · up to 8:00» \\(Guidance 2\\.4, Lyrics guidance 1\\.6\\)\\./.test(k),
-      tw: k.indexOf("THE WORDS THE TSUNAMI WAVE LEARNED (the default 4.6B's words too)"), fw: k.indexOf("THE WORDS THE FIRST WAVE LEARNED (its base)"),
+      tw: k.indexOf("THE WORDS THE 4.6B AND THE TSUNAMI WAVE LEARNED (one vocabulary)"), fw: k.indexOf("THE WORDS THE FIRST WAVE LEARNED (the Tsunami Wave's base, not the 4.6B's)"),
       twLine: /The Tsunami Wave \\(RS-TW, the Studio's default model until 2\\.1\\.0\\) was taught over the First Wave, its base, on 109250 tracks/.test(k),
       fwLine: /The First Wave \\(the Studio's first fine-tune, the Tsunami Wave's base\\) was taught on 32633 tracks/.test(k),
       locked: /full[ -]tsunami|5[.,]6 ?b\\b|4[.,]6 ?b.*private|RS-T[0-9]|yue2-rs-t[0-9]/i.test(k) || /\\bT[0-9]+\\b/.test(k) };   /* HERESY 3153: the lock of now, the public 4.6B free */
@@ -37424,33 +37424,33 @@ const tw09 = await ev(`(async () => {
   }
   return o; })()`, 60000);
 check("2109: the Style's chips count both waves from the page's own files and the user's own after them, his copy of the Tsunami Wave in user/vocab/ never asked",
-  !!tw09 && !tw09.error && (tw09.chips || []).includes("w:female vocals (30 · – · –)") && (tw09.chips || []).includes("w:lo-fi (12 · 40 · –)") && (tw09.chips || []).includes("w:tape hiss (– · 9 · 2)")
-  && tw09.oldAsked === false && /First Wave: not in its data; Tsunami Wave: 9 tracks · 0\.9 %; Mine: 2 tracks · 0\.2 %/.test(tw09.aria || ""), JSON.stringify(tw09 && [tw09.error, tw09.chips, tw09.oldAsked, tw09.aria]));
-check("  a word only the Tsunami Wave knows opens on its tab: the sheet searched for it, the page on ?set=1 with both waves' files and the user's own, titled Tsunami Wave",
-  !!tw09.word && tw09.word.tabs.join(",") === "instruments,styles,tags,fw,tw:on" && tw09.word.search === "tape hiss" && !!tw09.word.frame && tw09.word.frame.set === "1"
-  && tw09.word.frame.title === "Tsunami Wave" && tw09.word.frame.data === "fw-vocabulary.json,tw-vocabulary.json,/lab/vocab/mine.json" && tw09.word.frame.names === "First Wave,Tsunami Wave,Mine",
+  !!tw09 && !tw09.error && (tw09.chips || []).includes("w:female vocals (– · 30 · –)") && (tw09.chips || []).includes("w:lo-fi (40 · 12 · –)") && (tw09.chips || []).includes("w:tape hiss (9 · – · 2)")
+  && tw09.oldAsked === false && /FTW 4\.6B · Tsunami Wave: 9 tracks · 0\.9 %; First Wave: not in its data; Mine: 2 tracks · 0\.2 %/.test(tw09.aria || ""), JSON.stringify(tw09 && [tw09.error, tw09.chips, tw09.oldAsked, tw09.aria]));
+check("  a word only the Tsunami Wave knows opens on its tab: the sheet searched for it, the page on ?set=1 with both waves' files and the user's own, titled with both names",
+  !!tw09.word && tw09.word.tabs.join(",") === "instruments,styles,tags,tw:on,fw" && tw09.word.search === "tape hiss" && !!tw09.word.frame && tw09.word.frame.set === "1"
+  && tw09.word.frame.title === "FTW 4.6B · Tsunami Wave" && tw09.word.frame.data === "fw-vocabulary.json,tw-vocabulary.json,/lab/vocab/mine.json" && tw09.word.frame.names === "First Wave,FTW 4.6B · Tsunami Wave,Mine",
   JSON.stringify(tw09.word));
-check("  the tabs: Tsunami Wave after First Wave, one height, one line, the head not overflowing; First Wave opens ?set=0 titled First Wave, Tsunami Wave ?set=1",
-  !!tw09.row && tw09.row.label === "Tsunami Wave" && tw09.row.hs.length === 1 && tw09.row.tops.length === 1 && tw09.row.fits
-  && !!tw09.fwTab && tw09.fwTab.tabs.join(",") === "instruments,styles,tags,fw:on,tw" && tw09.fwTab.frame.set === "0" && tw09.fwTab.frame.title === "First Wave"
-  && !!tw09.twTab && tw09.twTab.tabs.join(",") === "instruments,styles,tags,fw,tw:on" && tw09.twTab.frame.set === "1", JSON.stringify([tw09.row, tw09.fwTab, tw09.twTab]));
+check("  the tabs: FTW 4.6B · Tsunami Wave before First Wave (3585), one height, one line, the head not overflowing; First Wave opens ?set=0 titled First Wave, Tsunami Wave ?set=1",
+  !!tw09.row && tw09.row.label === "FTW 4.6B · Tsunami Wave" && tw09.row.hs.length === 1 && tw09.row.tops.length === 1 && tw09.row.fits
+  && !!tw09.fwTab && tw09.fwTab.tabs.join(",") === "instruments,styles,tags,tw,fw:on" && tw09.fwTab.frame.set === "0" && tw09.fwTab.frame.title === "First Wave"
+  && !!tw09.twTab && tw09.twTab.tabs.join(",") === "instruments,styles,tags,tw:on,fw" && tw09.twTab.frame.set === "1", JSON.stringify([tw09.row, tw09.fwTab, tw09.twTab]));
 check("  the word's card says each vocabulary and opens it in the Tsunami Wave; a word the First Wave knows opens on its own tab",
   !!tw09.card && tw09.card.wave === "tw" && /Tsunami Wave: 9 tracks/.test(tw09.card.text) && !!tw09.cardOpened.frame && tw09.cardOpened.frame.set === "1" && tw09.cardOpened.tabs.indexOf("tw:on") >= 0
   && !!tw09.fwWord.frame && tw09.fwWord.frame.set === "0" && tw09.fwWord.tabs.indexOf("fw:on") >= 0, JSON.stringify([tw09.card, tw09.cardOpened, tw09.fwWord]));
 check("  the Tsunami Wave's file not here: «?» in its place and «its vocabulary did not load», never «not in its data»; its tab hidden, the First Wave's opened in its stead without it",
-  !!tw09.down && (tw09.down.chips || []).includes("w:lo-fi (12 · ? · –)") && /Tsunami Wave: its vocabulary did not load/.test(tw09.down.aria || "") && !/Tsunami Wave: not in its data/.test(tw09.down.aria || "")
-  && (tw09.down.tabs || []).join(",") === "instruments,styles,tags,fw:on,tw:hidden" && !!tw09.down.frame && tw09.down.frame.set === "0" && !/tw-vocabulary/.test(tw09.down.frame.data || ""),
+  !!tw09.down && (tw09.down.chips || []).includes("w:lo-fi (? · 12 · –)") && /Tsunami Wave: its vocabulary did not load/.test(tw09.down.aria || "") && !/Tsunami Wave: not in its data/.test(tw09.down.aria || "")
+  && (tw09.down.tabs || []).join(",") === "instruments,styles,tags,tw:hidden,fw:on" && !!tw09.down.frame && tw09.down.frame.set === "0" && !/tw-vocabulary/.test(tw09.down.frame.data || ""),
   JSON.stringify(tw09.down));
-check("  a part only the Tsunami Wave knows, its file not here: dashed, its chip and its card saying the Tsunami Wave's vocabulary did not load beside «Not in the fine-tunes' data»; a word of the Tsunami Wave's again when its file comes (review of 2109)",
-  !!tw09.down && (tw09.down.chips || []).includes("u:tidewash") && /^tidewash: Not in the fine-tunes' data; Tsunami Wave: its vocabulary did not load$/.test(tw09.down.uAria || "")
-  && /Not in the fine-tunes' data/.test(tw09.down.uCard || "") && /Tsunami Wave: its vocabulary did not load/.test(tw09.down.uCard || "") && (tw09.upAgain || []).includes("w:tidewash (– · 7 · –)"),
+check("  a part only the Tsunami Wave knows, its file not here: dashed, its chip and its card saying the Tsunami Wave's vocabulary did not load beside «Not in our models' data»; a word of the Tsunami Wave's again when its file comes (review of 2109)",
+  !!tw09.down && (tw09.down.chips || []).includes("u:tidewash") && /^tidewash: Not in our models' data; FTW 4\.6B · Tsunami Wave: its vocabulary did not load$/.test(tw09.down.uAria || "")
+  && /Not in our models' data/.test(tw09.down.uCard || "") && /Tsunami Wave: its vocabulary did not load/.test(tw09.down.uCard || "") && (tw09.upAgain || []).includes("w:tidewash (7 · – · –)"),
   JSON.stringify(tw09.down && [tw09.down.chips, tw09.down.uAria, tw09.down.uCard, tw09.upAgain]));
 check("2110; 3153: the Writer knows the Studio's default first, YuE2-RS-FTW-4.6B (its words the Tsunami Wave's, its preset), then the Tsunami Wave's words (the default until 2.1.0, taught over the First Wave), then the First Wave's, its base; no locked name in it",
   !!tw09.writer && tw09.writer.ftw > 0 && tw09.writer.ftwPreset && tw09.writer.tw > tw09.writer.ftw && tw09.writer.fw > tw09.writer.tw && tw09.writer.twLine && tw09.writer.fwLine && !tw09.writer.locked, JSON.stringify(tw09.writer));
 check("  every language: the tab's name Tsunami Wave as it is, the new words in all eleven catalogs (the Models card's re-keyed), no tsunami translated",
   !!tw09.langs && Object.keys(tw09.langs).length === 11 && Object.values(tw09.langs).every((v) => v === "ok"), JSON.stringify(tw09.langs));
-check("  in Russian: «Первая волна» and «Tsunami Wave» on the tabs, the frame titled «Первая волна», the chip's words name both",
-  !!tw09.ru && tw09.ru.fw === "Первая волна" && tw09.ru.tw === "Tsunami Wave" && !!tw09.ru.frame && tw09.ru.frame.title === "Первая волна" && tw09.ru.frame.set === "0"
+check("  in Russian: «Первая волна» and «FTW 4.6B · Tsunami Wave» on the tabs, the frame titled «Первая волна», the chip's words name both",
+  !!tw09.ru && tw09.ru.fw === "Первая волна" && tw09.ru.tw === "FTW 4.6B · Tsunami Wave" && !!tw09.ru.frame && tw09.ru.frame.title === "Первая волна" && tw09.ru.frame.set === "0"
   && /Первая волна: /.test(tw09.ru.aria || "") && /Tsunami Wave: /.test(tw09.ru.aria || ""), JSON.stringify(tw09.ru));
 const tw11 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};

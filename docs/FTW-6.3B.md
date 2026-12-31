@@ -52,6 +52,8 @@ They say all sorts of things about this model. Here is what has reached us, and 
 
 “It will kill Suno.”<br>**Nonsense.** We do not kill anyone. We put songs side by side in the Ring, and you listen.
 
+“Three pairs of ears check every line of the lyrics.”<br>**Half true.** Three listening programs, each on its own, write down the words of a song when they are not known for certain. We take them only if two agree, or if one hears what the author published beside the song. More than 16,000 songs got their words this way. Where the listeners argue, the words stay out.
+
 ## What we can promise, and what we cannot
 
 - The weights will be open under CC BY-NC-SA 4.0, like the 4.6B: free for non-commercial use, share alike.

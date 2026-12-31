@@ -1,0 +1,302 @@
+WEBVTT
+
+00:00.300 --> 00:08.300
+♪ «Wind Inside the Stone» ♪
+
+00:27.700 --> 00:33.022
+This song was sung by a graphics
+card in an ordinary home.
+
+00:33.042 --> 00:34.772
+We wrote the words.
+
+00:34.792 --> 00:40.568
+The notes, the voice and the
+whole band came from the model.
+
+00:47.518 --> 00:51.377
+It is called FTW 4.6B, version two.
+
+00:51.397 --> 00:56.302
+You give it a line of style and the words.
+
+00:56.552 --> 00:59.941
+First it writes a score,
+as a composer would.
+
+00:59.961 --> 01:05.439
+Then it sings and plays that score,
+up to eight minutes at a stretch.
+
+01:06.989 --> 01:14.244
+All of it on your own computer: your songs,
+your words and your settings go nowhere.
+
+01:21.794 --> 01:23.780
+We did not begin this.
+
+01:23.800 --> 01:30.893
+The people of m-a-p gave the world YuE2,
+an open model of twenty-eight layers,
+
+01:30.913 --> 01:33.534
+and we bow to them for it.
+
+01:33.884 --> 01:37.079
+We did not teach it all over again.
+
+01:37.099 --> 01:42.402
+We grew it deeper: ten new
+layers between the old ones.
+
+01:42.852 --> 01:46.506
+The old layers remember
+what they could do.
+
+01:46.526 --> 01:53.781
+The new ones learn what was missing: large
+bands, a dense low end, a living voice.
+
+02:03.031 --> 02:04.718
+No data centre.
+
+02:04.738 --> 02:12.158
+Three RTX 3090 cards, one home
+studio, twenty days of training.
+
+02:12.608 --> 02:15.376
+And this is the Golem himself.
+
+02:15.396 --> 02:22.905
+Not a gaming PC but a Supermicro server:
+two Xeon processors, sixty-four threads,
+
+02:22.925 --> 02:27.181
+two hundred and fifty-six
+gigabytes of memory,
+
+02:27.201 --> 02:34.515
+and three RTX 3090s with seventy-two
+gigabytes of video memory between them.
+
+02:34.865 --> 02:40.193
+A fourth card, an Intel
+Arc, sings for the Studio.
+
+02:40.543 --> 02:43.628
+And the glow beside him
+is a tube compressor:
+
+02:43.648 --> 02:48.113
+we pass songs through it when we
+want the touch of real hardware.
+
+02:48.133 --> 02:50.591
+Filmed today, just as it stands.
+
+02:52.541 --> 02:57.922
+The electricity meter was spinning, the
+family was patient, and we listened:
+
+02:57.942 --> 03:02.171
+more than a thousand probe
+songs, by ear, on headphones.
+
+03:09.421 --> 03:12.315
+The first version had a fault.
+
+03:12.335 --> 03:20.357
+We called it sand: a hiss at the very top,
+worst on cymbals and on the letter s.
+
+03:20.807 --> 03:24.682
+Four cures failed. The fifth one worked.
+
+03:24.702 --> 03:29.919
+Hear it for yourself: the
+same seed, the same song.
+
+03:30.169 --> 03:32.539
+First, version one.
+
+03:40.789 --> 03:43.114
+Now, version two.
+
+04:08.364 --> 04:13.992
+On some songs a little sand is
+still there, and we say so openly.
+
+04:16.942 --> 04:18.585
+Now, into the ring.
+
+04:18.605 --> 04:24.371
+Forty cards, the same style line,
+the same words for everybody.
+
+04:24.721 --> 04:29.545
+We touched up nothing and
+only matched the loudness.
+
+04:29.565 --> 04:32.702
+Listen, and judge for yourself.
+
+06:09.952 --> 06:16.093
+We are sure you already like this
+arrangement, so let us hear it to the end.
+
+06:16.843 --> 06:24.843
+♪ «La llave de mi abuelo» ♪
+
+09:48.582 --> 09:50.561
+The tube is not louder.
+
+09:50.581 --> 09:55.168
+It holds the song more alive:
+the quiet steps closer,
+
+09:55.188 --> 09:58.645
+and the blow of the sub comes in softer.
+
+09:58.665 --> 10:01.784
+First, just as the model sang it.
+
+10:14.184 --> 10:16.526
+Now, through the tube.
+
+10:53.556 --> 10:58.718
+Let us be honest: the others are
+more often clearer on the words.
+
+11:03.668 --> 11:05.744
+We measured cleanness too.
+
+11:05.764 --> 11:09.210
+Between the notes ours
+is as quiet as SUNO,
+
+11:09.230 --> 11:13.268
+and the model has almost
+no whistle of its own.
+
+11:16.618 --> 11:23.225
+But above sixteen kilohertz we still
+lose, and our site says so plainly.
+
+11:27.775 --> 11:34.393
+How the low end sounds, how the room
+breathes and whether the voice is alive,
+
+11:34.413 --> 11:36.990
+let your own ears tell you.
+
+12:01.040 --> 12:03.972
+Here is how it looks in practice.
+
+12:03.992 --> 12:10.504
+Write the style: a genre, a voice,
+three or four instruments, a tempo.
+
+12:10.754 --> 12:12.477
+Paste the words.
+
+12:14.027 --> 12:19.877
+Soon there is a score, and you can change
+any note in it before a single sound is
+
+12:19.897 --> 12:20.509
+made.
+
+12:21.059 --> 12:29.305
+A four-minute song on one RTX 3090
+takes about three and a half minutes.
+
+12:47.055 --> 12:48.794
+It is free to take.
+
+12:48.814 --> 12:56.018
+In Ruach Studio it is the default: on
+Windows, on Linux and, as an experiment,
+
+12:56.038 --> 12:57.121
+on a Mac.
+
+12:57.371 --> 12:59.190
+It is in ComfyUI too.
+
+12:59.210 --> 13:02.787
+A card with eight gigabytes is enough.
+
+13:04.737 --> 13:10.977
+As an individual creator you
+may release and sell your songs.
+
+13:12.727 --> 13:18.139
+One request: when you tell people about
+the model, name the people who made it.
+
+13:24.089 --> 13:25.851
+It cannot do everything.
+
+13:25.871 --> 13:29.834
+Ask for an instrumental,
+and it may start to sing.
+
+13:30.484 --> 13:32.469
+Sometimes it drops a word.
+
+13:32.919 --> 13:35.497
+It mixes up rare instruments.
+
+13:36.647 --> 13:45.013
+We are curing all of this in the next
+model: Ruach FTW-6.3B, fifty-four layers.
+
+13:45.033 --> 13:48.892
+The plan is the sixth of February.
+
+13:55.242 --> 13:59.674
+And if the Studio looks
+big, do not be afraid.
+
+13:59.694 --> 14:07.029
+From version 2.2.4 a guide will walk
+you through it, by voice, step by step,
+
+14:07.049 --> 14:11.944
+room after room, in English
+and Russian for now.
+
+14:12.594 --> 14:15.615
+His films will come to this channel too.
+
+14:15.635 --> 14:20.447
+So subscribe, leave a like, and
+send this video to a friend.
+
+14:20.997 --> 14:24.511
+And do not be afraid to
+try one more music model.
+
+14:24.531 --> 14:27.810
+This is not another ‘free’ piece of trash.
+
+14:30.760 --> 14:33.459
+Would you rather just listen?
+
+14:33.479 --> 14:39.447
+Our radio plays day and night:
+radio dot ruachstudio dot art.
+
+14:39.797 --> 14:43.447
+Under every song it says
+which model sang it.
+
+14:43.797 --> 14:50.276
+The model, the Studio and every song
+in this film are in the links below.
+
+14:50.296 --> 14:51.347
+Now sing.
+
+14:52.597 --> 14:59.097
+♪ «Teach the Sand to Sing» ♪

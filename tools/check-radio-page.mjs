@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { B, G, R, ROOT, X, finish, guard, launchChrome, onCleanup, onReport, sleep } from "./cdp-common.mjs";
-guard(780);
+guard(1800);
 let passed = 0, failed = 0;
 const check = (name, ok, detail) => { ok ? passed++ : failed++; console.log(`  ${ok ? G + "PASS" : R + "FAIL"}${X}  ${name}${!ok && detail !== undefined ? "  (" + JSON.stringify(detail) + ")" : ""}`); };
 onReport(() => console.log(`\n${B}check-radio-page${X}  ${failed ? R : G}${passed} passed, ${failed} failed${X}`));
@@ -58,6 +58,35 @@ const worst = Math.max(...off.map(Math.abs));
 check(`the ring tells the truth: ${off.length} looks at it against the tone that sounded, at most ${worst.toFixed(2)} s apart`, off.length > 40 && worst < 0.7, off.slice(0, 12));
 check("  the new song's name comes when the ear reaches it, not before", turn && (turn.ear === null || turn.ear < 1.3 || turn.ear > LONG - 0.3), turn);      // what the analyser hears is a sixth of a second long
 check("  a quiet movement goes with the sound", sway.size > 20, sway.size);
+
+// HERESY 3586: the song's shape. What is lit is read from the picture itself, against the tone that sounded
+const strip = () => ev(`(() => { const c = document.getElementById("wave"), n = c.width, h = c.height, d = c.getContext("2d").getImageData(0, 0, n, h).data, lit = [], tall = []; const ink = (x) => { let a = 0, k = 0, t = 0; for (let y = 0; y < h; y++) { const i = (y * n + x) * 4; if (d[i + 3] > 40) t++; if (d[i + 3] > a) { a = d[i + 3]; k = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); } } return [a, k, t]; }; let far = 0; for (let x = 0; x < n; x++) { const [a, k, t] = ink(x); if (a > 200 && k > 40) far = x; tall.push(t); } return { far: far / n * ${LONG}, ear: __far(), tall: Math.max(...tall) / h, waved: document.body.classList.contains("waved"), title: document.getElementById("title").textContent }; })()`);
+{ const apart = []; let bare_ = null;
+  for (let i = 0; i < 500 && (apart.length < 12 || !bare_); i++) { const s = await strip(); if (s.waved && s.ear > 2 && s.ear < LONG - 1) apart.push(+(s.far - s.ear).toFixed(2)); if (!s.waved && /lamp|Quiet/.test(s.title) && s.ear > 3) bare_ = s; await sleep(180); }
+  check(`the wave: lit as far as the ear is (${apart.length} looks, at most ${Math.max(...apart.map(Math.abs)).toFixed(2)} s apart)`, apart.length >= 12 && Math.max(...apart.map(Math.abs)) < 0.9, apart);
+  check("  a song whose shape nobody knows: a line of its own, low, and the ring says how far", bare_ && bare_.tall < 0.95 && await ev(`!document.body.classList.contains("waved") ? getComputedStyle(document.getElementById("ring")).opacity !== "0" : true`), bare_);
+  await waitFor(`document.getElementById("far").textContent`, 9000);      // not on the jingle, which has no length
+  check("  it is no handle: nothing to press, nothing for a reader's ear, the time is said by the ring", await ev(`(() => { const c = document.getElementById("wave"), s = getComputedStyle(c); return c.getAttribute("aria-hidden") === "true" && s.pointerEvents === "none" && s.cursor !== "pointer" && !c.hasAttribute("role") && c.tabIndex < 0 && /\\d/.test(document.getElementById("ring").getAttribute("aria-label")); })()`)); }
+check("the style it was sung from, under the words, as chips", await waitFor(`!document.getElementById("stylebox").hidden && /118 bpm/.test(document.getElementById("styleline").textContent) && document.querySelectorAll("#styleline span").length > 2 && document.getElementById("stylebox").getBoundingClientRect().top >= document.getElementById("wordsbox").getBoundingClientRect().bottom`, (LONG + 8) * 1000), await text("styleline"));
+check("  it does not come with every word of the station", !/118 bpm/.test(await ev(`fetch("/rock/now.json").then((r) => r.text())`)));
+await tell("page {\"style\": false}");
+check("  the owner closes it: gone from the open page, the words stay", await waitFor(`document.getElementById("stylebox").hidden && !document.getElementById("styleline").textContent`, 5000) && (await ev(`fetch("/rock/now.json").then((r) => r.json()).then((j) => j.now.styled || j.last.some((x) => x.styled))`)) === false);
+await tell("page {\"style\": true}");
+
+// HERESY 3590: what comes next, by the ear
+const nextup = () => ev(`[...document.querySelectorAll("#nextup li:not([data-gone])")].map((e) => [e.querySelector("b").textContent, e.classList.contains("sure"), e.querySelector("i").textContent])`);
+check("what comes next stands beside what was heard: three songs, the first is the next one", await waitFor(`document.querySelectorAll("#nextup li").length === 3 && !document.getElementById("up").hidden`, 9000) && (await nextup()).map((x) => x[2]).join() === "next,then,then" && await ev(`(() => { const a = document.getElementById("up").getBoundingClientRect(), b = document.getElementById("past").getBoundingClientRect(), c = document.getElementById("sheets").getBoundingClientRect(); return Math.abs(a.top - b.top) < 2 && a.left > b.right && c.top >= a.bottom && Math.abs(c.left - a.left) < 2; })()`), await nextup());
+check("  nothing there is to be pressed, no hour is named", await ev(`!document.querySelector("#up button, #up a, #up time, #up [tabindex]") && !/\\d:\\d\\d/.test(document.getElementById("up").textContent)`));
+await ev(`document.querySelectorAll("#nextup li").forEach((e, i) => { e.__i = i; }); 0`);
+{ const d = await tell("drop"), kept = await waitFor(`![...document.querySelectorAll("#nextup li")].some((e) => e.dataset.id === "${d.id}") && document.querySelectorAll("#nextup li").length === 3`, 5000), order = await ev(`[...document.querySelectorAll("#nextup li")].map((e) => e.__i).join()`);
+  check("  a song taken off the line folds away, the others stay where they stand", kept && order === "0,2,", [d, order, await nextup()]); }
+{ const first = (await nextup())[0][0], sure = await waitFor(`!!document.querySelector("#nextup li:first-child.sure")`, (LONG + 6) * 1000), was = await text("title");
+  let late = null; for (let i = 0; i < 300; i++) { const s = await ev(`[document.getElementById("title").textContent, (document.querySelector("#nextup li:not([data-gone]) b") || {}).textContent]`); if (s[0] === first) { late = s; break; } if (s[1] !== first) { late = s; break; } await sleep(80); }
+  check("  mixed already: certain; it leaves the line when the ear comes to it, not before", sure && first !== was && late && late[0] === first && late[1] !== first, [first, was, late]); }
+await tell("page {\"upcoming\": false}");
+check("  the owner closes it: gone from the open page", await waitFor(`document.getElementById("up").hidden`, 5000), await nextup());
+await tell("page {\"upcoming\": true}");
+check("the stress stands over its letter: our own Cyrillic is there, a Latin letter and its mark are one", await waitFor(`/caf\u00e9/.test(document.getElementById("words").textContent) && /\u044f\u0301/.test(document.getElementById("words").textContent)`, 60000) && await ev(`document.fonts.check('17px "Ruach Text"', "\u044f\u0301") && [...document.fonts].some((f) => /Ruach Text/.test(f.family) && f.status === "loaded")`), await text("words"));
 
 // the last songs
 check("the last songs: a small picture, what it was, the hour", await ev(`(() => { const l = document.querySelector("#last li"); return !!l && !!l.querySelector(".th svg, .th img") && / · /.test(l.querySelector("small").textContent) && /\\d:\\d\\d\\s?(AM|PM)/.test(l.querySelector("time").textContent); })()`), await text("last"));
@@ -219,5 +248,12 @@ for (const l of ["en", "ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja
 check("thirteen languages at 1280 and at 360: nothing past the side, no empty word, Hebrew from the right", !wide.length, wide);
 await media("prefers-reduced-motion:reduce");
 check("who asked his machine for less movement gets none", await ev(`getComputedStyle(document.getElementById("halo")).display === "none"`));
+await speak("en-US"); await go("/hall");
+check("an instrumental: no words, and its style all the same", await waitFor(`/lamp|Quiet/.test(document.getElementById("title").textContent) && document.getElementById("wordsbox").hidden && !document.getElementById("stylebox").hidden && !document.getElementById("sheets").hidden`, (LONG * 7) * 1000));
+await ev(`document.getElementById("play").click()`); await waitFor(`__a.currentTime > 1`, 15000);
+await waitFor(`document.body.classList.contains("waved") && parseFloat(document.getElementById("gone").style.strokeDasharray) > 5`, LONG * 5000);
+{ const n = await ev(`(async () => { const c = document.getElementById("wave").getContext("2d"), was = c.clearRect; let k = 0; c.clearRect = function () { k++; return was.apply(this, arguments); }; await new Promise((r) => setTimeout(r, 3000)); delete c.clearRect; return k; })()`);
+  check(`  with less movement the wave goes on by steps, it does not breathe (${n} drawings in three seconds)`, n > 0 && n <= 14, n); }
+await ev(`document.getElementById("play").click()`);
 check("no other address was asked, nothing was refused by the page's own policy, no error", hosts.size === 1 && !refused.length && !errors.length, [[...hosts], refused.slice(0, 2), errors.slice(0, 3)]);
 await finish(failed ? 1 : 0);

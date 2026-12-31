@@ -4887,6 +4887,8 @@ html.booting .boot-veil .boot-ver { position: absolute; left: 0; right: 0; botto
 .hi-head b { font-size: 19px; }
 #hiCount { font-size: 14.5px; }
 .hi-tabb { font-size: 15px; }
+.hi-tabb { white-space: nowrap; }
+@media (max-width: 900px) { .hi-tabs { flex-wrap: wrap; max-width: 100%; border-radius: 12px; } }   /* HERESY 3585: the five tabs whole on a phone, in rows */
 .hi-warn { font-size: 15.5px; padding: 8px 12px; line-height: 1.45; }
 .hi-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
 .hi-legend li { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px; border: 1px solid var(--line-soft); border-radius: var(--r-md);
@@ -8126,7 +8128,7 @@ body.has-train-strip .coll-col::after { height: 0; }
 /* HERESY 1802 (Viktor: «когда кнопка || (играет) на карточке активна - заполни бекграунд кнопки кружка цветом, а саму кнопку в инверсию»): found at a glance */
 .coll-play.is-playing, .pl-play.is-playing { background: var(--amber); color: var(--on-amber); border-radius: 50%; box-shadow: none; }
 .coll-play.is-playing:hover, .pl-play.is-playing:hover { background: var(--amber-hi); color: var(--on-amber); }
-.art-cap .coll-play.is-playing { background: rgba(241, 236, 228, .92); color: #1b1410; }
+.art-cap .coll-play.is-playing, .art-cap .coll-play.is-playing:hover { color: #f5b84a; }   /* HERESY 3587: no disc under it any more (3000s, «html body .art-cap»): dark on the dark back, it looked switched off while the song played */
 /* HERESY 1802: 🔥 and 💎, each lit in its own colour */
 .hmark-fire[aria-pressed="true"] { opacity: 1; color: #e8742a; }
 .hmark-gem[aria-pressed="true"] { opacity: 1; color: #3fb6c8; }
@@ -11991,3 +11993,6 @@ html[dir=rtl] .topbar .tabs button.is-air { background: radial-gradient(circle a
   .topbar .tabs button { --fs: calc(var(--fs-g) + var(--fs-frame) + var(--fsr-rooms, 0pt) - .5pt); letter-spacing: .015em; padding: 5px 4px; }
   .topbar .tabs button.is-air { padding-right: 13px; }
 }
+
+/* HERESY 3587: a score is written from left to right in every language. In a Hebrew page the letters of the staves took the page's direction: the voices' names ran out at the left («dy»), «♩ = 120» and «B♭» stood reversed */
+html[dir=rtl] svg[aria-label^="Sheet Music"], html[dir=rtl] svg[aria-label^="Sheet Music"] text, html[dir=rtl] svg text:is([class*="abcjs-"], [data-name]), html[dir=rtl] svg [class*="abcjs-"] text { direction: ltr; unicode-bidi: isolate; }

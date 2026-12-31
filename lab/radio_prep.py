@@ -636,6 +636,64 @@ def style_words(style, inst=None):
     return out, mood
 
 
+# HERESY 3586: a song's shape for the listeners' page, and its style line as the owner wrote it, without what names his workshop
+SHAPE_N, STYLE_MAX = 200, 1200
+_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+_SPLIT = re.compile(r"(\s*[,;\n]\s*|(?<=[.!?])\s+)")
+_TOOLS = re.compile(r"""(?ix) <[^>]*> | (?<!\w)(?:lora|adapter|лора|адаптер)\w*(?!\w) | \w_\w | https?: | www\. | \\ | (?<!\w)[a-z]: / | (?<![\w/])[~.]*/[^\s/]+/ |
+    \.(?:wav|flac|mp3|ogg|m4a|gguf|safetensors|pt|ckpt|bin|json|mid|abc|txt)(?!\w) | (?<!\w)(?:YuE2|RS-|F?TW[ -]?\d|FW[ -]?\d|D256|U1\s\d) | (?<!\w)""" + _QUANT + r"""(?!\w)""")
+
+
+def shape(peaks, length, want, n=SHAPE_N):
+    """the heights (0 to 100) drawn over `length` seconds → n letters, 0 to z, over the first `want` of them; "" when there is nothing to draw"""
+    try:
+        p, k = [min(100.0, max(0.0, float(x))) for x in peaks], len(peaks) / (float(length) or 1.0)
+        if len(p) < n or not 0 < length < 7200 or not 0 < want < 7200:
+            return ""
+        out = []
+        for i in range(n):
+            a = int(i * want / n * k + 1e-6)
+            cell = p[a:max(a + 1, int((i + 1) * want / n * k + 1e-6))]
+            out.append(sum(cell) / len(cell) if cell else 0.0)
+    except (TypeError, ValueError):
+        return ""
+    return "".join(_DIGITS[round(v * 35 / 100)] for v in out) if max(out) >= 3 else ""
+
+
+_PLAINLY = set("world fusion wind winds epic ethnic sacred music song songs sound new old big live studio cinematic orchestra bells keys strings".split())
+
+
+def named(names):
+    """a pattern of the names of the owner's own things (adapters, workspaces) as they may stand in a style, or None: one of music's common words alone («Jazz») is no secret"""
+    out = set()
+    for x in names:
+        x = re.sub(r"\.\w{2,12}$", "", str(x or "").replace("\\", "/").rsplit("/", 1)[-1])
+        w = _plain(x).split()
+        if len("".join(w)) >= 4 and (re.search(r"\d", x) or not all(len(p) < 3 or p[:5] in _known() or p in _PLAINLY for p in w)):
+            out.add(r"[\W_]+".join(map(re.escape, w)))
+    return re.compile(r"(?<!\w)(?:" + "|".join(sorted(out, key=len, reverse=True)) + r")(?!\w)") if out else None
+
+
+def style_line(style, private=None, *names):
+    """the Style a song was sung from, for strangers: as it is written, without the parts that name an adapter, a file, a model or a workspace (names: patterns of named());
+    "" for a file brought in from outside, and for a style with a private name anywhere in it"""
+    s = str(style or "")
+    bare = "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) not in ("Mn", "Cf"))
+    if s.strip().lower().startswith("imported") or private is not None and any(private.search(x) for x in (s, bare, bare.replace("_", " "), re.sub(r"\s+", " ", bare))):
+        return ""
+    s = re.sub(r"<[^>\n]{0,200}>", "", s)                                          # <lora:name:0.8>
+    parts, out = _SPLIT.split("\n".join(plain_text(x, 4000) for x in s.splitlines())), []
+    for i in range(0, len(parts), 2):
+        if parts[i].strip() and not _TOOLS.search(parts[i]) and not any(n is not None and n.search(_plain(parts[i])) for n in names):
+            out += ([parts[i - 1]] if out else []) + [parts[i]]
+    s = "".join(out).strip(" ,;\n")
+    if len(s) > STYLE_MAX:
+        s = s[:STYLE_MAX - 1]
+        at = max(s.rfind(x) for x in ",;.\n")
+        s = (s[:at] if at > STYLE_MAX // 2 else s.rpartition(" ")[0] or s).rstrip(" ,;\n") + "…"
+    return s
+
+
 # HERESY 3565: a song that goes out under a working name («Gospel», «Ring 13 · Pop opera, tenor») and the name its own words would give it
 _TITLE_TAG = re.compile(r"^\s*\[([^\]\n]*)\]\s*$")
 _CUT = re.compile(r"[,;:.!?…—–]| - |\s\|\s")

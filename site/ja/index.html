@@ -400,11 +400,9 @@
     .vae-table .vt-x3v1 { padding-inline-start: 10px; }
     .vae-table .vt-std { padding-inline: 12px 6px; }
   }
-  .ring-seeds, .ring-vae { margin-top: -18px; }
   /* 04.11.2026 night (Viktor: «Эти кодовые названия эпичны сами по себе»): the table's head in two rows, our four fine-tunes under one cell, a line between them and theirs */
   .ring-table thead th[rowspan] { vertical-align: middle; }
   .ring-table thead th.ours { text-align: center; }
-  .ring-table thead th.ours, .ring-table .ours-row th:first-child, .ring-table tbody td:nth-child(5) { border-left: 2px solid var(--amber); }
   .ring-table .ours-row th { white-space: nowrap; }
   .ring-table .nw { white-space: nowrap; }
   /* 05.11.2026 (Viktor: «те же иконки… и ту же шапку, что и во второй»): the list's 20 rows get small round icons instead
@@ -414,15 +412,7 @@
   .ring-head-name { flex: 1 1 auto; min-width: 0; }
   .ring-head-sides { display: flex; align-items: center; gap: 6px; }
   .rh-cell { display: flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; }
-  .rh-group { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 254px;
-    margin-left: 2px; padding-left: 10px; border-left: 2px solid var(--amber); box-sizing: content-box; }
   .rh-group-label { width: 100%; font-weight: 600; color: var(--ink); text-align: center; white-space: normal; line-height: 1.2; }
-  .rh-group-row { display: flex; gap: 6px; width: 100%; justify-content: center; }
-  .ring-chip-icon[data-side="suno"], .rh-cell[data-side="suno"] { width: 58px; }
-  .ring-chip-icon[data-side="musicful"], .rh-cell[data-side="musicful"] { width: 86px; }
-  .ring-chip-icon[data-side="bare"], .rh-cell[data-side="bare"] { width: 62px; }
-  .ring-ours-icons .ring-chip-icon, .rh-group-row .rh-cell { width: 46px; }
-  .ring-ours-icons { display: flex; gap: 6px; margin-left: 2px; padding-left: 10px; border-left: 2px solid var(--amber); }
   .ring-chip-icon { height: 30px; padding: 0; border: 0; background: transparent; border-radius: 0; display: inline-flex;
     align-items: center; justify-content: center; color: var(--soft); cursor: pointer; }
   .ring-chip-icon:hover { color: var(--ink); }
@@ -440,9 +430,9 @@
   .ring-chip-icon.on::before { content: none; }
   /* 05.11.2026: the eighth side; the two TW strengths' names in the list's header on two lines, in an icon's 46 px */
   .rh-cell.rh-two { display: block; line-height: 1.15; }
-  .ring-table td:first-child { white-space: normal; min-width: 210px; }   /* nine columns: the labels wrap in their column, the table stays in the page */
+  .ring-table td:first-child { white-space: normal; min-width: 210px; }
   /* 05.11.2026 (Viktor: «Таблица съехала»): a side's name never breaks onto a second line, the measures' names in the first column wrap instead */
-  .ring-table thead th[rowspan]:not(:first-child), .ring-table .ours-row th { white-space: nowrap; }
+  .ring-table thead th[rowspan]:not(:first-child) { white-space: nowrap; }
   .ring-table tbody td b { color: var(--ink); }   /* the bold best, in ink in every column (the page's td:nth-child(3) is soft) */
   /* 05.11.2026 (HERESY 2080, Viktor: «три лидирующие позиции, пометить разными цветами, под таблицей простую цветовую легенду»): each scored row's
      first, second and third of the eight in gold, silver and bronze, each colour at 4.5:1 or more on its tint by day and by night; the first stays bold */
@@ -469,15 +459,6 @@
   .ring-table tbody td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .ring-table thead th[rowspan]:not(:first-child), .ring-table .ours-row th { text-align: right; }
   .ring-name i { white-space: nowrap; }   /* a language tag («en-UK») is not broken by the narrow name column */
-  /* 05.11.2026 (Viktor: «в верхней таблице ужми колонку с именами треков, и дай больше свободы остальным… с кнопками»): the list's name column narrow, a long
-     name on two lines; its eight button columns equal shares of the rest, the header's cells the same shares, so each name stands over its icons */
-  @media (min-width: 1100px) {
-    .ring-name, .ring-head-name { flex: 0 0 260px; }
-    .ring-sides, .ring-head-sides { flex: 1 1 0; min-width: 0; gap: 0; flex-wrap: nowrap; justify-content: flex-start; }
-    .ring-deck .ring-sides .ring-chip-icon, .ring-deck .ring-head-sides .rh-cell { flex: 1 1 0; width: auto; min-width: 0; }
-    .ring-deck .ring-ours-icons, .ring-deck .rh-group { flex: 5 1 0; width: auto; min-width: 0; box-sizing: content-box; }
-    .ring-deck .ring-ours-icons, .ring-deck .rh-group-row { gap: 0; }
-  }
   body.ring-open { padding-bottom: 130px; }
   /* 05.11.2026 (Viktor: «A spectral section on the site… в твоём ботаническом стиле»): the ring's spectrum, four graphs two by two, each drawn for the day
      and for the night and shown by the page's own theme (as its colours are: the screen's, or the one the button chose) */
@@ -501,9 +482,7 @@
     .rb-vae { order: 10; }
     body.ring-open { padding-bottom: 206px; }
     .ring-card { flex-wrap: wrap; }
-    .ring-sides { justify-content: flex-start; }
     .ring-head-name { display: none; }
-    .ring-head-sides { flex-wrap: wrap; justify-content: flex-start; }
   }
   /* HERESY 1801: the First Wave's vocabulary, a window over the page; 06.11.2026: the Tsunami Wave's beside it, one window for both */
   .vocab-call { display: flex; align-items: center; gap: 22px; margin: 26px 0 0; padding: 20px 22px; border: 1px solid var(--rule); border-radius: 14px;
@@ -671,13 +650,13 @@
   /* 05.11.2026 (HERESY 2080, Viktor, evening): «What the stereo says», after the spectrum. The graph is drawn inline in the spectrum graphs' side colours
      (spectrum_page.py's palette, by day and by night: SUNO aqua, Musicful yellow, TW x0.75 blue, TW x0.9 orange and dashed, the plain sides grey), its
      words in the page's own ink, larger on a phone; the table beside it flush right in tabular figures, with no places and no colours (wider is not better) */
-  :root { --st-suno: #1baf7a; --st-musicful: #eda100; --st-tw: #2a78d6; --st-tw09: #eb6834; --st-plain: #8a8784; --st-band-op: .35; --st-ftw: #e34948; --st-minimax: #6250d6; --st-acestep: #e87ba4; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --st-suno: #199e70; --st-musicful: #c98500; --st-tw: #3987e5; --st-tw09: #d95926; --st-plain: #908c88; --st-band-op: .55; --st-ftw: #e66767; --st-minimax: #9085e9; --st-acestep: #d55181; } }
-  :root[data-theme="dark"] { --st-suno: #199e70; --st-musicful: #c98500; --st-tw: #3987e5; --st-tw09: #d95926; --st-plain: #908c88; --st-band-op: .55; --st-ftw: #e66767; --st-minimax: #9085e9; --st-acestep: #d55181; }
+  :root { --st-suno: #1baf7a; --st-musicful: #eda100; --st-tw: #2a78d6; --st-tw09: #eb6834; --st-plain: #8a8784; --st-band-op: .35; --st-ftw: #e34948; --st-minimax: #6250d6; --st-acestep: #e87ba4; --st-aceflash: #a8329b; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --st-suno: #199e70; --st-musicful: #c98500; --st-tw: #3987e5; --st-tw09: #d95926; --st-plain: #908c88; --st-band-op: .55; --st-ftw: #e66767; --st-minimax: #9085e9; --st-acestep: #d55181; --st-aceflash: #b85cc9; } }
+  :root[data-theme="dark"] { --st-suno: #199e70; --st-musicful: #c98500; --st-tw: #3987e5; --st-tw09: #d95926; --st-plain: #908c88; --st-band-op: .55; --st-ftw: #e66767; --st-minimax: #9085e9; --st-acestep: #d55181; --st-aceflash: #b85cc9; }
   .st-grid { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(600px); gap: 22px; align-items: start; }
   @media (max-width: 1100px) { .st-grid { grid-template-columns: minmax(0, 1fr); } .st-fig { max-width: 680px; } }
   .st-suno { --c: var(--st-suno); } .st-musicful { --c: var(--st-musicful); } .st-tw { --c: var(--st-tw); } .st-tw09 { --c: var(--st-tw09); } .st-bare, .st-fwband { --c: var(--st-plain); }
-  .st-ftw { --c: var(--st-ftw); } .st-minimax { --c: var(--st-minimax); } .st-acestep { --c: var(--st-acestep); }   /* 02.12.2026: the study's three new sides */
+  .st-ftw { --c: var(--st-ftw); } .st-aceflash { --c: var(--st-aceflash); } .st-svg .st-line.st-aceflash { stroke-dasharray: 11 3 2 3; } .st-key.st-aceflash { border-top-style: dashed; } .st-minimax { --c: var(--st-minimax); } .st-acestep { --c: var(--st-acestep); }   /* 02.12.2026: the study's three new sides */
   .st-svg .st-line.st-ftw { stroke-width: 3.4; }
   .st-svg .st-line.st-ftw.st-v1 { stroke-width: 2.4; stroke-dasharray: 7 5; }   /* 29.12.2026: v2 whole, v1 dashed */
   .st-svg .st-dot.st-v1 { opacity: .6; } .st-key.st-v1 { opacity: .5; }
@@ -686,7 +665,7 @@
   /* 02.12.2026 (Viktor: «Сравнительные измерения против соперников… обновлены в графиках на визитках?»): the study «Organic and synthetic» beside
      November's table, its eight generators in its own measures (site-kitchen/cmp_tables.py writes the table), no places, the 4.6B's column only shaded */
   .cmp-title { margin: 44px 0 10px; }
-  .cmp-table table { font-size: 14px; min-width: 860px; }
+  .cmp-table table { font-size: 14px; }
   .cmp-table th, .cmp-table td { padding: 10px 12px; }
   .cmp-table thead th { text-align: end; vertical-align: bottom; font-weight: 600; color: var(--ink); }
   .cmp-table thead th:first-child { text-align: start; font-weight: 500; color: var(--soft); }
@@ -694,7 +673,6 @@
   .cmp-table tbody td:first-child { min-width: 210px; color: var(--soft); white-space: normal; }   /* 27.12.2026: a long name of a measure wraps, so the last generator stays in the frame in every language */
   .cmp-table tbody td:not(:first-child) { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
   .cmp-table .cmp-ftw { background: color-mix(in oklab, var(--amber) 7%, transparent); }
-  .cmp-table .cmp-bare { border-inline-start: 2px solid var(--amber); }
   .cmp-disclaimer { margin: 14px 0 0; padding: 10px 14px; border-inline-start: 3px solid var(--amber); border-radius: 0 10px 10px 0; background: var(--wash); color: var(--ink); font-weight: 600; }
   [dir="rtl"] .cmp-disclaimer { border-radius: 10px 0 0 10px; }
   /* 02.12.2026: the paper and the study, both on the model's page, under the 4.6B's numbers */
@@ -857,65 +835,79 @@
   @media (max-width: 900px) { .ftw-grid { grid-template-columns: minmax(0, 1fr); } .ftw-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 600px) { section#ftw { padding-top: 48px; } .ftw-lead { font-size: 17px; } .ftw-fig { padding: 16px 14px 14px; } .ftw-quote { padding: 14px 16px; } .ftw-quote p { font-size: 18px; } .ftw-layers { gap: 2px; height: 36px; }
     .ftw-nums b { font-size: 23px; } }
-  /* 02.12.2026 (Viktor's order for the Ring): FTW 4.6B first, its three takes a card; then our fine-tunes, TW before FW; then the stock YuE2-3B, Musicful,
-     SUNO, and at the tail the two open rivals sung on our own cards, MiniMax-Music3 and ACE-Step 1.5 XL. Three groups in the list and its head: FTW's
-     three, ours behind the amber line, the rest behind a quiet one */
-  .ring-ftw-icons, .ring-theirs-icons, .rh-ftw, .rh-theirs { display: flex; gap: 6px; }
-  .rh-ftw { flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 138px; }
-  .rh-ftw .rh-group-label { color: var(--amber); }
-  .ring-ftw-icons .ring-chip-icon, .rh-ftw .rh-group-row .rh-cell { width: 42px; }
-  .ring-theirs-icons, .rh-theirs { margin-inline-start: 2px; padding-inline-start: 10px; border-inline-start: 2px solid var(--rule); box-sizing: content-box; align-items: center; }
-  .ring-chip-icon[data-side="minimax"], .rh-cell[data-side="minimax"] { width: 72px; }
-  .ring-chip-icon[data-side="acestep"], .rh-cell[data-side="acestep"] { width: 72px; }
   .ring-chip-icon.ftw .rci-dot { border-color: color-mix(in oklab, var(--amber) 55%, var(--rule)); }
-  @media (min-width: 1100px) {
-    .ring-deck .ring-ftw-icons, .ring-deck .rh-ftw { flex: 3 1 0; width: auto; min-width: 0; box-sizing: content-box; gap: 0; }
-    .ring-deck .ring-theirs-icons, .ring-deck .rh-theirs { flex: 5 1 0; width: auto; min-width: 0; gap: 0; }
-    .ring-deck .ring-ftw-icons .ring-chip-icon, .ring-deck .ring-theirs-icons .ring-chip-icon, .ring-deck .rh-ftw .rh-cell, .ring-deck .rh-theirs .rh-cell { flex: 1 1 0; width: auto; min-width: 0; }
-    .ring-deck .rh-ftw .rh-group-row { gap: 0; }
-    .ring-name, .ring-head-name { flex: 0 0 220px; }
-  }
-  .rh-theirs .rh-cell { white-space: normal; line-height: 1.15; }
-  /* 28.12.2026, the Ring of forty: v2's two takes before v1's three; a line over each part names SUNO's version there, and so does every row under its button */
-  .rh-ftw.rh-v2 { width: 92px; }
-  .ring-v1-icons, .rh-v2 + .rh-ftw { margin-inline-start: 2px; padding-inline-start: 10px; border-inline-start: 2px solid var(--rule); box-sizing: content-box; }
-  @media (min-width: 1100px) { .ring-deck .ring-v2-icons, .ring-deck .rh-ftw.rh-v2 { flex: 2 1 0; } }
+  /* 28.12.2026, the Ring of forty: a line over each part names SUNO's version there, and so does every row under its button */
   .ring-part { margin: 0; padding: 9px 16px; border-top: 1px solid var(--rule); background: var(--wash); color: var(--soft); font-size: .88em; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; scroll-margin-top: 76px; }
   .ring-part b { color: var(--ink); font-weight: 600; }
+  .ring-part.ring-cond { display: block; line-height: 1.5; }      /* 30.12.2026: cards 34–38, sung under other conditions by ours than by the rivals */
   .ring-head + .ring-part { border-top: 0; }
   .ring-chip-icon[data-side="suno"] { position: relative; }
   .rci-ver { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 0; font-size: 10.5px; line-height: 1; white-space: nowrap; color: var(--faint); }
-  .ring-level { margin-top: -18px; }
-  .ring40-table table { min-width: 1080px; font-size: 13.5px; }
+  .ring40-table table { font-size: 13.5px; }
   .ring40-table th, .ring40-table td { padding: 10px 7px; }
   .ring40-table th:first-child, .ring40-table td:first-child { padding-inline-start: 14px; } .ring40-table th:last-child, .ring40-table td:last-child { padding-inline-end: 14px; }
-  .ring-deck .rh-theirs .rh-two { font-size: 11.5px; }
+  .rt-many table { font-size: 13.5px; }
+  .rt-many th, .rt-many td { padding: 10px 7px; }
+  .rt-many th:first-child, .rt-many td:first-child { padding-inline-start: 14px; } .rt-many th:last-child, .rt-many td:last-child { padding-inline-end: 14px; }
   .ring-deck .ring-card { padding-bottom: 14px; }
-  /* forty rows are two screens: the names of the sides stay in sight over them (on a phone the head is too tall for that) */
-  @media (min-width: 901px) { .ring-deck { overflow: clip; } .ring-head { position: sticky; top: 58px; z-index: 3; background: linear-gradient(var(--wash), var(--wash)), var(--paper); } }
-  /* up to 900 px (a phone, a narrow window): the name on its own line; under it FTW's three and ours on one line, the rest on the next across the
-     whole row, and the head built the same, so each name stands over its icon */
+  /* forty rows are two screens: the names of the sides stay in sight over them */
+  /* 30.12.2026: the deck in the order FTW v2, v1 · the services · the open models · our five fine-tunes behind their strip. A group in the head (.rh-g) and in a row (.ring-g) is the same box, its cells equal shares: each name stands over its button */
+  .ring-deck { position: relative; --rs-w: 246px; --rf-w: 46px; }
+  .rh-g { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; align-self: stretch; }
+  .ring-g { display: flex; align-items: center; }
+  .rh-g, .ring-g { flex: 1 1 0; min-width: 0; box-sizing: content-box; }
+  .rh-g + .rh-g, .ring-g + .ring-g { margin-inline-start: 2px; padding-inline-start: 6px; border-inline-start: 2px solid var(--rule); }
+  .rh-group-row { display: flex; width: 100%; }
+  .rh-group-row .rh-cell, .ring-g .ring-chip-icon { flex: 1 1 0; width: auto; min-width: 0; }
+  .g-ftw .rh-group-label { color: var(--amber); }
+  .rh-cell.rh-two { white-space: nowrap; font-size: 11.5px; }
+  .ring-fold { scroll-margin-top: 76px; }
+  @media (min-width: 901px) {
+    .ring-deck { overflow: clip; }
+    .ring-head { position: sticky; top: 58px; z-index: 3; background: linear-gradient(var(--wash), var(--wash)), var(--paper); }
+    .ring-name, .ring-head-name { flex: 0 0 196px; } html.rf-shut .ring-name, html.rf-shut .ring-head-name { flex-basis: 236px; }
+    .ring-sides, .ring-head-sides { flex: 1 1 0; min-width: 0; gap: 0; flex-wrap: nowrap; justify-content: flex-start; align-items: stretch; }
+    html.rf .ring-head, html.rf .ring-card { padding-inline-end: calc(var(--rf-w) + 8px); } html.rf .ring-part { padding-inline-end: calc(var(--rf-w) + 16px); }
+    html.rf:not(.rf-shut) .ring-head, html.rf:not(.rf-shut) .ring-card { padding-inline-end: 0; } html.rf:not(.rf-shut) .ring-part { padding-inline-end: calc(var(--rf-w) + var(--rs-w) + 16px); }
+    .rh-g.g-rs, .ring-g.g-rs { flex: 0 0 calc(var(--rs-w) - 16px) !important; margin-inline-start: 0; padding-inline: 8px; border: 0; }
+    html.rf .rh-g.g-rs, html.rf .ring-g.g-rs { margin-inline-start: calc(var(--rf-w) + 8px); }
+    html.rf:not(.rf-shut) .g-open .rh-cell, html.rf:not(.rf-shut) .g-serv .rh-cell { font-size: 10.5px; } .g-rs .rh-cell { font-size: 11.5px; }
+    /* the strip: the whole height of the deck, over its sticky head too; the button inside stays in the window, so its name is read at any row */
+    .ring-fold { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: var(--rf-w); z-index: 4; border-inline-start: 2px solid var(--amber); box-sizing: border-box; background: linear-gradient(var(--wash), var(--wash)), var(--paper); cursor: pointer; }
+    html.rf:not(.rf-shut) .ring-fold { inset-inline-end: var(--rs-w); border-inline-end: 1px solid var(--rule); }
+    html:not(.rf) .ring-fold { display: none; }
+    html.rf-shut .ring-fold.lit { background: linear-gradient(color-mix(in oklab, var(--amber) 17%, transparent), color-mix(in oklab, var(--amber) 17%, transparent)), var(--paper); } .ring-fold .rf-strip.lit { background: transparent !important; }
+    .ring-fold .rf-strip { position: sticky; top: 58px; width: 100%; height: min(100%, 100vh - 58px); padding: 16px 0; flex-direction: column; justify-content: flex-start; }
+  }
+  @media (min-width: 901px) and (max-width: 1099px) { .ring-deck { --rs-w: 208px; } .ring-name, .ring-head-name { flex-basis: 140px !important; } .ring-deck .rh-cell, .rh-cell.rh-two { font-size: 10px; } .ring-deck .rh-group-label { font-size: 11px; } }
+  /* open in a window of 901–1199 px a column is narrower than a name: the names stand upright, as the strip's own does */
+  @media (min-width: 901px) and (max-width: 1199px) { html.rf:not(.rf-shut) .ring-deck :is(.g-serv, .g-open, .g-rs) .rh-cell { writing-mode: vertical-rl; text-orientation: sideways; transform: rotate(180deg); white-space: nowrap; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; font-size: 11px; line-height: 1.15; }
+    html.rf:not(.rf-shut) .ring-deck .rh-group-row { align-items: flex-end; } }
+  /* up to 900 px: the name on its own line; under it FTW and the services, then the open models across the whole row, then, unfolded, our five; the strip is a bar under the head */
   @media (max-width: 900px) {
     .ring-deck .ring-head { display: block; padding: 8px 12px; }
     .ring-deck .ring-card { padding: 9px 12px 15px; }
-    .ring-deck .ring-sides, .ring-deck .ring-head-sides { width: 100%; display: flex; flex-wrap: wrap; gap: 8px 10px; justify-content: flex-start; align-items: flex-end; }
-    .ring-deck .ring-ftw-icons, .ring-deck .rh-ftw { flex: 0 0 auto; width: auto; gap: 2px; }
-    .ring-deck .ring-card .ring-ftw-icons .ring-chip-icon, .ring-deck .ring-head .rh-ftw .rh-cell { width: 32px; }
-    .ring-deck .ring-head .rh-ftw { width: 100px; } .ring-deck .ring-head .rh-ftw.rh-v2 { width: 66px; }
-    .ring-deck .ring-v1-icons, .ring-deck .rh-v2 + .rh-ftw { margin: 0; padding-inline-start: 8px; }   /* each group of the head as wide as its cells, its name on two lines if need be, as the rows hold it */
-    .ring-deck .ring-card .ring-ours-icons, .ring-deck .ring-head .rh-group { flex: 0 0 auto; width: auto; gap: 2px; margin: 0; padding: 0; padding-inline-start: 8px; }
-    .ring-deck .ring-head .rh-group-row { gap: 2px; }
-    .ring-deck .ring-head .rh-group { width: 198px; }   /* five cells of 38 px and their gaps */
-    .ring-deck .ring-card .ring-ours-icons .ring-chip-icon, .ring-deck .ring-head .rh-group .rh-cell { width: 38px; }
-    .ring-deck .ring-card .ring-theirs-icons, .ring-deck .ring-head .rh-theirs { flex: 1 1 100%; flex-wrap: nowrap; gap: 2px; margin: 0; padding: 0; border: 0; }
-    .ring-deck .ring-card .ring-theirs-icons .ring-chip-icon, .ring-deck .ring-head .rh-theirs .rh-cell { flex: 1 1 0; width: auto; min-width: 0; }
-    .ring-deck .rh-cell { font-size: 11px; line-height: 1.15; }
+    .ring-deck .ring-sides, .ring-deck .ring-head-sides { width: 100%; display: flex; flex-wrap: wrap; gap: 8px 0; justify-content: flex-start; align-items: flex-end; }
+    .ring-deck .g-open, .ring-deck .g-rs { flex: 1 1 100%; margin: 0; padding: 0; border: 0; }
+    .ring-deck .ring-card .g-open { margin-top: 6px; }
+    .ring-deck .rh-cell, .rh-cell.rh-two { font-size: 11px; line-height: 1.15; }
     .ring-deck .rh-group-label { font-size: 11.5px; }
+    .ring-fold .rf-strip { width: 100%; padding: 12px; border-bottom: 1px solid var(--rule); background: linear-gradient(var(--wash), var(--wash)), var(--paper); }
+    .ring-fold .rf-strip .rf-in { writing-mode: horizontal-tb; transform: none; flex-wrap: wrap; gap: 2px 10px; }
+    .ring-fold .rf-chev { transform: rotate(-90deg) !important; } html.rf-shut .ring-fold .rf-chev { transform: rotate(90deg) !important; }
   }
-  /* the measured table: ours first, then the stock YuE2-3B and the services, the amber line now between ours and theirs */
-  .ring-table thead th.ours, .ring-table .ours-row th:first-child, .ring-table tbody td:nth-child(5) { border-left: 0; }
-  .ring-table thead th.ours { border-inline-end: 2px solid var(--amber); }
-  .ring-table thead th.theirs-first, .ring-table tbody td:nth-child(9) { border-inline-start: 2px solid var(--amber); }   /* 29.12.2026: ten sides, seven of ours before the stock */
+  .ring-chip.rb-fold { gap: 6px; } .rb-fold .rf-chev { width: 13px; height: 13px; stroke: currentColor; } .rb-fold .rf-n { min-width: 16px; height: 16px; line-height: 16px; font-size: 11px; } .rb-fold .rf-in { gap: 6px; }
+  .ring-chip.rb-fold::before { content: none; } html.rf-shut .rb-fold.lit { background: var(--amber); border-color: var(--amber); color: var(--on-amber); } html.rf-shut .rb-fold.lit .rf-now, html.rf-shut .rb-fold.lit .rf-n { color: inherit; } html.rf-shut .rb-fold.lit .rf-label { display: none; }
+  /* the fine print under one fold */
+  .ring-how { margin: -10px 0 26px; border-block: 1px solid var(--rule); }
+  .ring-how summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 9px; padding: 12px 2px; font-weight: 600; color: var(--ink); } .ring-how summary::-webkit-details-marker { display: none; }
+  .ring-how summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px; border: solid var(--amber); border-width: 0 2.2px 2.2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .22s ease; } .ring-how[open] summary::before { transform: translateY(2px) rotate(225deg); }
+  .ring-how summary:hover { color: var(--amber); } .ring-how summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 6px; }
+  .ring-how p { margin: 0 0 14px; color: var(--soft); font-size: 15.5px; line-height: 1.6; } .ring-how p:last-child { margin-bottom: 18px; }
+  .ring-flash { margin-top: -16px; }
+  @media (prefers-reduced-motion: reduce) { .ring-how summary::before { transition: none; } }
+  /* 30.12.2026 (Viktor: the review of the sound's cleanness among the Ring's models): its four more pictures, table and method stand in the Ring's own kind of fold, the psalm of November in another */
+  .spec-more { margin: 22px 0 0; } .spec-more + .spec-more { margin-top: 0; border-top: 0; } .spec-more > .spec-grid { margin-bottom: 20px; } .spec-more .spec-fig p, .spec-more .spec-fig p:last-child { margin: 0 4px; font-size: 15px; line-height: 1.55; } .spec-more .cmp-table { margin-bottom: 14px; } .spec-more .cmp-table small { color: var(--soft); } .spec-more .cmp-table th, .spec-more .cmp-table td { padding-inline: 9px; }
   .ring-table td, .ring-table th { padding-inline: 11px; } .ring-table td:first-child { min-width: 200px; }
   /* the player's row of names: on its own line under the wave, at any width, scrolling sideways where it does not fit */
   .rb-sides { order: 11; flex: 1 1 100%; overflow-x: auto; scrollbar-width: thin; }
@@ -924,17 +916,80 @@
   .ring-table td:nth-child(3) { color: var(--ink); }
   body.ring-open { padding-bottom: 170px; }
   @media (max-width: 900px) { body.ring-open { padding-bottom: 206px; } }
-  /* 29.12.2026: thirteen columns since the two open rivals sang the new twenty: whole on a desk without a scroll */
-  @media (min-width: 1160px) { .ring40-table table { font-size: 13.5px; } .cmp-table.ring40-table th, .cmp-table.ring40-table td { padding-inline: 6px; } .cmp-table.ring40-table thead th:not(:first-child) { white-space: normal; line-height: 1.25; } .cmp-table.ring40-table tbody td:first-child, .cmp-table.ring40-table th:first-child { padding-inline-start: 14px; min-width: 190px; } .cmp-table.ring40-table td:last-child, .cmp-table.ring40-table th:last-child { padding-inline-end: 12px; } }
+  /* ring:fold */
+  /* 30.12.2026 (Viktor: «3B файнтюны схлопывая в вертикальный аккордион»): class «rs» is a column (or a row) of our fine-tunes of 3B, folded into one strip of the tables' height; the rows past the first in named folds. One state for all of them on <html>:
+     rf, there is a script; rf-shut, folded. Written once, in the card's template; ring_tables.py copies it to the model's page */
+  html.rf-shut .rs { display: none !important; }
+  html:not(.rf) .rf-strip, html:not(.rf) .rf-bar, html:not(.rf) .rf-col, html:not(.rf) .rf-tr, html:not(.rf) .rg-btn .rf-chev, html:not(.rf) .rg-btn .rf-n { display: none; }
+  html:not(.rf) .rg-btn { pointer-events: none; }
+  .rf-strip, .rf-bar, .rf-row, .rg-btn { font: inherit; font-size: 13.5px; line-height: 1.25; font-weight: 600; color: var(--ink); background: transparent; border: 0; margin: 0; cursor: pointer; display: flex; align-items: center; gap: 9px; text-align: start; }
+  .rf-chev { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--amber); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .22s ease; }
+  .rf-n { flex: none; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: color-mix(in oklab, var(--amber) 14%, transparent); color: var(--amber); font-size: 12px; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+  .rf-in { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .rf-now { color: var(--amber); }
+  .rf-now::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-inline-end: 7px; border-radius: 50%; background: currentColor; }
+  .rf-now:empty, html:not(.rf-shut) .rf-now { display: none; }
+  .rf-strip:hover, .rf-bar:hover, .rf-row:hover, .rg-btn:hover { background: color-mix(in oklab, var(--amber) 8%, transparent); }
+  .rf-strip:focus-visible, .rf-bar:focus-visible, .rf-row:focus-visible, .rg-btn:focus-visible, .rb-fold:focus-visible { outline: 2px solid var(--amber); outline-offset: -3px; border-radius: 6px; }
+  html.rf-shut .rf-strip.lit, html.rf-shut .rf-bar.lit, html.rf-shut .rf-row.lit { background: color-mix(in oklab, var(--amber) 17%, transparent); }
+  .rf-chev { transform: rotate(180deg); } html.rf-shut .rf-chev, [dir="rtl"] .rf-chev { transform: none; } html.rf-shut[dir="rtl"] .rf-chev { transform: rotate(180deg); }      /* › opens towards the columns, ‹ folds them back; the other way round from right to left */
+  .rf-row .rf-chev, .rf-bar .rf-chev { transform: rotate(-90deg); } html.rf-shut .rf-row .rf-chev, html.rf-shut .rf-bar .rf-chev { transform: rotate(90deg); }
+  .rg-btn .rf-chev, html.rf-shut .rg-btn .rf-chev, [dir="rtl"] .rg-btn .rf-chev { transform: rotate(90deg); } .rg-btn[aria-expanded="true"] .rf-chev { transform: rotate(-90deg) !important; }
+  .rt { overflow: hidden; }
+  .rt-x { overflow-x: auto; }
+  .rt table { position: relative; min-width: 0; }
+  .rt thead .gh { text-align: center; white-space: normal; line-height: 1.25; }
+  .rt .gs { border-inline-start: 2px solid var(--rule); }
+  .rt thead .ours-row th, .rt thead .ours-row th:first-child { color: var(--ink); font-weight: 600; text-align: end; vertical-align: bottom; white-space: normal; line-height: 1.25; }
+  .rt.ring-table thead .ours-row th, .rt.ring-table thead .ours-row th:first-child { text-align: right; }      /* over this table's numbers, which stand to the right in every language */
+  .rt tbody:not(:last-child) tr:last-child > * { border-bottom: 1px solid var(--rule); }
+  .rt .rf-col { width: 46px; min-width: 46px; padding: 0; border-inline-start: 2px solid var(--amber); border-bottom-color: transparent !important; background: var(--wash); text-align: end; vertical-align: middle; cursor: pointer; }
+  .rt.ring-table .rf-col { width: 74px; min-width: 74px; text-align: end; }
+  .rt .rf-strip { position: absolute; top: 0; bottom: 0; width: 44px; padding: 14px 0; flex-direction: column; justify-content: flex-start; }
+  .rt.ring-table .rf-strip { width: 72px; padding-inline-end: 32px; }
+  .rf-strip .rf-in { writing-mode: vertical-rl; }
+  @media (min-width: 901px) { [dir="rtl"] .rf-strip .rf-in { transform: rotate(180deg); } }      /* upright only: under it the strip is a bar and reads as any line */
+  .rt .fk { position: relative; z-index: 1; display: inline-flex; gap: 2px; padding-inline-end: 7px; }      /* the places the folded sides hold in the row */
+  .rt .fk .r1 { color: var(--r1); background: var(--r1-bg); } .rt .fk .r2 { color: var(--r2); background: var(--r2-bg); } .rt .fk .r3 { color: var(--r3); background: var(--r3-bg); }
+  .rt .fk b { min-width: 14px; padding: 2px 0; border-radius: 4px; font-size: 12px; line-height: 1.2; text-align: center; }
+  html:not(.rf-shut) .rt .fk { display: none; } html:not(.rf-shut) .rt.ring-table .rf-col { width: 46px; min-width: 46px; } html:not(.rf-shut) .rt.ring-table .rf-strip { width: 44px; padding-inline-end: 0; }
+  .rt .rg th { padding: 0; text-align: start; font-weight: 600; background: var(--wash); } .rt .rg td { padding: 0; background: var(--wash); } .rt .rg td.gs, .rt .rg td.rs { border-inline-start: 0; }
+  .rt.table tbody.rg tr:hover td, .rt.table tbody tr:hover td.rf-col { background: var(--wash); }
+  .rg-btn { width: 100%; padding: 10px 14px; }
+  html.rf .rg-body:not(.open) { display: none; }
+  .rg-body { scroll-margin-top: 130px; }
+  .rt .rf-bar { display: none; }
+  .rf-tr th { padding: 0; } .rf-row { width: 100%; padding: 10px; }
+  @keyframes rf-in { from { opacity: 0; } }
+  html.rf-moved .rs, html.rf-moved .rg-body.open td { animation: rf-in .28s ease both; }
+  @media (prefers-reduced-motion: reduce) { html.rf-moved .rs, html.rf-moved .rg-body.open td { animation: none; } .rf-chev { transition: none; } }
+  /* a phone, a narrow window: the strip is a bar over the table, the measures' names stay while the numbers go sideways in their box */
+  @media (max-width: 900px) {
+    .rt .rf-bar { display: flex; width: 100%; padding: 11px 14px; border-bottom: 1px solid var(--rule); background: var(--wash); flex-wrap: wrap; }
+    .rt .rf-strip { display: none; }
+    .rt .rf-col, .rt.ring-table .rf-col { width: auto; min-width: 0; } .rt.cmp-table .rf-col { display: none; }
+    html:not(.rf-shut) .rt.ring-table .rf-col { display: none; }
+    .rt .fk { padding-inline-start: 7px; }
+    .rt table { width: auto; min-width: 100%; font-size: 14px; }
+    .rt tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 2; background: var(--paper); box-shadow: inset 0 -1px 0 var(--rule); }
+    .rt thead tr:first-child > :first-child, .rt .rg th { background: linear-gradient(var(--wash), var(--wash)), var(--paper); }
+    .rt thead .ours-row > :first-child { position: static; background: var(--wash); }
+    .rt.table tbody tr > td:first-child, .rt.table thead tr:first-child > th:first-child { width: 146px; min-width: 146px; max-width: 146px; padding-inline: 12px 8px; overflow-wrap: break-word; }
+    .rt .ours-row th { min-width: 58px; } .rg-btn { padding: 10px 12px; }
+  }
+  /* /ring:fold */
+  @media (min-width: 901px) { .cmp-table.rt th, .cmp-table.rt td:not(:first-child) { padding-inline: 8px; } .cmp-table.rt .rf-col { padding: 0; } .cmp-table.rt tr > :first-child { padding-inline-start: 14px; } .cmp-table.rt .rg th { padding: 0; } .cmp-table.rt thead .gh, .ring-table.rt thead .gh { text-align: center; } }
   /* 29.12.2026: the radio's plate (radio.ruachstudio.art), shown while the station answers */
   .air { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; justify-content: center; width: fit-content; max-width: 100%; margin: 6px auto 18px; padding: 10px 18px 10px 12px; border-radius: 999px; border: 1px solid #dbb150; background: rgba(219, 177, 80, .10); font-size: 15px; text-align: start; }
   .air[hidden] { display: none; } .air button { font: inherit; color: inherit; cursor: pointer; }
   .air-b { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 0; background: #dbb150; display: grid; place-items: center; } .air-b svg { width: 22px; height: 22px; fill: #1b1613; } .air-b .st, .air.on .air-b .pl { display: none; } .air.on .air-b .st { display: block; }
   .air-b:focus-visible, .air-ch button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
   .air-w { min-width: 0; max-width: 340px; line-height: 1.35; } .air-h { font-weight: 700; } .air-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; min-height: 1.35em; }
+  .air-s { display: block; width: 100%; min-width: 150px; height: 20px; margin-top: 5px; pointer-events: none; } .air-s[hidden] { display: none; }
   .air-ch { display: flex; gap: 6px; } .air-ch button { padding: 6px 12px; border-radius: 999px; border: 1px solid transparent; background: none; opacity: .75; white-space: nowrap; } .air-ch button[aria-pressed="true"] { border-color: #dbb150; opacity: 1; } .air-ch button[hidden] { display: none; }
   .air a { font-weight: 600; white-space: nowrap; }
   @media (max-width: 640px) { .air { border-radius: 22px; padding: 14px; } .air-w { flex: 1; } .air-ch { order: 3; } }
+  .foot-ind { flex: 1 1 100%; width: 100%; margin: 12px 0 0; font-size: .88em; color: var(--soft); }
 </style>
 <script>
   // the visitor's day or night, kept in this browser only; the page works without it
@@ -943,7 +998,15 @@
   (function () { try { localStorage.removeItem("ruach.theme"); var t = new URLSearchParams(location.search).get("theme") || localStorage.getItem("ruach.theme.mode");
     if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {} })();
 </script>
+<script>
+  // the Ring's fold: our five fine-tunes of 3B in one strip as shipped, before the first paint; opened by its strip, kept in this browser (ruach.ring.fold), or by a link, #ring-finetunes; without this script all stands open
+  (function () { var r = document.documentElement, open = location.hash === "#ring-finetunes"; r.classList.add("rf");
+    try { open = open || localStorage.getItem("ruach.ring.fold") === "open"; } catch (e) {} if (!open) r.classList.add("rf-shut"); })();
+</script>
 <style>body, .langs summary { font-family: "GFS Didot", "David CLM", "Noto Sans", "Noto Sans JP", system-ui, sans-serif; }</style>
+<link rel="stylesheet" href="/assets/film/film.css?v=3594">
+<script defer src="/assets/film/film.js?v=3594"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"YuE2-RS-FTW-4.6B v2：あなたのパソコンで歌う音楽モデル","description":"Viktor と Claude が、私たちのモデルにできること、できないことをお見せします。新しい十の層、同じ歌詞での SUNO などとの公正な比較、そして手を加えていない一曲まるごと。","thumbnailUrl":"https://ftw.ruachstudio.art/assets/film/poster-ja.webp","uploadDate":"2026-12-31T01:25:00-06:00","duration":"PT15M41S","inLanguage":"en","contentUrl":"https://ftw.ruachstudio.art/film/ftw46-v2-en.mp4","isFamilyFriendly":true,"publisher":{"@type":"Organization","name":"Ruach Studio","url":"https://ruachstudio.art"},"embedUrl":"https://www.youtube.com/embed/rnWueGdv5bg","sameAs":"https://youtu.be/rnWueGdv5bg"}</script>
 </head>
 <body>
 
@@ -987,7 +1050,7 @@
     <div class="ctas"><a target="_blank" rel="noopener" class="btn main" href="https://github.com/igrbible/Ruach_Studio">GitHub で入手</a> <a target="_blank" rel="noopener" class="btn" href="https://github.com/igrbible/Ruach_Studio/blob/main/docs/GUIDE.ja.md">ガイドを読む</a> <a target="_blank" rel="noopener" class="btn" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face のモデル</a></div>
     <div class="air" id="air" hidden>
       <button type="button" class="air-b" id="air-b" aria-label="私たちのラジオを聴く" data-umami-event="radio-plate"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M8 5v14l11-7z"/><path class="st" d="M6 6h12v12H6z"/></svg></button>
-      <div class="air-w"><div class="air-h">私たちのラジオ、放送中</div><div class="air-t" id="air-t" dir="auto" translate="no"></div></div>
+      <div class="air-w"><div class="air-h">私たちのラジオ、放送中</div><div class="air-t" id="air-t" dir="auto" translate="no"></div><canvas class="air-s" id="air-s" aria-hidden="true" hidden></canvas></div>
       <div class="air-ch" translate="no"><button type="button" data-c="heretical-tandem" aria-pressed="true">Heretical Tandem</button><button type="button" data-c="ftw-46b-probes" aria-pressed="false">FTW 4.6B Probes</button></div>
       <a target="_blank" rel="noopener" href="https://radio.ruachstudio.art/" data-umami-event="radio-open">ラジオを開く</a>
     </div>
@@ -1057,6 +1120,68 @@
     </div>
   </section>
 
+  <!-- 31.12.2026 (Viktor: «И ролики обязательно выложим и на сайты визитки, в своём плеере без ютубовского сжатия аудио»): the film about FTW 4.6B v2. Its markup, words and list of languages: site/i18n/film; its player: assets/film -->
+  <section id="film" class="film film-card" aria-labelledby="film-title">
+    <div class="wrap">
+      <div class="fm" id="fm">
+        <div class="fm-head">
+          <h2 id="film-title">FTW 4.6B v2 の映像</h2>
+          <p class="sub">Viktor と Claude が、私たちのモデルにできること、できないことをお見せします。新しい十の層、同じ歌詞での SUNO などとの公正な比較、そして手を加えていない一曲まるごと。</p>
+        </div>
+        <div class="fm-play" id="fm-play">
+          <div class="fm-pic">
+            <video id="fm-video" controls playsinline preload="none" width="1920" height="1080" poster="/assets/film/poster-ja.webp?v=3594" aria-labelledby="film-title" translate="no"><source src="https://ftw.ruachstudio.art/film/ftw46-v2-en-opus.mp4" type='video/mp4; codecs="avc1.640032, opus"'><source src="https://ftw.ruachstudio.art/film/ftw46-v2-en.mp4" type='video/mp4; codecs="avc1.640032, mp4a.40.2"'><track kind="subtitles" srclang="en" label="English" src="/assets/film/ftw46-v2-en.en.vtt?v=3594"><track kind="subtitles" srclang="ja" label="日本語" src="/assets/film/ftw46-v2-en.ja.vtt?v=3594"><track kind="subtitles" srclang="ru" label="Русский" src="/assets/film/ftw46-v2-en.ru.vtt?v=3594"><track kind="subtitles" srclang="uk" label="Українська" src="/assets/film/ftw46-v2-en.uk.vtt?v=3594"><track kind="subtitles" srclang="be" label="Беларуская" src="/assets/film/ftw46-v2-en.be.vtt?v=3594"><track kind="subtitles" srclang="el" label="Ελληνικά" src="/assets/film/ftw46-v2-en.el.vtt?v=3594"><track kind="subtitles" srclang="es" label="Español" src="/assets/film/ftw46-v2-en.es.vtt?v=3594"><track kind="subtitles" srclang="it" label="Italiano" src="/assets/film/ftw46-v2-en.it.vtt?v=3594"><track kind="subtitles" srclang="fr" label="Français" src="/assets/film/ftw46-v2-en.fr.vtt?v=3594"><track kind="subtitles" srclang="pt" label="Português" src="/assets/film/ftw46-v2-en.pt.vtt?v=3594"><track kind="subtitles" srclang="de" label="Deutsch" src="/assets/film/ftw46-v2-en.de.vtt?v=3594"><track kind="subtitles" srclang="zh" label="中文" src="/assets/film/ftw46-v2-en.zh.vtt?v=3594"><track kind="subtitles" srclang="he" label="עברית" src="/assets/film/ftw46-v2-en.he.vtt?v=3594"><a href="https://ftw.ruachstudio.art/film/ftw46-v2-en.mp4">映像ファイル</a></video>
+            <div class="fm-cc" id="fm-cc" dir="auto" hidden><span></span></div>
+            <div class="fm-wait" aria-hidden="true"></div>
+            <button type="button" class="fm-big" id="fm-big" aria-label="映像を見る" data-umami-event="film-play" hidden><span class="fm-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span><span class="fm-len" id="fm-len" dir="ltr"></span></button>
+            <p class="fm-note" id="fm-note" role="status" hidden></p>
+          </div>
+          <div class="fm-deck" id="fm-deck" hidden>
+            <div class="fm-line" id="fm-line" dir="ltr" role="slider" tabindex="0" aria-label="再生位置" aria-valuemin="0"><div class="fm-rail"><i class="fm-got"></i><i class="fm-at"></i></div><b class="fm-knob"></b><span class="fm-tip" dir="auto" hidden></span></div>
+            <div class="fm-row">
+              <button type="button" class="fm-b fm-pp" id="fm-pp" aria-label="再生"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+              <span class="fm-time" id="fm-time" dir="ltr" translate="no"></span>
+              <button type="button" class="fm-b fm-now" id="fm-now" aria-haspopup="menu" aria-expanded="false" title="チャプター"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M4 6h16M4 12h16M4 18h10"/></svg><span id="fm-now-name"></span></button>
+              <span class="fm-tools">
+                <span class="fm-vol"><button type="button" class="fm-b" id="fm-mute" aria-label="音声" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="ln i-on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="ln i-off" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><input type="range" id="fm-vol" dir="ltr" min="0" max="100" value="100" aria-label="音量"></span>
+                <button type="button" class="fm-b" id="fm-sub" aria-haspopup="menu" aria-expanded="false" aria-label="字幕" title="字幕"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M4 5h16v11H11l-4 3.5V16H4zM7.5 9.2h9M7.5 12.2h5"/></svg><span class="fm-v" id="fm-sub-v" translate="no"></span></button>
+                <button type="button" class="fm-b" id="fm-rate" aria-haspopup="menu" aria-expanded="false" aria-label="速度" title="速度"><span class="fm-v" dir="ltr" translate="no"></span></button>
+                <button type="button" class="fm-b" id="fm-q" aria-haspopup="menu" aria-expanded="false" aria-label="画質" title="画質"><span class="fm-v" dir="ltr" translate="no"></span></button>
+                <button type="button" class="fm-b" id="fm-full" aria-label="全画面" title="全画面"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln i-in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="ln i-out" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
+              </span>
+            </div>
+          </div>
+        </div>
+        <nav class="fm-side" aria-label="チャプター">
+          <ol class="fm-list" id="fm-list">
+            <li><time data-ch="0" dir="ltr">0:00</time><span>あいさつの代わりに一曲</span></li>
+            <li><time data-ch="1" dir="ltr">0:41</time><span>FTW 4.6B v2 とは</span></li>
+            <li><time data-ch="2" dir="ltr">1:16</time><span>奥へと成長：28層に新しい10層</span></li>
+            <li><time data-ch="3" dir="ltr">2:00</time><span>ゴーレム：モデルが育った家</span></li>
+            <li><time data-ch="4" dir="ltr">3:15</time><span>砂：バージョン1とバージョン2</span></li>
+            <li><time data-ch="5" dir="ltr">4:22</time><span>リング：SUNO、Musicful、ACE Music、MiniMax、ACE-Step</span></li>
+            <li><time data-ch="6" dir="ltr">6:22</time><span>「La llave de mi abuelo」全曲</span></li>
+            <li><time data-ch="7" dir="ltr">9:53</time><span>同じ歌を真空管に通して</span></li>
+            <li><time data-ch="8" dir="ltr">11:00</time><span>測定：言葉、きれいさ、低音、表</span></li>
+            <li><time data-ch="9" dir="ltr">12:05</time><span>Ruach Studio で五分で一曲</span></li>
+            <li><time data-ch="10" dir="ltr">12:51</time><span>無料で手に入れるには</span></li>
+            <li><time data-ch="11" dir="ltr">13:30</time><span>できないこと</span></li>
+            <li><time data-ch="12" dir="ltr">14:03</time><span>ガイドツアー</span></li>
+            <li><time data-ch="13" dir="ltr">14:41</time><span>ラジオ、そしてお別れ</span></li>
+          </ol>
+        </nav>
+        <div class="fm-foot">
+          <div class="fm-langs" role="group" aria-labelledby="fm-langs-t"><p id="fm-langs-t">映像の言語</p><div class="fm-chips" translate="no"><a href="https://ftw.ruachstudio.art/film/ftw46-v2-en.mp4" data-film="en" lang="en" hreflang="en" aria-current="true" data-umami-event="film-language" data-umami-event-language="en">English</a><a href="https://ftw.ruachstudio.art/film/ftw46-v2-ru.mp4" data-film="ru" lang="ru" hreflang="ru" data-umami-event="film-language" data-umami-event-language="ru">Русский</a><a href="https://ftw.ruachstudio.art/film/ftw46-v2-es.mp4" data-film="es" lang="es" hreflang="es" data-umami-event="film-language" data-umami-event-language="es">Español</a></div></div>
+          <div class="fm-own"><p>ここの音は、私たちが作ったままの音です。YouTube の圧縮はかかっていません。</p><div class="fm-tech" id="fm-tech" dir="ltr" translate="no"></div><a id="fm-yt" href="https://youtu.be/rnWueGdv5bg" target="_blank" rel="noopener" data-umami-event="film-youtube">高評価とコメントは YouTube で ↗</a></div>
+          <p class="fm-ai">映像の歌はすべて音楽モデルが作り、語り手の声は合成音声です。</p>
+          <p class="fm-ai" translate="no">Built with Fish Audio</p>
+        </div>
+        <ul id="fm-say" hidden><li data-w="play">再生</li><li data-w="pause">一時停止</li><li data-w="off">オフ</li><li data-w="full">全画面</li><li data-w="back">全画面を終了</li><li data-w="hd">1080p、フル画質</li><li data-w="light">720p、遅い回線向け</li><li data-w="slow">回線が遅いため、軽い画質に切り替えました。音の良さは変わりません</li><li data-w="fail">ここでは映像を開けません。YouTube でもご覧いただけます</li><li data-w="mute">消音</li><li data-w="sound">音を出す</li></ul>   <!-- the player's words, translated with the page -->
+        <script type="application/json" id="fm-data">{"page":"ja","film":"en","base":"https://ftw.ruachstudio.art/film/","v":"?v=3594","subs":["en","ja","ru","uk","be","el","es","it","fr","pt","de","zh","he"],"names":{"en":"English","ru":"Русский","uk":"Українська","be":"Беларуская","el":"Ελληνικά","es":"Español","it":"Italiano","fr":"Français","pt":"Português","de":"Deutsch","ja":"日本語","zh":"中文","he":"עברית"},"films":{"en":{"yt":"rnWueGdv5bg","sec":941.0,"ch":[0,41,76,120,195,262,382,593,660,725,771,810,843,881]},"ru":{"yt":"BnugTA22ooo","sec":926.7,"ch":[0,40,74,114,187,252,374,585,648,714,761,800,831,867]},"es":{"yt":"u8tr6eBDUPc","sec":958.4,"ch":[0,43,79,124,201,272,393,605,672,740,786,826,859,897]}}}</script>
+      </div>
+    </div>
+  </section>
+
   <section id="ftw" aria-labelledby="ftw-title">
     <div class="wrap">
       <div class="ftw-grid">
@@ -1121,7 +1246,7 @@
           <div>
             <p class="tz-kicker">リング · v2、カードごとに2テイク</p>
             <h2 id="tz-title"><span class="tz-brand">FTW 4.6B</span> <span class="tz-joke">リングの40枚のカード、v2が歌う</span></h2>
-            <p class="tz-what">SUNO、Musicful、そして私たちの以前のファインチューンが<a href="#ring">リング</a>で歌ったのと同じスタイル行と歌詞を、その順番で：v2から各2テイク、エンジンから出たままの未マスタリング音、−14 LUFSにレベル調整しただけなので、ボリュームを触らずに聴き通せます。最初の20枚は主に私たちの256チェーンで、新しいカードは RS x3 v2 で、最も重い4枚（46–49）は RS x3 v3.2 でデコードしています。プレーヤーの切り替えで2番目のテイクを聴けて、その選択はカードを移っても保たれます。</p>
+            <p class="tz-what">SUNO、Musicful、そして私たちの以前のファインチューンが<a href="#ring">リング</a>で歌ったのと同じスタイル行と歌詞を、その順番で：v2から各2テイク、エンジンから出たままの未マスタリング音、−14 LUFSにレベル調整しただけなので、ボリュームを触らずに聴き通せます。最初の20枚は主に私たちの256チェーンで、新しいカードは RS x3 v2 で、最も重い4枚（46–49）は RS x3 v3.2 でデコードしています。プレーヤーの切り替えで2番目のテイクを聴けて、その選択はカードを移っても保たれます。カード34–38では、v2 はアクセント記号付きの歌詞で、SUNO と Musicful は記号なしの歌詞で歌いました。</p>
           </div>
           <figure class="tz-quote">
             <blockquote><p>「これは絶対にSUNOじゃない。音楽が心地よくて本物みたいに聞こえる。音の暴力じゃない。」</p></blockquote>
@@ -1309,30 +1434,53 @@
 
   <section id="ring">
     <div class="wrap">
-      <h2>リング：FTW 4.6B と YuE2 対 SUNO v6 と v6.1 Pro、Musicful、MiniMax-Music3、ACE-Step 1.5 XL</h2>
-      <p class="sub">40枚のカード。それぞれにスタイルの1行と歌詞があり、どの側にも変えずに送りました。最初に私たち自身のモデル FTW 4.6B：v2 はカードごとに2テイク、続いて v1 は最初の20枚で3テイク（長い順）、新しいカードでは v2 と同じシードで2テイク、つまり同じ曲です。次に私たちの YuE2-3B のファインチューン、2つの強さの RS-TW 2.0 と3つの保存点の RS-FW、そして標準の YuE2-3B。次に Musicful V3 と SUNO を、それぞれのサービスが出すままに：SUNO は最初の20枚を v6 で、新しい20枚を v6.1 Pro で歌い、どちらかは各行に書いてあります。最後尾は2つのオープンな競合、MiniMax-Music3 と ACE-Step 1.5 XL SFT で、私たちの GPU 上で彼ら自身のエンジンと設定で歌いました。名前を押すと再生します。同じカードの別の名前は、同じ秒から続きます。</p>
-      <p class="sub ring-level">どのファイルも −14 LUFS にそろえてあるので、音が大きいことで勝つものはありません。ゲインでテイクのピークが −1 dBTP を超えてしまう場合は、リミッターがそこで抑えます。私たちのものも他社のものも、40枚すべてで同じ扱いです。どの側もリングの240秒を超えません。</p>
-      <p class="sub ring-seeds">RS-TW 2.0 は私たちの 2 つ目のファインチューンで、2.0 エポックまで学習したものを RS-FW 2.4 の上に 2 つの強さでマージしています。×0.75 は安定したバランス、×0.9 はより地殻変動的で、安定性の保証はありません。私たちの GPU 上で歌われたオープンモデル、YuE2-3B、私たちのファインチューン、MiniMax-Music3、ACE-Step は、カードごとに 2 つのシードで、どちらもここにあり、どちらかを選んではいません。プレーヤーの切り替えでシード 1 かシード 2 を聴けて、その選択はカードを移っても保たれます。表の平均は両方を数えています。FTW 4.6B はテイクをそれぞれの列に持っています。Musicful の2つのテイクはサービスが出した一組で、同じ切り替えで聴けます。SUNO はカードごとに1テイクです：最初の20枚では一組の1つ目、新しい20枚では一組の長い方。新しい20枚では、どの側のテイクも耳で選んではいません。</p>
-      <p class="sub ring-vae">RS-TW 2.0 ×0.75 は、ここでは私たち自身のデコーダー RS x3 v1 を通して再生されます。2.0.7 から 2.1.2 までのスタジオの既定でした。同じテイク、同じシードで、潜在表現をデコードし直しただけです。プレーヤーのシードの隣の切り替えで、私たちのデコーダーの 2 つ目の系統 RS x3 v2 と、これらのテイクが最初に公開されたときの YuE2 のデコーダー「標準」を選べ、同じ秒から続きます。どちらが良く聞こえるかは、耳で判断してください。さらに下の測定値は、最初に公開されたとおりのテイク、つまり標準を通したものです。新しい20枚のカードでは、RS-TW 2.0 ×0.75 は標準だけで再生されます。</p>
+      <h2>リング：FTW 4.6B 対 SUNO、Musicful、オープンモデル</h2>
+      <p class="sub">40枚のカード。それぞれにスタイルの1行と歌詞があり、言葉はどの側も同じで、同じ音量で再生します。カード34–38では、私たちの側の歌詞にはアクセント記号があり、ライバルの歌詞にはありません。ボタンを押すと再生します。同じカードの別の側は、同じ秒から続きます。</p>
+      <!-- ring:flash -->
+      <p class="sub ring-flash">ACE Music v1 Flash は <a target="_blank" rel="noopener" href="https://acemusic.ai">ACE Music</a> のオープンモデルです。私たちの GPU 上で、自身のエンジンと設定で40枚すべてを歌いました。カードごとに2つのシード、どちらかを選んではいません。</p>
+      <!-- /ring:flash -->
+      <details class="ring-how" id="ring-how" open>
+        <summary>どう歌い、どう測ったか</summary>
+        <p>並び順。最初に私たち自身のモデル FTW 4.6B：v2 はカードごとに2テイク、続いて v1 は最初の20枚で3テイク（長い順）、新しいカードでは v2 と同じシードで2テイク、つまり同じ曲です。次にサービスを、それぞれが出すままに：SUNO と Musicful V3。SUNO は最初の20枚を v6 で、新しい20枚を v6.1 Pro で歌い、どちらかは各行に書いてあります。次に、私たちの GPU 上で歌ったオープンモデル：ACE Music v1 Flash、MiniMax-Music3、ACE-Step 1.5 XL SFT は彼ら自身のエンジンと設定で、標準の YuE2-3B は私たちのエンジンで。最後に、1本の帯にたたんだ私たちの YuE2-3B のファインチューン5つ：2つの強さの RS-TW 2.0 と3つの保存点の RS-FW。</p>
+        <p>どのファイルも −14 LUFS にそろえてあるので、音が大きいことで勝つものはありません。ゲインでテイクのピークが −1 dBTP を超えてしまう場合は、リミッターがそこで抑えます。私たちのものも他社のものも、40枚すべてで同じ扱いです。どの側もリングの240秒を超えません。</p>
+        <p>RS-TW 2.0 は私たちの 2 つ目のファインチューンで、2.0 エポックまで学習したものを RS-FW 2.4 の上に 2 つの強さでマージしています。×0.75 は安定したバランス、×0.9 はより地殻変動的で、安定性の保証はありません。私たちの GPU 上で歌われたオープンモデル、YuE2-3B、私たちのファインチューン、ACE Music v1 Flash、MiniMax-Music3、ACE-Step は、カードごとに 2 つのシードで、どちらもここにあり、どちらかを選んではいません。プレーヤーの切り替えでシード 1 かシード 2 を聴けて、その選択はカードを移っても保たれます。表の平均は両方を数えています。FTW 4.6B はテイクをそれぞれの列に持っています。Musicful の2つのテイクはサービスが出した一組で、同じ切り替えで聴けます。SUNO はカードごとに1テイクです：最初の20枚では一組の1つ目、新しい20枚では一組の長い方。新しい20枚では、どの側のテイクも耳で選んではいません。</p>
+        <p>カード34–38（ウクライナ語、ロシア語、ベラルーシ語）は、私たちのモデルと標準の YuE2-3B が2回歌いました。最初のテイクではアクセントの位置がしばしば間違っていたため、2026年12月30日に8つの側すべてが、同じシードと同じ言葉で、アクセント記号を付けて歌い直しました。記号は スタジオの辞書に従い、辞書に選択肢が残る語は意味と韻律で決めました。Viktor が両方を組にして聴き、記号付きの方が言葉がはっきりと明るく聞こえたので、80テイクをすべて差し替え、個別に選んだものはありません。ライバルは記号のない歌詞で歌いました。カード37では、v1 の2番目のテイクが v2 と途中で分かれ、同じシードの別の曲になっています。</p>
+        <p>RS-TW 2.0 ×0.75 は、ここでは私たち自身のデコーダー RS x3 v1 を通して再生されます。2.0.7 から 2.1.2 までのスタジオの既定でした。同じテイク、同じシードで、潜在表現をデコードし直しただけです。プレーヤーのシードの隣の切り替えで、私たちのデコーダーの 2 つ目の系統 RS x3 v2 と、これらのテイクが最初に公開されたときの YuE2 のデコーダー「標準」を選べ、同じ秒から続きます。どちらが良く聞こえるかは、耳で判断してください。さらに下の測定値は、最初に公開されたとおりのテイク、つまり標準を通したものです。新しい20枚のカードでは、RS-TW 2.0 ×0.75 は標準だけで再生されます。</p>
+        <p>8 つの側すべてを、ミックスも声も同じように、RTX 3090 上の Whisper large-v3 で聴いています。Whisper の 1 行目はミックス、2 行目は分離した声です。声は BS-Roformer が各テイクの声をすべて音楽から分離したもの（リード、バッキング、合唱をまとめて。リードだけにはしません）です。音楽がないと Whisper はときに行を丸ごと聞き落とし、誰も歌っていない言葉を間に書き込みます。どの側でも起きるので、2 つの行は並べて読んでください。</p>
+        <p>FW と TW は、私たちが YuE2 3B をファインチューンした 2 つのモデルのコードネームで、First Wave と Tsunami Wave です。Tsunami Wave は 109,250 曲・約 6,650 時間で学習しました。時間の 66.7% がインストゥルメンタル、31.6% が歌、1.8% が語りです。声の言語は英語（時間の 7.0%）、ロシア語（5.8%）、ヘブライ語（1.7%）、ギリシャ語とウクライナ語（各 0.6%）、フランス語とスペイン語（各 0.5%）、ポルトガル語（0.3%）、イタリア語（0.2%）、さらに各 0.1% 未満の 14 言語です。時間の 15.9% は声が聞こえるものの、その言語は特定できていません。</p>
+        <p>SUNO と Musicful の曲はマスタリング済み、ACE Music v1 Flash、MiniMax-Music3、ACE-Step のものは彼らのエンジンが書き出すまま、私たちのものはデコーダーそのままのレベルの未加工で、ピークは一つも削っていません。ラウドネスはマスタリングに任せ、それはスタジオの仕上げ師の仕事です。別のシードや別のプロンプトでは、どの側も違って聞こえます。リングが示すのは品質とばらつきであり、最終的な順位ではありません。リング上のすべてのテイクは機械生成です。表の全体と計測方法：<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes">モデルカード</a>。</p>
+        <p>最初の20枚のカードは、12月にすべての側を一つの物差しで測り直しました：FTW 4.6B v2 の 39 テイク、SUNO v6 と Musicful V3 の各 20 テイク、その他の側は各 40 テイクです。MiniMax-Music3 と ACE-Step 1.5 XL は、さらに下の調査の表で計測しています。MiniMax-Music3 は SGLang-Omni（MiniMax が名付けるサービングパス）をデフォルト設定で実行。ACE-Step 1.5 XL SFT は1.7B言語モデル付きの独自リポジトリで、私たちのスタイル行を単語ごとに与えました。FTW 4.6B のテイクとそのシード、設定は Hugging Face 上のカードにあります：<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2">v2</a> と <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">v1</a>。同じ測定値は README にあります：<a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio#the-ring-yue2-against-suno-v6-and-musicful">README の表</a>。</p>
+      </details>
+      <script>document.getElementById("ring-how").open = location.hash === "#ring-how";</script>
       <div class="ring-deck" id="ring-deck">
+        <!-- ring:head -->
         <div class="ring-head" aria-hidden="true">
           <span class="ring-head-name"></span>
           <div class="ring-head-sides">
-            <div class="rh-ftw rh-v2">
+            <div class="rh-g g-ftw" style="flex-grow:2">
               <span class="rh-group-label" translate="no">FTW 4.6B v2</span>
-              <div class="rh-group-row"><span class="rh-cell">1</span><span class="rh-cell">2</span></div>
+              <div class="rh-group-row" translate="no"><span class="rh-cell" data-side="v2-1">1</span><span class="rh-cell" data-side="v2-2">2</span></div>
             </div>
-            <div class="rh-ftw">
+            <div class="rh-g g-ftw g-v1" style="flex-grow:3">
               <span class="rh-group-label" translate="no">FTW 4.6B v1</span>
-              <div class="rh-group-row"><span class="rh-cell">1</span><span class="rh-cell">2</span><span class="rh-cell">3</span></div>
+              <div class="rh-group-row" translate="no"><span class="rh-cell" data-side="ftw1">1</span><span class="rh-cell" data-side="ftw2">2</span><span class="rh-cell" data-side="ftw3">3</span></div>
             </div>
-            <div class="rh-group">
+            <div class="rh-g g-serv" style="flex-grow:2">
+              <span class="rh-group-label">サービス</span>
+              <div class="rh-group-row" translate="no"><span class="rh-cell" data-side="suno">SUNO</span><span class="rh-cell rh-two" data-side="musicful" dir="ltr">Musicful<br>V3</span></div>
+            </div>
+            <div class="rh-g g-open" style="flex-grow:4">
+              <span class="rh-group-label">オープンモデル</span>
+              <div class="rh-group-row" translate="no"><span class="rh-cell rh-two" data-side="aceflash" dir="ltr">ACE Music<br>v1 Flash</span><span class="rh-cell rh-two" data-side="minimax" dir="ltr">MiniMax-<br>Music3</span><span class="rh-cell rh-two" data-side="acestep" dir="ltr">ACE-Step<br>1.5 XL</span><span class="rh-cell" data-side="bare">YuE2-3B</span></div>
+            </div>
+            <div class="rh-g g-rs rs" style="flex-grow:5">
               <span class="rh-group-label">Ruach Studio <span class="nw">(RS-…)</span>：YuE2 3B のファインチューン</span>
-              <div class="rh-group-row"><span class="rh-cell rh-two">TW 2.0<br>×0.75</span><span class="rh-cell rh-two">TW 2.0<br>×0.9</span><span class="rh-cell">FW 2.4</span><span class="rh-cell">FW 1.5</span><span class="rh-cell">FW 0.7</span></div>
+              <div class="rh-group-row" translate="no"><span class="rh-cell rh-two" data-side="tw" dir="ltr">TW 2.0<br>×0.75</span><span class="rh-cell rh-two" data-side="tw09" dir="ltr">TW 2.0<br>×0.9</span><span class="rh-cell" data-side="fw24">FW 2.4</span><span class="rh-cell" data-side="fw15">FW 1.5</span><span class="rh-cell" data-side="fw">FW 0.7</span></div>
             </div>
-            <div class="rh-theirs"><span class="rh-cell" data-side="bare">YuE2-3B</span> <span class="rh-cell" data-side="musicful">Musicful V3</span> <span class="rh-cell" data-side="suno" translate="no">SUNO</span> <span class="rh-cell rh-two" data-side="minimax" translate="no" dir="ltr">MiniMax-<br>Music3</span> <span class="rh-cell rh-two" data-side="acestep" translate="no" dir="ltr">ACE-Step<br>1.5 XL</span></div>
           </div>
         </div>
+        <div class="ring-fold" id="ring-finetunes"><button type="button" class="rf-strip" data-rf="tw tw09 fw24 fw15 fw" aria-expanded="true" data-umami-event="ring-fold"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><bdi class="rf-n">5</bdi><bdi class="rf-in"><span class="rf-label">3B の RS ファインチューン</span><bdi class="rf-now" translate="no"></bdi></bdi></button></div>
+        <!-- /ring:head -->
         <p class="ring-part"><b>最初の20枚のカード</b> <span translate="no">SUNO v6 · Musicful V3.0</span></p>
         <div class="ring-card" data-n="01"><span class="ring-name"><b>01</b> <span>ロックバラード</span> <i>ru</i></span><span class="ring-sides"></span></div>
         <div class="ring-card" data-n="02"><span class="ring-name"><b>02</b> <span>シンセポップ</span> <i>ru</i></span><span class="ring-sides"></span></div>
@@ -1359,6 +1507,7 @@
         <div class="ring-card" data-n="27" data-part="new"><span class="ring-name"><b>27</b> <span>ルーツレゲエ</span> <i>en</i></span><span class="ring-sides"></span></div>
         <div class="ring-card" data-n="30" data-part="new"><span class="ring-name"><b>30</b> <span>アコースティックフォーク</span> <i>en-US</i></span><span class="ring-sides"></span></div>
         <div class="ring-card" data-n="31" data-part="new"><span class="ring-name"><b>31</b> <span>アフロビーツ</span> <i>en</i></span><span class="ring-sides"></span></div>
+        <p class="ring-part ring-cond" id="ring-stress"><b>カード34–38は条件が違います。</b>私たちのモデルと標準の YuE2-3B は、スタジオの辞書がアクセント記号を付けた歌詞でこの5枚を歌いました。SUNO、Musicful、ACE Music v1 Flash、MiniMax-Music3、ACE-Step は、同じ言葉を記号なしで歌いました。どの記号を理解するのか、私たちには分からないからです。</p>
         <div class="ring-card" data-n="34" data-part="new"><span class="ring-name"><b>34</b> <span>子守歌</span> <i>uk</i></span><span class="ring-sides"></span></div>
         <div class="ring-card" data-n="35" data-part="new"><span class="ring-name"><b>35</b> <span>バルド歌曲</span> <i>ru</i></span><span class="ring-sides"></span></div>
         <div class="ring-card" data-n="36" data-part="new"><span class="ring-name"><b>36</b> <span>1980年代ディスコ</span> <i>ru</i></span><span class="ring-sides"></span></div>
@@ -1377,110 +1526,145 @@
         <div class="ring-card" data-n="48" data-part="new"><span class="ring-name"><b>48</b> <span>アップリフティングトランス</span> <i>en</i></span><span class="ring-sides"></span></div>
         <div class="ring-card" data-n="49" data-part="new"><span class="ring-name"><b>49</b> <span>トライバルエレクトロ</span> <i>en</i></span><span class="ring-sides"></span></div>
       </div>
-      <div class="table ring-table">
-        <table>
-          <thead><tr><th rowspan="2">未加工で計測、平均値</th><th colspan="2" class="ours" translate="no">FTW 4.6B</th><th colspan="5" class="ours">Ruach Studio <span class="nw">(RS-…)</span>：YuE2 3B のファインチューン</th><th rowspan="2" class="theirs-first">YuE2‑3B</th><th rowspan="2">Musicful V3</th><th rowspan="2">SUNO v6</th></tr>
-            <tr class="ours-row"><th translate="no">v2</th><th translate="no">v1</th><th>TW 2.0 ×0.75</th><th>TW 2.0 ×0.9</th><th>FW 2.4</th><th>FW 1.5</th><th>FW 0.7</th></tr></thead>
+      <!-- ring:t20 -->
+      <div class="table rt ring-table rt-many">
+        <button type="button" class="rf-bar" data-rf="tw tw09 fw24 fw15 fw" aria-expanded="true" data-umami-event="ring-fold"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><bdi class="rf-n">5</bdi><bdi class="rf-in"><span class="rf-label">3B の RS ファインチューン</span><bdi class="rf-now" translate="no"></bdi></bdi></button>
+        <div class="rt-x"><table>
+          <thead><tr><th rowspan="2">未加工で計測、平均値</th><th colspan="2" class="gh ours" translate="no">FTW 4.6B</th><th colspan="2" class="gh gs">サービス</th><th colspan="4" class="gh gs">オープンモデル</th><th rowspan="2" class="rf-col"><button type="button" class="rf-strip" data-rf="tw tw09 fw24 fw15 fw" aria-expanded="true" data-umami-event="ring-fold"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><bdi class="rf-n">5</bdi><bdi class="rf-in"><span class="rf-label">3B の RS ファインチューン</span><bdi class="rf-now" translate="no"></bdi></bdi></button></th><th colspan="5" class="gh ours rs">Ruach Studio <span class="nw">(RS-…)</span>：YuE2 3B のファインチューン</th></tr>
+            <tr class="ours-row"><th translate="no">v2</th><th translate="no">v1</th><th class="gs" translate="no">SUNO v6</th><th translate="no">Musicful V3</th><th class="gs" translate="no">ACE Music v1 Flash</th><th translate="no">MiniMax-Music3</th><th translate="no">ACE‑Step 1.5 XL</th><th translate="no">YuE2‑3B</th><th class="rs" translate="no">TW 2.0 ×0.75</th><th class="rs" translate="no">TW 2.0 ×0.9</th><th class="rs" translate="no">FW 2.4</th><th class="rs" translate="no">FW 1.5</th><th class="rs" translate="no">FW 0.7</th></tr></thead>
           <tbody>
-            <tr><td>歌詞に対する Whisper の誤り率、ミックスで、% ⁠↧</td><td class="r3">21.8</td><td>22.7</td><td>22.2</td><td>26.2</td><td class="r3">21.8</td><td>27.8</td><td class="r1"><b>19.5</b></td><td class="r2">19.6</td><td class="r1"><b>19.5</b></td><td>23.1</td></tr>
-            <tr><td>歌詞に対する Whisper の誤り率、分離した声で、% ⁠↧</td><td>26.7</td><td>32.0</td><td>27.5</td><td>33.7</td><td>28.5</td><td>30.6</td><td class="r3">24.7</td><td class="r2">21.6</td><td class="r1"><b>19.6</b></td><td>27.4</td></tr>
-            <tr><td>静かな箇所の砂ノイズ、6–16 kHz、dB ⁠↧</td><td>−15.6</td><td>−15.1</td><td class="r2">−17.9</td><td>−17.5</td><td>−17.3</td><td>−17.3</td><td class="r1"><b>−18.1</b></td><td class="r3">−17.6</td><td>−14.8</td><td>−15.7</td></tr>
-            <tr><td>迷い込んだ持続音 ⁠↧</td><td class="r1"><b>0.82</b></td><td class="r2">0.90</td><td>2.15</td><td class="r3">1.60</td><td>2.23</td><td>2.27</td><td>2.00</td><td>4.33</td><td>1.90</td><td>2.20</td></tr>
-            <tr><td>デコーダーの高域の 25 Hz のバズ、dB ⁠↧</td><td class="r3">0.9</td><td>1.3</td><td>1.4</td><td>1.8</td><td>1.6</td><td>1.6</td><td>1.6</td><td>2.1</td><td class="r1"><b>0.0</b></td><td class="r2">0.1</td></tr>
-            <tr><td>クリック ⁠↧</td><td class="r1"><b>23.3</b></td><td class="r3">29.8</td><td>34.5</td><td>32.8</td><td>34.7</td><td>35.3</td><td>31.9</td><td class="r2">27.7</td><td>33.8</td><td>33.4</td></tr>
-            <tr><td>クリッピングの区間 ⁠↧</td><td class="r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td></tr>
-            <tr><td>ノイズフロア、最も静かな 1/10、dBFS ⁠↧</td><td>−27.5</td><td>−26.1</td><td>−27.1</td><td class="r1"><b>−28.2</b></td><td>−26.6</td><td>−27.0</td><td class="r3">−27.6</td><td class="r2">−27.7</td><td>−25.1</td><td>−26.6</td></tr>
-            <tr><td>スペクトルの上限、kHz ⁠↥</td><td>15.0</td><td class="r2">16.7</td><td>15.2</td><td>14.7</td><td>15.1</td><td>14.9</td><td>14.8</td><td class="r3">15.8</td><td>15.3</td><td class="r1"><b>17.9</b></td></tr>
-            <tr><td>95% ロールオフ、kHz ⁠↥</td><td>2.3</td><td class="r1"><b>3.1</b></td><td>1.7</td><td>1.7</td><td>2.0</td><td>2.2</td><td>2.1</td><td>2.2</td><td class="r2">2.6</td><td class="r3">2.5</td></tr>
-            <tr><td>サブ帯域 20–60 Hz の比率、dB ⁠↥</td><td>−15.0</td><td>−10.0</td><td>−10.0</td><td class="r3">−9.8</td><td>−10.4</td><td>−9.9</td><td class="r2">−9.6</td><td>−10.0</td><td>−10.2</td><td class="r1"><b>−8.6</b></td></tr>
-            <tr><td>納品時のラウドネス、LUFS ⁠→ ⁠−14</td><td>−13.5</td><td class="r1"><b>−13.9</b></td><td>−14.6</td><td>−14.8</td><td class="r3">−14.4</td><td>−14.7</td><td>−14.7</td><td>−14.5</td><td class="r2">−14.2</td><td>−15.5</td></tr>
-            <tr><td>納品時のトゥルーピーク、dBTP ⁠→ ⁠−1.0</td><td>−0.2</td><td>−0.2</td><td class="r3">−0.3</td><td>−0.1</td><td>−0.2</td><td>−0.1</td><td>−0.2</td><td>−0.2</td><td class="r2">−0.5</td><td class="r1"><b>−3.4</b></td></tr>
-            <tr><td>低音 60–150 Hz の比率、dB ⁠↥</td><td>−7.6</td><td>−5.0</td><td class="r2">−4.4</td><td>−4.8</td><td class="r3">−4.5</td><td class="r3">−4.5</td><td>−4.8</td><td class="r1"><b>−4.3</b></td><td>−5.6</td><td>−6.0</td></tr>
-            <tr><td>プレゼンス 2–5 kHz の比率、dB ⁠↥</td><td class="r2">−15.3</td><td class="r1"><b>−14.8</b></td><td>−17.3</td><td>−16.9</td><td>−16.2</td><td>−16.2</td><td>−16.3</td><td class="r3">−16.0</td><td>−16.6</td><td>−17.1</td></tr>
-            <tr><td>クレストファクター、dB ⁠↥</td><td>16.2</td><td>15.9</td><td>16.2</td><td class="r1"><b>16.6</b></td><td class="r3">16.3</td><td class="r1"><b>16.6</b></td><td class="r2">16.5</td><td class="r2">16.5</td><td>15.7</td><td>14.4</td></tr>
-            <tr><td>ラウドネスレンジ、LU ⁠↥</td><td>6.3</td><td>5.9</td><td class="r2">6.6</td><td class="r1"><b>7.1</b></td><td>6.4</td><td class="r3">6.5</td><td class="r2">6.6</td><td class="r1"><b>7.1</b></td><td>6.2</td><td>5.9</td></tr>
-            <tr><td>ラウドネスのばらつき p95−p10、dB ⁠↥</td><td>10.3</td><td>9.5</td><td class="r3">10.8</td><td class="r1"><b>11.7</b></td><td>10.3</td><td>10.4</td><td class="r3">10.8</td><td class="r2">11.5</td><td>9.0</td><td>9.4</td></tr>
-            <tr><td>低域のばらつき p95−p10、dB ⁠↥</td><td class="r1"><b>24.4</b></td><td>21.7</td><td>22.0</td><td class="r3">22.6</td><td>19.7</td><td>20.6</td><td>21.1</td><td>21.9</td><td>20.0</td><td class="r2">23.3</td></tr>
-            <tr><td>中域のステレオ相関 ⁠↥</td><td>0.58</td><td>0.71</td><td class="r1"><b>0.77</b></td><td class="r2">0.76</td><td>0.74</td><td>0.73</td><td class="r1"><b>0.77</b></td><td class="r3">0.75</td><td>0.69</td><td>0.67</td></tr>
-            <tr><td>長さ、秒 ⁠↥</td><td>143.2</td><td>149.7</td><td>152.8</td><td>149.7</td><td>151.9</td><td class="r2">154.8</td><td>148.1</td><td>148.6</td><td class="r3">154.5</td><td class="r1"><b>156.8</b></td></tr>
+            <tr><td>歌詞に対する Whisper の誤り率、ミックスで、% ⁠↧</td><td>21.8</td><td>22.7</td><td class="gs">23.1</td><td class="r3">19.5</td><td class="gs">22.1</td><td class="r2">19.3</td><td class="r1"><b>18.5</b></td><td>19.6</td><td class="rf-col" translate="no"><span class="fk" title="FW 0.7: 19.5"><b class="r3">3</b></span></td><td class="rs">22.2</td><td class="rs">26.2</td><td class="rs">21.8</td><td class="rs">27.8</td><td class="rs r3">19.5</td></tr>
+            <tr><td>歌詞に対する Whisper の誤り率、分離した声で、% ⁠↧</td><td>26.7</td><td>32.0</td><td class="gs">27.4</td><td class="r1"><b>19.6</b></td><td class="gs">25.1</td><td class="r2">20.6</td><td class="r3">21.4</td><td>21.6</td><td class="rf-col" translate="no"></td><td class="rs">27.5</td><td class="rs">33.7</td><td class="rs">28.5</td><td class="rs">30.6</td><td class="rs">24.7</td></tr>
+            <tr><td>静かな箇所の砂ノイズ、6–16 kHz、dB ⁠↧</td><td>−15.6</td><td>−15.1</td><td class="gs">−15.7</td><td>−14.8</td><td class="gs">−16.2</td><td class="r1"><b>−20.0</b></td><td>−17.4</td><td>−17.6</td><td class="rf-col" translate="no"><span class="fk" title="FW 0.7: −18.1 · TW 2.0 ×0.75: −17.9"><b class="r2">2</b><b class="r3">3</b></span></td><td class="rs r3">−17.9</td><td class="rs">−17.5</td><td class="rs">−17.3</td><td class="rs">−17.3</td><td class="rs r2">−18.1</td></tr>
+            <tr><td>迷い込んだ持続音 ⁠↧</td><td class="r2">0.82</td><td class="r3">0.90</td><td class="gs">2.20</td><td>1.90</td><td class="gs">4.55</td><td class="r1"><b>0.12</b></td><td>5.72</td><td>4.33</td><td class="rf-col" translate="no"></td><td class="rs">2.15</td><td class="rs">1.60</td><td class="rs">2.23</td><td class="rs">2.27</td><td class="rs">2.00</td></tr>
+            <tr><td>クリック ⁠↧</td><td class="r3">23.3</td><td>29.8</td><td class="gs">33.4</td><td>33.8</td><td class="gs r2">23.0</td><td>39.2</td><td class="r1"><b>20.5</b></td><td>27.7</td><td class="rf-col" translate="no"></td><td class="rs">34.5</td><td class="rs">32.8</td><td class="rs">34.7</td><td class="rs">35.3</td><td class="rs">31.9</td></tr>
+            <tr><td>納品時のラウドネス、LUFS ⁠→ ⁠−14</td><td>−13.5</td><td class="r1"><b>−13.9</b></td><td class="gs">−15.5</td><td class="r2">−14.2</td><td class="gs">−14.9</td><td>−15.0</td><td>−14.8</td><td>−14.5</td><td class="rf-col" translate="no"><span class="fk" title="FW 2.4: −14.4"><b class="r3">3</b></span></td><td class="rs">−14.6</td><td class="rs">−14.8</td><td class="rs r3">−14.4</td><td class="rs">−14.7</td><td class="rs">−14.7</td></tr>
+            <tr><td>長さ、秒 ⁠↥</td><td>143.2</td><td>149.7</td><td class="gs r1"><b>156.8</b></td><td class="r3">154.5</td><td class="gs">142.1</td><td>117.4</td><td>131.2</td><td>148.6</td><td class="rf-col" translate="no"><span class="fk" title="FW 1.5: 154.8"><b class="r2">2</b></span></td><td class="rs">152.8</td><td class="rs">149.7</td><td class="rs">151.9</td><td class="rs r2">154.8</td><td class="rs">148.1</td></tr>
           </tbody>
-        </table>
+          <tbody class="rg"><tr><th colspan="3" scope="rowgroup"><button type="button" class="rg-btn" data-rg="t20-noise" aria-expanded="true" aria-controls="t20-noise"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><span>ノイズと不具合</span><bdi class="rf-n">3</bdi></button></th><td colspan="2" class="gs"></td><td colspan="4" class="gs"></td><td class="rf-col"></td><td colspan="5" class="rs"></td></tr></tbody>
+          <tbody class="rg-body" id="t20-noise">
+            <tr><td>デコーダーの高域の 25 Hz のバズ、dB ⁠↧</td><td class="r3">0.9</td><td>1.3</td><td class="gs r2">0.1</td><td class="r1"><b>0.0</b></td><td class="gs">1.7</td><td class="r1"><b>0.0</b></td><td>1.4</td><td>2.1</td><td class="rf-col" translate="no"></td><td class="rs">1.4</td><td class="rs">1.8</td><td class="rs">1.6</td><td class="rs">1.6</td><td class="rs">1.6</td></tr>
+            <tr><td>クリッピングの区間 ⁠↧</td><td class="r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td><td class="gs r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td><td class="gs r1"><b>0.00</b></td><td class="r2">6.80</td><td class="r1"><b>0.00</b></td><td class="r1"><b>0.00</b></td><td class="rf-col" translate="no"><span class="fk" title="TW 2.0 ×0.75: 0.00 · TW 2.0 ×0.9: 0.00 · FW 2.4: 0.00 · FW 1.5: 0.00 · FW 0.7: 0.00"><b class="r1">1</b></span></td><td class="rs r1"><b>0.00</b></td><td class="rs r1"><b>0.00</b></td><td class="rs r1"><b>0.00</b></td><td class="rs r1"><b>0.00</b></td><td class="rs r1"><b>0.00</b></td></tr>
+            <tr><td>ノイズフロア、最も静かな 1/10、dBFS ⁠↧</td><td>−27.5</td><td>−26.1</td><td class="gs">−26.6</td><td>−25.1</td><td class="gs r2">−29.1</td><td class="r1"><b>−34.1</b></td><td class="r3">−28.2</td><td>−27.7</td><td class="rf-col" translate="no"><span class="fk" title="TW 2.0 ×0.9: −28.2"><b class="r3">3</b></span></td><td class="rs">−27.1</td><td class="rs r3">−28.2</td><td class="rs">−26.6</td><td class="rs">−27.0</td><td class="rs">−27.6</td></tr>
+          </tbody>
+          <tbody class="rg"><tr><th colspan="3" scope="rowgroup"><button type="button" class="rg-btn" data-rg="t20-spectrum" aria-expanded="true" aria-controls="t20-spectrum"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><span>スペクトル</span><bdi class="rf-n">5</bdi></button></th><td colspan="2" class="gs"></td><td colspan="4" class="gs"></td><td class="rf-col"></td><td colspan="5" class="rs"></td></tr></tbody>
+          <tbody class="rg-body" id="t20-spectrum">
+            <tr><td>スペクトルの上限、kHz ⁠↥</td><td>15.0</td><td class="r3">16.7</td><td class="gs r2">17.9</td><td>15.3</td><td class="gs r1"><b>23.1</b></td><td>12.7</td><td>15.4</td><td>15.8</td><td class="rf-col" translate="no"></td><td class="rs">15.2</td><td class="rs">14.7</td><td class="rs">15.1</td><td class="rs">14.9</td><td class="rs">14.8</td></tr>
+            <tr><td>95% ロールオフ、kHz ⁠↥</td><td>2.3</td><td class="r2">3.1</td><td class="gs">2.5</td><td>2.6</td><td class="gs r3">2.9</td><td>2.8</td><td class="r1"><b>3.6</b></td><td>2.2</td><td class="rf-col" translate="no"></td><td class="rs">1.7</td><td class="rs">1.7</td><td class="rs">2.0</td><td class="rs">2.2</td><td class="rs">2.1</td></tr>
+            <tr><td>サブ帯域 20–60 Hz の比率、dB ⁠↥</td><td>−15.0</td><td>−10.0</td><td class="gs r1"><b>−8.6</b></td><td>−10.2</td><td class="gs">−11.1</td><td>−10.0</td><td>−13.0</td><td>−10.0</td><td class="rf-col" translate="no"><span class="fk" title="FW 0.7: −9.6 · TW 2.0 ×0.9: −9.8"><b class="r2">2</b><b class="r3">3</b></span></td><td class="rs">−10.0</td><td class="rs r3">−9.8</td><td class="rs">−10.4</td><td class="rs">−9.9</td><td class="rs r2">−9.6</td></tr>
+            <tr><td>低音 60–150 Hz の比率、dB ⁠↥</td><td>−7.6</td><td>−5.0</td><td class="gs">−6.0</td><td>−5.6</td><td class="gs">−5.3</td><td>−5.7</td><td>−7.5</td><td class="r1"><b>−4.3</b></td><td class="rf-col" translate="no"><span class="fk" title="TW 2.0 ×0.75: −4.4 · FW 2.4: −4.5 · FW 1.5: −4.5"><b class="r2">2</b><b class="r3">3</b></span></td><td class="rs r2">−4.4</td><td class="rs">−4.8</td><td class="rs r3">−4.5</td><td class="rs r3">−4.5</td><td class="rs">−4.8</td></tr>
+            <tr><td>プレゼンス 2–5 kHz の比率、dB ⁠↥</td><td>−15.3</td><td>−14.8</td><td class="gs">−17.1</td><td>−16.6</td><td class="gs r3">−13.9</td><td class="r2">−13.8</td><td class="r1"><b>−12.7</b></td><td>−16.0</td><td class="rf-col" translate="no"></td><td class="rs">−17.3</td><td class="rs">−16.9</td><td class="rs">−16.2</td><td class="rs">−16.2</td><td class="rs">−16.3</td></tr>
+          </tbody>
+          <tbody class="rg"><tr><th colspan="3" scope="rowgroup"><button type="button" class="rg-btn" data-rg="t20-dynamics" aria-expanded="true" aria-controls="t20-dynamics"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><span>ピーク、ダイナミクス、ステレオ</span><bdi class="rf-n">6</bdi></button></th><td colspan="2" class="gs"></td><td colspan="4" class="gs"></td><td class="rf-col"></td><td colspan="5" class="rs"></td></tr></tbody>
+          <tbody class="rg-body" id="t20-dynamics">
+            <tr><td>納品時のトゥルーピーク、dBTP ⁠→ ⁠−1.0</td><td>−0.2</td><td>−0.2</td><td class="gs r1"><b>−3.4</b></td><td class="r3">−0.5</td><td class="gs">−0.2</td><td>0.2</td><td class="r2">−0.9</td><td>−0.2</td><td class="rf-col" translate="no"></td><td class="rs">−0.3</td><td class="rs">−0.1</td><td class="rs">−0.2</td><td class="rs">−0.1</td><td class="rs">−0.2</td></tr>
+            <tr><td>クレストファクター、dB ⁠↥</td><td>16.2</td><td>15.9</td><td class="gs">14.4</td><td>15.7</td><td class="gs r2">17.2</td><td class="r1"><b>18.1</b></td><td class="r3">16.7</td><td>16.5</td><td class="rf-col" translate="no"></td><td class="rs">16.2</td><td class="rs">16.6</td><td class="rs">16.3</td><td class="rs">16.6</td><td class="rs">16.5</td></tr>
+            <tr><td>ラウドネスレンジ、LU ⁠↥</td><td>6.3</td><td>5.9</td><td class="gs">5.9</td><td>6.2</td><td class="gs r2">7.1</td><td class="r1"><b>7.6</b></td><td>6.4</td><td class="r2">7.1</td><td class="rf-col" translate="no"><span class="fk" title="TW 2.0 ×0.9: 7.1 · TW 2.0 ×0.75: 6.6 · FW 0.7: 6.6"><b class="r2">2</b><b class="r3">3</b></span></td><td class="rs r3">6.6</td><td class="rs r2">7.1</td><td class="rs">6.4</td><td class="rs">6.5</td><td class="rs r3">6.6</td></tr>
+            <tr><td>ラウドネスのばらつき p95−p10、dB ⁠↥</td><td>10.3</td><td>9.5</td><td class="gs">9.4</td><td>9.0</td><td class="gs">10.9</td><td class="r1"><b>14.6</b></td><td>10.2</td><td class="r3">11.5</td><td class="rf-col" translate="no"><span class="fk" title="TW 2.0 ×0.9: 11.7"><b class="r2">2</b></span></td><td class="rs">10.8</td><td class="rs r2">11.7</td><td class="rs">10.3</td><td class="rs">10.4</td><td class="rs">10.8</td></tr>
+            <tr><td>低域のばらつき p95−p10、dB ⁠↥</td><td class="r2">24.4</td><td>21.7</td><td class="gs r3">23.3</td><td>20.0</td><td class="gs">18.9</td><td class="r1"><b>24.6</b></td><td>23.0</td><td>21.9</td><td class="rf-col" translate="no"></td><td class="rs">22.0</td><td class="rs">22.6</td><td class="rs">19.7</td><td class="rs">20.6</td><td class="rs">21.1</td></tr>
+            <tr><td>中域のステレオ相関 ⁠↥</td><td>0.58</td><td>0.71</td><td class="gs">0.67</td><td>0.69</td><td class="gs">0.74</td><td>0.73</td><td>0.54</td><td class="r3">0.75</td><td class="rf-col" translate="no"><span class="fk" title="TW 2.0 ×0.75: 0.77 · FW 0.7: 0.77 · TW 2.0 ×0.9: 0.76"><b class="r1">1</b><b class="r2">2</b></span></td><td class="rs r1"><b>0.77</b></td><td class="rs r2">0.76</td><td class="rs">0.74</td><td class="rs">0.73</td><td class="rs r1"><b>0.77</b></td></tr>
+          </tbody>
+        </table></div>
       </div>
-      <p class="ring-note ring-legend"><span class="rk r1">1 位</span> · <span class="rk r2">2 位</span> · <span class="rk r3">3 位</span>：各行の 10 つのうち上位 3 つ、1 位は太字も。↥ は高いほど良い、↧ は低いほど良い、→ は示した値に近いほど良い（トゥルーピークは下から）。同じ数字のセルは同じ色です。</p>
-      <p class="ring-note ring-voice">8 つの側すべてを、ミックスも声も同じように、RTX 3090 上の Whisper large-v3 で聴いています。Whisper の 1 行目はミックス、2 行目は分離した声です。声は BS-Roformer が各テイクの声をすべて音楽から分離したもの（リード、バッキング、合唱をまとめて。リードだけにはしません）です。音楽がないと Whisper はときに行を丸ごと聞き落とし、誰も歌っていない言葉を間に書き込みます。どの側でも起きるので、2 つの行は並べて読んでください。</p>
-      <p class="ring-note ring-waves">FW と TW は、私たちが YuE2 3B をファインチューンした 2 つのモデルのコードネームで、First Wave と Tsunami Wave です。Tsunami Wave は 109,250 曲・約 6,650 時間で学習しました。時間の 66.7% がインストゥルメンタル、31.6% が歌、1.8% が語りです。声の言語は英語（時間の 7.0%）、ロシア語（5.8%）、ヘブライ語（1.7%）、ギリシャ語とウクライナ語（各 0.6%）、フランス語とスペイン語（各 0.5%）、ポルトガル語（0.3%）、イタリア語（0.2%）、さらに各 0.1% 未満の 14 言語です。時間の 15.9% は声が聞こえるものの、その言語は特定できていません。</p>
-      <p class="ring-note">SUNO と Musicful の曲はマスタリング済み、MiniMax-Music3 と ACE-Step のものは彼らのエンジンが書き出すまま、私たちのものはデコーダーそのままのレベルの未加工で、ピークは一つも削っていません。ラウドネスはマスタリングに任せ、それはスタジオの仕上げ師の仕事です。別のシードや別のプロンプトでは、どの側も違って聞こえます。リングが示すのは品質とばらつきであり、最終的な順位ではありません。リング上のすべてのテイクは機械生成です。表の全体と計測方法：<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-Finetunes">モデルカード</a>。</p>
-      <p class="ring-note">上の表は、最初の20枚のカードで10の側を計測しており、すべて12月に一つの物差しで再計測されました：FTW 4.6B v2 の 39 テイク、SUNO v6 と Musicful V3 の各 20 テイク、その他の側は各 40 テイクです。MiniMax-Music3 と ACE-Step 1.5 XL は、さらに下の調査の表で計測しています。MiniMax-Music3 は SGLang-Omni（MiniMax が名付けるサービングパス）をデフォルト設定で実行。ACE-Step 1.5 XL SFT は1.7B言語モデル付きの独自リポジトリで、私たちのスタイル行を単語ごとに与えました。FTW 4.6B のテイクとそのシード、設定は Hugging Face 上のカードにあります：<a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2">v2</a> と <a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B">v1</a>。同じ測定値は README にあります：<a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio#the-ring-yue2-against-suno-v6-and-musicful">README の表</a>。</p>
+      <!-- /ring:t20 -->
+      <p class="ring-note ring-legend"><span class="rk r1">1 位</span> · <span class="rk r2">2 位</span> · <span class="rk r3">3 位</span>：各行の上位 3 つ。たたんだ側も含め、すべての側で数えています。帯には、その中の側が取った順位が出ます。1 位は太字も。↥ は高いほど良い、↧ は低いほど良い、→ は示した値に近いほど良い（トゥルーピークは下から）。同じ数字のセルは同じ色です。</p>
       <h3 class="cmp-title" id="ring-new">新しい20枚のカードの計測</h3>
       <p class="sub">カード 26–49。すべてのファイルを届いたまま、12月の計測器で測りました。最初の20枚を <a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio#the-ring-yue2-against-suno-v6-and-musicful">README の表</a>のために測り直したのと同じ計測器です。各数値はカードのテイクの平均を、さらに20枚で平均したものです。曲が違い、SUNO の版も違うので、二つの20枚を一つの数値にまとめてはいません。ランキングではなく計測です：この表に順位はありません。</p>
       <!-- cmp:card-ring40 -->
-      <div class="table cmp-table ring40-table">
-        <table>
-          <thead><tr><th>未加工で計測、平均値</th><th class="cmp-ftw" translate="no">FTW 4.6B v2</th><th class="cmp-ftw" translate="no">FTW 4.6B v1</th><th translate="no">TW 2.0 ×0.75</th><th translate="no">TW 2.0 ×0.9</th><th translate="no">FW 2.4</th><th translate="no">FW 1.5</th><th translate="no">FW 0.7</th><th class="cmp-bare" translate="no">YuE2-3B</th><th translate="no">Musicful V3.0</th><th translate="no">SUNO v6.1 Pro</th><th translate="no">MiniMax-Music3</th><th translate="no">ACE-Step 1.5 XL</th></tr></thead>
+      <div class="table rt cmp-table ring40-table">
+        <button type="button" class="rf-bar" data-rf="tw tw09 fw24 fw15 fw" aria-expanded="true" data-umami-event="ring-fold"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><bdi class="rf-n">5</bdi><bdi class="rf-in"><span class="rf-label">3B の RS ファインチューン</span><bdi class="rf-now" translate="no"></bdi></bdi></button>
+        <div class="rt-x"><table>
+          <thead><tr><th rowspan="2">未加工で計測、平均値</th><th colspan="2" class="gh ours cmp-ftw" translate="no">FTW 4.6B</th><th colspan="2" class="gh gs">サービス</th><th colspan="4" class="gh gs">オープンモデル</th><th rowspan="2" class="rf-col"><button type="button" class="rf-strip" data-rf="tw tw09 fw24 fw15 fw" aria-expanded="true" data-umami-event="ring-fold"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><bdi class="rf-n">5</bdi><bdi class="rf-in"><span class="rf-label">3B の RS ファインチューン</span><bdi class="rf-now" translate="no"></bdi></bdi></button></th><th colspan="5" class="gh ours rs">Ruach Studio <span class="nw">(RS-…)</span>：YuE2 3B のファインチューン</th></tr>
+            <tr class="ours-row"><th class="cmp-ftw" translate="no">v2</th><th class="cmp-ftw" translate="no">v1</th><th class="gs" translate="no">SUNO v6.1 Pro</th><th translate="no">Musicful V3.0</th><th class="gs" translate="no">ACE Music v1 Flash</th><th translate="no">MiniMax-Music3</th><th translate="no">ACE‑Step 1.5 XL</th><th translate="no">YuE2‑3B</th><th class="rs" translate="no">TW 2.0 ×0.75</th><th class="rs" translate="no">TW 2.0 ×0.9</th><th class="rs" translate="no">FW 2.4</th><th class="rs" translate="no">FW 1.5</th><th class="rs" translate="no">FW 0.7</th></tr></thead>
           <tbody>
-            <tr><td>歌詞に対する Whisper の誤り率、ミックスで、% ⁠↧</td><td class="cmp-ftw">26.2</td><td class="cmp-ftw">26.9</td><td>26.3</td><td>29.8</td><td>30.3</td><td>24.4</td><td>23.0</td><td class="cmp-bare">22.9</td><td>18.4</td><td>19.6</td><td>19.7</td><td>17.2</td></tr>
-            <tr><td>静かな箇所の砂ノイズ、6–16 kHz、dB ⁠↧</td><td class="cmp-ftw">−15.2</td><td class="cmp-ftw">−15.1</td><td>−15.1</td><td>−15.6</td><td>−14.8</td><td>−15.4</td><td>−15.1</td><td class="cmp-bare">−15.3</td><td>−15.4</td><td>−15.0</td><td>−17.5</td><td>−15.4</td></tr>
-            <tr><td>迷い込んだ持続音 ⁠↧</td><td class="cmp-ftw">0.68</td><td class="cmp-ftw">0.50</td><td>0.40</td><td>0.55</td><td>0.25</td><td>0.53</td><td>0.57</td><td class="cmp-bare">0.30</td><td>1.50</td><td>2.05</td><td>0.03</td><td>5.70</td></tr>
-            <tr><td>デコーダーの高域の 25 Hz のバズ、dB ⁠↧</td><td class="cmp-ftw">0.6</td><td class="cmp-ftw">0.8</td><td>0.2</td><td>0.2</td><td>0.1</td><td>0.1</td><td>0.3</td><td class="cmp-bare">−0.1</td><td>0.1</td><td>0.1</td><td>0.0</td><td>0.8</td></tr>
-            <tr><td>クリック ⁠↧</td><td class="cmp-ftw">35.2</td><td class="cmp-ftw">35.1</td><td>38.1</td><td>37.0</td><td>37.2</td><td>38.2</td><td>38.3</td><td class="cmp-bare">38.3</td><td>36.8</td><td>36.5</td><td>39.6</td><td>36.3</td></tr>
-            <tr><td>クリッピングの区間 ⁠↧</td><td class="cmp-ftw">0.03</td><td class="cmp-ftw">0.03</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td><td class="cmp-bare">0.00</td><td>0.00</td><td>0.00</td><td>17.05</td><td>0.00</td></tr>
-            <tr><td>ノイズフロア、最も静かな 1/10、dBFS ⁠↧</td><td class="cmp-ftw">−26.5</td><td class="cmp-ftw">−26.1</td><td>−26.8</td><td>−26.8</td><td>−27.3</td><td>−27.7</td><td>−26.9</td><td class="cmp-bare">−27.4</td><td>−25.7</td><td>−25.6</td><td>−33.4</td><td>−27.0</td></tr>
-            <tr><td>スペクトルの上限、kHz ⁠↥</td><td class="cmp-ftw">15.8</td><td class="cmp-ftw">16.6</td><td>15.2</td><td>15.3</td><td>15.7</td><td>15.4</td><td>15.8</td><td class="cmp-bare">15.3</td><td>14.8</td><td>16.1</td><td>13.0</td><td>16.1</td></tr>
-            <tr><td>95% ロールオフ、kHz ⁠↥</td><td class="cmp-ftw">3.2</td><td class="cmp-ftw">3.6</td><td>2.2</td><td>2.3</td><td>2.7</td><td>2.6</td><td>2.7</td><td class="cmp-bare">2.6</td><td>2.8</td><td>2.7</td><td>2.5</td><td>3.5</td></tr>
-            <tr><td>サブ帯域 20–60 Hz の比率、dB ⁠↥</td><td class="cmp-ftw">−10.1</td><td class="cmp-ftw">−10.0</td><td>−9.3</td><td>−11.6</td><td>−9.2</td><td>−9.6</td><td>−10.3</td><td class="cmp-bare">−10.3</td><td>−11.5</td><td>−12.7</td><td>−10.8</td><td>−13.0</td></tr>
-            <tr><td>納品時のラウドネス、LUFS ⁠→ ⁠−14</td><td class="cmp-ftw">−14.4</td><td class="cmp-ftw">−14.1</td><td>−15.0</td><td>−15.2</td><td>−14.9</td><td>−14.9</td><td>−14.9</td><td class="cmp-bare">−14.9</td><td>−14.6</td><td>−15.3</td><td>−14.4</td><td>−14.6</td></tr>
-            <tr><td>納品時のトゥルーピーク、dBTP ⁠→ ⁠−1.0</td><td class="cmp-ftw">−0.5</td><td class="cmp-ftw">−0.2</td><td>−0.6</td><td>−0.8</td><td>−0.3</td><td>−0.3</td><td>−0.3</td><td class="cmp-bare">−0.4</td><td>−1.0</td><td>−3.7</td><td>0.2</td><td>−0.9</td></tr>
-            <tr><td>低音 60–150 Hz の比率、dB ⁠↥</td><td class="cmp-ftw">−4.7</td><td class="cmp-ftw">−4.8</td><td>−4.0</td><td>−4.3</td><td>−4.1</td><td>−4.2</td><td>−4.4</td><td class="cmp-bare">−4.5</td><td>−5.6</td><td>−5.1</td><td>−5.9</td><td>−7.4</td></tr>
-            <tr><td>プレゼンス 2–5 kHz の比率、dB ⁠↥</td><td class="cmp-ftw">−14.6</td><td class="cmp-ftw">−14.4</td><td>−16.3</td><td>−16.8</td><td>−16.0</td><td>−15.2</td><td>−15.4</td><td class="cmp-bare">−15.4</td><td>−15.4</td><td>−16.0</td><td>−13.9</td><td>−12.9</td></tr>
-            <tr><td>クレストファクター、dB ⁠↥</td><td class="cmp-ftw">16.0</td><td class="cmp-ftw">16.0</td><td>16.1</td><td>16.3</td><td>16.5</td><td>16.4</td><td>16.6</td><td class="cmp-bare">16.4</td><td>15.6</td><td>13.9</td><td>17.6</td><td>16.3</td></tr>
-            <tr><td>ラウドネスレンジ、LU ⁠↥</td><td class="cmp-ftw">5.8</td><td class="cmp-ftw">5.7</td><td>5.4</td><td>5.4</td><td>5.6</td><td>5.9</td><td>5.5</td><td class="cmp-bare">6.1</td><td>5.2</td><td>4.5</td><td>7.0</td><td>4.5</td></tr>
-            <tr><td>ラウドネスのばらつき p95−p10、dB ⁠↥</td><td class="cmp-ftw">9.6</td><td class="cmp-ftw">9.3</td><td>9.5</td><td>9.4</td><td>9.8</td><td>10.1</td><td>9.1</td><td class="cmp-bare">10.5</td><td>8.8</td><td>8.0</td><td>12.8</td><td>8.0</td></tr>
-            <tr><td>低域のばらつき p95−p10、dB ⁠↥</td><td class="cmp-ftw">22.9</td><td class="cmp-ftw">22.0</td><td>20.1</td><td>18.5</td><td>20.3</td><td>19.4</td><td>20.0</td><td class="cmp-bare">21.3</td><td>22.5</td><td>21.9</td><td>24.9</td><td>22.0</td></tr>
-            <tr><td>中域のステレオ相関 ⁠↥</td><td class="cmp-ftw">0.71</td><td class="cmp-ftw">0.71</td><td>0.82</td><td>0.82</td><td>0.82</td><td>0.82</td><td>0.80</td><td class="cmp-bare">0.79</td><td>0.73</td><td>0.73</td><td>0.67</td><td>0.57</td></tr>
-            <tr><td>長さ、秒 ⁠↥</td><td class="cmp-ftw">156.6</td><td class="cmp-ftw">156.6</td><td>148.0</td><td>154.8</td><td>153.0</td><td>143.7</td><td>148.4</td><td class="cmp-bare">148.9</td><td>153.9</td><td>160.7</td><td>116.5</td><td>129.9</td></tr>
-            <tr><td>計測したテイク数</td><td class="cmp-ftw">40</td><td class="cmp-ftw">40</td><td>40</td><td>40</td><td>40</td><td>40</td><td>40</td><td class="cmp-bare">40</td><td>40</td><td>20</td><td>40</td><td>40</td></tr>
+            <tr><td>歌詞に対する Whisper の誤り率、ミックスで、% ⁠↧</td><td class="cmp-ftw">24.9</td><td class="cmp-ftw">24.9</td><td class="gs">19.6</td><td>18.4</td><td class="gs">20.5</td><td>19.7</td><td>17.2</td><td>22.2</td><td class="rf-col" translate="no"></td><td class="rs">29.6</td><td class="rs">30.4</td><td class="rs">29.0</td><td class="rs">23.6</td><td class="rs">25.2</td></tr>
+            <tr><td>静かな箇所の砂ノイズ、6–16 kHz、dB ⁠↧</td><td class="cmp-ftw">−15.6</td><td class="cmp-ftw">−15.4</td><td class="gs">−15.0</td><td>−15.4</td><td class="gs">−13.9</td><td>−17.5</td><td>−15.4</td><td>−15.9</td><td class="rf-col" translate="no"></td><td class="rs">−15.0</td><td class="rs">−15.7</td><td class="rs">−15.0</td><td class="rs">−15.7</td><td class="rs">−15.1</td></tr>
+            <tr><td>迷い込んだ持続音 ⁠↧</td><td class="cmp-ftw">0.55</td><td class="cmp-ftw">0.47</td><td class="gs">2.05</td><td>1.50</td><td class="gs">2.52</td><td>0.03</td><td>5.70</td><td>0.28</td><td class="rf-col" translate="no"></td><td class="rs">0.42</td><td class="rs">0.55</td><td class="rs">0.28</td><td class="rs">0.53</td><td class="rs">0.53</td></tr>
+            <tr><td>クリック ⁠↧</td><td class="cmp-ftw">35.9</td><td class="cmp-ftw">36.4</td><td class="gs">36.5</td><td>36.8</td><td class="gs">33.4</td><td>39.6</td><td>36.3</td><td>38.0</td><td class="rf-col" translate="no"></td><td class="rs">38.0</td><td class="rs">36.2</td><td class="rs">37.5</td><td class="rs">38.4</td><td class="rs">38.6</td></tr>
+            <tr><td>納品時のラウドネス、LUFS ⁠→ ⁠−14</td><td class="cmp-ftw">−14.4</td><td class="cmp-ftw">−14.1</td><td class="gs">−15.3</td><td>−14.6</td><td class="gs">−15.4</td><td>−14.4</td><td>−14.6</td><td>−14.9</td><td class="rf-col" translate="no"></td><td class="rs">−15.0</td><td class="rs">−15.3</td><td class="rs">−15.1</td><td class="rs">−14.8</td><td class="rs">−14.9</td></tr>
+            <tr><td>長さ、秒 ⁠↥</td><td class="cmp-ftw">156.1</td><td class="cmp-ftw">156.3</td><td class="gs">160.7</td><td>153.9</td><td class="gs">144.5</td><td>116.5</td><td>129.9</td><td>148.2</td><td class="rf-col" translate="no"></td><td class="rs">152.4</td><td class="rs">152.8</td><td class="rs">153.9</td><td class="rs">144.3</td><td class="rs">151.1</td></tr>
+            <tr><td>計測したテイク数</td><td class="cmp-ftw">40</td><td class="cmp-ftw">40</td><td class="gs">20</td><td>40</td><td class="gs">40</td><td>40</td><td>40</td><td>40</td><td class="rf-col"></td><td class="rs">40</td><td class="rs">40</td><td class="rs">40</td><td class="rs">40</td><td class="rs">40</td></tr>
           </tbody>
-        </table>
+          <tbody class="rg"><tr><th colspan="3" scope="rowgroup"><button type="button" class="rg-btn" data-rg="t40-noise" aria-expanded="true" aria-controls="t40-noise"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><span>ノイズと不具合</span><bdi class="rf-n">3</bdi></button></th><td colspan="2" class="gs"></td><td colspan="4" class="gs"></td><td class="rf-col"></td><td colspan="5" class="rs"></td></tr></tbody>
+          <tbody class="rg-body" id="t40-noise">
+            <tr><td>デコーダーの高域の 25 Hz のバズ、dB ⁠↧</td><td class="cmp-ftw">0.6</td><td class="cmp-ftw">0.8</td><td class="gs">0.1</td><td>0.1</td><td class="gs">1.4</td><td>0.0</td><td>0.8</td><td>−0.1</td><td class="rf-col" translate="no"></td><td class="rs">0.2</td><td class="rs">0.2</td><td class="rs">0.1</td><td class="rs">0.1</td><td class="rs">0.2</td></tr>
+            <tr><td>クリッピングの区間 ⁠↧</td><td class="cmp-ftw">0.03</td><td class="cmp-ftw">0.03</td><td class="gs">0.00</td><td>0.00</td><td class="gs">0.00</td><td>17.05</td><td>0.00</td><td>0.00</td><td class="rf-col" translate="no"></td><td class="rs">0.00</td><td class="rs">0.00</td><td class="rs">0.00</td><td class="rs">0.00</td><td class="rs">0.00</td></tr>
+            <tr><td>ノイズフロア、最も静かな 1/10、dBFS ⁠↧</td><td class="cmp-ftw">−26.5</td><td class="cmp-ftw">−26.0</td><td class="gs">−25.6</td><td>−25.7</td><td class="gs">−28.9</td><td>−33.4</td><td>−27.0</td><td>−27.5</td><td class="rf-col" translate="no"></td><td class="rs">−27.2</td><td class="rs">−27.2</td><td class="rs">−27.6</td><td class="rs">−27.4</td><td class="rs">−26.7</td></tr>
+          </tbody>
+          <tbody class="rg"><tr><th colspan="3" scope="rowgroup"><button type="button" class="rg-btn" data-rg="t40-spectrum" aria-expanded="true" aria-controls="t40-spectrum"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><span>スペクトル</span><bdi class="rf-n">5</bdi></button></th><td colspan="2" class="gs"></td><td colspan="4" class="gs"></td><td class="rf-col"></td><td colspan="5" class="rs"></td></tr></tbody>
+          <tbody class="rg-body" id="t40-spectrum">
+            <tr><td>スペクトルの上限、kHz ⁠↥</td><td class="cmp-ftw">15.7</td><td class="cmp-ftw">16.5</td><td class="gs">16.1</td><td>14.8</td><td class="gs">23.8</td><td>13.0</td><td>16.1</td><td>15.2</td><td class="rf-col" translate="no"></td><td class="rs">15.5</td><td class="rs">15.4</td><td class="rs">15.7</td><td class="rs">15.2</td><td class="rs">16.0</td></tr>
+            <tr><td>95% ロールオフ、kHz ⁠↥</td><td class="cmp-ftw">2.9</td><td class="cmp-ftw">3.3</td><td class="gs">2.7</td><td>2.8</td><td class="gs">3.4</td><td>2.5</td><td>3.5</td><td>2.6</td><td class="rf-col" translate="no"></td><td class="rs">2.1</td><td class="rs">2.4</td><td class="rs">2.6</td><td class="rs">2.6</td><td class="rs">2.7</td></tr>
+            <tr><td>サブ帯域 20–60 Hz の比率、dB ⁠↥</td><td class="cmp-ftw">−10.1</td><td class="cmp-ftw">−10.1</td><td class="gs">−12.7</td><td>−11.5</td><td class="gs">−10.0</td><td>−10.8</td><td>−13.0</td><td>−10.3</td><td class="rf-col" translate="no"></td><td class="rs">−9.6</td><td class="rs">−11.9</td><td class="rs">−10.0</td><td class="rs">−10.7</td><td class="rs">−10.1</td></tr>
+            <tr><td>低音 60–150 Hz の比率、dB ⁠↥</td><td class="cmp-ftw">−4.6</td><td class="cmp-ftw">−4.6</td><td class="gs">−5.1</td><td>−5.6</td><td class="gs">−5.1</td><td>−5.9</td><td>−7.4</td><td>−4.4</td><td class="rf-col" translate="no"></td><td class="rs">−4.1</td><td class="rs">−4.4</td><td class="rs">−3.9</td><td class="rs">−4.2</td><td class="rs">−4.4</td></tr>
+            <tr><td>プレゼンス 2–5 kHz の比率、dB ⁠↥</td><td class="cmp-ftw">−15.1</td><td class="cmp-ftw">−14.9</td><td class="gs">−16.0</td><td>−15.4</td><td class="gs">−13.8</td><td>−13.9</td><td>−12.9</td><td>−15.3</td><td class="rf-col" translate="no"></td><td class="rs">−16.5</td><td class="rs">−16.5</td><td class="rs">−15.8</td><td class="rs">−15.4</td><td class="rs">−15.2</td></tr>
+          </tbody>
+          <tbody class="rg"><tr><th colspan="3" scope="rowgroup"><button type="button" class="rg-btn" data-rg="t40-dynamics" aria-expanded="true" aria-controls="t40-dynamics"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><span>ピーク、ダイナミクス、ステレオ</span><bdi class="rf-n">6</bdi></button></th><td colspan="2" class="gs"></td><td colspan="4" class="gs"></td><td class="rf-col"></td><td colspan="5" class="rs"></td></tr></tbody>
+          <tbody class="rg-body" id="t40-dynamics">
+            <tr><td>納品時のトゥルーピーク、dBTP ⁠→ ⁠−1.0</td><td class="cmp-ftw">−0.5</td><td class="cmp-ftw">−0.2</td><td class="gs">−3.7</td><td>−1.0</td><td class="gs">−0.1</td><td>0.2</td><td>−0.9</td><td>−0.5</td><td class="rf-col" translate="no"></td><td class="rs">−0.6</td><td class="rs">−0.9</td><td class="rs">−0.4</td><td class="rs">−0.4</td><td class="rs">−0.3</td></tr>
+            <tr><td>クレストファクター、dB ⁠↥</td><td class="cmp-ftw">16.0</td><td class="cmp-ftw">16.0</td><td class="gs">13.9</td><td>15.6</td><td class="gs">17.4</td><td>17.6</td><td>16.3</td><td>16.4</td><td class="rf-col" translate="no"></td><td class="rs">16.1</td><td class="rs">16.3</td><td class="rs">16.6</td><td class="rs">16.3</td><td class="rs">16.7</td></tr>
+            <tr><td>ラウドネスレンジ、LU ⁠↥</td><td class="cmp-ftw">5.8</td><td class="cmp-ftw">5.6</td><td class="gs">4.5</td><td>5.2</td><td class="gs">6.1</td><td>7.0</td><td>4.5</td><td>6.1</td><td class="rf-col" translate="no"></td><td class="rs">5.7</td><td class="rs">5.6</td><td class="rs">5.7</td><td class="rs">5.5</td><td class="rs">5.4</td></tr>
+            <tr><td>ラウドネスのばらつき p95−p10、dB ⁠↥</td><td class="cmp-ftw">9.5</td><td class="cmp-ftw">9.2</td><td class="gs">8.0</td><td>8.8</td><td class="gs">9.4</td><td>12.8</td><td>8.0</td><td>10.3</td><td class="rf-col" translate="no"></td><td class="rs">10.0</td><td class="rs">9.9</td><td class="rs">9.9</td><td class="rs">9.8</td><td class="rs">9.1</td></tr>
+            <tr><td>低域のばらつき p95−p10、dB ⁠↥</td><td class="cmp-ftw">22.5</td><td class="cmp-ftw">21.5</td><td class="gs">21.9</td><td>22.5</td><td class="gs">21.5</td><td>24.9</td><td>22.0</td><td>21.7</td><td class="rf-col" translate="no"></td><td class="rs">20.6</td><td class="rs">19.9</td><td class="rs">19.6</td><td class="rs">19.2</td><td class="rs">19.8</td></tr>
+            <tr><td>中域のステレオ相関 ⁠↥</td><td class="cmp-ftw">0.72</td><td class="cmp-ftw">0.72</td><td class="gs">0.73</td><td>0.73</td><td class="gs">0.72</td><td>0.67</td><td>0.57</td><td>0.79</td><td class="rf-col" translate="no"></td><td class="rs">0.81</td><td class="rs">0.81</td><td class="rs">0.82</td><td class="rs">0.82</td><td class="rs">0.80</td></tr>
+          </tbody>
+        </table></div>
       </div>
       <!-- /cmp:card-ring40 -->
-      <p class="ring-note">この20枚で Whisper が聞き落とす言葉は、Musicful V3.0（18.4%）と SUNO v6.1 Pro（19.6%）の方が私たちのものより少なく、標準の YuE2-3B は 22.9%、FTW 4.6B v2 は 26.2%、v1 は 26.9% です。MiniMax-Music3：19.7%、ACE-Step 1.5 XL：17.2%。25 Hz のうなりは12月の計測器で、音楽自身の線を上回る分として数えています。きれいな音楽なら −2～+2 dB になるので、この行は上の11月の表とは比べられません。</p>
-      <h3 class="cmp-title" id="ring-study">九つの生成器、一つの物差し：調査「オーガニックとシンセティック」と FTW 4.6B v2</h3>
-      <p class="sub">最初の20枚のカードをもう一度、今度は FTW 4.6B v1、MiniMax-Music3、ACE-Step 1.5 XL を加えて、12月2日の調査のために計測しました：各数値は生成器のテイクを納品されたまま、最大で最初の 240 秒について取った中央値です（FTW 4.6B v1 は 60、他のオープンモデルは各 40、SUNO v6 と Musicful V3 は各 20）。私たちのものはエンジンから出たままの生ですべてのピークが欠けず、SUNO と Musicful はそれぞれのサービスでマスタリング済み、MiniMax-Music3 と ACE-Step はそのエンジンが書き出したまま。比率は各テイク自身のパワーに対するものなので、ラウドネスは入りません。ランキングではなく計測です：この表に順位はありません。</p>
+      <!-- ring:whisper -->
+      <p class="ring-note">この20枚で Whisper が聞き落とす言葉は、Musicful V3.0（18.4%）と SUNO v6.1 Pro（19.6%）の方が私たちのものより少なく、標準の YuE2-3B は 22.2%、FTW 4.6B v2 は 24.9%、v1 は 24.9% です。ACE Music v1 Flash：20.5%、MiniMax-Music3：19.7%、ACE-Step 1.5 XL：17.2%。25 Hz のうなりは、音楽自身の線を上回る分として数えています。きれいな音楽なら −2～+2 dB になります。</p>
+      <!-- /ring:whisper -->
+      <!-- ring:stress -->
+      <p class="ring-note">カード34–38では、私たちの側はアクセント記号付きの歌詞で、ライバルは記号なしで歌いました。それで Whisper が聞き落とす言葉が全体として減ったわけではありません。この80テイクでの誤りは、記号なしで 38.8%、記号付きで 38.9% です。ベラルーシ語は 69.6 → 53.9、ウクライナ語は 27.7 → 27.4、ロシア語は 32.2 → 37.7。Whisper にとって、アクセントの間違いは言葉の間違いではありません。</p>
+      <!-- /ring:stress -->
+      <h3 class="cmp-title" id="ring-study">すべての生成器、一つの物差し：調査「オーガニックとシンセティック」と FTW 4.6B v2</h3>
+      <p class="sub">最初の20枚のカードをもう一度、今度は FTW 4.6B v1、MiniMax-Music3、ACE-Step 1.5 XL を加えて、12月2日の調査のために計測しました：各数値は生成器のテイクを納品されたまま、最大で最初の 240 秒について取った中央値です（FTW 4.6B v1 は 60、他のオープンモデルは各 40、SUNO v6 と Musicful V3 は各 20）。私たちのものはエンジンから出たままの生ですべてのピークが欠けず、SUNO と Musicful はそれぞれのサービスでマスタリング済み、ACE Music v1 Flash、MiniMax-Music3、ACE-Step はそのエンジンが書き出したまま。比率は各テイク自身のパワーに対するものなので、ラウドネスは入りません。ランキングではなく計測です：この表に順位はありません。</p>
       <!-- cmp:card-study -->
-      <div class="table cmp-table">
-        <table>
-          <thead><tr><th>調査の中央値、納品されたまま</th><th class="cmp-ftw" translate="no">FTW 4.6B v2</th><th class="cmp-ftw" translate="no">FTW 4.6B v1</th><th class="cmp-tw" translate="no">RS-TW 2.0 ×0.75</th><th class="cmp-fw24" translate="no">RS-FW 2.4</th><th class="cmp-bare" translate="no">YuE2-3B</th><th class="cmp-musicful" translate="no">Musicful V3</th><th class="cmp-suno" translate="no">SUNO v6</th><th class="cmp-minimax" translate="no">MiniMax-Music3</th><th class="cmp-acestep" translate="no">ACE-Step 1.5 XL</th></tr></thead>
+      <div class="table rt cmp-table">
+        <button type="button" class="rf-bar" data-rf="tw fw24" aria-expanded="true" data-umami-event="ring-fold"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><bdi class="rf-n">2</bdi><bdi class="rf-in"><span class="rf-label">3B の RS ファインチューン</span><bdi class="rf-now" translate="no"></bdi></bdi></button>
+        <div class="rt-x"><table>
+          <thead><tr><th rowspan="2">調査の中央値、納品されたまま</th><th colspan="2" class="gh ours cmp-ftw" translate="no">FTW 4.6B</th><th colspan="2" class="gh gs">サービス</th><th colspan="4" class="gh gs">オープンモデル</th><th rowspan="2" class="rf-col"><button type="button" class="rf-strip" data-rf="tw fw24" aria-expanded="true" data-umami-event="ring-fold"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><bdi class="rf-n">2</bdi><bdi class="rf-in"><span class="rf-label">3B の RS ファインチューン</span><bdi class="rf-now" translate="no"></bdi></bdi></button></th><th colspan="2" class="gh ours rs">Ruach Studio <span class="nw">(RS-…)</span>：YuE2 3B のファインチューン</th></tr>
+            <tr class="ours-row"><th class="cmp-ftw" translate="no">v2</th><th class="cmp-ftw" translate="no">v1</th><th class="gs" translate="no">SUNO v6</th><th translate="no">Musicful V3</th><th class="gs" translate="no">ACE Music v1 Flash</th><th translate="no">MiniMax-Music3</th><th translate="no">ACE‑Step 1.5 XL</th><th translate="no">YuE2‑3B</th><th class="rs" translate="no">TW 2.0 ×0.75</th><th class="rs" translate="no">FW 2.4</th></tr></thead>
           <tbody>
-            <tr><td>納品時のラウドネス、LUFS</td><td class="cmp-ftw">−13.5</td><td class="cmp-ftw">−14.0</td><td class="cmp-tw">−14.8</td><td class="cmp-fw24">−14.2</td><td class="cmp-bare">−14.2</td><td class="cmp-musicful">−14.4</td><td class="cmp-suno">−15.3</td><td class="cmp-minimax">−14.4</td><td class="cmp-acestep">−14.5</td></tr>
-            <tr><td>納品時のトゥルーピーク、dBTP</td><td class="cmp-ftw">−0.1</td><td class="cmp-ftw">0.0</td><td class="cmp-tw">0.0</td><td class="cmp-fw24">0.0</td><td class="cmp-bare">0.0</td><td class="cmp-musicful">−0.4</td><td class="cmp-suno">−3.2</td><td class="cmp-minimax">0.2</td><td class="cmp-acestep">−1.0</td></tr>
-            <tr><td>クレストファクター、dB</td><td class="cmp-ftw">15.9</td><td class="cmp-ftw">16.1</td><td class="cmp-tw">16.3</td><td class="cmp-fw24">16.2</td><td class="cmp-bare">16.6</td><td class="cmp-musicful">16.3</td><td class="cmp-suno">14.1</td><td class="cmp-minimax">17.1</td><td class="cmp-acestep">16.3</td></tr>
-            <tr><td>ラウドネスレンジ、LU</td><td class="cmp-ftw">6.0</td><td class="cmp-ftw">5.2</td><td class="cmp-tw">6.6</td><td class="cmp-fw24">6.5</td><td class="cmp-bare">7.1</td><td class="cmp-musicful">5.9</td><td class="cmp-suno">5.7</td><td class="cmp-minimax">7.3</td><td class="cmp-acestep">5.8</td></tr>
-            <tr><td>サブ帯域 20–60 Hz の比率、dB</td><td class="cmp-ftw">−13.1</td><td class="cmp-ftw">−9.1</td><td class="cmp-tw">−7.7</td><td class="cmp-fw24">−7.9</td><td class="cmp-bare">−9.8</td><td class="cmp-musicful">−9.8</td><td class="cmp-suno">−7.4</td><td class="cmp-minimax">−9.3</td><td class="cmp-acestep">−12.1</td></tr>
-            <tr><td>低音 60–150 Hz の比率、dB</td><td class="cmp-ftw">−7.6</td><td class="cmp-ftw">−4.6</td><td class="cmp-tw">−4.1</td><td class="cmp-fw24">−4.2</td><td class="cmp-bare">−4.4</td><td class="cmp-musicful">−5.5</td><td class="cmp-suno">−5.7</td><td class="cmp-minimax">−5.6</td><td class="cmp-acestep">−6.7</td></tr>
-            <tr><td>プレゼンス 2–5 kHz の比率、dB</td><td class="cmp-ftw">−15.4</td><td class="cmp-ftw">−14.9</td><td class="cmp-tw">−16.8</td><td class="cmp-fw24">−16.0</td><td class="cmp-bare">−16.6</td><td class="cmp-musicful">−15.9</td><td class="cmp-suno">−16.2</td><td class="cmp-minimax">−14.2</td><td class="cmp-acestep">−12.0</td></tr>
-            <tr><td>エア、8–12 kHz の比率、dB</td><td class="cmp-ftw">−23.5</td><td class="cmp-ftw">−21.6</td><td class="cmp-tw">−24.6</td><td class="cmp-fw24">−25.0</td><td class="cmp-bare">−23.0</td><td class="cmp-musicful">−21.3</td><td class="cmp-suno">−20.4</td><td class="cmp-minimax">−24.4</td><td class="cmp-acestep">−19.4</td></tr>
-            <tr><td>エア、12–16 kHz の比率、dB</td><td class="cmp-ftw">−28.6</td><td class="cmp-ftw">−26.4</td><td class="cmp-tw">−30.5</td><td class="cmp-fw24">−29.8</td><td class="cmp-bare">−29.4</td><td class="cmp-musicful">−25.9</td><td class="cmp-suno">−24.8</td><td class="cmp-minimax">−32.5</td><td class="cmp-acestep">−27.1</td></tr>
-            <tr><td>最後のオクターブ、16–20 kHz の比率、dB</td><td class="cmp-ftw">−35.9</td><td class="cmp-ftw">−33.1</td><td class="cmp-tw">−39.0</td><td class="cmp-fw24">−40.1</td><td class="cmp-bare">−39.7</td><td class="cmp-musicful">−40.1</td><td class="cmp-suno">−29.9</td><td class="cmp-minimax">−91.8</td><td class="cmp-acestep">−42.0</td></tr>
-            <tr><td>帯域幅、kHz</td><td class="cmp-ftw">19.8</td><td class="cmp-ftw">23.9</td><td class="cmp-tw">24.0</td><td class="cmp-fw24">22.6</td><td class="cmp-bare">21.9</td><td class="cmp-musicful">16.8</td><td class="cmp-suno">24.0</td><td class="cmp-minimax">15.6</td><td class="cmp-acestep">24.0</td></tr>
-            <tr><td>95% ロールオフ、kHz</td><td class="cmp-ftw">1.9</td><td class="cmp-ftw">2.5</td><td class="cmp-tw">1.4</td><td class="cmp-fw24">1.6</td><td class="cmp-bare">1.7</td><td class="cmp-musicful">1.8</td><td class="cmp-suno">1.8</td><td class="cmp-minimax">2.5</td><td class="cmp-acestep">3.6</td></tr>
-            <tr><td>静かな箇所の砂ノイズ、6–16 kHz、dB</td><td class="cmp-ftw">−14.9</td><td class="cmp-ftw">−15.2</td><td class="cmp-tw">−18.8</td><td class="cmp-fw24">−16.7</td><td class="cmp-bare">−16.6</td><td class="cmp-musicful">−15.6</td><td class="cmp-suno">−15.2</td><td class="cmp-minimax">−18.4</td><td class="cmp-acestep">−16.9</td></tr>
-            <tr><td>中域のステレオ相関</td><td class="cmp-ftw">0.55</td><td class="cmp-ftw">0.73</td><td class="cmp-tw">0.73</td><td class="cmp-fw24">0.73</td><td class="cmp-bare">0.74</td><td class="cmp-musicful">0.68</td><td class="cmp-suno">0.67</td><td class="cmp-minimax">0.72</td><td class="cmp-acestep">0.56</td></tr>
-            <tr><td>低域のミッドに対するサイド、20–200 Hz、dB</td><td class="cmp-ftw">−15.7</td><td class="cmp-ftw">−17.3</td><td class="cmp-tw">−19.0</td><td class="cmp-fw24">−16.5</td><td class="cmp-bare">−17.4</td><td class="cmp-musicful">−13.1</td><td class="cmp-suno">−12.5</td><td class="cmp-minimax">−12.1</td><td class="cmp-acestep">−16.2</td></tr>
-            <tr><td>エアのミッドに対するサイド、8–20 kHz、dB</td><td class="cmp-ftw">−8.5</td><td class="cmp-ftw">−8.9</td><td class="cmp-tw">−11.6</td><td class="cmp-fw24">−11.3</td><td class="cmp-bare">−10.6</td><td class="cmp-musicful">−7.9</td><td class="cmp-suno">−9.6</td><td class="cmp-minimax">−3.1</td><td class="cmp-acestep">−11.0</td></tr>
-            <tr><td>パノラマ、dB</td><td class="cmp-ftw">6.6</td><td class="cmp-ftw">6.7</td><td class="cmp-tw">5.9</td><td class="cmp-fw24">6.3</td><td class="cmp-bare">6.5</td><td class="cmp-musicful">6.5</td><td class="cmp-suno">6.5</td><td class="cmp-minimax">10.3</td><td class="cmp-acestep">6.0</td></tr>
-            <tr><td>計測したテイク数</td><td class="cmp-ftw">40</td><td class="cmp-ftw">60</td><td class="cmp-tw">40</td><td class="cmp-fw24">40</td><td class="cmp-bare">40</td><td class="cmp-musicful">20</td><td class="cmp-suno">20</td><td class="cmp-minimax">40</td><td class="cmp-acestep">40</td></tr>
+            <tr><td>納品時のラウドネス、LUFS</td><td class="cmp-ftw">−13.5</td><td class="cmp-ftw">−14.0</td><td class="gs">−15.3</td><td>−14.4</td><td class="gs">−14.9</td><td>−14.4</td><td>−14.5</td><td>−14.2</td><td class="rf-col" translate="no"></td><td class="rs">−14.8</td><td class="rs">−14.2</td></tr>
+            <tr><td>静かな箇所の砂ノイズ、6–16 kHz、dB</td><td class="cmp-ftw">−14.9</td><td class="cmp-ftw">−15.2</td><td class="gs">−15.2</td><td>−15.6</td><td class="gs">−14.7</td><td>−18.4</td><td>−16.9</td><td>−16.6</td><td class="rf-col" translate="no"></td><td class="rs">−18.8</td><td class="rs">−16.7</td></tr>
+            <tr><td>帯域幅、kHz</td><td class="cmp-ftw">19.8</td><td class="cmp-ftw">23.9</td><td class="gs">24.0</td><td>16.8</td><td class="gs">24.0</td><td>15.6</td><td>24.0</td><td>21.9</td><td class="rf-col" translate="no"></td><td class="rs">24.0</td><td class="rs">22.6</td></tr>
+            <tr><td>パノラマ、dB</td><td class="cmp-ftw">6.6</td><td class="cmp-ftw">6.7</td><td class="gs">6.5</td><td>6.5</td><td class="gs">5.5</td><td>10.3</td><td>6.0</td><td>6.5</td><td class="rf-col" translate="no"></td><td class="rs">5.9</td><td class="rs">6.3</td></tr>
+            <tr><td>計測したテイク数</td><td class="cmp-ftw">40</td><td class="cmp-ftw">60</td><td class="gs">20</td><td>20</td><td class="gs">40</td><td>40</td><td>40</td><td>40</td><td class="rf-col"></td><td class="rs">40</td><td class="rs">40</td></tr>
           </tbody>
-        </table>
+          <tbody class="rg"><tr><th colspan="3" scope="rowgroup"><button type="button" class="rg-btn" data-rg="ts-spectrum" aria-expanded="true" aria-controls="ts-spectrum"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><span>スペクトル</span><bdi class="rf-n">7</bdi></button></th><td colspan="2" class="gs"></td><td colspan="4" class="gs"></td><td class="rf-col"></td><td colspan="2" class="rs"></td></tr></tbody>
+          <tbody class="rg-body" id="ts-spectrum">
+            <tr><td>サブ帯域 20–60 Hz の比率、dB</td><td class="cmp-ftw">−13.1</td><td class="cmp-ftw">−9.1</td><td class="gs">−7.4</td><td>−9.8</td><td class="gs">−11.1</td><td>−9.3</td><td>−12.1</td><td>−9.8</td><td class="rf-col" translate="no"></td><td class="rs">−7.7</td><td class="rs">−7.9</td></tr>
+            <tr><td>低音 60–150 Hz の比率、dB</td><td class="cmp-ftw">−7.6</td><td class="cmp-ftw">−4.6</td><td class="gs">−5.7</td><td>−5.5</td><td class="gs">−4.9</td><td>−5.6</td><td>−6.7</td><td>−4.4</td><td class="rf-col" translate="no"></td><td class="rs">−4.1</td><td class="rs">−4.2</td></tr>
+            <tr><td>プレゼンス 2–5 kHz の比率、dB</td><td class="cmp-ftw">−15.4</td><td class="cmp-ftw">−14.9</td><td class="gs">−16.2</td><td>−15.9</td><td class="gs">−13.3</td><td>−14.2</td><td>−12.0</td><td>−16.6</td><td class="rf-col" translate="no"></td><td class="rs">−16.8</td><td class="rs">−16.0</td></tr>
+            <tr><td>エア、8–12 kHz の比率、dB</td><td class="cmp-ftw">−23.5</td><td class="cmp-ftw">−21.6</td><td class="gs">−20.4</td><td>−21.3</td><td class="gs">−21.2</td><td>−24.4</td><td>−19.4</td><td>−23.0</td><td class="rf-col" translate="no"></td><td class="rs">−24.6</td><td class="rs">−25.0</td></tr>
+            <tr><td>エア、12–16 kHz の比率、dB</td><td class="cmp-ftw">−28.6</td><td class="cmp-ftw">−26.4</td><td class="gs">−24.8</td><td>−25.9</td><td class="gs">−28.6</td><td>−32.5</td><td>−27.1</td><td>−29.4</td><td class="rf-col" translate="no"></td><td class="rs">−30.5</td><td class="rs">−29.8</td></tr>
+            <tr><td>最後のオクターブ、16–20 kHz の比率、dB</td><td class="cmp-ftw">−35.9</td><td class="cmp-ftw">−33.1</td><td class="gs">−29.9</td><td>−40.1</td><td class="gs">−39.1</td><td>−91.8</td><td>−42.0</td><td>−39.7</td><td class="rf-col" translate="no"></td><td class="rs">−39.0</td><td class="rs">−40.1</td></tr>
+            <tr><td>95% ロールオフ、kHz</td><td class="cmp-ftw">1.9</td><td class="cmp-ftw">2.5</td><td class="gs">1.8</td><td>1.8</td><td class="gs">2.9</td><td>2.5</td><td>3.6</td><td>1.7</td><td class="rf-col" translate="no"></td><td class="rs">1.4</td><td class="rs">1.6</td></tr>
+          </tbody>
+          <tbody class="rg"><tr><th colspan="3" scope="rowgroup"><button type="button" class="rg-btn" data-rg="ts-dynamics" aria-expanded="true" aria-controls="ts-dynamics"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><span>ピーク、ダイナミクス、ステレオ</span><bdi class="rf-n">6</bdi></button></th><td colspan="2" class="gs"></td><td colspan="4" class="gs"></td><td class="rf-col"></td><td colspan="2" class="rs"></td></tr></tbody>
+          <tbody class="rg-body" id="ts-dynamics">
+            <tr><td>納品時のトゥルーピーク、dBTP</td><td class="cmp-ftw">−0.1</td><td class="cmp-ftw">0.0</td><td class="gs">−3.2</td><td>−0.4</td><td class="gs">−0.2</td><td>0.2</td><td>−1.0</td><td>0.0</td><td class="rf-col" translate="no"></td><td class="rs">0.0</td><td class="rs">0.0</td></tr>
+            <tr><td>クレストファクター、dB</td><td class="cmp-ftw">15.9</td><td class="cmp-ftw">16.1</td><td class="gs">14.1</td><td>16.3</td><td class="gs">17.4</td><td>17.1</td><td>16.3</td><td>16.6</td><td class="rf-col" translate="no"></td><td class="rs">16.3</td><td class="rs">16.2</td></tr>
+            <tr><td>ラウドネスレンジ、LU</td><td class="cmp-ftw">6.0</td><td class="cmp-ftw">5.2</td><td class="gs">5.7</td><td>5.9</td><td class="gs">6.1</td><td>7.3</td><td>5.8</td><td>7.1</td><td class="rf-col" translate="no"></td><td class="rs">6.6</td><td class="rs">6.5</td></tr>
+            <tr><td>中域のステレオ相関</td><td class="cmp-ftw">0.55</td><td class="cmp-ftw">0.73</td><td class="gs">0.67</td><td>0.68</td><td class="gs">0.75</td><td>0.72</td><td>0.56</td><td>0.74</td><td class="rf-col" translate="no"></td><td class="rs">0.73</td><td class="rs">0.73</td></tr>
+            <tr><td>低域のミッドに対するサイド、20–200 Hz、dB</td><td class="cmp-ftw">−15.7</td><td class="cmp-ftw">−17.3</td><td class="gs">−12.5</td><td>−13.1</td><td class="gs">−17.8</td><td>−12.1</td><td>−16.2</td><td>−17.4</td><td class="rf-col" translate="no"></td><td class="rs">−19.0</td><td class="rs">−16.5</td></tr>
+            <tr><td>エアのミッドに対するサイド、8–20 kHz、dB</td><td class="cmp-ftw">−8.5</td><td class="cmp-ftw">−8.9</td><td class="gs">−9.6</td><td>−7.9</td><td class="gs">−7.2</td><td>−3.1</td><td>−11.0</td><td>−10.6</td><td class="rf-col" translate="no"></td><td class="rs">−11.6</td><td class="rs">−11.3</td></tr>
+          </tbody>
+        </table></div>
       </div>
       <!-- /cmp:card-study -->
       <p class="ring-note">FTW 4.6B v2 は調査の後に公開されました。同じ20枚のカードの40テイクを、2026年12月28日に調査と同じツールで測りました。38テイクは私たちの256チェーン、2テイクは私たちの RS x3 v3.2 を通しています。</p>
       <p class="ring-note">上の表との違い：平均ではなく中央値。ファイルは納品されたまま。帯域幅は 1–4 kHz のレベルから 60 dB 以内にある最も高い周波数で、表の「スペクトルの上端」とは別物。RS-TW 2.0 は ×0.75 で m-a-p の Standard デコーダー経由、FTW 4.6B は私たちの RS x3 v1 経由。Whisper、クリック、迷い音は調査に含まれていません。各計測とその方法：モデルのページの調査。</p>
+      <!-- ring:flash-study -->
+      <p class="ring-note">ACE Music v1 Flash は調査の後に加わりました。同じ20枚のカードの40テイクを、2026年12月30日に調査と同じツールで、そのエンジンが書き出したまま測りました。</p>
+      <!-- /ring:flash-study -->
       <div class="ftw-doc-acts study-go"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/ja/#the-study" data-umami-event="card-ring-study">調査を読む</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/ja/#the-study-pdf" data-umami-event="card-ring-study-pdf">PDF を読む</a></div>
       <p class="cmp-disclaimer">この研究は、汗して働くサウンドエンジニア、アレンジャー、ミュージシャンのためのものであり、AI 音楽の量産業者には断固として NO です。</p>
       <div class="vocab-call" id="vocabulary">
         <div>
-          <h3>Tsunami Wave とファーストウェーブの語彙</h3>
-          <p>私たちの 2 つのファインチューンが受け取ったすべての語を、数えて検索できるようにしました。Tsunami Wave の学習データ 109,250 曲と、その前のファーストウェーブの 32,633 曲です。ジャンル、楽器、声、音そのものに付けられた感情語、調と BPM、そして楽譜のフィールド。モデルに何を伝えたかを公開するファインチューンはほとんどありません。</p>
+          <h3>FTW 4.6B、Tsunami Wave、ファーストウェーブの語彙</h3>
+          <p>私たちのモデルが受け取ったすべての語を、数えて検索できるようにしました。Studio の既定モデル FTW 4.6B と Tsunami Wave は同じスタイル行から学んだので、109,250 曲で数えた一つの語彙を共有しています。4.6B は最初の段階でそのすべてを読み、その後は整えた一部を読みました。隣にはファーストウェーブの語彙、32,633 曲。ジャンル、楽器、声、音そのものに付けられた感情語、調と BPM、そして楽譜のフィールド。何を伝えられたかを公開するモデルはほとんどありません。</p>
         </div>
         <button class="vocab-open" id="vocab-open" type="button">語彙を開く</button>
       </div>
@@ -1490,27 +1674,82 @@
   <section id="spectrum">
     <div class="wrap">
       <h2>スペクトルが語ること</h2>
-      <p class="sub">聴く代わりに測ったリング：379 テイク。私たちの 8 つの側にそれぞれ 40（FTW 4.6B v2 は 39）、SUNO v6 が 20、Musicful V3 が 40 です。どのテイクもまず −14 LUFS にそろえ、音の大きさで勝つものがないようにしました。どの曲線も、そのテイク全体のパワーに対する帯域ごとのレベルなので、比べているのは形だけです。私たちのものはエンジンからの未加工の出力、相手のものはマスタリング済みなので、下に見える差の一部はマスタリングによるものです。</p>
+      <p class="sub">聴く代わりに測ったリング：419 テイク。私たちの 8 つの側にそれぞれ 40（FTW 4.6B v2 は 39）、SUNO v6 が 20、Musicful V3 が 40、ACE Music v1 Flash が 40 です。どのテイクもまず −14 LUFS にそろえ、音の大きさで勝つものがないようにしました。どの曲線も、そのテイク全体のパワーに対する帯域ごとのレベルなので、比べているのは形だけです。私たちのものはエンジンからの未加工の出力、ACE Music v1 Flash のものはそのエンジンが書き出すまま、サービスのものはマスタリング済みなので、下に見える差の一部はマスタリングによるものです。</p>
       <div class="spec-grid">
         <figure class="spec-fig">
-          <a class="pic" href="/ring/spectrum/spectrum-10-day.png" data-night="/ring/spectrum/spectrum-10-night.png"><img class="g-day" src="/ring/spectrum/spectrum-10-day.png" width="1440" height="900" alt="リングの 10 つの側の平均 1/3 オクターブ・スペクトル、20 Hz から 20 kHz" loading="lazy"><img class="g-night" src="/ring/spectrum/spectrum-10-night.png" width="1440" height="900" alt="リングの 10 つの側の平均 1/3 オクターブ・スペクトル、20 Hz から 20 kHz" loading="lazy"></a>
-          <figcaption><h3>最後のオクターブまではほぼ一本の曲線</h3><p>100 Hz から 10 kHz まで、10 つの側すべての平均曲線は互いに 6.5 dB 以内に収まります。FTW 4.6B v2 は中域に寄っています：630 Hz から 2 kHz では他のすべてよりも上に立ち、その代償として低域、特にサブベース（20–60 Hz）が −15.3 dB と、他の −8.7 から −10.6 dB に対して低くなっています。16 kHz より上で分かれます。Musicful V3 は 40 テイク中 38 テイクで 16 kHz より上に何も残していません。20 kHz での平均は −90.6 dB、ほかが坂を描くところで壁になっています。そこで最も多く残しているのは SUNO v6 で、16–20 kHz で −31.0 dB、次いで FTW 4.6B v1 が −33.8 dB、v2 が −36.9 dB です。YuE2-3B と 11月の私たちのファインチューンは −39.3 から −42.3 dB に位置します。</p></figcaption>
+          <a class="pic" href="/ring/spectrum/spectrum-11-day.png" data-night="/ring/spectrum/spectrum-11-night.png"><img class="g-day" src="/ring/spectrum/spectrum-11-day.png" width="1440" height="900" alt="リングの各側の平均 1/3 オクターブ・スペクトル、20 Hz から 20 kHz" loading="lazy"><img class="g-night" src="/ring/spectrum/spectrum-11-night.png" width="1440" height="900" alt="リングの各側の平均 1/3 オクターブ・スペクトル、20 Hz から 20 kHz" loading="lazy"></a>
+          <figcaption><h3>最後のオクターブまではほぼ一本の曲線</h3><p>100 Hz から 10 kHz まで、11 の側すべての平均曲線は互いに 6.5 dB 以内に収まります。FTW 4.6B v2 は中域に寄っています：630 Hz から 2 kHz では他のすべてよりも上に立ち、その代償として低域、特にサブベース（20–60 Hz）が −15.3 dB と、他の −8.7 から −11.2 dB に対して低くなっています。16 kHz より上で分かれます。Musicful V3 は 40 テイク中 38 テイクで 16 kHz より上に何も残していません。20 kHz での平均は −90.6 dB、ほかが坂を描くところで壁になっています。そこで最も多く残しているのは SUNO v6 で、16–20 kHz で −31.0 dB、次いで FTW 4.6B v1 が −33.8 dB、v2 が −36.9 dB です。YuE2-3B と 11月の私たちのファインチューンは −39.3 から −42.3 dB に位置します。</p></figcaption>
         </figure>
         <figure class="spec-fig">
-          <a class="pic" href="/ring/spectrum/air-10-day.png" data-night="/ring/spectrum/air-10-night.png"><img class="g-day" src="/ring/spectrum/air-10-day.png" width="1440" height="900" alt="各側の空気感の帯域（8–16 kHz）と最上部の帯域（16–20 kHz）、テイクのパワーに対する dB" loading="lazy"><img class="g-night" src="/ring/spectrum/air-10-night.png" width="1440" height="900" alt="各側の空気感の帯域（8–16 kHz）と最上部の帯域（16–20 kHz）、テイクのパワーに対する dB" loading="lazy"></a>
+          <a class="pic" href="/ring/spectrum/air-11-day.png" data-night="/ring/spectrum/air-11-night.png"><img class="g-day" src="/ring/spectrum/air-11-day.png" width="1440" height="900" alt="各側の空気感の帯域（8–16 kHz）と最上部の帯域（16–20 kHz）、テイクのパワーに対する dB" loading="lazy"><img class="g-night" src="/ring/spectrum/air-11-night.png" width="1440" height="900" alt="各側の空気感の帯域（8–16 kHz）と最上部の帯域（16–20 kHz）、テイクのパワーに対する dB" loading="lazy"></a>
           <figcaption><h3>空気感：FTW 4.6B v1 は相手とほぼ同じくらい明るい</h3><p>空気感の帯域 8–16 kHz では、SUNO v6 と Musicful V3 がテイクのパワーに対して −19.4 dB と −19.6 dB、FTW 4.6B v1 が −20.1 dB、v2 が −22.3 dB、YuE2-3B と 11月の私たちのファインチューンは −21.8 から −24.0 dB です。マスタリングはふつう空気感を持ち上げますが、私たちのものにはまだ何も施されていません。スタジオでは、歌い終えたあとの仕上げ師の仕事です。</p></figcaption>
         </figure>
         <figure class="spec-fig">
-          <a class="pic" href="/ring/spectrum/dynamics-10-day.png" data-night="/ring/spectrum/dynamics-10-night.png"><img class="g-day" src="/ring/spectrum/dynamics-10-day.png" width="1440" height="900" alt="各側のクレストファクター（dB）とラウドネスレンジ（LU）：平均と 10〜90 パーセンタイル" loading="lazy"><img class="g-night" src="/ring/spectrum/dynamics-10-night.png" width="1440" height="900" alt="各側のクレストファクター（dB）とラウドネスレンジ（LU）：平均と 10〜90 パーセンタイル" loading="lazy"></a>
-          <figcaption><h3>ピークと幅：私たちのものはピークを保つ</h3><p>クレストファクター（平均に対するピーク）：SUNO v6 は 14.4 dB、Musicful V3 は 15.7 dB、FTW 4.6B v2 は 16.2 dB、v1 は 15.9 dB、YuE2-3B と 11月の私たちのファインチューンは 16.2 から 16.6 dB。ラウドネスレンジ：相手は 5.9 と 6.0 LU、v2 は 6.3 LU、v1 は 5.8 LU、その他は 6.4 から 7.0 LU。最も幅が広いのは標準の YuE2-3B と RS-TW 2.0 ×0.9 で、それぞれ 7.0 LU です。</p></figcaption>
+          <a class="pic" href="/ring/spectrum/dynamics-11-day.png" data-night="/ring/spectrum/dynamics-11-night.png"><img class="g-day" src="/ring/spectrum/dynamics-11-day.png" width="1440" height="900" alt="各側のクレストファクター（dB）とラウドネスレンジ（LU）：平均と 10〜90 パーセンタイル" loading="lazy"><img class="g-night" src="/ring/spectrum/dynamics-11-night.png" width="1440" height="900" alt="各側のクレストファクター（dB）とラウドネスレンジ（LU）：平均と 10〜90 パーセンタイル" loading="lazy"></a>
+          <figcaption><h3>ピークと幅：私たちのものはピークを保つ</h3><p>クレストファクター（平均に対するピーク）：SUNO v6 は 14.4 dB、Musicful V3 は 15.7 dB、FTW 4.6B v2 は 16.2 dB、v1 は 15.9 dB、YuE2-3B と 11月の私たちのファインチューンは 16.2 から 16.6 dB。ラウドネスレンジ：相手は 5.9 と 6.0 LU、v2 は 6.3 LU、v1 は 5.8 LU、その他は 6.4 から 7.1 LU。最も幅が広いのは ACE Music v1 Flash の 7.1 LU で、標準の YuE2-3B と RS-TW 2.0 ×0.9 はそれぞれ 7.0 です。</p></figcaption>
         </figure>
+        <!-- clean-spectrum (day-2026-12-30/clean-spectrum/card.py) -->
+        <figure class="spec-fig">
+          <a class="pic" href="/ring/spectrum/clean-floor-2-day.png" data-night="/ring/spectrum/clean-floor-2-night.png"><img class="g-day" src="/ring/spectrum/clean-floor-2-day.png" width="1440" height="900" alt="各帯域が時間の5%だけ超えるレベルと、時間の5%だけそこまで下がるレベル、60 Hz から 20 kHz、8者" loading="lazy"><img class="g-night" src="/ring/spectrum/clean-floor-2-night.png" width="1440" height="900" alt="各帯域が時間の5%だけ超えるレベルと、時間の5%だけそこまで下がるレベル、60 Hz から 20 kHz、8者" loading="lazy"></a>
+          <figcaption><h3>音はどれほど澄んでいるか：音符のあいだに残るもの</h3><p>40枚のカードの599テイクを同じ音量、−14 LUFS にそろえた。上の線は、ある帯域が時間の5%だけ超えるレベル、下の線は時間の5%だけそこまで下がるレベル、つまり音符のあいだに残るもの。点線は8者の平均。もっとも深く下がるのは MiniMax-Music3 だが、15.7 kHz で終わる。Musicful V3 は 16.7 kHz で終わる。高域の床がもっとも高いのは ACE-Step 1.5 XL で、6–16 kHz で −58.2 dBFS。私たちのものは SUNO と同じところにあり、v2 が −69.1、v1 が −64.9、SUNO が −65.6 dBFS。ただし SUNO の高域は 16 kHz より上でも開いたままで、私たちのものは曲の一部でそこが閉じる。</p></figcaption>
+        </figure>
+      </div>
+      <details class="ring-how spec-more" id="clean-sound">
+        <summary>澄み具合のすべての測定：さらに4枚の図、表、そして方法</summary>
+        <p>私たちは自分たちをほかと並べて測っている。だから私たちの欠点も、ほかの欠点と同じようにここに出ている。7者が同じ40枚のカードを歌い、その隣に標準の YuE2-3B を置いた。1枚につき2テイク、SUNO は1テイク（最初の20枚は v6、新しい20枚は v6.1 Pro）、FTW 4.6B v2 は1テイク少ない。まずカードごとにテイクを平均し、数字はどれも40枚の中央値。これは性格と欠点であって、判決ではない。裁くのは耳だ。</p>
+        <div class="spec-grid">
+        <figure class="spec-fig">
+          <a class="pic" href="/ring/spectrum/clean-bar-2-day.png" data-night="/ring/spectrum/clean-bar-2-night.png"><img class="g-day" src="/ring/spectrum/clean-bar-2-day.png" width="1440" height="900" alt="1枚のカードのいちばん静かなところを囲む6秒間のスペクトログラム、同じ音量の8者" loading="lazy"><img class="g-night" src="/ring/spectrum/clean-bar-2-night.png" width="1440" height="900" alt="1枚のカードのいちばん静かなところを囲む6秒間のスペクトログラム、同じ音量の8者" loading="lazy"></a>
+          <figcaption><h3>1枚のカードの6秒間</h3><p>カード26、カントリーの曲の、いちばん静かなところ。それぞれの最初のテイクから。カードは規則で選んだ。各者自身の中央値にもっとも近いカード、つまりいちばん普通の1枚で、いちばん見栄えのする1枚ではない。16 kHz を見てほしい。私たちのもの、ACE-Step、YuE2-3B にはそこにまっすぐな縁があり、越えるのは打音だけだ。おそらく学習曲の中の MP3 の跡だろう。Musicful V3 と MiniMax-Music3 の壁の上には何もない。</p></figcaption>
+        </figure>
+        <figure class="spec-fig">
+          <a class="pic" href="/ring/spectrum/clean-spread-2-day.png" data-night="/ring/spectrum/clean-spread-2-night.png"><img class="g-day" src="/ring/spectrum/clean-spread-2-day.png" width="1440" height="900" alt="高域の床、16 kHz より上が閉じている曲の割合、時計の跡：8者それぞれ40枚" loading="lazy"><img class="g-night" src="/ring/spectrum/clean-spread-2-night.png" width="1440" height="900" alt="高域の床、16 kHz より上が閉じている曲の割合、時計の跡：8者それぞれ40枚" loading="lazy"></a>
+          <figcaption><h3>40枚のカード、1枚に1点</h3><p>左は 6–16 kHz の高域の床。どの側でもカードどうしは 20 から 36 dB 離れているので、二者のあいだの数デシベルには意味がない。カードごとに比べると、v2 は SUNO と見分けがつかず、MiniMax-Music3 より 10.0 dB 高く、ACE-Step より 8.6 dB 低い。中央は、16 kHz より上がすっかり閉じている時間が曲のどれだけを占めるか。SUNO は 0.1%、私たちの v1 は 11.8%、v2 は 33.1% で、40枚のうち v2 が v1 より良いカードは1枚もない。右は、モデル自身の時計の跡。</p></figcaption>
+        </figure>
+        <figure class="spec-fig">
+          <a class="pic" href="/ring/spectrum/clean-clock-2-day.png" data-night="/ring/spectrum/clean-clock-2-night.png"><img class="g-day" src="/ring/spectrum/clean-clock-2-day.png" width="1440" height="900" alt="高域の包絡線のスペクトル、8 から 258 Hz、8者：25 Hz の倍数に立つ線" loading="lazy"><img class="g-night" src="/ring/spectrum/clean-clock-2-night.png" width="1440" height="900" alt="高域の包絡線のスペクトル、8 から 258 Hz、8者：25 Hz の倍数に立つ線" loading="lazy"></a>
+          <figcaption><h3>モデル自身の時計</h3><p>私たちのようなモデルは音をフレームで組み立てる。1秒に25枚で、その継ぎ目が高域にかすかな一様の震えを残す。曲の拍は曲ごとに違うところに来るが、時計はどの曲でも同じところ、25 Hz とその倍数に立つ。いちばんはっきり出るのは ACE Music v1 Flash で、周囲より 10.3 dB 高い。続いて ACE-Step 1.5 XL が 6.4、YuE2-3B が 5.8、FTW 4.6B v2 が 4.7、v1 が 4.5。SUNO と Musicful V3 はほぼ 200 Hz の線が1本だけ、MiniMax-Music3 はほとんど何もない。震えは小さく、高域のレベルの数百分の一。耳に聞こえるかどうかは、この図からはわからない。</p></figcaption>
+        </figure>
+        <figure class="spec-fig">
+          <a class="pic" href="/ring/spectrum/clean-tones-2-day.png" data-night="/ring/spectrum/clean-tones-2-night.png"><img class="g-day" src="/ring/spectrum/clean-tones-2-day.png" width="1440" height="900" alt="3 から 21 kHz の動かない音、40枚のカードを1行ずつ、8者" loading="lazy"><img class="g-night" src="/ring/spectrum/clean-tones-2-night.png" width="1440" height="900" alt="3 から 21 kHz の動かない音、40枚のカードを1行ずつ、8者" loading="lazy"></a>
+          <figcaption><h3>動かない音</h3><p>1行が1枚のカード、印は曲のあいだずっと立っている音。1行だけなら、伸ばした音符かもしれない。すべての行を縦に貫く線は、モデルのものだ。ACE Music v1 Flash には 3 から 20 kHz のあいだにそうした場所が111あり、そのうち75は、届く耳の少なくなる 16 kHz より上にある。ACE-Step 1.5 XL は67で、もっとも強いのは 12 kHz。FTW 4.6B v1 は8、YuE2-3B は6、SUNO は3、v2 は1で、どれも弱い。Musicful V3 と MiniMax-Music3 には一つもない。私たちの v2 には 20.1 kHz にもう一つあり、テイクの44%に出る。</p></figcaption>
+        </figure>
+        </div>
+        <div class="table cmp-table">
+          <table>
+            <thead><tr><th>40枚のカードの中央値</th><th translate="no" class="cmp-ftw">FTW 4.6B v2</th><th translate="no">FTW 4.6B v1</th><th translate="no">SUNO v6 · v6.1</th><th translate="no">Musicful V3</th><th translate="no">ACE Music v1 Flash</th><th translate="no">MiniMax-Music3</th><th translate="no">ACE-Step 1.5 XL</th><th translate="no">YuE2-3B</th></tr></thead>
+            <tbody>
+              <tr><td>高域の床、6–16 kHz、dBFS</td><td class="cmp-ftw">−69.1<br><small dir="ltr">−82 … −49</small></td><td>−64.9<br><small dir="ltr">−84 … −49</small></td><td>−65.6<br><small dir="ltr">−82 … −46</small></td><td>−69.5<br><small dir="ltr">−79 … −48</small></td><td>−64.4<br><small dir="ltr">−79 … −47</small></td><td>−77.1<br><small dir="ltr">−91 … −65</small></td><td>−58.2<br><small dir="ltr">−70 … −49</small></td><td>−63.9<br><small dir="ltr">−79 … −51</small></td></tr>
+              <tr><td>16 kHz より上が閉じている時間、曲の %</td><td class="cmp-ftw">33.1<br><small dir="ltr">15 … 65</small></td><td>11.8<br><small dir="ltr">2 … 30</small></td><td>0.1<br><small dir="ltr">0 … 1</small></td><td>74.3<br><small dir="ltr">49 … 86</small></td><td>8.1<br><small dir="ltr">0 … 42</small></td><td>100.0<br><small dir="ltr">100 … 100</small></td><td>41.5<br><small dir="ltr">26 … 61</small></td><td>55.9<br><small dir="ltr">30 … 72</small></td></tr>
+              <tr><td>時計の跡、dB</td><td class="cmp-ftw">4.7<br><small dir="ltr">4 … 7</small></td><td>4.5<br><small dir="ltr">3 … 7</small></td><td>1.9<br><small dir="ltr">1 … 4</small></td><td>1.8<br><small dir="ltr">1 … 2</small></td><td>10.3<br><small dir="ltr">9 … 12</small></td><td>1.1<br><small dir="ltr">1 … 2</small></td><td>6.4<br><small dir="ltr">4 … 8</small></td><td>5.8<br><small dir="ltr">3 … 8</small></td></tr>
+              <tr><td>モデル自身の動かない音、3–20 kHz</td><td class="cmp-ftw">1</td><td>8</td><td>3</td><td>0</td><td>111</td><td>0</td><td>67</td><td>6</td></tr>
+              <tr><td>上端の壁、kHz</td><td class="cmp-ftw">18.8</td><td>–</td><td>–</td><td>16.7</td><td>–</td><td>15.7</td><td>17.5</td><td>18.1</td></tr>
+              <tr><td>頂点の切れたテイク、%</td><td class="cmp-ftw">0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>21</td><td>0</td><td>0</td></tr>
+              <tr><td>トゥルーピークが 0 dBTP を超えるテイク、%</td><td class="cmp-ftw">20</td><td>42</td><td>0</td><td>11</td><td>21</td><td>89</td><td>0</td><td>40</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>小さな数字はカードの10パーセンタイルと90パーセンタイル。壁の欄のダッシュは斜面を意味する。レベルの落ち方が 500 Hz で 10 dB 未満ということ。</p>
+        <p>私たちが負けているところ。SUNO には、16 kHz より上の高域、時計の跡、そしてピークで負けている。エンジンが書き出したままで 0 dBTP を超えるのは v2 のテイクの20%、v1 の42%で、SUNO には一つもない。MiniMax-Music3 には、音符のあいだの床、時計、動かない音で負けている。その代わり相手は 15.7 kHz より上が無音で、テイクの21%で頂点が切れている。Musicful V3 には、時計と動かない音で負けている。そして 16 kHz より上で、v2 は ACE Music v1 Flash と私たち自身の v1 に負けた。</p>
+        <p>誤解のもとになること。SUNO と Musicful の曲はマスタリング済みで届き、私たちのものは生のまま。静かな小節のシェイカーやシンバルは、ここでは床に数えられる。モデルの出力を音に変えるデコーダーは、それ自身の跡を残す。v2 は三つのデコーダーで歌われ、最初の20枚に一つ、新しい20枚に二つを使ったので、その数字はモデルとデコーダーを合わせたものだ。半分ずつに分けると、v2 は 16 kHz より上の閉じた時間が 35.6 と 27.0%、時計が 4.8 と 4.5 dB。YuE2-3B の半分どうしはもっと違い、動かない音が最初の半分で63、新しい半分で9。カード34–38では、私たちの側はアクセント記号付きの歌詞で、ライバルは記号なしで歌いました。</p>
+        <p id="musicful-suno">これは私たちの仮説であり、それ以上のものではありません。Musicful V3 は API を通じて SUNO のエンジンで歌い、独自のプロンプトと後処理を加えているのではないかと考えています。時計はモデルの指紋であり、この二つは同じ指紋を持っています。ちょうど 200 Hz に一本だけの線（SUNO は 4.7 dB、Musicful は 4.0 dB）と、100 Hz のかすかな線です。ほかの六つに、この線だけが立つものはありません。私たちのモデル、YuE2-3B、二つの ACE モデルには 25 Hz おきの線が櫛のように並び、MiniMax-Music3 の線は 86 Hz と 172 Hz にあります。16.7 kHz の壁は、後からの再エンコードと合います。証明ではありません。同じ造りの別のエンジンが同じ跡を残すこともありえます。Musicful から異なる説明があれば、ここに掲載します。</p>
+        <p>それぞれの測定をどう確かめたか。作りものの曲に、わかっている欠点を入れた。−70 から −40 dBFS のノイズは 0.3 dB 以内で読めた。−80 dBFS の 12 kHz の音は見つかり、ほかには何も出なかった。3% の震えは見え、1% はかろうじて。ローパスの位置は 0.2 kHz 以内で当たった。1.5 dB 切った頂点は毎回見つかり、0.5 dB では一度も見つからなかった。16 kHz より上が閉じている割合は低めに出る。本当は70%のところが48%だった。ポンピングの測定は、それ自身の欠点に反応しなかったので捨てた。</p>
+      </details>
+      <details class="ring-how spec-more" id="psalm-strengths">
+        <summary>以前の実験：四つの強さ、一つの詩編</summary>
+        <div class="spec-grid">
         <figure class="spec-fig">
           <a class="pic" href="/ring/spectrum/psalm-day.png" data-night="/ring/spectrum/psalm-night.png"><img class="g-day" src="/ring/spectrum/psalm-day.png" width="1440" height="900" alt="ギリシャ語の詩編 22 の 1/3 オクターブ・スペクトル、Tsunami Wave の 4 つの強さで" loading="lazy"><img class="g-night" src="/ring/spectrum/psalm-night.png" width="1440" height="900" alt="ギリシャ語の詩編 22 の 1/3 オクターブ・スペクトル、Tsunami Wave の 4 つの強さで" loading="lazy"></a>
           <figcaption><h3>四つの強さ、一つの詩編</h3><p>ブラインドセット：12 枚のカードを、RS-FW 2.4 の上で Tsunami Wave の 4 つの強さで歌わせ、どの強さでも同じシードを使いました。ギリシャ語の詩編 22 では、×0.75/0.75 から ×0.8/0.8 への一歩でサブベース 20–60 Hz から 36 dB が消え、−7.9 dB から −44.3 dB になりました。歌の足もとから床が抜けたのです。12 枚全体では揺れはもっと穏やかで、サブベースは ×0.75/0.75 で −8.5 dB、ほかの 3 つで −10.4 から −11.0 dB。×0.75/0.75 は 12 枚中 6 枚でリング自身の中央値曲線に最も近く、平均距離は 4.1 dB、ほかは 4.8〜5.2 dB でした。だから 2.0.6 でスタジオの既定は ×0.75 になり（2.1.0 で私たち自身の FTW 4.6B に交代）、×0.9 は安定を約束しないほうになります。</p></figcaption>
         </figure>
-      </div>
+        </div>
+      </details>
+      <!-- /clean-spectrum -->
       <p class="ring-note">CPU 上で私たち自身のコードで測定：Welch スペクトルからの 1/3 オクターブ帯域、ラウドネスとそのレンジは ITU-R BS.1770-4 と EBU Tech 3342 に従っています。リングの表のラウドネスレンジは ffmpeg のメーターで測っており、Musicful はカードごとに 1 テイクだけなので、そちらの数値は最大 0.2 LU 高くなっています。どの図もクリックで大きく開きます。</p>
-      <p class="ring-note">これらの図は10の側を計測しています：8つは11月に計測されたもので、FTW 4.6B v1 と v2 は12月29日に同じコードで計測されました。MiniMax-Music3 と ACE-Step 1.5 XL の同じ帯域の値は、各テイク自身のパワーに対する比率として：上のリングの<a href="#ring-study">九つの生成器の表</a>と、モデルのページの調査「オーガニックとシンセティック」に。</p>
+      <p class="ring-note">図の8つの側は11月に計測されたもので、FTW 4.6B v1 と v2 は12月29日に、ACE Music v1 Flash は12月30日に、同じコードで計測されました。MiniMax-Music3 と ACE-Step 1.5 XL の同じ帯域の値は、各テイク自身のパワーに対する比率として：上のリングの<a href="#ring-study">調査の表</a>と、モデルのページの調査「オーガニックとシンセティック」に。</p>
+      <!-- ring:flash-spec -->
+      <p class="ring-note">ACE Music v1 Flash を同じコードで、最初の20枚の 40 テイク：エアの帯域で −20.0 dB、16–20 kHz で −39.1 dB、サブベース −11.2 dB、クレストファクター 17.2 dB、ラウドネスレンジ 7.1 LU。</p>
+      <!-- /ring:flash-spec -->
       <div class="ftw-doc-acts study-go"><a target="_blank" rel="noopener" class="btn main" href="https://ftw.ruachstudio.art/ja/#the-study" data-umami-event="card-spec-study">調査を読む</a> <a target="_blank" rel="noopener" class="btn" href="https://ftw.ruachstudio.art/ja/#the-study-pdf" data-umami-event="card-spec-study-pdf">PDF を読む</a></div>
     </div>
   </section>
@@ -1523,8 +1762,8 @@
       <div class="st-grid">
         <figure class="spec-fig st-fig">
           <div class="st-plot">
-            <svg class="st-svg" viewBox="0 0 640 364" role="img" aria-label="リングの十二の側について、四つの帯域でのミッドに対するサイド、中央値（dB）" data-scale="52 320 -2 -22"><line class="st-grid-line" x1="66" y1="320.0" x2="626" y2="320.0"/><text class="st-tick" x="56" y="325.0" text-anchor="end">−22</text><line class="st-grid-line" x1="66" y1="266.4" x2="626" y2="266.4"/><text class="st-tick" x="56" y="271.4" text-anchor="end">−18</text><line class="st-grid-line" x1="66" y1="212.8" x2="626" y2="212.8"/><text class="st-tick" x="56" y="217.8" text-anchor="end">−14</text><line class="st-grid-line" x1="66" y1="159.2" x2="626" y2="159.2"/><text class="st-tick" x="56" y="164.2" text-anchor="end">−10</text><line class="st-grid-line" x1="66" y1="105.6" x2="626" y2="105.6"/><text class="st-tick" x="56" y="110.6" text-anchor="end">−6</text><line class="st-grid-line" x1="66" y1="52.0" x2="626" y2="52.0"/><text class="st-tick" x="56" y="57.0" text-anchor="end">−2</text><text class="st-tick" x="56" y="26" text-anchor="end">dB</text><line class="st-grid-line" x1="136" y1="52" x2="136" y2="320"/><text class="st-range" x="136" y="350" text-anchor="middle">20–200 Hz</text><line class="st-grid-line" x1="276" y1="52" x2="276" y2="320"/><text class="st-range" x="276" y="350" text-anchor="middle">0.2–2 kHz</text><line class="st-grid-line" x1="416" y1="52" x2="416" y2="320"/><text class="st-range" x="416" y="350" text-anchor="middle">2–8 kHz</text><line class="st-grid-line" x1="556" y1="52" x2="556" y2="320"/><text class="st-range" x="556" y="350" text-anchor="middle">8–20 kHz</text><polygon class="st-band st-fwband" points="136,246.3 276,125.7 416,113.6 556,161.9 556,175.3 416,131.1 276,139.1 136,258.4"/><polyline class="st-line st-bare" data-side="bare" points="136,258.4 276,135.1 416,131.1 556,167.2"/><polyline class="st-line st-suno" data-side="suno" points="136,192.7 276,119.0 416,116.3 556,153.8"/><polyline class="st-line st-musicful" data-side="musicful" points="136,199.4 276,121.7 416,104.3 556,131.1"/><polyline class="st-line st-minimax" data-side="minimax" points="136,187.3 276,131.3 416,88.2 556,66.9"/><polyline class="st-line st-acestep" data-side="acestep" points="136,241.9 276,98.4 416,118.7 556,172.1"/><polyline class="st-line st-tw" data-side="tw" points="136,279.8 276,133.7 416,131.1 556,180.6"/><polyline class="st-line st-tw09" data-side="tw09" points="136,294.5 276,144.5 416,135.1 556,186.0"/><polyline class="st-line st-ftw st-v1" data-side="ftw1" points="136,257.0 276,132.7 416,132.1 556,144.8"/><circle class="st-dot st-bare" cx="136" cy="258.4" r="4.5"/><circle class="st-dot st-bare" cx="276" cy="135.1" r="4.5"/><circle class="st-dot st-bare" cx="416" cy="131.1" r="4.5"/><circle class="st-dot st-bare" cx="556" cy="167.2" r="4.5"/><circle class="st-dot st-suno" cx="136" cy="192.7" r="4.5"/><circle class="st-dot st-suno" cx="276" cy="119.0" r="4.5"/><circle class="st-dot st-suno" cx="416" cy="116.3" r="4.5"/><circle class="st-dot st-suno" cx="556" cy="153.8" r="4.5"/><circle class="st-dot st-musicful" cx="136" cy="199.4" r="4.5"/><circle class="st-dot st-musicful" cx="276" cy="121.7" r="4.5"/><circle class="st-dot st-musicful" cx="416" cy="104.3" r="4.5"/><circle class="st-dot st-musicful" cx="556" cy="131.1" r="4.5"/><circle class="st-dot st-minimax" cx="136" cy="187.3" r="4.5"/><circle class="st-dot st-minimax" cx="276" cy="131.3" r="4.5"/><circle class="st-dot st-minimax" cx="416" cy="88.2" r="4.5"/><circle class="st-dot st-minimax" cx="556" cy="66.9" r="4.5"/><circle class="st-dot st-acestep" cx="136" cy="241.9" r="4.5"/><circle class="st-dot st-acestep" cx="276" cy="98.4" r="4.5"/><circle class="st-dot st-acestep" cx="416" cy="118.7" r="4.5"/><circle class="st-dot st-acestep" cx="556" cy="172.1" r="4.5"/><circle class="st-dot st-tw" cx="136" cy="279.8" r="4.5"/><circle class="st-dot st-tw" cx="276" cy="133.7" r="4.5"/><circle class="st-dot st-tw" cx="416" cy="131.1" r="4.5"/><circle class="st-dot st-tw" cx="556" cy="180.6" r="4.5"/><circle class="st-dot st-tw09" cx="136" cy="294.5" r="4.5"/><circle class="st-dot st-tw09" cx="276" cy="144.5" r="4.5"/><circle class="st-dot st-tw09" cx="416" cy="135.1" r="4.5"/><circle class="st-dot st-tw09" cx="556" cy="186.0" r="4.5"/><circle class="st-dot st-ftw st-v1" cx="136" cy="257.0" r="4.5"/><circle class="st-dot st-ftw st-v1" cx="276" cy="132.7" r="4.5"/><circle class="st-dot st-ftw st-v1" cx="416" cy="132.1" r="4.5"/><circle class="st-dot st-ftw st-v1" cx="556" cy="144.8" r="4.5"/><polyline class="st-line st-ftw" data-side="ftw" points="136,235.6 276,96.2 416,78.8 556,139.1"/><circle class="st-dot st-ftw" cx="136" cy="235.6" r="4.5"/><circle class="st-dot st-ftw" cx="276" cy="96.2" r="4.5"/><circle class="st-dot st-ftw" cx="416" cy="78.8" r="4.5"/><circle class="st-dot st-ftw" cx="556" cy="139.1" r="4.5"/></svg>
-            <ul class="st-legend" translate="no"><li><i class="st-key st-ftw"></i>FTW 4.6B v2</li><li><i class="st-key st-ftw st-v1"></i>FTW 4.6B v1</li><li><i class="st-key st-suno"></i>SUNO v6</li><li><i class="st-key st-musicful"></i>Musicful V3</li><li><i class="st-key st-minimax"></i>MiniMax-Music3</li><li><i class="st-key st-acestep"></i>ACE-Step 1.5 XL</li><li><i class="st-key st-bare"></i>YuE2-3B</li><li><i class="st-key st-fwband"></i>RS-FW 0.7 · 1.5 · 2.4</li><li><i class="st-key st-tw"></i>RS-TW 2.0 ×0.75</li><li><i class="st-key st-tw09"></i>RS-TW 2.0 ×0.9</li></ul>
+            <svg class="st-svg" viewBox="0 0 640 364" role="img" aria-label="リングの各側について、四つの帯域でのミッドに対するサイド、中央値（dB）" data-scale="52 320 -2 -22"><line class="st-grid-line" x1="66" y1="320.0" x2="626" y2="320.0"/><text class="st-tick" x="56" y="325.0" text-anchor="end">−22</text><line class="st-grid-line" x1="66" y1="266.4" x2="626" y2="266.4"/><text class="st-tick" x="56" y="271.4" text-anchor="end">−18</text><line class="st-grid-line" x1="66" y1="212.8" x2="626" y2="212.8"/><text class="st-tick" x="56" y="217.8" text-anchor="end">−14</text><line class="st-grid-line" x1="66" y1="159.2" x2="626" y2="159.2"/><text class="st-tick" x="56" y="164.2" text-anchor="end">−10</text><line class="st-grid-line" x1="66" y1="105.6" x2="626" y2="105.6"/><text class="st-tick" x="56" y="110.6" text-anchor="end">−6</text><line class="st-grid-line" x1="66" y1="52.0" x2="626" y2="52.0"/><text class="st-tick" x="56" y="57.0" text-anchor="end">−2</text><text class="st-tick" x="56" y="26" text-anchor="end">dB</text><line class="st-grid-line" x1="136" y1="52" x2="136" y2="320"/><text class="st-range" x="136" y="350" text-anchor="middle">20–200 Hz</text><line class="st-grid-line" x1="276" y1="52" x2="276" y2="320"/><text class="st-range" x="276" y="350" text-anchor="middle">0.2–2 kHz</text><line class="st-grid-line" x1="416" y1="52" x2="416" y2="320"/><text class="st-range" x="416" y="350" text-anchor="middle">2–8 kHz</text><line class="st-grid-line" x1="556" y1="52" x2="556" y2="320"/><text class="st-range" x="556" y="350" text-anchor="middle">8–20 kHz</text><polygon class="st-band st-fwband" points="136,246.3 276,125.7 416,113.6 556,161.9 556,175.3 416,131.1 276,139.1 136,258.4"/><polyline class="st-line st-bare" data-side="bare" points="136,258.4 276,135.1 416,131.1 556,167.2"/><polyline class="st-line st-suno" data-side="suno" points="136,192.7 276,119.0 416,116.3 556,153.8"/><polyline class="st-line st-musicful" data-side="musicful" points="136,199.4 276,121.7 416,104.3 556,131.1"/><polyline class="st-line st-minimax" data-side="minimax" points="136,187.3 276,131.3 416,88.2 556,66.9"/><polyline class="st-line st-acestep" data-side="acestep" points="136,241.9 276,98.4 416,118.7 556,172.1"/><polyline class="st-line st-tw" data-side="tw" points="136,279.8 276,133.7 416,131.1 556,180.6"/><polyline class="st-line st-tw09" data-side="tw09" points="136,294.5 276,144.5 416,135.1 556,186.0"/><polyline class="st-line st-aceflash" data-side="aceflash" points="136,263.8 276,139.2 416,121.9 556,121.3"/><circle class="st-dot st-aceflash" cx="136" cy="263.8" r="4.5"/><circle class="st-dot st-aceflash" cx="276" cy="139.2" r="4.5"/><circle class="st-dot st-aceflash" cx="416" cy="121.9" r="4.5"/><circle class="st-dot st-aceflash" cx="556" cy="121.3" r="4.5"/><polyline class="st-line st-ftw st-v1" data-side="ftw1" points="136,257.0 276,132.7 416,132.1 556,144.8"/><circle class="st-dot st-bare" cx="136" cy="258.4" r="4.5"/><circle class="st-dot st-bare" cx="276" cy="135.1" r="4.5"/><circle class="st-dot st-bare" cx="416" cy="131.1" r="4.5"/><circle class="st-dot st-bare" cx="556" cy="167.2" r="4.5"/><circle class="st-dot st-suno" cx="136" cy="192.7" r="4.5"/><circle class="st-dot st-suno" cx="276" cy="119.0" r="4.5"/><circle class="st-dot st-suno" cx="416" cy="116.3" r="4.5"/><circle class="st-dot st-suno" cx="556" cy="153.8" r="4.5"/><circle class="st-dot st-musicful" cx="136" cy="199.4" r="4.5"/><circle class="st-dot st-musicful" cx="276" cy="121.7" r="4.5"/><circle class="st-dot st-musicful" cx="416" cy="104.3" r="4.5"/><circle class="st-dot st-musicful" cx="556" cy="131.1" r="4.5"/><circle class="st-dot st-minimax" cx="136" cy="187.3" r="4.5"/><circle class="st-dot st-minimax" cx="276" cy="131.3" r="4.5"/><circle class="st-dot st-minimax" cx="416" cy="88.2" r="4.5"/><circle class="st-dot st-minimax" cx="556" cy="66.9" r="4.5"/><circle class="st-dot st-acestep" cx="136" cy="241.9" r="4.5"/><circle class="st-dot st-acestep" cx="276" cy="98.4" r="4.5"/><circle class="st-dot st-acestep" cx="416" cy="118.7" r="4.5"/><circle class="st-dot st-acestep" cx="556" cy="172.1" r="4.5"/><circle class="st-dot st-tw" cx="136" cy="279.8" r="4.5"/><circle class="st-dot st-tw" cx="276" cy="133.7" r="4.5"/><circle class="st-dot st-tw" cx="416" cy="131.1" r="4.5"/><circle class="st-dot st-tw" cx="556" cy="180.6" r="4.5"/><circle class="st-dot st-tw09" cx="136" cy="294.5" r="4.5"/><circle class="st-dot st-tw09" cx="276" cy="144.5" r="4.5"/><circle class="st-dot st-tw09" cx="416" cy="135.1" r="4.5"/><circle class="st-dot st-tw09" cx="556" cy="186.0" r="4.5"/><circle class="st-dot st-ftw st-v1" cx="136" cy="257.0" r="4.5"/><circle class="st-dot st-ftw st-v1" cx="276" cy="132.7" r="4.5"/><circle class="st-dot st-ftw st-v1" cx="416" cy="132.1" r="4.5"/><circle class="st-dot st-ftw st-v1" cx="556" cy="144.8" r="4.5"/><polyline class="st-line st-ftw" data-side="ftw" points="136,235.6 276,96.2 416,78.8 556,139.1"/><circle class="st-dot st-ftw" cx="136" cy="235.6" r="4.5"/><circle class="st-dot st-ftw" cx="276" cy="96.2" r="4.5"/><circle class="st-dot st-ftw" cx="416" cy="78.8" r="4.5"/><circle class="st-dot st-ftw" cx="556" cy="139.1" r="4.5"/></svg>
+            <ul class="st-legend" translate="no"><li><i class="st-key st-ftw"></i>FTW 4.6B v2</li><li><i class="st-key st-ftw st-v1"></i>FTW 4.6B v1</li><li><i class="st-key st-suno"></i>SUNO v6</li><li><i class="st-key st-musicful"></i>Musicful V3</li><li><i class="st-key st-aceflash"></i>ACE Music v1 Flash</li><li><i class="st-key st-minimax"></i>MiniMax-Music3</li><li><i class="st-key st-acestep"></i>ACE-Step 1.5 XL</li><li><i class="st-key st-bare"></i>YuE2-3B</li><li><i class="st-key st-fwband"></i>RS-FW 0.7 · 1.5 · 2.4</li><li><i class="st-key st-tw"></i>RS-TW 2.0 ×0.75</li><li><i class="st-key st-tw09"></i>RS-TW 2.0 ×0.9</li></ul>
           </div>
           <figcaption><p>4 つの帯域でのミッドに対するサイド（dB、各側のテイクの中央値）。高いほど広がります。</p></figcaption>
         </figure>
@@ -1532,27 +1771,29 @@
           <table>
             <thead><tr><th rowspan="2">未加工で計測、中央値</th><th colspan="4">ミッドに対するサイド、dB</th><th rowspan="2">パノラマ、dB</th></tr>
               <tr><th>低域<br><small>20–200 Hz</small></th><th>中域<br><small>0.2–2 kHz</small></th><th>高域<br><small>2–8 kHz</small></th><th>空気感<br><small>8–20 kHz</small></th></tr></thead>
-            <tbody translate="no">
+            <tbody>
             <!-- cmp:card-stereo -->
-            <tr class="st-new"><td>FTW 4.6B v2</td><td>−15.7</td><td>−5.3</td><td>−4.0</td><td>−8.5</td><td>6.6</td></tr>
-            <tr class="st-new"><td>FTW 4.6B v1</td><td>−17.3</td><td>−8.0</td><td>−8.0</td><td>−8.9</td><td>6.7</td></tr>
-            <tr class="st-new"><td>MiniMax-Music3</td><td>−12.1</td><td>−7.9</td><td>−4.7</td><td>−3.1</td><td>10.3</td></tr>
-            <tr class="st-new"><td>ACE-Step 1.5 XL</td><td>−16.2</td><td>−5.5</td><td>−7.0</td><td>−11.0</td><td>6.0</td></tr>
-            <tr><td>SUNO v6</td><td>−12.5</td><td>−7.0</td><td>−6.8</td><td>−9.6</td><td>6.4</td></tr>
-            <tr><td>Musicful V3</td><td>−13.0</td><td>−7.2</td><td>−5.9</td><td>−7.9</td><td>6.6</td></tr>
-            <tr><td>YuE2-3B</td><td>−17.4</td><td>−8.2</td><td>−7.9</td><td>−10.6</td><td>6.4</td></tr>
-            <tr><td>RS-FW 0.7</td><td>−17.2</td><td>−8.5</td><td>−7.3</td><td>−10.9</td><td>5.9</td></tr>
-            <tr><td>RS-FW 1.5</td><td>−17.4</td><td>−7.5</td><td>−6.6</td><td>−10.2</td><td>6.3</td></tr>
-            <tr><td>RS-FW 2.4</td><td>−16.5</td><td>−8.0</td><td>−7.9</td><td>−11.2</td><td>6.4</td></tr>
-            <tr><td>RS-TW 2.0 ×0.75</td><td>−19.0</td><td>−8.1</td><td>−7.9</td><td>−11.6</td><td>6.0</td></tr>
-            <tr><td>RS-TW 2.0 ×0.9</td><td>−20.1</td><td>−8.9</td><td>−8.2</td><td>−12.0</td><td>5.9</td></tr>
+            <tr class="st-new"><td translate="no">FTW 4.6B v2</td><td>−15.7</td><td>−5.3</td><td>−4.0</td><td>−8.5</td><td>6.6</td></tr>
+            <tr class="st-new"><td translate="no">FTW 4.6B v1</td><td>−17.3</td><td>−8.0</td><td>−8.0</td><td>−8.9</td><td>6.7</td></tr>
+            <tr><td translate="no">SUNO v6</td><td>−12.5</td><td>−7.0</td><td>−6.8</td><td>−9.6</td><td>6.4</td></tr>
+            <tr><td translate="no">Musicful V3</td><td>−13.0</td><td>−7.2</td><td>−5.9</td><td>−7.9</td><td>6.6</td></tr>
+            <tr><td translate="no">ACE Music v1 Flash</td><td>−17.8</td><td>−8.5</td><td>−7.2</td><td>−7.2</td><td>5.5</td></tr>
+            <tr><td translate="no">MiniMax-Music3</td><td>−12.1</td><td>−7.9</td><td>−4.7</td><td>−3.1</td><td>10.3</td></tr>
+            <tr><td translate="no">ACE-Step 1.5 XL</td><td>−16.2</td><td>−5.5</td><td>−7.0</td><td>−11.0</td><td>6.0</td></tr>
+            <tr><td translate="no">YuE2-3B</td><td>−17.4</td><td>−8.2</td><td>−7.9</td><td>−10.6</td><td>6.4</td></tr>
+            <tr class="rf-tr"><th colspan="6"><button type="button" class="rf-row" data-rf="tw tw09 fw24 fw15 fw" aria-expanded="true" data-umami-event="ring-fold"><svg class="rf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg><bdi class="rf-n">5</bdi><bdi class="rf-in"><span class="rf-label">3B の RS ファインチューン</span><bdi class="rf-now" translate="no"></bdi></bdi></button></th></tr>
+            <tr class="rs"><td translate="no">RS-TW 2.0 ×0.75</td><td>−19.0</td><td>−8.1</td><td>−7.9</td><td>−11.6</td><td>6.0</td></tr>
+            <tr class="rs"><td translate="no">RS-TW 2.0 ×0.9</td><td>−20.1</td><td>−8.9</td><td>−8.2</td><td>−12.0</td><td>5.9</td></tr>
+            <tr class="rs"><td translate="no">RS-FW 2.4</td><td>−16.5</td><td>−8.0</td><td>−7.9</td><td>−11.2</td><td>6.4</td></tr>
+            <tr class="rs"><td translate="no">RS-FW 1.5</td><td>−17.4</td><td>−7.5</td><td>−6.6</td><td>−10.2</td><td>6.3</td></tr>
+            <tr class="rs"><td translate="no">RS-FW 0.7</td><td>−17.2</td><td>−8.5</td><td>−7.3</td><td>−10.9</td><td>5.9</td></tr>
       <!-- /cmp:card-stereo -->
             </tbody>
           </table>
         </div>
       </div>
       <p class="ring-note st-read">私たちのマージは、中域と高域を標準の YuE2-3B と同じところに保ち、差はどれも 1.3 dB 以内です。RS-TW 2.0 は両端が少し狭く、×0.75 は低域で 1.6 dB、空気感で 1.0 dB、パノラマで 0.4 dB、×0.9 は 2.7、1.4、0.5 dB 狭くなります。SUNO v6 と Musicful V3 は低域を標準の YuE2-3B より 4.9 dB と 4.4 dB 広げています。</p>
-      <p class="ring-note st-new-note">最初の四行とその線は、後日同じ方法で計測されました：FTW 4.6B v1 の 60 テイク、MiniMax-Music3 と ACE-Step 1.5 XL の各 40 テイクは 12月2日に調査「オーガニックとシンセティック」のために、FTW 4.6B v2 の 40 テイクは 12月28日に計測されました。その他の行は11月5日のものです。MiniMax-Music3 は上の帯域で最も広く、8–20 kHz でサイドがミッドより 3.1 dB 低いだけで、パノラマは 10.3 dB 振れます。他のすべての側は 5.9〜6.7 dB です。FTW 4.6B v1 は元の YuE2-3B の低域と中域を保ち、エアを 1.7 dB 広く開きます。FTW 4.6B v2 は中域と高域で最も広く、ミッドよりそれぞれ 5.3 dB と 4.0 dB 低くなっています。ACE-Step 1.5 XL は中域でそれに迫ります。</p>
+      <p class="ring-note st-new-note">五つの側とその線は、後日同じ方法で計測されました：FTW 4.6B v1 の 60 テイク、MiniMax-Music3 と ACE-Step 1.5 XL の各 40 テイクは 12月2日に調査「オーガニックとシンセティック」のために、FTW 4.6B v2 の 40 テイクは 12月28日に、ACE Music v1 Flash の 40 テイクは 12月30日に計測されました。その他の行は11月5日のものです。MiniMax-Music3 は上の帯域で最も広く、8–20 kHz でサイドがミッドより 3.1 dB 低いだけで、パノラマは 10.3 dB 振れます。他のすべての側は 5.5〜6.7 dB です。FTW 4.6B v1 は元の YuE2-3B の低域と中域を保ち、エアを 1.7 dB 広く開きます。FTW 4.6B v2 は中域と高域で最も広く、ミッドよりそれぞれ 5.3 dB と 4.0 dB 低くなっています。ACE-Step 1.5 XL は中域でそれに迫ります。</p>
       <p class="ring-note st-ear">Viktor の耳には、RS-TW 2.0 の狭まった両端は失われたステレオではなく、より落ち着いた響きに聞こえます。標準の YuE2-3B はギターを片方のチャンネルに 15〜20 秒とどめることがよくあります。</p>
       <p class="ring-note st-how">CPU 上の自前のコードで測りました。各テイクの最初の 240 秒について 50 ms ごとに 4096 点の短時間スペクトルを取り、ミッドとサイドは (L+R)/2 と (L−R)/2、パノラマは 200 Hz – 8 kHz でのチャンネル間のレベル差から、テイクの最大音量から 40 dB 以内の瞬間で求めています。</p>
     </div>
@@ -1644,8 +1885,18 @@
   <section id="next">
     <div class="wrap">
       <h2>これから</h2>
-      <p class="sub">2.2.3 は、私たちが毎日自分の曲と朗読を作っている Studio です。2.3.0 以降に向けて進んでいる大きな部分はこちら。</p>
+      <p class="sub">2.2.3 は公開済みで、私たちは毎日その中で自分の曲と朗読を作っています。2.2.4 はもうすぐです。そのあとに、2.3.0 以降の大きな部分が続きます。</p>
+      <h3>2.2.4、もうすぐ</h3>   <!-- 30.12.2026, HERESY 3585: what stands in the CHANGELOG's 2.2.4; once it is out, these go and its name takes 2.2.3's place above -->
       <ul class="feats">
+        <li><b>放送局のリスナー用ページが成長しました。</b>色がページを照らす大きなカバー、曲がどこまで進んだかを示すリング、曲の作られ方、スリープタイマー、そして直近 10 曲に贈れるハート。あなたには、キューの検索と訪問カウンター。</li>
+        <li><b>放送局の司会者。</b>オンにすると、1 時間に 2、3 回、曲の間にひとことふたこと話します。13 言語のどれでも、または 2 つの言語を交互に。</li>
+        <li><b>AMD、計測しました。</b>Radeon RX 7900 XTX で FTW 4.6B（BF16）の 1 曲が、<em>AMD: 新しい経路</em>をオンにすると 545 秒ではなく 296 秒でした。スイッチは、あなたが入れるまでオフのままです。</li>
+        <li><b>AppImage はホームフォルダーに触れません。</b>Python パッケージをそこへ入れることはもうなく、どのツールに git からのインストールが必要かを言葉で伝えます。</li>
+        <li><b>ガイドが全言語でそろいました。</b>リール、用意されたルック、<em>おまかせ撮影</em>、放送局の説明が 13 言語すべてにあります。</li>
+      </ul>
+      <h3>2.3.0 以降</h3>
+      <ul class="feats">
+        <li><b>ガイドツアーをすべての人に。</b>今は英語とロシア語ですべての部屋を案内します。Studio のほかの言語が続きます。</li>
         <li><b>朗読、さらに。</b>章付きの一つのファイルとしてダウンロードできる本、一部だけの編集と本全体を仕上げ師へ、そして文脈から母音を補って読むヘブライ語。</li>
         <li><b>DAW、さらに。</b>2.2.0 から「DAW: next features」の裏にある機能を実験から正式へ：あなたの DAW から戻ってきたステム、MIDI キーボードで弾くノートのレーン、DAW の中でテイクの一部を歌い直すこと。そしてプロジェクトにまだ必要な REAPER と Bitwig でのクラッシュテスト。</li>
         <li><b>映像師、さらに。</b>1 ショットを何テイクか撮って一番良いものを残すこと、そしてショットの最後のフレームを次のショットへ引き継ぐこと。</li>
@@ -1982,6 +2233,7 @@
   </div>
   <div class="wrap">
     <div class="foot-by">ルアハ・スタジオ · 2.2.3 · <a target="_blank" rel="noopener" href="https://igr.bible">igr.bible</a> の作品</div> <div class="links"><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a target="_blank" rel="noopener" href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Awesome-YUE2" title="YuE2 コミュニティが作ったものすべてを集めた、私たちの厳選リスト">Awesome YUE2</a><a target="_blank" rel="noopener" href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">変更履歴</a><a href="/open-source-suno-alternative/">SUNOのオープンな代替</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a><a target="_blank" rel="noopener" href="https://buy.stripe.com/cNi4gz39t2R77bT6ey67S02">Studio を支援</a></div>
+    <p class="foot-ind">Ruach Studio は独立したプロジェクトです。m-a-p とは提携関係になく、m-a-p の承認も受けていません。私たちのファインチューンと拡張モデルは、m-a-p が公開した重みを土台にしています。つながりはそれだけです。</p>
   </div>
 </footer>
 
@@ -2027,6 +2279,58 @@
   })();
 </script>
 <div id="lb-words" hidden><span data-w="close" title="閉じる"></span><span data-w="zoom" title="原寸表示：ドラッグで動かし、もう一度クリックで画面に合わせる"></span><span data-w="prev" title="前の画像"></span><span data-w="next" title="次の画像"></span><span data-w="dialog" title="画像を全画面で"></span></div>   <!-- 12.11.2026: the lightbox's words, translated with the page -->
+<script>
+  // ring:fold
+  // 30.12.2026: the Ring's fold (Viktor: «3B файнтюны схлопывая в вертикальный аккордион»). Every strip [data-rf], in the deck, in the player, over or in each table, is one switch: rf-shut on <html>, kept in ruach.ring.fold; the named rows [data-rg] each by itself, the open ones
+  // kept in ruach.ring.rows. The row that is looked at stays where it is on the screen. The player says what sounds («ruach:ring-side»), and a strip that hides it is lit and names it. Written once, in the card's template; ring_tables.py copies it to the model's page
+  (function () {
+    var R = document.documentElement, SIDE = "ruach.ring.fold", ROWS = "ruach.ring.rows";
+    if (!R.classList.contains("rf")) return;
+    var all = function (q, box) { return Array.prototype.slice.call((box || document).querySelectorAll(q)); };
+    var keep = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, kept = function (k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+    function tell() { var open = !R.classList.contains("rf-shut"); all("[data-rf]").forEach(function (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); }); }
+    function still(by, change) {
+      var seen = function (e) { var r = e.getBoundingClientRect(); return r.height > 0 && r.bottom > 130 && r.top < innerHeight && (!e.checkVisibility || e.checkVisibility()); }, box = by && by.closest(".rt, .ring-deck, table"), at = null;
+      if (by && !by.classList.contains("rf-strip") && !by.classList.contains("rb-fold") && seen(by)) at = by;
+      if (!at && box) at = all(".ring-card, tbody tr:not(.rs)", box).filter(seen)[0] || null;
+      if (!at) {      // pressed in the player: whatever is read in the middle of the window, here or far from the Ring
+        var mid = innerHeight / 2, far = function (e) { var r = e.getBoundingClientRect(); return r.top > mid ? r.top - mid : r.bottom < mid ? mid - r.bottom : r.height / 1e4; };
+        at = all(".ring-card, tbody tr:not(.rs), main h2, main h3, main p, main li, main figure, footer, footer p, footer li").filter(seen).map(function (e) { return [far(e), e]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; })[0] || null;
+      }
+      var was = at && at.getBoundingClientRect().top; if (at) R.style.overflowAnchor = "none"; R.classList.add("rf-moved"); change();      // with nothing to hold by, the browser's own anchor is left to it
+      if (at) window.scrollBy({ top: at.getBoundingClientRect().top - was, behavior: "instant" });
+      setTimeout(function () { R.style.overflowAnchor = ""; R.classList.remove("rf-moved"); }, 400);
+    }
+    function set(open, by) { still(by, function () { R.classList.toggle("rf-shut", !open); tell(); }); keep(SIDE, open ? "open" : "shut"); }
+    function rows(b, open) { var t = document.getElementById(b.dataset.rg); if (t) t.classList.toggle("open", open); b.setAttribute("aria-expanded", open ? "true" : "false"); }
+    // a link to a folded thing opens it and keeps nothing: the five (#ring-finetunes), the fine print (#ring-how), a named fold of rows (#t20-noise); on a fresh page, by a press (the same link twice too), by the address
+    function led(hash) {
+      var e = null, did = false, g, d, b; try { e = document.getElementById(decodeURIComponent(hash.slice(1))); } catch (x) {} if (!e) return null;
+      if (e.id === "ring-finetunes" && R.classList.contains("rf-shut")) { R.classList.remove("rf-shut"); tell(); did = true; }
+      d = e.closest(".ring-how"); if (d && !d.open) { d.open = true; did = true; }
+      g = e.closest(".rg-body"); b = g && document.querySelector('[data-rg="' + g.id + '"]'); if (b && !g.classList.contains("open")) { rows(b, true); did = true; }
+      return did ? e : null;
+    }
+    var was = " " + kept(ROWS) + " "; all("[data-rg]").forEach(function (b) { rows(b, was.indexOf(" " + b.dataset.rg + " ") >= 0); });
+    document.addEventListener("click", function (e) {
+      var g = e.target.closest("[data-rg]"), b = e.target.closest("[data-rf]") || (e.target.closest(".rf-col, .ring-fold") || { querySelector: function () {} }).querySelector("[data-rf]");
+      if (g) { still(g, function () { rows(g, g.getAttribute("aria-expanded") !== "true"); }); keep(ROWS, all('[data-rg][aria-expanded="true"]').map(function (x) { return x.dataset.rg; }).join(" ")); }
+      else if (b || e.target.closest(".rf-col")) set(R.classList.contains("rf-shut"), b || e.target.closest(".rt").querySelector(".rf-strip"));
+      else { var a = e.target.closest("a[href]"); if (a && a.hash && a.host === location.host && a.pathname === location.pathname) led.by = led(a.hash); }
+    });
+    window.addEventListener("ruach:ring-side", function (e) {
+      var d = e.detail || {};
+      all("[data-rf]").forEach(function (b) {
+        var on = !!d.side && (" " + b.dataset.rf + " ").indexOf(" " + d.side + " ") >= 0; b.classList.toggle("lit", on); b.querySelector(".rf-now").textContent = on ? d.name : "";
+        if (b.parentNode.classList.contains("ring-fold")) b.parentNode.classList.toggle("lit", on);
+      });
+    });
+    window.addEventListener("hashchange", function () { var e = led(location.hash) || led.by; led.by = null; if (e && "#" + e.id === location.hash) e.scrollIntoView(); });      // opened just now: the way there is taken again, the page is another height
+    tell(); if (location.hash) led(location.hash);
+  })();
+  // /ring:fold
+</script>
+
 <script src="../assets/wavesurfer.min.js"></script>
 <script>
   // the pictures open over the page: ‹ › and the arrow keys through them, Esc or a click beside to close
@@ -2157,16 +2461,17 @@
   (function () {
     var deck = document.getElementById("ring-deck"), bar = document.getElementById("ring-bar");
     if (!deck || !bar || !window.WaveSurfer) return;
-    // 02.12.2026 (Viktor's order): FTW 4.6B's three takes (NN-ftw1…3, the longest first), our fine-tunes TW before FW, the stock YuE2-3B, Musicful, SUNO,
-    // then MiniMax-Music3 and ACE-Step 1.5 XL (NN-minimax, NN-acestep, their B as -s2); a side's third word is its short name in the player's row
-    // 28.12.2026, the Ring of forty: v2's two takes first (NN-v2-1, NN-v2-2, the teaser's own files); cards 26–49 (data-part="new") were sung by SUNO v6.1 Pro,
+    // 30.12.2026 (Viktor: «Главное, наша 4.6B vs проприетарные и чужие»): FTW 4.6B v2's takes (NN-v2-1, NN-v2-2, the teaser's own files) and v1's (NN-ftw1…3, the longest first), the services SUNO and Musicful, the open models (NN-aceflash, NN-minimax,
+    // NN-acestep, NN-bare, their second takes as -s2), and last our fine-tunes of 3B, folded into one strip (class «rs», the script ring:fold). The deck has the sides its head names (ring_tables.py writes it from ring.json); a side's third word is its short name
+    // in the player's row. Cards 26–49 (data-part="new") were sung by SUNO v6.1 Pro,
     // have two takes of v1, and RS-TW 2.0 ×0.75 there has only Standard
     var SIDES = [["v2-1", "FTW 4.6B v2 · 1", "v2 · 1"], ["v2-2", "FTW 4.6B v2 · 2", "v2 · 2"], ["ftw1", "FTW 4.6B v1 · 1", "v1 · 1"], ["ftw2", "FTW 4.6B v1 · 2", "v1 · 2"], ["ftw3", "FTW 4.6B v1 · 3", "v1 · 3"],
-      ["tw", "RS-TW 2.0 ×0.75", "TW ×0.75"], ["tw09", "RS-TW 2.0 ×0.9", "TW ×0.9"], ["fw24", "RS-FW 2.4", "FW 2.4"], ["fw15", "RS-FW 1.5", "FW 1.5"], ["fw", "RS-FW 0.7", "FW 0.7"],
-      ["bare", "YuE2-3B", "YuE2-3B"], ["musicful", "Musicful V3", "Musicful"], ["suno", "SUNO", "SUNO"], ["minimax", "MiniMax-Music3", "MiniMax-Music3"], ["acestep", "ACE-Step 1.5 XL SFT", "ACE-Step"]];
-    var GROUPS = [["ring-ftw-icons ring-v2-icons", 0, 2], ["ring-ftw-icons ring-v1-icons", 2, 5], ["ring-ours-icons", 5, 10], ["ring-theirs-icons", 10, 15]];
+      ["suno", "SUNO", "SUNO"], ["musicful", "Musicful V3", "Musicful"], ["aceflash", "ACE Music v1 Flash", "ACE Music v1 Flash"], ["minimax", "MiniMax-Music3", "MiniMax-Music3"], ["acestep", "ACE-Step 1.5 XL SFT", "ACE-Step"], ["bare", "YuE2-3B", "YuE2-3B"],
+      ["tw", "RS-TW 2.0 ×0.75", "TW ×0.75"], ["tw09", "RS-TW 2.0 ×0.9", "TW ×0.9"], ["fw24", "RS-FW 2.4", "FW 2.4"], ["fw15", "RS-FW 1.5", "FW 1.5"], ["fw", "RS-FW 0.7", "FW 0.7"]]
+      .filter(function (s) { return deck.querySelector('.ring-head [data-side="' + s[0] + '"]'); });
+    var GROUPS = [["g-ftw", "v2-1 v2-2"], ["g-ftw g-v1", "ftw1 ftw2 ftw3"], ["g-serv", "suno musicful"], ["g-open", "aceflash minimax acestep bare"], ["g-rs rs", "tw tw09 fw24 fw15 fw"]], RS = { tw: 1, tw09: 1, fw24: 1, fw15: 1, fw: 1 };
     var FTW = { "v2-1": 1, "v2-2": 1, ftw1: 1, ftw2: 1, ftw3: 1 }, OURS = { "v2-1": 1, "v2-2": 1, ftw1: 1, ftw2: 1, ftw3: 1, fw: 1, fw15: 1, fw24: 1, tw: 1, tw09: 1 };
-    var SEEDED = { bare: 1, fw: 1, fw15: 1, fw24: 1, tw: 1, tw09: 1, minimax: 1, acestep: 1, musicful: 1 }, BASE = "/ring/", seed = 1, loaded = false;   // the open models sung twice: seed 1 or 2 (NN-side-s2), kept from card to card
+    var SEEDED = { bare: 1, fw: 1, fw15: 1, fw24: 1, tw: 1, tw09: 1, aceflash: 1, minimax: 1, acestep: 1, musicful: 1 }, BASE = "/ring/", seed = 1, loaded = false;   // the open models sung twice: seed 1 or 2 (NN-side-s2), kept from card to card
     // 11.11.2026 (Viktor: «дефолтно выставил x3 v1 в таблице-витрине, а остальные варианты с VAE декодами разместил бы переключателем под плеером или в самом плеере»):
     // RS-TW 2.0 ×0.75 plays through our decoder RS x3 v1 by default (NN-tw-x3v1[-s2], listed in vae.json beside ring.json, the same latents decoded again);
     // the switch beside the seeds gives RS x3 v2 (NN-tw-x3v2[-s2]) and Standard (the take as first published, NN-tw[-s2]), kept from card to card and
@@ -2196,26 +2501,30 @@
     var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
     var chip = function (n, s, go, icon) {
       var b = document.createElement("button");
-      b.type = "button"; b.className = "ring-chip" + (OURS[s[0]] ? " ours" : "") + (FTW[s[0]] ? " ftw" : "") + (icon ? " ring-chip-icon" : "");
+      b.type = "button"; b.className = "ring-chip" + (RS[s[0]] && !icon ? " rs" : "") + (OURS[s[0]] ? " ours" : "") + (FTW[s[0]] ? " ftw" : "") + (icon ? " ring-chip-icon" : "");
       if (icon) { b.innerHTML = '<span class="rci-dot">' + ICON + '</span>' + (s[0] === "suno" ? '<span class="rci-ver" aria-hidden="true">' + sunoOf(n) + '</span>' : ""); b.title = labelOf(n, s[0]); b.setAttribute("aria-label", b.title); }
       else { b.textContent = s[2] || s[1]; if (s[2] && s[2] !== s[1]) { b.title = s[1]; b.setAttribute("aria-label", s[1]); } }
       b.dataset.n = n; b.dataset.side = s[0];
       b.addEventListener("click", go);
       return b;
     };
-    // the list's rows as round icons in groups (02.12.2026; v2's own since 28.12.2026): FTW 4.6B's three takes, ours behind the amber line, the rest behind a quiet one
+    // the list's rows as round icons in groups (02.12.2026), the head's own
     cards.forEach(function (c) {
       var box = c.querySelector(".ring-sides");
       GROUPS.forEach(function (g) {
-        var span = document.createElement("span");
-        span.className = g[0];
-        SIDES.slice(g[1], g[2]).forEach(function (s) { span.appendChild(chip(c.dataset.n, s, function () { play(c.dataset.n, s[0]); }, true)); });
+        var span = document.createElement("span"), of = SIDES.filter(function (s) { return (" " + g[1] + " ").indexOf(" " + s[0] + " ") >= 0; });
+        span.className = "ring-g " + g[0]; span.style.flexGrow = of.length;
+        of.forEach(function (s) { span.appendChild(chip(c.dataset.n, s, function () { play(c.dataset.n, s[0]); }, true)); });
         box.appendChild(span);
       });
     });
     // the bar's own row of sides keeps its names in words, short ones since the thirteen (the whole name in its title)
     var rbSides = document.getElementById("rb-sides");
-    SIDES.forEach(function (s) { rbSides.appendChild(chip("", s, function () { if (cur.n) play(cur.n, s[0]); })); });
+    var strip = deck.querySelector(".ring-fold [data-rf]");      // the strip stands in this row too, before the five it folds
+    SIDES.forEach(function (s) {
+      if (strip && s[0] === "tw") { var f = strip.cloneNode(true); f.className = "ring-chip rb-fold"; rbSides.appendChild(f); }
+      rbSides.appendChild(chip("", s, function () { if (cur.n) play(cur.n, s[0]); }));
+    });
     var seedBox = document.getElementById("rb-seed");
     var seedWord = function () { var b = seedBox && seedBox.querySelector('[data-seed="' + seed + '"]'); return b ? b.textContent : "seed " + seed; };
     var vaeBox = document.getElementById("rb-vae");
@@ -2282,6 +2591,7 @@
       vaeOk = true; avail(); mark();
     }).catch(function () { if (vaeBox) vaeBox.hidden = true; if (vdeck) vdeck.hidden = true; var tb = document.getElementById("vae-tracks-open"); if (tb) tb.hidden = true; });
     function mark() {
+      window.dispatchEvent(new CustomEvent("ruach:ring-side", { detail: { side: cur.side, name: cur.side ? labelOf(cur.n, cur.side) : "" } }));      // a strip that hides it is lit and names it
       Array.prototype.forEach.call(document.querySelectorAll(".ring-chip"), function (b) {
         b.classList.toggle("on", b.dataset.side === cur.side && (b.dataset.n === cur.n || b.dataset.n === ""));
       });
@@ -2298,14 +2608,14 @@
         vtell();
       }
       // the bar's names: SUNO's with its version on this card, a side the card does not have switched off
-      Array.prototype.forEach.call(rbSides.querySelectorAll(".ring-chip"), function (b) {
+      Array.prototype.forEach.call(rbSides.querySelectorAll(".ring-chip[data-side]"), function (b) {
         if (b.dataset.side === "suno") { b.title = labelOf(cur.n, "suno"); b.setAttribute("aria-label", b.title); b.textContent = b.title; }
         if (loaded) b.disabled = !!cur.n && !info[fileOf(cur.n, b.dataset.side)];
       });
     }
     function play(n, side) {
       if (loaded && !info[fileOf(n, side)]) return;
-      var key = fileOf(n, side), s = info[key];
+      var key = fileOf(n, side), s = info[key], stem = s && s.file ? s.file.replace(/\.mp3$/, "") : key;   // 30.12.2026: the file is the one ring.json names (our takes of cards 34–38 with their stresses set are NN-side[-s2]-stress; what they replaced keeps its name)
       if (cur.n === n && cur.side === side && cur.key === key) { audio.paused ? audio.play() : audio.pause(); return; }
       var at = cur.n === n ? audio.currentTime : 0, card = deck.querySelector('.ring-card[data-n="' + n + '"]');
       cur = { n: n, side: side, key: key };
@@ -2325,8 +2635,8 @@
           EXT = ".mp3"; load(last);
         });
       }
-      var go = function (peaks) { last = { key: key, peaks: peaks, at: at, seconds: s ? s.seconds : undefined }; load(last); };
-      fetch(BASE + key + ".json" + V).then(function (r) { return r.json(); }).then(go, function () { go(null); });
+      var go = function (peaks) { last = { key: stem, peaks: peaks, at: at, seconds: s ? s.seconds : undefined }; load(last); };
+      fetch(BASE + stem + ".json" + V).then(function (r) { return r.json(); }).then(go, function () { go(null); });
     }
     function load(l) {
       ws.load(BASE + l.key + EXT + V, l.peaks ? [l.peaks] : undefined, l.seconds).then(function () {
@@ -2348,6 +2658,7 @@
       if (bar.hidden || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target || {}).tagName || "")) return;
       var lb = document.querySelector(".lb"); if (lb && !lb.hidden) return;
       if (e.target && e.target.closest && e.target.closest("#teaser, #dozen")) return;   // 26.11.2026: the teaser's own buttons and wave; 27.12.2026: the dozen's too
+      if (e.key === " " && e.target && e.target.closest && e.target.closest("[data-rf], [data-rg], summary")) return;   // 30.12.2026: the space bar on a fold is the fold's
       if (e.key === " ") { e.preventDefault(); audio.paused ? audio.play() : audio.pause(); }
       else if (/^[1-9]$/.test(e.key)) play(cur.n, SIDES[+e.key - 1][0]);
       else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); ws.setTime(Math.max(0, audio.currentTime + (e.key === "ArrowLeft" ? -5 : 5))); }
@@ -2369,12 +2680,12 @@
     var deck = document.getElementById("tz-deck"), list = document.getElementById("tz-list"), cv = document.getElementById("tz-wave");
     var big = document.getElementById("tz-big"), now = document.getElementById("tz-now"), time = document.getElementById("tz-time"), takes = document.getElementById("tz-takes");
     if (!deck || !list || !cv || !cv.getContext) return;
-    var CARDS = [["01",[168.4,165.0]],["02",[156.0,191.6]],["03",[141.9,144.0]],["05",[131.5,124.7]],["07",[169.6,184.7]],["08",[182.1,127.8]],["09",[95.9,83.6]],["10",[154.9,210.6]],["11",[91.6,93.6]],["13",[212.8,138.2]],["15",[133.5,134.6]],["17",[117.3,134.2]],["18",[210.9,178.8]],["19",[148.9,100.8]],["20",[124.0,121.6]],["21",[114.6,95.5]],["22",[94.3,99.9]],["23",[91.2,151.7]],["24",[170.6,193.7]],["25",[179.2,187.8]],["26",[146.3,152.2]],["27",[138.0,219.6]],["30",[142.0,122.2]],["31",[121.1,118.4]],["34",[169.0,139.6]],["35",[179.9,195.9]],["36",[186.0,149.4]],["37",[110.6,89.7]],["38",[182.4,203.0]],["39",[173.9,175.9]],["40",[195.8,199.8]],["41",[81.8,113.5]],["42",[101.6,107.0]],["43",[210.6,216.5]],["44",[177.8,174.2]],["45",[73.2,92.6]],["46",[166.0,120.0]],["47",[239.2,185.3]],["48",[154.5,215.4]],["49",[168.2,156.7]]];   // 13.12.2026: v2's two takes a card (/ring/NN-v2-K.*)
+    var CARDS = [["01",[168.4,165.0]],["02",[156.0,191.6]],["03",[141.9,144.0]],["05",[131.5,124.7]],["07",[169.6,184.7]],["08",[182.1,127.8]],["09",[95.9,83.6]],["10",[154.9,210.6]],["11",[91.6,93.6]],["13",[212.8,138.2]],["15",[133.5,134.6]],["17",[117.3,134.2]],["18",[210.9,178.8]],["19",[148.9,100.8]],["20",[124.0,121.6]],["21",[114.6,95.5]],["22",[94.3,99.9]],["23",[91.2,151.7]],["24",[170.6,193.7]],["25",[179.2,187.8]],["26",[146.3,152.2]],["27",[138.0,219.6]],["30",[142.0,122.2]],["31",[121.1,118.4]],["34",[191.9,170.9],"-stress"],["35",[170.2,159.8],"-stress"],["36",[150.1,160.0],"-stress"],["37",[134.9,92.3],"-stress"],["38",[215.8,139.8],"-stress"],["39",[173.9,175.9]],["40",[195.8,199.8]],["41",[81.8,113.5]],["42",[101.6,107.0]],["43",[210.6,216.5]],["44",[177.8,174.2]],["45",[73.2,92.6]],["46",[166.0,120.0]],["47",[239.2,185.3]],["48",[154.5,215.4]],["49",[168.2,156.7]]];   // 13.12.2026: v2's two takes a card (/ring/NN-v2-K.*)
     // 19.12.2026: BASE went with the v1 teaser's line on 13.12, and the v2 teaser stayed silent
     var audio = new Audio(), EXT = audio.canPlayType('audio/ogg; codecs="opus"') ? ".opus" : ".mp3", BASE = "/ring/", V = "?v=1228";
     var cur = CARDS[0][0], take = 1, started = false, peaks = {}, rows = [], raf = 0;
     audio.preload = "none";
-    var key = function (n) { return n + "-v2-" + take; };   // 13.12.2026: v2
+    var key = function (n) { var c = CARDS.filter(function (c) { return c[0] === n; })[0]; return n + "-v2-" + take + (c && c[2] || ""); };   // 13.12.2026: v2; 30.12.2026: cards 34–38 sung with their stresses set, «-stress»
     var decOf = function (n) { return n === "25" || n > "45" ? "x3 v3.2" : n > "25" ? "x3 v2" : "256 chain"; }, dec = deck.querySelector(".tz-dec");   // 28.12.2026: the new twenty   // 27.12.2026: the takes decoded by x3 v3.2 (the v2 card's ring/manifest.json), the rest by the 256 chain
     var say = function (w) { var e = document.getElementById("tz-say-" + w); return e ? e.textContent.trim() : w; };
     var fmt = function (t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); };
@@ -2641,15 +2952,15 @@
     </div>
   </div>
 </div>
-<div class="vocab-modal" id="vocab-modal" hidden role="dialog" aria-modal="true" aria-label="Tsunami Wave とファーストウェーブの語彙">
+<div class="vocab-modal" id="vocab-modal" hidden role="dialog" aria-modal="true" aria-label="FTW 4.6B、Tsunami Wave、ファーストウェーブの語彙">
   <div class="vocab-panel">
-    <div class="vocab-head"><b>Tsunami Wave とファーストウェーブの語彙</b><button type="button" id="vocab-close" aria-label="閉じる">×</button></div>
-    <iframe id="vocab-frame" title="Tsunami Wave とファーストウェーブの語彙"></iframe>
+    <div class="vocab-head"><b>FTW 4.6B、Tsunami Wave、ファーストウェーブの語彙</b><button type="button" id="vocab-close" aria-label="閉じる">×</button></div>
+    <iframe id="vocab-frame" title="FTW 4.6B、Tsunami Wave、ファーストウェーブの語彙"></iframe>
   </div>
 </div>
 <script>
   // the windows over the page, one code for all since 27.12.2026 (the three older ones lost the keyboard's focus, and Esc from inside their pages):
-  // HERESY 1801, the vocabulary (its page in the card's language, both waves, opening on the Tsunami Wave); 11.11.2026 (Viktor: «попап оверлеем учёный
+  // HERESY 1801, the vocabulary (its page in the card's language, all its sets, opening on that of FTW 4.6B and the Tsunami Wave); 11.11.2026 (Viktor: «попап оверлеем учёный
   // документ»), the study of our decoder, and (Viktor: «таблицу с треками унеси в оверлей») the twenty songs through three decoders; 12.11.2026 (Viktor:
   // «на визитке тизер блоком с кнопкой на полноэкранный оверлей»), the article «Why our own Studio, not a ComfyUI plugin bundle»; 27.12.2026, the article
   // on the ART Pro VLA III. build.py gives each page its own language's. ✕, Esc (over the card or inside the window's page) and the backdrop close a window,
@@ -2809,13 +3120,33 @@
     var B = "https://radio.ruachstudio.art/", c = "heretical-tandem", audio = new Audio(), T = 0, chs = [].slice.call(box.querySelectorAll("[data-c]"));
     audio.preload = "none";
     function now(ch) { return fetch(B + ch + "/now.json", { cache: "no-store" }).then(function (r) { if (!r.ok) throw r; return r.json(); }); }
-    function paint(j) { var n = j.now || {}; line.textContent = n.title || n.host || j.name || ""; line.title = line.textContent; }
+    function paint(j) { var n = j.now || {}; line.textContent = n.title || n.host || j.name || ""; line.title = line.textContent; shape(n); }
+    // 30.12.2026: the song's own shape under its name, from the same answer: still until one listens, then lit as far as it is heard. A station that sends none: the plate as it was
+    var cv = document.getElementById("air-s"), cx = cv.getContext && cv.getContext("2d"), song = null, P = 0;
+    function shape(n) {
+      var ok = !!cx && /^[0-9a-z]{160,240}$/.test(n.wave || "") && n.seconds > 0;
+      song = ok ? { w: n.wave, s: n.seconds, from: performance.now() - (n.pos || 0) * 1000 } : null; cv.hidden = !ok; draw();
+    }
+    function draw() {
+      clearTimeout(P); if (!song || document.hidden || !cv.clientWidth) return;
+      var w = cv.clientWidth, h = cv.clientHeight, k = Math.min(3, window.devicePixelRatio || 1), N = Math.floor((w + 1) / 3), i, a, b, v, x = 0, late = 0, on = box.classList.contains("on");
+      if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
+      if (on) { try { late = audio.buffered.length ? Math.max(0, Math.min(20, audio.buffered.end(audio.buffered.length - 1) - audio.currentTime)) : 0; } catch (e) { } x = Math.max(0, Math.min(1, ((performance.now() - song.from) / 1000 - late) / song.s)) * N; }
+      cx.setTransform(k, 0, 0, k, 0, 0); cx.clearRect(0, 0, w, h);
+      var quiet = getComputedStyle(box).color, lit = getComputedStyle(box).borderTopColor;
+      for (i = 0; i < N; i++) {
+        for (v = 0, a = Math.floor(i * song.w.length / N), b = Math.max(a + 1, Math.floor((i + 1) * song.w.length / N)); a < b; a++) v = Math.max(v, parseInt(song.w.charAt(a), 36) / 35);
+        v = Math.max(2, Math.pow(v, 1.5) * h); cx.globalAlpha = i < x ? 1 : 0.3; cx.fillStyle = i < x ? lit : quiet; cx.fillRect(i * 3, (h - v) / 2, 2, v);
+      }
+      if (on) P = setTimeout(draw, 500);
+    }
+    window.addEventListener("resize", draw); document.addEventListener("visibilitychange", draw);
     function look() {
       clearTimeout(T); T = setTimeout(look, audio.paused ? 60000 : 12000);
       if (document.hidden && audio.paused) return;
       var ch = c; now(ch).then(function (j) { if (ch === c) { paint(j); box.hidden = false; } }, function () { if (audio.paused) box.hidden = true; });
     }
-    function stop() { audio.pause(); audio.removeAttribute("src"); audio.load(); box.classList.remove("on"); }
+    function stop() { audio.pause(); audio.removeAttribute("src"); audio.load(); box.classList.remove("on"); draw(); }
     function play() { audio.src = B + c + "/live.mp3"; box.classList.add("on"); audio.play().catch(function () { stop(); }); window.dispatchEvent(new CustomEvent("ruach:solo", { detail: "radio" })); look(); }
     b.addEventListener("click", function () { if (box.classList.contains("on")) stop(); else play(); });
     chs.forEach(function (x) { x.addEventListener("click", function () { c = x.dataset.c; chs.forEach(function (y) { y.setAttribute("aria-pressed", y === x ? "true" : "false"); }); if (box.classList.contains("on")) play(); else look(); }); });

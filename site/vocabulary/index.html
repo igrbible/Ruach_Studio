@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tsunami Wave Vocabulary</title>
-<meta name="description" content="Every word Ruach Studio's two fine-tunes of YuE2, YuE2-RS-TW (the Tsunami Wave) and YuE2-RS-FW (the First Wave), were trained on: genres, instruments, voice, emotion words, keys, tempi, and the scores' own keys, searchable.">
+<title>The Vocabulary of FTW 4.6B and the Tsunami Wave</title>
+<meta name="description" content="Every word Ruach Studio's models were trained on, the vocabulary YuE2-RS-FTW-4.6B and YuE2-RS-TW (the Tsunami Wave) share and that of YuE2-RS-FW (the First Wave): genres, instruments, voice, emotion words, keys, tempi, and the scores' own keys, searchable.">
 <link rel="canonical" href="https://ruachstudio.art/vocabulary/">
-<meta property="og:type" content="website"><meta property="og:title" content="Tsunami Wave Vocabulary"><meta property="og:description" content="Every word Ruach Studio's two fine-tunes of YuE2, YuE2-RS-TW (the Tsunami Wave) and YuE2-RS-FW (the First Wave), were trained on: genres, instruments, voice, emotion words, keys, tempi, and the scores' own keys, searchable."><meta property="og:url" content="https://ruachstudio.art/vocabulary/"><meta property="og:image" content="https://ruachstudio.art/assets/og.jpg">
+<meta property="og:type" content="website"><meta property="og:title" content="The Vocabulary of FTW 4.6B and the Tsunami Wave"><meta property="og:description" content="Every word Ruach Studio's models were trained on, the vocabulary YuE2-RS-FTW-4.6B and YuE2-RS-TW (the Tsunami Wave) share and that of YuE2-RS-FW (the First Wave): genres, instruments, voice, emotion words, keys, tempi, and the scores' own keys, searchable."><meta property="og:url" content="https://ruachstudio.art/vocabulary/"><meta property="og:image" content="https://ruachstudio.art/assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <!-- Viktor 26.10.2026: «документ с референсом по тому, какие эмо теги, инструментальные и стилистические, ключи партитурные в обучающих
      данных… в лучших манерах подачи информации и визуализации этого массивного перечня». One page for the visiting card's window and the
      Studio's F1: ?lang=xx the page's language, ?embed=1 inside a window, ?data=URL[,URL] the sets (a second one is compared with the first),
      ?set=N the set it opens on (0 the first; or fw, tw), ?theme=light|dark. No library, no font from outside: the Studio runs without the
      internet. 06.11.2026 (Viktor: «Словарь TW оформляй в паблик»): without ?data both waves are built in, fw-vocabulary.json and
-     tw-vocabulary.json beside the page, and it opens on the Tsunami Wave, the Studio's default; a wave's file missing is left out. -->
+     tw-vocabulary.json beside the page, and it opens on the Tsunami Wave's; a wave's file missing is left out.
+     30.12.2026, HERESY 3585 (Viktor: «у нас, по сути, словарь для 4.6B тот же»): that set is FTW 4.6B's too and says so, the first of the tabs; ?set and the files as before. -->
 <style>
   :root {
     --ground: #f8f9fa; --paper: #ffffff; --ink: #191919; --soft: #55524f; --faint: #8a8784; --rule: #e3e2e0;
@@ -96,6 +97,8 @@
   .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--paper); height: 40px; }
   .seg button { border: 0; background: none; padding: 0 12px; cursor: pointer; color: var(--soft); }
   .seg button.on { background: var(--wash); color: var(--ink); font-weight: 600; }
+  .seg button { white-space: nowrap; }
+  @media (max-width: 480px) { #setSeg { height: auto; min-height: 40px; flex-wrap: wrap; } #setSeg[hidden] { display: none; } #setSeg button { flex: 1 0 auto; min-height: 40px; } }   /* 3585: the longer name whole on a phone, the second under it where both do not fit */
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 15px; border: 1px solid var(--rule);
           background: var(--paper); cursor: pointer; font-size: 13.5px; color: var(--soft); }
@@ -212,7 +215,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1 data-t="title">The First Wave's vocabulary</h1>
+  <h1 data-t="titleTW">The vocabulary of FTW 4.6B and the Tsunami Wave</h1>
   <p class="sub" id="sub"></p>
   <div class="nums" id="nums"></div>
   <div class="tabs" role="tablist">
@@ -298,7 +301,7 @@
       anatomy: "Партитура, как её читает модель", fieldsTitle: "Её ключи", keysTitle: "Тональности (K:)", sectionsTitle: "Разделы (%)",
       metersTitle: "Размеры (M:)", tempoTitle: "Темп (Q:1/4=)", chordsTitle: "Аккорды", orderTitle: "Порядок, который выучила модель",
       voiceOnly: "только голос", high: "высокое", low: "низкое", dimension: "Измерение", newIn: "новое",
-      titleTW: "Словарь Tsunami Wave", nameFW: "Первая волна", other: "Другое",
+      titleTW: "Словарь FTW 4.6B и Tsunami Wave", nameFW: "Первая волна", other: "Другое",
       otherNote: "Меньшие источники, которые карточка модели не называет поимённо: греческие традиционные и народные песни, песни на иврите, русском и украинском, чтения Библии, прославление, несколько дублей скрипки и шофара."},
     uk: {
       hours: "годин", title: "Словник Першої хвилі", tabWords: "Слова", tabEmotions: "Емоції", tabScores: "Партитури", tabHow: "Як писати стиль",
@@ -309,7 +312,7 @@
       anatomy: "Партитура, як її читає модель", fieldsTitle: "Її ключі", keysTitle: "Тональності (K:)", sectionsTitle: "Розділи (%)",
       metersTitle: "Розміри (M:)", tempoTitle: "Темп (Q:1/4=)", chordsTitle: "Акорди", orderTitle: "Порядок, якого навчилася модель",
       voiceOnly: "лише голос", high: "високе", low: "низьке", dimension: "Вимір", newIn: "нове",
-      titleTW: "Словник Tsunami Wave", nameFW: "Перша хвиля", other: "Інше",
+      titleTW: "Словник FTW 4.6B і Tsunami Wave", nameFW: "Перша хвиля", other: "Інше",
       otherNote: "Менші джерела, яких картка моделі не називає поіменно: грецькі традиційні й народні пісні, пісні івритом, російською та українською, читання Біблії, прославлення, кілька дублів скрипки й шофара."},
     be: {
       hours: "гадзін", title: "Слоўнік Першай хвалі", tabWords: "Словы", tabEmotions: "Эмоцыі", tabScores: "Партытуры", tabHow: "Як пісаць стыль",
@@ -320,7 +323,7 @@
       anatomy: "Партытура, як яе чытае мадэль", fieldsTitle: "Яе ключы", keysTitle: "Танальнасці (K:)", sectionsTitle: "Раздзелы (%)",
       metersTitle: "Памеры (M:)", tempoTitle: "Тэмп (Q:1/4=)", chordsTitle: "Акорды", orderTitle: "Парадак, якому навучылася мадэль",
       voiceOnly: "толькі голас", high: "высокае", low: "нізкае", dimension: "Вымярэнне", newIn: "новае",
-      titleTW: "Слоўнік Tsunami Wave", nameFW: "Першая хваля", other: "Іншае",
+      titleTW: "Слоўнік FTW 4.6B і Tsunami Wave", nameFW: "Першая хваля", other: "Іншае",
       otherNote: "Меншыя крыніцы, якіх картка мадэлі не называе паіменна: грэчаскія традыцыйныя і народныя песні, песні на іўрыце, рускай і ўкраінскай, чытанні Бібліі, праслаўленне, некалькі дубляў скрыпкі і шофара."},
     el: {
       hours: "ώρες", title: "Το λεξιλόγιο του Πρώτου Κύματος", tabWords: "Λέξεις", tabEmotions: "Συναισθήματα", tabScores: "Παρτιτούρες", tabHow: "Πώς γράφεται ένα στυλ",
@@ -331,7 +334,7 @@
       anatomy: "Μια παρτιτούρα όπως τη διαβάζει το μοντέλο", fieldsTitle: "Τα πεδία της", keysTitle: "Τονικότητες (K:)", sectionsTitle: "Μέρη (%)",
       metersTitle: "Μέτρα (M:)", tempoTitle: "Τέμπο (Q:1/4=)", chordsTitle: "Συγχορδίες", orderTitle: "Η σειρά που έμαθε το μοντέλο",
       voiceOnly: "μόνο φωνή", high: "υψηλό", low: "χαμηλό", dimension: "Διάσταση", newIn: "νέο",
-      titleTW: "Το λεξιλόγιο του Tsunami Wave", nameFW: "Πρώτο Κύμα", other: "Άλλα",
+      titleTW: "Το λεξιλόγιο του FTW 4.6B και του Tsunami Wave", nameFW: "Πρώτο Κύμα", other: "Άλλα",
       otherNote: "Οι μικρότερες πηγές που η κάρτα του μοντέλου δεν κατονομάζει μία μία: ελληνικό παραδοσιακό και δημοτικό τραγούδι, τραγούδια στα εβραϊκά, τα ρωσικά και τα ουκρανικά, αναγνώσεις της Βίβλου, λατρεία, λίγες λήψεις βιολιού και σοφάρ."},
     es: {
       hours: "horas", title: "El vocabulario de la Primera Ola", tabWords: "Palabras", tabEmotions: "Emociones", tabScores: "Partituras", tabHow: "Cómo escribir un estilo",
@@ -342,7 +345,7 @@
       anatomy: "Una partitura tal como la lee el modelo", fieldsTitle: "Sus claves", keysTitle: "Tonalidades (K:)", sectionsTitle: "Secciones (%)",
       metersTitle: "Compases (M:)", tempoTitle: "Tempo (Q:1/4=)", chordsTitle: "Acordes", orderTitle: "El orden que aprendió el modelo",
       voiceOnly: "solo voz", high: "alto", low: "bajo", dimension: "Dimensión", newIn: "nuevo",
-      titleTW: "El vocabulario de Tsunami Wave", nameFW: "Primera Ola", other: "Otras",
+      titleTW: "El vocabulario de FTW 4.6B y de la Tsunami Wave", nameFW: "Primera Ola", other: "Otras",
       otherNote: "Las fuentes menores que la ficha del modelo no nombra una a una: canción tradicional y popular griega, canciones en hebreo, ruso y ucraniano, lecturas de la Biblia, adoración, algunas tomas de violín y de shofar."},
     it: {
       hours: "ore", title: "Il vocabolario della Prima Onda", tabWords: "Parole", tabEmotions: "Emozioni", tabScores: "Partiture", tabHow: "Come scrivere uno stile",
@@ -353,7 +356,7 @@
       anatomy: "Una partitura come la legge il modello", fieldsTitle: "Le sue chiavi", keysTitle: "Tonalità (K:)", sectionsTitle: "Sezioni (%)",
       metersTitle: "Tempi (M:)", tempoTitle: "Tempo (Q:1/4=)", chordsTitle: "Accordi", orderTitle: "L'ordine che il modello ha imparato",
       voiceOnly: "solo voce", high: "alto", low: "basso", dimension: "Dimensione", newIn: "nuovo",
-      titleTW: "Il vocabolario di Tsunami Wave", nameFW: "Prima Onda", other: "Altre",
+      titleTW: "Il vocabolario di FTW 4.6B e della Tsunami Wave", nameFW: "Prima Onda", other: "Altre",
       otherNote: "Le fonti minori che la scheda del modello non nomina una per una: canto tradizionale e popolare greco, canzoni in ebraico, russo e ucraino, letture della Bibbia, adorazione, qualche ripresa di violino e di shofar."},
     fr: {
       hours: "heures", title: "Le vocabulaire de la Première Vague", tabWords: "Mots", tabEmotions: "Émotions", tabScores: "Partitions", tabHow: "Écrire un style",
@@ -364,7 +367,7 @@
       anatomy: "Une partition telle que le modèle la lit", fieldsTitle: "Ses clés", keysTitle: "Tonalités (K:)", sectionsTitle: "Sections (%)",
       metersTitle: "Mesures (M:)", tempoTitle: "Tempo (Q:1/4=)", chordsTitle: "Accords", orderTitle: "L'ordre que le modèle a appris",
       voiceOnly: "voix seule", high: "haut", low: "bas", dimension: "Dimension", newIn: "nouveau",
-      titleTW: "Le vocabulaire de Tsunami Wave", nameFW: "Première Vague", other: "Autres",
+      titleTW: "Le vocabulaire de FTW 4.6B et de la Tsunami Wave", nameFW: "Première Vague", other: "Autres",
       otherNote: "Les petites sources que la fiche du modèle ne nomme pas une à une : chant traditionnel et populaire grec, chansons en hébreu, en russe et en ukrainien, lectures de la Bible, louange, quelques prises de violon et de shofar."},
     pt: {
       hours: "horas", title: "O vocabulário da Primeira Onda", tabWords: "Palavras", tabEmotions: "Emoções", tabScores: "Partituras", tabHow: "Como escrever um estilo",
@@ -375,7 +378,7 @@
       anatomy: "Uma partitura como o modelo a lê", fieldsTitle: "Suas chaves", keysTitle: "Tonalidades (K:)", sectionsTitle: "Seções (%)",
       metersTitle: "Compassos (M:)", tempoTitle: "Andamento (Q:1/4=)", chordsTitle: "Acordes", orderTitle: "A ordem que o modelo aprendeu",
       voiceOnly: "só voz", high: "alto", low: "baixo", dimension: "Dimensão", newIn: "novo",
-      titleTW: "O vocabulário do Tsunami Wave", nameFW: "Primeira Onda", other: "Outras",
+      titleTW: "O vocabulário do FTW 4.6B e da Tsunami Wave", nameFW: "Primeira Onda", other: "Outras",
       otherNote: "As fontes menores que o cartão do modelo não nomeia uma a uma: canção tradicional e popular grega, canções em hebraico, russo e ucraniano, leituras da Bíblia, adoração, algumas tomadas de violino e de shofar."},
     de: {
       hours: "Stunden", title: "Das Vokabular der Ersten Welle", tabWords: "Wörter", tabEmotions: "Emotionen", tabScores: "Partituren", tabHow: "Einen Stil schreiben",
@@ -386,7 +389,7 @@
       anatomy: "Eine Partitur, wie das Modell sie liest", fieldsTitle: "Ihre Felder", keysTitle: "Tonarten (K:)", sectionsTitle: "Teile (%)",
       metersTitle: "Takte (M:)", tempoTitle: "Tempo (Q:1/4=)", chordsTitle: "Akkorde", orderTitle: "Die Reihenfolge, die das Modell gelernt hat",
       voiceOnly: "nur Stimme", high: "hoch", low: "niedrig", dimension: "Dimension", newIn: "neu",
-      titleTW: "Das Vokabular von Tsunami Wave", nameFW: "Erste Welle", other: "Andere",
+      titleTW: "Das Vokabular von FTW 4.6B und der Tsunami Wave", nameFW: "Erste Welle", other: "Andere",
       otherNote: "Die kleineren Quellen, die die Modellkarte nicht einzeln nennt: griechisches traditionelles Lied und Volkslied, Lieder auf Hebräisch, Russisch und Ukrainisch, Lesungen der Bibel, Lobpreis, ein paar Takes von Geige und Schofar."},
     ja: {
       hours: "時間", title: "ファーストウェーブの語彙", tabWords: "語", tabEmotions: "感情語", tabScores: "楽譜", tabHow: "スタイルの書き方",
@@ -397,7 +400,7 @@
       anatomy: "モデルが読む楽譜", fieldsTitle: "楽譜のフィールド", keysTitle: "調 (K:)", sectionsTitle: "セクション (%)",
       metersTitle: "拍子 (M:)", tempoTitle: "テンポ (Q:1/4=)", chordsTitle: "和音", orderTitle: "モデルが学んだ順序",
       voiceOnly: "声のみ", high: "高", low: "低", dimension: "次元", newIn: "新",
-      titleTW: "Tsunami Wave の語彙", nameFW: "ファーストウェーブ", other: "その他",
+      titleTW: "FTW 4.6B と Tsunami Wave の語彙", nameFW: "ファーストウェーブ", other: "その他",
       otherNote: "モデルカードが一つずつは名前を挙げていない小さな出典です。ギリシャの伝統歌と民謡、ヘブライ語・ロシア語・ウクライナ語の歌、聖書の朗読、礼拝、バイオリンとショファルの数テイク。"},
     zh: {
       hours: "小时", title: "第一波的词汇", tabWords: "词语", tabEmotions: "情感词", tabScores: "乐谱", tabHow: "如何写风格",
@@ -408,7 +411,7 @@
       anatomy: "模型读到的乐谱", fieldsTitle: "乐谱的字段", keysTitle: "调 (K:)", sectionsTitle: "段落 (%)",
       metersTitle: "拍号 (M:)", tempoTitle: "速度 (Q:1/4=)", chordsTitle: "和弦", orderTitle: "模型学到的顺序",
       voiceOnly: "仅人声", high: "高", low: "低", dimension: "维度", newIn: "新",
-      titleTW: "Tsunami Wave 的词汇", nameFW: "第一波", other: "其他",
+      titleTW: "FTW 4.6B 与 Tsunami Wave 的词汇", nameFW: "第一波", other: "其他",
       otherNote: "模型卡没有逐一列出的较小来源：希腊传统与民间歌曲，希伯来语、俄语和乌克兰语歌曲，圣经朗读，敬拜，以及少量小提琴和羊角号录音。"},
     // he: the scores' ABC fields (K:, M:, Q:1/4=) in an isolate, so their colon and equals stay to their right in a right-to-left heading
     he: {
@@ -420,12 +423,12 @@
       anatomy: "פרטיטורה כפי שהמודל קורא אותה", fieldsTitle: "השדות שלה", keysTitle: "סולמות (\u2066K:\u2069)", sectionsTitle: "קטעים (%)",
       metersTitle: "משקלים (\u2066M:\u2069)", tempoTitle: "טמפו (\u2066Q:1/4=\u2069)", chordsTitle: "אקורדים", orderTitle: "הסדר שהמודל למד",
       voiceOnly: "קול בלבד", high: "גבוה", low: "נמוך", dimension: "ממד", newIn: "חדשה",
-      titleTW: "אוצר המילים של ה-Tsunami Wave", nameFW: "הגל הראשון", other: "אחר",
+      titleTW: "אוצר המילים של FTW 4.6B ושל ה-Tsunami Wave", nameFW: "הגל הראשון", other: "אחר",
       otherNote: "מקורות קטנים יותר שכרטיס המודל לא מונה בשמם: שירים יווניים מסורתיים ועממיים, שירים בעברית, ברוסית ובאוקראינית, קריאות בכתבי הקודש, שירי הלל, וכמה טייקים של כינור ושל שופר."}
   };
   var EN = {hours: "hours", copied: "Copied", all: "All", tracks: "tracks", shown: "{0} of {1} words", metWith: "Met with:", from: "From:", none: "Nothing found",
             voiceOnly: "voice only", high: "high", low: "low", dimension: "Dimension", newIn: "new", title: "The First Wave's vocabulary",
-            titleTW: "The Tsunami Wave's vocabulary", nameFW: "First Wave", other: "Other",
+            titleTW: "The vocabulary of FTW 4.6B and the Tsunami Wave", nameFW: "First Wave", other: "Other",
             otherNote: "The smaller sources the model card does not name one by one: Greek traditional and folk song, songs in Hebrew, Russian and Ukrainian, readings of the Bible, worship, a few violin and shofar takes."};
   var CATN = {
     en: {instrumental: "Instrumental", genre: "Genre", instrument: "Instrument", voice: "Voice", emotion: "Emotion", mood: "Mood", theme: "Use",
@@ -458,6 +461,7 @@
   var LONG = {
   "en": {
   "sub": "Every word in the style lines that taught <b>{name}</b>, Ruach Studio's own fine-tune of YuE2, with how many tracks carried it, where it came from and the words it came with; and the vocabulary of its scores.",
+  "subTW": "Every word in the style lines that taught two models of Ruach Studio, with how many tracks carried it, where it came from and the words it came with; and the vocabulary of their scores. <b>YuE2-RS-FTW-4.6B</b>, the Studio's default model, read this whole set in its first phase and cleaned public subsets of it after, and its v1 and v2 publish the same vocabulary. <b>YuE2-RS-TW</b>, the Tsunami Wave, learned from all of it.",
   "distinct": "distinct words",
   "listed": "words listed",
   "scoresN": "scores",
@@ -481,6 +485,7 @@
   },
   "ru": {
   "sub": "Каждое слово стилевых строк, на которых училась модель <b>{name}</b>, собственный файнтюн YuE2 от Ruach Studio: сколько треков его несли, откуда оно и с какими словами ходило; и словарь его партитур.",
+  "subTW": "Каждое слово стилевых строк, на которых учились две модели Ruach Studio: сколько треков его несли, откуда оно и с какими словами ходило; и словарь их партитур. <b>YuE2-RS-FTW-4.6B</b>, модель Студии по умолчанию, в первой фазе прочла весь этот набор, а потом — его очищенные публичные части; у v1 и v2 опубликован один и тот же словарь. <b>YuE2-RS-TW</b>, Tsunami Wave, училась на нём целиком.",
   "distinct": "разных слов",
   "listed": "слов в справочнике",
   "scoresN": "партитур",
@@ -504,6 +509,7 @@
   },
   "uk": {
   "sub": "Кожне слово стильових рядків, на яких навчалася модель <b>{name}</b>, власний файнтюн YuE2 від Ruach Studio: скільки треків його несли, звідки воно й з якими словами траплялося; і словник його партитур.",
+  "subTW": "Кожне слово стильових рядків, на яких навчалися дві моделі Ruach Studio: скільки треків його несли, звідки воно й з якими словами траплялося; і словник їхніх партитур. <b>YuE2-RS-FTW-4.6B</b>, модель Студії за замовчуванням, у першій фазі прочитала весь цей набір, а потім — його очищені публічні частини; у v1 і v2 опубліковано один і той самий словник. <b>YuE2-RS-TW</b>, Tsunami Wave, навчалася на ньому цілком.",
   "distinct": "різних слів",
   "listed": "слів у довіднику",
   "scoresN": "партитур",
@@ -527,6 +533,7 @@
   },
   "be": {
   "sub": "Кожнае слова стылёвых радкоў, на якіх вучылася мадэль <b>{name}</b>, уласны файнцюн YuE2 ад Ruach Studio: колькі трэкаў яго неслі, адкуль яно і з якімі словамі сустракалася; і слоўнік яго партытур.",
+  "subTW": "Кожнае слова стылёвых радкоў, на якіх вучыліся дзве мадэлі Ruach Studio: колькі трэкаў яго неслі, адкуль яно і з якімі словамі сустракалася; і слоўнік іх партытур. <b>YuE2-RS-FTW-4.6B</b>, мадэль Студыі па змаўчанні, у першай фазе прачытала ўвесь гэты набор, а потым — яго ачышчаныя публічныя часткі; у v1 і v2 апублікаваны адзін і той самы слоўнік. <b>YuE2-RS-TW</b>, Tsunami Wave, вучылася на ім цалкам.",
   "distinct": "розных слоў",
   "listed": "слоў у даведніку",
   "scoresN": "партытур",
@@ -550,6 +557,7 @@
   },
   "el": {
   "sub": "Κάθε λέξη από τις γραμμές στυλ που δίδαξαν το <b>{name}</b>, το δικό μας fine-tune του YuE2 από το Ruach Studio: σε πόσα κομμάτια ήταν, από πού ήρθε και με ποιες λέξεις πήγαινε· και το λεξιλόγιο των παρτιτούρων του.",
+  "subTW": "Κάθε λέξη από τις γραμμές στυλ που δίδαξαν δύο μοντέλα του Ruach Studio: σε πόσα κομμάτια ήταν, από πού ήρθε και με ποιες λέξεις πήγαινε· και το λεξιλόγιο των παρτιτούρων τους. Το <b>YuE2-RS-FTW-4.6B</b>, το προεπιλεγμένο μοντέλο του Στούντιο, διάβασε ολόκληρο το σύνολο στην πρώτη του φάση και μετά καθαρισμένα δημόσια υποσύνολά του· το v1 και το v2 δημοσιεύουν το ίδιο λεξιλόγιο. Το <b>YuE2-RS-TW</b>, το Tsunami Wave, έμαθε από όλο το σύνολο.",
   "distinct": "διαφορετικές λέξεις",
   "listed": "λέξεις στον κατάλογο",
   "scoresN": "παρτιτούρες",
@@ -573,6 +581,7 @@
   },
   "es": {
   "sub": "Cada palabra de las líneas de estilo que enseñaron al modelo <b>{name}</b>, el fine-tune propio de YuE2 de Ruach Studio: en cuántas pistas iba, de dónde vino y con qué palabras iba; y el vocabulario de sus partituras.",
+  "subTW": "Cada palabra de las líneas de estilo que enseñaron a dos modelos de Ruach Studio: en cuántas pistas iba, de dónde vino y con qué palabras iba; y el vocabulario de sus partituras. <b>YuE2-RS-FTW-4.6B</b>, el modelo predeterminado del Estudio, leyó todo este conjunto en su primera fase y después partes públicas y depuradas de él; sus v1 y v2 publican el mismo vocabulario. <b>YuE2-RS-TW</b>, la Tsunami Wave, aprendió de todo él.",
   "distinct": "palabras distintas",
   "listed": "palabras en la lista",
   "scoresN": "partituras",
@@ -596,6 +605,7 @@
   },
   "it": {
   "sub": "Ogni parola delle righe di stile che hanno insegnato al modello <b>{name}</b>, il fine-tune di YuE2 di Ruach Studio: in quanti brani compariva, da dove veniva e con quali parole andava; e il vocabolario delle sue partiture.",
+  "subTW": "Ogni parola delle righe di stile che hanno insegnato a due modelli di Ruach Studio: in quanti brani compariva, da dove veniva e con quali parole andava; e il vocabolario delle loro partiture. <b>YuE2-RS-FTW-4.6B</b>, il modello predefinito dello Studio, ha letto tutto questo insieme nella prima fase e poi sue parti pubbliche ripulite; le sue v1 e v2 pubblicano lo stesso vocabolario. <b>YuE2-RS-TW</b>, la Tsunami Wave, ha imparato da tutto l'insieme.",
   "distinct": "parole diverse",
   "listed": "parole in elenco",
   "scoresN": "partiture",
@@ -619,6 +629,7 @@
   },
   "fr": {
   "sub": "Chaque mot des lignes de style qui ont formé le modèle <b>{name}</b>, le fine-tune de YuE2 de Ruach Studio : dans combien de morceaux il figurait, d'où il venait et avec quels mots il allait ; et le vocabulaire de ses partitions.",
+  "subTW": "Chaque mot des lignes de style qui ont formé deux modèles de Ruach Studio : dans combien de morceaux il figurait, d'où il venait et avec quels mots il allait ; et le vocabulaire de leurs partitions. <b>YuE2-RS-FTW-4.6B</b>, le modèle par défaut du Studio, a lu tout cet ensemble dans sa première phase, puis des parties publiques nettoyées ; ses v1 et v2 publient le même vocabulaire. <b>YuE2-RS-TW</b>, la Tsunami Wave, a appris de l'ensemble entier.",
   "distinct": "mots distincts",
   "listed": "mots répertoriés",
   "scoresN": "partitions",
@@ -642,6 +653,7 @@
   },
   "pt": {
   "sub": "Cada palavra das linhas de estilo que ensinaram o modelo <b>{name}</b>, o fine-tune próprio do YuE2 da Ruach Studio: em quantas faixas veio, de onde veio e com que palavras andava; e o vocabulário das suas partituras.",
+  "subTW": "Cada palavra das linhas de estilo que ensinaram dois modelos da Ruach Studio: em quantas faixas veio, de onde veio e com que palavras andava; e o vocabulário das suas partituras. O <b>YuE2-RS-FTW-4.6B</b>, o modelo predefinido do Estúdio, leu todo este conjunto na primeira fase e depois partes públicas e limpas dele; as suas v1 e v2 publicam o mesmo vocabulário. O <b>YuE2-RS-TW</b>, a Tsunami Wave, aprendeu com o conjunto inteiro.",
   "distinct": "palavras distintas",
   "listed": "palavras na lista",
   "scoresN": "partituras",
@@ -665,6 +677,7 @@
   },
   "de": {
   "sub": "Jedes Wort aus den Stilzeilen, mit denen das Modell <b>{name}</b> trainiert wurde, Ruach Studios eigenes Fine-Tune von YuE2: in wie vielen Tracks es stand, woher es kam und mit welchen Wörtern es ging; und das Vokabular seiner Partituren.",
+  "subTW": "Jedes Wort aus den Stilzeilen, mit denen zwei Modelle von Ruach Studio trainiert wurden: in wie vielen Tracks es stand, woher es kam und mit welchen Wörtern es ging; und das Vokabular ihrer Partituren. <b>YuE2-RS-FTW-4.6B</b>, das Standardmodell des Studios, las in seiner ersten Phase diesen ganzen Satz und danach bereinigte öffentliche Teile davon; seine v1 und v2 veröffentlichen dasselbe Vokabular. <b>YuE2-RS-TW</b>, die Tsunami Wave, hat aus dem ganzen Satz gelernt.",
   "distinct": "verschiedene Wörter",
   "listed": "Wörter im Verzeichnis",
   "scoresN": "Partituren",
@@ -688,6 +701,7 @@
   },
   "ja": {
   "sub": "<b>{name}</b>（Ruach Studio による YuE2 の独自ファインチューン）を学習させたスタイル行のすべての語。何曲に現れたか、どこから来たか、どの語と一緒だったか。そして楽譜の語彙。",
+  "subTW": "Ruach Studio の二つのモデルを学習させたスタイル行のすべての語。何曲に現れたか、どこから来たか、どの語と一緒だったか。そして楽譜の語彙。スタジオの既定モデル <b>YuE2-RS-FTW-4.6B</b> は、最初の段階でこのセット全体を読み、その後は整えた公開の部分を読みました。v1 と v2 が公開している語彙は同じです。<b>YuE2-RS-TW</b>（Tsunami Wave）はセット全体から学びました。",
   "distinct": "種類の語",
   "listed": "語を掲載",
   "scoresN": "楽譜",
@@ -711,6 +725,7 @@
   },
   "zh": {
   "sub": "训练 <b>{name}</b>（Ruach Studio 对 YuE2 的自有微调）所用风格行中的每个词：出现在多少首曲子里、来自哪里、常和哪些词一起出现；以及它的乐谱词汇。",
+  "subTW": "训练 Ruach Studio 两个模型所用风格行中的每个词：出现在多少首曲子里、来自哪里、常和哪些词一起出现；以及它们的乐谱词汇。工作室的默认模型 <b>YuE2-RS-FTW-4.6B</b> 在第一阶段读完了整个数据集，之后读的是其中经过清理的公开部分；它的 v1 和 v2 公布的是同一份词汇。<b>YuE2-RS-TW</b>（Tsunami Wave）学的是整个数据集。",
   "distinct": "个不同的词",
   "listed": "个收录的词",
   "scoresN": "份乐谱",
@@ -734,6 +749,7 @@
   },
   "he": {
   "sub": "כל מילה בשורות הסגנון שלימדו את <b>{name}</b>, הפיינטיון של YuE2 מבית נפחות רוח: בכמה רצועות היא הופיעה, מאיפה היא באה ולצד אילו מילים; ואוצר המילים של הפרטיטורות שלו.",
+  "subTW": "כל מילה בשורות הסגנון שלימדו שני מודלים של נפחות רוח: בכמה רצועות היא הופיעה, מאיפה היא באה ולצד אילו מילים; ואוצר המילים של הפרטיטורות שלהם. <b>YuE2-RS-FTW-4.6B</b>, מודל ברירת המחדל של הנפחות, קרא בשלב הראשון את כל הסט הזה, ואחר כך חלקים ציבוריים מנוקים שלו; v1 ו-v2 שלו מפרסמים אותו אוצר מילים. <b>YuE2-RS-TW</b>, ה-Tsunami Wave, למד מהסט כולו.",
   "distinct": "מילים שונות",
   "listed": "מילים ברשימה",
   "scoresN": "פרטיטורות",
@@ -786,9 +802,9 @@
 
   // a wave told by its meta.name; a set of the user's own by the name given (?names), its top-level name or its meta.name
   function kind(s) { var n = (s && s.meta && s.meta.name) || ""; return n === "YuE2-RS-TW" ? "tw" : n === "YuE2-RS-FW" ? "fw" : ""; }
-  function label(i) { var s = sets[i], k = kind(s); return k === "fw" ? t("nameFW") : k === "tw" ? "Tsunami Wave" : (NAMES[i] || s.name || s.meta.name); }
+  function label(i) { var s = sets[i], k = kind(s); return k === "fw" ? t("nameFW") : k === "tw" ? "FTW 4.6B · Tsunami Wave" : (NAMES[i] || s.name || s.meta.name); }
   function titleOf(i) { var k = kind(sets[i]); return k === "fw" ? t("title") : k === "tw" ? t("titleTW") : label(i); }
-  function pubName(i) { var l = label(i), n = sets[i].meta.name; return l === n ? n : l + " · " + n; }
+  function pubName(i) { var l = kind(sets[i]) === "tw" ? "Tsunami Wave" : label(i), n = sets[i].meta.name; return l === n ? n : l + " · " + n; }
   // «The model read 32 thousand lines»: the set's own count, in the page's words and numerals
   function plural(n, one, few, many) { var a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; }
   function zhNum(n) {
@@ -831,7 +847,7 @@
   var rows = [], baseIndex = {};
 
   function start() {
-    // ?set=N (0 the first) or ?set=fw|tw; else the Tsunami Wave when it is here, the Studio's default model; else the first
+    // ?set=N (0 the first) or ?set=fw|tw; else the Tsunami Wave's when it is here, the Studio's default model's too (3585); else the first
     var want = (P.get("set") || "").toLowerCase(), pick = -1;
     if (/^\d+$/.test(want) && +want < sets.length) pick = +want;
     sets.forEach(function (s, i) { if (pick < 0 && want && kind(s) === want) pick = i; });
@@ -839,9 +855,11 @@
     cur = pick < 0 ? 0 : pick; D = sets[cur];
     if (sets.length > 1) {
       var seg = $("setSeg"); seg.hidden = false;
-      sets.forEach(function (s, i) {
+      var order = sets.map(function (s, i) { return i; });          // 3585: the default model's set first; ?set=N counts the files as before
+      order.sort(function (a, b) { return (kind(sets[b]) === "tw") - (kind(sets[a]) === "tw") || a - b; });
+      order.forEach(function (i) {
         var b = document.createElement("button"); b.textContent = label(i); if (i === cur) b.className = "on";
-        b.onclick = function () { cur = i; D = sets[i]; seg.querySelectorAll("button").forEach(function (x, j) { x.classList.toggle("on", j === i); }); load(); };
+        b.onclick = function () { cur = i; D = sets[i]; seg.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); load(); };
         seg.appendChild(b);
       });
       sets[0].tags.forEach(function (r) { baseIndex[r.tag.toLowerCase()] = r.tracks; });
@@ -853,7 +871,7 @@
     var m = D.meta;
     rows = D.tags;
     document.querySelector("h1").textContent = document.title = titleOf(cur);   // each set says its own name, the tab too
-    $("sub").innerHTML = t("sub").replace("{name}", esc(pubName(cur)));
+    $("sub").innerHTML = t(kind(D) === "tw" ? "subTW" : "sub").replace("{name}", esc(pubName(cur)));
     $("nums").innerHTML = [[m.tracks, t("tracks")], [m.hours ? "≈ " + nf(m.hours) : "", t("hours")], [m.distinct_words, t("distinct")], [m.words_listed, t("listed")], [D.sheets ? D.sheets.sheets : 0, t("scoresN")]]
       .filter(function (x) { return x[0] !== ""; })
       .map(function (x) { return "<div><b>" + (typeof x[0] === "number" ? nf(x[0]) : esc(x[0])) + "</b><span>" + esc(x[1]) + "</span></div>"; }).join("");

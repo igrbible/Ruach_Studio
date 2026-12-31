@@ -6,10 +6,12 @@ radio_feed.py) come to it with sound, titles, covers and stand-ins, and it answe
     GET  / · /CHANNEL                 the public page                      GET /CHANNEL/live.mp3 · live-192.mp3    the stream (ICY titles when asked)
     GET  /CHANNEL/listen.m3u, .pls    for players                          GET /CHANNEL/now.json · /channels.json  what sounds; readable from any site
     GET  /CHANNEL/words/AIRING        the words of one of the last songs   GET /CHANNEL/app.webmanifest            the page as an app, under the station's name
+    GET  /CHANNEL/style/AIRING        the style it was sung from, where the owner shows it
     GET  /events?c=CHANNEL[&w=WORD]   the same as it changes (SSE)         GET /cover/ID                           a cover, its id new at every airing
     POST /CHANNEL/love {"w", "a"}     a heart                              GET /healthz                            alive
     GET  /status-json.xsl, /status.xsl   the state in Icecast's form, for registers and their robots · the same for a person's eye
     PUT  /feed/CHANNEL · GET /feed/sums   an edge only, with the token     everything else: 404. No file's path is ever made from a request
+The public page asks no other site for anything, but the visits' counter its owner has set (HERESY 3583, counter_of below), and says so then.
 
   at home   radio_tower.py --port 8000 --bind 127.0.0.1 --token-file F --beat FILE --public DIR [--seats N] [--wall] [--proxy ADDRESS]
   an edge   radio_tower.py --edge --port 8000 --bind 127.0.0.1 --proxy 127.0.0.1 --token-file F --store DIR --public DIR [--seats N]
@@ -59,9 +61,12 @@ ICY_EVERY = 16000
 STANDINS_MAX, STANDIN_BYTES, CHANNEL_BYTES = 64, 30_000_000, 400_000_000
 CHANNELS_MAX = 12
 COVERS_KEPT = 16
-CAPS = {b"H": 4096, b"P": 16384, b"S": 65536, b"s": 65536, b"N": 32768, b"C": 400_016, b"L": 65536, b"R": 70_000, b"B": 64, b"X": 64}
+CAPS = {b"H": 4096, b"P": 16384, b"S": 65536, b"s": 65536, b"N": 32768, b"C": 400_016, b"L": 65536, b"R": 70_000, b"B": 64, b"X": 64, b"U": 16384}
 CHANNEL_ID = re.compile(r"[a-z0-9-]{1,24}")
 HEX = re.compile(r"[0-9a-f]{8,64}")
+SHAPE = re.compile(r"[0-9a-z]{160,240}")               # HERESY 3586: a song's shape, a letter for each piece of it, 0 the quietest, z the loudest
+STYLE_MAX = 1200
+NEXT_MAX = 5                                          # HERESY 3590: so many songs of what comes next
 # what the owner's public/ folder may bring to the world: these names, read into memory at the start, and nothing else
 FILES = {"index.html": "text/html; charset=utf-8", "page.js": "text/javascript; charset=utf-8", "scenes.js": "text/javascript; charset=utf-8",
          **{f"face-{a}.woff2": "font/woff2" for a in ("title-latin", "title-cyrillic", "title-greek", "key-latin", "key-cyrillic", "key-greek", "text-latin", "text-cyrillic")},
@@ -156,16 +161,98 @@ def number(v, lo, hi, other=0.0):
     return min(hi, max(lo, x)) if x == x else other
 
 
+# HERESY 3583: the owner's counter of visits on the public page (Umami and four more). Of a snippet only an address and these fields are kept (radio_count.py reads it);
+# the tag is written anew, every value escaped, and the page's policy opens by the very origins it needs. Which attribute makes it whose, and what each may hold:
+COUNTERS = {"data-website-id": "Umami", "data-domain": "Plausible", "data-goatcounter": "GoatCounter", "data-cf-beacon": "Cloudflare Web Analytics", "data-site": "Fathom"}
+_YES, _HOSTS, _SITE, _WORD = re.compile("true|false"), re.compile(r"[A-Za-z0-9.,:* _-]{1,300}"), "an address", "a word of the owner's"
+COUNTER_SET = {"Umami": {"data-website-id": re.compile(r"[A-Za-z0-9-]{1,64}"), "data-host-url": _SITE, "data-domains": _HOSTS, "data-tag": _WORD, "data-auto-track": _YES, "data-auto-pageview": _YES,
+                         "data-do-not-track": _YES, "data-exclude-search": _YES, "data-exclude-hash": _YES, "data-performance": _YES, "data-fetch-credentials": re.compile("omit|same-origin|include")},
+               "Plausible": {"data-domain": _HOSTS, "data-api": _SITE},
+               "GoatCounter": {"data-goatcounter": _SITE, "data-goatcounter-settings": {"allow_local": bool, "allow_frame": bool, "no_events": bool}},
+               "Cloudflare Web Analytics": {"data-cf-beacon": {"token": re.compile(r"[A-Za-z0-9]{8,64}"), "spa": bool}},
+               "Fathom": {"data-site": re.compile(r"[A-Za-z0-9]{1,32}"), "data-spa": re.compile("auto|history|hash"), "data-canonical": _YES, "data-honor-dnt": _YES, "data-included-domains": _HOSTS, "data-excluded-domains": _HOSTS}}
+COUNTER_ANY = {"integrity": re.compile(r"sha(?:256|384|512)-[A-Za-z0-9+/]{43,88}={0,2}(?: sha(?:256|384|512)-[A-Za-z0-9+/]{43,88}={0,2}){0,3}"), "crossorigin": re.compile("anonymous|use-credentials")}
+
+
+def https_site(url):
+    """(the address, its origin, its host) of an https address with no name or password in it; ("", "", "") of anything else"""
+    m = re.fullmatch(r"(?i:https)://([A-Za-z0-9.-]{1,253})(?::(\d{1,5}))?([/?][A-Za-z0-9._~!$&()*+,;=:@%/?-]*)?", str(url or "")[:600])
+    host, port = (m[1].lower(), int(m[2] or 443)) if m else ("", 0)
+    if not m or not 0 < port < 65536 or len(m[0]) > 500 or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", x) for x in host.split(".")):
+        return "", "", ""
+    if re.fullmatch(r"\d+|0x[0-9a-f]*", host.rsplit(".", 1)[-1]):                # a browser reads it as an address in numbers: written whole, or it is none
+        try:
+            host = str(ipaddress.IPv4Address(host))
+        except ValueError:
+            return "", "", ""
+    origin = f"https://{host}" + (f":{port}" if port != 443 else "")
+    return origin + (m[3] or "/"), origin, host
+
+
+def this_computer(host):
+    return host == "localhost" or host.endswith(".localhost") or bool(re.fullmatch(r"(?:127|0)(?:\.\d+){3}", host))
+
+
+def counter_value(service, name, v):
+    """an attribute's value as it may stand in the tag, or None"""
+    want = COUNTER_ANY.get(name) or COUNTER_SET[service].get(name)
+    if want is None or not isinstance(v, str) or len(v) > 500:
+        return None
+    if want is _SITE:
+        return https_site(v)[0] or None
+    if want is _WORD:                                                   # as every other text of the station: no half of a letter, no mark that turns the direction
+        return text(v, 50) or None if len(v) <= 50 else None
+    if isinstance(want, dict):                                          # a few settings as JSON: written anew
+        try:
+            j = json.loads(v)
+        except ValueError:
+            return None
+        good = isinstance(j, dict) and all(k in want and (isinstance(x, bool) if want[k] is bool else isinstance(x, str) and want[k].fullmatch(x)) for k, x in j.items())
+        return json.dumps({k: j[k] for k in want if k in j}) if good else None
+    return v if want.fullmatch(v) else None
+
+
+def clean_counter(p):
+    """{"src", "set": {attribute: value}} of a counter known here, each value looked at once more, or None"""
+    if not isinstance(p, dict) or not isinstance(p.get("set"), dict):
+        return None
+    src, whose = https_site(p.get("src"))[0], [s for a, s in COUNTERS.items() if a in p["set"]]
+    if not src or len(whose) != 1:
+        return None
+    got = {k: counter_value(whose[0], k, p["set"][k]) for k in (*COUNTER_SET[whose[0]], *COUNTER_ANY) if k in p["set"]}
+    if None in got.values() or len(got) != len(p["set"]) or whose[0] == "Cloudflare Web Analytics" and '"token"' not in got["data-cf-beacon"]:
+        return None
+    return {"src": src, "set": got}
+
+
+def counter_of(c):
+    """whose a counter is, the website's number there, the script's origin and host, where its counts go, whether they go as pictures. The addresses are those in the
+    services' own scripts, read 30.12.2026: Umami's cloud gives the script and takes the counts at two addresses, Cloudflare too"""
+    a, (_, origin, host) = c["set"], https_site(c["src"])
+    who = next(s for k, s in COUNTERS.items() if k in a)
+    to = {"Umami": lambda: https_site(a["data-host-url"])[1] if "data-host-url" in a else "https://gateway.umami.is" if host == "cloud.umami.is" else origin,
+          "Plausible": lambda: https_site(a["data-api"])[1] if "data-api" in a else origin, "GoatCounter": lambda: https_site(a["data-goatcounter"])[1],
+          "Cloudflare Web Analytics": lambda: "https://cloudflareinsights.com", "Fathom": lambda: f"https://{host}"}[who]()
+    num = json.loads(a["data-cf-beacon"])["token"] if who.startswith("Cloudflare") else https_site(a["data-goatcounter"])[2] if who == "GoatCounter" else a[next(k for k, s in COUNTERS.items() if s == who)]
+    return {"service": who, "id": num, "origin": origin, "host": host, "to": to, "to_host": https_site(to)[2], "img": who == "Fathom"}
+
+
+def counter_policy(k):
+    """the page's own policy, opened for one counter: the origin of its script, and the one its counts go to"""
+    s = CSP.replace("script-src 'self'", f"script-src 'self' {k['origin']}").replace("connect-src 'self'", f"connect-src 'self' {k['to']}")
+    return s.replace("img-src 'self'", f"img-src 'self' {k['to']}") if k["img"] else s
+
+
 def clean_station(p):
     """what a station says of itself to the public: these fields, bounded; the donation's address an https one or none"""
     d = p.get("donate") if isinstance(p.get("donate"), dict) else {}
     url = str(d.get("url") or "")
     good = bool(re.fullmatch(r"https://[A-Za-z0-9.-]+(?::\d+)?(?:/[A-Za-z0-9._~!$&()*+,;=:@%/?#-]*)?", url)) and len(url) <= 500
     return {"name": text(p.get("name"), 80), "theme": "day" if p.get("theme") == "day" else "night", "credit": p.get("credit") is not False,
-            "ai_line": p.get("ai_line") is not False, "hearts": p.get("hearts") is not False, "words": p.get("words") is True, "wishes": False, "fish": p.get("fish") is True,
+            "ai_line": p.get("ai_line") is not False, "hearts": p.get("hearts") is not False, "words": p.get("words") is True, "style": p.get("style") is True, "upcoming": p.get("upcoming") is not False, "wishes": False, "fish": p.get("fish") is True,
             "contact": contact(p.get("contact")), "schedule": lines(p.get("schedule"), 1000), "listed": p.get("listed") if p.get("listed") in ("yes", "leave") else "",
             "donate": {"url": url, "words": text(d.get("words"), 80)} if d.get("on") is True and good else None,
-            "count": p.get("count") if p.get("count") in COUNTS else COUNTS[0],
+            "count": p.get("count") if p.get("count") in COUNTS else COUNTS[0], "counter": clean_counter(p.get("counter")),
             "order": [x for x in p.get("order") or [] if isinstance(x, str) and CHANNEL_ID.fullmatch(x)][:CHANNELS_MAX]}
 
 
@@ -180,8 +267,27 @@ def clean_now(p):
     cover = str(p.get("cover") or "")
     return {"id": str(p.get("id") or "") if HEX.fullmatch(str(p.get("id") or "")) else secrets.token_hex(6), "kind": kind, "title": text(p.get("title"), 200),
             "seconds": round(number(p.get("seconds"), 0, 7200), 1), "model": text(p.get("model"), 60), "cover": cover if HEX.fullmatch(cover) else "",
-            "words": lines(p.get("words"), 8000), "send": p.get("send") is True, **clean_style(p), "host": text(p.get("host"), 40), "host_s": round(number(p.get("host_s"), 0, 120), 1),
+            "words": lines(p.get("words"), 8000), "wave": clean_wave(p.get("wave")), "style_line": clean_line(p.get("style_line")), "send": p.get("send") is True, **clean_style(p), "host": text(p.get("host"), 40), "host_s": round(number(p.get("host_s"), 0, 120), 1),
             "frame": int(number(p.get("frame"), -1, 1e15, -1))}
+
+
+def clean_next(rows):
+    """what comes next: a few names, each with its kind, its picture and whether it is certain. Nothing else of the plan"""
+    out = []
+    for r in rows[:NEXT_MAX * 2] if isinstance(rows, list) else []:
+        if len(out) < NEXT_MAX and isinstance(r, dict) and HEX.fullmatch(str(r.get("id") or "")) and text(r.get("title"), 200) and all(x["id"] != r["id"] for x in out):
+            cover, k = str(r.get("cover") or ""), clean_style(r)
+            out.append({"id": r["id"], "title": text(r["title"], 200), "style": k["style"], "mood": k["mood"], "cover": cover if HEX.fullmatch(cover) else "", "kind": "song", "sure": r.get("sure") is True})
+    return out
+
+
+def clean_wave(v):
+    return v if isinstance(v, str) and SHAPE.fullmatch(v) else ""
+
+
+def clean_line(v):
+    """a song's style as the owner wrote it: each of its lines cleaned like every other text, 1200 letters in all"""
+    return "\n".join(x for x in (text(x, STYLE_MAX) for x in v[:STYLE_MAX * 2].splitlines()) if x)[:STYLE_MAX].strip() if isinstance(v, str) else ""
 
 
 def clean_style(p):
@@ -270,6 +376,7 @@ class Standin:
         self.id, self.title, self.size, self.f, self.got = row["id"], row["title"], row["size"], f, 0
         self.cover, self.seconds, self.model, self.kind, self.send = row["cover"], row["seconds"], row["model"], row["kind"], row.get("send") is True
         self.style, self.mood, self.craft = row.get("style") or [], row.get("mood") or "", row.get("craft")
+        self.wave = row.get("wave") or ""
 
 
 class Channel:
@@ -295,6 +402,7 @@ class Channel:
         self.count, self.first = {k: 0 for k in RATES}, 0      # frames given to the listeners since this tower began; the one at which what sounds now began
         self.levels, self.levels_said = collections.deque(maxlen=int((RING_S + 6) / FRAME_S)), 0
         self.scenes = collections.deque(maxlen=2)
+        self.next = []                                                 # what comes next, by the air's last word (HERESY 3590)
 
     # -- sound
     def push(self, kbps, data, frames):
@@ -368,7 +476,7 @@ class Channel:
                     continue
                 self.stand = [s, 0]
                 self.set_now({"id": secrets.token_hex(6), "kind": "standin", "title": s.title, "seconds": s.seconds, "model": s.model, "style": s.style, "mood": s.mood, "craft": s.craft, "host": "", "host_s": 0, "frame": -1,
-                              "cover": s.cover if s.cover in self.tower.covers else "", "words": "", "send": s.send or s.kind == "back"})
+                              "cover": s.cover if s.cover in self.tower.covers else "", "words": "", "wave": s.wave, "style_line": "", "send": s.send or s.kind == "back"})
             s, at = self.stand
             s.f.seek(at)
             data = s.f.read(384 * n)
@@ -424,7 +532,7 @@ class Channel:
             was["gone"] = time.monotonic() + LOVE_S
         if self.now and self.now["kind"] in ("song", "standin") and self.now["title"]:
             self.history.appendleft({"id": self.now["id"], "title": self.now["title"], "at": round(self.at), "hearts": was["hearts"] if was else 0, "cover": self.now["cover"], "style": self.now["style"],
-                                     "scene": self.now["scene"], "words": self.now["words"], "model": self.now["model"], "frame": self.first, "seconds": self.now["seconds"]})
+                                     "scene": self.now["scene"], "words": self.now["words"], "style_line": self.now["style_line"], "model": self.now["model"], "frame": self.first, "seconds": self.now["seconds"]})
         self.now, self.since, self.at = now, time.monotonic(), time.time()
         self.first = self.came = self.count[128] + self.wait[128][1]
         if now and "scene" not in now:
@@ -450,11 +558,38 @@ class Channel:
         """the scene drawn for a song without a cover: one of its mood's, by its name, and never one of the two before it"""
         if now["cover"] or now["kind"] not in ("song", "standin"):
             return 0
-        pool = SCENES[now.get("mood") or ""]
-        free = [k for k in pool if k not in self.scenes] or [k for k in pool if k != self.scenes[-1]]
-        k = free[int(hashlib.sha256(now["title"].encode("utf-8")).hexdigest()[:8], 16) % len(free)]
+        k = next((r["scene"] for r in self.next if r["id"] == now["id"]), None)      # the one it was announced with, if it still stands apart from the last two
+        if k is None or k in self.scenes:
+            k = self.drawn_for(now, self.scenes)
         self.scenes.append(k)
         return k
+
+    @staticmethod
+    def drawn_for(song, last):
+        pool = SCENES[song.get("mood") or ""]
+        free = [k for k in pool if k not in last] or [k for k in pool if k != last[-1]]
+        return free[int(hashlib.sha256(song["title"].encode("utf-8")).hexdigest()[:8], 16) % len(free)]
+
+    def set_next(self, rows):
+        """the air's word of what comes next. A song keeps its scene while the order round it changes"""
+        had, last = {r["id"]: r["scene"] for r in self.next}, list(self.scenes)
+        for r in rows:
+            r["scene"] = 0
+            if self.now and r["id"] == self.now["id"]:
+                r["scene"] = self.now["scene"]
+            elif not r["cover"]:
+                k = had.get(r["id"])
+                r["scene"] = k if k is not None and k not in last[-2:] else self.drawn_for(r, last[-2:])
+                last.append(r["scene"])
+        self.next = rows
+        self.tell("upcoming", self.upcoming())
+
+    def upcoming(self):
+        """for the pages: nothing while the stand-ins play, for then nobody knows; and never what sounds already"""
+        if not self.tower.station["upcoming"] or self.standing or self.now is None or self.now["kind"] == "standin":
+            return []
+        return [{"id": r["id"], "title": r["title"], "style": r["style"], "scene": r["scene"], "cover": "/cover/" + r["cover"] if r["cover"] in self.tower.covers else None, "sure": r["sure"]}
+                for r in self.next if r["id"] != self.now["id"]]
 
     def close_airings(self):
         """the sums of the airings that ended: told half a minute later, and once more if hearts came to them in the minutes after"""
@@ -497,8 +632,12 @@ class Channel:
         return n if how == "always" or how == "three" and n >= 3 else None
 
     def hush(self):
-        """the owner closed the words of the songs: they are nowhere from this moment, neither of what sounds nor of what has sounded"""
-        had = [d.update(words="") for d in (self.now, self.aired, *self.history) if d and d["words"]]
+        """the owner closed the words of the songs, or their style: they are nowhere from this moment, neither of what sounds nor of what has sounded"""
+        shut = [k for k, s in (("words", "words"), ("style_line", "style")) if not self.tower.station[s]]
+        if self.next and not self.tower.station["upcoming"]:
+            self.next = []
+            self.tell("upcoming", [])
+        had = [d.update({k: ""}) for d in (self.now, self.aired, *self.history) if d for k in shut if d[k]]
         if had:
             self.tell()
 
@@ -507,13 +646,14 @@ class Channel:
         named = self.tower.station["credit"]                        # which model sang is said while the owner lets it be said
         late = {a["id"]: round(a["gone"] - t) for a in self.closing if a["gone"] > t} if self.tower.station["hearts"] else {}      # so many seconds a heart may still be given
         out = {"channel": self.id, "name": self.meta["name"], "line": self.meta["line"], "colour": self.meta["colour"], "listeners": self.told(),
-               "standin": bool(n and n["kind"] == "standin"), "next": "soon", "heart_s": HEART_S, "now": None,
-               "last": [dict(r, cover="/cover/" + r["cover"] if r["cover"] else None, words=bool(r["words"]), love=late.get(r["id"], 0), model=r["model"] if named else "") for r in self.history]}
+               "standin": bool(n and n["kind"] == "standin"), "next": "soon", "heart_s": HEART_S, "now": None, "upcoming": self.upcoming(),
+               "last": [dict({k: v for k, v in r.items() if k != "style_line"}, cover="/cover/" + r["cover"] if r["cover"] else None, words=bool(r["words"]), styled=bool(r["style_line"]), love=late.get(r["id"], 0),
+                              model=r["model"] if named else "") for r in self.history]}
         if n:
-            out["now"] = {k: n[k] for k in ("id", "kind", "title", "seconds", "model", "words", "style", "scene")}
+            out["now"] = {k: n[k] for k in ("id", "kind", "title", "seconds", "model", "words", "style", "scene", "wave")}
             # frame: the frame of the station's sound it began at, counted since this tower began; from: the one since which it is heard here (later, when it was broken
             # off and went on); pos: how much of it has gone out by now
-            out["now"].update(at=round(self.at, 1), hearts=self.open["hearts"] if self.open else 0, cover="/cover/" + n["cover"] if n["cover"] else None,
+            out["now"].update(styled=bool(n["style_line"]), at=round(self.at, 1), hearts=self.open["hearts"] if self.open else 0, cover="/cover/" + n["cover"] if n["cover"] else None,
                               model=n["model"] if named else "", craft=n.get("craft") if named and n["model"] else None, frame=self.first, **{"from": max(self.first, self.came)}, pos=round((self.count[128] + self.wait[128][1] - self.first) * FRAME_S, 2))
             if n["kind"] in ("jingle", "voice"):
                 out["now"]["title"] = ""                                    # a jingle is no song: the page says the channel's name, or who is at the microphone
@@ -665,7 +805,7 @@ class Tower:
             total += size
             cover = str(r.get("cover") or "")
             good.append({"id": r["id"], "title": text(r.get("title"), 200), "size": size, "seconds": round(number(r.get("seconds"), 0, 7200), 1),
-                         "model": text(r.get("model"), 60), "cover": cover if HEX.fullmatch(cover) else "", "kind": "back" if r.get("kind") == "back" else "song", "send": r.get("send") is True, **clean_style(r)})
+                         "model": text(r.get("model"), 60), "cover": cover if HEX.fullmatch(cover) else "", "kind": "back" if r.get("kind") == "back" else "song", "send": r.get("send") is True, "wave": clean_wave(r.get("wave")), **clean_style(r)})
         ids = {r["id"] for r in good}
         for sid in [s for s in ch.standins if s not in ids]:
             if ch.stand and ch.stand[0].id == sid:
@@ -679,7 +819,7 @@ class Tower:
         for r in good:
             if r["id"] in ch.standins:
                 s = ch.standins[r["id"]]
-                s.send, s.title, s.model, s.style, s.mood, s.craft = r["send"], r["title"], r["model"], r["style"], r["mood"], r["craft"]
+                s.send, s.title, s.model, s.style, s.mood, s.craft, s.wave = r["send"], r["title"], r["model"], r["style"], r["mood"], r["craft"], r["wave"]
                 continue
             if self.a.store and os.path.isfile(p := os.path.join(self.a.store, ch.id, r["id"] + ".mp3")) and os.path.getsize(p) == r["size"]:
                 f = open(p, "r+b")
@@ -747,6 +887,8 @@ class Tower:
                 return self.set_standins(ch, obj)
             except OSError as e:
                 return self.log("stand-ins", e)
+        if kind == b"U":
+            return ch.set_next(clean_next(obj) if self.station["upcoming"] else [])
         if not isinstance(obj, dict):
             raise ValueError("an object is wanted")
         if kind == b"H":
@@ -758,13 +900,13 @@ class Tower:
                 ch.one_stream()
         elif kind == b"P":
             self.station = clean_station(obj)
-            if not self.station["words"]:
-                for c in self.channels.values():
-                    c.hush()
+            for c in self.channels.values():
+                c.hush()
         elif kind == b"N":
             n = clean_now(obj)
-            if not self.station["words"]:                                # written while they were open, or by an air that has not heard yet
-                n["words"] = ""
+            for k, s in (("words", "words"), ("style_line", "style")):      # written while they were open, or by an air that has not heard yet
+                if not self.station[s]:
+                    n[k] = ""
             if ch.aired is None or ch.aired["id"] != n["id"]:
                 ch.aired = n
             if not ch.standing and (ch.now is None or ch.now["id"] != n["id"]):      # while the stand-ins play its name waits for its sound
@@ -1080,12 +1222,18 @@ class Tower:
         k = next((k for k in (("he" if x == "iw" else x) for x in want) if k in w), "en")
         return k, {**w.get("en", {}), **w.get(k, {})}
 
+    def counter(self):
+        """the visits' counter that stands on the page now, or None. One on this very computer is none for a listener elsewhere"""
+        c = self.station["counter"]
+        k = c and counter_of(c)
+        return None if k and (this_computer(k["host"]) or this_computer(k["to_host"])) and (self.a.edge or self.a.proxy or self.a.bind != "127.0.0.1") else k
+
     def page_of(self, ch, head, f):
-        """the page with what is read before any script runs, or where none does: for a messenger's link card and a phone's home screen the station's name, its line,
+        """(its bytes, its mark, its policy): the page with what is read before any script runs, or where none does: for a messenger's link card and a phone's home screen the station's name, its line,
         its picture; for the reader the names and the words of the buttons in his language, and a plain player"""
         b, _, tag = f
         if b"<!-- @card -->" not in b:
-            return b, tag
+            return b, tag, CSP
         base, own, st = self.base(head), self.picture(), self.station
         many = len(self.channels) > 1
         name = " · ".join(dict.fromkeys(x for x in (ch.meta["name"] if ch and many else "", st["name"] or (ch.meta["name"] if ch else "")) if x)) or "Radio"
@@ -1105,8 +1253,15 @@ class Tower:
         if c:
             s = s.replace("<body", f'<body data-c="{c.id}"', 1).replace('aria-live="polite">', 'aria-live="polite">' + attr(c.meta["name"]), 1)
             s = s.replace("<!-- @plain -->", f'<audio controls preload="none" src="/{c.id}/live.mp3"></audio><a href="/{c.id}/listen.m3u">{attr(base)}/{c.id}/listen.m3u</a>')
+        k, policy = self.counter(), CSP
+        if k and "</head>" in s:                                       # async, whatever the snippet said: a counter that does not answer holds nothing up. And who listens is told of it
+            t = st["counter"]
+            s = s.replace("</head>", f'<script id="counter" async src="{attr(t["src"])}"' + "".join(f' {a}="{attr(v)}"' for a, v in t["set"].items()) + "></script>\n</head>", 1)
+            told = f'<p id="counted" data-h="{k["to_host"]}">' + attr((w.get("counted") or "Visits are counted by {0}").replace("{0}", f"\u2068{k['to_host']}\u2069")) + "</p>\n"
+            at = '<details id="tech">' if '<details id="tech">' in s else "</body>"
+            s, policy = s.replace(at, told + at, 1), counter_policy(k)
         b = s.encode("utf-8")
-        return b, '"' + hashlib.sha256(b).hexdigest()[:20] + '"'
+        return b, '"' + hashlib.sha256(b).hexdigest()[:20] + '"', policy
 
     def app(self, ch):
         """the page as an app of its own on a phone or a computer: the station's name and picture"""
@@ -1120,7 +1275,7 @@ class Tower:
             n = c.now if c.now and c.now["kind"] in ("song", "standin") else None
             rows.append({"id": c.id, "name": c.meta["name"], "line": c.meta["line"], "colour": c.meta["colour"], "on": c.alive(), "title": n["title"] if n else "",
                          "listeners": c.told(), "live": f"/{c.id}/live.mp3", "live192": f"/{c.id}/live-192.mp3" if c.meta["hi"] else None, "fish": c.meta["fish"]})
-        return {"station": dict({k: v for k, v in self.station.items() if k not in ("order", "listed", "words")}, picture=self.picture()), "channels": rows}
+        return {"station": dict({k: v for k, v in self.station.items() if k not in ("order", "listed", "words", "style", "upcoming", "counter")}, picture=self.picture()), "channels": rows}
 
     # -- requests
     async def client(self, reader, writer):
@@ -1195,7 +1350,7 @@ class Tower:
                 addr = peer
         if path.startswith("/feed/"):
             return await self.edge(method, path, head, reader, writer, q)
-        m = re.fullmatch(r"/([a-z0-9-]{1,24})/(live\.mp3|live-192\.mp3|listen\.m3u|listen\.pls|now\.json|love|app\.webmanifest|words/[0-9a-f]{8,64})", path)
+        m = re.fullmatch(r"/([a-z0-9-]{1,24})/(live\.mp3|live-192\.mp3|listen\.m3u|listen\.pls|now\.json|love|app\.webmanifest|(?:words|style)/[0-9a-f]{8,64})", path)
         ch = self.channels.get(m.group(1)) if m else None
         t = time.monotonic()
         while m and ch is None and self.beat < 10 and time.monotonic() - t < 8:      # just begun anew: its airs are on their way, and a player that hears 404 gives up
@@ -1223,11 +1378,11 @@ class Tower:
             return await self.events(reader, writer, head, addr, q)
         if what == "now.json":
             return self.json(writer, method, ch.public(), head)
-        if what.startswith("words/"):
-            r = next((r for r in ch.history if r["id"] == what[6:]), None) or (ch.now if ch.now and ch.now["id"] == what[6:] else None)
-            if r is None or not r["words"]:
+        if what[:6] in ("words/", "style/"):
+            r, k = next((r for r in ch.history if r["id"] == what[6:]), None) or (ch.now if ch.now and ch.now["id"] == what[6:] else None), "words" if what[0] == "w" else "style_line"
+            if r is None or not r[k]:
                 raise Refused(404, "nothing here")
-            return self.json(writer, method, {"id": r["id"], "words": r["words"]}, head)
+            return self.json(writer, method, {"id": r["id"], what[:5]: r[k]}, head)
         if what == "app.webmanifest":
             return writer.write(answer(200, [("Content-Type", "application/manifest+json; charset=utf-8"), ("Cache-Control", "no-cache")], json.dumps(self.app(ch), ensure_ascii=False).encode("utf-8"), method))
         if path == "/channels.json":
@@ -1253,10 +1408,11 @@ class Tower:
         f = self.files.get(name)
         if f is None or (name == "index.html" and path == "/index.html"):
             raise Refused(404, "nothing here")
+        policy = CSP
         if name == "index.html":
-            b, tag = self.page_of(self.channels.get(path[1:]), head, f)
+            b, tag, policy = self.page_of(self.channels.get(path[1:]), head, f)
             f = (b, f[1], tag)
-        h = [("Content-Type", f[1]), ("Cache-Control", "no-cache"), ("ETag", f[2]), ("Vary", "Accept-Language"), ("Content-Security-Policy", CSP), ("Referrer-Policy", "no-referrer")]
+        h = [("Content-Type", f[1]), ("Cache-Control", "no-cache"), ("ETag", f[2]), ("Vary", "Accept-Language"), ("Content-Security-Policy", policy), ("Referrer-Policy", "no-referrer")]
         if head.get("if-none-match") == f[2]:
             return writer.write(answer(304, h, b""))
         return writer.write(answer(200, h, f[0], method))
@@ -1357,7 +1513,8 @@ class Tower:
     def write_beat(self):
         if self.beat_fd is None:
             return
-        b = json.dumps({"kind": "tower", "pid": os.getpid(), "parent": os.getppid(), "beat": self.beat, "port": self.port, "intake": self.intake_port, "walled": self.walled,
+        k = self.counter()
+        b = json.dumps({"kind": "tower", "counter": k["host"] if k else "", "pid": os.getpid(), "parent": os.getppid(), "beat": self.beat, "port": self.port, "intake": self.intake_port, "walled": self.walled,
                         "bind": self.a.bind, "seats": self.a.seats, "soft": self.a.soft, "listeners": sum(c.heads() for c in self.channels.values()),
                         "said": dict(self.said)}).encode()
         try:

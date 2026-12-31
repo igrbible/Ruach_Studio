@@ -33,7 +33,8 @@ import radio_tower as tw
 LANGS = tuple(deck.DECK)
 OFTEN = {"rarely": 3000, "shipped": 1320, "often": 660}          # the least between two links: about one, two or three, five an hour
 ABOUT = ("heard", "next", "hour", "station", "words", "greet")     # what he may talk about: the owner's ticks
-DEFAULTS = {"on": False, "name": "", "voice": "", "lang": "", "character": "", "often": "shipped", "about": list(ABOUT), "writer": "own", "card": "auto", "own_voice": False}
+DEFAULTS = {"on": False, "name": "", "voice": "", "lang": "", "character": "", "often": "shipped", "about": list(ABOUT), "writer": "own", "card": "auto", "own_voice": False,
+            "also": "", "also_voice": "", "also_name": ""}                 # HERESY 3581: a second language, by turns with the first, with a voice and a name of its own
 NAMES = {"en": "Robin", "ru": "Саша", "uk": "Саша", "be": "Саша", "el": "Άλεξ", "es": "Alex", "it": "Andrea", "fr": "Camille", "pt": "Alex", "de": "Kim", "ja": "ひかり", "zh": "小安", "he": "נועם"}
 WRITE_S, VOICE_S = 100 * 60, 60 * 60                                # so far ahead the words are thought of, and read
 LEAD_S = 300                                                      # nearer than this nothing new is begun
@@ -295,6 +296,12 @@ def lacks(text, kind, facts):
 
 # ------------------------------------------------------------------ the deck by hand
 RADIO = {"ru": "радио", "uk": "радіо", "be": "радыё"}
+
+
+def reads(words, lang):
+    """HERESY 3581: whether a host of this language can say these words: Latin letters anywhere, others only in their own script"""
+    odd = [c for c in str(words or "").lower() if c.isalpha() and not re.match(r"[a-z\u00df-\u024f]", c)]
+    return not odd or lang in SCRIPT and all(re.match(SCRIPT[lang], c) for c in odd)
 
 
 def on_radio(name, lang):
@@ -702,19 +709,38 @@ class Hosts:
         self.tongues[ch["id"]] = (time.monotonic(), k)
         return k
 
-    def name(self, ch):
-        return self.of(ch)["name"] or NAMES[self.lang(ch)]
+    def also(self, ch):
+        """HERESY 3581 (Viktor 29.12.2026: the host in Russian and in English): the second language, or "" when there is none"""
+        k = self.of(ch)["also"]
+        return k if k in LANGS and k != self.lang(ch) else ""
+
+    def turn(self, ch, r):
+        """the language of this link: by turns. Kept with the link, so that the writer, the voice and a second look at it agree"""
+        one, two = self.lang(ch), self.also(ch)
+        if not two:
+            r.pop("turn", None)
+            return one
+        if r.get("turn") not in (one, two):
+            last = [x.get("turn") or x.get("lang") for x in self.book(ch["id"]) if x["at"] < r["at"] and x["id"] != r["id"] and x["state"] not in ("dropped", "struck") and (x.get("turn") or x.get("lang"))]
+            r["turn"] = two if last and last[-1] == one else one
+        return r["turn"]
+
+    def name(self, ch, lang=""):
+        d = self.of(ch)
+        if lang and lang == self.also(ch):
+            return d["also_name"] or (d["name"] if d["name"] and reads(d["name"], lang) else NAMES[lang])
+        return d["name"] or NAMES[self.lang(ch)]
 
     def voice_of(self, ch, lang=""):
         """his voice; where the owner chose none, the Studio's own for the language of the words"""
         k = lang or self.lang(ch)
-        return self.of(ch)["voice"] or "stock-" + {"be": "ru"}.get(k, k)
+        return self.of(ch)["also_voice" if lang and lang == self.also(ch) else "voice"] or "stock-" + {"be": "ru"}.get(k, k)
 
     def mark(self, ch, by="deck"):
         """the settings a link is made with: when they change, it is made again"""
         d = self.of(ch)
         own = d["voice"] and not d["voice"].startswith("stock-")
-        return [d["name"], d["lang"], d["voice"], d["own_voice"] if own else None, d["character"] if by != "deck" else "", self.called(ch)]
+        return [d["name"], d["lang"], d["voice"], d["own_voice"] if own else None, d["character"] if by != "deck" else "", self.called(ch)] + ([d["also"], d["also_voice"], d["also_name"], d["own_voice"]] if d["also"] else [])
 
     def called(self, ch):
         return bare(ch["name"] if ch.get("name") else self.s.station()["name"])
@@ -733,19 +759,22 @@ class Hosts:
     def may(self, ch):
         """"" when he may be switched on; else why not, in words: said before the switch"""
         g = self.s.gate()
-        d = self.of(ch)
-        if g.broken or (g.private is not None and any(g.private.search(str(x)) for x in (self.name(ch), d["character"], self.voice_of(ch)))):
+        d, two = self.of(ch), self.also(ch)
+        ks = [""] + ([two] if two else [])
+        if g.broken or (g.private is not None and any(g.private.search(str(x)) for x in [d["character"]] + [f(ch, k) for k in ks for f in (self.name, self.voice_of)])):
             return SAY["private"]
         p = self.voice.place(d["card"], quick=True)
         if not p["ever"]:
             return p["say"]
-        v = next((v for v in self.voice.voices() if v["id"] == self.voice_of(ch)), None)
-        if v is None:
-            return SAY["no_voice"]
-        if v["kind"] != "stock" and not d["own_voice"]:
-            return SAY["consent"]
-        if g.private is not None and g.private.search(str(v["name"])):
-            return SAY["private"]
+        vs = {v["id"]: v for v in self.voice.voices()}
+        for k in ks:
+            v = vs.get(self.voice_of(ch, k))
+            if v is None:
+                return SAY["no_voice"]
+            if v["kind"] != "stock" and not d["own_voice"]:
+                return SAY["consent"]
+            if g.private is not None and g.private.search(str(v["name"])):
+                return SAY["private"]
         return ""
 
     def fish(self, ch):
@@ -908,14 +937,15 @@ class Hosts:
 
     def facts(self, ch, r):
         """what is true at that place, and no more"""
-        lang, p = self.lang(ch), self.private()
+        lang, p = self.turn(ch, r), self.private()
+        two = lang == self.also(ch)
         a, b = (self.s.info(r[k]["take"]) if r[k].get("take") and (self.s.outputs / r[k]["take"]).is_dir() else None for k in ("after", "before"))
         air = self.s.air_of(r["after"]["take"]) if a else None
         works = getattr(self.s, "working", None)                     # HERESY 3565 knows which songs go out under a working name: those are not said either
 
         def titled(x):
             t = x.get("title")
-            return bare(t) if speakable(t) and not (p and p.search(str(t))) and not (works and x.get("take") and works(x["take"], t)) else ""
+            return bare(t) if speakable(t) and not (two and not reads(t, lang)) and not (p and p.search(str(t))) and not (works and x.get("take") and works(x["take"], t)) else ""
         e = (air or {}).get("energy") or 3
         inst = bool(a) and a["voice"] == "none"
         sound = ", ".join(x for x in (("music alone, nobody sings" if inst else {"female": "a woman sings", "male": "a man sings", "both": "several voices"}.get((a or {}).get("voice"), "")), "calm" if e <= 2 else "lively" if e >= 4 else "",
@@ -923,7 +953,7 @@ class Hosts:
         ly = (a or {}).get("lyrics") or ""
         ly = "" if p and p.search(ly) else ly
         raw = str(rp.get_json(self.s.outputs / r["after"]["take"] / "request.json").get("lyrics") or "") if ly else ""      # with its sections named: the chorus's line first
-        return {"a": titled(r["after"]), "b": titled(r["before"]), "q": a_line(raw, lang, p), "s": self.called(ch), "host": self.name(ch), "part": part_of(r["at"]), "h": loose(r["at"], lang), "mood": "inst" if inst else "slow" if e <= 2 else "fast" if e >= 4 else "", "sound": sound,
+        return {"a": titled(r["after"]), "b": titled(r["before"]), "q": a_line(raw, lang, p), "s": self.called(ch) if not two or reads(self.called(ch), lang) else "", "host": self.name(ch, lang), "part": part_of(r["at"]), "h": loose(r["at"], lang), "mood": "inst" if inst else "slow" if e <= 2 else "fast" if e >= 4 else "", "sound": sound,
                 "energy": e, "lyrics": ly[:500], "lang": lang}
 
     def kind_for(self, ch, r, f):
@@ -988,7 +1018,7 @@ class Hosts:
 
     def write(self, ch):
         """a question for every place without words, ten in a row at most; what does not pass is asked for again, twice; then the deck"""
-        c, d, lang, was = ch["id"], self.of(ch), self.lang(ch), self.mark(ch, "own")
+        c, d, was = ch["id"], self.of(ch), self.mark(ch, "own")
         with self.lock:
             todo = []
             for r in [r for r in self.book(c) if r["state"] == "joint" and r.get("tried", 0) < 3 and r["at"] - self.now() > LEAD_S]:
@@ -1005,7 +1035,8 @@ class Hosts:
         for x in todo:                                               # one place a question: a small model asked for ten at once gives one, or ten alike
             if not self.voice.idle():
                 break                                                # the owner has something for the Studio to do: the rest another time
-            raw, cost = self.writer.ask(d["writer"], order_for(ch, lang, self.name(ch), x["facts"]["s"], [x]))
+            lang = x["facts"]["lang"]
+            raw, cost = self.writer.ask(d["writer"], order_for(ch, lang, x["facts"]["host"], x["facts"]["s"], [x]))
             if cost:
                 self.money(cost)
             texts = [t for ts in answers(raw).values() for t in ts]
@@ -1187,16 +1218,16 @@ class Hosts:
             if k in ("on", "own_voice"):
                 if not isinstance(x, bool):
                     raise ValueError("yes or no is wanted")
-            elif k in ("name", "character"):
+            elif k in ("name", "also_name", "character"):
                 if not isinstance(x, str):
                     raise ValueError(f"{k} is words")
-                x = tw.text(x, 40 if k == "name" else 300)
-            elif k == "voice":
+                x = tw.text(x, 300 if k == "character" else 40)
+            elif k in ("voice", "also_voice"):
                 if x and not VOICE_ID.fullmatch(str(x)):
                     raise ValueError(SAY["no_voice"])
-                if x != d["voice"] and "own_voice" not in v:
+                if x != d[k] and "own_voice" not in v and (k == "voice" or (x and not str(x).startswith("stock-"))):
                     d["own_voice"] = False                       # the word was of that voice, not of any
-            elif k == "lang":
+            elif k in ("lang", "also"):
                 if x not in LANGS + ("",):
                     raise ValueError("a language of the Studio: " + ", ".join(LANGS))
             elif k == "often":
@@ -1247,7 +1278,7 @@ class Hosts:
             cards = [{"index": x["index"], "name": x["name"]} for x in cs["cuda"] + cs["arc"]]
         except Exception:  # noqa: BLE001   the cards unread: «by itself» is there all the same
             pass
-        return {"dj": d, "now": {"name": self.name(ch), "lang": self.lang(ch), "voice": self.voice_of(ch)}, "voices": vs, "cards": cards, "narrator": place, "may": self.may(ch), "writer": self.writer.state(d["writer"], self.s.station()["limits"].get("money_day") or 0, self.money()),
+        return {"dj": d, "now": dict({"name": self.name(ch), "lang": self.lang(ch), "voice": self.voice_of(ch)}, **({"also": self.also(ch), "also_name": self.name(ch, self.also(ch)), "also_voice": self.voice_of(ch, self.also(ch))} if self.also(ch) else {})), "voices": vs, "cards": cards, "narrator": place, "may": self.may(ch), "writer": self.writer.state(d["writer"], self.s.station()["limits"].get("money_day") or 0, self.money()),
                 "money": {"day": self.s.station()["limits"].get("money_day") or 0, "spent": round(self.money(), 3)}, "said": rows[::-1], "state": self.state(ch)}
 
     @staticmethod
@@ -1295,12 +1326,14 @@ class Hosts:
             raise ValueError("there are no two songs in the line yet to speak between")
         k = self.rnd.randrange(min(3, len(line) - 1))
         r = {"id": secrets.token_hex(6), "state": "joint", "kind": "", "at": self.now(), "after": {x: line[k].get(x) for x in ("id", "take", "title")}, "before": {x: line[k + 1].get(x) for x in ("id", "take", "title")}, "text": "", "tpl": [], "by": "deck", "made": round(self.now())}
+        if self.also(ch):                                            # each press the other language: the owner hears both
+            r["turn"] = self.also(ch) if (self.ears.get(c) or {}).get("lang") == self.lang(ch) else self.lang(ch)
         with self.lock:
             f = self.facts(ch, r)
             r["kind"] = "heard" if f["a"] else "next" if f["b"] else "station"
             if not self.by_hand(ch, r, f):
                 raise ValueError("there are no words for this place")
-        self.ears[c] = {"state": "making", "since": round(self.now()), "text": "", "say": ""}
+        self.ears[c] = {"state": "making", "since": round(self.now()), "text": "", "say": "", "lang": r["lang"]}
         threading.Thread(target=self._hear, args=(ch, r, f), daemon=True, name="radio-host-ear").start()
         return 200, {"ear": "making"}
 

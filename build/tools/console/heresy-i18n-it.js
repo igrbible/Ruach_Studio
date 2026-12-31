@@ -7573,8 +7573,8 @@ RuachI18n.add("it", {
 "{0}: not in its data": "{0}: non nei suoi dati",
 "Often with: {0}": "Spesso con: {0}",
 "Open in the vocabulary": "Apri nel vocabolario",
-"Not in the fine-tunes' data": "Non è nei dati dei fine-tune",
-"No fine-tune's vocabulary here names it: the model was never told it in training, and may read it its own way or not at all.": "Nessun vocabolario dei fine-tune qui lo nomina: in addestramento non è mai stato detto al modello, che lo leggerà a modo suo o per niente.",
+"Not in our models' data": "Non è nei dati dei nostri modelli",
+"No vocabulary here names it: the model was never told it in training, and may read it its own way or not at all.": "Nessun vocabolario qui lo nomina: in addestramento non è mai stato detto al modello, che lo leggerà a modo suo o per niente.",
 "Everything": "Tutto",
 "New album": "Nuovo album",
 "New album…": "Nuovo album…",
@@ -9205,6 +9205,7 @@ RuachI18n.add("it", {
 "no answer in {0} s": "nessuna risposta in {0} s",
 // HERESY 2109-2113: the Tsunami Wave in the Studio
 "Tsunami Wave": "Tsunami Wave",
+"FTW 4.6B · Tsunami Wave": "FTW 4.6B · Tsunami Wave",
 "{0}: its vocabulary did not load": "{0}: il vocabolario non si è caricato",
 "Trained on {0}; the model is {1}: the other wave of the same fine-tune (the Tsunami Wave grew over the First Wave), it may sound a little off.": "Addestrato su {0}; il modello è {1}: l'altra onda dello stesso fine-tune (la Tsunami Wave è cresciuta sopra la Prima Onda), può suonare un po' diverso.",
 // HERESY 2127: the Refiner keeps the way in hand across an F5

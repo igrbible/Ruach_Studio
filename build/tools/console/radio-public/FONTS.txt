@@ -1,3 +1,4 @@
 The faces of the listeners' page: Tektur (face-title), Jura (face-key) and Raleway (face-text), subsets as Google Fonts makes them,
 under the SIL Open Font License 1.1 (https://openfontlicense.org). Copyright 2023 The Tektur Project Authors, 2019 The Jura Project
-Authors, 2010 The Raleway Project Authors. An owner's own faces: theme.css with title.woff2 and text.woff2 beside it.
+Authors, 2010 The Raleway Project Authors. face-text-cyrillic is Raleway's with places added for the stress mark over every
+vowel (../face_stress.py), and is called Ruach Text, for the name Raleway is reserved for the unchanged face. An owner's own faces: theme.css with title.woff2 and text.woff2 beside it.

@@ -740,6 +740,8 @@ class Air:
         self.station, self.channel, self.conf_stamp, self.silence_s = {}, {}, None, 10.0
         self.gate_ = None
         self.now, self.cover_id, self.now_from = None, "", 0.0
+        self.begins = collections.deque()                # taken by the air, not heard yet: three seconds of the delay
+        self.known, self.beside, self.next_said, self.next_covers = {}, None, None, []      # HERESY 3590: what comes next, as the listeners' page is told of it: an item's airing and cover before it airs
         self.names, self.names_lock = [], threading.Lock()
         self.frames, self.under, self.mode, self.level = 0, 0, "", (-90.0, -90.0)
         self.over_n, self.over_db = 0, 0.0
@@ -923,8 +925,57 @@ class Air:
                         break
                     with self.deck_lock:
                         self.spares.append(d)
+                self.tell_next()
             except Exception as e:  # noqa: BLE001
                 self.fault("stage", f"{type(e).__name__}: {e}"[:160])
+
+    # -- what comes next, for the listeners' page (HERESY 3590)
+    def ahead_of(self):
+        """the next songs of the line, [(item, whether nothing but the owner's Next can keep it from sounding)]: what is mixed already, then the plan. Empty while the stand-ins play or
+        the channel is on its way off: nothing is promised then"""
+        if self.mixer.ending or self.mode in ("standins", "back") or (self.station.get("page") or {}).get("upcoming") is False:
+            return []
+        with self.names_lock:
+            late = [self.beside] if self.names and self.beside else []             # its name goes out with its first frame, a moment from now
+        with self.mixer.lock, self.deck_lock:
+            mixed = [e["deck"].item for _, e in [*self.begins, *self.mixer.events]]
+            left = self.left()
+        rows, seen = [], set()
+        for i, sure in [(i, True) for i in late + mixed] + [(i, False) for i in left]:
+            if i.get("kind") == "song" and i.get("title") and i["id"] not in seen:
+                seen.add(i["id"])
+                rows.append((i, sure))
+        return rows[:tw.NEXT_MAX + 3]
+
+    def tell_next(self):
+        """said when it changed. Each song is asked at the gate here too, as it will be before it airs: one that would not pass is not named"""
+        if self.mixer.ending and self.again:
+            return                                       # a newer air takes the line over in a moment: what is said stands
+        rows, fresh = [], []
+        for i, sure in self.ahead_of():
+            if len(rows) == tw.NEXT_MAX:
+                break
+            if not sure and not self.gate_.may(str(i.get("take") or ""), self.id, "song", sent=self.sent())["ok"]:
+                continue
+            k = self.known.get(i["id"])
+            if k is None:
+                jpg = self.cover_of(i)
+                k = self.known[i["id"]] = {"air": secrets.token_hex(8), "cover": secrets.token_hex(8) if jpg else ""}
+                if jpg:
+                    k["msg"] = tw.pack(b"C", k["cover"].encode() + jpg)
+                    fresh.append(k["msg"])
+            rows.append({"id": k["air"], "title": i["title"], "style": i.get("style"), "mood": i.get("mood"), "cover": k["cover"], "sure": sure})
+        here = {r["id"] for r in rows}
+        for x in [x for x, k in self.known.items() if k["air"] not in here and "msg" in k]:
+            self.known[x].pop("msg")                     # the picture itself is kept only while it stands in the list
+        while len(self.known) > 60:
+            del self.known[next(iter(self.known))]
+        m = tw.pack_json(b"U", rows)
+        if m != self.next_said:
+            self.next_covers = [k["msg"] for k in self.known.values() if "msg" in k]
+            self.next_said = m
+            for x in (*fresh, m):
+                self.tell(x)
 
     def stand_in(self):
         for _ in range(len(self.reserve)):
@@ -1026,7 +1077,8 @@ class Air:
         self.finish(e.get("why_before") or "whole")
         if not d.why:
             self.fails = 0
-        self.now = {"id": it["id"], "air": secrets.token_hex(8), "take": it.get("take") or "", "title": it.get("title") or "", "kind": it["kind"],
+        known = self.known.get(it["id"]) or {"air": secrets.token_hex(8), "cover": ""}      # the airing the page was told of, when it was
+        self.now = {"id": it["id"], "air": known["air"], "take": it.get("take") or "", "title": it.get("title") or "", "kind": it["kind"],
                     "class": it.get("class") or "", "why": it.get("why"), "at": t, "seconds": round(d.total / SR, 1), "from": self.heads(),
                     "model": rp.public_model(it.get("model"), self.kit) if it.get("model") else "", "craft": it.get("craft")}
         self.now_from = time.monotonic()                  # how long it sounds is no business of the clock on the wall
@@ -1034,7 +1086,7 @@ class Air:
         msgs, cid = [], ""
         jpg = self.cover_of(it)
         if jpg:
-            cid = secrets.token_hex(8)
+            cid = known["cover"] or secrets.token_hex(8)
             msgs.append(tw.pack(b"C", cid.encode() + jpg))
         page = self.station.get("page") or {}
         kind = {"standin": "song", "back": "voice", "interlude": "jingle"}.get(it["kind"], it["kind"])      # to the public an interlude is no song: the channel's name stands there
@@ -1042,9 +1094,11 @@ class Air:
         host = {"host": v.item.get("title") or "", **({"host_s": round((v.start - d.start + v.total) / SR, 1)} if v is not d else {})} if v is not None else {}
         msgs.append(tw.pack_json(b"N", {"id": self.now["air"], "kind": kind, "title": it.get("title") or "", "seconds": round(d.next_at / SR, 1), "frame": frame, **host,
                                         "model": rp.public_model(it.get("model"), self.kit) if it.get("model") else "", "craft": it.get("craft"), "style": it.get("style"), "mood": it.get("mood"),
-                                        "cover": cid, "send": it["kind"] == "back" or it.get("sendable") is True, "words": it.get("words") or "" if page.get("words") is True else ""}))
+                                        "cover": cid, "send": it["kind"] == "back" or it.get("sendable") is True, "words": it.get("words") or "" if page.get("words") is True else "", "wave": it.get("wave") or "",
+                                        "style_line": it.get("style_line") or "" if page.get("style") is True else ""}))
         with self.names_lock:
             self.names.append((frame, msgs))
+            self.beside = it
         self.trim()
 
     def trim(self):
@@ -1122,8 +1176,8 @@ class Air:
     def page(self):
         p = self.station.get("page") or {}
         return tw.pack_json(b"P", {"name": self.station.get("name"), "theme": p.get("theme"), "credit": p.get("credit"), "ai_line": p.get("ai_line"),
-                                   "hearts": p.get("hearts"), "words": p.get("words") is True, "donate": p.get("donate"), "fish": p.get("fish"), "contact": p.get("contact"), "schedule": p.get("schedule"),
-                                   "listed": p.get("listed"), "count": p.get("count"), "order": self.station.get("order")})
+                                   "hearts": p.get("hearts"), "words": p.get("words") is True, "style": p.get("style") is True, "upcoming": p.get("upcoming") is not False, "donate": p.get("donate"), "fish": p.get("fish"), "contact": p.get("contact"), "schedule": p.get("schedule"),
+                                   "listed": p.get("listed"), "count": p.get("count"), "counter": p.get("counter"), "order": self.station.get("order")})
 
     def standin_rows(self):
         out = []
@@ -1132,12 +1186,16 @@ class Air:
             sid = r.get("mp3_id") or rp.get_json(self.root / "back.json").get("id")
             if sid and p.is_file():
                 out.append({"id": sid, "path": str(p), "size": p.stat().st_size, "title": r.get("title") or "", "seconds": round(p.stat().st_size / 16000, 1),
-                            "model": rp.public_model(r["model"], self.kit) if r.get("model") else "", "craft": r.get("craft"), "style": r.get("style"), "mood": r.get("mood"), "cover": r.get("cover_id") or "", "kind": r.get("kind") or "song",
+                            "model": rp.public_model(r["model"], self.kit) if r.get("model") else "", "craft": r.get("craft"), "style": r.get("style"), "mood": r.get("mood"), "wave": r.get("wave") or "", "cover": r.get("cover_id") or "", "kind": r.get("kind") or "song",
                             "send": r.get("kind") == "back" or r.get("send") is True})
         return out
 
     def standin_list(self):
-        return tw.pack_json(b"L", [{k: v for k, v in r.items() if k != "path"} for r in self.standins])
+        rows = [{k: v for k, v in r.items() if k != "path"} for r in self.standins]
+        try:
+            return tw.pack_json(b"L", rows)
+        except ValueError:                                   # very long names: the shapes stay at home, the stand-ins do not
+            return tw.pack_json(b"L", [dict(r, wave="") for r in rows])
 
     def standin_covers(self):
         out = []
@@ -1150,7 +1208,7 @@ class Air:
 
     def greeting(self):
         past = [b"s" + m[1:] for m in list(self.tail_sound)]
-        return [self.hello(), self.page(), self.standin_list()] + self.standin_covers() + list(getattr(self, "said_now", [])) + past
+        return [self.hello(), self.page(), self.standin_list()] + self.standin_covers() + list(getattr(self, "said_now", [])) + self.next_covers + ([self.next_said] if self.next_said else []) + past
 
     def heard(self, src, h):
         self.write_log(dict({k: h.get(k) for k in ("start", "end", "of", "kept", "nets", "hearts", "love_nets")}, heard=h.get("id"), src=src))
@@ -1327,7 +1385,7 @@ class Air:
         while self.mixer.ahead() < min(6.0, AHEAD_S - 1) and time.monotonic() - t < 15:
             time.sleep(0.02)
         late = int(DELAY_S * SR) // BLOCK * BLOCK
-        begins = collections.deque()
+        begins = self.begins
         t0, k, pos = time.monotonic() - DELAY_S - 1.0, 0, 0          # the delay line is filled at once, not in three seconds of silence
         while True:
             if self.term:                                # asked to end by the keeper or the system: what sounded is written down, whole or not
@@ -1342,11 +1400,12 @@ class Air:
                 self.fault("clock", f"{now - due:.1f} s behind: the air goes on from now")
                 t0 += now - due
             if not self.mixer.ended:
-                pos, x, miss, ev = self.mixer.read(BLOCK)
+                with self.mixer.lock:                    # so that what is taken is at no moment in neither of the two rows
+                    pos, x, miss, ev = self.mixer.read(BLOCK)
+                    begins.extend(ev)
                 if miss and k * BLOCK > late:
                     self.under += miss
                     self.fault("underrun", "the ring was empty")
-                begins.extend(ev)
             else:
                 pos, x = pos + BLOCK, np.zeros((BLOCK, 2), np.float32)
             self.chain.live = now - due < 0.5

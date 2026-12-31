@@ -94,6 +94,10 @@ with tempfile.TemporaryDirectory() as tmp:
     out, rep = rs.stress("Це помилка, замок.", "uk")
     assert rep["dict"] == "lang-uk" and rs.uk_state() == "ready" and rs.dict_get("uk")["lang_uk"] == "ready", rep
     assert rs.uk_forms("наспівував") == [] and "насп+івував" in rs.stress("Він наспівував.", "uk", "plus")[0]    # the user's word still over the dictionary
+    assert "луга́ми" in rs.stress("За лугами сонце.", "uk")[0]      # HERESY 3582: a word the dictionary has wrong
+    rs.OWN["be"] = {"state": "ready", "error": "", "con": rs.UK["con"], "cap": True}
+    assert "закруці́ся" in rs.stress("Кола, закруціся.", "be")[0]
+    del rs.OWN["be"]
     rs.UK["con"].close()
     rs.UK["con"] = None
     rs.Z["con"].close()

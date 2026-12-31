@@ -407,6 +407,9 @@
   // HERESY 2109 (Viktor 05.11.2026: «Tsunami Wave не в гайде тегов, как минимум не в статистике. Всё доделано в Студии?»; then «Словарь TW
   // оформляй в паблик»): two tabs on the one page, the First Wave's (?set=0) and the Tsunami Wave's (?set=1), the page's own two files first,
   // the user's own after them; the frame's title the wave it shows
+  // HERESY 3585 (Viktor 30.12.2026: «у нас, по сути, словарь для 4.6B тот же»): YuE2-RS-FTW-4.6B learned from the Tsunami Wave's own style lines, so the
+  // one vocabulary is the default model's and is named for both, its tab and its numbers before the First Wave's; the page's ?set=0 and ?set=1 as they were
+  var TW_NAME = "FTW 4.6B · Tsunami Wave";
   function paintVocab(wave) {
     var lang = String(document.documentElement.lang || "en").split("-")[0], night = (document.documentElement.dataset.tone || "") !== "light";
     var base = "/lab/guide/fw-vocabulary/index.html?embed=1&lang=" + encodeURIComponent(lang) + "&theme=" + (night ? "dark" : "light");
@@ -421,10 +424,10 @@
       if (state.tab !== wave) return;                                 // another tab was chosen meanwhile
       var tw = twHere(), sets = got[1];
       if (wave === "tw" && !tw) { state.tab = "fw"; return paint(); }  // no Tsunami Wave here: its tab is hidden, the First Wave's shown
-      var data = ["fw-vocabulary.json"].concat(tw ? ["tw-vocabulary.json"] : []), names = ["First Wave"].concat(tw ? ["Tsunami Wave"] : []);
+      var data = ["fw-vocabulary.json"].concat(tw ? ["tw-vocabulary.json"] : []), names = ["First Wave"].concat(tw ? [TW_NAME] : []);
       go(base + (!sets.length ? "" : "&data=" + encodeURIComponent(data.concat(sets.map(function (s) { return s.url; })).join(",")) +
         "&names=" + encodeURIComponent(names.concat(sets.map(function (s) { return s.name; })).join(","))) + "&set=" + (wave === "tw" ? 1 : 0),
-        wave === "tw" ? "Tsunami Wave" : tr("First Wave"));
+        wave === "tw" ? TW_NAME : tr("First Wave"));
     });
   }
   function paintTable() {
@@ -458,8 +461,8 @@
     back.innerHTML = '<div class="hi-box" aria-label="Instruments">' +
       '<div class="hi-head"><b>♪</b><span class="hi-tabs"><button type="button" class="hi-tabb" data-hi-tab="instruments">Instruments</button>' +
       '<button type="button" class="hi-tabb" data-hi-tab="styles">Styles</button>' +
-      '<button type="button" class="hi-tabb" data-hi-tab="tags">Lyrics tags</button><button type="button" class="hi-tabb" data-hi-tab="fw">First Wave</button>' +
-      '<button type="button" class="hi-tabb" data-hi-tab="tw" hidden>Tsunami Wave</button></span><span class="row-hint" id="hiCount"></span><span class="spacer"></span>' +
+      '<button type="button" class="hi-tabb" data-hi-tab="tags">Lyrics tags</button><button type="button" class="hi-tabb" data-hi-tab="tw" hidden>' + TW_NAME + '</button>' +
+      '<button type="button" class="hi-tabb" data-hi-tab="fw">First Wave</button></span><span class="row-hint" id="hiCount"></span><span class="spacer"></span>' +
       '<button type="button" class="btn ghost small" id="hiClose">Close</button></div>' +
       // HERESY 1167 (Viktor: «Дизайн аудио шпаргалки пересмотри. Там в голове навалено сплошными потоками»): the head in parts:
       // the warning in a line, a legend of four, how the probes were made folded
@@ -566,10 +569,10 @@
   // HERESY 2109 (Viktor 05.11.2026: «Словарь TW оформляй в паблик»): the page's own two, the First Wave's and the Tsunami Wave's (the Studio's default
   // model, docs/fw-vocabulary/tw-vocabulary.json), then each of user/vocab/ but one named as one of them (his own Tsunami Wave there, from before it
   // was public: counted once, from the public file)
-  var VOC_BUILTIN = [["/lab/guide/fw-vocabulary/fw-vocabulary.json", "First Wave", "fw"], ["/lab/guide/fw-vocabulary/tw-vocabulary.json", "Tsunami Wave", "tw"]];
+  var VOC_BUILTIN = [["/lab/guide/fw-vocabulary/tw-vocabulary.json", TW_NAME, "tw"], ["/lab/guide/fw-vocabulary/fw-vocabulary.json", "First Wave", "fw"]];   // 3585: the default model's first
   function userVocabs() {
     return fetch("/lab/vocab/").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (d) {
-      var built = VOC_BUILTIN.map(function (b) { return b[1].toLowerCase(); });
+      var built = VOC_BUILTIN.map(function (b) { return b[1].toLowerCase(); }).concat("tsunami wave");   // 3585: his own copy by the older name still counted once
       return ((d && d.sets) || []).filter(function (s) { return s && s.url && built.indexOf(String(s.name || "").toLowerCase()) < 0; });
     }).catch(function (e) {                                       // said, not passed off as «you have none»
       console.warn("HERESY 2109: the lab's /vocab/ did not answer (" + ((e && e.message) || e) + "): your own vocabularies in user/vocab/ are left out");
@@ -597,10 +600,10 @@
   }
   function twHere() { return !!(VOC && VOC.some(function (v) { return v.key === "tw" && !v.failed; })); }
   function twTab() { var b = $("hiBack") && $("hiBack").querySelector('[data-hi-tab="tw"]'); if (b) b.hidden = !twHere(); }
-  function vname(v) { return v.key === "fw" ? tr("First Wave") : v.name; }   // the First Wave in the page's language; the Tsunami Wave by its name in every one
-  function waveOf(per) {              // HERESY 2109: the tab a word opens in: the First Wave's when it knows the word, else the Tsunami Wave's when that does
+  function vname(v) { return v.key === "fw" ? tr("First Wave") : v.name; }   // the First Wave in the page's language; the shared one by its name in every one
+  function waveOf(per) {              // HERESY 2109: the tab a word opens in; 3585: the default model's when it knows the word, else the First Wave's when that does
     var at = function (key) { for (var i = 0; VOC && i < VOC.length; i++) if (VOC[i].key === key) return per[i] || null; return null; };
-    return !at("fw") && at("tw") ? "tw" : "fw";
+    return at("tw") || (!at("fw") && twHere()) ? "tw" : "fw";
   }
   function vocabOf(k) {               // the word in each vocabulary: [entry or null, …]
     return VOC && k ? VOC.map(function (v) { return v.idx[k] || null; }) : [];
@@ -654,8 +657,8 @@
   }
   function vocabCardHtml(f) {
     if (f.kind === "u") {
-      return '<div class="hc-body"><b translate="no">' + esc(f.item.name) + '</b><span class="hc-st is-no">' + esc(tr("Not in the fine-tunes' data")) + "</span><span>" +
-        esc(tr("No fine-tune's vocabulary here names it: the model was never told it in training, and may read it its own way or not at all.")) + "</span>" +
+      return '<div class="hc-body"><b translate="no">' + esc(f.item.name) + '</b><span class="hc-st is-no">' + esc(tr("Not in our models' data")) + "</span><span>" +
+        esc(tr("No vocabulary here names it: the model was never told it in training, and may read it its own way or not at all.")) + "</span>" +
         vgone().map(function (s) { return '<span class="hc-vset">' + esc(s) + "</span>"; }).join("") + "</div>";
     }
     var big = null;
@@ -770,7 +773,7 @@
   function chipName(f) { return f.kind === "i" ? (f.item.tag.replace(/\s*\(.*?\)\s*/g, " ").trim() || f.item.slug) : f.item.name; }
   function chipState(f) {
     if (f.kind === "w") return { cls: "is-vocab", text: vocabSay(f.per) };            // HERESY 2051
-    if (f.kind === "u") return { cls: "is-unknown", text: [tr("Not in the fine-tunes' data")].concat(vgone()).join("; ") };   // 2109 (review): a vocabulary not loaded said
+    if (f.kind === "u") return { cls: "is-unknown", text: [tr("Not in our models' data")].concat(vgone()).join("; ") };   // 2109 (review): a vocabulary not loaded said
     var p = probes(f.item.slug);
     if (f.kind === "i") return status(f.item);
     if (f.kind === "v") return voiceState(f.item);              // HERESY 1167

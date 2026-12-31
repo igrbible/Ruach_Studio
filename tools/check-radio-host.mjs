@@ -58,6 +58,13 @@ const ids = async () => (await api("plan?c=" + A)).items.filter((i) => i.kind ==
 await ev(`(() => { const i = document.querySelector("#desk input[type=text]"); i.focus(); i.value = "Ada"; i.dispatchEvent(new Event("change", { bubbles: true })); i.blur(); })()`);
 check("another name: no word of the old host stays in the queue", was.length > 0 && await until(async () => (await dj()).name === "Ada" && !(await ids()).some((i) => was.includes(i))), was);
 check("  and he is there again under the new one", await until(async () => (await api("plan?c=" + A)).items.some((i) => i.kind === "voice" && i.title === "Ada"), 150));
+// HERESY 3581: two languages, by turns
+await sleep(700); await click("A second language, by turns");
+check("a second language is chosen from a list without the first", await waitFor(`document.querySelectorAll(".pop button").length === 13`, 4000));      // twelve, and None
+await ev(`[...document.querySelectorAll(".pop button")].find((b) => /Français/.test(b.textContent)).click()`);
+check("  the lab keeps it; his name and his voice in it stand under it", await until(async () => (await dj()).also === "fr") && await waitFor(`!![...document.querySelectorAll("#desk .b")].find((b) => /^His voice in it/.test(b.getAttribute("aria-label") || "") && /French/.test(b.getAttribute("aria-label")))`, 6000));
+await sleep(700); await click("A second language, by turns"); await waitFor(`document.querySelectorAll(".pop button").length === 13`, 4000); await ev(`document.querySelector(".pop button").click()`);
+check("  None: one language again, and the two fields are gone", await until(async () => (await dj()).also === "") && await waitFor(`![...document.querySelectorAll("#desk .b")].some((b) => /^His voice in it/.test(b.getAttribute("aria-label") || ""))`, 6000));
 await ev(`document.querySelectorAll("#desk summary")[1].click()`);
 check("who writes, where he reads: three writers, a list of cards", await waitFor(`[...document.querySelectorAll("#desk .chip")].filter((b) => /writer|Phrases/.test(b.textContent)).length === 3`, 5000));
 for (const [lang, theme, w, h] of [["ru", "day", 1280, 800], ["he", "night", 1280, 800], ["de", "day", 1366, 768], ["ja", "night", 390, 844], ["el", "day", 390, 844]]) {
