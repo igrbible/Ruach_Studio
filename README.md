@@ -10,13 +10,21 @@
   <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.3/RuachStudio-2.2.3-macos-arm64-beta.zip"><img src="docs/readme/download-mac.svg" alt="Download for a Mac with Apple Silicon (experiment, 53 MB)" height="52"></a>
 </p>
 
-- **Windows 11**, a beta, 1.3 GB: unpack the zip and start `RuachStudio.exe`; it is not signed, so Windows asks ([how](#windows-and-macos-native-beta)).
+- **Windows 11**, a beta, 1.3 GB: unpack the zip and start `RuachStudio.exe`; it is not signed, so Windows asks ([how](#windows-and-macos-native-beta)). **A new install of 2.2.3 needs [one line changed first](https://github.com/igrbible/Ruach_Studio/issues/61)**: a package it needs came out in a version that does not fit; 2.2.4 will not need it.
 - **Linux**, 1.3 GB: an AppImage, one file to start ([how](#linux-appimage)). Every room, the Trainer too: [INSTALL.md](INSTALL.md).
 - **Mac with Apple Silicon**, an experiment, 53 MB: nobody has told us of a whole song yet, and one report of noise in place of a song [is open](https://github.com/igrbible/Ruach_Studio/issues/41) ([how](#windows-and-macos-native-beta)).
 
 **The smallest card that sings** is an NVIDIA with 6 GB: short songs. With 8 GB, songs of the usual length; with 24 GB, every room. We counted the small ones on a bigger card: if yours is one of them, [tell us](https://github.com/igrbible/Ruach_Studio/discussions). AMD and Intel are a beta ([more](#requirements)). The first start fetches 13 GB of models (16 GB for a 24 GB card), and on Windows a few GB of Python packages.
 
 **▶ Hear a song it sang**: [Wind Inside the Stone](https://ruachstudio.art/dozen/02-1.mp3), a power ballad, 3:06. [All twelve](https://ruachstudio.art/#dozen) · [forty songs beside SUNO and Musicful](https://ruachstudio.art/#ring).
+
+**🎬 The film: our model, told and heard in a quarter of an hour.** What YuE2-RS-FTW-4.6B v2 is, the home server it learned on, the same song by SUNO, Musicful, ACE Music, MiniMax and ACE-Step, one song whole, then through a tube compressor, the measurements, and what the model cannot do. In [English](https://youtu.be/rnWueGdv5bg), [Russian](https://youtu.be/BnugTA22ooo) and [Spanish](https://youtu.be/u8tr6eBDUPc), each with subtitles in thirteen languages; more languages are on their way.
+
+<p align="center">
+  <a href="https://youtu.be/rnWueGdv5bg"><img src="docs/readme/film-ftw46-en.jpg" alt="The film in English" width="32%"></a>
+  <a href="https://youtu.be/BnugTA22ooo"><img src="docs/readme/film-ftw46-ru.jpg" alt="The film in Russian" width="32%"></a>
+  <a href="https://youtu.be/u8tr6eBDUPc"><img src="docs/readme/film-ftw46-es.jpg" alt="The film in Spanish" width="32%"></a>
+</p>
 
 **📻 Our own radio is on the air: [radio.ruachstudio.art](https://radio.ruachstudio.art/).** Two channels, our songs and the probes of FTW 4.6B with and without words, all made with the Studio and sent out from our home by its own room, the Broadcaster ([how](docs/RADIO.md)). Under every song stand its model, decoder and sampler.
 
@@ -50,6 +58,7 @@ If you came looking for a **YuE2 WebUI** or a **YuE studio**: this is one, grown
 > - **Our own models**: **YuE2-RS-FTW-4.6B v2**, the Studio's default from 2.2.0: m-a-p's YuE2-3B grown by us from 28 to 38 layers, trained further on music and chosen by ear ([its repository](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2), [its page](https://ftw.ruachstudio.art), [the Studio on Hugging Face Spaces](https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio) to try it in the browser); v1, the default of 2.1, keeps [its own repository](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B). Our fine-tunes of the 3B stand beside them, the Tsunami Wave (RS-TW 2.0, taught on 109,250 tracks, about 6,650 hours) and the First Wave, every word they were told published. All of them are measured in [the Ring](#the-ring-yue2-against-suno-v6-and-musicful) against SUNO v6 and Musicful V3. Our own decoders: on an NVIDIA card **the 256 chain** (U1 lifts the latent, D256 decodes it, 0.85 GB), elsewhere **YuE2-VAE-RS x3 v2**, and x3 v1, which every install brings, v3.1 and v3.2 beside them; a take that kept its latents is decoded again by any of them ([the weights](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS), [the study](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-study.html) and [the programmers' guide](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md)).
 > - **Next: Ruach FTW-6.3B**, the same YuE2-3B grown to 54 layers, planned for Saturday, 6 February 2027; no weights yet: [what is proved, what is planned, and the rumours](docs/FTW-6.3B.md).
 > - **How to credit our models**: `YuE2-RS-FTW-4.6B v2 by Ruach Studio (Viktor Zhuromskyy & Claude), based on YuE2-3B by m-a-p · CC BY-NC-SA 4.0`. They are our own work and no official m-a-p release; in a video, an app or a node pack please copy this line with a link to [the model](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2).
+> - **An independent project**: we are not affiliated with [m-a-p](https://huggingface.co/m-a-p) and not endorsed by it. Our fine-tunes and grown models are based on the weights m-a-p published openly, and that is all that connects us.
 > - **Every peak whole**: no clipper at the output, the long tails and the quiet kept.
 > - **The Refiner**: thirty-some nodes on a canvas like ComfyUI's: stems (BS-Roformer, htdemucs), debuzz, a remaster to a loudness target, upscales (UniverSR, Apollo-vocal), sound to MIDI (MuScriptor, Basic Pitch), a MIDI orchestra on the take's own score (SFZ, and Pianoteq if you own it), nature laid under the song, a lyrics check by Whisper; and a DAW with lanes, EQ, gate, compressor, sends, automation and an audio editor's cuts and fades.
 > - **Your own instruments**: the Bank Builder turns recordings of one instrument (a duduk, a shofar) into a tuned, looped SFZ bank for the DAW.

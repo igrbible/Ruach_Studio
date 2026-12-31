@@ -22,7 +22,7 @@ faster-whisper==1.2.1
 # (metadata_errors); whisper_job.py reads the audio itself (soundfile, torchaudio)
 # and hands Whisper a 16 kHz array, so any PyAV version does.
 soundfile
-numpy
+numpy<2.6                    # HERESY 3591: numpy 2.6.0 (28.12.2026) is refused by numba 0.68.1, which librosa needs; uv then went back to numba 0.53.1, which refuses Python 3.12, and every new Windows install stopped
 scipy                        # the Digital Gateway (HERESY 1547: digital_gate.py), the DAW render, the measures
 matplotlib                   # before and after drawn: spectrograms, bands, loudness (HERESY 1549: before_after.py)
 

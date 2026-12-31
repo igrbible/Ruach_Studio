@@ -10,13 +10,21 @@
   <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.3/RuachStudio-2.2.3-macos-arm64-beta.zip"><img src="docs/readme/download-mac.svg" alt="下载 Apple Silicon 的 Mac 版（实验版，53 MB）" height="52"></a>
 </p>
 
-- **Windows 11**，测试版，1.3 GB：解压 zip 并启动 `RuachStudio.exe`；程序没有数字签名，Windows 会弹出提示（[怎么处理](#windows-and-macos-native-beta)）。
+- **Windows 11**，测试版，1.3 GB：解压 zip 并启动 `RuachStudio.exe`；程序没有数字签名，Windows 会弹出提示（[怎么处理](#windows-and-macos-native-beta)）。 **全新安装 2.2.3 前需要[先改一行](https://github.com/igrbible/Ruach_Studio/issues/61)**：它依赖的一个软件包发布了不兼容的版本；2.2.4 将不再需要。
 - **Linux**，1.3 GB：AppImage，只有一个文件，直接运行（[怎么用](#linux-appimage)）。要用全部房间（包括训练室），请看 [INSTALL.md](INSTALL.md)。
 - **Apple Silicon 的 Mac**，实验版，53 MB：还没有人告诉我们用它唱出过一整首歌，另有一份“只听到噪声”的报告[尚未解决](https://github.com/igrbible/Ruach_Studio/issues/41)（[怎么用](#windows-and-macos-native-beta)）。
 
 **最低显卡要求**：6 GB 显存的 NVIDIA 显卡能唱短歌，8 GB 能唱一般长度的歌，24 GB 能用所有房间。小显存的数字是我们在大显存的显卡上推算的：如果你用的正是这样的卡，欢迎[告诉我们实际情况](https://github.com/igrbible/Ruach_Studio/discussions)。AMD 和 Intel 是测试版（[详情](#requirements)）。首次启动会下载 13 GB 模型（24 GB 卡为 16 GB），在 Windows 上还会下载几 GB 的 Python 包。
 
 **▶ 听一首它唱的歌**：[Wind Inside the Stone](https://ruachstudio.art/dozen/02-1.mp3)，一首强力抒情曲（power ballad），3:06。[全部十二首](https://ruachstudio.art/zh/#dozen) · [四十首与 SUNO、Musicful 的并排对比](https://ruachstudio.art/zh/#ring)。
+
+**🎬 影片：一刻钟看懂、听懂我们的模型。** YuE2-RS-FTW-4.6B v2 是什么，它在哪台家用服务器上学会唱歌，同一首歌由 SUNO、Musicful、ACE Music、MiniMax 和 ACE-Step 演唱的样子，一首完整的歌，再经过电子管压缩器的同一首歌，测量结果，以及模型还做不到的事。有[英语](https://youtu.be/rnWueGdv5bg)、[俄语](https://youtu.be/BnugTA22ooo)和[西班牙语](https://youtu.be/u8tr6eBDUPc)版，每部都带十三种语言的字幕；其他语言即将推出。
+
+<p align="center">
+  <a href="https://youtu.be/rnWueGdv5bg"><img src="docs/readme/film-ftw46-en.jpg" alt="英语影片" width="32%"></a>
+  <a href="https://youtu.be/BnugTA22ooo"><img src="docs/readme/film-ftw46-ru.jpg" alt="俄语影片" width="32%"></a>
+  <a href="https://youtu.be/u8tr6eBDUPc"><img src="docs/readme/film-ftw46-es.jpg" alt="西班牙语影片" width="32%"></a>
+</p>
 
 **📻 我们自己的电台正在播出：[radio.ruachstudio.art](https://radio.ruachstudio.art/)。** 两个频道：我们的歌曲，以及 FTW 4.6B 的试作（有词与无词），全部由本工作室制作，并由其中的“广播台”房间从我们家里播出（[方法](docs/RADIO.md)）。每首歌下方都写明所用的模型、解码器和采样器。
 
@@ -50,6 +58,7 @@
 > - **我们自己的模型**：**YuE2-RS-FTW-4.6B v2**，工作室自 2.2.0 起的默认模型：m-a-p 的 YuE2-3B 由我们从 28 层扩展到 38 层，再用音乐继续训练，并靠耳朵挑选（[其仓库](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)、[其页面](https://ftw.ruachstudio.art)、[Hugging Face Spaces 上的工作室](https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio) 可在浏览器中试用）；v1，2.1 的默认模型，保有[自己的仓库](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)。我们对 3B 的微调模型也在旁边，海啸波（Tsunami Wave，RS-TW 2.0，用 109,250 首曲目、约 6,650 小时训练）和第一波（First Wave），训练时用过的每一个词都已公开。所有模型都在[擂台](#the-ring-yue2-against-suno-v6-and-musicful)中与 SUNO v6 和 Musicful V3 对比测量。我们自己的解码器：在 NVIDIA 显卡上 **256 链**（U1 提升潜变量，D256 解码，0.85 GB），其他情况下 **YuE2-VAE-RS x3 v2**，以及每个安装都自带的 x3 v1，旁边还有 v3.1 和 v3.2；保留潜变量的录音可以用其中任何一个再次解码（[权重](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS)、[研究](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-study.html) 和 [程序员指南](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md)）。
 > - **下一个：Ruach FTW-6.3B**，同一个 YuE2-3B 扩展到 54 层，计划于 2027 年 2 月 6 日（星期六）发布；目前还没有权重：[已经证实的、计划中的，以及传闻](docs/FTW-6.3B.md)。
 > - **如何为我们的模型署名**：`YuE2-RS-FTW-4.6B v2 by Ruach Studio (Viktor Zhuromskyy & Claude), based on YuE2-3B by m-a-p · CC BY-NC-SA 4.0`。这是我们自己的模型，并非 m-a-p 官方版本；在视频、软件或节点包中使用时，请复制这一行并附上[模型链接](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)。
+> - **独立项目**：Ruach Studio 与 [m-a-p](https://huggingface.co/m-a-p) 没有任何隶属关系，也未获其背书。我们的微调模型和加深模型以 m-a-p 公开发布的权重为基础，我们之间的联系仅此而已。
 > - **每个峰值都完整**：输出端没有削波器，长长的余音和安静的部分都原样保留。
 > - **精修室**：画布上有三十多个节点，类似 ComfyUI：分轨（BS-Roformer、htdemucs）、去嗡声、按响度目标做母带处理、超分（UniverSR、Apollo-vocal）、声音转 MIDI（MuScriptor、Basic Pitch）、按录音自身乐谱演奏的 MIDI 管弦乐（SFZ，若你有 Pianoteq 也可）、铺在歌曲下方的自然声、Whisper 歌词检查；还有一个 DAW，含各轨道、EQ、噪声门、压缩器、发送、自动化以及音频编辑器的剪切和淡入淡出。
 > - **你自己的乐器**：音库构建器（Bank Builder）把一种乐器（杜杜克、羊角号）的录音做成音准校好、可循环的 SFZ 音库，供 DAW 使用。
