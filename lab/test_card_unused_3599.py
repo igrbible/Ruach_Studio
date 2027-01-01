@@ -41,6 +41,15 @@ try:
         check(f"{name}, torch {'on' if sees else 'not on'} the card, cards {cards}: {want}", lab.card_unused({"cards": cards}) is want)
     lab.os, lab.torch_sees_cards = NT("nt"), lambda: False
     check("cards that could not be read: nothing promised", lab.card_unused({"cards": None}) is False and lab.card_unused({}) is False)
+    # HERESY 3603: the card as nvidia-smi really gives it, not one made up with the field the question wants
+    real_smi = lab.machine._smi
+    try:
+        lab.machine._smi = lambda f: [("0", "8.6")] if f == "index,compute_cap" else [("0", "NVIDIA GeForce RTX 3090", "24576")]
+        check("the card looked at by machine.cards(): its compute is there, so the word comes", lab.card_unused() is True)
+        lab.machine._smi = lambda f: [("0", "6.1")] if f == "index,compute_cap" else [("0", "NVIDIA GeForce GTX 1080", "8192")]
+        check("  a card too old for the packages: no word", lab.card_unused() is False)
+    finally:
+        lab.machine._smi = real_smi
     # the job says where it runs while it runs, and the activity's row passes it on
     lab.card_unused, lab.turn = (lambda state=None: True), lambda job: contextlib.nullcontext()
     job = {"kind": "stems", "started": 1.0}

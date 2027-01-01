@@ -928,11 +928,12 @@ def torch_sees_cards():
 def card_unused(state=None):
     """HERESY 3599 (31.12.2026, a folder installed before its NVIDIA driver: stems and Whisper on the processor for good, beside an idle RTX 3090, and
     nothing said so): whether a card answers that the card's packages would run on (PyTorch's CUDA 12.8 begins at compute 7.5, install.ps1's rule) while
-    the packages here are the processor's. On Windows alone: there RuachStudio.exe offers them at its start."""
+    the packages here are the processor's. On Windows alone: there RuachStudio.exe offers them at its start. 3603: asked of machine.cards(), the one
+    look that carries the compute; gpus_state()'s cards never did, so the answer was always no."""
     if os.name != "nt" or torch_sees_cards():
         return False
     try:
-        cards = (gpus_state() if state is None else state).get("cards")
+        cards = machine.cards() if state is None else state.get("cards")
         return any(float(str(c.get("compute") or 0)) >= 7.5 for c in cards)
     except (AttributeError, TypeError, ValueError, OSError, RuntimeError):
         return False

@@ -1863,6 +1863,9 @@
         return '<option value="' + escape(v.name) + '">' + escape((v.label || v.name) + (YueVaes.kindOf(v) === "add-on" && !/^Ruach Studio\//.test(v.repo || "") ? " · add-on" : "")) + "</option>";
       }).join("") + (chainHere() ? '<option value="' + escape(STATE.vae256.name) + '" translate="no">' + escape(STATE.vae256.label) + "</option>" : "");   // HERESY 3444
     });
+    if (recall("yue2.x3v2Coming") === "1" && vaeOffered("rs-x3-v2")) {   // HERESY 3603: x3 v2 fetched from the page's own offer: it has come, and it decodes
+      store("yue2.x3v2Coming", null); store("yue2.vae", null); current = null;
+    }
     var want = current || recall("yue2.vae");
     if (!vaeOffered(want)) want = STATE.defaultVae;   // HERESY 2306: a kept m-a-p choice gives way to the default
     checkVae(want);
@@ -3908,7 +3911,9 @@
       var floorKnob = knobInput("semantic", "min_tokens");
       if (floorKnob) floorKnob.value = round(samplingDefault("semantic", "min_tokens"), 6);
     }
-    if (req.vae && vaeOffered(req.vae)) { checkVae(req.vae); store("yue2.vae", req.vae); }   // HERESY 2306: only a decoder still offered
+    // HERESY 2306: only a decoder still offered. 3603: a draft brings none: a choice is kept in yue2.vae by itself, and the draft, opened at every
+    // start, wrote the decoder that merely happened to stand there as one, so x3 v2 never came to who had chosen nothing
+    if (req.vae && !opts.draft && vaeOffered(req.vae)) { checkVae(req.vae); store("yue2.vae", req.vae); }
     var known = sliderLabels();
     STATE.sliderChoice = (Array.isArray(req.sliders) ? req.sliders : []).filter(function (c) {
       return c && known[c.id] !== undefined;
@@ -9303,16 +9308,17 @@
   // 2.2.0 to 2.2.3) decodes the new takes only where it is chosen, in a VAE list or the take's menu: yue2.chainAuto «on»
   function chainAuto() { return chainHere() && recall("yue2.chainAuto") === "on"; }
   // Said once each. x3 v2 not here (an update that fetched nothing): what sings meanwhile, and its fetch, 0.8 GB (the part «decoder»). The chain
-  // decoded here before and nobody can say whether it was chosen (it was kept as no word at all): it has stopped, and one button keeps it
+  // decoded here before and nobody can say whether it was chosen (it was kept as no word at all): it has stopped, and one button keeps it.
+  // 3603: a kept v1 is asked too: up to 2.2.4 the draft wrote it there by itself, and nobody can tell that from a choice
   function decoderSays() {
     if (LLM_SCOPE || !STATE.vaesAll) return;
     var has = function (n) { return STATE.vaesAll.some(function (v) { return v.name === n; }); };
-    if (!has("rs-x3-v2") && STATE.vaesAll.some(function (v) { return /^rs-x3-/.test(v.name); }) && !recall("yue2.vae") && recall("yue2.x3v2Offered") !== "1") {
+    if (!has("rs-x3-v2") && STATE.vaesAll.some(function (v) { return /^rs-x3-/.test(v.name); }) && (!recall("yue2.vae") || recall("yue2.vae") === "rs-x3-v1") && recall("yue2.x3v2Offered") !== "1") {
       store("yue2.x3v2Offered", "1");
       toast(tr("RS x3 v2, the Studio's decoder, is not here yet (0.8 GB): songs are decoded by {0} until it comes.").replace("{0}", vaeLabel(STATE.defaultVae)), "good",
         { label: tr("Fetch it"), fn: function () {
           api("/lab/weights/fetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ part: "decoder" }) })
-            .then(function () { toast(tr("Fetching RS x3 v2: Engine → Models shows how far it is")); }, function (e) { toast(e.message, "bad"); });
+            .then(function () { store("yue2.x3v2Coming", "1"); toast(tr("Fetching RS x3 v2: Engine → Models shows how far it is")); }, function (e) { toast(e.message, "bad"); });
         } });
     }
     if (chainHere() && recall("yue2.chainAuto") === null && recall("yue2.chainStopped") !== "1" && STATE.takes.some(function (t) { return t.vae === STATE.vae256.name; })) {

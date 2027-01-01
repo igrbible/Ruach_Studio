@@ -3,318 +3,317 @@ WEBVTT
 00:00.300 --> 00:08.300
 ♪ «Wind Inside the Stone» ♪
 
-00:27.700 --> 00:33.720
+00:27.700 --> 00:33.160
 Dieses Lied hat eine Grafikkarte
 gesungen, in einem ganz normalen Haus.
 
-00:33.740 --> 00:36.040
+00:33.180 --> 00:35.400
 Den Text haben wir geschrieben.
 
-00:36.060 --> 00:41.577
+00:35.420 --> 00:40.524
 Die Noten, die Stimme und das
 ganze Orchester stammen vom Modell.
 
-00:48.527 --> 00:52.927
+00:47.474 --> 00:51.014
 Es heißt FTW 4.6B, Version zwei.
 
-00:52.947 --> 00:58.296
+00:51.034 --> 00:55.946
 Du gibst ihm eine Zeile Stil und den Text.
 
-00:58.546 --> 01:02.546
+00:56.196 --> 01:00.456
 Zuerst schreibt es eine
 Partitur, wie ein Komponist.
 
-01:02.566 --> 01:08.314
+01:00.476 --> 01:04.794
 Dann singt und spielt es sie,
 bis zu acht Minuten am Stück.
 
-01:09.864 --> 01:13.284
+01:06.344 --> 01:09.604
 Alles auf deinem eigenen
 Computer: Deine Lieder,
 
-01:13.304 --> 01:17.421
+01:09.624 --> 01:13.556
 Texte und Einstellungen
 gehen nirgendwohin.
 
-01:24.971 --> 01:27.851
+01:21.106 --> 01:24.146
 Den Anfang haben nicht wir gemacht.
 
-01:27.871 --> 01:34.951
+01:24.166 --> 01:30.726
 Das Team m-a-p hat der Welt YuE2 geöffnet,
 ein Modell mit achtundzwanzig Schichten.
 
-01:34.971 --> 01:38.183
+01:30.746 --> 01:33.847
 Dafür verneigen wir uns tief.
 
-01:38.533 --> 01:41.793
+01:34.197 --> 01:37.437
 Wir haben ihm nicht alles neu beigebracht.
 
-01:41.813 --> 01:47.435
+01:37.457 --> 01:43.027
 Wir haben es in die Tiefe wachsen lassen:
 zehn neue Schichten zwischen den alten.
 
-01:47.885 --> 01:51.965
+01:43.477 --> 01:47.257
 Die alten erinnern sich
 an das, was sie konnten.
 
-01:51.985 --> 01:57.205
+01:47.277 --> 01:52.097
 Die neuen lernen, was fehlte:
 große Besetzungen, dichte Bässe,
 
-01:57.225 --> 01:59.573
+01:52.117 --> 01:53.762
 eine lebendige Stimme.
 
-02:08.823 --> 02:11.023
+02:03.012 --> 02:05.112
 Kein Rechenzentrum.
 
-02:11.043 --> 02:18.338
+02:05.132 --> 02:11.968
 Drei Karten RTX 3090, ein Studio zu
 Hause und zwanzig Tage Training.
 
-02:18.788 --> 02:22.028
+02:12.418 --> 02:15.218
 Und das ist der Golem selbst.
 
-02:22.048 --> 02:28.828
+02:15.238 --> 02:21.558
 Kein Spielerechner, sondern ein Server
 von Supermicro: zwei Xeon-Prozessoren,
 
-02:28.848 --> 02:36.468
+02:21.578 --> 02:28.698
 vierundsechzig Threads, zweihundertsechsundfünfzig
 Gigabyte Speicher und drei RTX
 
-02:36.488 --> 02:41.410
+02:28.718 --> 02:33.201
 3090, zusammen zweiundsiebzig
 Gigabyte Videospeicher.
 
-02:41.760 --> 02:46.871
+02:33.551 --> 02:38.399
 Eine vierte Karte, eine Intel
 Arc, singt für das Studio.
 
-02:47.221 --> 02:52.721
+02:38.749 --> 02:43.869
 Und daneben leuchtet ein Röhrenkompressor:
 Durch ihn schicken wir Lieder,
 
-02:52.741 --> 02:55.261
+02:43.889 --> 02:46.209
 wenn wir echtes Eisen wollen.
 
-02:55.281 --> 02:57.843
+02:46.229 --> 02:48.545
 Heute gefilmt, so wie es ist.
 
-02:59.793 --> 03:06.153
+02:50.495 --> 02:56.315
 Der Stromzähler drehte sich, die
 Familie hatte Geduld, und wir hörten zu:
 
-03:06.173 --> 03:10.971
+02:56.335 --> 03:00.826
 mehr als tausend Proben,
 nach Gehör, mit Kopfhörern.
 
-03:18.221 --> 03:21.281
+03:08.076 --> 03:10.876
 Die erste Version hatte einen Fehler.
 
-03:21.301 --> 03:25.221
+03:10.896 --> 03:14.216
 Wir nannten ihn Sand:
 ein Zischen ganz oben,
 
-03:25.241 --> 03:29.242
+03:14.236 --> 03:18.168
 vor allem bei Becken
 und beim Buchstaben „s“.
 
-03:29.692 --> 03:33.852
+03:18.618 --> 03:22.518
 Vier Mittel halfen nicht, das fünfte half.
 
-03:33.872 --> 03:38.064
+03:22.538 --> 03:26.490
 Hör selbst: derselbe Seed, dasselbe Lied.
 
-03:38.314 --> 03:40.810
+03:26.740 --> 03:28.881
 Zuerst Version eins.
 
-03:49.060 --> 03:51.347
+03:37.131 --> 03:39.091
 Jetzt Version zwei.
 
-04:16.597 --> 04:22.437
+04:04.341 --> 04:09.285
 In manchen Liedern ist ein wenig Sand
 geblieben, und das sagen wir offen.
 
-04:25.387 --> 04:27.747
+04:12.235 --> 04:14.395
 Und nun in den Ring.
 
-04:27.767 --> 04:32.880
+04:14.415 --> 04:19.060
 Vierzig Karten, derselbe
 Stil, derselbe Text für alle.
 
-04:33.230 --> 04:38.650
+04:19.410 --> 04:24.670
 Wir haben kein Lied nachgebessert,
 nur die Lautstärke angeglichen.
 
-04:38.670 --> 04:41.056
+04:24.690 --> 04:26.976
 Hör zu und urteile selbst.
 
-06:18.306 --> 06:23.848
+06:04.226 --> 06:09.417
 Sicher gefällt dir dieses Arrangement
 schon, also hören wir es bis zum Ende.
 
-06:24.598 --> 06:32.598
+06:10.167 --> 06:18.167
 ♪ «La llave de mi abuelo» ♪
 
-09:56.337 --> 10:02.577
+09:41.906 --> 09:47.606
 Die Röhre ist nicht lauter, sie hält
 lebendiger: Das Leise rückt näher,
 
-10:02.597 --> 10:06.797
+09:47.626 --> 09:50.226
 und der Schlag des
 Subbasses kommt weicher.
 
-10:06.817 --> 10:09.975
+09:50.246 --> 09:54.375
 Zuerst so, wie das Modell es gesungen hat.
 
-10:22.375 --> 10:24.025
+10:06.775 --> 10:08.456
 Jetzt durch die Röhre.
 
-11:01.055 --> 11:06.751
+10:45.486 --> 10:50.431
 Seien wir ehrlich: Bei den anderen
 versteht man den Text öfter besser.
 
-11:11.701 --> 11:14.841
+10:55.381 --> 10:58.581
 Wir haben auch die Reinheit gemessen.
 
-11:14.861 --> 11:18.861
+10:58.601 --> 11:02.341
 Zwischen den Noten ist es bei
 uns so still wie bei SUNO,
 
-11:18.881 --> 11:22.507
+11:02.361 --> 11:05.802
 und ein eigenes Pfeifen
 hat das Modell fast nicht.
 
-11:25.857 --> 11:30.177
+11:09.152 --> 11:12.912
 Aber oberhalb von sechzehn
 Kilohertz verlieren wir noch,
 
-11:30.197 --> 11:32.963
+11:12.932 --> 11:15.239
 und unsere Seite sagt das offen.
 
-11:37.513 --> 11:44.353
+11:19.789 --> 11:25.829
 Wie aber die Tiefen klingen, wie der
 Raum atmet und ob die Stimme lebt,
 
-11:44.373 --> 11:46.515
+11:25.849 --> 11:27.722
 das soll dein Ohr sagen.
 
-12:10.565 --> 12:13.585
+11:51.772 --> 11:54.432
 So sieht das in der Praxis aus.
 
-12:13.605 --> 12:20.467
+11:54.452 --> 12:01.098
 Wir schreiben den Stil: Genre, Stimme,
 drei oder vier Instrumente, Tempo.
 
-12:20.717 --> 12:22.743
+12:01.348 --> 12:03.337
 Wir setzen den Text ein.
 
-12:24.293 --> 12:29.773
+12:04.887 --> 12:09.707
 Zuerst erscheint die Partitur,
 und du kannst jede Note ändern,
 
-12:29.793 --> 12:32.654
+12:09.727 --> 12:12.226
 bevor ein einziger Ton erklingt.
 
-12:33.204 --> 12:40.644
+12:12.776 --> 12:19.336
 Ein Lied von vier Minuten ist auf einer
 einzigen RTX 3090 in etwa dreieinhalb
 
-12:40.664 --> 12:42.404
+12:19.356 --> 12:20.938
 Minuten fertig.
 
-13:00.154 --> 13:02.294
+12:38.688 --> 12:40.468
 Es kostet nichts.
 
-13:02.314 --> 13:08.514
+12:40.488 --> 12:46.028
 In Ruach Studio ist es voreingestellt:
 unter Windows, unter Linux und,
 
-13:08.534 --> 13:11.975
+12:46.048 --> 12:49.294
 vorerst als Versuch, auf dem Mac.
 
-13:12.225 --> 13:15.265
+12:49.544 --> 12:51.404
 Es gibt es auch in ComfyUI.
 
-13:15.285 --> 13:18.427
+12:51.424 --> 12:55.540
 Eine Karte mit acht Gigabyte genügt.
 
-13:20.377 --> 13:24.217
+12:57.490 --> 13:01.030
 Deine Lieder darfst du
 veröffentlichen und verkaufen,
 
-13:24.237 --> 13:27.097
+13:01.050 --> 13:03.672
 wenn du Urheber bist und keine Firma.
 
-13:28.847 --> 13:34.545
+13:05.422 --> 13:10.821
 Eine Bitte: Wenn du von dem Modell
 erzählst, nenne die, die es gemacht haben.
 
-13:40.495 --> 13:42.615
+13:16.771 --> 13:18.631
 Es kann nicht alles.
 
-13:42.635 --> 13:47.093
+13:18.651 --> 13:22.631
 Du willst ein Instrumental,
 und plötzlich singt es.
 
-13:47.743 --> 13:50.305
+13:23.281 --> 13:25.590
 Manchmal verliert es ein Wort.
 
-13:50.755 --> 13:53.514
+13:26.040 --> 13:28.705
 Seltene Instrumente verwechselt es.
 
-13:54.664 --> 14:03.084
+13:29.855 --> 13:37.475
 All das heilen wir im nächsten Modell:
 Ruach FTW-6.3B, vierundfünfzig Schichten.
 
-14:03.104 --> 14:06.782
+13:37.495 --> 13:40.949
 Der Plan: der sechste Februar.
 
-14:13.132 --> 14:17.752
+13:47.299 --> 13:51.639
 Und wenn dir das Studio
 groß vorkommt, keine Angst.
 
-14:17.772 --> 14:25.072
+13:51.659 --> 13:58.859
 Ab Version 2.2.4 führt dich ein Rundgang
 hindurch: mit Stimme, Schritt für Schritt,
 
-14:25.092 --> 14:29.967
-von Raum zu Raum. Vorerst
-auf Russisch und Englisch.
+13:58.879 --> 14:00.479
+von Raum zu Raum.
 
-14:30.617 --> 14:34.017
+14:01.129 --> 14:04.289
 Seine Filme kommen auch auf diesen Kanal.
 
-14:34.037 --> 14:39.517
+14:04.309 --> 14:09.263
 Also abonniere, lass ein Like da,
 schick dieses Video einem Freund.
 
-14:40.067 --> 14:43.767
+14:09.813 --> 14:13.353
 Und hab keine Angst, noch ein
 Musikmodell auszuprobieren.
 
-14:43.787 --> 14:47.497
+14:13.373 --> 14:17.071
 Das ist nicht der nächste
 „kostenlose“ Schrott.
 
-14:50.447 --> 14:55.007
+14:20.021 --> 14:24.441
 Lieber nur hören, ohne
 etwas zu installieren?
 
-14:55.027 --> 15:01.317
+14:24.461 --> 14:30.448
 Unser Radio spielt Tag und
 Nacht: radio.ruachstudio.art
 
-15:01.667 --> 15:05.311
+14:30.798 --> 14:34.065
 Unter jedem Lied steht,
 wer es gesungen hat.
 
-15:05.661 --> 15:12.341
+14:34.415 --> 14:40.395
 Das Modell, das Studio und alle Lieder
 aus diesem Film findest du unten in den
 
-15:12.361 --> 15:14.232
+14:40.415 --> 14:42.037
 Links. Sing.
 
-15:15.482 --> 15:21.982
+14:43.287 --> 14:49.787
 ♪ «Teach the Sand to Sing» ♪

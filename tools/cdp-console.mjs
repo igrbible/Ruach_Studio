@@ -43702,7 +43702,7 @@ const d3597 = await ev(`(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, $ = (id) => document.getElementById(id);
   const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
-  const KEYS = ["yue2.chainAuto", "yue2.chainStopped", "yue2.x3v2Offered", "yue2.vae", "yue2.vaesActive"], kept = KEYS.map((k) => localStorage.getItem(k));
+  const KEYS = ["yue2.chainAuto", "yue2.chainStopped", "yue2.x3v2Offered", "yue2.x3v2Coming", "yue2.vae", "yue2.vaesActive"], kept = KEYS.map((k) => localStorage.getItem(k));
   const clear = () => { KEYS.forEach((k) => localStorage.removeItem(k)); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); };
   const props0 = await (await real("/props")).json(), lib0 = await (await real("/library")).json();
   const V = (n) => ({ name: "rs-x3-" + n, label: "RS x3 " + n, repo: "Ruach Studio/YuE2-VAE-RS-x3_" + n });
@@ -43735,8 +43735,10 @@ const d3597 = await ev(`(async () => {
     const m = await until(() => toast(/not here yet/), 3000); o.missing = m ? m.textContent : ""; o.sings = $("vaePick").value;
     const g = m && m.querySelector(".toast-act"); if (g) g.click(); await wait(300); o.asked = asked.join();
     await wake(); o.missAgain = !!toast(/not here yet/);
-    // x3 v1 alone, and chosen: nothing asked
-    clear(); localStorage.setItem("yue2.vae", "rs-x3-v1"); await wake(); o.chosenV1 = !!toast(/not here yet/);
+    vaes = [V("v2"), V("v1")]; await wake(); o.came = $("vaePick").value + "/" + localStorage.getItem("yue2.x3v2Coming");   // 3603: fetched from the offer, it decodes when it comes
+    // 3603: a kept v1 (the draft wrote it there by itself up to 2.2.4) is asked as no choice is; v3.1 chosen is not
+    clear(); vaes = [V("v1")]; localStorage.setItem("yue2.vae", "rs-x3-v1"); await wake(); o.keptV1 = !!toast(/not here yet/);
+    clear(); vaes = [V("v31"), V("v1")]; localStorage.setItem("yue2.vae", "rs-x3-v31"); await wake(); o.chosenV31 = !!toast(/not here yet/);
   } catch (e) { o.err = String(e && e.stack || e); }
   finally {
     window.fetch = real; KEYS.forEach((x, i) => kept[i] === null ? localStorage.removeItem(x) : localStorage.setItem(x, kept[i]));
@@ -43747,7 +43749,7 @@ const d3597 = await ev(`(async () => {
 check("nobody chose: RS x3 v2 is picked though the chain could run, the chain in the list, nothing said", !d3597.err && d3597.fresh === "rs-x3-v2" && !d3597.freshSaid && /rs-x3-v2,.*rs-256$/.test(d3597.offered || ""), JSON.stringify(d3597));
 check("  the chain chosen stays after the engine's change, and gives way to another choice", d3597.chose === "on" && d3597.choseStays === "rs-256" && d3597.back === "off/rs-x3-v2", JSON.stringify(d3597));
 check("  a library with the chain's takes: told once that it no longer decodes by itself; the button keeps it", /RS x3 v2 does/.test(d3597.told || "") && d3597.toldPick === "rs-x3-v2" && d3597.keep === "on/rs-256" && !d3597.again, JSON.stringify(d3597));
-check("  x3 v2 not here: v1 sings and it is said once; its button fetches the part «decoder»; who chose v1 is not asked", /decoded by RS x3 v1/.test(d3597.missing || "") && d3597.sings === "rs-x3-v1" && /"part":"decoder"/.test(d3597.asked || "") && !d3597.missAgain && !d3597.chosenV1, JSON.stringify(d3597));
+check("  x3 v2 not here: v1 sings and it is said once; its button fetches the part «decoder», and it decodes when it has come (3603); a kept v1 is asked too, who chose v3.1 is not", /decoded by RS x3 v1/.test(d3597.missing || "") && d3597.sings === "rs-x3-v1" && /"part":"decoder"/.test(d3597.asked || "") && !d3597.missAgain && d3597.came === "rs-x3-v2/null" && d3597.keptV1 && !d3597.chosenV31, JSON.stringify(d3597));
 
 // HERESY 3598 (Viktor 31.12.2026: a button on the launch row with what will sing, that opens it)
 section("What sings, on the launch row (3598): the model and the decoder on the button; its window holds the model, the decoder, the sampler and the steps, the same state as ☰ and Sampling both ways; Esc, a click outside, the focus back; inside the screen at 1920 and on a phone, in thirteen languages");

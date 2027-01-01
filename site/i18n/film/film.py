@@ -10,19 +10,17 @@ import re
 import sys
 from pathlib import Path
 
-# 31.12.2026: es, fr, de, it and pt closed by Viktor's word: the voice had a Russian mouth; read anew by native samples, new addresses come
+# A language comes on by MISC/claude-arc/day-2027-01-01/films-on.sh, after its premiere on YouTube: it writes the line here and its hour below. (The first es, fr, de, it and pt of
+# 31.12.2026 are off for good: read anew by voices of their own tongue, at new addresses.)
 FILMS = [
     ("en", "rnWueGdv5bg"),
     ("ru", "BnugTA22ooo"),
-    # ("es", "u8tr6eBDUPc"),
-    # ("fr", "85YCvq9Bh00"),
-    # ("de", "qxPAttjG9r4"),
-    # ("it", "zZlQfDUI49w"),
-    # ("pt", "-FvuZBA14pw"),      # Brazilian
 ]
+WHEN = {      # the day a film came out, when it is not PUBLISHED
+}
 BASE = "https://ftw.ruachstudio.art/film/"      # one home for the films, both sites play them from it; each serves its own copy of the subtitles
 PUBLISHED = "2026-12-31T01:25:00-06:00"
-V = "?v=3594"                                   # raise it when the player, a poster or subtitles change under the same name
+V = "?v=3594b"                                  # raise it when the player, a poster or subtitles change under the same name
 SUBS = ("en", "ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja", "zh", "he")
 
 here = Path(__file__).resolve().parent
@@ -68,7 +66,7 @@ def fill(page, code):
     title = say("YuE2-RS-FTW-4.6B v2: a music model that sings on your own computer")
     ld = {"@context": "https://schema.org", "@type": "VideoObject", "name": title,
           "description": say("Viktor and Claude show what our own model can do and what it cannot: ten new layers, a fair comparison with SUNO and the others on the same words, a whole song with nothing touched up."),
-          "thumbnailUrl": "https://ftw.ruachstudio.art/assets/film/poster-%s.webp" % code, "uploadDate": PUBLISHED, "duration": "PT%dM%dS" % (sec // 60, sec % 60),
+          "thumbnailUrl": "https://ftw.ruachstudio.art/assets/film/poster-%s.webp" % code, "uploadDate": WHEN.get(own, PUBLISHED), "duration": "PT%dM%dS" % (sec // 60, sec % 60),
           "inLanguage": own, "contentUrl": src(own, ""), "isFamilyFriendly": True,
           "publisher": {"@type": "Organization", "name": "Ruach Studio", "url": "https://ruachstudio.art"}}
     if films[own]:

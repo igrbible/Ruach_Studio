@@ -7,12 +7,12 @@
 <p align="center">
   <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.4/RuachStudio-2.2.4-windows-x64-beta.zip"><img src="docs/readme/download-windows.svg" alt="下载 Windows 11 版（测试版，1.3 GB）" height="52"></a>
   <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.4/RuachStudio-2.2.4-core-x86_64.AppImage"><img src="docs/readme/download-linux.svg" alt="下载 Linux 版（AppImage，1.3 GB）" height="52"></a>
-  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.4/RuachStudio-2.2.4-macos-arm64-beta.zip"><img src="docs/readme/download-mac.svg" alt="下载 Apple Silicon 的 Mac 版（实验版，53 MB）" height="52"></a>
+  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.4/RuachStudio-2.2.4-macos-arm64-beta.zip"><img src="docs/readme/download-mac.svg" alt="下载 Apple Silicon 的 Mac 版（实验版，181 MB）" height="52"></a>
 </p>
 
 - **Windows 11**，测试版，1.3 GB：解压 zip 并启动 `RuachStudio.exe`；程序没有数字签名，Windows 会弹出提示（[怎么处理](#windows-and-macos-native-beta)）。
 - **Linux**，1.3 GB：AppImage，只有一个文件，直接运行（[怎么用](#linux-appimage)）。要用全部房间（包括训练室），请看 [INSTALL.md](INSTALL.md)。
-- **Apple Silicon 的 Mac**，实验版，53 MB：还没有人告诉我们用它唱出过一整首歌，另有一份“只听到噪声”的报告[尚未解决](https://github.com/igrbible/Ruach_Studio/issues/41)（[怎么用](#windows-and-macos-native-beta)）。
+- **Apple Silicon 的 Mac**，实验版，181 MB：还没有人告诉我们用它唱出过一整首歌，另有一份“只听到噪声”的报告[尚未解决](https://github.com/igrbible/Ruach_Studio/issues/41)（[怎么用](#windows-and-macos-native-beta)）。
 
 **最低显卡要求**：6 GB 显存的 NVIDIA 显卡能唱短歌，8 GB 能唱一般长度的歌，24 GB 能用所有房间。小显存的数字是我们在大显存的显卡上推算的：如果你用的正是这样的卡，欢迎[告诉我们实际情况](https://github.com/igrbible/Ruach_Studio/discussions)。AMD 和 Intel 是测试版（[详情](#requirements)）。首次启动会问你：**马上唱歌**（Sing now），下载 6 GB 模型；还是**全部**（Everything），下载 13 GB（24 GB 卡为 16 GB）；在 Windows 上还会下载几 GB 的 Python 包。
 
@@ -107,7 +107,7 @@
 
 ## <a id="what-it-downloads"></a>它下载什么
 
-按工作室各 Hugging Face 仓库的固定清单（2026 年 11 月 12 日；解码器 2026 年 12 月 26 日）和全新安装磁盘上的程序及其 Python（2026 年 11 月 1 日；1 GB = 10⁹ 字节）逐文件测量。模型在磁盘上占用的空间就是它下载的内容。自 2.1.0 起，安装就包含完整的 YuE2，因此音乐人房间的功能从第一次启动起就全部可用：程序、其 Python、我们的模型 YuE2-RS-FTW-4.6B（Q8_0，自 2.1.0 起工作室的默认主干）和 m-a-p 的原版主干（按显卡量化）、两个解码器，以及用于翻唱、带 Refined 模式的转录器（2.0.7 到 2.0.10 只带来一首歌所需的部分）。其他所有内容只有在你要求时才会下载：音乐人的其他部件来自 **引擎 → 模型与 LoRA**，每个都标有大小；其他每个房间来自 **引擎 → 模型与 LoRA → 按房间**（它先测量可用空间，只下载能放下并留出 2 GB 余量的内容），或在终端中运行 `launcher/extras.sh`。各部分的大小由显卡决定，安装时也是如此。
+按工作室各 Hugging Face 仓库的固定清单（2026 年 11 月 12 日；解码器 2026 年 12 月 26 日）和全新安装磁盘上的程序及其 Python（2026 年 11 月 1 日；1 GB = 10⁹ 字节）逐文件测量。模型在磁盘上占用的空间就是它下载的内容。首次启动会询问：*Sing now* 带来一首歌所需的部分，*Everything* 带来完整的 YuE2，让音乐人房间的功能立刻全部可用；以下按 *Everything* 计算：程序、其 Python、我们的模型 YuE2-RS-FTW-4.6B（Q8_0，自 2.1.0 起工作室的默认主干）和 m-a-p 的原版主干（按显卡量化）、两个解码器，以及用于翻唱、带 Refined 模式的转录器（2.0.7 到 2.0.10 只带来一首歌所需的部分）。其他所有内容只有在你要求时才会下载：音乐人的其他部件来自 **引擎 → 模型与 LoRA**，每个都标有大小；其他每个房间来自 **引擎 → 模型与 LoRA → 按房间**（它先测量可用空间，只下载能放下并留出 2 GB 余量的内容），或在终端中运行 `launcher/extras.sh`。各部分的大小由显卡决定，安装时也是如此。
 
 | | 是什么 | 24 GB 显卡 | 12–16 GB 显卡 | 8 GB 显卡 |
 |---|---|---:|---:|---:|
@@ -307,7 +307,7 @@ chmod +x RuachStudio-2.2.4-core-x86_64.AppImage
 
 ## <a id="windows-beta-and-macos-experimental-native"></a>Windows（测试版）和 macOS（实验版），原生版本
 
-自 2.0.9 起，工作室以一个 zip 文件的形式提供，用于 **Windows 11**（x64），另一个用于 **Apple Silicon 的 Mac**（macOS 13.3 及更高版本）：均可从 [v2.2.4 版本](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.4) 获取：无需 WSL2、无需 Docker、无需构建。两者均未签名。**Windows 版是测试版。** 已经有人在 NVIDIA 显卡上用它唱歌，音乐人、资料馆和精修室都在上面使用，每次发布前我们会在一个 Windows 11 虚拟机中运行数小时；该虚拟机没有显卡，因此其他房间仅验证到能打开并找到其程序的程度，训练室只在 Linux 上运行（[逐房间](INSTALL_WINDOWS.md#room-by-room)）。**Mac 包是实验版**：GitHub 的构建器生成它，在 Mac 上打开并看到引擎和工作室服务启动，但我们这里没有 Mac，还没有人告诉我们用它完整制作出一首歌，还有一份“出来的是噪声而不是歌声”的报告尚未解决（[#41](https://github.com/igrbible/Ruach_Studio/issues/41)）。无论哪个平台，告诉我们用得怎么样，就是最大的帮助。将新 zip 解压覆盖到旧文件夹即可就地更新：歌曲、设置和模型保持不变，新版本的包在其首次启动时获取，安装集合后来新增的模型（2.1.0-rc2：转录器）从 引擎 → 模型 获取。
+自 2.0.9 起，工作室以一个 zip 文件的形式提供，用于 **Windows 11**（x64），另一个用于 **Apple Silicon 的 Mac**（macOS 13.3 及更高版本）：均可从 [v2.2.4 版本](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.4) 获取：无需 WSL2、无需 Docker、无需构建。两者均未签名。**Windows 版是测试版。** 已经有人在 NVIDIA 显卡上用它唱歌，音乐人、资料馆和精修室都在上面使用，每次发布前我们会在一个 Windows 11 虚拟机中运行数小时；2.2.4 时它用上了我们的一块 RTX 3090，此前没有显卡；训练室只在 Linux 上运行（[逐房间](INSTALL_WINDOWS.md#room-by-room)）。**Mac 包是实验版**：GitHub 的构建器生成它，在 Mac 上打开，看到引擎和工作室服务启动，并在处理器上唱出几秒钟，但我们这里没有 Mac，还没有人告诉我们用它完整制作出一首歌，还有一份“出来的是噪声而不是歌声”的报告尚未解决（[#41](https://github.com/igrbible/Ruach_Studio/issues/41)）。无论哪个平台，告诉我们用得怎么样，就是最大的帮助。将新 zip 解压覆盖到旧文件夹即可就地更新：歌曲、设置和模型保持不变，新版本的包在其首次启动时获取，安装集合后来新增的模型（2.1.0-rc2：转录器）从 引擎 → 模型 获取。
 
 - **Windows 11**：解压到一个路径较短的文件夹（例如 `C:\RuachStudio`：Windows 的 260 字符路径限制会影响工作室的 Python 环境），然后双击 `RuachStudio.exe`（自 2.1.0-rc1 起：lab 服务和引擎在后台运行，其日志保存在 `logs\` 目录下，便于测试者报告问题；`launcher\RuachStudio-console.cmd` 仍以旧方式启动，每个进程在一个控制台窗口中运行，且不保存日志）。首次启动会将 Python 3.12、lab 服务所需的包以及一首歌曲所需的模型下载到此文件夹内，然后在你的浏览器中打开工作室。压缩包内包含两个引擎：适用于 NVIDIA 显卡（从 Pascal 架构，计算能力 6.1，到 Blackwell 架构）的 CUDA 12.8 版本，以及一个适用于处理器（AVX2）的版本，启动时会根据 `nvidia-smi` 的检测结果自动选择；2.1.0-rc3 之后增加了第三个引擎 `engine\vulkan`，这是适用于 AMD 及其他 Vulkan GPU 的测试版（[INSTALL_WINDOWS.md › AMD (beta, Vulkan)](INSTALL_WINDOWS.md#amd-beta-vulkan)）。在 Pascal 或 Volta 架构的显卡上，歌曲生成在显卡上运行，而 lab 服务自身的工作则在处理器上运行，因为 PyTorch 的 CUDA wheel 包要求计算能力从 7.5 开始。解压前请先解除压缩包的锁定（右键点击压缩包，选择*属性*，点击*解除锁定*）：使用*全部提取…*功能会将 Windows 的下载标记传递给每个文件，导致每次启动时 Windows 都会询问「打开文件 – 安全警告」；如果 SmartScreen 询问，请选择*更多信息 → 仍要运行*。
 - **搭载 Apple Silicon 的 Mac**：解压后打开 `RuachStudio.command`；引擎运行在 Metal 上，其量化版本会根据 Mac 的内存自动选择。Gatekeeper 会阻止首次启动：右键点击 → *打开*，或进入系统设置 → 隐私与安全性 → *仍要打开*。
